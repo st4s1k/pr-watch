@@ -31,12 +31,15 @@
 # codesign (the real one, able to name a team). No notification reaches the Mac's screen either: each job's
 # notifications go to a log of its own, and tests/noscreen (first on its PATH) refuses osascript and
 # terminal-notifier and fails the job.
-#   tests/run.sh                 everything (about 2 min; one at a time it takes about 7)
+#   tests/run.sh                 everything (about 36 min at TEST_JOBS=4, 2026-10-05)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
 #   TEST_JOBS=1 tests/run.sh     one job at a time
 # The tests run side by side (tests/parallel.py): each class in parts of a few tests, each part a job (one unittest
-# process), at most TEST_JOBS at once (default: the CPU count minus one). Each job's output is shown whole, in a
-# fixed order; a failed job's output comes last. Each job has its own temp folder (TMPDIR) inside the run's, with
+# process), at most TEST_JOBS at once (default: the CPU count minus one). install.sh runs once per starting state
+# and every other sandbox that starts so gets a copy (tests/installs.py); each part starts one Chrome, a private
+# window per test (tests/browser.py). == budget counts the installs, dashboard starts and Chrome starts; after a full
+# run that passed with nothing skipped they are held to "suite" in tests/architecture.json, which only goes down
+# (tests/budget.py). Each job's output is shown whole, in a fixed order; a failed job's output comes last. Each job has its own temp folder (TMPDIR) inside the run's, with
 # its HOME in it: whatever is left in one afterwards is a FAIL, and it is all deleted in any case, also on Ctrl-C
 # (an interrupted test still stops its servers and deletes its sandbox). Each sandbox has its own dashboard ports,
 # so no job takes another's.
@@ -97,10 +100,19 @@ fi
 
 echo "== tests"
 tests_tmp="$RUN_TMP/tests"; mkdir "$tests_tmp"
-TMPDIR="$tests_tmp" "$PY" tests/parallel.py "$@" 2>&1 | tee "$report"
+counts="$RUN_TMP/counts"; mkdir "$counts"          # each test process's installs, dashboard and Chrome starts
+installs="$RUN_TMP/installs"; mkdir "$installs"    # one install.sh per starting state, copied (tests/installs.py)
+TMPDIR="$tests_tmp" PR_WATCH_TEST_COUNTS="$counts" PR_WATCH_TEST_INSTALLS="$installs" \
+  "$PY" tests/parallel.py "$@" 2>&1 | tee "$report"
 status=${PIPESTATUS[0]}
 summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tail -n 2 | tr '\n' ' ')   # the last two: all jobs added up
 [ "$status" = 0 ] || FAIL=1
+
+echo "== budget"                                 # DECISIONS "The suite has a budget, held by counts"
+hold=                                             # only a whole run counts what the whole suite costs
+if [ $# = 0 ] && [ "$status" = 0 ] && [ "$(tail -n 1 "$report")" = OK ]; then hold=--full
+elif [ $# = 0 ]; then echo "     not held: the run failed or skipped tests"; fi
+"$PY" tests/budget.py --check "$counts" $hold || FAIL=1
 
 echo "== temp folders"
 # each job's own folder is gone once the job left it empty: whatever is still in one, or next to them, was left

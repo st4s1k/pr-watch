@@ -258,7 +258,7 @@ class Page(unittest.TestCase):
     def test_a_dropped_stream_connects_again_and_reads_once(self):
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         proc, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = browser.Browser(box)
         self.addCleanup(page.close)

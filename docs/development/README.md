@@ -12,15 +12,19 @@ Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tes
 temp folder and fails if anything is left in it.
 
 ```bash
-tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 2 min)
+tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 36 min at TEST_JOBS=4)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
-TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
+TEST_JOBS=1 tests/run.sh          # one job at a time
 ```
 
 - **Side by side**: each test class runs in parts of a few tests, one job per part, as many jobs at once as the Mac
   has CPU cores minus one (`TEST_JOBS` sets another number). Each job's output comes whole, in a fixed order; a failed
   one's at the end.
 - **Sandboxes**: each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
+  `box.install()` is `./install.sh --no-app --no-wait` with the watcher loaded but not run: the first sandbox of a run
+  that starts a given way runs it, every other one that starts the same way gets a copy of what it did, every path
+  moved to its own folder (`tests/installs.py`; a copy that names another folder fails the install).
+  `tests/test_install.py` still installs from scratch.
 - **The fake gh** (`tests/fake-gh/`) answers from the JSON in `tests/fixtures/`, and writes every change it would make
   (reviews, dismissals, logins, releases) to a log instead of sending it.
 - **Other fakes** there: `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open`, `brew`, `tmux`, and
@@ -32,11 +36,16 @@ TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
   naming what it would have shown.
 - **The app**: `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it).
 - **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
-  mock keychain); without Chrome they are skipped.
+  mock keychain); without Chrome they are skipped. Each part starts one Chrome; each test's page is a private window
+  of its own (a browser context: its own cookies, storage and cache), so no test sees what an earlier one left.
+- **The budget**: `tests/run.sh` counts the installs, dashboard starts and Chrome starts (`tests/budget.py`) and, after
+  a full run, holds them to `"suite"` in `tests/architecture.json`: more fails, fewer says how to lower it
+  (`python3 tests/budget.py --lower <installs> <dashboard starts> <Chrome starts>`).
 - **A busy Mac**: a test waits for what it checks, never for a time. `box.wait_for(...)` and `page.wait(...)` return
   as soon as it holds and give up only after 60 s; `box.within(check, seconds)` is for "nothing happens in that
   time". A test that changes the page's state drops a read still on its way (`acted++`); config edits are written
-  whole, as pr-watch writes them. A Chrome that dies while it starts is started once more.
+  whole, as pr-watch writes them. A Chrome that dies while it starts is started once more, and one that stops
+  answering is replaced at the next page.
 
 ## How the code is laid out
 

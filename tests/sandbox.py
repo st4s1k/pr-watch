@@ -12,7 +12,10 @@ As a command, to try the dashboard or the wizard by hand:
 The server prints its URL; open it in a browser. --keep leaves the folder (its path is printed first).
 
 In tests:  with Sandbox() as box: box.run(["./install.sh", "--check"]); box.mutations()
-The fixtures' times ({{now-5m}}) count back from now, or from Sandbox(at=<an aware datetime>) (the README pictures).
+box.install() is ./install.sh --no-app --no-wait with the watcher loaded but not run: the first sandbox of a run that
+starts this way runs it, the others get a copy of what it did (tests/installs.py).
+The fixtures' times ({{now-5m}}) count back from the sandbox's start (box.filled), or from Sandbox(at=<an aware
+datetime>) (the README pictures).
 Reference repos (config "reference_repos"): box.reference_repo(name, files) makes a local bare "remote" and a clone
 of it; box.push_to(name, files) is someone else's push to that remote.
 Team presets: PR_WATCH_PRESETS is <home>/presets.json, missing until a test copies tests/fixtures/presets.json there
@@ -47,6 +50,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import browser                                        # its PATIENCE: how long any wait of a test may take
+import budget
+import installs
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -57,6 +62,7 @@ FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
 PORT_BLOCKS = range(40000, 49152, 10)                 # below 49152, where macOS starts the ports it picks by itself
 OPEN = set()                                          # the sandboxes not closed yet
+LOOKS = {"--help", "-h", "--check", "--dry-run"}         # install.sh options that install nothing
 AUTHOR = {"GIT_AUTHOR_NAME": "Test Author", "GIT_AUTHOR_EMAIL": "author@example.com",   # the sandbox HOME has no
           "GIT_COMMITTER_NAME": "Test Author", "GIT_COMMITTER_EMAIL": "author@example.com"}   # git config
 
@@ -140,9 +146,10 @@ def replace_whole(path, write, spare=None):
 
 class Sandbox:
     def __init__(self, scenario="default", config=True, seed=True, at=None):
-        self.at = at
+        self.filled = at or datetime.now(timezone.utc).replace(microsecond=0)   # what {{now-5m}} counts back from
         self.home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
         self.processes = []
+        self.closers = []                                 # what closes with it: its pages (tests/browser.py)
         self.ports = None
         OPEN.add(self)
         try:
@@ -198,15 +205,27 @@ class Sandbox:
             return
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(source) as src, open(target, "w") as out:
-            out.write(fill(src.read(), self.values, self.at))
+            out.write(fill(src.read(), self.values, self.filled))
 
     # ---------- running things ----------
     def run(self, command, timeout=120, env=None, cwd=REPO, stdin=None):
+        if os.path.basename(command[0]) == "install.sh" and not LOOKS.intersection(command[1:]):
+            budget.count("installs")
         return subprocess.run(command, cwd=cwd, env=dict(self.env, **(env or {})), capture_output=True, text=True,
                               timeout=timeout, input=stdin)
 
+    def install(self, *options, env=None):
+        """./install.sh with `options` (by default --no-app --no-wait) and `env` on top of the sandbox's (by default
+        FAKE_LAUNCHCTL_NO_RUN: the watcher is loaded, not run), or a copy of the same install (tests/installs.py)."""
+        return installs.install(self, options or installs.DEFAULT, env)
+
+    def on_close(self, close):
+        """close() runs when the sandbox closes, before its processes stop: a page on its dashboard."""
+        self.closers.append(close)
+
     def start_server(self, *args, env=None, repo=REPO):
         """Starts dashboard/server.py of this repo, or of another copy; returns (process, base URL, token)."""
+        budget.count("server_starts")
         proc = subprocess.Popen(["/usr/bin/python3", os.path.join(repo, "dashboard", "server.py"), *args], cwd=repo,
                                 env=dict(self.env, **(env or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, start_new_session=True)
@@ -463,17 +482,20 @@ class Sandbox:
                 time.sleep(0.05)
 
     def close(self, keep=False):
-        for proc in self.processes:
-            self.stop(proc)
-        self.processes = []
-        self.stop_jobs()
-        if self.ports:
-            self.ports.close()
-        if not keep:
-            shutil.rmtree(self.home, ignore_errors=True)
-            if os.path.exists(self.home):                 # something wrote into it while it was being deleted
-                shutil.rmtree(self.home, ignore_errors=True)
-        OPEN.discard(self)
+        closers, self.closers = self.closers, []
+        try:
+            for closer in closers:
+                closer()
+        finally:                                          # a page that failed to close stops nothing here
+            for proc in self.processes:
+                self.stop(proc)
+            self.processes = []
+            self.stop_jobs()
+            if self.ports:
+                self.ports.close()
+            if not keep:
+                browser.remove_whole(self.home)
+            OPEN.discard(self)
 
     def __enter__(self):
         return self

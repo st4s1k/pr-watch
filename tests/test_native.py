@@ -44,7 +44,7 @@ class Page(unittest.TestCase):
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
-        installed = cls.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
         cls.proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         cls.base, cls.token, cls.url = base, token, f"{base}/?t={token}"
@@ -166,7 +166,7 @@ class Kept(unittest.TestCase):
     def test_a_page_opened_before_the_first_read_gets_the_last_cards(self):
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         first, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         Sandbox.settled(base, token)
         saved = json.loads(box.state_file("dashboard-cards.json"))

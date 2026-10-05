@@ -1,0 +1,105 @@
+"""The suite's budget, held by counts (DECISIONS.md, "The suite has a budget, held by counts"): what a full run of
+tests/run.sh costs in installs (install.sh run for real: a copy of one costs nothing), dashboard starts and Chrome
+starts. Each test process counts its own into the folder tests/run.sh names (PR_WATCH_TEST_COUNTS: one file per
+process, a line per start); none counts when that is not set (a module run alone, the README pictures).
+
+tests/run.sh prints them after the tests (`budget.py --check <folder>`); after a full run (`--full`) they are held
+against "suite" in tests/architecture.json, a ratchet: more of any count fails, fewer is said, and
+`python3 tests/budget.py --lower <installs> <server_starts> <chrome_starts>` writes the lower numbers in (never a
+higher one). A Chrome started again after one stopped answering is said, not held: a busy Mac decides it, not the
+code.
+"""
+import glob
+import json
+import os
+import sys
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+BASELINE = os.path.join(TESTS, "architecture.json")
+HELD = ("installs", "server_starts", "chrome_starts")
+SAID = ("install_copies", "pages", "chrome_restarts")
+WORDS = {"installs": "installs", "install_copies": "installs copied", "server_starts": "dashboard starts",
+         "chrome_starts": "Chrome starts", "pages": "pages", "chrome_restarts": "Chrome started again"}
+
+
+def count(kind):
+    """One more `kind` (HELD or SAID) for this process, when a run counts."""
+    folder = os.environ.get("PR_WATCH_TEST_COUNTS")
+    if folder:
+        with open(os.path.join(folder, f"{os.getpid()}.txt"), "a") as out:
+            out.write(kind + "\n")
+
+
+def totals(folder):
+    """{kind: count} over every process's file in `folder`, every kind there (0 when none counted)."""
+    found = dict.fromkeys(HELD + SAID, 0)
+    for path in glob.glob(os.path.join(folder, "*.txt")):
+        with open(path) as source:
+            for line in source:
+                kind = line.strip()
+                if kind in found:
+                    found[kind] += 1
+    return found
+
+
+def kept():
+    with open(BASELINE, encoding="utf-8") as source:
+        return json.load(source).get("suite", {})
+
+
+def said(found):
+    """One line: the counts in words."""
+    return " · ".join(f"{found[kind]} {WORDS[kind]}" for kind in HELD + SAID if found[kind] or kind in HELD)
+
+
+def check(found, baseline):
+    """(ok, lines) for a full run's counts against the baseline: more of a held count than it keeps fails."""
+    lines, ok = [], True
+    lower_them = f"python3 tests/budget.py --lower {' '.join(str(found[name]) for name in HELD)}"
+    missing = [WORDS[kind] for kind in HELD if kind not in baseline]
+    if missing:
+        lines.append(f"     no budget for {', '.join(missing)} yet: {lower_them}")
+    for kind in HELD:
+        if kind not in baseline:
+            continue
+        if found[kind] > baseline[kind]:
+            ok = False
+            lines.append(f"FAIL {found[kind]} {WORDS[kind]}, the budget is {baseline[kind]}: a test that needs one "
+                         "more says why in DECISIONS.md and raises \"suite\" in tests/architecture.json")
+        elif found[kind] < baseline[kind]:
+            lines.append(f"     {found[kind]} {WORDS[kind]}, fewer than the budget's {baseline[kind]}: {lower_them}")
+    return ok, lines
+
+
+def lower(numbers):
+    """The baseline's suite counts at most `numbers` (never a higher one); a count it does not keep yet is set."""
+    with open(BASELINE, encoding="utf-8") as source:
+        data = json.load(source)
+    suite = data.setdefault("suite", {})
+    for kind, value in zip(HELD, numbers):
+        suite[kind] = min(value, suite.get(kind, value))
+    with open(BASELINE, "w", encoding="utf-8") as out:
+        json.dump(data, out, indent=2, sort_keys=True)
+        out.write("\n")
+    print(json.dumps(suite, indent=2, sort_keys=True))
+
+
+def main(args):
+    """--check <folder> [--full]: the counts in words, held against the baseline after a full run; 1 when over it."""
+    if args[:1] == ["--lower"] and len(args) == 1 + len(HELD) and all(n.isdigit() for n in args[1:]):
+        lower([int(n) for n in args[1:]])
+        return 0
+    if args[:1] != ["--check"] or len(args) not in (2, 3) or args[2:] not in ([], ["--full"]):
+        sys.exit(__doc__)
+    found = totals(args[1])
+    print("     " + said(found))
+    if args[2:] != ["--full"]:
+        return 0
+    ok, lines = check(found, kept())
+    for line in lines or ["ok   within the budget in tests/architecture.json"]:
+        print(line)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

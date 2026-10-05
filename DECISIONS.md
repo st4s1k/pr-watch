@@ -812,9 +812,21 @@ shipped is in `CHANGELOG.md`.
   started a server.
 - **The suite has a budget, held by counts, not by the clock.** A full run counts its installs, server starts and
   Chrome starts; a ratchet in `tests/architecture.json` lets them only go down. Its time goes into queue.log for each
-  run; the goal is 10 min at 4 jobs.
+  run; the goal is 10 min at 4 jobs. tests/run.sh prints the counts ("== budget", `tests/budget.py`) and after a
+  full run holds them to `"suite"`: more fails, fewer says the `--lower` line to commit. A Chrome started again after
+  one stopped answering is said, not held.
   Why: the same "ok"; a limit on the clock fails on a busy Mac, a flake of its own; the counts are the same on any
   Mac.
+- **A test part sets up from copies: install.sh runs once per starting state for the whole run, and a part starts one
+  Chrome with a private window per test.** `box.install()` (tests/installs.py): the first sandbox that starts a given
+  way installs, every later one gets a copy with every path moved to its own folder; a copy that names another
+  folder, or a link out of its folder and the repo, fails the install. A sandbox with something running in it, a
+  failed install and one that leaves a job running install for real; test_install installs from scratch. Each page is
+  a browser context (its own cookies, storage and cache, as a new Chrome) and closes with its sandbox. A test still
+  never relies on what an earlier test changed, and keeps its assertions.
+  Why: the maintainer: "why are the fixes and tests so slow", then "ok" to this, after "how it won't compromise the
+  quality of the product": each part ran install.sh (about 6 s) and each page test started a Chrome of its own (about
+  140), and "Chrome did not answer in time" at load 50 to 70 failed the last five full runs on 2026-10-04.
 - **A flaky test is a bug: queued the same day, then fixed or deleted.** A test that fails in the full run and
   passes 3 of 3 alone does not block the release (the runner ships and names it in flaky.log) and becomes an S · bug
   queue item at once; a test flaky a second time is rewritten or deleted, never retried around.

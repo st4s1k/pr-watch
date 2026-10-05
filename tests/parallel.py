@@ -6,8 +6,11 @@
 
 A job is a part of one test class: every class is cut into parts of at most PART tests, dealt out in turn (the
 1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time. A class with a shared
-fixture (setUpClass) sets it up once per part. The jobs start in the listing's order, at most TEST_JOBS at once:
-by default the CPU count minus one; TEST_JOBS=1 runs them one after the other.
+fixture (setUpClass) sets it up once per part, but costs little there: install.sh runs once per starting state for the
+whole run and every other part gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from tests/run.sh), and a
+part starts one Chrome, each test's page a private window of its own (tests/browser.py). The jobs start in the
+listing's order, at most TEST_JOBS at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the
+other.
 
 Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
 real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh, which

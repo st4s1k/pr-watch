@@ -117,9 +117,7 @@ class GitHubAnswers(unittest.TestCase):
         self.state = folder()
 
     def flaky(self, match, times, error=None, stdout=None):
-        entry = {"match": match, "times": times, **({"stdout": stdout} if stdout is not None else {"error": error})}
-        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
-            json.dump([entry], out)
+        self.box.flaky({"match": match, "times": times, **({"stdout": stdout} if stdout is not None else {"error": error})})
 
     def tries(self, words):
         with open(os.path.join(self.box.home, ".fake-gh", "calls.log")) as log:

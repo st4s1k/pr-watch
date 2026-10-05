@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
-from sandbox import Sandbox  # noqa: E402
+from sandbox import Sandbox, set_clock  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
@@ -238,8 +238,7 @@ class Watcher(unittest.TestCase):
         with Sandbox() as box:
             box.run(CYCLE)
             before = len(box.calls())
-            with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
-                json.dump([{"match": "acme/api", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"}], out)
+            box.flaky({"match": "acme/api", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"})
             box.run(CYCLE, env={"PR_WATCH_BACKOFF": "0"})
             calls = [" ".join(call["args"]) for call in box.calls()[before:]]
             self.assertFalse([call for call in calls if "acme/web" in call], calls)
@@ -255,8 +254,7 @@ class Watcher(unittest.TestCase):
         with Sandbox() as box:
             box.repo("acme/web", setup)
             box.edit_config(lambda c: c.update(repos=c["repos"][::-1]))   # web first
-            with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
-                json.dump([{"match": "graphql", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"}], out)
+            box.flaky({"match": "graphql", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"})
             child = box.run(WATCH + ["check", "web"], env={"PR_WATCH_COUNT": "1", "PR_WATCH_GIVE_UP": "1"})
             self.assertEqual(child.returncode, 0, child.stderr)
             self.assertIn("\n# unreachable github.com gh api graphql: dial tcp 10.0.0.1:443: i/o timeout", child.stdout)
@@ -864,8 +862,7 @@ class Schedule(unittest.TestCase):
 
     def at(self, seconds):
         """The test clock, `seconds` after T0."""
-        with open(self.clock, "w") as out:
-            out.write((self.T0 + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        set_clock(self.clock, self.T0 + timedelta(seconds=seconds))
 
     def since(self, name):
         """Seconds from T0 to one of the watcher's marks; None when it has none."""

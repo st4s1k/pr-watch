@@ -820,6 +820,15 @@ shipped is in `CHANGELOG.md`.
   queue item at once; a test flaky a second time is rewritten or deleted, never retried around.
   Why: the same "ok" (Martin Fowler, "Eradicating Non-Determinism in Tests"): the last five full runs on 2026-10-04
   failed, mostly on tests that passed alone, and the same tests kept failing.
+  From 2026-10-05 until "Tests never write a file a running app reads in place" and "The test suite sets up once per
+  class" are both on main, a new flaky test is only named in flaky.log and not queued (the runner's queue-add.py
+  parks it); after that, it is queued as before. Fixed by family, not one test at a time: a clock file, the fake gh's
+  flaky.json and its fixtures are written only through tests/sandbox.py (`set_clock()`, `box.flaky()`,
+  `box.change_fixture()`: whole, under the fake gh's lock where it reads them); a guard (tests/inplace.py, in
+  test_architecture) names any other write of them, file and line.
+  Why: the maintainer (2026-10-05): "are the flaky tests actually fixed or do they always spawn new bugs that starve
+  the queue? ... if it is a perpetual loop of spawning bugs, what's the point", then "yes do all three"; three of that
+  day's fixes had one cause, a file rewritten in place while the app's loop read it.
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
@@ -957,7 +966,7 @@ shipped is in `CHANGELOG.md`.
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
   tmux): a session builds and commits; the script runs the full suite (4 jobs), pushes and releases, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
-  runs on Opus. A usage gate pauses builds while the week's use runs 15 points ahead of the calendar. Other Claude
+  runs on Opus. A usage gate pauses builds while the week's use runs 15 % ahead of the calendar. Other Claude
   sessions' edits to the installed skills are brought into the repo first, made neutral.
   Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
   Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").

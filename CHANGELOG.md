@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Tests never write a file a running app reads in place
+- **Fixed** Tests that rewrote the clock file, the fake gh's flaky.json or a fixture in place while the app or the fake
+  gh read it (16 places, and 2 release lists). They now go through tests/sandbox.py: `set_clock()`, `box.flaky()`,
+  `box.change_fixture()`, `box.hosts()` and the new `box.releases()`, written whole, under the fake gh's lock where
+  it reads them. Every test keeps its assertions.
+- **Added** A guard in test_architecture (tests/inplace.py) that names, by file and line, any other write or removal
+  of a clock file, flaky.json or a fixture in the tests.
+- **Changed** Until this and "The test suite sets up once per class" are both on main, a new flaky test is only named
+  in flaky.log, not queued. The usage gate reads "15 % ahead", not "15 points ahead".
+
 ## v1.73.6 · 2026-10-05
 
 ### A finding already in the PR's channel says "in api-199 since 11:56", not Send to channel

@@ -8,7 +8,8 @@ same commit:
 
 and hard limits for what is new: the components in dashboard/ui/ reach the server only through ui/api.js, use colour
 tokens only, one component per file, no shadow DOM, htm's ${…} (never JSX's {…}); a source file not in the baseline
-stays within 400 lines; third-party code is vendored and small, the terminal's xterm.js loads only with a terminal."""
+stays within 400 lines; third-party code is vendored and small, the terminal's xterm.js loads only with a terminal;
+the tests write a clock file, flaky.json and the fixtures only through tests/sandbox.py (tests/inplace.py)."""
 import glob
 import gzip
 import json
@@ -23,6 +24,8 @@ DASHBOARD = os.path.join(REPO, "dashboard")
 UI = os.path.join(DASHBOARD, "ui")
 BASELINE = os.path.join(TESTS, "architecture.json")
 sys.path.insert(0, DASHBOARD)
+sys.path.insert(0, TESTS)
+import inplace  # noqa: E402
 import pages  # noqa: E402
 
 MAX_LINES = 400                                          # a new source file: one job, a short read
@@ -201,6 +204,58 @@ class ThirdParty(unittest.TestCase):
         for path in glob.glob(os.path.join(DASHBOARD, "vendor", "*.js")):
             with self.subTest(library=os.path.basename(path)):
                 self.assertTrue(os.path.basename(path) in decisions, "a new library needs a line in DECISIONS.md saying why")
+
+
+class InPlaceWrites(unittest.TestCase):
+    """Tests never write a file a running app reads in place (DECISIONS, "A flaky test is a bug"): a clock file, the
+    fake gh's flaky.json and its fixtures go through sandbox.set_clock(), box.flaky() and box.change_fixture()."""
+
+    def test_the_tests_write_clocks_flaky_json_and_fixtures_only_through_the_sandbox(self):
+        self.assertEqual(inplace.found(TESTS), [], "write them with sandbox.set_clock(), box.flaky(), "
+                                                   "box.change_fixture(), box.repo() or box.hosts()")
+
+    def test_a_planted_in_place_write_is_named_with_its_file_and_line(self):
+        planted = """import json, os, pathlib, shutil
+FLAKY = os.path.join("home", ".fake-gh", "fixtures", "flaky.json")
+
+
+class Planted:
+    def setUp(self):
+        self.clock = os.path.join(self.box.tmp, "now")
+        self.log = os.path.join(self.box.tmp, "said.log")
+
+    def test(self):
+        clock = os.path.join(self.box.tmp, "now")
+        with open(clock, "w") as out:
+            out.write("2026-09-25T10:00:00Z")
+        open(self.clock, mode="w").write("2026-09-25T10:00:00Z")
+        json.dump([], open(FLAKY, "w"))
+        pathlib.Path(self.box.fake, "fixtures", "hosts.json").write_text("{}")
+        shutil.copy("saved.json", os.path.join(self.box.fake, "fixtures", "repos", "acme__api.json"))
+        os.remove(FLAKY)
+        folder = os.path.join(self.box.fake, "fixtures", "releases")
+        with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:
+            json.dump([], out)
+        with open(self.log, "a") as out:
+            out.write("fine: a log of the test's own")
+        with open(clock) as source:
+            source.read()
+        set_clock(clock, "2026-09-25T10:01:00Z")
+        self.box.flaky({"match": "pr view 215", "times": 1})
+
+    def other(self):
+        with open(self.log, "w") as out:
+            out.write("fine: self.clock is another name")
+"""
+        self.assertEqual(inplace.writes(planted, "tests/test_planted.py"), [
+            'tests/test_planted.py:12: with open(clock, "w") as out:',
+            'tests/test_planted.py:14: open(self.clock, mode="w").write("2026-09-25T10:00:00Z")',
+            'tests/test_planted.py:15: json.dump([], open(FLAKY, "w"))',
+            'tests/test_planted.py:16: pathlib.Path(self.box.fake, "fixtures", "hosts.json").write_text("{}")',
+            'tests/test_planted.py:17: shutil.copy("saved.json", os.path.join(self.box.fake, "fixtures", "repos", '
+            '"acme__api.json"))',
+            'tests/test_planted.py:18: os.remove(FLAKY)',
+            'tests/test_planted.py:20: with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:'])
 
 
 def lower(raised=None):

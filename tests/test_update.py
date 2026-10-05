@@ -1551,10 +1551,8 @@ class QuickLook(Copies):
 
     def listed(self, *tags):
         """The fake gh's release list of acme/pr-watch."""
-        folder = os.path.join(self.box.fake, "fixtures", "releases")
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:
-            json.dump([{"tag_name": tag, "draft": False, "prerelease": False, "assets": []} for tag in tags], out)
+        self.box.releases("acme/pr-watch", [{"tag_name": tag, "draft": False, "prerelease": False, "assets": []}
+                                            for tag in tags])
 
     def start(self, minutes):
         """One start of the watcher `minutes` from now. Returns the release-list requests it made."""
@@ -1825,8 +1823,7 @@ class Release(Copies):
 
     def test_a_release_gh_does_not_create_is_reported(self):
         """The tag is pushed, the release not made: it says so, with the command, and the Errors panel has it."""
-        with open(os.path.join(self.box.fake, "fixtures", "flaky.json"), "w") as out:
-            json.dump([{"match": "release create", "times": 1, "error": "HTTP 422: Validation Failed"}], out)
+        self.box.flaky({"match": "release create", "times": 1, "error": "HTTP 422: Validation Failed"})
         result = self.release("v1.1.0", "--no-dmg")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("gh release create failed", result.stderr)

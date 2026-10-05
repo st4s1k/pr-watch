@@ -109,6 +109,25 @@ class Facts:
                         '-F', 'name=' + name, '-F', 'number=' + number], repo)
         return pr_info(raw or {})
 
+    def watched(self, paths):
+        """The channel files this session watches now: read.py runs under the session's Claude process, and so does a
+        watch it started (a Monitor's shell); one of those whose command names the file. Another session's watch on the
+        same file (PR Watch's review side) runs under another process and does not count."""
+        out = self._run(['ps', '-ax', '-o', 'pid=,ppid=,command='], None) or ''
+        kids, cmd = {}, {}
+        for line in out.splitlines():
+            parts = line.strip().split(None, 2)
+            if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                kids.setdefault(int(parts[1]), []).append(int(parts[0]))
+                cmd[int(parts[0])] = parts[2]
+        mine, todo = set(), [os.getppid()]
+        while todo:
+            for k in kids.get(todo.pop(), []):
+                if k not in mine and k != os.getpid():
+                    mine.add(k)
+                    todo.append(k)
+        return {p for p in paths if any(p in cmd.get(k, '') for k in mine)}
+
     def runs(self, repo, branch):
         return self._gh(['run', 'list', '--branch', branch, '--limit', '10', '--json',
                          'databaseId,status,conclusion,workflowName,headSha,event'], repo) or []
@@ -143,6 +162,9 @@ class FakeFacts:
 
     def runs(self, repo, branch):
         return self.f.get('runs', {}).get(branch, [])
+
+    def watched(self, paths):
+        return {p for p in paths if p in self.f.get('watching', []) or os.path.basename(p) in self.f.get('watching', [])}
 
 
 PR_QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -455,7 +477,17 @@ def registry_file(name, regs):
     return ''
 
 
-def joined_channels(refs, regs, root):
+def pr_channels(state):
+    """PR Watch's review channels: file → (repo, PR number), from its channels/pr-channels.json."""
+    try:
+        with open(os.path.join(state, 'channels', 'pr-channels.json')) as f:
+            d = json.load(f)
+    except (OSError, ValueError, TypeError):
+        return {}
+    return {v['file']: (v.get('repo', ''), v.get('pr')) for v in d.values() if isinstance(v, dict) and v.get('file')}
+
+
+def joined_channels(refs, regs, root, facts=None, story='', review=None, branches=None):
     """The channels this session joined, opened or wrote to ({file} or {name}, maybe {alias}), each as: its name,
     sides, which side this session is, the last message, the messages for it since it last wrote, open or not."""
     out, seen = [], set()
@@ -480,9 +512,17 @@ def joined_channels(refs, regs, root):
                if m[2] != me and m[3] in (me, 'all') and m[4].strip().lower() != 'ack'] if me else []
         closed = any(m[4].strip().lower() == 'close' for m in msgs)
         left = bool(mine) and msgs[mine[-1]][4].strip().lower() == 'leave'
+        # May the board rejoin it without asking? Only a channel of the work checked out now: one in the story folder,
+        # or PR Watch's review channel of a PR whose branch is checked out (its auto-fix works in this checkout)
+        repo_pr = (review or {}).get(path)
+        auto = bool(story and os.path.dirname(path) == story) or \
+            bool(repo_pr and (branches or {}).get(repo_pr[1]) == (branches or {}).get('HEAD'))
         out.append({'name': c['name'], 'file': path, 'sides': c['sides'], 'me': me,
                     'last': (c['last'] or {}).get('time', ''), 'new': new,
-                    'state': 'closed' if closed else 'left' if left else 'open'})
+                    'state': 'closed' if closed else 'left' if left else 'open', 'auto': auto})
+    watched = facts.watched({c['file'] for c in out if c['state'] == 'open'}) if facts else set()
+    for c in out:
+        c['watching'] = c['file'] in watched
     return out
 
 
@@ -924,7 +964,7 @@ def short(key):
     return key.split('-')[-1]
 
 
-def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
+def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state=''):
     root = facts.root(cwd)
     if not root:
         return {'ok': False, 'why': 'not a git repository: ' + cwd}
@@ -1029,7 +1069,10 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
     approved = [p for p in open_prs if p['status'] == 'approved']
     pick = lambda p: {'number': p['number'], 'url': p['url'], 'status': p['status'], 'key': p['key']}
 
-    joined_all = joined_channels(joined, regs, root)
+    branches = {p['number']: p['branch'] for s in subs for p in s['prs']}
+    branches['HEAD'] = head
+    review = {f: rp for f, rp in pr_channels(state).items() if rp[0] and (service == rp[0] or service.endswith('-' + rp[0]))}
+    joined_all = joined_channels(joined, regs, root, facts, folder, review, branches)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])
@@ -1094,7 +1137,7 @@ def main(argv=None):
     else:
         state = a.state_dir if a.state_dir is not None else config('state_dir')
         out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'), a.pin_head,
-                    json.loads(a.joined or '[]'), registries(tickets, state))
+                    json.loads(a.joined or '[]'), registries(tickets, state), state)
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1 if sys.stdout.isatty() else None)
     sys.stdout.write('\n')
 

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
-import { add, fromToolCall, fromUserText, scan } from '../hooks/joins.js'
+import { add, due, fromToolCall, fromUserText, joinPrompt, scan } from '../hooks/joins.js'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture
@@ -16,7 +16,7 @@ const pane = (columns: number) => ({
   props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset: 0, bodyRows: 45 }, view: {} },
 }) as const
 
-function stubs(on, opts: { probe?: object, board?: object, placed?: boolean } = {}) {
+function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown> } = {}) {
   const calls = { blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
   const clock = mock.clock(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -30,7 +30,8 @@ function stubs(on, opts: { probe?: object, board?: object, placed?: boolean } = 
   })
   on('process.run', ($, e) => {
     calls.runs.push([...e.argv])
-    const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--json') ? (opts.board || BOARD) : null
+    const board = typeof opts.board === 'function' ? opts.board() : opts.board
+    const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--json') ? (board || BOARD) : null
     return { value: { exitCode: 0, stdout: answer ? JSON.stringify(answer) : '', stderr: '' } }
   })
   on('ui.status', ($, e) => {
@@ -43,6 +44,12 @@ function stubs(on, opts: { probe?: object, board?: object, placed?: boolean } = 
   })
   on('ui.log', () => ({ value: undefined }))
   on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }))
+  const saved = opts.store || new Map<string, unknown>()
+  on('store.get', ($, e) => ({ value: saved.get(e.key) }))
+  on('store.set', ($, e) => {
+    saved.set(e.key, e.value)
+    return { value: undefined }
+  })
   on('ui.blit', ($, e) => {
     calls.blits.push(e.key)
     return { value: {} }
@@ -301,18 +308,74 @@ test('channels joined before the module loaded, and joined since, go to the read
   expect(joinedArg()).toEqual([{ name: 'abc-1' }, { file: '/t/CHANNEL-API-WEB.md' }])
 })
 
-test('the channels card: each joined channel with its side, last message and what is new', () => {
+test('the channels card: each joined channel with its side, last message, what is new, watching or not', () => {
   const chan = BOARD.joined[0]
-  const data = { ...BOARD, joined: [chan, { ...chan, name: 'abc-7', file: '/t/CHANNEL-X.md', new: [{ from: 'web', time: '13:02', what: 'done' }, { from: 'web', time: '13:05', what: 'and this' }] }] }
+  const data = { ...BOARD, joined: [chan, { ...chan, name: 'abc-7', file: '/t/CHANNEL-X.md', watching: true, new: [{ from: 'web', time: '13:02', what: 'done' }, { from: 'web', time: '13:05', what: 'and this' }] }] }
   const rows = board(data, 95, []).find((n) => n.key === 'channels').rows
-  const text = (r) => r.segs.map((x) => (x.btn ? x.btn.label : x.t)).join('').replace(/ {2,}/g, '  ').trimEnd()
+  const text = (r) => r.segs.map((x) => (x.btn ? '[' + x.btn.label + ']' : x.paint ? '*' : x.t)).join('').replace(/ {2,}/g, '  ').trimEnd()
   const sides = rows[1].segs.filter((x) => x.t === 'invoices' || x.t === 'platform')
   expect(sides).toEqual([{ t: 'invoices' }, { t: 'platform', d: true }])    // this session's side in full colour
   expect(rows.map(text)).toEqual([
-    'CHANNELS  joined in this session',
-    'abc-101-schema  invoices ⇄ platform · last 12:21  nothing new',
-    'abc-7  invoices ⇄ platform · last 12:21  2 new for you  web 13:05',
+    'CHANNELS  joined in this session  [auto-rejoin off]',
+    '[abc-101-schema]  invoices ⇄ platform · last 12:21  ○ not watching  [rejoin]',
+    '[abc-7]  invoices ⇄ platform · last 12:21  2 new  ● watching',
   ])
+  const rejoining = board(data, 95, [], '', { rejoining: [chan.file] }).find((n) => n.key === 'channels').rows
+  expect(text(rejoining[1])).toBe('[abc-101-schema]  invoices ⇄ platform · last 12:21  * rejoining')
+})
+
+test('which channels rejoin by themselves, and with what prompt', () => {
+  const c = { name: 'abc-7', file: '/t/CHANNEL-X.md', me: 'invoices', state: 'open', watching: false, auto: true, new: [{ from: 'web' }] }
+  expect(joinPrompt(c)).toBe('/open-channel join abc-7 invoices')
+  expect(joinPrompt({ ...c, me: '' })).toBe('/open-channel join abc-7')
+  expect(due([c], {}, 0, 600000)).toEqual([c])
+  expect(due([{ ...c, watching: true }], {}, 0, 600000)).toEqual([])          // already watching
+  expect(due([{ ...c, auto: false }], {}, 0, 600000)).toEqual([])             // not the checked-out work: button only
+  expect(due([{ ...c, new: [] }], {}, 0, 600000)).toEqual([])                 // nothing waits: no turn spent
+  expect(due([{ ...c, state: 'left' }], {}, 0, 600000)).toEqual([])
+  expect(due([c], { '/t/CHANNEL-X.md': 0 }, 599999, 600000)).toEqual([])     // asked less than 10 minutes ago
+  expect(due([c], { '/t/CHANNEL-X.md': 0 }, 600000, 600000)).toEqual([c])
+})
+
+test('the rejoin button; auto-rejoin is off until turned on, then only for the checked-out work', async ($, on) => {
+  const waiting = { ...BOARD.joined[0], new: [{ from: 'platform', time: '12:30', what: 'one more thing' }] }
+  const boards = [{ ...BOARD, joined: [{ ...waiting, auto: false }] }, { ...BOARD, joined: [waiting] }]
+  let which = 1
+  const saved = new Map<string, unknown>()
+  const { calls, clock } = stubs(on, { board: () => boards[which], store: saved })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await clock.advance(30 * 1000)
+  expect(calls.toasts).toEqual([])                              // off by default: a waiting message changes nothing
+  expect((await ui.find({ key: 'auto-rejoin' })).props.label).toBe('auto-rejoin off')
+  await ui.press({ key: 'rejoin-abc-101-schema' })
+  expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
+  which = 0
+  await ui.press({ key: 'auto-rejoin' })
+  expect(saved.get('autoRejoin')).toBe(true)
+  await clock.advance(11 * 60 * 1000)
+  expect(calls.toasts.length).toBe(2)                           // on, but not the checked-out work: nothing
+  which = 1
+  await clock.advance(30 * 1000)
+  expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: a message waits for you')
+  const n = calls.toasts.length
+  await clock.advance(60 * 1000)
+  expect(calls.toasts.length).toBe(n)                           // once, not every read
+})
+
+test('a long legend drops the step count, then planning, before it would overflow', () => {
+  const legend = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged'].map((label) => ({ label, count: 1, tone: 'amber' }))
+  for (const columns of [60, 80, 95]) {
+    const row = allRows(board({ ...BOARD, legend }, columns, [])).find((r) => r.key === 'legend')
+    expect(rowWidth(row)).toBeLessThan(innerWidth(columns) + 1)
+  }
+})
+
+test('a channel row fits at 80 columns with its rejoin button', () => {
+  const c = { ...BOARD.joined[0], name: 'acme-invoices-152', sides: 'review ⇄ invoices', me: 'invoices', new: [1, 2].map((i) => ({ from: 'review', time: '17:1' + i, what: 'f' + i })) }
+  const rows = board({ ...BOARD, joined: [c] }, 80, []).find((n) => n.key === 'channels').rows
+  for (const r of rows) expect(rowWidth(r)).toBeLessThan(innerWidth(80) + 1)
 })
 
 test('every line fits its card at 80 and 95 columns, collapsed and opened', () => {

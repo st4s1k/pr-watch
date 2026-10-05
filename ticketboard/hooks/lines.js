@@ -177,10 +177,24 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
     segs: [{ paint: { key: 'bar', kind: 'bar', columns: barW, parts: b.segments || [], total: b.total }, alt: barAlt(b, barW) },
       T('  '), T(pct.padStart(4), { b: true })],
   })
+  // The legend; with no room left, the step count goes first (the percentage says it), then planning
   const legend = []
-  for (const l of data.legend) legend.push(T('● ', tone(l.tone)), T(`${l.count} ${l.label}`), T('    '))
-  legend.push(T(data.planning.done ? '✓ ' : '○ ', data.planning.done ? { c: 'green' } : { d: true }), T('planning', { d: true }))
-  story.push({ key: 'legend', segs: spread(legend, [T(`${b.done} of ${b.total} steps`, { d: true })], w) })
+  const items = data.legend.map((l) => [T('● ', tone(l.tone)), T(`${l.count} ${l.label}`), T('   ')])
+  let used = 0
+  items.forEach((it, i) => {
+    const iw = it.reduce((n, x) => n + segWidth(x), 0)
+    const more = items.length - i
+    if (legend.length === i * 3 && used + iw <= w - (more > 1 ? 9 : 0)) {
+      legend.push(...it)
+      used += iw
+    } else if (legend.length === i * 3) legend.push(T(`+${more} more`, { d: true }), T('   '))
+  })
+  const plan = [T(data.planning.done ? '✓ ' : '○ ', data.planning.done ? { c: 'green' } : { d: true }), T('planning', { d: true })]
+  const steps = [T(`${b.done} of ${b.total} steps`, { d: true })]
+  const widthOf = (xs) => xs.reduce((n, x) => n + segWidth(x), 0)
+  const legendRow = widthOf(legend) + widthOf(plan) + 1 + widthOf(steps) <= w ? spread([...legend, ...plan], steps, w)
+    : widthOf(legend) + widthOf(plan) <= w ? [...legend, ...plan] : legend
+  story.push({ key: 'legend', segs: legendRow })
   nodes.push(card('story', story))
 
   // Planning, while steps 1–6 are not all done
@@ -281,7 +295,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (next.length) nodes.push(card('next', next))
 
   // Channels: the ones this session joined, then the story folder's it has not; each name opens its file
-  const chans = channelRows(data, w)
+  const chans = channelRows(data, w, clock.rejoining || [], Boolean(clock.auto))
   if (chans.length) nodes.push(card('channels', chans))
 
   // Keycap buttons under the cards, in line with the cards' text
@@ -334,13 +348,14 @@ function stackLines(chains, subs, w) {
 }
 
 // One row per channel: name (opens the file), sides, this session's side, the last message, what is new for it
-function channelRows(data, w) {
+function channelRows(data, w, rejoining = [], auto = false) {
   const joined = data.joined || []
   const files = new Set(joined.map((c) => c.file))
   const story = (data.channels || []).filter((c) => !files.has(c.file))
   if (!joined.length && !story.length) return []
   const ended = data.joined_ended ? ` · ${data.joined_ended} closed or left` : ''
-  const rows = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T((joined.length ? 'joined in this session' : 'in the story folder') + ended, { d: true })], w) }]
+  const toggle = joined.length ? [T('   '), { btn: { key: 'auto-rejoin', label: 'auto-rejoin ' + (auto ? 'on' : 'off'), press: 'toggle-auto', plain: true, hotkey: 'a', ...(auto ? {} : { dim: true }) } }] : []
+  const rows = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T((joined.length ? 'joined in this session' : 'in the story folder') + ended, { d: true }), ...toggle], w) }]
   const nameW = Math.min(22, Math.max(...[...joined, ...story].map((c) => c.name.length)) + 2)
   // The sides with this session's own in full colour, the others dim; then when the last message came
   const facts = (c, room) => {
@@ -360,11 +375,16 @@ function channelRows(data, w) {
     }
   }
   for (const c of joined) {
+    // Watching (this session's watch runs) or not, what waits for it, and a button to join again when it does not
     const n = c.new.length
-    const status = c.state === 'closed' ? [T('closed', { d: true })] : c.state === 'gone' ? [T('file gone', { d: true })]
-      : c.state === 'left' ? [T('you left', { d: true })]
-        : n ? [T(`${n} new for you`, { c: 'amber' }), T(`  ${c.new[n - 1].from} ${c.new[n - 1].time}`, { d: true })]
-          : [T('nothing new', { d: true })]
+    const status = []
+    if (n) status.push(T(`${n} new`, { c: 'amber' }), T('  '))
+    if (c.watching) status.push(T('● ', { c: 'green' }), T('watching', { d: true }))
+    else if (rejoining.includes(c.file)) status.push(spin('spin-rejoin-' + c.name), T(' rejoining', { c: 'blue' }))
+    else {
+      status.push(T('○ ', { c: 'amber' }), T('not watching', { c: 'amber' }), T('  '),
+        { btn: { key: 'rejoin-' + c.name, label: 'rejoin', press: 'rejoin:' + c.file } })
+    }
     rows.push(line(c, 'chan-' + c.name, status))
   }
   for (const c of story) {

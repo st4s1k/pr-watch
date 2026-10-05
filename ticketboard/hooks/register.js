@@ -9,7 +9,7 @@
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
-import { add, fromToolCall, fromUserText, scan } from './joins.js'
+import { add, due, fromToolCall, fromUserText, joinPrompt, scan } from './joins.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -31,6 +31,10 @@ let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let opened = []         // subtasks whose steps are shown
 let joined = []         // the channels this session joined, opened or wrote to: { file } or { name, alias? }
+let rejoined = {}       // channel file → clock time this board last asked the session to join it again
+const REJOIN_AGAIN_MS = 10 * 60 * 1000
+const AUTO_KEY = 'autoRejoin'
+let auto = false        // rejoin by itself: off until the person turns it on; kept in $.store, for every session
 let nextCheck = 0       // clock time of the next GitHub check while the pane is open
 let left = null         // seconds until then, drawn on the pane
 let checking = false    // a read that asks GitHub runs now
@@ -67,6 +71,7 @@ async function read($, fresh) {
     problem = 'could not read the board: ' + err.message
   }
   checking = false
+  await autoRejoin($)
   $.ui.status(problem || statusLine(data))
   $.ui.invalidate('ui.render')
 }
@@ -111,6 +116,24 @@ async function spinFrame($) {
   }
 }
 
+// Ask the session to join a channel again: the open-channel skill reads the log, answers what waits, and watches
+async function rejoin($, c, why) {
+  rejoined = { ...rejoined, [c.file]: await $.clock.now() }
+  $.prompt.submit({ text: joinPrompt(c) }).catch(() => {})
+  $.ui.toast('Rejoining ' + c.name + (why ? ': ' + why : ''))
+  $.ui.invalidate('ui.render')
+}
+
+// By itself only when a message waits for this session in a channel of the work checked out now and nothing
+// watches it; at most once per channel every REJOIN_AGAIN_MS. Anything else gets the row's rejoin button.
+async function autoRejoin($) {
+  if (!auto || !data || !data.ok) return
+  const now = await $.clock.now()
+  const watched = new Set((data.joined || []).filter((c) => c.watching).map((c) => c.file))
+  rejoined = Object.fromEntries(Object.entries(rejoined).filter(([f]) => !watched.has(f)))   // joined again: done
+  for (const c of due(data.joined, rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, 'a message waits for you')
+}
+
 function pin(key) {
   pinned = key
   pinHead = null                               // the read sets it to the branch checked out now
@@ -125,6 +148,23 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
+  if (what.startsWith('rejoin:')) {
+    const c = ((data && data.joined) || []).find((x) => x.file === what.slice(7))
+    if (c) await rejoin($, c, '')
+    return
+  }
+  if (what === 'toggle-auto') {
+    auto = !auto
+    try {
+      await $.store.set(AUTO_KEY, auto)
+    } catch (err) {
+      // kept for this session only
+    }
+    $.ui.toast('Auto-rejoin ' + (auto ? 'on: a channel of the checked-out work that has a message for you is joined again' : 'off'))
+    if (auto) await autoRejoin($)
+    $.ui.invalidate('ui.render')
+    return
+  }
   if (what === 'refresh') {
     if (inflight) await inflight               // a local read now would not ask GitHub
     await schedule($)
@@ -163,6 +203,11 @@ export function register(on) {
     reader = script
     cwd = e.cwd
     known = Boolean(probe.key)
+    try {
+      auto = (await $.store.get(AUTO_KEY)) === true
+    } catch (err) {
+      auto = false
+    }
     // The channels joined before this module loaded (a reload, /reload-plugins): from the transcript
     try {
       for (const ref of scan(await $.session.messages())) joined = add(joined, ref).refs
@@ -320,7 +365,7 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking }).map((n) => (n.k === 'card'
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined), auto }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,
           paddingX: CARD_PAD, children: n.rows.map(line),

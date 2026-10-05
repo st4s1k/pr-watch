@@ -58,3 +58,11 @@ export function add(refs, ref) {
   if (ref.alias && !refs[same].alias) return { refs: refs.map((r, i) => (i === same ? { ...r, alias: ref.alias } : r)), changed: true }
   return { refs, changed: false }
 }
+
+// What the board submits to join a channel again: the open-channel skill's own join line, with this session's side
+export const joinPrompt = (c) => '/open-channel join ' + c.name + (c.me ? ' ' + c.me : '')
+
+// The channels to join again by themselves now: still open, not watched, of the work checked out (`auto`), with a
+// message waiting for this session, and not asked for in the last `againMs`
+export const due = (joined, asked, now, againMs) => (joined || []).filter((c) => c.state === 'open' && !c.watching &&
+  c.auto && c.new.length && !(c.file in asked && now - asked[c.file] < againMs))

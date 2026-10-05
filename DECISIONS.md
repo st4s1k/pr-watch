@@ -784,6 +784,12 @@ shipped is in `CHANGELOG.md`.
   suite names each failed test and its first error line in queue.log.
   Why: 39 suite runs in two days needed a rerun of about 10 min each, all for tests that passed alone (the maintainer
   agreed to fix them, 2026-10-03).
+- **No test shows a notification on the Mac's screen.** Each test job writes its notifications to a log of its own
+  (tests/parallel.py; tests/sandbox.py for a module run alone), and `tests/noscreen`, first on the job's PATH,
+  refuses osascript and terminal-notifier and fails the job, naming what it would have shown.
+  Why: the maintainer (2026-10-04): "why do I see these notifications with no jobs/workers running, no PRs being
+  reviewed", "why does clicking on the notification opens an empty script editor": a test's error went to the real
+  osascript at the start of every suite run.
 - **Words and logic are tested as plain functions; a server, tmux and Chrome only for what needs them.** What a card,
   a line or a question says, an order, a decision: the test calls the function that makes it, with no install,
   server, browser or tmux (milliseconds). A browser test only for what only a browser shows (layout, a click, a

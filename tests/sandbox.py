@@ -58,6 +58,13 @@ OPEN = set()                                          # the sandboxes not closed
 AUTHOR = {"GIT_AUTHOR_NAME": "Test Author", "GIT_AUTHOR_EMAIL": "author@example.com",   # the sandbox HOME has no
           "GIT_COMMITTER_NAME": "Test Author", "GIT_COMMITTER_EMAIL": "author@example.com"}   # git config
 
+# A module run alone, not by tests/run.sh (tests/parallel.py gives each job a log): notify() in this process writes
+# to a log too, never to the Mac's screen.
+if not os.environ.get("PR_WATCH_NOTIFIER_LOG"):
+    NOTICES = tempfile.mkdtemp(prefix="pr-watch-notices-")
+    atexit.register(shutil.rmtree, NOTICES, True)
+    os.environ.update(PR_WATCH_NOTIFIER_LOG=os.path.join(NOTICES, "notifications.log"), PR_WATCH_NO_SYSTEM_NOTIFIER="1")
+
 
 def fill(text, values, at=None):
     def when(found):

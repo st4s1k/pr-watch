@@ -7,7 +7,6 @@ panel with its Health section and toasts, the Activity panel, the themes, the he
 line (the links in the tabs row), the update dialog and What's new, the page with browser storage off, and the README
 pictures (docs/development/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error
 this process reports itself is announced to a file in its own temp folder, never on the screen."""
-import atexit
 import base64
 import contextlib
 import json
@@ -28,9 +27,6 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-NOTICES = tempfile.mkdtemp(prefix="pr-watch-notices-")
-atexit.register(shutil.rmtree, NOTICES, True)
-os.environ["PR_WATCH_NOTIFIER_LOG"] = os.path.join(NOTICES, "notifications.log")
 import browser  # noqa: E402
 import prwatch  # noqa: E402
 from sandbox import Sandbox, local_zone  # noqa: E402

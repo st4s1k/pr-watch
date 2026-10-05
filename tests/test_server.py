@@ -1,7 +1,6 @@
 """The dashboard server's API in a sandbox: a temp HOME, a temp config, the fake gh (every change it would
 make on GitHub is only recorded) and the fake launchctl. An error this process reports itself is announced to a
 file in its own temp folder, never on the screen."""
-import atexit
 import fcntl
 import http.client
 import json
@@ -11,7 +10,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unittest
@@ -26,9 +24,6 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-NOTICES = tempfile.mkdtemp(prefix="pr-watch-notices-")
-atexit.register(shutil.rmtree, NOTICES, True)
-os.environ["PR_WATCH_NOTIFIER_LOG"] = os.path.join(NOTICES, "notifications.log")
 import prwatch  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 

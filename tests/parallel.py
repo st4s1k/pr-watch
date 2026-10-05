@@ -10,10 +10,12 @@ fixture (setUpClass) sets it up once per part. The jobs start in the listing's o
 by default the CPU count minus one; TEST_JOBS=1 runs them one after the other.
 
 Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
-real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh,
-which gives this process a TMPDIR of its own, reports it. Each test sandbox has its own dashboard ports
-(tests/sandbox.py), so jobs never take each other's. On Ctrl-C (it reaches the jobs too) or SIGTERM no new job
-starts, and the running ones are waited for: they close their sandboxes first.
+real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh, which
+gives this process a TMPDIR of its own, reports it. No job shows a notification on the Mac's screen: its
+notifications go to a log in its folder (PR_WATCH_NOTIFIER_LOG), and tests/noscreen comes first on its PATH, so a
+test that would still run osascript or terminal-notifier is refused there and fails its job. Each test sandbox has
+its own dashboard ports (tests/sandbox.py), so jobs never take each other's. On Ctrl-C (it reaches the jobs too) or
+SIGTERM no new job starts, and the running ones are waited for: they close their sandboxes first.
 
 The jobs' outputs come in a fixed order, each one whole, as soon as it and the jobs before it are done; a
 failed job's output comes at the end. The last lines add up every job in unittest's words: "Ran N tests in
@@ -33,6 +35,8 @@ from concurrent.futures import ThreadPoolExecutor
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 PART = 3
+NO_SCREEN = os.path.join(TESTS, "noscreen")          # osascript and terminal-notifier that refuse, first on PATH
+NOTICES, SHOWN = "notifications.log", "screen.log"   # in a job's folder: its notifications, and what it tried to show
 FAILED_LOAD = "unittest.loader._FailedTest."        # a name unittest could not load: run as its own job
 RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 RESULT = re.compile(r"^(OK|FAILED)(?: \((.*)\))?$", re.M)
@@ -103,14 +107,25 @@ def total(results, seconds):
             f"{word}{f' ({details})' if details else ''}")
 
 
-def isolated(name, args, **how):
+def isolated(name, args, tests=None, **how):
     """Runs Python with the args in a new folder named name-XXXXXXXX inside this process's TMPDIR: that folder is
-    its TMPDIR, and an empty folder in it its HOME. Both are removed if it left them empty."""
+    its TMPDIR, and an empty folder in it its HOME. Both are removed if it left them empty. A run that tried to show
+    a notification on the Mac's screen fails, with a failure in unittest's words for `tests` (its class; else name)
+    saying what (screen())."""
     folder = tempfile.mkdtemp(prefix=name + "-")
     home = os.path.join(folder, "home")
     os.mkdir(home)
-    done = subprocess.run([sys.executable, "-W", "ignore::ResourceWarning", *args], cwd=REPO, text=True,
-                          env=dict(os.environ, TMPDIR=folder, HOME=home), stdin=subprocess.DEVNULL, **how)
+    notices, shown = os.path.join(folder, NOTICES), os.path.join(folder, SHOWN)
+    env = dict(os.environ, TMPDIR=folder, HOME=home, PR_WATCH_NOTIFIER_LOG=notices, PR_WATCH_NO_SYSTEM_NOTIFIER="1",
+               TEST_SCREEN_LOG=shown, PATH=NO_SCREEN + os.pathsep + os.environ.get("PATH", ""))
+    done = subprocess.run([sys.executable, "-W", "ignore::ResourceWarning", *args], cwd=REPO, text=True, env=env,
+                          stdin=subprocess.DEVNULL, **how)
+    said = screen(shown, tests or name)
+    if said:
+        done.returncode = done.returncode or 1
+        done.stdout = (done.stdout or "") + said
+    if os.path.exists(notices):
+        os.remove(notices)
     for empty in (home, folder):
         try:
             os.rmdir(empty)
@@ -119,12 +134,33 @@ def isolated(name, args, **how):
     return done
 
 
+def screen(shown, tests):
+    """What a job tried to show on the Mac's screen (tests/noscreen recorded each call in `shown`), as a failure of
+    `tests` in unittest's words, so the runner's failed-tests.py names it; "" when nothing. Removes the record."""
+    if not os.path.exists(shown):
+        return ""
+    with open(shown, errors="replace") as source:
+        lines = [line.strip() for line in source if line.strip()]
+    os.remove(shown)
+    calls = []
+    for line in lines:
+        try:
+            calls.append(" ".join(json.loads(line)))
+        except ValueError:                             # a line cut short (the job was stopped while it wrote)
+            calls.append(line)
+    return ("=" * 70 + f"\nFAIL: notifications ({tests})\n" + "-" * 70 + "\nTraceback (most recent call last):\n"
+            "  tests/noscreen refused it: a test may not show a notification on the Mac's screen\n"
+            + "".join(f"AssertionError: a test would have shown a notification on the Mac's screen: {call}\n"
+                      for call in calls))
+
+
 def run(job, index):
     """Runs one job; returns (output, exit code, seconds)."""
     label, ids = job
     name = f"{index + 1:02d}-" + label.replace(" ", "-").replace("/", "-of-")      # 05-test_server.Changes-2-of-8
     started = time.time()
-    done = isolated(name, ["-m", "unittest", "-v", *ids], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    done = isolated(name, ["-m", "unittest", "-v", *ids], tests=ids[0].rsplit(".", 1)[0], stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT)
     return done.stdout, done.returncode, time.time() - started
 
 

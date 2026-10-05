@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tests never show a notification on the Mac's screen
+- **Fixed** A suite run no longer puts "PR watch · Error · channels: api #199 …" on the Mac's screen (a click opened
+  an empty Script Editor). tests/test_channelauto.py's failed-join test reported an error with no notifier log set,
+  so notify() ran the real osascript. Each test job now writes its notifications to a log of its own, a module run
+  without tests/run.sh gets one from tests/sandbox.py, and test_channelauto checks the line in its own log.
+- **Added** A guard: tests/noscreen comes first on every job's PATH, and its osascript and terminal-notifier refuse
+  and fail the job in unittest's words, naming what it would have shown, so the runner's queue.log names it too.
+
 ## v1.72.3 · 2026-10-05
 
 ### The Review now card test passes every time

@@ -79,6 +79,18 @@ class Parallel(unittest.TestCase):
             with open(os.path.join(tempfile.gettempdir(), "left-behind"), "w"):
                 pass
 
+    class Notifies(unittest.TestCase):
+        """A test with no notifier log that notifies, as test_channelauto's failed join did, for the run below."""
+
+        def test_notifies(self):
+            if shutil.which("osascript") != os.path.join(TESTS, "noscreen", "osascript"):   # else on the screen
+                self.skipTest("only in a job of tests/parallel.py, where tests/noscreen refuses osascript")
+            state = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, state, True)
+            with mock.patch.dict(os.environ):
+                os.environ.pop("PR_WATCH_NOTIFIER_LOG")
+                prwatch.notify({"state_dir": state}, "api #199: a test notification")
+
     def test_each_class_is_cut_into_parts_dealt_out_in_turn(self):
         listed = [{"id": f"tests.test_a.Slow.test_{n}", "class": "tests.test_a.Slow"} for n in range(7)]
         listed += [{"id": "tests.test_a.Fast.test_x", "class": "tests.test_a.Fast"},
@@ -156,6 +168,56 @@ class Parallel(unittest.TestCase):
                                      r"01-test_harness\.Parallel\.Leaves-\w+/left-behind\n")
         self.assertRegex(run.stdout.splitlines()[-1], r"^SOME CHECKS FAILED \(Ran 1 test in \d+\.\d{3}s OK \)$")
         self.assertEqual(os.listdir(folder), [], "tests/run.sh deletes its temp folder in any case")
+
+    def test_a_test_that_would_show_a_notification_on_the_screen_fails_its_job(self):
+        """Item: "PR watch · Error · channels: api #199 …" came on the maintainer's screen at the start of suite runs:
+        test_channelauto set no notifier log, so notify() ran osascript (a click opened Script Editor)."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_harness.Parallel.Notifies"],
+                             cwd=REPO, env=dict(os.environ, TMPDIR=folder), capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertIn("-- test_harness.Parallel.Notifies · 1 test · ", run.stdout)
+        self.assertIn(" · FAILED, its output is at the end", run.stdout)
+        self.assertIn("\nFAIL: notifications (tests.test_harness.Parallel.Notifies)\n", run.stdout,
+                      "in unittest's words: the runner's failed-tests.py names it")
+        shown = re.findall(r"^AssertionError: a test would have shown a notification on the Mac's screen: (\S+) .*$",
+                           run.stdout, flags=re.M)
+        self.assertEqual(shown, ["terminal-notifier", "osascript"], run.stdout)
+        self.assertIn("api #199: a test notification", run.stdout)
+        self.assertEqual(os.listdir(folder), [], "the job's records are removed with its folder")
+
+    def test_a_job_writes_its_notifications_to_a_log_of_its_own(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        probe = ("import os, shutil; log = os.environ['PR_WATCH_NOTIFIER_LOG']; open(log, 'a').write('{}\\n');"
+                 " print(log, os.environ['PR_WATCH_NO_SYSTEM_NOTIFIER'], shutil.which('osascript'),"
+                 " shutil.which('terminal-notifier'))")
+        with mock.patch.object(tempfile, "tempdir", folder):
+            job = parallel.isolated("01-probe", ["-c", probe], capture_output=True)
+        log, system, osascript, notifier = job.stdout.split()
+        self.assertRegex(log, "^" + re.escape(folder + "/01-probe-") + r"\w+/notifications\.log$")
+        self.assertEqual((system, osascript, notifier), ("1", os.path.join(TESTS, "noscreen", "osascript"),
+                                                         os.path.join(TESTS, "noscreen", "terminal-notifier")))
+        self.assertEqual(job.returncode, 0, "finding them is no notification")
+        self.assertEqual(os.listdir(folder), [], "the log goes with the job's folder")
+
+    def test_a_module_run_alone_gets_a_notifier_log_of_its_own(self):
+        """Run without tests/run.sh (python3 -m unittest tests.test_x), a module that imports tests/sandbox.py still
+        notifies into a log."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        env = {key: value for key, value in os.environ.items()
+               if key not in ("PR_WATCH_NOTIFIER_LOG", "PR_WATCH_NO_SYSTEM_NOTIFIER")}
+        probe = ("import os, sys; sys.path.insert(0, 'tests'); import sandbox;"
+                 " print(os.environ['PR_WATCH_NOTIFIER_LOG'], os.environ['PR_WATCH_NO_SYSTEM_NOTIFIER'])")
+        alone = subprocess.run([sys.executable, "-c", probe], cwd=REPO, env=dict(env, TMPDIR=folder),
+                               capture_output=True, text=True, timeout=60)
+        self.assertEqual(alone.returncode, 0, alone.stderr)
+        log, system = alone.stdout.split()
+        self.assertRegex(log, "^" + re.escape(folder) + r"/pr-watch-notices-\w+/notifications\.log$")
+        self.assertEqual(system, "1")
+        self.assertEqual(os.listdir(folder), [], "removed when the module's process ends")
 
     def test_by_default_as_many_jobs_at_once_as_cpus_minus_one(self):
         with mock.patch("os.cpu_count", return_value=10):

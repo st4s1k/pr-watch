@@ -1,0 +1,8 @@
+#!/bin/bash
+# osascript and terminal-notifier for a test job (tests/parallel.py puts this folder first on its PATH): a test that
+# reaches either would show a notification on the Mac's screen. Records the call in $TEST_SCREEN_LOG, which fails the
+# job, and refuses.
+[ -n "${TEST_SCREEN_LOG:-}" ] && /usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' \
+  "$(basename "$0")" "$@" >> "$TEST_SCREEN_LOG"
+echo "$(basename "$0") refused: a test may not show anything on the Mac's screen" >&2
+exit 1

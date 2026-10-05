@@ -7,7 +7,7 @@
 // Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
-import { board, statusLine } from './lines.js'
+import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
 
 const PANE = 'ticketboard'
@@ -114,8 +114,8 @@ function pin(key) {
 }
 
 async function show($, unasked) {
-  const rows = board(data, 95, opened, problem).length + 2
-  const placed = await $.ui.open({ id: PANE, title: 'Ticket board', closeOnEscape: true, rows: Math.min(40, rows) })
+  const rows = height(board(data, 95, opened, problem)) + 2
+  const placed = await $.ui.open({ id: PANE, title: 'Ticket board', closeOnEscape: true, rows: Math.min(48, rows) })
   isOpen = !placed || placed.isPlaced !== false
   if (!isOpen && !unasked) $.ui.toast('The ticket board waits: ' + placed.reason)
   return placed
@@ -277,14 +277,23 @@ export function register(on) {
       }
       return text(s, 's' + i)
     }
+    const line = (row) => Box({
+      key: row.key,
+      flexDirection: 'row',
+      ...(row.hover ? { hover: { backgroundColor: 'subtle' } } : {}),
+      children: row.segs.length ? row.segs.map(seg) : [Text({ key: 'blank', children: [' '] })],
+    })
     const tree = Box({
       flexDirection: 'column',
-      children: board(data, cols, opened, problem, { left, checking }).map((row) => Box({
-        key: row.key,
-        flexDirection: 'row',
-        ...(row.hover ? { hover: { backgroundColor: 'subtle' } } : {}),
-        children: row.segs.length ? row.segs.map(seg) : [Text({ key: 'blank', children: [' '] })],
-      })),
+      paddingX: EDGE_X,
+      paddingY: EDGE_Y,
+      rowGap: 1,
+      children: board(data, cols, opened, problem, { left, checking }).map((n) => (n.k === 'card'
+        ? Box({
+          key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,
+          paddingX: CARD_PAD, children: n.rows.map(line),
+        })
+        : line(n))),
     })
     moving = spinning
     return tree

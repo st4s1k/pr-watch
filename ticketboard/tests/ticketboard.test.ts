@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { board, rowWidth } from '../hooks/lines.js'
+import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the API-3654 fixture
@@ -221,33 +221,41 @@ test('nothing spins when nothing runs', async ($, on) => {
   expect(calls.blits).toEqual([])
 })
 
-test('every line fits at 80 and 95 columns, collapsed and opened', () => {
+test('every line fits its card at 80 and 95 columns, collapsed and opened', () => {
   for (const columns of [80, 95]) {
     for (const opened of [[], ['API-4271', 'API-4272', 'API-4273']]) {
-      for (const row of board(BOARD, columns, opened)) expect(rowWidth(row)).toBeLessThan(columns + 1)
+      for (const node of board(BOARD, columns, opened)) {
+        if (node.k === 'card') for (const row of node.rows) expect(rowWidth(row)).toBeLessThan(innerWidth(columns) + 1)
+        else expect(rowWidth(node)).toBeLessThan(cardWidth(columns) + 1)
+      }
     }
   }
 })
 
+test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
+  expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
+    ['card:story', 'card:subtasks', 'card:acceptance', 'card:next', 'row:buttons'])
+})
+
 test('two active subtasks carry the edge, the others none', () => {
-  const edges = board(BOARD, 95, []).filter((r) => r.key.startsWith('sub-api')).map((r) => [r.key, r.segs[0].t])
+  const edges = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('sub-api')).map((r) => [r.key, r.segs[0].t])
   expect(edges).toEqual([['sub-API-4271', '▎'], ['sub-API-4272', '▎'], ['sub-API-4273', ' ']])
 })
 
 test('a long AC range keeps a gap before its text', () => {
   const data = { ...BOARD, acceptance: { total: 7, met: 5, groups: [{ state: 'met', mark: '✓', tone: 'green', acs: 'AC 1–4, 7', what: 'met in API-3855', need: '' }] } }
-  const row = board(data, 95, []).find((r) => r.key === 'acc-AC 1–4, 7')
-  expect(row.segs.map((s) => s.t || '').join('')).toBe('   ✓ AC 1–4, 7  met in API-3855')
+  const row = allRows(board(data, 95, [])).find((r) => r.key === 'acc-AC 1–4, 7')
+  expect(row.segs.map((s) => s.t || '').join('')).toBe('✓ AC 1–4, 7  met in API-3855')
 })
 
 test('acceptance is grouped by state, not one mark per AC', () => {
   const text = (r) => r.segs.map((s) => s.t || '').join('')
-  const acs = board(BOARD, 95, []).filter((r) => r.key.startsWith('acc-')).map(text)
+  const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-')).map(text)
   expect(acs.length).toBe(3)
-  expect(acs[0]).toMatch(/^ {3}ACCEPTANCE +0 of 6 met$/)
-  expect(acs[1]).toBe('   ◐ AC 2–6   tests drafted in API-4273')
-  expect(acs[2]).toBe('   ○ AC 1     OrderSettled schema declares optional integer  ·  needs 0.1.60')
+  expect(acs[0]).toMatch(/^ACCEPTANCE +0 of 6 met$/)
+  expect(acs[1]).toBe('◐ AC 2–6   tests drafted in API-4273')
+  expect(acs[2]).toBe('○ AC 1     OrderSettled schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge
-  const wide = board(BOARD, 95, []).find((r) => r.key === 'acc-AC 1')
+  const wide = allRows(board(BOARD, 95, [])).find((r) => r.key === 'acc-AC 1')
   expect(wide.segs.map((s) => s.t || '').join('')).toBe(acs[2])
 })

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.76.1 · 2026-10-05
 
 ### Another reviewer's approval is not news, and a pass that finds nothing new still leaves Your turn
 - **Fixed** Another reviewer's approval with no text and no comments, also one GitHub dismissed since, no longer

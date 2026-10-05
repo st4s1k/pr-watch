@@ -1,0 +1,64 @@
+# Ticket board: the ticket-workflow skill as a Claude Code mod
+
+Built in a session opened here (`cd ~/Workspace/ticket-board && claude`), not in the pr-watch session: this is not
+PR Watch's domain. The maintainer: "I wish ticket workflow was a mod as well, to see the progress of the ticket
+implementation, also beautiful informative rich", then "I'm talking about ticket workflow skill as a mod", "I can be
+implementing multiple subtasks for the same parent ticket in the same session", "separate responsibilities, the
+devboard is for pr-watch development", "just create the thing I'll check it in terminal".
+
+## Look
+
+Build to the v3 mockup: `mockups/calm2.py` (it renders `mockups/calm2.html` and `calm2.png`), collapsed and opened.
+Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "kinda noisy"), `calm.html` (steps
+"all jumbled, not formatted nicely, UI/UX best practices"). Rules the v3 follows and the build keeps:
+
+- No boxes. Small dim labels and spacing.
+- One story bar ("7 of 16 done") with a legend (handed over, in review, blocked); steps 1–6 collapse to "planning ✓"
+  once WORK.md and its sections exist.
+- Aligned columns with headers: SUBTASKS · STEPS · STATE. One row per subtask: a blue edge `▌` when active, `▸`/`▾`,
+  key, title, six cells for steps 7–11 plus Merged (`▰` green done, blue now, `▱` dim to do) and `n/6`, then the state
+  in a few words (amber when waiting or blocked, blue when running).
+- A click on a row opens its steps under its own row, one per line: mark, step name in a fixed column, one fact
+  (branch and base, todo count, tests, CI, PR, merge), then `next`.
+- ACCEPTANCE grouped by state ("◐ AC 2–6 tests drafted in API-4273", "○ AC 1 … needs 0.1.60"), never one symbol per AC.
+- NEXT and WAITS, one line each. Buttons: WORK.md, PR, Channels (open the file or URL).
+- Fix from the mockup: a subtask with an open PR has Hand over ✓ (the mockup showed ○ next to "PR #152 opened").
+- Colours from Claude Code's theme (green done, blue now, amber waiting or blocked, dim the rest); nothing moves
+  unless something runs.
+
+## Data
+
+One reader, `read.py --json` (stdlib Python); the mod only draws. Read only: never writes to GitHub, Jira, the tickets
+folder or any repo.
+
+- The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
+  export `<KEY>.xml` under the tickets folder (`~/.claude/skills/open-channel/config.sh tickets_dir`), the story folder
+  and its `WORK.md`.
+- WORK.md as the ticket-workflow skill writes it (`~/.claude/skills/ticket-workflow/SKILL.md`, step 6): title, the
+  subtask table, build order, `## Done` / `## In progress` / `## Todo` with per-subtask `### API-…` checklists,
+  blockers, `AC n` in todo items.
+- Steps per subtask follow the skill: 7 Branch, 8 Code, 9 Tests, 10 Verify, 11 Hand over, then Merged, inferred from
+  facts: the branch exists locally or on origin; todo items checked; a PR open means Hand over ✓; merged means Merged
+  ✓; CI from `gh pr checks`.
+- Active subtasks: the checked-out branch and the ones named in `## In progress` (several at once).
+- Channels in the story folder: name, sides, last message time, anything unanswered.
+- `gh` calls cached at least 60 s, at most one read at a time.
+
+## Mod
+
+- `/ticketboard` opens the pane; a status line `API-3654 · 7/16 · 4272 verifying · 4273 blocked`.
+- Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it
+  does nothing (no command, no timers).
+- Plugin folder `ticketboard/` (started: `ticketboard/tests/fixture/` holds API-3654's folder as a fixture, names
+  kept); a local marketplace here, `.claude-plugin/marketplace.json`, name `ticket-tools`.
+- Build with the `create-mod` skill.
+
+## Tests and install
+
+- `claude plugin test` with stubbed `process.run` from the fixture: collapsed and opened at 80 and 95 columns, every
+  line fits, steps inferred from facts, two active subtasks, a blocked one, ACs grouped. A test for `read.py` on the
+  fixture.
+- Install at user scope: `claude plugin marketplace add ~/Workspace/ticket-board --scope user`, then
+  `claude plugin install ticketboard@ticket-tools --scope user`; version 0.1.0. The maintainer checks it in an orders
+  session with `/reload-plugins`, then `/ticketboard`.
+- This folder is its own git repo, local only.

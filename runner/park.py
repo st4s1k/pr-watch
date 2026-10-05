@@ -10,28 +10,28 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import queuefile  # noqa: E402
+
 path, subject, why, build, parked = sys.argv[1:6]
 text = open(path).read()
-head, rest = text.split("## Queue (in order)\n", 1)
-queue, tail = rest.split("\n## Later", 1)
-intro, items, cur = [], [], None
-for line in queue.split("\n"):
-    if re.match(r"\d+\. \*\*", line):
-        cur = [line]; items.append(cur)
-    elif cur is not None:
-        cur.append(line)
-    else:
-        intro.append(line)
 
 
 def title(block):
     return re.match(r"\d+\. \*\*(.+?)\*\*", block[0]).group(1)
 
 
-found = [b for b in items if subject.startswith(title(b)) or title(b).startswith(subject)]
-if not found:
+block = lane = None
+for lane in ("queue", "bugs"):                         # the item, in the Queue or the Bugs
+    if queuefile.MARK[lane] not in text:
+        continue
+    head, intro, items, tail = queuefile.read(text, lane)
+    found = [b for b in items if subject.startswith(title(b)) or title(b).startswith(subject)]
+    if found:
+        block = found[0]
+        break
+if block is None:
     sys.exit(1)
-block = found[0]
 name = title(block)
 slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].rstrip("-")
 
@@ -41,19 +41,17 @@ while body and not body[-1].strip():
     body.pop()
 open(os.path.join(parked, slug + ".item"), "w").write("\n".join(body) + "\n")
 
-out = []
-for n, b in enumerate([b for b in items if b is not block], 1):
-    pad = " " * (len(str(n)) + 2)
-    out += [re.sub(r"^\d+\.", f"{n}.", b[0])] + [re.sub(r"^ {3,4}", pad, l) if l.strip() else l for l in b[1:]]
+text = queuefile.write(head, intro, [b for b in items if b is not block], tail)
 
 day = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 where = f"its build is `refs/parked/{slug}` ({build})" if build != "-" else "nothing was built"
 entry = (f"- **{name}** Parked by the queue runner on {day}: {why}; {where}. Its text: "
          f"`~/Workspace/pr-watch-tools/parked/{slug}.item` (into `inbox/` with a position puts it back).")
-before, waiting = head.split("## Waiting for the maintainer\n", 1)
+before, rest = text.split("## Waiting for the maintainer\n", 1)
+at = rest.index("\n## ")
+waiting, after = rest[:at + 1], rest[at + 1:]
 waiting = re.sub(r"\A\n*Nothing\.\n", "\n", waiting)
 waiting = waiting.rstrip("\n") + "\n" + entry + "\n\n"
 waiting = re.sub(r"\A\n+", "\n", waiting)
-open(path, "w").write(before + "## Waiting for the maintainer\n" + waiting
-                      + "## Queue (in order)\n" + "\n".join(intro + out) + "\n## Later" + tail)
+open(path, "w").write(before + "## Waiting for the maintainer\n" + waiting + after)
 print(f"{name}\t{slug}")

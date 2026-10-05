@@ -730,7 +730,7 @@ def main():
     data["bugs"]["queue"]["count"] = len(data["bugs"]["queue"]["next"])
     if JSON:
         data["sessions"] = {"runner": own, "other": other, "reviews": reviews, "elsewhere": elsewhere}
-        data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
+        data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-10:])[::-1]   # the board scrolls them
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
     if data["building"]:
         data["building"]["expected"] = build_minutes(items)

@@ -12,9 +12,9 @@
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
-import { LISTS, QUEUE_ROWS, clampTop } from './lists.js'
+import { LISTS, clampTop } from './lists.js'
 import { wheel } from './layout.js'
-import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
+import { dotCells, encode, journeyCells, miniCells, PALETTES, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
 import { MAX, MIN } from './gatebox.js'
 
 const PANE = 'devboard'
@@ -32,7 +32,9 @@ let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let folds = { sessions: false, log: false }
 const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
-let tops = { next: 0, bugs: 0 }   // each list's first row shown (Next up, Bugs): the wheel over it and its ▲ ▼ move it
+let tops = { next: 0, bugs: 0, released: 0 }   // each list's first row shown: its ▲ ▼ move it, and once selected the wheel and keys
+let selected = null                // the list a click selected (Next up, Bugs, Released): it takes the wheel and the arrow keys
+let selectedAt = 0                 // when: the focus move of that same click must not let it go again
 let lastWheel = -Infinity          // when the wheel last moved a list: a row at most every STEP_MS
 let reducedMotion = false          // /config's reduced motion: nothing moves
 let laid = null         // the board as last drawn, and the pane's scroll then: where a wheel tick lands
@@ -167,13 +169,29 @@ async function saveGate($, points) {
   return true
 }
 
-const lengths = () => Object.fromEntries(Object.entries(LISTS).map(([key, l]) => [key, l.items(data).length]))
+const lengths = () => Object.fromEntries(Object.entries(LISTS).map(([key, l]) => [key, { n: l.items(data).length, rows: l.rows }]))
 
 function moveList($, key, by) {
-  const n = lengths()[key]
-  tops = { ...tops, [key]: clampTop(clampTop(tops[key], n) + by, n) }
+  const { n, rows } = lengths()[key]
+  tops = { ...tops, [key]: clampTop(clampTop(tops[key] || 0, n, rows) + by, n, rows) }
   $.ui.invalidate('ui.render')
 }
+
+// A click in a list selects it (one at a time); a click elsewhere, Escape or another button lets it go
+async function select($, key) {
+  selectedAt = await $.clock.now()
+  if (selected === key) return
+  selected = key
+  $.ui.invalidate('ui.render')
+}
+function letGo($) {
+  if (!selected) return false
+  selected = null
+  $.ui.invalidate('ui.render')
+  return true
+}
+const LIST_OF = Object.fromEntries(Object.entries(LISTS).flatMap(([key, l]) => [[l.up, [key, -1]], [l.down, [key, 1]]]))
+const TINT = { dark: '#2a2422', light: '#fbefe9' }   // a faint warm tint behind the selected list (the accent's hue)
 
 export function register(on) {
   on('session.start', async ($, e, next) => {
@@ -209,26 +227,45 @@ export function register(on) {
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
+
+  // A click elsewhere in the pane (the focus ring moves) lets the selected list go
+  on('ui.focus', async ($, e, next) => {
+    if (e.requestId === PANE && selected && e.origin && e.origin.kind === 'person' && (await $.clock.now()) - selectedAt > 400) letGo($)
+    return next(e)
+  })
+
+  // The pane's Clients post here: a list card's (listbox.js: a click in it selects it, its ▲ ▼ and keys move it) and
+  // the gate's box (gatebox.js: its new points)
   on('ui.message', async ($, e, next) => {
+    const key = e.requestId === PANE && /^list-/.test(e.element) ? e.element.slice(5) : ''
+    if (LISTS[key]) {
+      await select($, key)
+      const by = Math.round(Number((e.data || {}).move))
+      if (by) moveList($, key, by)
+      return {}
+    }
     if (e.requestId !== PANE || e.element !== 'gate-box') return next(e)
     const points = Math.round(Number((e.data || {}).points))
     if (!Number.isFinite(points) || points < MIN || points > MAX) return next(e)
     return (await saveGate($, points)) ? { props: { points } } : next(e)
   })
 
+  // Escape while the pane has the keyboard lets a selected list go first; the next Escape closes the pane
   on('ui.close', async ($, e, next) => {
+    if (e.id === PANE && e.origin && e.origin.kind === 'person' && letGo($)) return {}
     if (e.id === PANE) isOpen = false
     return next(e)
   })
 
-  // A wheel tick over Next up or Bugs moves that list a row (no faster than one every STEP_MS), not the pane; at the
-  // list's top or bottom the tick stays the list's. Anywhere else the pane scrolls as usual (keys too: no pointer)
+  // Once a list is selected, the wheel over it moves it a row (no faster than one every STEP_MS) and the arrow and page
+  // keys move it, not the pane; at its top or bottom they stay the list's. Otherwise the pane scrolls as usual
   on('ui.scroll', async ($, e, next) => {
-    if (e.requestId !== PANE || !laid) return next(e)
+    if (e.requestId !== PANE || !laid || !selected) return next(e)
     const now = await $.clock.now()
-    const to = wheel(laid, e.pointer, paneOffset, { x: PAD_X, y: PAD_Y }, lengths(), tops, e.by, now, lastWheel)
+    const to = wheel(laid, e.pointer, paneOffset, { x: PAD_X, y: PAD_Y }, lengths(), tops, e.by, now, lastWheel, selected)
     if (to === null) return next(e)
-    if (to.to !== clampTop(tops[to.key], lengths()[to.key])) {
+    const { n, rows } = lengths()[to.key]
+    if (to.to !== clampTop(tops[to.key] || 0, n, rows)) {
       tops = { ...tops, [to.key]: to.to }
       lastWheel = now
       $.ui.invalidate('ui.render')
@@ -248,17 +285,18 @@ export function register(on) {
     const press = {
       close: () => {
         isOpen = false                         // our own close does not come back through our ui.close hook
+        selected = null
         return $.ui.close({ id: PANE })
       },
       show: () => {
+        letGo($)
         folds = { ...folds, sessions: !folds.sessions }
         $.ui.invalidate('ui.render')
       },
-      'q-up': () => moveList($, 'next', -QUEUE_ROWS),
-      'q-down': () => moveList($, 'next', QUEUE_ROWS),
-      'b-up': () => moveList($, 'bugs', -QUEUE_ROWS),
-      'b-down': () => moveList($, 'bugs', QUEUE_ROWS),
+      ...Object.fromEntries(Object.entries(LIST_OF).map(([button, [key, dir]]) =>   // where a surface draws no Client
+        [button, async () => { await select($, key); moveList($, key, dir * LISTS[key].rows) }])),
       log: () => {
+        letGo($)
         folds = { ...folds, log: !folds.log }
         $.ui.invalidate('ui.render')
       },
@@ -296,14 +334,22 @@ export function register(on) {
           return Box({ key: n.key, flexDirection: 'column', ...(n.width ? { width: n.width } : {}), children: n.children.map(draw) })
         case 'row':
           return Box({ key: n.key, flexDirection: 'row', columnGap: n.gap || 0, children: n.children.map(draw) })
-        case 'card':
+        case 'card': {
+          // A list's inside is a Client (listbox.js): it hears the click that selects it, and its keys
+          const p = paletteFor(theme)
+          const inner = n.list && Client
+            ? [Client({ key: 'list-' + n.key, module: './listbox.js', width: n.width - 4,
+              props: { lines: JSON.parse(JSON.stringify(n.children)), rows: LISTS[n.key].rows, blue: p.blue, shine: p.shine,   // plain data
+                still: reducedMotion } })]
+            : n.children.map(draw)
           return Box({
             key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
             ...(n.grow ? { flexGrow: 1 } : {}),
-            ...(n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),
-            ...(n.bg ? { backgroundColor: n.bg } : {}),
-            children: n.children.map(draw),
+            ...(n.selected ? { borderColor: 'claude' } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),
+            ...(n.selected ? { backgroundColor: TINT[paletteFor(theme) === PALETTES.light ? 'light' : 'dark'] } : n.bg ? { backgroundColor: n.bg } : {}),
+            children: inner,
           })
+        }
         case 'gap':
           return Box({ key: n.key, height: 1 })
         case 'paint':
@@ -313,7 +359,7 @@ export function register(on) {
           const buttons = (n.buttons || []).map((b) => Button({
             key: b.key,
             label: b.label,
-            onPress: b.end ? () => endSession($, b.end) : press[b.key],
+            onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key],
           }))
           return Box({
             key: n.key,
@@ -326,7 +372,7 @@ export function register(on) {
     }
     const tree = Box({                          // room around the board: two columns each side, a line above and below
       key: 'pad', flexDirection: 'column', paddingX: PAD_X, paddingY: PAD_Y,
-      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, tops }, problem))],
+      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, tops, selected }, problem))],
     })
     moving = animated
     return tree

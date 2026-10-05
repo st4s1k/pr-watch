@@ -1,6 +1,7 @@
 // devboard's board as plain text, borders and all, by the same layout code the pane uses (preview.txt is made with
-// it): node preview.mjs <progress.py --json file> <columns> [sessions] [log] [only=<card key>]. Colours, tints and
-// motion do not show; only= draws one card (tests, flight, usage, next, …) at the width the board gives it.
+// it): node preview.mjs <progress.py --json file> <columns> [sessions] [log] [only=<card key>] [select=<list>].
+// Colours, tints and motion do not show; only= draws one card (tests, flight, usage, next, …) at the width the board
+// gives it; select= draws a list as clicked (next, bugs, released), its border heavy where the pane tints it.
 import { readFileSync } from 'node:fs'
 import { board, statusLine } from './hooks/words.js'
 import { journeyCells, usageText, miniCells, PALETTES } from './hooks/paint.js'
@@ -40,7 +41,8 @@ function render(n, w, h = 0) {
       const iw = n.width - 4
       const inner = n.children.flatMap((c) => render(c, iw))
       while (inner.length + 2 < h) inner.push('')
-      out = ['╭' + '─'.repeat(n.width - 2) + '╮', ...inner.map((l) => '│ ' + padTo(l, iw) + ' │'), '╰' + '─'.repeat(n.width - 2) + '╯']
+      const [tl, hz, tr, vt, bl, br] = n.selected ? [...'┏━┓┃┗┛'] : [...'╭─╮│╰╯']
+      out = [tl + hz.repeat(n.width - 2) + tr, ...inner.map((l) => vt + ' ' + padTo(l, iw) + ' ' + vt), bl + hz.repeat(n.width - 2) + br]
       w = n.width; break
     }
     case 'row': {
@@ -54,7 +56,8 @@ function render(n, w, h = 0) {
   return out.map((l) => padTo(l, w))
 }
 const find = (n, key) => (n.key === key ? n : (n.children || []).map((c) => find(c, key)).find(Boolean))
-const laid = board(d, W, { sessions: flags.includes('sessions'), log: flags.includes('log') })
+const selected = (flags.find((f) => f.startsWith('select=')) || '').slice(7) || null
+const laid = board(d, W, { sessions: flags.includes('sessions'), log: flags.includes('log'), selected })
 const only = (flags.find((f) => f.startsWith('only=')) || '').slice(5)
 const node = only ? find(laid, only) : laid
 const lines = render(node, node.width || W).map((l) => l.replace(/\s+$/, ''))

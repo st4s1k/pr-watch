@@ -4259,12 +4259,12 @@ class OpenChannel(unittest.TestCase):
         self.assertTrue(self.reviewed(MINE), self.box.lines("claude.log"))
         self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
 
-    def open(self):
+    def open(self, **env):
         """Open channel as the dashboard's press does it: the channel written, then the review joins."""
         done = self.py("import channeljoin, channel, prwatch, selfreview, json\nconfig = prwatch.load()\n"
                        "repo = [r for r in config['repos'] if r['name'] == 'api'][0]\n"
                        "record = channel.open_channel(config, repo, 199, 'Retry the upload', selfreview.read(config, 'api', 199), '/r')\n"
-                       "print(json.dumps(record))\nprint(json.dumps(channeljoin.join_channel(config, 'api', 199)))")
+                       "print(json.dumps(record))\nprint(json.dumps(channeljoin.join_channel(config, 'api', 199)))", **env)
         self.assertEqual(done.returncode, 0, done.stderr)
         record, joined = (json.loads(line) for line in done.stdout.splitlines())
         return record, joined
@@ -4281,6 +4281,41 @@ class OpenChannel(unittest.TestCase):
 
     def alive(self, name):
         return self.py(f"import background\nprint(background.alive({name!r}))").stdout.strip() == "True"
+
+    def sent(self):
+        """What Enter sent from the review's window (the fake tmux keeps it under the pass's own name)."""
+        return self.box.lines(os.path.join("tmux", "pr-watch-api-199.sent"))
+
+    def test_an_enter_swallowed_by_the_paste_is_sent_again(self):
+        """Seen 2026-10-05: the join line sat in the review's window, `[Pasted text #1][Pasted text #2 +1 lines]`,
+        while the card said joined, and the author's message got no answer."""
+        _, joined = self.open(FAKE_TMUX_SWALLOW="1", PR_WATCH_SENT_WAIT="1")
+        self.assertEqual(joined[0], "open session")
+        enters = [args for args in self.box.tmux() if args[:1] == ["send-keys"]]
+        self.assertEqual(len(enters), 2, "Enter once more when the first did not send it")
+        self.assertEqual(len(self.sent()), 1)
+
+    def test_a_join_never_sent_says_so_never_joined_and_counts_once_you_press_enter(self):
+        record, joined = self.open(FAKE_TMUX_SWALLOW="2", PR_WATCH_SENT_WAIT="1")
+        told = "the review was not told to join: Open terminal and press Enter"
+        self.assertEqual(joined, ["not sent", "pr-watch-api-199-channel", told, self.reopened()[
+            "pr-watch-api-199-channel"]["session"]], "its window is kept for the channel: the line waits in it")
+        self.assertEqual(self.sent(), [])
+        state = self.state()
+        self.assertEqual((state["joined"], state["joinWhy"]), ("not sent", told))
+        errors = [entry for entry in prwatch.read_errors(self.box.state) if told in entry["message"]]
+        self.assertEqual([(entry["severity"], entry["count"]) for entry in errors], [("warning", 1)])
+        self.assertIn("Open terminal on its My PRs card and press Enter", errors[0]["fixHint"])
+        pressed = self.py("import background\nprint(background.tmux('send-keys', '-t', '=pr-watch-api-199-channel:', "
+                          "'Enter').returncode)")                            # you, in its terminal
+        self.assertEqual(pressed.stdout.strip(), "0", pressed.stderr)
+        self.assertEqual(len(self.sent()), 1)
+        self.cycle()
+        state = self.state()
+        self.assertEqual((state["joined"], state["joinWhy"]), ("open session", None))
+        self.assertTrue([entry for entry in prwatch.read_errors(self.box.state) if told in entry["message"]][0]
+                        .get("recoveredAt"), "its Errors record goes")
+        self.assertIn("the review's join of channel api-199 was sent from its window", self.box.state_file("actions.log"))
 
     def test_the_channel_holds_the_findings_and_the_open_session_is_typed_into_and_stays(self):
         session = self.sessions()["pr-watch-api-199"]["session"]
@@ -4302,11 +4337,16 @@ class OpenChannel(unittest.TestCase):
                          "its window takes the channel's name: the PR's own is free for the next pass")
         self.assertNotIn("pr-watch-api-199", self.sessions())
         self.assertEqual(self.reopened()["pr-watch-api-199-channel"]["session"], session)
-        typed = [args for args in self.box.tmux() if args[:1] == ["send-keys"]]
-        self.assertEqual(typed[0][:4], ["send-keys", "-t", "=pr-watch-api-199:", "-l"])
-        self.assertTrue(typed[0][4].startswith("/open-channel join api-199 review · You are the review of api #199"))
-        self.assertIn(f"channel.py watch {record['file']}", typed[0][4])
-        self.assertEqual(typed[1][-1], "Enter")
+        typed = [args for args in self.box.tmux() if args[:1] in (["load-buffer"], ["send-keys"])]
+        self.assertEqual([args[args.index(";") + 1:args.index(";") + 3] for args in typed[:1]], [["paste-buffer", "-p"]],
+                         "one bracketed paste: keys typed one by one came too fast, and Claude Code took the Enter "
+                         "after them as one more line of the paste")
+        self.assertEqual(typed[1:], [["send-keys", "-t", "=pr-watch-api-199-channel:", "Enter"]],
+                         "into the window held for the channel first, and Enter once: seen sent")
+        sent = self.sent()
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0].startswith("/open-channel join api-199 review · You are the review of api #199"))
+        self.assertIn(f"channel.py watch {record['file']}", sent[0])
         self.assertEqual(self.channel()["joined"], "open session")
         held = ("import background, channel, prwatch\nconfig = prwatch.load()\nprint(channel.holds(config, "
                 "'pr-watch-api-199-channel', background.session_at(config, 'pr-watch-api-199-channel')), "
@@ -4535,11 +4575,12 @@ class ChannelByItself(unittest.TestCase):
         self.assertTrue(self.box.wait_for(lambda: done in self.box.state_file("actions.log")),
                         self.box.state_file("actions.log"))
         self.assertEqual(self.channel()["joined"], "open session")
-        typed = [args for args in self.box.tmux() if args[:1] == ["send-keys"]]
-        self.assertTrue(typed[0][4].startswith("/open-channel join api-199 review · You are the review of api #199"))
+        sent = OpenChannel.sent(self)
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0].startswith("/open-channel join api-199 review · You are the review of api #199"))
         self.set_clock(minutes=2)
         self.cycle()
-        self.assertEqual(len([args for args in self.box.tmux() if args[:1] == ["send-keys"]]), len(typed), "once")
+        self.assertEqual(OpenChannel.sent(self), sent, "once")
 
 
 class ChannelFile(unittest.TestCase):

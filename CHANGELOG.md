@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review really joins its channel
+- **Fixed** The review's join line is pasted into its window as one paste, then Enter, and counts only once seen
+  sent (its input line empty again, or its log has it, within 10 s); Enter once more if not. Before, the keys came
+  so fast that Claude Code took the Enter as part of a paste and the line sat unsent while the card said joined.
+- **Fixed** A join never seen sent says "the review was not told to join: Open terminal and press Enter" on the
+  card, never "joined", with one warning in Errors; once you press Enter in that terminal, the card says joined
+  within a minute and the warning goes.
+- **Changed** The review's side says "idle, listening" only while its watch of the channel's file runs; idle
+  without it, "idle, not watching".
+
 ## v1.73.4 · 2026-10-05
 
 ### The unanswered-GitHub test passes every time

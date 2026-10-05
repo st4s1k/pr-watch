@@ -13,9 +13,17 @@
                                  FORMAT with #{pane_dead} (1 or 0), #{pane_dead_status} (the exit status) and
                                  #{pane_dead_signal} (always empty here)
     capture-pane -p -t [=]NAME: [-S -N]
-                                 the session's output (as its screen), then tmux's "Pane is dead (status N, …)"
+                                 the session's output (as its screen), its input line ("❯ …") once something was
+                                 typed into it, then tmux's "Pane is dead (status N, …)"
     send-keys -t [=]NAME[:] [-l] KEYS ...
-                                 keys typed into a session that runs (only logged), else "can't find session"
+                                 keys typed into a session that runs, else "can't find session": -l text goes into
+                                 its input line, Enter sends that line (one JSON string per line in tmux/NAME.sent)
+                                 and empties it; FAKE_TMUX_SWALLOW=N: the first N Enters of each line are taken as
+                                 part of its paste, as Claude Code did with keys typed too fast
+    load-buffer -b BUFFER FILE   the file's text into a buffer (tmux/buffer-BUFFER)
+    paste-buffer [-p] [-d] -b BUFFER -t [=]NAME[:]
+                                 the buffer into the session's input line, shown as Claude Code shows a long paste
+                                 ("[Pasted text #1]"); -d deletes the buffer
     list-sessions -F FORMAT      the sessions' names, one per line
     list-clients -t [=]NAME [-F FORMAT]
                                  one line per attach-session to NAME that still runs, else nothing
@@ -32,6 +40,8 @@ Every call is logged to $HOME/.fake-gh/tmux.log ({args without -L NAME, server: 
 Commands may be chained in one call with a ";" argument, as in tmux.
 FAKE_TMUX_FAILS=1 makes new-session fail.
 """
+import contextlib
+import fcntl
 import json
 import os
 import select
@@ -55,6 +65,17 @@ def load():
             return json.load(source)
     except (OSError, ValueError):
         return {}
+
+
+@contextlib.contextmanager
+def locked():
+    """One writer of the sessions at a time: a paste next to a timer that starts another session loses neither."""
+    with open(os.path.join(ROOT, ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+WRITES = {"new-session", "kill-session", "rename-session", "set-option", "send-keys", "paste-buffer"}
 
 
 def save(sessions):
@@ -158,8 +179,62 @@ def capture():
     with open(os.path.join(ROOT, f"{found.get('file', name)}.out"), errors="replace") as source:
         source.seek(found.get("from", 0))
         sys.stdout.write(source.read())
+    if "input" in found:                               # Claude Code's input line, at the screen's foot
+        print("\n❯ " + found["input"]["shown"])
     if not runs(found["pid"]):
         print("\n" * 5 + f"Pane is dead (status {status_of(name)}, Thu Oct  1 11:00:42 2026)")   # at the screen's foot
+
+
+def buffer_path(name):
+    return os.path.join(ROOT, f"buffer-{name}")
+
+
+def load_buffer():
+    name, path = ARGS[ARGS.index("-b") + 1], ARGS[-1]
+    with open(path) as source, open(buffer_path(name), "w") as out:
+        out.write(source.read())
+
+
+def typed(text, shown):
+    """Text into a running session's input line: what Enter sends, and what its screen shows."""
+    name, sessions = target(), load()
+    found = sessions.get(name)
+    if not there(found) or not runs(found["pid"]):
+        sys.exit(f"can't find session: {name}")
+    line = found.setdefault("input", {"text": "", "shown": "", "pastes": 0, "swallowed": 0})
+    line["text"] += text
+    line["pastes"] += shown is None
+    line["shown"] += f"[Pasted text #{line['pastes']}]" if shown is None else shown
+    save(sessions)
+
+
+def paste_buffer():
+    name = ARGS[ARGS.index("-b") + 1]
+    with open(buffer_path(name)) as source:
+        text = source.read()
+    typed(text, None)
+    if "-d" in ARGS:
+        os.remove(buffer_path(name))
+
+
+def send_keys():
+    name, sessions = target(), load()
+    found = sessions.get(name)
+    if not there(found) or not runs(found["pid"]):
+        sys.exit(f"can't find session: {name}")
+    keys = ARGS[ARGS.index("-t") + 2:]
+    if keys[:1] == ["-l"]:
+        return typed(" ".join(keys[1:]), " ".join(keys[1:]))
+    line = found.get("input")
+    if keys != ["Enter"] or not line or not line["text"]:
+        return
+    if line["swallowed"] < int(os.environ.get("FAKE_TMUX_SWALLOW") or 0):
+        line["swallowed"] += 1                         # one more line of the paste: it stays in the input line
+    else:
+        with open(os.path.join(ROOT, f"{found.get('file', name)}.sent"), "a") as out:
+            out.write(json.dumps(line["text"]) + "\n")
+        found["input"] = {"text": "", "shown": "", "pastes": 0, "swallowed": 0}
+    save(sessions)
 
 
 def rename_session():
@@ -258,40 +333,35 @@ def main():
             ARGS.append(arg)
             continue
         command = ARGS[0] if ARGS else ""
-        if command == "-V":
-            print("tmux 3.5a")
-        elif command == "new-session":
-            new_session()
-        elif command == "has-session":
-            if not there(load().get(target())):
-                sys.exit(f"can't find session: {target()}")
-        elif command == "kill-session":
-            kill_session()
-        elif command == "rename-session":
-            rename_session()
-        elif command in ("attach-session", "attach"):
-            attach()
-        elif command == "set-option":
-            set_option()
-        elif command == "display-message":
-            display()
-        elif command == "capture-pane":
-            capture()
-        elif command == "send-keys":                   # keys typed into a session: the call's log says what
-            found = load().get(target())
-            if not there(found) or not runs(found["pid"]):
-                sys.exit(f"can't find session: {target()}")
-        elif command == "list-clients":
-            list_clients()
-        elif command in ("list-sessions", "ls"):
-            names = [name for name, found in load().items() if there(found)]
-            if not names:
-                sys.exit("no server running")
-            print("\n".join(names))
-        else:
-            sys.exit(f"fake tmux: unsupported call: {' '.join(ARGS)}")
+        with locked() if command in WRITES else contextlib.nullcontext():
+            run(command)
         ARGS = []
 
+
+def has_session():
+    if not there(load().get(target())):
+        sys.exit(f"can't find session: {target()}")
+
+
+def list_sessions():
+    names = [name for name, found in load().items() if there(found)]
+    if not names:
+        sys.exit("no server running")
+    print("\n".join(names))
+
+
+COMMANDS = {"-V": lambda: print("tmux 3.5a"), "new-session": new_session, "has-session": has_session,
+            "kill-session": kill_session, "rename-session": rename_session, "attach-session": attach, "attach": attach,
+            "set-option": set_option, "display-message": display, "capture-pane": capture, "send-keys": send_keys,
+            "load-buffer": load_buffer, "paste-buffer": paste_buffer, "list-clients": list_clients,
+            "list-sessions": list_sessions, "ls": list_sessions}
+
+
+def run(command):
+    """One command of a chain (ARGS)."""
+    if command not in COMMANDS:
+        sys.exit(f"fake tmux: unsupported call: {' '.join(ARGS)}")
+    COMMANDS[command]()
 
 if __name__ == "__main__":
     main()

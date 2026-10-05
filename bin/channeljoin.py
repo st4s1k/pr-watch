@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """Open channel on a My PRs card: the review joins as the other side (bin/channel.py), and the channels' turn.
 
-The session that joins is typed into while its window is open (a pass's, or a reopened one), else its latest session
-reopened with its memory, else a new session with the review's record. Its window then gets the PR's channel name
+The session that joins is typed into while its window is open (a pass's, or a reopened one: bin/paneinput.py, and
+joined only once seen sent), else its latest session reopened with its memory, else a new session with the review's
+record. Its window then gets the PR's channel name
 (background.channel_name(), its record in reopened.json): a new private review of that PR starts under the PR's own
 name and leaves it alone, and it closes with its channel. settle_channels() is the channels' turn: what pr-watch
 says by itself in them (bin/channeltalk.py), their close, and the sessions that close with them.
@@ -22,6 +23,7 @@ import channelauto  # noqa: E402
 import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
 import jobfiles  # noqa: E402
+import paneinput  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -57,10 +59,81 @@ def join_text(config, record):
                        watch=f"{command('channel.py')} watch", file=shlex.quote(record["file"]))
 
 
-def type_into(name, text):
-    """Types one line into a tmux session and sends it. True when tmux took it."""
-    return background.tmux("send-keys", "-t", f"={name}:", "-l", text).returncode == 0 \
-        and background.tmux("send-keys", "-t", f"={name}:", "Enter").returncode == 0
+NOT_TOLD = "the review was not told to join: Open terminal and press Enter"
+
+
+def not_sent(config, repo_name, number, name):
+    """The join line sits in the review's window, not sent: one Errors record, which goes once it is sent, its window
+    ends or its channel closes (told_over())."""
+    prwatch.report(background.SOURCE, "warning", f"{repo_name} #{number}: {NOT_TOLD} (tmux {name}: its join line "
+                   "stayed in its input after Enter twice)",
+                   fix_hint="Open terminal on its My PRs card and press Enter: the review joins its channel.",
+                   state_dir=config["state_dir"], repo=repo_name, recovers=True, group=not_told_group(repo_name, number))
+
+
+def not_told_group(repo_name, number):
+    """One Errors record per PR: two PRs of a repo never share it (the record's key drops numbers)."""
+    return f"join not sent {repo_name}#{int(number)}"
+
+
+def told_over(config, record):
+    """A join not sent no longer waits for your Enter: its Errors record goes."""
+    prwatch.recovered(background.SOURCE, NOT_TOLD, state_dir=config["state_dir"], repo=record["repo"],
+                      group=not_told_group(record["repo"], record["pr"]))
+
+
+def log_of(record):
+    """The log Claude Code keeps of the channel's review session, or None."""
+    return background.transcript(record["session"]) if record.get("session") else None
+
+
+def settle_not_sent(config, now):
+    """Each join left in the review's window (channel.NOT_SENT): sent since (you pressed Enter in its terminal: its
+    session's log got it; with no log kept, its input line no longer holds it), it is joined from then; its window gone,
+    the review left without a word in the channel (it never joined). Either way its Errors record goes. Returns what
+    to log."""
+    said = []
+    for record in channel.records(config).values():
+        if record.get("joined") != channel.NOT_SENT or record.get("closing") or not record.get("tmux"):
+            continue
+        repo_name, number = record["repo"], record["pr"]
+        if answering(config, record) is False:
+            if channel.left(config, repo_name, number, record.get("session"), now):
+                told_over(config, record)
+                said.append(f"{repo_name} PR {number}: the review's window ended before its join of channel "
+                            f"{record['name']} was sent")
+        elif paneinput.sent(record["tmux"], join_text(config, record), log_of(record), record.get("joinLog"),
+                            look=record.get("joinLog") is None) \
+                and channel.once(config, repo_name, number, lambda kept: kept.get("joined") == channel.NOT_SENT,
+                                 {"joined": "open session", "joinWhy": None, "joinLog": None}):
+            told_over(config, record)
+            said.append(f"{repo_name} PR {number}: the review's join of channel {record['name']} was sent from its "
+                        f"window (tmux {record['tmux']})")
+    return said
+
+
+SAID = {None: "nobody joined its channel: {why}", channel.NOT_SENT: "{why} (tmux {tmux})"}   # else joined
+
+
+def said(how, tmux, why):
+    """actions.log's words for a join: never "joined" for one not sent."""
+    return SAID.get(how, "the review joined its channel ({how}, tmux {tmux})").format(how=how, tmux=tmux, why=why)
+
+
+def type_join(config, name, live, text, repo_name, number, now):
+    """The join typed into an open window, held for the channel first (a new pass of the PR meanwhile leaves it
+    alone; one not sent waits in it for your Enter), then pasted (bin/paneinput.py). Returns ((how, tmux, why,
+    session) as join_channel() says it, the size of its log before the paste when not sent)."""
+    held = hold(config, name, repo_name, number, now)
+    log = background.transcript(live["session"]) if live.get("session") else None
+    before = paneinput.size(log)
+    typed = paneinput.type_into(held, text, log, before)
+    if typed == paneinput.REFUSED:
+        return (None, None, "tmux did not take the join line", None), None
+    if typed == paneinput.NOT_SENT:
+        not_sent(config, repo_name, number, held)
+        return (channel.NOT_SENT, held, NOT_TOLD, live.get("session")), before
+    return ("open session", held, None, live.get("session")), None
 
 
 def join_channel(config, repo_name, number, now=None):
@@ -68,8 +141,8 @@ def join_channel(config, repo_name, number, now=None):
     its window is open (the channel's own, a pass's, or a reopened one), else its latest session reopened with its
     memory (background.reopen(), the join as its first message), else a new session with the review's record and the
     PR's diff. Its window then takes the channel's name (hold()). Records who joined on the channel (and its session
-    id: a new pass is not it); returns (how, tmux, why, session): how "open session", "reopened", "fresh" or None
-    (why)."""
+    id: a new pass is not it); returns (how, tmux, why, session): how "open session", "reopened", "fresh",
+    channel.NOT_SENT (typed, never seen sent: why says what to do) or None (why)."""
     now = now or prwatch.clock()
     record = channel.opened(config, repo_name, number)
     if not record or record.get("closing"):
@@ -78,14 +151,9 @@ def join_channel(config, repo_name, number, now=None):
     for name in (background.channel_name(repo_name, number), own, background.reopened_name(repo_name, number)):
         live = background.load(background.home(config, "sessions.json" if name == own else "reopened.json"), {}).get(name)
         if isinstance(live, dict) and not live.get("pending") and background.alive(name):
-            if name == own and not live.get("passEndedAt"):
-                how = (None, None, "its review runs now")
-            elif type_into(name, text):
-                how = ("open session", hold(config, name, repo_name, number, now), None, live.get("session"))
-            else:
-                how = (None, None, "tmux did not take the join line")
-            how += (None,) * (4 - len(how))
-            channel.joined(config, repo_name, number, *how)
+            how, log = ((None, None, "its review runs now", None), None) if name == own and not live.get("passEndedAt") \
+                else type_join(config, name, live, text, repo_name, number, now)
+            channel.joined(config, repo_name, number, *how, log=log)
             return how
     try:
         name = background.reopen(config, repo_name, number, now, first=text)
@@ -131,8 +199,8 @@ def hold(config, name, repo_name, number, now):
                              openedAt=background.stamp(now), lastInput=background.stamp(now))
         background.save_sessions(config, sessions)
         prwatch.write_json(books[1], reopened)
-    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: the review that answers on its channel runs in "
-                                            f"tmux {new} now (was {name})")
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: the review's window for its channel is tmux "
+                                            f"{new} now (was {name})")
     return new
 
 
@@ -195,7 +263,7 @@ def pending(config, repo_name, number):
 
 
 def settle_channels(config, now, gone=()):
-    """The channels' turn: what pr-watch says in them by itself (channeltalk.turn(): a review side that ended, a
+    """The channels' turn: a join not sent (settle_not_sent()), what pr-watch says in them by itself (channeltalk.turn(): a review side that ended, a
     message with no answer, a channel with nothing left open), then channel.due() (a quiet one, or one whose PR is
     gone, gone: "<repo>#<PR>" keys, is closed), the review's join of a channel that opened by itself
     (channelauto.due_joins(): in a process of its own), and a closed one's session closes with it. Returns what to
@@ -203,6 +271,7 @@ def settle_channels(config, now, gone=()):
     said = []
     channelsides.observe(config, now)
     try:
+        said += [(line, None) for line in settle_not_sent(config, now)]
         said += [(line, None) for line in channeltalk.turn(
             config, now, lambda record: answering(config, record), lambda *pr: selfreview.read(config, *pr),
             lambda *pr: pending(config, *pr))]
@@ -213,6 +282,8 @@ def settle_channels(config, now, gone=()):
                        detail=traceback.format_exc(), state_dir=config["state_dir"])
         return said
     for record in removed:
+        if record.get("joined") == channel.NOT_SENT:      # closed while its join waited for your Enter
+            told_over(config, record)
         tmux_name = record.get("tmux") or ""
         if tmux_name and background.close_reopened(config, tmux_name):
             said.append((f"{record['repo']} PR {record['pr']}: its channel {record['name']} closed, and the review "

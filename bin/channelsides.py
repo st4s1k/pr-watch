@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Who is on each side of a channel (bin/channel.py), from Claude Code's own session list (bin/presence.py): busy,
-idle or gone. The review's side is its session by id, once it joined; the repo's side is every session open in the
-repo's folder that pr-watch did not start (the list cannot tell which of them joined). The timer's look (observe(),
+idle or gone. The review's side is its session by id, once it joined, and listens only while its watch of the
+channel's file runs; the repo's side is every session open in the repo's folder that pr-watch did not start (the list
+cannot tell which of them joined). The timer's look (observe(),
 in the channels' turn) keeps when each side was last seen, so a side that goes is "gone since" then.
 """
 import os
@@ -25,10 +26,17 @@ def listing(config):
     return presence.sessions() if any(not record.get("closed") for record in channel.records(config).values()) else None
 
 
-def of(config, repo_name, number, found):
-    """The sides of a PR's open channel as its card shows them (sides(); found: listing()), or None."""
+def watches(found):
+    """The channel files a watch looks at now (presence.watched()), read once for all cards while a channel is open
+    (found: listing()), else None."""
+    return presence.watched() if found is not None else None
+
+
+def of(config, repo_name, number, found, watched=None):
+    """The sides of a PR's open channel as its card shows them (sides(); found: listing(), watched: watches()), or
+    None."""
     record = channel.opened(config, repo_name, number)
-    return sides(config, record, found) if record else None
+    return sides(config, record, found, watched) if record else None
 
 
 def side_sessions(config, record, found):
@@ -46,18 +54,30 @@ def side_sessions(config, record, found):
     return there
 
 
-def sides(config, record, found):
+def watching(record, files=None):
+    """True while a watch of the channel's file runs (channel.py watch, as only the review's join runs it), False when
+    none does, None when ps cannot tell (files: watches(), else read here)."""
+    files = presence.watched() if files is None else files
+    return None if files is None else os.path.realpath(record["file"]) in files
+
+
+def sides(config, record, found, watched=None):
     """Each side as the card shows it: [{alias, state, since, sessions}], state "busy" (one of its sessions works),
     "idle", "gone" (seen before, no session now; since: when it was last seen) or "none" (none seen since the channel
-    opened); sessions: [{name, busy}]. None while closing, or with no session list on this Mac."""
+    opened); sessions: [{name, busy}]. The review's side idle also says whether its watch runs (watching: True, False,
+    or None when ps cannot tell): idle and not watching, a message waits for nobody. None while closing, or with no
+    session list on this Mac."""
     if found is None or record.get("closing"):
         return None
     seen, shown = record.get("seen") or {}, []
     for alias, running in side_sessions(config, record, found).items():
         state = ("busy" if any(one["busy"] for one in running) else "idle") if running \
             else "gone" if alias in seen or alias == channel.ALIAS else "none"   # the review ran when it joined
-        shown.append({"alias": alias, "state": state, "since": seen.get(alias) if state == "gone" else None,
-                      "sessions": [{"name": one["name"], "busy": one["busy"]} for one in running]})
+        side = {"alias": alias, "state": state, "since": seen.get(alias) if state == "gone" else None,
+                "sessions": [{"name": one["name"], "busy": one["busy"]} for one in running]}
+        if alias == channel.ALIAS and state == "idle":
+            side["watching"] = watching(record, watched)
+        shown.append(side)
     return shown
 
 

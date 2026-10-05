@@ -1,7 +1,7 @@
 {
   "clock_reads": 51,
   "css_colours": 41,
-  "dashboard_bytes": 503130,
+  "dashboard_bytes": 503522,
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1161,
@@ -15,7 +15,7 @@
     "bin/skillsync.py": 520,
     "bin/update.py": 1216,
     "bin/watch-prs.py": 1362,
-    "dashboard/index.html": 4594,
+    "dashboard/index.html": 4593,
     "dashboard/server.py": 3888,
     "dashboard/setup.html": 782
   }

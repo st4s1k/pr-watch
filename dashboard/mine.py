@@ -77,6 +77,7 @@ def cards(config, repos, sessions, past):
     it at the next read: no Review now). past(repo name, number): the card's closed session. Nothing of it is on
     GitHub."""
     found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
+    watched = channelsides.watches(listed)
     by_name = {repo["name"]: repo for repo in config["repos"]}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
@@ -97,19 +98,19 @@ def cards(config, repos, sessions, past):
                               startsByItself=not (running or queued or current)
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
-                              channel=channel_of(config, repo["name"], pr["number"], listed)))
+                              channel=channel_of(config, repo["name"], pr["number"], listed, watched)))
     return found
 
 
-def channel_of(config, repo_name, number, listed):
+def channel_of(config, repo_name, number, listed, watched=None):
     """The card's channel (bin/channel.py), the findings sent to it that wait for an answer (bin/channelsend.py),
-    with each side busy, idle or gone (bin/channelsides.py; listed: Claude Code's session list, read once for all
-    cards), else whether the review's session that joined still runs (a new
+    with each side busy, idle or gone (bin/channelsides.py; listed: Claude Code's session list, watched: the channel
+    files watched now, each read once for all cards), else whether the review's session that joined still runs (a new
     pass in its tmux name is another session)."""
     found = channel.state_of(config, repo_name, number)
     if found and not found.get("closed"):                # a closed one is a note: why, and who did not ack
         tmux, session = found.pop("tmux"), found.pop("session")
-        found["sides"] = channelsides.of(config, repo_name, number, listed)
+        found["sides"] = channelsides.of(config, repo_name, number, listed, watched)
         found["sent"] = channelsend.waiting(config, repo_name, number)   # Send to channel: not answered yet
         if found.get("joined") and not found["sides"]:
             found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \

@@ -30,6 +30,7 @@ import filelock  # noqa: E402
 import jobwait  # noqa: E402
 
 ALIAS = "review"                                       # the review's side of every channel pr-watch opens
+NOT_SENT = "not sent"                                  # joined: its join line sits in its window, its Enter swallowed
 ACK_WAIT = 30                                          # s at most from the close message to the file's removal
 CLOSER = channelfile.CLOSER
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -216,9 +217,11 @@ def open_channel(config, repo, number, title, review, review_folder, now=None, s
     return record
 
 
-def joined(config, repo_name, number, how, tmux=None, why=None, session=None):
-    """Who answers on the channel: how ("open session", "reopened", "fresh", or None: nobody, why), its tmux and its
-    Claude Code session id (a new pass in the same tmux name is not it)."""
+def joined(config, repo_name, number, how, tmux=None, why=None, session=None, log=None):
+    """Who answers on the channel: how ("open session", "reopened", "fresh", NOT_SENT: typed into its window and never
+    seen sent, why says what to do, or None: nobody, why), its tmux and its Claude Code session id (a new pass in the
+    same tmux name is not it); log: for NOT_SENT, the size of the session's log before the paste (its growth says the
+    join went since)."""
     with locked(config):
         data = records(config)
         record = data.get(key_of(repo_name, number))
@@ -226,6 +229,9 @@ def joined(config, repo_name, number, how, tmux=None, why=None, session=None):
             return
         record.update({"joined": how, "tmux": tmux, "joinWhy": why, "session": session})
         record.pop("left", None)
+        record.pop("joinLog", None)
+        if log is not None:
+            record["joinLog"] = log
         save(config, data)
 
 

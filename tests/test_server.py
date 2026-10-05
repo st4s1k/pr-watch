@@ -219,6 +219,8 @@ class Dashboard(unittest.TestCase):
 
     def test_rules_and_groups_are_checked_like_every_field(self):
         _, saved = self.api.call("/api/config")
+        self.assertEqual(saved["rowRules"]["group_empty"], {"rule": "group {}: add at least one login"},
+                         "each row's rule comes with the config, as each field's does: the page checks a row as you type")
         self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("full", False))
         self.assertEqual([value for value, _ in saved["rules"]["review_level"]["choices"]], ["full", "comments", "none"])
         good = dict(saved["config"], review_level="comments", groups={"web team": ["mia", "james"]}, rules=[
@@ -226,14 +228,20 @@ class Dashboard(unittest.TestCase):
         code, answer = self.api.call("/api/config", {"config": good, "check": True})
         self.assertEqual((code, answer["ok"]), (200, True), answer)
         wrong = [({"review_level": "maybe"}, "review_level", "Full review, Comments only or Not reviewed"),
-                 ({"rules": [{"group": "nobody", "review_level": "none"}]}, "rules", "rule 1: no group named nobody"),
-                 ({"rules": [{"author": "lena"}]}, "rules", "rule 1: set what it changes (review level, approval or conflicts)"),
-                 ({"rules": [{"review_level": "none"}]}, "rules", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)"),
-                 ({"groups": {"empty": []}}, "groups", "group empty: add at least one login")]
+                 ({"rules": [{"group": "nobody", "review_level": "none"}]}, "rules.0", "rule 1: no group named nobody"),
+                 ({"rules": [{"author": "lena"}]}, "rules.0", "rule 1: set what it changes (review level, approval or conflicts)"),
+                 ({"rules": [{"review_level": "none"}]}, "rules.0", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)"),
+                 ({"groups": {"empty": []}}, "groups.empty", "group empty: add at least one login"),
+                 ({"groups": {"web team": ["mia"], "empty": []}}, "groups.empty", "group empty: add at least one login"),   # its own row
+                 ({"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
+                  "rules.1", "rule 2: not a GitHub login: b@d"),
+                 ({"rules": "every PR"}, "rules", "rules: a list")]   # a shape only a hand-written config.json has: the list's
         for change, field, said in wrong:
             with self.subTest(field=field, said=said):
                 code, answer = self.api.call("/api/config", {"config": dict(good, **change), "check": True})
                 self.assertEqual((code, answer["errors"].get(field)), (400, said), answer)
+                self.assertNotIn("rules" if field.startswith("rules.") else "groups", answer["errors"],
+                                 "one mistake marks its own row, never the whole list")
 
     def test_a_field_left_out_null_or_empty_takes_its_default(self):
         _, saved = self.api.call("/api/config")

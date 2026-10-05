@@ -51,14 +51,15 @@ Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level
 short name. An approval on a Comments only or Not reviewed rule is dropped on Save.
 
 Making one: **Add rule**, pick the repo (or Any repo), type a login or a group (empty: anyone), pick the level.
-The Save bar counts the change:
+The Save bar counts the change. Each rule is checked as you type: one that names nobody or sets nothing, or a login
+GitHub would not take, says so under its own row, with the box to fix in red; a rule left blank is dropped on Save.
 
 ![Settings, a rule being made](settings-new-rule.png)
 
 ### Groups
 
 A name for a list of authors, used in any rule, e.g. the members of another team. Add logins with **+**, take one
-out with ×.
+out with ×. A group with no login, or a name with a comma or starting with @, says so under its own row.
 
 Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 

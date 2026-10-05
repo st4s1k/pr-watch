@@ -53,6 +53,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import prwatch  # noqa: E402
+from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, repo_problem, review_rules  # noqa: E402,F401
 import skillsync  # noqa: E402
 import update  # noqa: E402
 
@@ -421,9 +422,6 @@ def report(items):
 # ---------- Settings: every field of config.json checked (the dashboard's Settings and setup page) ----------
 
 LABEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
-REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
 BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
 # The rules of the fields Settings checks as you type (GET /api/config sends them) and validate() applies on Save:
 # one set, so the page and the server never disagree. "least": a whole number of at least this; "off": 0 too (Manual,
@@ -495,59 +493,6 @@ def broken(key, value):
     fits = number is not None and (number >= rule["least"] or rule.get("off") and number == 0) \
         and number <= rule.get("most", number)
     return None if fits else rule["rule"]
-
-
-GROUP_OK = re.compile(r"^[^\s@,][^,]{0,59}$")
-LOGIN_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}(\[bot\])?$")
-
-
-def review_rules(raw):
-    """(groups, rules, problem) from a raw config: the groups {name: [logins]} and the rules on (repo, author) as
-    Save writes them (empty parts left out), and the first problem as (field, text) or None. A rule names at most
-    one of a login and a group, a group that exists, and sets at least one of prwatch.RULE_KEYS."""
-    groups, rules = {}, []
-    empty = lambda value: value is None or isinstance(value, str) and not value.strip()   # its default: none
-    given_groups = raw.get("groups") if isinstance(raw.get("groups"), dict) else {}
-    if not empty(raw.get("groups")) and not isinstance(raw.get("groups"), dict):
-        return {}, [], ("groups", "groups: a name and its logins each")
-    if not empty(raw.get("rules")) and not isinstance(raw.get("rules"), list):
-        return {}, [], ("rules", "rules: a list")
-    for name, logins in given_groups.items():
-        name = str(name).strip()
-        logins = [str(login).strip() for login in (logins if isinstance(logins, list) else [])
-                  if str(login).strip()]
-        if not GROUP_OK.match(name):
-            return groups, rules, ("groups", f"group name {name!r}: 1 to 60 characters, no comma, not starting with @")
-        bad = [login for login in logins if not LOGIN_OK.match(login)]
-        if bad or not logins:
-            return groups, rules, ("groups", f"group {name}: " + (f"not a GitHub login: {bad[0]}" if bad
-                                                                   else "add at least one login"))
-        groups[name] = list(dict.fromkeys(logins))
-    given_rules = raw.get("rules") if isinstance(raw.get("rules"), list) else []
-    for index, rule in enumerate(given_rules):
-        rule = rule if isinstance(rule, dict) else {}
-        cleaned = {key: str(rule[key]).strip() for key in ("repo", "author", "group") if str(rule.get(key) or "").strip()}
-        where = f"rule {index + 1}"
-        if "author" in cleaned and "group" in cleaned:
-            return groups, rules, ("rules", f"{where}: a login or a group, not both")
-        if "group" in cleaned and cleaned["group"] not in groups:
-            return groups, rules, ("rules", f"{where}: no group named {cleaned['group']}")
-        if "author" in cleaned and not LOGIN_OK.match(cleaned["author"]):
-            return groups, rules, ("rules", f"{where}: not a GitHub login: {cleaned['author']}")
-        if rule.get("review_level") not in (None, ""):
-            if rule["review_level"] not in prwatch.LEVEL_NAMES:
-                return groups, rules, ("rules", f"{where}: Full review, Comments only or Not reviewed")
-            cleaned["review_level"] = rule["review_level"]
-        for key in ("auto_approve", "suggest_conflicts"):
-            if isinstance(rule.get(key), bool):
-                cleaned[key] = rule[key]
-        if not any(key in cleaned for key in prwatch.RULE_KEYS):
-            return groups, rules, ("rules", f"{where}: set what it changes (review level, approval or conflicts)")
-        if not any(key in cleaned for key in ("repo", "author", "group")):
-            return groups, rules, ("rules", f"{where}: pick a repo, a login or a group (for everyone, use the "
-                                            "settings above)")
-        rules.append(cleaned)
-    return groups, rules, None
 
 
 def creatable(path):
@@ -668,12 +613,9 @@ def validate(raw, remote=True):
         name = str(entry.get("name", "") or repo.split("/")[-1]).strip()
         repo_host = str(entry.get("host", "") or "").strip()
         field = f"repos.{index}"
-        if not REPO_OK.match(repo):
-            errors[field] = "owner/name"
-        elif not NAME_OK.match(name) or name in names:
-            errors[field] = "short name must be unique, letters/digits/dashes"
-        elif repo_host and not HOST_OK.match(repo_host):
-            errors[field] = "host must be a host name"
+        problem = repo_problem(repo, name, repo_host, names)
+        if problem:
+            errors[field] = problem
         names.add(name)
         cleaned = {"repo": repo, "name": name}                 # "blocker" (the old Stale-main guard) is dropped
         if entry.get("auto_review") is False:                 # on is the default and is not written

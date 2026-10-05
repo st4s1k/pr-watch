@@ -2999,6 +2999,86 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js("cfgChanged() && !document.getElementById('cfgSave').hidden"))
         self.assertEqual(page.errors(), [])
 
+    def test_settings_one_mistake_marks_one_row_and_its_red_goes_once_fixed(self):
+        """Item: "when I mess up a field in settings, everything (many fields) become red, and when I fix it, red
+        doesn't go away until I save" (one rule's problem turned every rule and group red until a Save). Now a time
+        field, a rule's group and a repo's name, each broken: exactly those three are red, each with its rule under
+        it; each fixed: its red, the sidebar's dot and the line on top go at once, with no Save. What only Save can
+        check (a folder) is red on its own row, and goes the moment that row changes."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(groups={"web team": ["mia", "james"]}, rules=[
+            {"repo": "api", "group": "web team", "review_level": "none"}, {"author": "lena", "review_level": "comments"}]))
+        with open(box.config) as source:
+            before = source.read()
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        said = "[...document.querySelectorAll('#cfgForm .err:not([hidden])')].map(e => e.textContent).filter(Boolean)"
+        red = ("[...document.querySelectorAll('#cfgForm [aria-invalid=\"true\"]')].map(el => el.closest('.ruleline') ? 'rule ' + el.dataset.q"
+               " : el.closest('.rline') ? el.closest('.rline').dataset.repo + ' ' + el.dataset.r : el.id)")
+        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
+        dots = "['repos', 'updates'].map(id => document.querySelector(`#cfgNav [data-sec=${id}] .dot`).classList.contains('bad'))"
+        who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
+        web = '#repoRows .rline[data-repo="acme/web"]'
+
+        def type_into(selector, text):                    # a row's control: the cursor in it, its text typed over
+            page.js(f"(el => {{ el.focus(); el.select(); }})(document.querySelector({json.dumps(selector)})); 0")
+            page.call("Input.insertText", {"text": text})
+        self.assertEqual([page.js(said), page.js(red)], [[], []], "nothing wrong as it opens")
+        self.section(page, "repos")
+        page.click(f"{web} .rmore")
+        type_into(f'{web} [data-r="name"]', "api")         # the name of the repo above it
+        type_into("#ruleRows .ruleline [data-q=who]", "web tea")   # its group, mistyped
+        self.type_in(page, "f_update_check_interval_n", "0.5")
+        self.assertEqual(page.js(said), ["short name must be unique, letters/digits/dashes", "rule 1: not a GitHub login: web tea",
+                                         "at least 5 min, or Off"], "three mistakes, three lines")
+        self.assertEqual(page.js(red), ["acme/web name", "rule who", "f_update_check_interval_n"], "only the control at fault")
+        self.assertFalse(page.js("document.getElementById('rulesField').classList.contains('bad')"), "never the whole Rules block")
+        colour = "(el => getComputedStyle(el).borderTopColor)"
+        crimson = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
+                          " e.remove(); return c; })(document.createElement('i'))")
+        self.assertEqual(page.js(f"{colour}({who})"), crimson)
+        self.assertNotEqual(page.js(f"{colour}(document.querySelectorAll('#ruleRows [data-q=review_level]')[1])"), crimson,
+                            "the other rule's controls keep their colour")
+        self.assertNotEqual(page.js(f"{colour}(document.querySelector('#groupRows [data-g=name]'))"), crimson, "and the group's")
+        self.assertEqual(page.js(dots), [True, True])
+        page.click("#cfgSave")
+        self.assertEqual(page.js(line), "Not saved: 3 fields need fixing: acme/web, Rule 1, Look for updates every")
+        self.section(page, "repos")
+        type_into(f'{web} [data-r="name"]', "web")
+        self.assertEqual([page.js(line), page.js(red)], ["Not saved: 2 fields need fixing: Rule 1, Look for updates every",
+                                                         ["rule who", "f_update_check_interval_n"]], "fixed: its red goes at once")
+        type_into("#ruleRows .ruleline [data-q=who]", "web team")
+        self.assertEqual([page.js(line), page.js(dots)], ["Not saved: 1 field needs fixing: Look for updates every", [False, True]],
+                         "the section's dot goes with its last red")
+        self.type_in(page, "f_update_check_interval_n", "5")
+        self.assertEqual([page.js(line), page.js(said), page.js(red), page.js(dots)], ["", [], [], [False, False]], "all fixed, no Save")
+        with open(box.config) as source:
+            self.assertEqual(source.read(), before, "nothing saved")
+        self.section(page, "repos")
+        type_into("#ruleRows .ruleline:nth-child(2) [data-q=who]", "b@d")
+        page.click("#cfgSave")                            # Save's own answer, on its own row
+        page.wait("!document.getElementById('cfgProblems').hidden")
+        self.assertEqual([page.js(said), page.js(red)], [["rule 2: not a GitHub login: b@d"], ["rule who"]])
+        type_into("#ruleRows .ruleline:nth-child(2) [data-q=who]", "bob")
+        self.assertEqual([page.js(said), page.js(red), page.js(line), page.js(dots)], [[], [], "", [False, False]],
+                         "fixed after a Save: its red goes at once too")
+        api = '#repoRows .rline[data-repo="acme/api"]'
+        self.section(page, "repos")
+        page.click(f"{api} .rmore")
+        type_into(f'{api} [data-r="folder"]', "/no/such/folder")
+        page.click("#cfgSave")                            # a folder: only Save can check it
+        page.wait("!document.getElementById('cfgProblems').hidden")
+        self.assertEqual([page.js(said), page.js(red)], [["local folder: /no/such/folder is not a git folder"], ["acme/api folder"]],
+                         "on its own row")
+        type_into(f'{api} [data-r="folder"]', "/no/such/folder2")
+        self.assertEqual([page.js(said), page.js(red), page.js(line)], [[], [], ""], "the row changed: its red goes at once")
+        type_into(f'{api} [data-r="folder"]', "/no/such/folder")
+        self.assertEqual(page.js(red), [], "back only from a Save")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_rule_approval_box_shows_only_where_a_review_can_approve(self):
         """A rule's approval box reads "as above / auto approve / manual approve" and shows only on a Full review or
         "as above" row; on Comments only and Not reviewed it hides, and Save drops an old value there."""

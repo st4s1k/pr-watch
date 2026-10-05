@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: a wrong field turns only itself red, and its red goes the moment it is fixed
+
+- **Fixed** One mistake in a rule or a group no longer turns every rule and group red: the rule's own row says what is
+  wrong under it, with only the box to fix in red. A repo's row works the same way.
+- **Fixed** A rule, a group or a repo is checked again as you type, with the same rule Save applies: its red, the
+  section's red dot and the "Not saved" line at the top go the moment it is fixed, with no Save.
+- **Changed** What only Save can check (a repo's local folder, what `gh` reads) stays red on its own row until that
+  row changes, and comes back only from a Save.
+- **Changed** A rule left blank (nothing picked) is no longer a change: Save drops it, as it drops an empty group.
+
 ## v1.77.2 · 2026-10-06
 
 ### One reader of GitHub: the page shows what the check read

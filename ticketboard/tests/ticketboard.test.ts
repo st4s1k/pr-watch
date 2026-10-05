@@ -372,6 +372,7 @@ test('the rejoin button; auto-rejoin is off until turned on, then rejoins what n
   expect(saved.get('autoRejoin')).toBe(true)
   await clock.advance(30 * 1000)
   expect(calls.commands.length).toBe(1)                         // asked a moment ago: not again yet
+  await ui.unmount()                                            // no drawing to repaint every second from here on
   await clock.advance(10 * 60 * 1000)
   expect(calls.commands.length).toBe(2)                         // still not watched after 10 minutes: once more
   expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: not watched')
@@ -382,7 +383,6 @@ test('auto-rejoin leaves a watched channel alone', async ($, on) => {
   const { calls, clock } = stubs(on, { board: { ...BOARD, joined: [{ ...BOARD.joined[0], watching: true }] }, store: saved })
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
-  await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await clock.advance(11 * 60 * 1000)
   expect(calls.commands).toEqual([])
 })
@@ -523,6 +523,8 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   expect(accSummary({ total: 6, met: 0, groups: [g('review', 'AC 1–6')] })).toBe('6 in review')
   expect(accSummary({ total: 7, met: 5, groups: [g('met', 'AC 1–4, 7'), g('loose', 'AC 5–6')] })).toBe('5 met · 2 untracked')
   expect(accSummary({ total: 6, met: 6, groups: [g('met', 'AC 1–6')] })).toBe('6 of 6 met')
+  expect(accSummary({ total: 5, met: 0, groups: [g('running', 'AC 2–3'), g('missing', 'AC 5'), g('drafted', 'AC 1'), g('untested', 'AC 4'), g('ignored', 'AC 6')] }))
+    .toBe('2 CI running · 1 test not found · 1 drafted · 1 untested · 1 ignored')
   expect(acs[1]).toBe('◐ AC 2–6   tests drafted in ABC-103')
   expect(acs[2]).toBe('○ AC 1     InvoiceIssued schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge

@@ -34,6 +34,11 @@ folder or any repo.
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`~/.claude/skills/open-channel/config.sh tickets_dir`), the story folder
   and its `WORK.md`.
+- **The contract:** WORK.md's shape belongs to the ticket-workflow skill; its section "What the ticket board reads"
+  lists every element read.py parses. Change the skill and the board together (the maintainer, 2026-10-06:
+  "ticketboard is tightly related to the ticket-workflow, you should work both in agreement and harmony, highly
+  integrated"). 0.9.0: the `## Acceptance` table (AC, What, Proven by `Class#method`, In) gives each AC its state:
+  met, tested, CI running, failing, test not found, drafted, untested, ignored.
 - WORK.md as the ticket-workflow skill writes it (`~/.claude/skills/ticket-workflow/SKILL.md`, step 6): title, the
   subtask table, build order, `## Done` / `## In progress` / `## Todo` with per-subtask `### API-…` checklists,
   blockers, `AC n` in todo items.

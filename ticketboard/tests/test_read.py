@@ -433,6 +433,46 @@ class Older(unittest.TestCase):
         a = board(tickets=folder, facts=facts_with(prs=prs))['acceptance']
         self.assertEqual((a['met'], a['groups'][0]['what']), (6, 'met in ABC-103'))
 
+    def table_story(self):
+        return self.edited('## Decisions', '''## Acceptance
+
+| AC | What | Proven by | In |
+|---|---|---|---|
+| 1 | schema declares the field | `RevisionSchemaTest#declaresOptionalRevision` | ABC-103 |
+| 2 | first issue carries 0 | `InvoiceIssuedIT#firstIssueCarriesZero` | ABC-102 |
+| 3 | correction republishes with 1 | `InvoiceIssuedIT#correctionCarriesOne`, `IssuedInvoiceTest#keepsRevision` | ABC-102 |
+| 4 | replay publishes nothing | — | ABC-103 |
+| 5 | sequence is the version | `InvoiceIssuedIT#sequenceIsVersion` | ABC-102 |
+| 6 | unsettle consumes a revision | ignored: Phase 2 | — |
+
+## Decisions''')
+
+    def acc(self, folder, **facts):
+        tests = ['RevisionSchemaTest#declaresOptionalRevision', 'InvoiceIssuedIT#firstIssueCarriesZero',
+                 'InvoiceIssuedIT#correctionCarriesOne', 'IssuedInvoiceTest#keepsRevision']
+        a = board(tickets=folder, facts=facts_with(tests=tests, **facts))['acceptance']
+        return a['met'], a['total'], [(g['state'], g['acs'], g['what']) for g in a['groups']]
+
+    def test_the_acceptance_table_gives_each_ac_its_state(self):
+        folder = self.table_story()
+        self.assertEqual(self.acc(folder), (0, 5, [
+            ('running', 'AC 2–3', 'in ABC-102 (#152), CI running'),
+            ('missing', 'AC 5', 'test not found: InvoiceIssuedIT#sequenceIsVersion'),
+            ('drafted', 'AC 1', 'tests drafted in ABC-103'),
+            ('untested', 'AC 4', 'no test named · ABC-103'),
+            ('ignored', 'AC 6', 'ignored: Phase 2'),
+        ]))
+        _, _, groups = self.acc(folder, runs={})
+        self.assertEqual(groups[0], ('tested', 'AC 2–3', 'tested in ABC-102 (#152), CI green'))
+        failed = {'feature/ABC-102': [{'databaseId': 1, 'status': 'completed', 'conclusion': 'failure',
+                                       'workflowName': 'ci', 'headSha': '637f1c83', 'event': 'workflow_dispatch'}]}
+        self.assertEqual(self.acc(folder, runs=failed)[2][0], ('failing', 'AC 2–3', 'CI failing in ABC-102 (#152)'))
+        with open(FACTS) as f:
+            prs = json.load(f)['prs']
+        prs['feature/ABC-102'] = dict(prs['feature/ABC-102'], state='MERGED')
+        met, total, groups = self.acc(folder, prs=prs)
+        self.assertEqual((met, total, groups[0]), (2, 5, ('met', 'AC 2–3', 'met in ABC-102 (#152)')))
+
     def test_the_blocker_reason_is_the_subtask_s_own(self):
         folder = self.edited('## Blocker: none for the code', '## Blocker / overlap\n\n- **ABC-103 overlaps PR #68 (ABC-102 helps).** More.')
         s = {x['key']: x for x in board(tickets=folder, facts=NEW_TICKET, key='ABC-100')['subtasks']}

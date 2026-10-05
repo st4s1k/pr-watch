@@ -109,6 +109,19 @@ class Facts:
                         '-F', 'name=' + name, '-F', 'number=' + number], repo)
         return pr_info(raw or {})
 
+    def test_present(self, repo, ref, cls, method):
+        """Whether `cls` has a `method` at `ref` (a commit or branch this clone has); None when it cannot tell."""
+        if not repo or not self._run(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], repo):
+            return None
+        simple = cls.split('.')[-1]
+        files = (self._run(['git', 'grep', '-l', '-E', r'(class|object|record) ' + simple + r'\b', ref, '--',
+                            '*.java', '*.kt', '*.groovy'], repo) or '').split()
+        for f in files:
+            path = f.split(':', 1)[1] if ':' in f else f
+            if self._run(['git', 'grep', '-q', '-w', method, ref, '--', path], repo) is not None:
+                return True
+        return False
+
     def sessions_dir(self):
         return os.path.expanduser('~/.claude/sessions')
 
@@ -193,6 +206,9 @@ class FakeFacts:
 
     def watched(self, paths):
         return {p for p in paths if p in self.f.get('watching', []) or os.path.basename(p) in self.f.get('watching', [])}
+
+    def test_present(self, repo, ref, cls, method):
+        return (cls + '#' + method) in self.f.get('tests', [])
 
     def sessions_dir(self):
         return os.path.join(self.base, self.f.get('sessions_dir', '/nowhere'))
@@ -390,7 +406,7 @@ def subsections(lines):
     return out
 
 
-def table(lines):
+def table(lines, first='subtask'):
     """The first markdown table whose header names a Subtask column: [{column: cell}]."""
     rows, header = [], None
     for line in lines:
@@ -400,7 +416,7 @@ def table(lines):
             continue
         cells = [c.strip() for c in line.strip().strip('|').split('|')]
         if header is None:
-            if cells and cells[0].lower().startswith('subtask'):
+            if cells and cells[0].lower().startswith(first):
                 header = [c.lower() for c in cells]
             continue
         if set(''.join(cells)) <= set('-: '):
@@ -471,6 +487,19 @@ def parse_work(text):
             'notes': [b['full'] for b in bullets(lines) if b['box'] is None],
             'base': base.group(1) if base else '', 'text': '\n'.join(lines),
         }
+    _, alines = section(secs, 'acceptance')
+    work['acceptance'] = []
+    for r in table(alines, 'ac'):
+        n = re.search(r'\d+', r.get('ac', ''))
+        if not n:
+            continue
+        proven = r.get('proven by', '')
+        key = KEY.search(r.get('in', ''))
+        work['acceptance'].append({
+            'n': int(n.group()), 'what': plain(r.get('what', '')), 'in': key.group(1) if key else '',
+            'tests': re.findall(r'`([\w.$]+)#(\w+)`', proven),
+            'ignored': plain(proven) if re.match(r'\W*ignored', proven, re.I) else '',
+        })
     acs = set(int(n) for n in re.findall(r'\bAC (\d+)\b', text)) | set(ac_mentions(text))
     work['ac_total'] = max(acs) if acs else 0
     return work
@@ -902,6 +931,52 @@ def covered(s):
     return 'open', 'open in ' + s['key']
 
 
+def acceptance_from_table(rows, subs, facts):
+    """Each AC's state from WORK.md's Acceptance table (ticket-workflow step 6): which test proves it and in which
+    subtask, read against that subtask's PR, its CI, and the code (is the test there?)."""
+    by_key = {s['key']: s for s in subs}
+    groups, met = {}, set()
+    for r in rows:
+        s = by_key.get(r['in'])
+        if r['ignored']:
+            g = ('ignored', r['ignored'], '')
+        elif not r['tests']:
+            g = ('untested', 'no test named' + (' · ' + r['in'] if r['in'] else ''), '')
+        elif not s:
+            g = ('open', 'named, in no subtask of this story', '')
+        else:
+            main = next((p for p in s['prs'] if not p['follow']), None)
+            merged = s['group'] == 'merged' or (main and main['state'] == 'MERGED')
+            ref = 'origin/main' if merged else ('origin/' + main['branch'] if main else '')
+            missing = [c + '#' + m for c, m in r['tests'] if ref and facts.test_present(s['repo'], ref, c, m) is False]
+            pr = ' (#%d)' % main['number'] if main else ''
+            if missing:
+                g = ('missing', 'test not found: ' + ', '.join(missing), '')
+            elif merged:
+                g = ('met', 'met in ' + s['key'] + pr, '')
+            elif main and main['ci_state'] == 'failed':
+                g = ('failing', 'CI failing in ' + s['key'] + pr, '')
+            elif main and main['ci_state'] == 'running':
+                g = ('running', 'in ' + s['key'] + pr + ', CI running', '')
+            elif main:
+                g = ('tested', 'tested in ' + s['key'] + pr + (', CI green' if main['ci_state'] == 'passed' else ''), '')
+            elif s['drafted']:
+                g = ('drafted', 'tests drafted in ' + s['key'], '')
+            else:
+                g = ('open', 'to do in ' + s['key'], '')
+        if g[0] == 'met':
+            met.add(r['n'])
+        groups.setdefault(g, []).append(r['n'])
+    order = ['met', 'tested', 'running', 'failing', 'missing', 'drafted', 'open', 'untested', 'ignored']
+    marks = {'met': ('✓', 'green'), 'tested': ('◐', 'green'), 'running': ('◐', 'blue'), 'failing': ('✗', 'red'),
+             'missing': ('!', 'amber'), 'drafted': ('◐', 'blue'), 'open': ('○', 'dim'), 'untested': ('○', 'amber'),
+             'ignored': ('·', 'dim')}
+    out = [{'state': st, 'mark': marks[st][0], 'tone': marks[st][1], 'acs': ranges(ns), 'what': what, 'need': need}
+           for (st, what, need), ns in sorted(groups.items(), key=lambda kv: (order.index(kv[0][0]), min(kv[1])))]
+    counted = [r for r in rows if not r['ignored']]
+    return {'total': len(counted), 'met': len(met), 'groups': out, 'table': True}
+
+
 def acceptance(subs, total, covers=None):
     groups = {}
     met = set()
@@ -1159,7 +1234,8 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         'subtasks': subs,
         'bar': {'done': done, 'now': nowc, 'total': total, 'segments': segments},
         'legend': legend,
-        'acceptance': acceptance(subs, (work or {}).get('ac_total', 0), (work or {}).get('covers')),
+        'acceptance': acceptance_from_table(work['acceptance'], subs, facts) if work and work.get('acceptance')
+        else acceptance(subs, (work or {}).get('ac_total', 0), (work or {}).get('covers')),
         'stack': stack(subs, facts),
         'next': next_line, 'waits': waits,
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],

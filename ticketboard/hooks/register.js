@@ -10,7 +10,7 @@
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
-import { addMsg, disconnect, disconnectNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
+import { addMsg, closeConvo, closeNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -237,7 +237,7 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
-  if (what.startsWith('connect:')) {
+  if (what.startsWith('message:')) {
     composing = what.slice(8)
     draft = []
     if (!talkOpen.includes(composing)) talkOpen = [...talkOpen, composing]
@@ -250,18 +250,18 @@ async function press($, what) {
     $.ui.invalidate('ui.render')
     return
   }
-  if (what.startsWith('disconnect:')) {
-    const sid = what.slice(11)
+  if (what.startsWith('close:')) {
+    const sid = what.slice(6)
     const peer = ((data && data.sessions) || []).find((x) => x.sessionId === sid)
     if (peer) {
       try {
-        const r = await $.session.send({ to: { sessionId: sid }, text: disconnectNote(data.me && data.me.name) })
-        if (!r || !r.isDelivered) $.ui.toast('Disconnected; ' + peer.name + ' was not told: ' + ((r && r.reason) || 'not delivered'))
+        const r = await $.session.send({ to: { sessionId: sid }, text: closeNote(data.me && data.me.name) })
+        if (!r || !r.isDelivered) $.ui.toast('Closed; ' + peer.name + ' was not told: ' + ((r && r.reason) || 'not delivered'))
       } catch (err) {
-        $.ui.toast('Disconnected; ' + peer.name + ' was not told: ' + (err.message || String(err)))
+        $.ui.toast('Closed; ' + peer.name + ' was not told: ' + (err.message || String(err)))
       }
     }
-    convo = disconnect(convo, sid)
+    convo = closeConvo(convo, sid)
     if (composing === sid) {
       composing = ''
       draft = []

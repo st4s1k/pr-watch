@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.1 · 2026-10-05
 
 ### The My PRs Auto-rebase test passes every time
 - **Fixed** test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card failed now and then under

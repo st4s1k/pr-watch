@@ -71,7 +71,8 @@ function subtaskRow(s, cols, titleW, stateW, opened) {
   return { key: 'sub-' + s.key, segs }
 }
 
-export function board(data, cols, opened = [], problem = '') {
+// clock: { left, checking }, the countdown to the next GitHub check, drawn at the end of the second line
+export function board(data, cols, opened = [], problem = '', clock = {}) {
   const rows = []
   if (!data || !data.ok) {
     rows.push({ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', cols), { d: true })] })
@@ -86,7 +87,9 @@ export function board(data, cols, opened = [], problem = '') {
   })
   const meta = [st.code, st.kind, data.subtasks.length + ' subtasks', data.branch ? 'on ' + data.branch : '']
     .filter(Boolean).join(' · ') + (data.pinned ? ' · pinned' : '')
-  rows.push({ key: 'meta', segs: [T(fit(meta, cols), { d: true })] })
+  const when = clock.checking ? 'refreshing…' : clock.left != null ? `refresh in ${clock.left} s` : ''
+  const metaW = when ? cols - when.length - 1 : cols
+  rows.push({ key: 'meta', segs: [T(pad(fit(meta, metaW), metaW), { d: true }), ...(when ? [T(' '), T(when, { d: true })] : [])] })
   if (problem) rows.push({ key: 'problem', segs: [T(fit(problem, cols), { c: 'red' })] })
   rows.push(blank('g1'))
 

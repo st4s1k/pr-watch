@@ -1,15 +1,18 @@
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane. /ticketboard [key] opens it; Claude
 // opens it through the mcp__ticketboard__open tool when the skill starts or resumes a ticket. A status line under the
 // prompt says the same in a few words. Every fact comes from `read.py --json` (WORK.md, the tickets folder, git, gh);
-// lines.js lays it out, this file draws. Read every 10 s while the pane is open (gh cached 30 s), every 60 s while
-// it is closed; the Refresh button asks gh again at once.
+// lines.js lays it out, this file draws. While the pane is open: GitHub is asked again every 30 s, with a countdown
+// on the pane, and the local files are read every 10 s in between; Refresh asks GitHub at once. While it is closed:
+// one read a minute (gh cached 30 s) for the status line.
 // Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, statusLine } from './lines.js'
 
 const PANE = 'ticketboard'
-const OPEN_EVERY_MS = 10000
+const TICK_MS = 1000
+const LOCAL_EVERY_TICKS = 10
+const CHECK_EVERY_MS = 30000
 const CLOSED_EVERY_MS = 60000
 const KEY = /^[A-Z][A-Z0-9]+-\d+$/
 const COLOUR = { green: 'success', blue: 'permission', amber: 'warning', red: 'error' }
@@ -24,9 +27,14 @@ let data = null         // read.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let opened = []         // subtasks whose steps are shown
+let nextCheck = 0       // clock time of the next GitHub check while the pane is open
+let left = null         // seconds until then, drawn on the pane
+let checking = false    // a read that asks GitHub runs now
+let ticks = 0
 
 // Top-level, so validate can follow $ into them
 async function read($, fresh) {
+  checking = Boolean(fresh)
   try {
     const argv = ['/usr/bin/python3', reader, '--json', '--cwd', cwd]
     if (fresh) argv.push('--fresh')
@@ -42,6 +50,7 @@ async function read($, fresh) {
   } catch (err) {
     problem = 'could not read the board: ' + err.message
   }
+  checking = false
   $.ui.status(problem || statusLine(data))
   $.ui.invalidate('ui.render')
 }
@@ -49,6 +58,27 @@ async function read($, fresh) {
 function refresh($, fresh = false) {
   if (!inflight) inflight = read($, fresh).finally(() => { inflight = null })
   return inflight
+}
+
+// The next GitHub check is CHECK_EVERY_MS from now
+async function schedule($) {
+  nextCheck = (await $.clock.now()) + CHECK_EVERY_MS
+  left = Math.round(CHECK_EVERY_MS / 1000)
+}
+
+// Every second while the pane is open: the countdown, a local read every 10 s, a GitHub read when it reaches 0
+async function tick($) {
+  if (!isOpen) return
+  const now = await $.clock.now()
+  ticks += 1
+  if (now >= nextCheck && !inflight) {
+    nextCheck = now + CHECK_EVERY_MS
+    refresh($, true)
+  } else if (ticks % LOCAL_EVERY_TICKS === 0 && !inflight) {
+    refresh($)
+  }
+  left = Math.max(0, Math.ceil((nextCheck - now) / 1000))
+  $.ui.invalidate('ui.render')
 }
 
 function pin(key) {
@@ -66,6 +96,8 @@ async function show($, unasked) {
 
 async function press($, what) {
   if (what === 'refresh') {
+    if (inflight) await inflight               // a local read now would not ask GitHub
+    await schedule($)
     await refresh($, true)
     return
   }
@@ -102,9 +134,7 @@ export function register(on) {
     cwd = e.cwd
     known = Boolean(probe.key)
     // One set of timers per loaded module; a reload stops them and the new module starts its own
-    $.clock.every(OPEN_EVERY_MS, async () => {
-      if (isOpen) await refresh($)
-    })
+    $.clock.every(TICK_MS, () => tick($))
     $.clock.every(CLOSED_EVERY_MS, async () => {
       if (!isOpen && known) await refresh($)
     })
@@ -151,6 +181,7 @@ export function register(on) {
       return {}
     }
     await show($, false)
+    await schedule($)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
@@ -170,6 +201,7 @@ export function register(on) {
       }
     }
     const placed = await show($, true)
+    await schedule($)
     if (placed && placed.isPlaced === false) {
       $.ui.toast('Ticket board for ' + data.story.key + ' is ready: type /ticketboard')
       return { result: 'The ticket board for ' + data.story.key + ' is ready but not shown: ' + placed.reason +
@@ -201,7 +233,7 @@ export function register(on) {
       : text(s, 's' + i))
     return Box({
       flexDirection: 'column',
-      children: board(data, cols, opened, problem).map((row) => Box({
+      children: board(data, cols, opened, problem, { left, checking }).map((row) => Box({
         key: row.key,
         flexDirection: 'row',
         children: row.segs.length ? row.segs.map(seg) : [Text({ key: 'blank', children: [' '] })],

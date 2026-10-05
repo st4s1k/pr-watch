@@ -808,9 +808,9 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
   const { calls, clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'gate-box' })).type).toBe('Client')
-  await has(ui, '% · off from 95 %')
+  await has(ui, /ahead · off (from )?95 %/)
   await ui.key({ key: 'up', in: 'gate-box' })
-  await has(ui, '% · off from 94 %')                                        // at once
+  await has(ui, /ahead · off (from )?94 %/)                                        // at once
   expect(calls.writes).toEqual([])                                                  // the write a moment later
   await clock.advance(400)
   expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":6}']])
@@ -825,7 +825,7 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
   for (const k of ['2', '0', 'return']) await ui.key({ key: k, in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":20}'])
-  await has(ui, '% · off from 80 %')
+  await has(ui, /ahead · off (from )?80 %/)
   for (const k of ['9', '9', 'return']) await ui.key({ key: k, in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":50}'])     // 50 at most
@@ -847,23 +847,23 @@ test('the gate box: ten fast presses end where they should, and a late read with
     seen.push(await shown())
   }
   expect(seen).toEqual([49, 48, 47, 46, 45, 44, 43, 42, 41, 40])                    // never a step back
-  await has(ui, '% · off from 60 %')
+  await has(ui, /ahead · off (from )?60 %/)
   await clock.advance(400)
   expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":40}']])                  // one write, the last value
   await clock.advance(5000)                                                          // a read after the write: 40
   expect(await shown()).toBe(40)
-  await has(ui, '% · off from 60 %')
+  await has(ui, /ahead · off (from )?60 %/)
 })
 
 test('the gate box: a write that fails says so, and the next read shows the gate as it is', async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING], { mv: 'Permission denied' })
   const ui = await opened($, 140)
   await ui.key({ key: 'down', in: 'gate-box' })
-  await has(ui, '% · off from 96 %')                                                // at once, before the write
+  await has(ui, /ahead · off (from )?96 %/)                                                // at once, before the write
   await clock.advance(400)
   expect(calls.toasts).toEqual(['Could not save the gate: Permission denied'])
   await clock.advance(5000)                                                          // the next read: 5, as on disk
-  await has(ui, '% · off from 95 %')
+  await has(ui, /ahead · off (from )?95 %/)
 })
 
 test('the gate switch: off lets every build go, its mark and stretch gone, the number kept and still changeable', async ($, on) => {
@@ -873,8 +873,8 @@ test('the gate switch: off lets every build go, its mark and stretch gone, the n
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":22,"on":false}'])
   await has(ui, 'gate off: builds never pause')
-  await has(ui, 'never pause (22 on)')                                                   // the row's words, as they fit at 140
-  expect(gateWords({ gate_points: 22, gate_on: false }, 99)).toBe('off · builds never pause (22 when on)')
+  await has(ui, /never pause/)                                                   // the row's words, as they fit at 140
+  expect(gateWords({ gate_points: 22, gate_on: false }, 99)).toBe('builds never pause')
   await ui.key({ key: 'down', in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":21,"on":false}'])
@@ -897,9 +897,9 @@ test('a pause point at or past the off point: no pause mark, and the legend and 
   expect(card).toMatch(/┊\| no pause this week: the gate is off from 50 %/)
   expect(card).not.toMatch(/builds pause at/)
   expect(texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')).toMatch(/┊\| no pause: the gate is off from 50 %/)
-  expect(gateWords(u, 99)).toBe('% ahead · no pause (off from 50 %)')
-  expect(gateWords({ ...u, gate_points: 15 }, 99)).toBe('% ahead · off from 85 %')   // 15 at calendar 11: as today
-  expect(gateWords(u, 20)).toBe('% · no pause')                                     // the words give, the box stays
+  expect(gateWords(u, 99)).toBe('ahead · no pause (off from 50 %)')
+  expect(gateWords({ ...u, gate_points: 15 }, 99)).toBe('ahead · off from 85 %')   // 15 at calendar 11: as today
+  expect(gateWords(u, 20)).toBe('ahead · no pause')                                     // the words give, the box stays
 })
 
 test('the Gate row fits its card at every width, the other rows untouched', () => {

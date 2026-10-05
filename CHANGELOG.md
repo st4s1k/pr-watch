@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.4 · 2026-10-05
 
 ### The unanswered-GitHub test passes every time
 - **Fixed** test_a_read_github_does_not_answer_never_ends_the_loop_three_in_a_row_are_reported failed now and then

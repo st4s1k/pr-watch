@@ -842,7 +842,7 @@ def repo_data(config, pool):
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
              "mergeable": pr.get("mergeable"), "staleMain": stale_main_of(pr.get("statusCheckRollup")),
-             "fork": bool(pr.get("isCrossRepository"))}
+             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName")}
             for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] == config["me"]]
     pending = pool.submit(waiting, config["name"])
     reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),

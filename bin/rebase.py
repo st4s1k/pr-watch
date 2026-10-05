@@ -4,9 +4,10 @@ and on for its repo (repos[].auto_rebase.on: the repo's switch in Repos, on unle
 is on rebases each PR of yours that is behind main, also one that was behind already. Rebase now (bin/rebasenow.py)
 runs the same steps once, whatever the switches say; one run at a time (turn()).
 
-Only a PR of yours whose base is the default branch, from a branch of the same repo (a fork's or a stacked PR is left
-alone), never while a private review of it runs. Each one, in a worktree of pr-watch's own clone (never your
-checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>, removed after:
+Only a PR of yours whose base is the default branch, from a branch of the same repo (a fork's is left alone),
+never while a private review of it runs; the PRs of yours built on one it pushed follow it (bin/rebasestack.py).
+Each one, in a worktree of pr-watch's own clone (never your checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>,
+removed after:
   1. your own checkout (repos[].folder) has unpushed commits on the branch or uncommitted changes in it: skipped
      (bin/localbranch.py);
   2. a commit on the branch by someone else: skipped;
@@ -15,17 +16,16 @@ checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>, removed after:
      skipped, its last lines kept for the card's details;
   5. push with --force-with-lease=<branch>:<the head it read>: a push made meanwhile is never overwritten (skipped,
      "pushed meanwhile"); then your local branch, when it sits clean at the old head, moves to the new one;
-  6. one PR comment, for the PR's readers only (bin/rebasewords.py): the main it is on (and the PR whose merge moved
-     it), the new head and the old one, whether the changes stayed the same (the files whose patches changed: git
-     range-diff) and the check, when one ran;
+  6. one PR comment, for the PR's readers only (bin/rebasewords.py): the main it is on (and why: the PR whose merge
+     moved it, or the PR it is built on that was rebased), the new head and the old one, whether the changes
+     stayed the same (the files whose patches changed: git range-diff) and the check, when one ran;
   7. its private review (bin/selfreview.py), when it was of the head the rebase read: patches unchanged, the record
      moves to the new head (findings and marks kept, their lines moved with main's changes: carried over), so the
      watcher's next check sees the head it expects and queues nothing; patches changed (or not compared), the record
      keeps what the rebase did, and the private review the push gets reads only what changed.
 One try per (main head, PR head) pair: a skip is tried again only when either moves. Each push and each skip is one
 line in actions.log, a skip also one warning in errors.log. The result per PR is in <state_dir>/rebase/<repo>.json
-({"<pr>": {"state": "rebased"|"skipped"|"current", "why", "text", "detail", "main", "head", "newHead", "patches",
-"changedFiles", "check", "local", "at", "files": the files in conflict}}): the My PRs card shows it.
+(bin/rebaseresults.py): the My PRs card shows it.
 """
 import contextlib
 import fcntl
@@ -42,9 +42,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import localbranch  # noqa: E402
 import prwatch  # noqa: E402
 import rangediff  # noqa: E402
+import rebaseresults  # noqa: E402
 import rebasewords  # noqa: E402
 
-FOLDER = "rebase"                                      # <state_dir>/rebase/<repo>.json: the last result per PR
 COPIES = ".rebase"                                     # <state_dir>/checkouts/.rebase/<repo>-<PR>: one rebase's worktree
 CHECK_SECONDS = int(os.environ.get("PR_WATCH_REBASE_CHECK_SECONDS") or 1800)   # the check command at most
 TAIL = 20                                              # the check's last lines kept for the card's details
@@ -66,7 +66,7 @@ def repo_on(repo):
 def turn(config, wait):
     """One rebase run at a time on this Mac (the watcher's, a Rebase now): held, or None when another runs and `wait`
     is False."""
-    folder = os.path.join(config["state_dir"], FOLDER)
+    folder = os.path.join(config["state_dir"], rebaseresults.FOLDER)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, ".turn"), "w") as held:
         try:
@@ -79,24 +79,6 @@ def turn(config, wait):
 
 def check_command(repo):
     return str((repo.get("auto_rebase") or {}).get("check") or "").strip()
-
-
-def path(config, repo_name):
-    return os.path.join(config["state_dir"], FOLDER, f"{repo_name}.json")
-
-
-def results(config, repo_name):
-    """{pr number: its last result}."""
-    data = prwatch.read_state(path(config, repo_name), state_dir=config["state_dir"])
-    return {int(number): result for number, result in data.items() if str(number).isdigit() and isinstance(result, dict)}
-
-
-def save(config, repo_name, number, result):
-    target = path(config, repo_name)
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    data = {str(key): value for key, value in results(config, repo_name).items()}
-    data[str(number)] = result
-    prwatch.write_json(target, data)
 
 
 def git(where, *args, env=None, timeout=300):
@@ -180,11 +162,11 @@ def line_map(where, old, new, path, line):
     return line + shift
 
 
-def merged_pr(where, main):
-    """The PR whose merge put main where it is ("#12"), from its commit's subject, or None."""
+def after_merge(where, main):
+    """Why main is where it is ("#12 merged"), from its commit's subject, or None."""
     subject = git(where, "log", "-1", "--format=%s", main)[1]
     found = re.search(r"\(#(\d+)\)\s*$", subject) or re.search(r"Merge pull request #(\d+)", subject)
-    return f"#{found.group(1)}" if found else None
+    return f"#{found.group(1)} merged" if found else None
 
 
 def push(where, branch, head, repo):
@@ -214,12 +196,13 @@ def card(result, head):
     return None
 
 
-def rebase_one(config, repo, where, pr, base, main):
-    """Rebases one PR of yours (pr: {number, head, branch}) on `main` (the sha of origin/<base>) and pushes it.
+def rebase_one(config, repo, where, pr, base, main, upstream=None, after=None):
+    """Rebases one PR of yours (pr: {number, head, branch}) on `main` (the sha of origin/<base>) and pushes it; with
+    `upstream`, only its own commits after that one (git rebase --onto: a PR built on another, `after` says why).
     Returns its result."""
     number, head, branch = pr["number"], pr["head"], pr["branch"]
     result = {"main": main, "head": head, "base": base, "at": prwatch.clock().strftime(prwatch.STAMP),
-              "newHead": None, "patches": None, "check": None, "detail": None}
+              "newHead": None, "patches": None, "check": None, "detail": None, "upstream": upstream}
 
     def skip(why, text, detail=None):
         return dict(result, state="skipped", why=why, text=f"not rebased: {text}", detail=detail)
@@ -235,8 +218,8 @@ def rebase_one(config, repo, where, pr, base, main):
     try:
         must(where, "worktree", "add", "--quiet", "--detach", copy, head)
         env = committer(copy, repo)
-        old_base = result["oldBase"] = must(copy, "merge-base", head, main)
-        code, out, err = git(copy, "rebase", "--quiet", main, env=env)
+        old_base = result["oldBase"] = upstream or must(copy, "merge-base", head, main)
+        code, out, err = git(copy, "rebase", "--quiet", *(("--onto", main, upstream) if upstream else (main,)), env=env)
         if code:
             files = git(copy, "diff", "--name-only", "--diff-filter=U")[1].split()
             git(copy, "rebase", "--abort")
@@ -253,7 +236,7 @@ def rebase_one(config, repo, where, pr, base, main):
                 return skip("check", f"the check failed ({check})", detail=tail or None)
         same, changed = rangediff.compare(git, copy, old_base, head, main, new)
         result.update(newHead=new, patches=same, changedFiles=changed, check="passed" if check else None,
-                      after=merged_pr(copy, main))
+                      after=after or after_merge(copy, main))
         ok, why = push(copy, branch, head, repo)
         if not ok:
             return skip("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten") \
@@ -290,23 +273,15 @@ def drop(where, copy):
     git(where, "worktree", "prune", timeout=60)
 
 
-def due(config, repo_name, number, main, head):
-    """False when this (main head, PR head) pair was tried already."""
-    last = results(config, repo_name).get(int(number)) or {}
-    return not (last.get("main") == main and last.get("head") == head)
-
-
 def busy(sessions, repo_name):
     """The PR numbers of that repo a review pass runs on now (background.listing()["sessions"])."""
     return {int(key.split("#")[1]) for key, record in sessions.items() if key.split("#")[0] == repo_name
             and isinstance(record, dict) and record.get("phase") == "reviewing"}
 
 
-def forget_closed(config, repo_name, open_numbers):
-    """Drops the results of PRs no longer open."""
-    kept = results(config, repo_name)
-    if set(kept) - set(open_numbers):
-        prwatch.write_json(path(config, repo_name), {str(n): r for n, r in kept.items() if n in open_numbers})
+def pushable(pr):
+    """A PR of yours pr-watch may push: its branch is in this repo, not a fork's."""
+    return not pr.get("cross") and bool(pr.get("branch"))
 
 
 def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
@@ -315,16 +290,17 @@ def run_repo(config, repo, mine, busy=(), stop=lambda: False, forget=True):
     the watcher is shut down meanwhile (no further PR starts); forget: drop the results of PRs not in `mine` (not when
     the PR list came back full). Returns the actions.log lines it wrote."""
     if forget:
-        forget_closed(config, repo["name"], {int(pr["number"]) for pr in mine})
-    candidates = [pr for pr in mine if not pr.get("cross") and pr.get("branch")]
-    if not candidates:
+        rebaseresults.forget_closed(config, repo["name"], {int(pr["number"]) for pr in mine})
+    import rebasestack                                 # it builds on this module: loaded when it is used
+    mine = list(filter(pushable, mine))
+    if not mine:
         return []
     base = default_branch(repo)
-    candidates = [pr for pr in candidates if pr.get("base") == base]
-    if not candidates:
+    candidates = [pr for pr in mine if pr.get("base") == base]
+    if not candidates and not rebasestack.waiting(config, repo, mine):
         return []
     with turn(config, wait=False) as held:
-        return run_turn(config, repo, candidates, base, busy, stop) if held else []   # a Rebase now runs: the next check
+        return run_turn(config, repo, mine, candidates, base, busy, stop) if held else []   # a Rebase now runs
 
 
 def default_branch(repo):
@@ -344,41 +320,49 @@ def on_main(config, repo, where, number, main, head):
     """True when the PR's head has main in it already (kept as "current", unless its own push made that head)."""
     if git(where, "merge-base", "--is-ancestor", main, head)[0]:
         return False
-    last = results(config, repo["name"]).get(number) or {}
-    if not (last.get("state") == "rebased" and last.get("newHead") == head):   # its own push: the card keeps what it did
-        save(config, repo["name"], number, {"state": "current", "main": main, "head": head,
-                                            "at": prwatch.clock().strftime(prwatch.STAMP)})
+    note_current(config, repo["name"], number, main, head)
     return True
+
+
+def note_current(config, repo_name, number, main, head):
+    """Keeps "current": nothing to do for this PR head on `main`; never over what its card shows for that head."""
+    if card(rebaseresults.results(config, repo_name).get(int(number)), head) is None:
+        rebaseresults.save(config, repo_name, number, {"state": "current", "main": main, "head": head,
+                                         "at": prwatch.clock().strftime(prwatch.STAMP)})
 
 
 def record(config, repo, number, head, result):
     """Keeps a result for the card, its actions.log line and, for a skip, its warning in Errors; returns the line."""
-    save(config, repo["name"], number, result)
+    rebaseresults.save(config, repo["name"], number, result)
     tag = f"{repo['name']} PR {number}"
     if result["state"] == "rebased":
         line = f"{tag}: {result['text']}, pushed {head[:7]} -> {result['newHead'][:7]}"
     else:
         line = f"{tag}: {result['text']}"
+        stacked = bool(result.get("upstream"))        # built on another PR of yours: the conflict pass reads main only
+        moves = "the PR it is built on is rebased again" if stacked else "main moves"
         prwatch.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
                        fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
                                  "conflict pass has run (Settings → Reviews: Suggest how to resolve conflicts with "
-                                 "main). " if result.get("why") == "conflicts" else "Nothing was pushed. ")
-                                + "Copy as prompt on its My PRs card gives the branch's state as "
-                                "text; it is tried again by itself once main or the branch moves.",
+                                 "main). " if result.get("why") == "conflicts" and not stacked
+                                 else "Nothing was pushed. ")
+                                + "Copy as prompt on its My PRs card gives the branch's state as text; it is tried "
+                                f"again by itself once {moves} or the branch moves.",
                        link=prwatch.pr_url(repo, number), state_dir=config["state_dir"], repo=repo["name"])
     prwatch.log_action(config["state_dir"], line)
     return line
 
 
-def run_turn(config, repo, candidates, base, busy, stop):
+def run_turn(config, repo, mine, candidates, base, busy, stop):
+    import rebasestack                                 # it builds on this module: loaded when it is used
     where, main = prepare(config, repo, base)
     said = []
     for pr in candidates:
         number, head = int(pr["number"]), pr["head"]
         if stop():
             break
-        last = results(config, repo["name"]).get(number) or {}
-        if not due(config, repo["name"], number, main, head) or number in busy or \
+        last = rebaseresults.results(config, repo["name"]).get(number) or {}
+        if not rebaseresults.due(config, repo["name"], number, main, head) or number in busy or \
                 (last.get("state") == "rebased" and last.get("head") == head):   # a head a Rebase now just replaced
             continue
         if git(where, "cat-file", "-e", f"{head}^{{commit}}")[0]:
@@ -386,4 +370,4 @@ def run_turn(config, repo, candidates, base, busy, stop):
         if on_main(config, repo, where, number, main, head):
             continue
         said.append(record(config, repo, number, head, rebase_one(config, repo, where, dict(pr, number=number), base, main)))
-    return said
+    return said + [line for _, _, line in rebasestack.follow(config, repo, where, mine, busy, stop) if line]

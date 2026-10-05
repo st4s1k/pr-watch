@@ -1,0 +1,304 @@
+"""The PRs of yours built on one that pr-watch rebased follow it (bin/rebasestack.py): the watcher's Auto-rebase and
+Rebase now move them with git rebase --onto, against a local bare remote and the fake gh. Item: "A rebase by pr-watch
+moves the PRs of yours built on the rebased one, so it never leaves them in conflict" (seen: #149 rebased on main left
+#150, built on it, in conflict with the rebased commits)."""
+import json
+import os
+import sys
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
+from sandbox import Sandbox  # noqa: E402
+
+CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
+BIN = os.path.join(REPO, "bin")
+
+
+class Stack(unittest.TestCase):
+    """api #199 (branch "feature", base main) is yours; #150 (branch "stack", base "feature") is built on it, with one
+    commit of its own; Auto-rebase on."""
+
+    def setUp(self):
+        self.box = box = Sandbox()
+        self.addCleanup(box.close)
+        self.remote = os.path.join(box.home, "remotes", "acme", "api.git")
+        box.reference_repo("acme/api", {"README.md": "api\n", "app.txt": "one\ntwo\nthree\n"})
+        self.work = os.path.join(box.home, "pushers", "acme", "api")
+        self.a = self.commit("feature", {"feature.txt": "my change\n"}, start="main")
+        self.b = self.commit("stack", {"stack.txt": "built on it\n"}, start="feature")
+        box.repo("acme/api", lambda d: self.pr(d, 199).update(headRefOid=self.a, headRefName="feature", baseRefName="main"))
+        self.open_pr(150, self.b, "stack", "feature")
+        box.edit_config(lambda c: c.update(auto_rebase={"on": True}))
+
+    @staticmethod
+    def pr(data, number):
+        return next(p for p in data["prs"] if p["number"] == number)
+
+    def open_pr(self, number, head, branch, base):
+        """One more open PR of yours, as #199 is."""
+        def add(data):
+            data["prs"] = [p for p in data["prs"] if p["number"] != number]
+            data["prs"].append(dict(self.pr(data, 199), number=number, headRefOid=head, headRefName=branch,
+                                    baseRefName=base, title=f"Part {number}"))
+        self.box.repo("acme/api", add)
+
+    def commit(self, branch, files, start=None):
+        """A commit of yours on `branch` (from `start` when given), pushed; returns its sha."""
+        box, work = self.box, self.work
+        box.git(work, "checkout", "-q", *(["-B", branch, start] if start else [branch]))
+        for path, text in files.items():
+            with open(os.path.join(work, path), "w") as out:
+                out.write(text)
+        box.git(work, "add", "-A")
+        box.git(work, "commit", "-q", "-m", f"change on {branch}")
+        box.git(work, "push", "-q", "-f", self.remote, branch)
+        sha = box.git(work, "rev-parse", "HEAD")
+        box.git(work, "checkout", "-q", "main")
+        return sha
+
+    def head(self, branch):
+        return self.box.git(self.remote, "rev-parse", branch)
+
+    def parent(self, sha):
+        return self.box.git(self.remote, "rev-parse", f"{sha}^")
+
+    def cycle(self):
+        result = self.box.run(CYCLE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def results(self):
+        return json.loads(self.box.state_file(os.path.join("rebase", "api.json")) or "{}")
+
+    def comments(self, number):
+        return [m["fields"]["body"] for m in self.box.mutations()
+                if m.get("path") == f"repos/acme/api/issues/{number}/comments"]
+
+    def actions(self, number):
+        return [line for line in self.box.state_file("actions.log").splitlines() if f" api PR {number}: " in line]
+
+    def heads_read(self, **heads):
+        """The fake gh's heads as GitHub would show them after the pushes: {"199": sha, …}."""
+        self.box.repo("acme/api", lambda d: [self.pr(d, int(n)).update(headRefOid=sha) for n, sha in heads.items()])
+
+    def test_a_rebase_of_a_moves_b_onto_its_new_head_pushes_once_and_carries_b_s_review(self):
+        box = self.box
+        box.put_state(os.path.join("self-review", "api", "150.json"), {
+            "repo": "api", "pr": 150, "head": self.b, "reviewedAt": "2026-10-05T09:00:00Z", "summary": "s",
+            "findings": [{"id": "f1", "file": "stack.txt", "line": 1, "problem": "Say why.", "fix": "x",
+                          "since": "new", "mark": "", "link": "old"}],
+            "fixed": [], "previousHead": None, "pushSeen": None})
+        box.push_to("acme/api", {"other.txt": "someone else's change\n"}, "Add other (#151)")
+        self.cycle()
+        new_a, new_b = self.head("feature"), self.head("stack")
+        self.assertNotEqual(new_a, self.a)
+        self.assertEqual(self.parent(new_b), new_a, "its one commit, on #199's new head")
+        self.assertEqual(box.git(self.remote, "show", "-s", "--format=%s", new_b), "change on stack")
+        result = self.results()["150"]
+        self.assertEqual((result["state"], result["base"], result["main"], result["head"], result["newHead"],
+                          result["patches"]), ("rebased", "feature", new_a, self.b, new_b, True), result)
+        self.assertEqual(self.comments(150), [
+            f"Rebased on feature {new_a[:7]} after #199 was rebased on main: new head {new_b[:7]} (was {self.b[:7]}).\n"
+            "The changes are the same; only the base moved."])
+        record = json.loads(box.state_file(os.path.join("self-review", "api", "150.json")))
+        self.assertEqual((record["head"], record["carried"]["from"], record["carried"]["base"]),
+                         (new_b, self.b, "feature"), "patches unchanged: its review carried over")
+        order = [line for line in box.state_file("actions.log").splitlines() if " pushed " in line]
+        self.assertEqual([line.split(": ")[0].split()[-1] for line in order], ["199", "150"], "the base PR first")
+        self.heads_read(**{"199": new_a, "150": new_b})
+        self.cycle()
+        self.assertEqual((self.head("stack"), len(self.comments(150)), len(self.actions(150))), (new_b, 1, 2),
+                         "pushed once (and its review carried over): on its new base already")
+        self.assertEqual(box.unhandled(), [])
+
+    def test_a_conflict_in_b_skips_b_only_and_a_stays_pushed(self):
+        self.b = self.commit("stack", {"app.txt": "one\nmine\nthree\n"})
+        self.heads_read(**{"150": self.b})
+        self.box.push_to("acme/api", {"app.txt": "one\ntheirs\nthree\n"})
+        self.cycle()
+        self.assertNotEqual(self.head("feature"), self.a, "#199 pushed")
+        self.assertEqual(self.head("stack"), self.b, "#150 not pushed")
+        result = self.results()["150"]
+        self.assertEqual((result["state"], result["why"], result["files"]), ("skipped", "conflicts", ["app.txt"]))
+        self.assertEqual(result["text"], "not rebased: conflicts with feature in app.txt")
+        self.assertEqual(self.comments(150), [])
+        records = [json.loads(line) for line in self.box.state_file("errors.log").splitlines()]
+        self.assertEqual([r["message"] for r in records if r["severity"] == "warning"],
+                         ["api #150: not rebased: conflicts with feature in app.txt"], "one warning in Errors")
+        tried = len(self.actions(150))
+        self.cycle()
+        self.assertEqual(len(self.actions(150)), tried, "the same pair: not tried again")
+        self.heads_read(**{"199": self.head("feature")})
+        self.box.push_to("acme/api", {"other.txt": "main moves again\n"})
+        self.cycle()
+        again = self.results()["150"]
+        self.assertEqual((again["state"], again["main"], again["head"]), ("skipped", self.head("feature"), self.b),
+                         "#199 rebased again: #150 tried again from where it sits, still red, never \"current\"")
+        self.assertEqual(self.head("stack"), self.b)
+
+    def test_a_stack_of_three_moves_both_in_order(self):
+        c = self.commit("top", {"top.txt": "on the stack\n"}, start="stack")
+        self.open_pr(151, c, "top", "stack")
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.cycle()
+        new_a, new_b, new_c = self.head("feature"), self.head("stack"), self.head("top")
+        self.assertEqual((self.parent(new_b), self.parent(new_c)), (new_a, new_b))
+        self.assertTrue(self.comments(151)[0].startswith(f"Rebased on stack {new_b[:7]} after #150 was rebased on "
+                                                         f"feature: new head {new_c[:7]}"), self.comments(151))
+        order = [line.split(": ")[0].split()[-1] for line in self.box.state_file("actions.log").splitlines()
+                 if " pushed " in line]
+        self.assertEqual(order, ["199", "150", "151"])
+
+    def rebase_by_hand(self, branch, onto="main", to=None):
+        """`branch` rebased on `onto` outside pr-watch and pushed (to `to`, else to itself); returns the new head."""
+        box, work = self.box, self.work
+        box.git(work, "checkout", "-q", "-B", "byhand", branch)
+        box.git(work, "rebase", "-q", onto)
+        box.git(work, "push", "-q", "-f", self.remote, f"byhand:{to or branch}")
+        new = box.git(work, "rev-parse", "HEAD")
+        box.git(work, "checkout", "-q", "main")
+        return new
+
+    def test_a_pr_on_a_base_someone_else_rebased_is_left_alone(self):
+        """pr-watch pushed #199 from the head #150 holds; then someone else rebased #199 again (not on that push)."""
+        box = self.box
+        main = box.push_to("acme/api", {"other.txt": "x\n"})
+        ours = self.rebase_by_hand("feature", to="pr-watch-push")    # pr-watch's push, on record
+        box.put_state(os.path.join("rebase", "api.json"), {"199": {
+            "state": "rebased", "main": main, "head": self.a, "newHead": ours, "base": "main", "patches": True,
+            "at": "2026-10-05T12:40:00Z", "text": "rebased"}})
+        later = box.push_to("acme/api", {"other.txt": "y\n"})
+        theirs = self.rebase_by_hand("feature", onto=later)
+        self.heads_read(**{"199": theirs})
+        self.cycle()
+        self.assertEqual((self.head("feature"), self.head("stack"), self.comments(150)), (theirs, self.b, []))
+        self.assertEqual(self.results()["150"]["state"], "current", "nothing to do: not looked at again")
+
+    def test_a_pr_left_behind_before_this_change_is_moved_at_the_next_check(self):
+        """The record: #199's push by pr-watch (in rebase/api.json) from the head #150 still holds."""
+        box, work = self.box, self.work
+        main = box.push_to("acme/api", {"other.txt": "x\n"}, "Add other (#151)")
+        box.git(work, "checkout", "-q", "feature")
+        box.git(work, "rebase", "-q", "main")
+        box.git(work, "push", "-q", "-f", self.remote, "feature")
+        new_a = box.git(work, "rev-parse", "HEAD")
+        box.git(work, "checkout", "-q", "main")
+        box.put_state(os.path.join("rebase", "api.json"), {"199": {
+            "state": "rebased", "main": main, "head": self.a, "newHead": new_a, "base": "main", "patches": True,
+            "at": "2026-10-05T12:40:00Z", "text": f"rebased on main {main[:7]}, patches unchanged, no check"}})
+        self.heads_read(**{"199": new_a})
+        self.cycle()
+        new_b = self.head("stack")
+        self.assertEqual(self.parent(new_b), new_a)
+        self.assertEqual(len(self.comments(150)), 1)
+        self.assertEqual(self.results()["199"]["newHead"], new_a, "#199's record stays: its card says what it did")
+        self.assertEqual(self.comments(199), [], "#199 is on main: not pushed again")
+
+    def test_a_pr_whose_private_review_runs_waits_and_follows_later_also_after_another_push_of_its_base(self):
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        code = ("import prwatch, rebase; config = prwatch.load(); repo = config['repos'][0]\n"
+                f"mine = [{{'number': 199, 'head': '{self.a}', 'base': 'main', 'branch': 'feature', 'cross': False}},"
+                f" {{'number': 150, 'head': '{self.b}', 'base': 'feature', 'branch': 'stack', 'cross': False}}]\n"
+                "rebase.run_repo(config, repo, mine, {150})")
+        result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        new_a = self.head("feature")
+        self.assertEqual((self.head("stack"), self.comments(150)), (self.b, []), "its review runs: not now")
+        self.heads_read(**{"199": new_a})
+        self.box.push_to("acme/api", {"other.txt": "main moves again\n"})   # #199 is rebased again first
+        self.cycle()
+        new_a2 = self.head("feature")
+        self.assertNotEqual(new_a2, new_a)
+        self.assertEqual(self.parent(self.head("stack")), new_a2, "its own commit, from the head it held, on the last push")
+        self.assertEqual(self.box.git(self.remote, "rev-list", "--count", f"{new_a2}..stack"), "1")
+
+    def test_rebase_now_names_the_prs_that_follow_and_moves_them_with_auto_rebase_off(self):
+        box = self.box
+        box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
+        main = box.push_to("acme/api", {"other.txt": "x\n"})
+        box.repo("acme/api", lambda d: d.update(main_sha=main, behind={self.a: 1}))
+        code = ("import json, prwatch, rebasenow; "
+                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#199'], 'ask': True})))")
+        asked = box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        self.assertEqual(json.loads(asked.stdout.strip().splitlines()[-1])["prs"][0]["follow"],
+                         [{"key": "api#150", "branch": "stack"}], asked.stderr)
+        self.assertEqual(self.head("stack"), self.b, "asking pushes nothing")
+        result = box.run(["/usr/bin/python3", os.path.join(BIN, "rebasenow.py"), "api#199"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.parent(self.head("stack")), self.head("feature"))
+        now = json.loads(box.state_file(os.path.join("rebase", "now.json")))
+        self.assertEqual((now["summary"]["text"], now["summary"]["prs"]), ("2 rebased", ["api#199", "api#150"]))
+
+    def test_rebase_now_says_a_pr_it_passed_over_and_rebase_now_on_its_own_card_moves_it(self):
+        """#150's private review runs: Rebase now on #199 says so; once it is done, Rebase now on #150's card (its
+        base PR's push left it behind) asks with what it does and moves it."""
+        box = self.box
+        box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
+        box.push_to("acme/api", {"other.txt": "x\n"})
+        box.put_state(os.path.join("background", "sessions.json"), {"pr-watch-api-150": {
+            "repo": "api", "pr": 150, "startedAt": "2026-10-05T12:00:00Z", "limit": 30, "stay": 10, "private": True}})
+        press = lambda key: box.run(["/usr/bin/python3", os.path.join(BIN, "rebasenow.py"), key])
+        summary = lambda: json.loads(box.state_file(os.path.join("rebase", "now.json")))["summary"]["text"]
+        self.assertEqual(press("api#199").returncode, 0)
+        self.assertEqual(summary(), "1 rebased, 1 not: its private review runs now; Rebase now on its card moves it "
+                                    "once that is done (api #150)")
+        new_a = self.head("feature")
+        self.assertEqual(self.head("stack"), self.b)
+        box.put_state(os.path.join("background", "sessions.json"), {})
+        self.heads_read(**{"199": new_a})
+        box.repo("acme/api", lambda d: d.update(behind={self.b: 1}))
+        code = ("import json, prwatch, rebasenow; "
+                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#150'], 'ask': True})))")
+        asked = box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        fact = json.loads(asked.stdout.strip().splitlines()[-1])["prs"][0]
+        self.assertEqual((fact["base"], fact["main"], fact["builtOn"], fact["behind"]), ("feature", new_a[:7], 199, 1),
+                         asked.stderr)
+        self.assertEqual(press("api#150").returncode, 0)
+        self.assertEqual(self.parent(self.head("stack")), new_a)
+        self.assertTrue(summary().startswith(f"api #150: rebased on feature {new_a[:7]}, patches unchanged"), summary())
+
+    def test_a_pr_on_another_base_nobody_left_behind_is_still_refused(self):
+        code = ("import json, prwatch, rebasenow; "
+                "print(json.dumps(rebasenow.press(prwatch.load(), {'prs': ['api#150'], 'ask': True})))")
+        asked = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        self.assertEqual(json.loads(asked.stdout.strip().splitlines()[-1])["refused"],
+                         ["api #150: its base is feature, not main"], asked.stderr)
+
+
+class Plain(unittest.TestCase):
+    """Which PRs follow, from the records alone (no git)."""
+
+    def test_built_on_lists_the_stack_base_first_and_never_a_fork(self):
+        sys.path.insert(0, BIN)
+        import rebasestack
+        mine = [{"number": 3, "head": "h3", "base": "b", "branch": "c"},
+                {"number": 1, "head": "n", "base": "main", "branch": "a"},
+                {"number": 2, "head": "h", "base": "a", "branch": "b"},
+                {"number": 4, "head": "h4", "base": "a", "branch": "x", "cross": True}]
+        self.assertEqual([pr["number"] for pr in rebasestack.built_on(mine, "a")], [2, 3])
+        self.assertEqual(rebasestack.built_on(mine, "c"), [])
+        results = {1: {"state": "rebased", "head": "o", "newHead": "n", "base": "main"}}
+        push = rebasestack.push_under(mine, mine[2], results)
+        self.assertEqual((push["number"], push["current"]), (1, "n"))
+        self.assertIsNone(rebasestack.push_under(mine, mine[0], results), "its base PR was not rebased")
+        self.assertTrue(rebasestack.tried({"main": "n", "state": "skipped", "head": "h"}, push, "h"))
+        self.assertFalse(rebasestack.tried({"main": "n", "state": "skipped", "head": "h"}, push, "h2"), "its head moved")
+        self.assertTrue(rebasestack.tried({"main": "n", "state": "rebased", "head": "h"}, push, "h3"))
+
+    def test_the_card_says_which_pr_it_waits_on_until_it_moved(self):
+        """dashboard/mine.py: "follows" puts Rebase now on the card of a PR left behind by its base PR's push."""
+        sys.path.insert(0, BIN)
+        sys.path.insert(0, os.path.join(REPO, "dashboard"))
+        import mine
+        stack = [{"number": 1, "head": "n", "base": "main", "branch": "a"},
+                 {"number": 2, "head": "h", "base": "a", "branch": "b"}]
+        pushed = {1: {"state": "current", "main": "m", "head": "n", "pushes": [["o", "n", "main"]]}}
+        self.assertEqual((mine.follows(stack, 2, pushed), mine.follows(stack, 1, pushed)), (1, None))
+        self.assertIsNone(mine.follows(stack, 2, {**pushed, 2: {"state": "rebased", "main": "n", "head": "h"}}),
+                          "moved onto it already")
+        self.assertIsNone(mine.follows([dict(stack[0]), dict(stack[1], fork=True, cross=True)], 2, pushed), "a fork's")
+
+
+if __name__ == "__main__":
+    unittest.main()

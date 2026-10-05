@@ -22,6 +22,8 @@ import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
+import rebaseresults  # noqa: E402
+import rebasestack  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
@@ -81,7 +83,8 @@ def cards(config, repos, sessions, past):
     by_name = {repo["name"]: repo for repo in config["repos"]}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
-        rebased = rebase.results(config, repo["name"])
+        rebased = rebaseresults.results(config, repo["name"])
+        stack = [dict(pr, cross=pr.get("fork")) for pr in repo.get("mine") or []]   # as rebasestack reads them
         for pr in repo.get("mine") or []:
             key, record = f"{repo['name']}#{pr['number']}", records.get(pr["number"])
             record = localreview.record_at(config, by_name.get(repo["name"]), pr["number"], pr["head"], record)
@@ -98,8 +101,16 @@ def cards(config, repos, sessions, past):
                               startsByItself=not (running or queued or current)
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
+                              follows=follows(stack, pr["number"], rebased),
                               channel=channel_of(config, repo["name"], pr["number"], listed, watched)))
     return found
+
+
+def follows(stack, number, rebased):
+    """The PR this one is built on, when pr-watch's push of it may have left this one behind (Rebase now on its card
+    moves it: bin/rebasestack.py), else None."""
+    push = rebasestack.waits_on(stack, next(pr for pr in stack if pr["number"] == number), rebased)
+    return push["number"] if push else None
 
 
 def channel_of(config, repo_name, number, listed, watched=None):

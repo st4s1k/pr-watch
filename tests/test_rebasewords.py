@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import rangediff  # noqa: E402
 import rebasewords  # noqa: E402
 
-RESULT = {"base": "main", "main": "1a2b3c4d5e", "after": "#72", "newHead": "9f8e7d6c5b", "head": "1234567890",
+RESULT = {"base": "main", "main": "1a2b3c4d5e", "after": "#72 merged", "newHead": "9f8e7d6c5b", "head": "1234567890",
           "patches": True, "changedFiles": [], "check": "passed"}
 
 # git 2.50's range-diff of a rebase whose patches moved: a context line main changed in app.txt (its hunk header),
@@ -53,6 +53,13 @@ class Comment(unittest.TestCase):
                          "Rebased on main 1a2b3c4 after #72 merged: new head 9f8e7d6 (was 1234567).\n"
                          "The changes are the same; only the base moved.\n"
                          "`mvn -q verify` passed after the rebase.")
+
+    def test_a_pr_built_on_another_says_that_one_was_rebased(self):
+        """Item: "A rebase by pr-watch moves the PRs of yours built on the rebased one"."""
+        self.assertEqual(rebasewords.body(dict(RESULT, base="feature/x", after=rebasewords.after_rebase(149, "main"),
+                                               check=None), ""),
+                         "Rebased on feature/x 1a2b3c4 after #149 was rebased on main: new head 9f8e7d6 (was "
+                         "1234567).\nThe changes are the same; only the base moved.")
 
     def test_no_footer_no_settings_and_no_tool_names(self):
         for result in (RESULT, dict(RESULT, patches=False, changedFiles=["a.py"], check=None, after=None),

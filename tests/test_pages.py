@@ -929,6 +929,16 @@ class Pages(unittest.TestCase):
                          ["Pushes", "feature/x 1990000 → (new head) with --force-with-lease", "Main",
                           "a0a0a0a (2 commits ahead of the branch)", "Then", "CI reruns · approvals by lena may be dismissed",
                           "Check", "make test before the push"])
+        self.assertEqual(page.js("(() => { const d = document.createElement('div'); rebaseUi.draw(d, {prs: [Object.assign("
+                                 "{}, rebaseUi.states['one, nothing else'].prs[0], {follow: [{key: 'api#150', branch: 'feature/y'}]})]});"
+                                 " return [...d.querySelectorAll('.rbask > span')].slice(-2).map(e => e.textContent); })()"),
+                         ["Follows", "api #150 feature/y: built on it, moved onto the new head"],
+                         "item: the question names the PRs that follow")
+        left = ("Object.assign({}, state.myPrs[0], {number: 150, behindMain: {branch: 'feature/x', main: null, conflicts: true},"
+                " follows: 199, background: null})")
+        self.assertIn("Move its own commits onto #199's rebased head", page.js(f"rebaseUi.nowButton({left})"),
+                      "a PR left behind by its base PR's rebase: Rebase now on its own card")
+        self.assertEqual(page.js(f"rebaseUi.allButton([{left}, {left}])"), "", "not one of Rebase all behind main")
         self.assertEqual(page.js("[$('dlgTitle').textContent, document.activeElement.textContent, $('dlgB1').textContent,"
                                  " $('dlgB1').classList.contains('danger')]"), ["Rebase api #199 on main?", "Cancel", "Rebase", True])
         page.js("window.sent = []; window.realPost = api.post;"

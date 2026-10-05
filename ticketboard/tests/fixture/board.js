@@ -1,17 +1,17 @@
-// Written by tests/test_read.py --update: read.py --json on the API-3654 fixture.
+// Written by tests/test_read.py --update: read.py --json on the ABC-100 fixture.
 export default {
  "ok": true,
  "now": "12:52",
- "service": "acme-orders",
- "branch": "feature/API-4272",
+ "service": "acme-invoices",
+ "branch": "feature/ABC-102",
  "pinned": false,
  "story": {
-  "key": "API-3654",
-  "code": "ORD-022",
-  "title": "OrderSettled Reports the Billing Generation It Reflects",
+  "key": "ABC-100",
+  "code": "INV-7",
+  "title": "InvoiceIssued Reports the Revision It Reflects",
   "kind": "story",
-  "folder": "FIXTURE/fixture/tickets/acme-orders/API-3654",
-  "work": "FIXTURE/fixture/tickets/acme-orders/API-3654/WORK.md"
+  "folder": "FIXTURE/fixture/tickets/acme-invoices/ABC-100",
+  "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md"
  },
  "planning": {
   "done": true,
@@ -50,10 +50,10 @@ export default {
  },
  "subtasks": [
   {
-   "key": "API-4271",
-   "title": "Apicurio dry-run and optional settleGeneration in OrderSettled",
+   "key": "ABC-101",
+   "title": "Schema dry-run and optional revision in InvoiceIssued",
    "where": "platform",
-   "repo": "/Users/dev/Workspace/acme-platform",
+   "repo": "/work/acme-platform",
    "current": false,
    "active": true,
    "group": "waiting",
@@ -64,7 +64,7 @@ export default {
     {
      "name": "Branch",
      "state": "done",
-     "fact": "feature/API-4271 from main"
+     "fact": "feature/ABC-101 from main"
     },
     {
      "name": "Code",
@@ -104,14 +104,14 @@ export default {
      "number": 353,
      "url": "https://github.example/acme/acme-platform/pull/353",
      "state": "OPEN",
-     "title": "Add optional settleGeneration to OrderSettled",
+     "title": "Add optional revision to InvoiceIssued",
      "follow": false,
      "ci": "CI: 3 passed",
-     "branch": "feature/API-4271",
+     "branch": "feature/ABC-101",
      "base": "main"
     }
    ],
-   "branch": "feature/API-4271",
+   "branch": "feature/ABC-101",
    "has_branch": true,
    "base": "",
    "drafted": false,
@@ -121,10 +121,10 @@ export default {
    "version": ""
   },
   {
-   "key": "API-4272",
-   "title": "Publish settleGeneration from orders.settle_generation",
+   "key": "ABC-102",
+   "title": "Publish revision from invoices.revision",
    "where": "",
-   "repo": "/work/acme-orders",
+   "repo": "/work/acme-invoices",
    "current": true,
    "active": true,
    "group": "running",
@@ -135,7 +135,7 @@ export default {
     {
      "name": "Branch",
      "state": "done",
-     "fact": "feature/API-4272 from feature/API-4270"
+     "fact": "feature/ABC-102 from feature/ABC-99"
     },
     {
      "name": "Code",
@@ -155,7 +155,7 @@ export default {
     {
      "name": "Hand over",
      "state": "now",
-     "fact": "PR #152 into feature/API-4270 · CI 402668: 3 passed, 1 running"
+     "fact": "PR #152 into feature/ABC-99 · CI 402668: 3 passed, 1 running"
     },
     {
      "name": "Merged",
@@ -167,24 +167,24 @@ export default {
    "now": 1,
    "pr": {
     "number": 152,
-    "url": "https://github.example/acme/acme-orders/pull/152",
+    "url": "https://github.example/acme/acme-invoices/pull/152",
     "state": "OPEN"
    },
    "prs": [
     {
      "number": 152,
-     "url": "https://github.example/acme/acme-orders/pull/152",
+     "url": "https://github.example/acme/acme-invoices/pull/152",
      "state": "OPEN",
-     "title": "Publish settleGeneration from orders.settle_generation",
+     "title": "Publish revision from invoices.revision",
      "follow": false,
      "ci": "CI 402668: 3 passed, 1 running",
-     "branch": "feature/API-4272",
-     "base": "feature/API-4270"
+     "branch": "feature/ABC-102",
+     "base": "feature/ABC-99"
     }
    ],
-   "branch": "feature/API-4272",
+   "branch": "feature/ABC-102",
    "has_branch": true,
-   "base": "feature/API-4270",
+   "base": "feature/ABC-99",
    "drafted": false,
    "waits": "",
    "next": "CI on PR #152 finishes, then review",
@@ -192,10 +192,10 @@ export default {
    "version": ""
   },
   {
-   "key": "API-4273",
-   "title": "Tests: generation reporting and non-ordering",
+   "key": "ABC-103",
+   "title": "Tests: revision reporting and non-ordering",
    "where": "",
-   "repo": "/work/acme-orders",
+   "repo": "/work/acme-invoices",
    "current": false,
    "active": false,
    "group": "waiting",
@@ -206,17 +206,17 @@ export default {
     {
      "name": "Branch",
      "state": "todo",
-     "fact": "not cut yet, draft in draft-API-4273/"
+     "fact": "not cut yet, draft in draft-ABC-103/"
     },
     {
      "name": "Code",
      "state": "done",
-     "fact": "drafted in draft-API-4273/"
+     "fact": "drafted in draft-ABC-103/"
     },
     {
      "name": "Tests",
      "state": "done",
-     "fact": "full build green (worktree, 4272 + 4273): 1023 tests"
+     "fact": "full build green (worktree, 102 + 103): 1023 tests"
     },
     {
      "name": "Verify",
@@ -231,49 +231,49 @@ export default {
     {
      "name": "Merged",
      "state": "todo",
-     "fact": "after feature/API-4272 merges"
+     "fact": "after feature/ABC-102 merges"
     }
    ],
    "done": 2,
    "now": 0,
    "pr": null,
    "prs": [],
-   "branch": "feature/API-4273",
+   "branch": "feature/ABC-103",
    "has_branch": false,
-   "base": "feature/API-4272",
+   "base": "feature/ABC-102",
    "drafted": true,
    "waits": "#353 merge, then 0.1.60 release",
-   "next": "bump event-schemas-models.version 0.1.58 → 0.1.60 once released (also brings 0.1.59 Brand fields)",
+   "next": "bump schemas.version 0.1.58 → 0.1.60 once released",
    "acs": [
     {
      "n": 2,
      "box": false,
-     "text": "AC 2: first settle → `OrderSettled.settleGeneration` 0, `orders.settle_generation` 0"
+     "text": "AC 2: first issue → `InvoiceIssued.revision` 0, `invoices.revision` 0"
     },
     {
      "n": 3,
      "box": false,
-     "text": "AC 3: amend at 1 → republished with 1"
+     "text": "AC 3: correction at 1 → republished with 1"
     },
     {
      "n": 4,
      "box": false,
-     "text": "AC 4: redelivered event → nothing published (story text: \"reports the generation persisted\"; today a replay publishes nothing, so the field can never disagree with the row)"
+     "text": "AC 4: redelivered event → nothing published (a replay publishes nothing, so the field can never disagree with the row)"
     },
     {
      "n": 5,
      "box": false,
-     "text": "AC 5: `ce_sequence` = order version, never the generation; no header carries it"
+     "text": "AC 5: `ce_sequence` = invoice version, never the revision"
     },
     {
      "n": 1,
      "box": false,
-     "text": "AC 1 (needs release): `OrderSettled` schema declares optional integer; a payload without it validates"
+     "text": "AC 1 (needs release): `InvoiceIssued` schema declares optional integer; a payload without it validates"
     },
     {
      "n": 6,
      "box": false,
-     "text": "AC 6: `OrderVoided` schema declares no `settleGeneration`"
+     "text": "AC 6: `InvoiceVoided` schema declares no `revision`"
     }
    ],
    "version": "0.1.60"
@@ -315,7 +315,7 @@ export default {
     "mark": "◐",
     "tone": "blue",
     "acs": "AC 2–6",
-    "what": "tests drafted in API-4273",
+    "what": "tests drafted in ABC-103",
     "need": ""
    },
    {
@@ -323,7 +323,7 @@ export default {
     "mark": "○",
     "tone": "amber",
     "acs": "AC 1",
-    "what": "OrderSettled schema declares optional integer",
+    "what": "InvoiceIssued schema declares optional integer",
     "need": "needs 0.1.60"
    }
   ]
@@ -333,46 +333,46 @@ export default {
    "base": "main",
    "nodes": [
     {
-     "branch": "feature/API-4268",
+     "branch": "feature/ABC-98",
      "number": 149,
-     "url": "https://github.example/acme/acme-orders/pull/149",
-     "key": "API-4268",
+     "url": "https://github.example/acme/acme-invoices/pull/149",
+     "key": "ABC-98",
      "mine": false,
      "title": ""
     },
     {
-     "branch": "feature/API-4270",
+     "branch": "feature/ABC-99",
      "number": 150,
-     "url": "https://github.example/acme/acme-orders/pull/150",
-     "key": "API-4270",
+     "url": "https://github.example/acme/acme-invoices/pull/150",
+     "key": "ABC-99",
      "mine": false,
      "title": ""
     },
     {
-     "branch": "feature/API-4272",
+     "branch": "feature/ABC-102",
      "number": 152,
-     "url": "https://github.example/acme/acme-orders/pull/152",
-     "key": "API-4272",
+     "url": "https://github.example/acme/acme-invoices/pull/152",
+     "key": "ABC-102",
      "mine": true,
-     "title": "Publish settleGeneration from orders.settle_generation"
+     "title": "Publish revision from invoices.revision"
     }
    ]
   }
  ],
- "next": "CI on PR #152 finishes, then review (API-4272)",
- "waits": "API-4273 waits #353 merge, then 0.1.60 release",
+ "next": "CI on PR #152 finishes, then review (ABC-102)",
+ "waits": "ABC-103 waits #353 merge, then 0.1.60 release",
  "channels": [
   {
-   "name": "api-4271-schema",
-   "sides": "orders ⇄ platform",
-   "file": "FIXTURE/fixture/tickets/acme-orders/API-3654/CHANNEL-ORDERS-PLATFORM.md",
+   "name": "abc-101-schema",
+   "sides": "invoices ⇄ platform",
+   "file": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
    "last": "12:21",
    "unanswered": []
   }
  ],
  "buttons": {
-  "work": "FIXTURE/fixture/tickets/acme-orders/API-3654/WORK.md",
-  "channel": "FIXTURE/fixture/tickets/acme-orders/API-3654/CHANNEL-ORDERS-PLATFORM.md"
+  "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",
+  "channel": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"
  },
- "status": "API-3654 · 11/18 · 4271 waits merge · 4272 CI running · 4273 waits #353"
+ "status": "ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353"
 }

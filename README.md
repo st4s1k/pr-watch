@@ -25,7 +25,7 @@ Layout:
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to gate.json after a run of presses, the
   latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
-  cost) · Waiting. Bars are two rows of half blocks, the marks through both. Clicks: every card and line has a hit
+  cost) · Waiting. Bars are one row of ▄ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.js, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
   or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the

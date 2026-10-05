@@ -18,7 +18,7 @@ import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
 import { LISTS, clampTop } from './lists.js'
 import { boardRow, height, place, wheel } from './layout.js'
-import { BAR, dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
+import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
 import { MAX, MIN } from './gatebox.js'
 import { buttonsWidth, segsWidth, width } from './text.js'
 
@@ -59,7 +59,7 @@ const told = atom({ plugin: 'devboard', key: 'told' }, [])
 // The cells of one painted node at a frame, row after row: a bar as thick as its rows (paint.js thick())
 function cells(draw, columns, n) {
   const p = paletteFor(theme)
-  const bar = (c) => thick(c, (draw.rows || 1) > 1 ? BAR : 'one').flat()
+  const bar = (c) => thick(c, (draw.rows || 1) > 1 ? 'two' : 'one').flat()
   if (draw.kind === 'journey') return bar(journeyCells(draw.shape, p, n))
   if (draw.kind === 'usage') return bar(usageCells(draw.usage, columns, p))
   if (draw.kind === 'mini') return bar(miniCells(draw.fraction, columns, p))
@@ -73,12 +73,12 @@ const ROLE = { done: 'success', fill: 'permission', failed: 'error', track: unde
 function asText(draw, columns) {
   if (draw.kind === 'shimmer') return [{ t: draw.text, c: 'permission', b: true }]
   if (draw.kind === 'journey') {
-    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '▆', c: ROLE[c.role], d: c.role === 'track' }))
+    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '▄', c: ROLE[c.role], d: c.role === 'track' }))
   }
   if (draw.kind === 'usage') return usageText(draw.usage, columns)
   const fraction = draw.fraction
   const used = Math.round(fraction * columns)
-  return [{ t: '▆'.repeat(used), c: 'permission' }, { t: '▆'.repeat(columns - used), d: true }]
+  return [{ t: '▄'.repeat(used), c: 'permission' }, { t: '▄'.repeat(columns - used), d: true }]
 }
 
 // Top-level, so validate can follow $ into them

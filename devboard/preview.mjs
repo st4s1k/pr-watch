@@ -20,7 +20,7 @@ function paintRows(draw, columns) {
   if (draw.kind === 'shimmer') return [draw.text]
   const cells = draw.kind === 'journey' ? journeyCells(draw.shape, p, 0) : draw.kind === 'usage' ? usageCells(draw.usage, columns, p)
     : miniCells(draw.fraction, columns, p)
-  return thick(cells, (draw.rows || 1) > 1 ? STYLE : 'one').map((row) => row.map((c) => c[0]).join(''))
+  return thick(cells, STYLE === 'two' ? 'two' : 'one').map((row) => row.map((c) => c[0]).join(''))
 }
 const paintText = (draw, columns) => paintRows(draw, columns)[0]
 // h: the height a card stretches to (a card in a row, or the growing last card of a column in a row)
@@ -35,7 +35,7 @@ function render(n, w, h = 0) {
       out = [s]; break
     }
     case 'gap': out = ['']; break
-    case 'paint': out = paintRows({ ...n.draw, rows: STYLE === 'two' ? n.draw.rows : 1 }, n.columns); break
+    case 'paint': out = paintRows(n.draw, n.columns); break
     case 'col': {
       const rest = h ? h - n.children.slice(0, -1).reduce((a, c) => a + height(c), 0) : 0
       out = n.children.flatMap((c, i) => render(c, n.width || w, i === n.children.length - 1 && c.grow ? rest : 0)); break
@@ -62,7 +62,7 @@ const find = (n, key) => (n.key === key ? n : (n.children || []).map((c) => find
 const selected = (flags.find((f) => f.startsWith('select=')) || '').slice(7) || null
 const laid = board(d, W, { sessions: flags.includes('sessions'), log: flags.includes('log'), selected })
 const only = (flags.find((f) => f.startsWith('only=')) || '').slice(5)
-const oneRow = (n) => { if (n.k === 'paint' && STYLE === 'one') n.rows = 1; (n.children || []).forEach(oneRow) }
+const oneRow = (n) => { if (n.k === 'paint' && n.draw && n.draw.kind !== 'shimmer') n.rows = STYLE === 'two' ? 2 : 1; (n.children || []).forEach(oneRow) }
 oneRow(laid)
 const node = only ? find(laid, only) : laid
 const lines = render(node, node.width || W).map((l) => l.replace(/\s+$/, ''))

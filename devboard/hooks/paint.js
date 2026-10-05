@@ -2,7 +2,7 @@
 // A Raster takes RGB, so the colours come from Claude Code's own theme tables (2.1.289: dark and light, read from
 // its binary), picked by the session's theme; the terminal's default background stays under every cell.
 // A cell is [character, colour]; encode() packs a row of them as a Raster's base64. A bar's cells carry a third
-// field, what the cell is (body, dash, mark, gap), so thick() can draw it thicker: BAR_ROWS rows of half blocks.
+// field, what the cell is (body, dash, mark, gap), so thick() draws it as one row of ▄ with its marks on it.
 
 export const DEFAULT = 0x01000000                      // the terminal's own colour
 
@@ -94,10 +94,11 @@ export function journeyCells(shape, p, frame = 0) {
   })
 }
 
-// How thick the bars are. 'two': two rows of half blocks (▄ over ▀), a bar one cell thick across the rows' line, its
-// marks (┃ ┇ ┊) through both rows so they stand out above and below it; 'one': one row of ▆ with the marks on it.
-// The maintainer: "could you make the progress bars thicker?"; two rows keep the marks clearest (see preview.txt)
-export const BAR = 'two'
+// How thick the bars are: one row of ▄ (the lower half block), half a cell tall, a bit thicker than ━, the marks
+// (┃ ┇ ┊) on it in that row. The maintainer: "could you make the progress bars thicker?", then of two rows of half
+// blocks (0.6.4): "I think the lines are too thick, look like double lines" (a seam between the rows in the terminal).
+// 'two' (▄ over ▀) stays for a look in the preview (bars=two)
+export const BAR = 'one'
 export const BAR_ROWS = BAR === 'two' ? 2 : 1
 
 // A bar's cells (journeyCells, usageCells, miniCells) as rows of [character, colour]: the body thick, the off stretch
@@ -109,7 +110,7 @@ export function thick(cells, style = BAR) {
     if (kind === 'mark') return [ch, color]
     if (kind === 'gap') return [' ', null]
     if (kind === 'dash' && i % 2) return [' ', null]
-    return [two ? (row ? '▀' : '▄') : '▆', color]
+    return [two && row ? '▀' : '▄', color]
   }
   const rows = two ? [0, 1] : [0]
   return rows.map((row) => cells.map((c, i) => glyph(c, i, row)))
@@ -172,8 +173,8 @@ export function usageCells(u, columns, p) {
 export function usageText(u, columns) {
   const ahead = /ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0
   const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
-  const look = { used: ['▆', { c: tone }], tip: ['▆', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
-    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['▆', { d: true }] }
+  const look = { used: ['▄', { c: tone }], tip: ['▄', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
+    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['▄', { d: true }] }
   const segs = []
   for (const c of usageShape(u, columns)) {
     const [t, style] = look[c.role]

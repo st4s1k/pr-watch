@@ -1,0 +1,57 @@
+devboard preview: live data, 2026-10-05 11:08. Text only: colours, bold and dim are not shown; the spinner (⠋) turns in the terminal. Buttons as the terminal draws them.
+
+=== 80 columns ===
+pr-watch dev · 11:08                                         every 5 s [ Close ]
+
+RUNNER    ◐ stops after this item   ● watchdog · doctors 1 of 3 in 12 h
+WEEK      ▍───────────────────────────────────  1 % · 1 behind
+          calendar 2 % · 5 h 5 % till 15:20 · builds pause at 5 ahead · resets …
+
+BUILDING  The tests never show a notification on the Mac's screen.
+          S · bug · 1.94 M units so far
+  ⠋ build ███████████████████████▏────────────  35 of ~56 min
+          The test uses no notifications and failed before in another way. Runn…
+    test  ────────────────────────────────────  next · ~38 min
+    ship  ○ push  ○ release
+
+TESTING   nothing
+
+RELEASED  v1.72.3  00:36            The Review now card test passes every time
+          v1.72.2  yesterday 23:59  A late read no longer puts back older cards
+NEXT 52   1  test_my_prs_auto_rebase_switch_next_to_the_title_an…  S · bug
+          2  A push the channel's review reads counts as that he…  S · behaviour
+          3  The first private review goes through the ticket cr…  S · behaviour
+INBOX     empty
+FLAKY     3 · last 10-04 22:25 · test_my_prs_auto_rebase_switch_next_to_the_tit…
+
+SESSIONS  runner 1 · busy 1 · idle 6 · blocked 1 · PR Watch 2   [ Show ] [ Log ]
+--------------------------------------------------------------------------------  (80 columns; widest row 80)
+status: ◐ stops after this item · build ██████▍─── 35/~56 min · week 1 %
+
+=== 100 columns ===
+pr-watch dev · 11:08                                                             every 5 s [ Close ]
+
+RUNNER    ◐ stops after this item   ● watchdog · doctors 1 of 3 in 12 h
+WEEK      ▍───────────────────────────────────  1 % · 1 behind
+          calendar 2 % · 5 h 5 % till 15:20 · builds pause at 5 ahead · resets Mon 12 08:00
+
+BUILDING  The tests never show a notification on the Mac's screen.
+          S · bug · 1.94 M units so far
+  ⠋ build ███████████████████████▏────────────  35 of ~56 min
+          The test uses no notifications and failed before in another way. Running it alone three t…
+    test  ────────────────────────────────────  next · ~38 min
+    ship  ○ push  ○ release
+
+TESTING   nothing
+
+RELEASED  v1.72.3  00:36            The Review now card test passes every time
+          v1.72.2  yesterday 23:59  A late read no longer puts back older cards
+NEXT 52   1  test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the…  S · bug
+          2  A push the channel's review reads counts as that head's review            S · behaviour
+          3  The first private review goes through the ticket criterion by criterion…  S · behaviour
+INBOX     empty
+FLAKY     3 · last 10-04 22:25 · test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_o…
+
+SESSIONS  runner 1 · busy 1 · idle 6 · blocked 1 · PR Watch 2                       [ Show ] [ Log ]
+----------------------------------------------------------------------------------------------------  (100 columns; widest row 100)
+status: ◐ stops after this item · build ██████▍─── 35/~56 min · week 1 %

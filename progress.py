@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 
@@ -142,6 +143,7 @@ def testing(table, durations):
     except OSError:
         pass
     return {"commit": sha, "title": title(run("git", "-C", TEST, "log", "-1", "--format=%s")), "minutes": took // 60,
+            "seconds": took, "expected": round(sum(durations) / len(durations)) + 90 if durations else None,
             "ends": ends, "failed": failed}
 
 
@@ -162,7 +164,70 @@ def building(log, table, sessions):
     notes = [l for l in open(os.path.join(T, "live.log")).read().splitlines() if " note " in l[:12]]
     own = next((s for s in sessions if s["pid"] == found[0][2]), {})
     return {"item": starts[-1].split("start: ", 1)[1].split(" (while")[0], "minutes": found[0][0] // 60,
-            "note": notes[-1][12:].strip() if notes else "", "label": own.get("label", ""), "cost": own.get("cost")}
+            "seconds": found[0][0], "note": notes[-1][12:].strip() if notes else "", "label": own.get("label", ""),
+            "cost": own.get("cost")}
+
+
+def build_minutes(log):
+    """The middle length of the last 10 builds, in minutes: each start to its build session's READY."""
+    took, began = [], None
+    for l in log:
+        if " start: " in l and stamp(l):
+            began = stamp(l)
+        elif "build session: " in l and stamp(l) and began:
+            if "build session: READY" in l:
+                took.append((stamp(l) - began).total_seconds() / 60)
+            began = None
+    return round(statistics.median(took[-10:])) if took else None
+
+
+def size_kind(item):
+    """The item's size and kind, from the WORK.md it is built on (the build's own folder), else main's."""
+    try:
+        built_on = open(f"{W}/pr-watch-dev/WORK.md").read()
+    except OSError:
+        built_on = ""
+    for text in (built_on, run("git", "-C", REPO, "show", "origin/main:WORK.md")):
+        m = re.search(r"\*\*" + re.escape(item.rstrip(".")) + r"\.?\*\* \*\((\w+) · (\w+)\)\*", text)
+        if m:
+            return m.group(1), m.group(2)
+    return "", ""
+
+
+def shipping(log, tested):
+    """The item handed to the suite last: its test, push and release, each waits, running, done or failed."""
+    sha = tested
+    at = None
+    if not sha:
+        for i in range(len(log) - 1, -1, -1):
+            m = re.search(r"  (?:suite|quick checks) (\w{7})", log[i])
+            if m:
+                sha = m.group(1)
+                break
+    if not sha:
+        return None
+    at = next((i for i, l in enumerate(log) if re.search(rf"  (?:suite|quick checks) {sha}", l)), len(log))
+    after = log[at:]
+    has = lambda pattern: any(re.search(pattern, l) for l in after)
+    state = {"commit": sha, "title": title(run("git", "-C", REPO, "log", "-1", "--format=%s", sha)),
+             "test": "running" if tested else "waits", "push": "waits", "release": "waits", "version": ""}
+    if not tested:
+        if has(rf"  (suite {sha}: ALL CHECKS PASSED|quick checks {sha})|  flaky: "):
+            state["test"] = "done"
+        elif has(rf"  suite {sha}"):
+            state["test"] = "failed"
+    if has(r"  pushed (?!the queue)\w+ to main"):
+        state["push"], state["test"] = "done", "done"
+    elif has(r"  push failed \(GitHub"):
+        state["push"] = "running"
+    elif has(r"main moved under|  park: the push failed"):
+        state["push"] = "failed"
+    m = next((m for l in after for m in [re.search(r"  released (v\S+)|  release (v\S+) failed", l)] if m), None)
+    if m:
+        state["release"], state["version"] = ("done", m.group(1)) if m.group(1) else ("failed", m.group(2))
+    if has(r"  parked \""):
+        state["parked"] = True
+    return state
 
 
 def said(path):
@@ -347,6 +412,12 @@ def main():
         data["queue"] = queue(data["building"]["item"] if data["building"] else None)
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
+        data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
+        if data["building"]:
+            data["building"]["expected"] = build_minutes(log)
+            data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])
+        data["suite_minutes"] = round((sum(durations) / len(durations) + 90) / 60) if durations else None
+        data["ship"] = shipping(log, data["testing"]["commit"] if data["testing"] else "")
         print(json.dumps(data))
     else:
         print("\n".join(text(data, start)))

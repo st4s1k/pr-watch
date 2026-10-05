@@ -17,8 +17,10 @@ name this Mac's paths), so they live outside the repo.
 - `progress.py`: "how's the progress?" in a few plain lines (released since the last call, cut to their titles, being
   tested with its expected end, being built, waiting, inbox, usage, runner alive, and on what and why it stopped);
   `--peek` keeps the last-call time, `--since ISO`; `--json` gives the dev board everything it draws.
-- `devboard/`: a Claude Code mod, `/devboard`: a pane with the runner, watchdog, build, test, sessions (End for the
-  runner's own, asks first), queue, releases, usage and log, every 5 s while open, and one status line every 30 s.
+- `devboard/`: a Claude Code mod, `/devboard`: a pane with the runner (stopped, stopping, paused on top), the week
+  against the calendar, the build and the suite with bars and their ship marks, releases, the next items, inbox,
+  parked and flaky; sessions (End for the runner's own, asks first) and the log behind buttons; every 5 s while
+  open, and one status line every 30 s. `preview.txt` shows it as text.
   Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder. Spec: `specs/devboard.md`.
 - `queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the

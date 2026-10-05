@@ -1582,8 +1582,7 @@ class Nothing(RuntimeError):
 
 
 def save_sessions(config, sessions):
-    """sessions.json, and each record into past.json (what a reopen needs once its window has closed)."""
-    prwatch.write_json(home(config, "sessions.json"), sessions)
+    """Each pass's record into past.json (what a reopen needs), then sessions.json: seen there, it is in past.json."""
     path = home(config, "past.json")
     with locked(path):
         past = load(path, {})
@@ -1600,6 +1599,7 @@ def save_sessions(config, sessions):
             past[key] = sorted(kept, key=lambda one: one.get("startedAt") or "")[-PAST_KEPT:]
         if json.dumps(past, sort_keys=True) != before:
             prwatch.write_json(path, past)
+    prwatch.write_json(home(config, "sessions.json"), sessions)
 
 
 def latest(config, repo_name, number):

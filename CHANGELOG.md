@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finished pass's head is in past.json the moment its end shows
+- **Fixed** A pass's record goes into past.json before sessions.json shows it, so whoever sees a pass's end (the page,
+  a reopen, a test) also finds the head it read. Before, a read between the two writes saw the end with no head, and
+  test_the_session_is_kept_closed_and_reopened_with_its_memory_in_its_folder_made_again failed under load.
+
 ## v1.76.2 · 2026-10-06
 
 ### A push the channel's review reads counts as that head's review

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The channel box's session picker has the arrow, as every plain control
+- **Fixed** The rows of the picker of sessions on a PR's branch showed the hand; a plain control has the arrow, as in a
+  Mac app (the hand is for links only).
+- **Changed** The check that no served page sets the hand runs without a browser, and names the line that does.
+
 ## v1.77.4 · 2026-10-06
 
 ### Renaming a repo renames it in the rules at once, and its rules follow it

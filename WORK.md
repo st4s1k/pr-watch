@@ -39,8 +39,6 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects fails on v1.77.1.** *(S · bug)* Found by the tests job, the full suite on release v1.77.1 (2026-10-06 02:37), and it fails alone too. First error: AssertionError: 'cursor: pointer' unexpectedly found in '<!DOCTYPE html>\n<h…. Alone: `tests/run.sh test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

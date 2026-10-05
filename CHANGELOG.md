@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The My PRs Auto-rebase test passes every time
+- **Fixed** test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card failed now and then under
+  load: it wrote the rebase result in place while the page listened, the dashboard read the file still empty and
+  set it aside as broken, so the card never showed the skip. The test now writes it whole.
+- **Fixed** The test sandbox writes the fake GitHub's data and the phone's network file whole too, so a running
+  dashboard never reads half of one.
+
 ## v1.73.0 · 2026-10-05
 
 ### The tests never show a notification on the Mac's screen

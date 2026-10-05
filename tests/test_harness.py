@@ -316,6 +316,53 @@ class BusyMac(unittest.TestCase):
         self.assertTrue(seen)
         self.assertEqual([text for text in seen if not text.strip().endswith("}")], [], "only whole files")
 
+    @staticmethod
+    def read_meanwhile(look, *writes):
+        """What look() finds at the moment each write has opened its file and not written it yet (its json.dump)."""
+        found, dump = [], json.dump
+
+        def dump_after_a_look(data, out, **options):
+            found.append(look())
+            dump(data, out, **options)
+        with mock.patch.object(json, "dump", dump_after_a_look):
+            for write in writes:
+                write()
+        return found
+
+    def test_a_state_file_the_test_puts_is_never_half_written_to_a_reader(self):
+        """test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card wrote rebase/api.json in place
+        while a page listened: the stream saw the new file, the dashboard's read found it still empty, read_state kept
+        it as api.json.broken, and the test's data went into that file: the card never showed the skip. That test puts
+        it with put_state() now, which this holds to it: a read meanwhile sees the file as it was."""
+        rebase = os.path.join(self.box.state, "rebase", "api.json")
+        found = self.read_meanwhile(lambda: prwatch.read_state(rebase, state_dir=self.box.state),
+                                    lambda: self.box.put_state("rebase/api.json", {"199": {"state": "skipped"}}),
+                                    lambda: self.box.put_state("rebase/api.json", {"199": {"state": "rebased"}}))
+        self.assertEqual(found, [{}, {"199": {"state": "skipped"}}])
+        self.assertFalse(os.path.exists(rebase + ".broken"))
+        self.assertEqual(prwatch.read_state(rebase), {"199": {"state": "rebased"}})
+
+    def test_a_fixture_or_the_network_is_never_half_written_to_a_reader(self):
+        """The fake gh's fixtures and network.json were written in place too, while a server reads them (a GitHub read
+        every 20 s, the network every 0.5 s: an empty file is no network). Now whole: a read meanwhile sees the file as
+        it was, and the fake gh's folder of repos (it reads every file there) never holds a file of the write."""
+        fixture = os.path.join(self.box.fake, "fixtures", "repos", "acme__api.json")
+        repos, listed = os.path.dirname(fixture), sorted(os.listdir(os.path.dirname(fixture)))
+
+        def fixture_now():
+            with open(fixture) as source:
+                return json.load(source)["full_name"], sorted(os.listdir(repos))
+        found = self.read_meanwhile(fixture_now, lambda: self.box.repo("acme/api", lambda d: d.update(behind={})),
+                                    lambda: self.box.readable_repo("acme/new"))
+        self.assertEqual(found, [("acme/api", listed)] * 2)
+        self.assertEqual(sorted(os.listdir(repos)), sorted(listed + ["acme__new.json"]))
+        self.box.network({"router": "a"})
+
+        def network_now():
+            with open(self.box.env["PR_WATCH_NETWORK"]) as source:
+                return json.load(source)
+        self.assertEqual(self.read_meanwhile(network_now, lambda: self.box.network({"router": "b"})), [{"router": "a"}])
+
     def test_a_state_file_the_test_puts_waits_for_pr_watchs_own_writer(self):
         """test_review_now_on_a_card_says_what_happens: Review now's start step takes its PR off queue.json (it reads,
         changes and writes the file under its lock) while the test puts a queue of its own there. Written past the

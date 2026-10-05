@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.1 · 2026-10-06
 
 ### Coming back to the window never blurs the cards
 - **Fixed** Back at the window after a while, the cards no longer go grey and blurred under "Reading GitHub…" for the

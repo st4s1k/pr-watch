@@ -15,8 +15,9 @@ checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>, removed after:
      skipped, its last lines kept for the card's details;
   5. push with --force-with-lease=<branch>:<the head it read>: a push made meanwhile is never overwritten (skipped,
      "pushed meanwhile"); then your local branch, when it sits clean at the old head, moves to the new one;
-  6. one PR comment: the new head, the main it is on (and the PR whose merge moved it), whether the patches are
-     unchanged (git range-diff) and the check with its result;
+  6. one PR comment, for the PR's readers only (bin/rebasewords.py): the main it is on (and the PR whose merge moved
+     it), the new head and the old one, whether the changes stayed the same (the files whose patches changed: git
+     range-diff) and the check, when one ran;
   7. its private review (bin/selfreview.py), when it was of the head the rebase read: patches unchanged, the record
      moves to the new head (findings and marks kept, their lines moved with main's changes: carried over), so the
      watcher's next check sees the head it expects and queues nothing; patches changed (or not compared), the record
@@ -24,7 +25,7 @@ checkout), at <state_dir>/checkouts/.rebase/<repo>-<PR>, removed after:
 One try per (main head, PR head) pair: a skip is tried again only when either moves. Each push and each skip is one
 line in actions.log, a skip also one warning in errors.log. The result per PR is in <state_dir>/rebase/<repo>.json
 ({"<pr>": {"state": "rebased"|"skipped"|"current", "why", "text", "detail", "main", "head", "newHead", "patches",
-"check", "local", "at", "files": the files in conflict}}): the My PRs card shows it.
+"changedFiles", "check", "local", "at", "files": the files in conflict}}): the My PRs card shows it.
 """
 import contextlib
 import fcntl
@@ -40,6 +41,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import localbranch  # noqa: E402
 import prwatch  # noqa: E402
+import rangediff  # noqa: E402
 import rebasewords  # noqa: E402
 
 FOLDER = "rebase"                                      # <state_dir>/rebase/<repo>.json: the last result per PR
@@ -161,15 +163,6 @@ def foreign(repo, number):
                    if (login and login != repo["me"]) or (not login and mine and email not in mine)})
 
 
-def patches_unchanged(where, old_base, old_head, new_base, new_head):
-    """True when git range-diff finds every commit unchanged, False when one changed, None when it cannot tell."""
-    code, out, _ = git(where, "range-diff", "--no-color", f"{old_base}..{old_head}", f"{new_base}..{new_head}")
-    rows = [line.split() for line in out.splitlines() if re.match(r"^\s*(\d+|-):", line)]
-    if code or not rows:
-        return None
-    return all(len(row) > 2 and row[2] == "=" for row in rows)
-
-
 def line_map(where, old, new, path, line):
     """Where line `line` of `path` at `old` is at `new` (git diff -U0 between them: main's changes moved it); a line
     main changed itself goes to the start of that change."""
@@ -258,8 +251,9 @@ def rebase_one(config, repo, where, pr, base, main):
             if failed:
                 tail = "\n".join(output.strip().splitlines()[-TAIL:])
                 return skip("check", f"the check failed ({check})", detail=tail or None)
-        result.update(newHead=new, patches=patches_unchanged(copy, old_base, head, main, new),
-                      check="passed" if check else None, after=merged_pr(copy, main))
+        same, changed = rangediff.compare(git, copy, old_base, head, main, new)
+        result.update(newHead=new, patches=same, changedFiles=changed, check="passed" if check else None,
+                      after=merged_pr(copy, main))
         ok, why = push(copy, branch, head, repo)
         if not ok:
             return skip("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten") \

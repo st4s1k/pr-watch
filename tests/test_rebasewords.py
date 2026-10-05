@@ -1,0 +1,147 @@
+"""The rebase comment's words (bin/rebasewords.py) and what git range-diff says (bin/rangediff.py), as plain
+functions: no install or server; git only in a folder of the test's own."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import rangediff  # noqa: E402
+import rebasewords  # noqa: E402
+
+RESULT = {"base": "main", "main": "1a2b3c4d5e", "after": "#72", "newHead": "9f8e7d6c5b", "head": "1234567890",
+          "patches": True, "changedFiles": [], "check": "passed"}
+
+# git 2.50's range-diff of a rebase whose patches moved: a context line main changed in app.txt (its hunk header),
+# a far hunk of big.txt, a new file, a renamed one changed, and a commit that stayed the same
+CHANGED = """1:  8d1c21f ! 1:  f3a932c change
+    @@ Commit message
+      ## big.txt ##
+     @@
+      2
+    - 3
+    + THREE
+      4
+     -5
+     +five
+    -@@
+    +@@ big.txt: THREE
+      47
+    @@ new file.txt (new)
+      ## old.txt => renamed.txt ##
+     @@
+    - a
+    + A
+      b
+     +d
+    @@ app.txt (mode change 100644 => 100755)
+    -@@
+    +@@ app.txt: ONE
+2:  acc84de = 2:  a337497 rename
+"""
+
+
+class Comment(unittest.TestCase):
+    """The comment says only what the PR's readers need: the maintainer, "just a message about the rebase and if
+    anything else important as well, but not the apps status and stuff"."""
+
+    def test_unchanged_patches_and_a_check_that_passed(self):
+        self.assertEqual(rebasewords.body(RESULT, "mvn -q verify"),
+                         "Rebased on main 1a2b3c4 after #72 merged: new head 9f8e7d6 (was 1234567).\n"
+                         "The changes are the same; only the base moved.\n"
+                         "`mvn -q verify` passed after the rebase.")
+
+    def test_no_footer_no_settings_and_no_tool_names(self):
+        for result in (RESULT, dict(RESULT, patches=False, changedFiles=["a.py"], check=None, after=None),
+                       dict(RESULT, patches=None, check=None)):
+            with self.subTest(patches=result["patches"]):
+                text = rebasewords.body(result, "")
+                for said in ("pr-watch", "Auto-rebase", "check command", "range-diff", "_"):
+                    self.assertNotIn(said, text)
+                self.assertNotIn("\n\n", text, "no line set apart for a footer")
+                self.assertTrue(text.startswith("Rebased on main 1a2b3c4"))
+        self.assertEqual(rebasewords.body(dict(RESULT, check=None), "").count("\n"), 1, "no check ran: no line")
+
+    def test_changed_patches_name_their_files(self):
+        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=["src/a.py", "b.py"])),
+                         "The rebase changed the patches in `src/a.py`, `b.py`: worth a second look.")
+        many = [f"f{n}.py" for n in range(8)]
+        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=many)),
+                         "The rebase changed the patches in `f0.py`, `f1.py`, `f2.py`, `f3.py`, `f4.py` and 3 more: "
+                         "worth a second look.")
+        self.assertEqual(rebasewords.changes(dict(RESULT, patches=False, changedFiles=[])),
+                         "The rebase changed the patches: worth a second look.")
+        self.assertEqual(rebasewords.changes(dict(RESULT, patches=None)),
+                         "The changes could not be compared with the ones before the rebase: worth a second look.")
+
+    def test_a_check_with_backticks_stays_one_code_span(self):
+        self.assertEqual(rebasewords.code("echo `date`"), "`` echo `date` ``")
+        self.assertEqual(rebasewords.code("make test"), "`make test`")
+
+
+class RangeDiff(unittest.TestCase):
+    """Whether the patches stayed the same, and in which of the PR's files they changed."""
+    touched = {"big.txt", "old.txt", "renamed.txt", "new file.txt", "app.txt"}
+
+    def test_changed_patches_name_each_file_once_in_order(self):
+        self.assertEqual(rangediff.read(CHANGED, self.touched), (False, ["big.txt", "renamed.txt", "app.txt"]))
+        self.assertEqual(rangediff.read(CHANGED, set()), (False, []), "the PR's files not known: none named")
+
+    def test_same_patches_or_nothing_to_compare(self):
+        same = "1:  aaaaaaa = 1:  bbbbbbb one\n2:  ccccccc = 2:  ddddddd two\n"
+        self.assertEqual(rangediff.read(same, set()), (True, []))
+        self.assertEqual(rangediff.read(" 9:  aaaaaaa = 9:  bbbbbbb nine\n", set()), (True, []), "rows of 10+ commits")
+        self.assertEqual(rangediff.read("", set()), (None, []))
+        self.assertEqual(rangediff.read("-:  ------- > 1:  bbbbbbb new commit\n", set()), (False, []), "a commit added")
+
+    def test_a_changed_commit_message_names_no_file(self):
+        message = ("1:  21f3622 ! 1:  175f9fa one\n    @@ Metadata\n     Author: t <t@t>\n      ## Commit message ##\n"
+                   "    -    one\n    +    two\n      ## b (new) ##\n     @@\n")
+        self.assertEqual(rangediff.read(message, {"b"}), (False, []))
+
+    def test_lines_of_code_that_look_like_a_section_a_hunk_or_a_commit_are_code(self):
+        """A shell comment "## build ##", a hunk named after a line of code, a line "1:  abc = def" in a file."""
+        out = ("1:  aaaaaaa ! 1:  bbbbbbb one\n      ## build.sh ##\n     @@\n      ## build ##\n    -echo a\n"
+               "    @@ build\n     @@\n      ## rows.txt ##\n     1:  abc = def\n    +x\n"
+               "    @@ rows.txt: 1:  abc = def\n    -y\n")
+        self.assertEqual(rangediff.read(out, {"build.sh", "rows.txt"}), (False, ["build.sh", "rows.txt"]))
+
+    def test_a_hunk_named_after_a_line_of_code_names_its_file(self):
+        """Real git: a long change to Svc.java whose context main changed; range-diff's hunk reads
+        "@@ Svc.java: public class Svc {", and the comment names Svc.java alone."""
+        with tempfile.TemporaryDirectory() as where:
+            def git(folder, *args):
+                done = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True,
+                                      env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                                               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                                               GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1"))
+                return done.returncode, done.stdout.strip(), done.stderr.strip()
+
+            def commit(lines, message):
+                with open(os.path.join(where, "Svc.java"), "w") as out:
+                    out.write("".join(f"{line}\n" for line in lines))
+                git(where, "add", "-A")
+                git(where, "commit", "-q", "-m", message)
+                return git(where, "rev-parse", "HEAD")[1]
+            git(where, "init", "-q", "-b", "main")
+            body = [f"    int f{n};" for n in range(40)]
+            base = commit(["public class Svc {", *body, "}"], "base")
+            git(where, "checkout", "-q", "-b", "feature")
+            old = commit(["public class Svc {", *body[:10], *[f"    int g{n};" for n in range(30)], *body[10:], "}"],
+                         "add g")
+            git(where, "checkout", "-q", "main")
+            main = commit(["public class Svc {", *body[:12], "    int changed;", *body[13:], "}"], "main moves")
+            git(where, "checkout", "-q", "feature")
+            self.assertEqual(git(where, "rebase", "-q", "main")[0], 0)
+            new = git(where, "rev-parse", "HEAD")[1]
+            out = git(where, "range-diff", "--no-color", "--creation-factor=100", f"{base}..{old}", f"{main}..{new}")[1]
+            self.assertIn("@@ Svc.java: public class Svc {", out, "the case this test is for")
+            self.assertEqual(rangediff.compare(git, where, base, old, main, new), (False, ["Svc.java"]))
+            self.assertEqual(rangediff.compare(git, where, base, old, base, old), (True, []))
+
+
+if __name__ == "__main__":
+    unittest.main()

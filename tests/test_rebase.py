@@ -75,10 +75,10 @@ class Rebase(unittest.TestCase):
         self.assertEqual((result["state"], result["main"], result["head"], result["newHead"], result["patches"],
                           result["check"]), ("rebased", main, self.head, new, True, "passed"))
         self.assertEqual(result["text"], f"rebased on main {main[:7]}, patches unchanged, check passed")
-        body = self.comments()[0]["fields"]["body"]
-        self.assertIn(f"Rebased on main {main[:7]} after #12 merged: new head {new[:7]} (was {self.head[:7]}).", body)
-        self.assertIn("Patches unchanged (git range-diff).", body)
-        self.assertIn("Check `test -f feature.txt && echo checked`: passed.", body)
+        self.assertEqual(self.comments()[0]["fields"]["body"],
+                         f"Rebased on main {main[:7]} after #12 merged: new head {new[:7]} (was {self.head[:7]}).\n"
+                         "The changes are the same; only the base moved.\n"
+                         "`test -f feature.txt && echo checked` passed after the rebase.", "only what its readers need")
         self.assertEqual(len(self.actions()), 1)
         self.assertIn(f"pushed {self.head[:7]} -> {new[:7]}", self.actions()[0])
         self.assertFalse(os.listdir(os.path.join(self.box.state, "checkouts", ".rebase")), "its worktree is gone")
@@ -271,7 +271,10 @@ class KeepsReview(unittest.TestCase):
         self.cycle()
         new = self.remote_head()
         result = self.results()["199"]
-        self.assertEqual((result["state"], result["patches"]), ("rebased", False), result)
+        self.assertEqual((result["state"], result["patches"], result["changedFiles"]), ("rebased", False, ["app.txt"]),
+                         result)
+        self.assertIn("The rebase changed the patches in `app.txt`: worth a second look.",
+                      self.comments()[0]["fields"]["body"])
         record = self.record()
         self.assertEqual((record["head"], record["rebase"]["to"], record.get("carried")), (old, new, None))
         self.box.repo("acme/api", lambda d: self.pr(d).update(headRefOid=new))

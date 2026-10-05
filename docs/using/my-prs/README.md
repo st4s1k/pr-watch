@@ -168,8 +168,15 @@ Settings → Repos & rules (on unless you turn it off there).
 - It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (its **⋯** in
   Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
   overwritten.
-- Each push leaves one comment on the PR: the new head, the main it is on, whether the patches are unchanged
-  (`git range-diff`) and the check's result. The card says *"Rebased on main a718468, patches unchanged, check
+- Each push leaves one comment on the PR, with only what its readers need: what it was rebased on and why, the new
+  head and the old one, whether the changes stayed the same (or the files whose patches changed: worth a second
+  look), and the check, when one ran:
+
+  > Rebased on main a718468 after #72 merged: new head 9f8e7d6 (was 1a2b3c4).<br>
+  > The changes are the same; only the base moved.<br>
+  > `mvn -q verify` passed after the rebase.
+
+  Nothing about pr-watch or its settings. The card says *"Rebased on main a718468, patches unchanged, check
   passed · 14:41"*.
 - Its private review follows it. Patches unchanged: no new review; the findings, with your marks, move to the new
   head (their lines moved with main's changes), and the card says *"carried over from 1a2b3c4 after a rebase on main

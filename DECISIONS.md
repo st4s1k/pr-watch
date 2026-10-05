@@ -497,12 +497,19 @@ shipped is in `CHANGELOG.md`.
 - **Auto-rebase is off by default, one switch next to the My PRs title, and never overwrites or guesses.** On, each
   check rebases every PR of yours behind main (base main, not a fork, no private review running, inside the working
   hours) in a worktree of pr-watch's own clone, runs the repo's Auto-rebase check, pushes with
-  --force-with-lease=<branch>:<the head it read> and leaves one PR comment (new head, main, range-diff, check). It
-  skips, red on the card and one warning in Errors, on conflicts, a failed check, someone else's commits, your local
-  unpushed commits or uncommitted changes in your checkout of that branch, and a push made meanwhile; one try per
-  (main head, PR head). The check command is set only on the Mac, never from the phone.
+  --force-with-lease=<branch>:<the head it read> and leaves one PR comment (below). It skips, red on the card and
+  one warning in Errors, on conflicts, a failed check, someone else's commits, your local unpushed commits or
+  uncommitted changes in your checkout of that branch, and a push made meanwhile; one try per (main head, PR head).
+  The check command is set only on the Mac, never from the phone.
   Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
   approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
+- **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
+  and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the
+  changes moved ("The changes are the same; only the base moved." or the files whose patches changed: "worth a second
+  look"), and the check only when one ran. No footer, nothing about pr-watch or its settings, no tool names.
+  Why: the maintainer: "Auto-rebase by pr-watch, for the PR's author. is a redundant line, no need for it", "just a
+  message about the rebase and if anything else important as well, but not the apps status and stuff", then, seeing
+  the footer again: "I thought we discussed not adding this kind of things".
 - **Each repo has its own Auto-rebase switch, on unless turned off there; the switch next to My PRs turns all off.**
   In Repos next to Auto review, in Settings → Repos & rules (`repos[].auto_rebase.on`, written only when false), and
   the panel's "Auto-rebase my PRs" row is the global one. Every flip is a settings.log line.

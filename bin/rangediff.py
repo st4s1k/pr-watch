@@ -1,0 +1,58 @@
+"""What git range-diff says about a rebase: whether the PR's own patches stayed the same, and in which files they
+changed. compare() runs it with the caller's git; read() only reads its output."""
+import re
+
+ROW = re.compile(r"^ {0,3}(\d+|-):\s+\S+\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
+SECTION = re.compile(r"^ ## (.+) ##$")                    # a patch's file inside a pair: " ## app.txt ##"
+
+
+def compare(git, where, old_base, old_head, new_base, new_head):
+    """(same, files) of a rebase from old_base..old_head to new_base..new_head, `git` being (code, out, err) of one
+    git command in `where`. A rebase keeps its commits: each one is paired with its old self (--creation-factor=100),
+    however much its patch moved."""
+    code, out, _ = git(where, "range-diff", "--no-color", "--creation-factor=100", f"{old_base}..{old_head}",
+                       f"{new_base}..{new_head}")
+    if code:
+        return None, []
+    touched = set()
+    for base, head in ((old_base, old_head), (new_base, new_head)):
+        listed = git(where, "diff", "--name-only", "--no-renames", base, head)
+        touched.update(listed[1].splitlines() if not listed[0] else ())
+    return read(out, touched)
+
+
+def path(section, touched):
+    """The PR's file a section or a hunk names, or None: "a.txt (new)" is a.txt, "old.txt => new.txt" is new.txt,
+    "a.txt: <a line of its code>" (range-diff's hunk) is a.txt; a name the PR does not touch is none of its files
+    (a line of code that looks like a section)."""
+    name = re.sub(r" \((new|deleted|mode change [^)]*)\)$", "", section).split(" => ")[-1]
+    if name in touched:
+        return name
+    return next((file for file in sorted(touched, key=len, reverse=True) if name.startswith(file + ": ")), None)
+
+
+def read(out, touched):
+    """(same, files): same is True when every commit's patch is unchanged, False when one changed, None when the
+    output has no commit to compare; files are the files of `touched` (the PR's own) whose patches changed, in order."""
+    rows, files, changed, current = [], [], False, None
+    for line in out.splitlines():
+        row = ROW.match(line)
+        if row:
+            rows.append(row.group(2))
+            changed, current = row.group(2) == "!", None
+            continue
+        if not changed or not line.startswith("    "):
+            continue
+        body = line[4:]
+        if body.startswith("@@"):                        # range-diff's own hunk: it names where it starts
+            current = path(body[2:].strip(), touched) if body[2:].strip() else current
+            continue
+        marker, inner = body[:1], body[1:]
+        section = SECTION.match(inner)
+        if section:                                      # a line of code that looks like one keeps the file it is in
+            current = path(section.group(1), touched) or current
+        if marker in "+-" and current and current not in files:
+            files.append(current)
+    if not rows:
+        return None, []
+    return all(mark == "=" for mark in rows), files

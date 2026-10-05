@@ -2,7 +2,7 @@
 the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a pass on the title and description alone
 (bin/selfdescribe.py), the new text in their place. The head, the title-and-description hash, the branch, the title,
-"noTicket" and "textOnly" go into <pr>.start.json, which self-end records."""
+"noTicket" and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which self-end records."""
 import os
 import sys
 
@@ -29,9 +29,12 @@ def after_rebase(old, head):
     return f"{moved}; git range-diff could not compare them: a full review"
 
 
-def start_info(config, repo, number, text_only=False):
+def start_info(config, repo, number, text_only=False, who="", more=None):
     """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours, or (a pass
-    on the title and description alone: text_only) not at the head reviewed, its full review queued in its place."""
+    on the title and description alone: text_only) not at the head reviewed, its full review queued in its place.
+    who: a session's own start and findings files (bin/channelread.py), more: fields of its start file; such a reading
+    records only a head (and title and description) not reviewed yet (exit 3 for one that is), and only over the
+    review it began on ("over", self-end)."""
     what = f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
@@ -46,23 +49,28 @@ def start_info(config, repo, number, text_only=False):
     if (pr.get("author") or {}).get("login") != repo["me"]:
         print(f"refused: {what} is not yours: a private review is for your own PRs")
         return 3
-    old = selfreview.read(config, repo["name"], number) or {}
-    if text_only:                                         # a push of the work read before it: the record moves first
+    old, words = selfreview.read(config, repo["name"], number) or {}, selfreview.text_hash(pr)
+    if text_only or who:                                  # a push of the work read before it: the record moves first
         old = localreview.record_at(config, repo, number, pr["headRefOid"], old) or {}
+    if who and selfreview.current(old, pr["headRefOid"], words):
+        print(f"refused: {what} is reviewed at {pr['headRefOid'][:7]} already, as it is now: nothing to record")
+        return 3
+    if text_only:
         why = selfdescribe.refusal(old, pr)
         if why:
-            selfdescribe.instead(config, repo, number, pr, selfreview.text_hash(pr))
+            selfdescribe.instead(config, repo, number, pr, words)
             print(f"refused: {what}: {why}; it is queued")
             return 3
     os.makedirs(selfreview.folder(config, repo["name"]), exist_ok=True)
-    draft = selfreview.draft_path(config, repo["name"], number)
+    draft = selfreview.draft_path(config, repo["name"], number, who)
     if os.path.exists(draft):
         os.remove(draft)                                  # an older pass's, never read
-    words, ticket = selfreview.text_hash(pr), ticketkey.in_pr(config, pr)
-    prwatch.write_json(selfreview.start_path(config, repo["name"], number), dict(
+    ticket = ticketkey.in_pr(config, pr)
+    prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({} if ticket else {"noTicket": True}),        # the card says "no ticket" after the pass
-        **({selfdescribe.KEY: True} if text_only else {})))
+        **({selfdescribe.KEY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
+        **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")

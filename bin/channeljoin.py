@@ -25,6 +25,7 @@ import channeltalk  # noqa: E402
 import jobfiles  # noqa: E402
 import paneinput  # noqa: E402
 import prwatch  # noqa: E402
+import readsnow  # noqa: E402
 import selfreview  # noqa: E402
 
 JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
@@ -38,9 +39,10 @@ JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about yo
         "that change needs no new review. One they call irrelevant or will not do, with a reason: agree (not "
         "relevant, their reason as the why) or answer once with your case; if they still say no, the author's word "
         "wins: not relevant, why \"author's call: <their reason>\", never raised again. A mark set by hand on the card "
-        "is final: the command refuses it, pr-watch says so here. A push they announce: read what changed (gh pr "
-        "diff {pr}) and say which findings it fixes; pr-watch's next private review of that head posts its result "
-        "here as review. A leave or a close from another side: one line `review → <them>: ack`. Watch the channel "
+        "is final: the command refuses it, pr-watch says so here. A push they announce: {reads} start {repo} {pr} (what "
+        "to read, and the findings file to write as a private review does), then {reads} end {repo} {pr}: your "
+        "reading is that head's review, its result comes here as review, and the private review queued for that head "
+        "leaves the queue. A leave or a close from another side: one line `review → <them>: ack`. Watch the channel "
         "with Monitor running: {watch} {file}")
 FRESH = (" · Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
          "the review's own could not be opened again ({why}).")
@@ -52,10 +54,10 @@ def command(script):
 
 
 def join_text(config, record):
-    """What the review's session gets: the join line with its alias, who it is, its marks, and its watch (channel.py
-    watch, on its list)."""
+    """What the review's session gets: the join line with its alias, who it is, its marks, its reading of a push
+    (channelread.py), and its watch (channel.py watch, on its list)."""
     return JOIN.format(line=channel.join_line(record["name"], channel.ALIAS), repo=record["repo"], pr=record["pr"],
-                       mark=command("selfmark.py"), local=command("localreview.py"),
+                       mark=command("selfmark.py"), local=command("localreview.py"), reads=command("channelread.py"),
                        watch=f"{command('channel.py')} watch", file=shlex.quote(record["file"]))
 
 
@@ -253,11 +255,13 @@ def answering(config, record):
 
 
 def pending(config, repo_name, number):
-    """True while a private review of this PR runs or is queued: its result goes into the channel, so the channel
-    is not closed for having nothing left until then."""
+    """True while a private review of this PR runs or is queued, or the channel's review reads a push of it
+    (bin/channelread.py): its result goes into the channel, so the channel is not closed for having nothing left
+    until then."""
     running = background.load(background.home(config, "sessions.json"), {}).get(background.session_name(repo_name, number))
     queued = background.load(background.home(config, "queue.json"), [])
     return isinstance(running, dict) and not running.get("passEndedAt") and not running.get("conflict") \
+        or bool(readsnow.channel_reads(config, repo_name, number)[0]) \
         or any(isinstance(entry, dict) and entry.get("private") and (entry.get("repo"), str(entry.get("pr")))
                == (repo_name, str(number)) for entry in queued)
 

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import localreview  # noqa: E402
 import prwatch  # noqa: E402
+import readsnow  # noqa: E402
 
 EVENTS = {                                             # what selfreview.news() saw: its event's words, what it queues
     "new": ("new PR", "private review"),
@@ -38,7 +39,7 @@ def seen(config, repo, number, head, lines, text=None):
     event, called = EVENTS[what]
     event = event.format(head=head[:7])
     kind = dict(private=True, pushed=True, head=head, text=text, text_only=what == "edited")   # selfdescribe.py
-    read = background.already_read(background.reads_now(config, repo["name"], number), head, text)   # kept, never
+    read = readsnow.already_read(readsnow.reads_now(config, repo["name"], number), head, text)   # kept, never
     auto, words = prwatch.review_decision(config, repo, lines)        # shown: it runs only if that pass records nothing
     if auto:
         if (waiting or {}).get("why") != "auto":         # pushes into the entry in line: one pass, counted once

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A push the channel's review reads counts as that head's review
+- **Changed** The review answering on a PR's channel records its reading of a push the other side announces as
+  that head's private review (`channelread.py start` and `end`): what the push fixed, what is new and what is still
+  open, posted in the channel; the private review queued for that head leaves the queue ("already read in channel
+  api-199"), so the head is not reviewed twice.
+- **Fixed** The channel's review and a private review of the same PR no longer share one start file and one
+  findings file (one could delete the other's draft): the channel's reading has its own.
+- **Changed** While the channel's review reads a push (a review's time limit at most, and only while its session
+  answers there), no private review of that PR starts, the queued one for that head is not shown, and Review now on
+  that head says why; a reading stopped before its end records nothing and the queued review runs as before. It
+  never records while a private review of the PR runs, nor over a review that moved meanwhile.
+
 ## v1.76.1 · 2026-10-05
 
 ### Another reviewer's approval is not news, and a pass that finds nothing new still leaves Your turn

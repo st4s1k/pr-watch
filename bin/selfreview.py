@@ -27,6 +27,10 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
                     could not compare them: the next pass reads only what changed: selfcarry.rebased())}
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
+    <pr>.channel.start.json, <pr>.channel.new.json: the same two, of the review answering on the PR's channel while it
+                    reads a push (bin/channelread.py; its start file also {"channel", "at", "over"}): its own, so a
+                    private review of the PR never deletes its draft, nor it theirs; its record has "readIn" (the
+                    channel's name)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark (fixed locally: open
 again). A pass that leaves open findings opens the PR's channel by itself (bin/channelauto.py). With automatic review
@@ -60,11 +64,7 @@ Every Bash description is "<what it does> — to <why>", the why being what you 
 "Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
 is refused. pr-watch's scripts need none.
 Start the pass in one call: {watch} self-start {repo} {pr} {session}{flag} (it prints {prints}). {read}
-Write the findings to {draft}, and nothing else anywhere: one JSON object, {{"head": the head self-start printed, \
-"summary": one line, "findings": [{{"file", "line", "problem" (plain words, one problem), "fix" (a small snippet), \
-"earlier" (the id of the earlier finding it is, when one is still there)}}], "fixed": [the ids of the earlier \
-findings this head fixed]}}. A finding about the PR's description or title has "where": "description" (or "title") \
-in place of "file" and "line", and its "fix" is the text to put there.{rule}
+Write the findings to {draft}, and nothing else anywhere: {findings_file}{rule}
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
@@ -72,6 +72,11 @@ When it is done, say so in one line and wait: the person may attach (tmux -L pr-
 questions. \
 With no finding left open (none found, or each one marked) this window closes at once; else {stay} minutes after the \
 end, or once the last one is marked."""
+FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summary": one line, "findings": [{"file", \
+"line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
+when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
+description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
+to put there."""                                       # a pass's prompt, and the channel's reading (bin/channelread.py)
 KINDS = {                                              # what a pass reads: the whole PR, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
@@ -115,13 +120,14 @@ def record_path(config, repo_name, number):
     return os.path.join(folder(config, repo_name), f"{int(number)}.json")
 
 
-def draft_path(config, repo_name, number):
-    return os.path.join(folder(config, repo_name), f"{int(number)}.new.json")
+def draft_path(config, repo_name, number, who=""):
+    """The findings file a pass writes; who: a session's own (bin/channelread.py: "channel")."""
+    return os.path.join(folder(config, repo_name), f"{int(number)}{'.' + who if who else ''}.new.json")
 
 
-def start_path(config, repo_name, number):
-    """The head self-start printed: self-end records that head, and only a draft of it."""
-    return os.path.join(folder(config, repo_name), f"{int(number)}.start.json")
+def start_path(config, repo_name, number, who=""):
+    """The head self-start printed: self-end records that head, and only a draft of it; who as draft_path()."""
+    return os.path.join(folder(config, repo_name), f"{int(number)}{'.' + who if who else ''}.start.json")
 
 
 def read(config, repo_name, number):
@@ -211,15 +217,15 @@ def merge(repo, number, old, draft, now, text_only=False):
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
 
 
-def end(config, repo, number, none=False):
-    """`watch-prs.py self-end`: the findings file read into the record (not with none: an early stop). Returns
-    (exit code, message)."""
-    draft, started = draft_path(config, repo["name"], number), start_path(config, repo["name"], number)
+def end(config, repo, number, none=False, who="", more=None, what=None):
+    """`watch-prs.py self-end`: the findings file read into the record (not with none: an early stop). who: a
+    session's own files (draft_path()); more: fields of the record; what: actions.log's name of the pass. A start
+    file with "over" (the head of the record when it began) records only while the record is still there: one moved
+    meanwhile (a newer review, a rebase that carried it) is never put back (exit 3). Returns (exit code, message)."""
+    draft, started = draft_path(config, repo["name"], number, who), start_path(config, repo["name"], number, who)
     if none:
-        for path in (draft, started):
-            if os.path.exists(path):
-                os.remove(path)
-        return 0, f"{repo['name']} PR {number}: private review ended, nothing recorded"
+        drop(draft, started)
+        return 0, f"{repo['name']} PR {number}: {what or 'private review'} ended, nothing recorded"
     try:
         with open(started) as source:
             begun = json.load(source)
@@ -238,25 +244,37 @@ def end(config, repo, number, none=False):
         return 1, f"{draft}: head {given} is not {head}, the head self-start printed (fix it and run self-end again)"
     path, text_only = record_path(config, repo["name"], number), bool(begun.get(selfdescribe.KEY))
     with locked(path):
+        old = read(config, repo["name"], number) or {}
+        if "over" in begun and old.get("head") != begun["over"]:
+            drop(draft, started)
+            return 3, (f"nothing recorded for {repo['name']} PR {number}: its review moved to "
+                       f"{str(old.get('head'))[:7]} since this reading began (a newer review, or a rebase carried it)")
         try:
-            record = merge(repo, number, read(config, repo["name"], number),   # the head self-start read, whole
-                           dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title", "noTicket")})
-                           if isinstance(found, dict) else found,
-                           prwatch.clock().strftime(prwatch.STAMP), text_only)
+            record = dict(merge(repo, number, old,                # the head self-start read, whole
+                                dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title",
+                                                                                          "noTicket")})
+                                if isinstance(found, dict) else found,
+                                prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
-    os.remove(draft)
-    os.remove(started)
+    drop(draft, started)
     channelauto.reviewed(config, repo, number, record)   # the PR's channel hears it, or opens (bin/channelauto.py)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
-    what = "private review of the title and description" if text_only else "private review"
+    what = what or ("private review of the title and description" if text_only else "private review")
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: {what} at {record['head'][:7]}: "
                        f"{len(record['findings'])} finding{'' if len(record['findings']) == 1 else 's'}"
                        + (f" ({new} new, {fixed} fixed)" if record["previousHead"] else ""))
     return 0, (f"recorded {len(record['findings'])} findings for {repo['name']} PR {number} at {record['head'][:7]}"
                + (f": {new} new, {fixed} fixed since {record['previousHead'][:7]}" if record["previousHead"] else ""))
+
+
+def drop(*paths):
+    """A pass's start and findings files, gone."""
+    for path in paths:
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def seen_path(config, repo_name, number):
@@ -315,7 +333,8 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
                   draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay)
-    return PROMPT.format(**values, **{part: words.format(**values) for part, words in KINDS[kind].items()})
+    return PROMPT.format(**values, findings_file=FINDINGS_FILE,
+                         **{part: words.format(**values) for part, words in KINDS[kind].items()})
 
 
 def allowed_tools(config, repo_name, spelled, here):
@@ -341,11 +360,13 @@ def channel_tools(config, spelled):
     """What a review needs to answer on its PR's channel (Open channel on its card: bin/channel.py): editing the
     channel files Open channel writes (CHANNEL-REVIEW-*.md) only, the watch as pr-watch's one command (channel.py
     watch, run by Monitor: without it no reply reaches the session), the time for a message's header, the marks
-    (selfmark.py) and the read of your fixes before the push (localreview.py), as bin/channeljoin.py spells them."""
+    (selfmark.py), the read of your fixes before the push (localreview.py) and the reading of a push recorded as that
+    head's review (channelread.py), as bin/channeljoin.py spells them."""
     here = os.path.dirname(os.path.abspath(__file__))
     channels = os.path.join(config["state_dir"], "channels")
     return (["Monitor", "TaskStop", "ToolSearch", "Bash(date)", "Bash(date *)", f"Edit(/{channels}/CHANNEL-REVIEW-*.md)"]
-            + [f"Bash({start} {what}*)" for script, what in (("channel.py", "watch "), ("selfmark.py", ""), ("localreview.py", ""))
+            + [f"Bash({start} {what}*)" for script, what in (("channel.py", "watch "), ("selfmark.py", ""),
+                                                             ("localreview.py", ""), ("channelread.py", ""))
                for start in spelled(os.path.join(here, script))])
 
 

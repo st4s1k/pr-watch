@@ -480,20 +480,18 @@ test('an opened blocked subtask shows its blocker in WORK.md\'s words', () => {
   for (const r of rows) expect(rowWidth(r)).toBeLessThan(innerWidth(95) + 1)
 })
 
-test('the story bar is two rows of half blocks, a cell thick; tracks are one row of ▆', async ($, on) => {
+test('every bar is one row of ▄, as devboard draws them', async ($, on) => {
   stubs(on)
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   const bar = await ui.find({ type: 'Raster' })                          // the first painted thing: the story bar
-  expect(bar.props.rows).toBe(2)
+  expect(bar.props.rows).toBe(1)
   const words = new Uint32Array(Uint8Array.from(atob(bar.props.cells), (c) => c.charCodeAt(0)).buffer)
   const chars = Array.from({ length: words.length / 3 }, (_, i) => String.fromCodePoint(words[i * 3]))
-  const w = bar.props.columns
-  expect(new Set(chars.slice(0, w))).toEqual(new Set(['▄']))
-  expect(new Set(chars.slice(w))).toEqual(new Set(['▀']))
+  expect(new Set(chars)).toEqual(new Set(['▄']))
   const row = allRows(board(BOARD, 95, [])).find((r) => r.key === 'sub-ABC-102')
-  expect(row.segs.filter((x) => x.t && /^▆+$/.test(x.t)).length).toBe(6)
+  expect(row.segs.filter((x) => x.t && /^▄+$/.test(x.t)).length).toBe(6)
 })
 
 test('a long legend drops the step count, then planning, before it would overflow', () => {

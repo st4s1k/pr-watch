@@ -33,6 +33,7 @@ let inflight = null     // the read that runs now: one at a time
 let folds = { sessions: false, log: false }
 const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
 let tops = { next: 0, bugs: 0, released: 0 }   // each list's first row shown: its ▲ ▼ move it, and once selected the wheel and keys
+const hex = (c) => '#' + [c.r, c.g, c.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')   // a palette colour as Ink takes it
 let selected = null                // the list a click selected (Next up, Bugs, Released): it takes the wheel and the arrow keys
 let selectedAt = 0                 // when: the focus move of that same click must not let it go again
 let lastWheel = -Infinity          // when the wheel last moved a list: a row at most every STEP_MS
@@ -344,7 +345,7 @@ export function register(on) {
           return Box({
             key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
             ...(n.grow ? { flexGrow: 1 } : {}),
-            ...(n.selected ? { borderColor: 'text' } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),   // selected: a whiter edge, nothing else
+            ...(n.selected ? { borderColor: hex(p.blue) } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),   // selected: the board's blue edge, nothing else
             ...(n.bg ? { backgroundColor: n.bg } : {}),
             children: inner,
           })

@@ -320,7 +320,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   const edge = async (key) => (await ui.find({ key })).props.borderColor
   expect(await edge('next')).toBeUndefined()
   await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-next' })
-  expect(await edge('next')).toBe('text')
+  expect(await edge('next')).toMatch(/^#[0-9a-f]{6}$/)   // the board's blue
   expect((await ui.find({ key: 'next' })).props.backgroundColor).toBe(undefined)
   await ui.key({ key: 'down', in: 'list-next' })
   expect(await listText(ui, 'next')).toMatch(/2–5 of 10.*Item 2/)
@@ -328,7 +328,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   await ui.key({ key: 'pagedown', in: 'list-next' })
   expect(await listText(ui, 'next')).toMatch(/7–10 of 10.*Item 7/)                  // stops at the bottom
   await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-released' })
-  expect(await edge('released')).toBe('text')
+  expect(await edge('released')).toMatch(/^#[0-9a-f]{6}$/)
   expect(await edge('next')).toBeUndefined()                                         // one at a time
   await ui.key({ key: 'down', in: 'list-released' })
   expect(await listText(ui, 'released')).toMatch(/2–4 of 8.*v1\.72\.8/)

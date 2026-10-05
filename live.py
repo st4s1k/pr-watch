@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""Turns a headless Claude session's stream (claude -p --output-format stream-json --verbose) into one readable
+line per step, on the screen and in live.log, and writes the session's final answer to the file given:
+
+    claude -p ... --output-format stream-json --verbose | live.py <answer file> <label>
+
+  00:31 read   WORK.md
+  00:32 run    TEST_JOBS=4 tests/run.sh test_sessions
+  00:34 edit   skills/pr-review/SKILL.md
+  00:35 note   The skill now says to use Glob for the tickets folder…
+"""
+import json
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LIVE = os.path.join(HERE, "live.log")
+KIND = {"Read": "read", "Edit": "edit", "Write": "write", "MultiEdit": "edit", "Bash": "run", "Grep": "search",
+        "Glob": "find", "Agent": "agent", "Task": "agent", "TodoWrite": "plan", "WebFetch": "fetch"}
+
+
+def short(text, size=150):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= size else text[:size - 1] + "…"
+
+
+def what(tool, given):
+    if tool in ("Read", "Edit", "Write", "MultiEdit"):
+        path = given.get("file_path", "")
+        return path.replace(os.path.expanduser("~/Workspace/"), "")
+    if tool == "Bash":
+        return given.get("description") or given.get("command", "")
+    if tool in ("Grep", "Glob"):
+        return f"{given.get('pattern', '')} {given.get('path', '') or ''}".strip()
+    if tool in ("Agent", "Task"):
+        return given.get("description") or given.get("prompt", "")[:80]
+    return json.dumps(given)[:120]
+
+
+def main():
+    answer_file, label = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "session"
+    live = open(LIVE, "a", buffering=1)
+
+    def say(kind, text):
+        line = f"{time.strftime('%H:%M')} {kind:<6} {short(text)}"
+        print(line, flush=True)
+        live.write(line + "\n")
+
+    say("start", f"{label} session")
+    answer = ""
+    for raw in sys.stdin:
+        try:
+            event = json.loads(raw)
+        except ValueError:
+            continue
+        if event.get("type") == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if block.get("type") == "tool_use":
+                    say(KIND.get(block.get("name"), block.get("name", "tool").lower()[:6]),
+                        what(block.get("name"), block.get("input") or {}))
+                elif block.get("type") == "text" and block.get("text", "").strip():
+                    say("note", block["text"])
+        elif event.get("type") == "result":
+            answer = event.get("result") or ""
+    with open(answer_file, "w") as out:
+        out.write(answer + "\n")
+    say("end", answer.strip().splitlines()[-1] if answer.strip() else "no answer")
+
+
+main()

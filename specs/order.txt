@@ -1,0 +1,10 @@
+S polish The menu-bar panel opens over a full-screen app
+S polish The author on its own line
+M behaviour Wait only while the author
+M docs A short README
+M polish Open on your phone over the same Wi-Fi
+L feature Whose PRs get reviewed
+L feature Uninstall leaves nothing behind
+L polish A guided tour
+XL behaviour Errors, part 3
+XL feature My PRs

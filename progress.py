@@ -1,0 +1,399 @@
+#!/usr/bin/python3
+"""progress.py [--since ISO|--all] [--peek] [--json]: the queue runner's progress in a few plain lines, ready to pass on.
+
+Released (since the last call, or --since), being tested (with its expected end), being built (its last note),
+built and waiting, the inbox, usage, and whether the runner runs; a stopped runner says on what and why, and a
+failed test is named with its first error line. Keeps the time of the last call in .progress-seen; --peek leaves it
+as it was. No tokens: answer "how's the progress?" with its output.
+
+--json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, test, sessions,
+queue, releases, usage and the log's last lines. The mod only draws it; it fetches main at most once a minute."""
+import datetime
+import glob
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+
+T = os.path.dirname(os.path.abspath(__file__))
+W = os.path.expanduser("~/Workspace")
+REPO, TEST = f"{W}/pr-watch", f"{W}/pr-watch-test"
+SEEN = os.path.join(T, ".progress-seen")
+FETCHED = os.path.join(T, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
+USAGE = os.path.join(T, ".progress-usage")          # --json: usage.py's line, kept 30 s
+COSTS = os.path.join(T, ".progress-costs.json")      # --json: each runner session's own cost, by its log's size
+run = lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip()
+now = datetime.datetime.now()
+JSON = "--json" in sys.argv
+STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
+SETTLED = re.compile(r"ALL CHECKS PASSED|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
+
+
+def load(path):
+    spec = importlib.util.spec_from_file_location(os.path.basename(path)[:-3].replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def since():
+    if "--all" in sys.argv:
+        return now - datetime.timedelta(hours=12)
+    if "--since" in sys.argv:
+        return datetime.datetime.fromisoformat(sys.argv[sys.argv.index("--since") + 1])
+    try:
+        return datetime.datetime.fromisoformat(open(SEEN).read().strip())
+    except (OSError, ValueError):
+        return now - datetime.timedelta(hours=2)
+
+
+def stamp(l):
+    return datetime.datetime.strptime(l[:16], "%Y-%m-%d %H:%M") if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d", l) else None
+
+
+def when(at):                                         # pr-watch's rule: 14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41
+    days = (now.date() - at.date()).days
+    if days == 0:
+        return f"{at:%H:%M}"
+    if days == 1:
+        return f"yesterday {at:%H:%M}"
+    if days < 7:
+        return f"{at:%a %H:%M}"
+    return f"{at.day} {at:%b}".replace("Sep", "Sept") + f" {at:%H:%M}"
+
+
+def title(subject):                                   # a commit subject is its title, then the whole story
+    return subject.split(". ", 1)[0].rstrip(".")
+
+
+def secs(etime):                                      # ps etime: [[dd-]hh:]mm:ss
+    days, _, rest = etime.strip().rpartition("-")
+    parts = [int(p) for p in rest.split(":")]
+    while len(parts) < 3:
+        parts.insert(0, 0)
+    return (int(days) if days else 0) * 86400 + parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
+def ps():
+    """[(pid, ppid, seconds running, command)] of every process."""
+    found = []
+    for l in run("ps", "-ax", "-o", "pid=,ppid=,etime=,command=").splitlines():
+        pid, ppid, etime, command = l.split(None, 3)
+        found.append((pid, ppid, secs(etime), command))
+    return found
+
+
+def procs(pattern, where=None, table=None):
+    """[(seconds running, command, pid)] of the processes matching <pattern>; with <where>, only those working in that
+    folder (the runner's suite runs in ../pr-watch-test; a build session's own test runs in ../pr-watch-dev are not it)."""
+    return [(s, command, pid) for pid, _, s, command in (table or ps())
+            if re.search(pattern, command) and (where is None or cwd(pid) == os.path.realpath(where))]
+
+
+def cwd(pid):
+    out = run("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn")
+    return next((os.path.realpath(l[1:]) for l in out.splitlines() if l.startswith("n")), None)
+
+
+def fetch():
+    if JSON:
+        try:
+            if now.timestamp() - os.stat(FETCHED).st_mtime < 60:
+                return
+        except OSError:
+            pass
+        open(FETCHED, "w").close()
+        try:
+            subprocess.run(["git", "-C", REPO, "fetch", "-q", "--tags"], capture_output=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
+        return
+    run("git", "-C", REPO, "fetch", "-q", "--tags")
+
+
+def titles(tag):
+    prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{tag}^")
+    return [title(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{tag}").splitlines()
+            if not s.startswith(("Release ", "WORK.md:", "Skills: edits"))]
+
+
+def releases(lines):
+    return [{"tag": l.split("released ")[1].strip(), "time": l[11:16], "when": when(stamp(l)),
+             "titles": titles(l.split("released ")[1].strip())} for l in lines]
+
+
+def testing(table, durations):
+    full = procs(r"/bin/bash tests/run.sh\s*$", TEST, table)
+    if not full:
+        return None
+    sha = run("git", "-C", TEST, "rev-parse", "--short", "HEAD")
+    took = full[0][0]
+    ends = ""
+    if durations:
+        end = now + datetime.timedelta(seconds=max(0, sum(durations) / len(durations) - took) + 90)
+        ends = f"{end:%H:%M}"
+    failed = []
+    try:
+        with open(os.path.join(T, "sessions", f"suite-{sha[:7]}.log"), errors="replace") as log:
+            failed = [{"test": f"{k.replace('tests.', '')}.{t}", "error": e[:200]}
+                      for _, t, k, e in load(os.path.join(T, "failed-tests.py")).failures(log.read().splitlines())]
+    except OSError:
+        pass
+    return {"commit": sha, "title": title(run("git", "-C", TEST, "log", "-1", "--format=%s")), "minutes": took // 60,
+            "ends": ends, "failed": failed}
+
+
+def rerunning(table):
+    rerun = procs(r"tests/run.sh( test_[\w.]+)+$", TEST, table)          # a class, or the failed tests by name
+    if not rerun:
+        return None
+    names = rerun[0][1].split("run.sh ")[1].split()
+    what = f"{len(names)} tests" if all(n.count(".") == 2 for n in names) else " ".join(names)   # by name, or classes
+    return {"what": what, "minutes": rerun[0][0] // 60}
+
+
+def building(log, table, sessions):
+    found = procs(r"claude -p You are a fresh pr-watch", table=table)
+    starts = [l for l in log if " start: " in l]
+    if not (found and starts):
+        return None
+    notes = [l for l in open(os.path.join(T, "live.log")).read().splitlines() if " note " in l[:12]]
+    own = next((s for s in sessions if s["pid"] == found[0][2]), {})
+    return {"item": starts[-1].split("start: ", 1)[1].split(" (while")[0], "minutes": found[0][0] // 60,
+            "note": notes[-1][12:].strip() if notes else "", "label": own.get("label", ""), "cost": own.get("cost")}
+
+
+def said(path):
+    """The last words of a session that ended with no result line (its answer file, else its errors)."""
+    for name in (path, path + ".err"):
+        try:
+            words = [l.strip() for l in open(name, errors="replace").read().splitlines() if l.strip()]
+        except OSError:
+            continue
+        if words:
+            return words[-1][:200]
+    return ""
+
+
+def stopped(log):
+    """What the runner stopped on, why, and what its last session said."""
+    at = max((i for i, l in enumerate(log) if stamp(l) and STOP.search(l[16:])), default=-1)
+    if at < 0:
+        return None
+    start = max((i for i, l in enumerate(log[:at]) if " start: " in l), default=-1)
+    item = log[start].split("start: ", 1)[1].split(" (while")[0] if start >= 0 else ""
+    why = next((l[16:].strip().split("stopping: ", 1)[-1] for l in reversed(log[start + 1:at + 1])
+                if re.search(r" stopping|no progress on|the queue is empty|stopped \(STOP", l[16:])), log[at][16:].strip())
+    last = next((m.group(1) for l in reversed(log[start + 1:]) for m in [re.search(r"session: no result line \(see (\S+)\)", l)]
+                 if m), None)
+    return {"item": item, "why": why, "said": said(last) if last else "", "time": log[at][11:16]}
+
+
+def failing(log):
+    """Each test that failed after the last suite that passed, a push or a park: [{test, error}], the latest kept."""
+    after = max((i for i, l in enumerate(log) if SETTLED.search(l)), default=-1)
+    found = {}
+    for l in log[after + 1:]:
+        m = re.match(r"\s+(FAIL|ERROR) ([\w.]+): (.*)", l[16:])
+        if stamp(l) and m:
+            found[m.group(2)] = m.group(3)[:200]
+    return [{"test": t, "error": e} for t, e in found.items()]
+
+
+def paused(log):
+    """The usage gate's pause: when the week is on pace again and when the runner looks next."""
+    if not log or "paused by the usage gate" not in log[-1]:
+        return None
+    note = next((l for l in reversed(log[:-1]) if l.startswith("Build paused:")), "")
+    m = re.search(r"On pace again about (\w+ \d\d:\d\d)", note)
+    return {"until": m.group(1) if m else "", "next_look": f"{stamp(log[-1]) + datetime.timedelta(minutes=30):%H:%M}"}
+
+
+def usage():
+    line = ""
+    if JSON:                                          # the pane reads every 5 s; usage.py's numbers move slower
+        try:
+            if now.timestamp() - os.stat(USAGE).st_mtime < 30:
+                line = open(USAGE).read()
+        except OSError:
+            pass
+    if not line:
+        out = run("/usr/bin/python3", os.path.join(T, "usage.py")).splitlines()
+        line = out[1] if len(out) > 1 else ""
+        if JSON and line:
+            open(USAGE, "w").write(line)
+    m = re.search(r"(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?", line)
+    if not m:
+        return None
+    calendar = re.search(r"calendar (\d+) %, (on pace|\d+ points (?:ahead|behind))", line)
+    try:
+        gate = json.load(open(os.path.join(T, "gate.json")))
+    except (OSError, ValueError):
+        gate = {"points": 15}
+    return {"window": int(m.group(1)), "window_resets": (m.group(2) or "").replace("resets ", ""), "week": int(m.group(3)),
+            "week_resets": m.group(4) or "", "calendar": int(calendar.group(1)) if calendar else None,
+            "pace": calendar.group(2) if calendar else "", "gate_points": gate["points"],
+            "gate_open_from_used": gate.get("open_from_used"), "estimated": "≈" in line}
+
+
+def cost(pid):
+    """A runner session's own cost so far, in M units, from its own logs (usage.py's units), kept by their size."""
+    try:
+        sid = json.load(open(os.path.expanduser(f"~/.claude/sessions/{pid}.json")))["sessionId"]
+    except (OSError, ValueError, KeyError):
+        return None
+    root = os.path.expanduser("~/.claude/projects")
+    paths = glob.glob(f"{root}/*/{sid}.jsonl") + glob.glob(f"{root}/*/{sid}/**/*.jsonl", recursive=True)
+    try:
+        kept = json.load(open(COSTS))
+    except (OSError, ValueError):
+        kept = {}
+    fresh, total, units = {}, 0.0, None
+    for path in paths:
+        st = os.stat(path)
+        key = f"{st.st_size}:{int(st.st_mtime)}"
+        if kept.get(path, [None])[0] != key:
+            units = units or load(os.path.join(T, "usage.py"))
+            kept[path] = [key, sum(u for _, u, _ in units.replies(path))]
+        fresh[path] = kept[path]
+        total += kept[path][1]
+    others = {p: v for p, v in kept.items() if p not in fresh and os.path.exists(p)}
+    with open(COSTS + ".tmp", "w") as out:
+        json.dump({**dict(list(others.items())[-20:]), **fresh}, out)
+    os.replace(COSTS + ".tmp", COSTS)
+    return round(total / 1e6, 2)
+
+
+def sessions(table):
+    """The runner's own claude -p sessions (each next to its live.py, which names it), every other Claude Code
+    session (claude agents --json), and the installed PR Watch's review windows (its own tmux server)."""
+    labels = {}
+    for pid, ppid, _, command in table:
+        m = re.search(r"live\.py (\S+) (\S+)$", command)
+        if m:
+            labels[ppid] = m.group(2)
+    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid)}
+           for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
+    mine = {s["pid"] for s in own}
+    try:
+        agents = json.loads(run("claude", "agents", "--json") or "[]")
+    except ValueError:
+        agents = []
+    home = os.path.expanduser("~")
+    other = [{"name": a.get("name", ""), "folder": (a.get("cwd") or "").replace(home, "~"), "kind": a.get("kind", ""),
+              "state": a.get("status") or a.get("state") or "", "pid": str(a.get("pid", "")),
+              "minutes": int((now.timestamp() * 1000 - a.get("startedAt", now.timestamp() * 1000)) // 60000)}
+             for a in agents if str(a.get("pid", "")) not in mine]
+    windows = run("tmux", "-L", "pr-watch", "list-windows", "-a", "-F", "#{session_name}:#{window_name}")
+    return own, other, [w for w in windows.splitlines() if w and "no server" not in w]
+
+
+def queue(building_item):
+    text = run("git", "-C", REPO, "show", "origin/main:WORK.md")
+    section = lambda head: text.split(f"\n## {head}", 1)[1].split("\n## ", 1)[0] if f"\n## {head}" in text else ""
+    items = [{"n": int(n), "title": t.rstrip("."), "size": s, "kind": k, "building": t == building_item}
+             for n, t, s, k in re.findall(r"^(\d+)\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", section("Queue"), re.M)]
+    waiting = section("Waiting for the maintainer").split("\n", 1)[-1]
+    parked = [re.sub(r"\*\*(.+?)\*\*.*", r"\1", l.split(" ", 1)[1]) for l in waiting.splitlines()
+              if re.match(r"(- |\d+\. )\*\*", l)]
+    try:
+        flaky = [l.split(None, 3) for l in open(os.path.join(T, "flaky.log")).read().splitlines() if l.strip()][-5:]
+    except OSError:
+        flaky = []
+    return {"next": items[:5], "count": len(items), "parked": parked,
+            "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}
+
+
+def main():
+    start = since()
+    log = open(os.path.join(T, "queue.log")).read().splitlines()
+    table = ps()
+    fetch()
+    data = {"now": f"{now:%H:%M}"}
+    data["released"] = releases([l for l in log if " released v" in l and stamp(l) and stamp(l) > start])
+    data["settled"] = [l[16:].strip() for l in log if stamp(l) and stamp(l) > start and re.search(r"  (parked \"|flaky: )", l)]
+    durations = [float(m.group(1)) for m in re.finditer(r"Ran \d+ tests in ([\d.]+)s", "\n".join(log))][-3:]
+    data["testing"] = testing(table, durations)
+    data["rerunning"] = rerunning(table)
+    own, other, reviews = sessions(table) if JSON else ([], [], [])
+    data["building"] = building(log, table, own)
+    last_push = max((i for i, l in enumerate(log) if "pushed " in l), default=-1)
+    tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
+    waiting = [l for l in log[last_push + 1:] if "build session: READY" in l and l.split("READY ")[1][:7] != tested]
+    data["waiting"] = (waiting[-1].split("READY ")[1].split(" ", 1)[1].split(" · ")[0]
+                       if waiting and not data["building"] else None)
+    data["inbox"] = [open(f).read().split("**")[1] for f in sorted(glob.glob(os.path.join(T, "inbox", "*.item")))]
+    last = log[-1] if log else ""
+    running = bool(procs(r"run-queue.sh (loop|push|ship|fix)", table=table))   # a hand restart (push or ship first, then start) runs too
+    data["runner"] = {"running": running, "last": last[11:], "paused": paused(log),
+                      "stopped": None if running else stopped(log)}
+    data["failing"] = failing(log)
+    tries = []
+    try:
+        tries = [int(t) for t in open(os.path.join(T, ".watchdog-tries")).read().split() if t.isdigit()]
+    except OSError:
+        pass
+    said_by = [l for l in log if " watchdog: " in l]
+    data["watchdog"] = {"running": bool(procs(r"run-queue.sh watch", table=table)),
+                        "doctors": sum(1 for t in tries if t > now.timestamp() - 43200), "doctors_max": 3,
+                        "last": f"{said_by[-1][11:16]} {said_by[-1].split('watchdog: ', 1)[1]}" if said_by else "",
+                        "since": [f"{l[11:].split('watchdog: ', 1)[1]} ({l[11:16]})" for l in said_by
+                                  if stamp(l) and stamp(l) > start]}
+    data["usage"] = usage()
+    if JSON:
+        data["sessions"] = {"runner": own, "other": other, "reviews": reviews}
+        data["queue"] = queue(data["building"]["item"] if data["building"] else None)
+        data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
+        data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
+        print(json.dumps(data))
+    else:
+        print("\n".join(text(data, start)))
+    if "--peek" not in sys.argv:
+        open(SEEN, "w").write(now.isoformat(timespec="minutes"))
+
+
+def text(d, start):
+    lines = [f"Released {r['tag']} ({r['time']}): " + "; ".join(r["titles"]) for r in d["released"]]
+    if not d["released"]:
+        lines.append(f"Nothing released since {start:%H:%M}.")
+    lines += [("Parked (waits for you in WORK.md): " if "parked" in l else "Shipped past a flaky test: ") + l
+              for l in d["settled"]]                  # what the runner settled by itself: say it, it waits for you
+    if d["testing"]:
+        t = d["testing"]
+        lines.append(f"Being tested: {t['title']} ({t['commit']}), {t['minutes']} min in{', ends about ' + t['ends'] if t['ends'] else ''}.")
+    if d["rerunning"] and not d["testing"]:
+        lines.append(f"Rerunning failed tests alone: {d['rerunning']['what']} ({d['rerunning']['minutes']} min in).")
+    if d["building"]:
+        b = d["building"]
+        lines.append(f"Being built: {b['item']} ({b['minutes']} min in){': ' + b['note'][:140] if b['note'] else ''}")
+    if d["waiting"]:
+        lines.append("Built, next to test: " + d["waiting"])
+    if d["inbox"]:
+        lines.append("Inbox (joins the queue at the next build): " + "; ".join(d["inbox"]))
+    r = d["runner"]
+    if not r["running"]:
+        lines.append(f"The runner is NOT running. Last line: {r['last']}")
+        s = r["stopped"]
+        if s:
+            lines.append(f"Stopped on: {s['item'] or 'no item'} ({s['time']}): {s['why']}"
+                         + (f". Its session's last words: {s['said']}" if s["said"] else ""))
+    elif re.search(r"paused by the usage gate|stopping|queue is empty", r["last"]):
+        lines.append(f"Runner: {r['last']}")
+    lines += [f"Failed: {f['test']}: {f['error']}" for f in d["failing"]]
+    lines += [f"Watchdog: {l}" for l in d["watchdog"]["since"]]
+    if not d["watchdog"]["running"]:
+        lines.append("The watchdog is not running (run-queue.sh start starts it).")
+    u = d["usage"]
+    if u:
+        rule = f"builds pause at {u['gate_points']:g} ahead" + (f", never once {u['gate_open_from_used']:g}% of the week is used"
+                                                                if u["gate_open_from_used"] is not None else "")
+        against = (f", {u['pace']} of the calendar ({u['calendar']}%; {rule})"
+                   if u["calendar"] is not None else "").replace("on pace of the calendar", "on pace with the calendar")
+        lines.append(f"Usage: {u['week']}% of the week{against}.")   # the week only: the 5-hour windows never run out (2026-10-04)
+    return lines
+
+
+if __name__ == "__main__":
+    main()

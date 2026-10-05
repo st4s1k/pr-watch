@@ -278,23 +278,16 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (data.next) next.push({ key: 'next', segs: [T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
   if ((data.approved || []).length) next.push(prLine('approved', 'Approved', 'green', data.approved, false))
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
-  for (const c of data.channels) {
-    const open = c.unanswered.length
-      ? `${c.unanswered.length} unanswered: ${c.unanswered[0].from} → ${c.unanswered[0].to} ${c.unanswered[0].time}`
-      : 'all answered'
-    const text = [c.name, c.sides, c.last ? 'last ' + c.last : '', open].filter(Boolean).join('  ·  ')
-    next.push({
-      key: 'chan-' + c.name,
-      segs: [T(pad('Chat', LW), { b: true, d: true }), T(fit(text, room), c.unanswered.length ? { c: 'amber' } : { d: true })],
-    })
-  }
   if (next.length) nodes.push(card('next', next))
+
+  // Channels: the ones this session joined, then the story folder's it has not; each name opens its file
+  const chans = channelRows(data, w)
+  if (chans.length) nodes.push(card('channels', chans))
 
   // Keycap buttons under the cards, in line with the cards' text
   const bt = data.buttons
   const buttons = []
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
-  if (bt.channel) buttons.push({ btn: { key: 'channel', label: 'Chat', press: 'open:channel', plain: true, hotkey: 'c' } })
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs = [T(' '.repeat(1 + CARD_PAD))]
   buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
@@ -337,6 +330,46 @@ function stackLines(chains, subs, w) {
     kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1, depth + 1))
   }
   for (const t of root.children.values()) walk(t, '', true, 0)
+  return rows
+}
+
+// One row per channel: name (opens the file), sides, this session's side, the last message, what is new for it
+function channelRows(data, w) {
+  const joined = data.joined || []
+  const files = new Set(joined.map((c) => c.file))
+  const story = (data.channels || []).filter((c) => !files.has(c.file))
+  if (!joined.length && !story.length) return []
+  const rows = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T(joined.length ? 'joined in this session' : 'in the story folder', { d: true })], w) }]
+  const nameW = Math.min(22, Math.max(...[...joined, ...story].map((c) => c.name.length)) + 2)
+  // The sides with this session's own in full colour, the others dim; then when the last message came
+  const facts = (c, room) => {
+    const sides = (c.sides || '').split(' ⇄ ').filter(Boolean)
+    const segs = []
+    sides.forEach((x, i) => segs.push(...(i ? [T(' ⇄ ', { d: true })] : []), T(x, x === c.me ? {} : { d: true })))
+    if (c.last) segs.push(T(' · last ' + c.last, { d: true }))
+    const width = segs.reduce((n, x) => n + segWidth(x), 0)
+    return width <= room ? segs : [T(fit(segs.map((x) => x.t).join(''), room), { d: true })]
+  }
+  const line = (c, key, status) => {
+    const rightW = status.reduce((n, x) => n + segWidth(x), 0)
+    return {
+      key,
+      segs: spread([{ btn: { key: key + '-open', label: fit(c.name, nameW - 2), press: 'url:' + c.file, plain: true } },
+        T(' '.repeat(Math.max(2, nameW - Math.min(c.name.length, nameW - 2)))), ...facts(c, w - nameW - rightW - 1)], status, w),
+    }
+  }
+  for (const c of joined) {
+    const n = c.new.length
+    const status = c.state === 'closed' ? [T('closed', { d: true })] : c.state === 'gone' ? [T('file gone', { d: true })]
+      : c.state === 'left' ? [T('you left', { d: true })]
+        : n ? [T(`${n} new for you`, { c: 'amber' }), T(`  ${c.new[n - 1].from} ${c.new[n - 1].time}`, { d: true })]
+          : [T('nothing new', { d: true })]
+    rows.push(line(c, 'chan-' + c.name, status))
+  }
+  for (const c of story) {
+    const status = c.unanswered.length ? [T(`${c.unanswered.length} unanswered`, { c: 'amber' })] : [T('not joined', { d: true })]
+    rows.push(line(c, 'chan-' + c.name, status))
+  }
   return rows
 }
 

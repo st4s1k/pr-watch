@@ -148,8 +148,19 @@ class Story(unittest.TestCase):
     def test_buttons(self):
         bt = self.b['buttons']
         self.assertTrue(bt['work'].endswith('API-3654/WORK.md'))
-        self.assertEqual(bt['pr_label'], 'PR #152')
         self.assertTrue(bt['channel'].endswith('CHANNEL-ORDERS-PLATFORM.md'))
+
+    def test_each_subtask_lists_its_prs(self):
+        self.assertEqual([(p['number'], p['state'], p['follow']) for p in self.subs['API-4272']['prs']], [(152, 'OPEN', False)])
+        self.assertEqual(self.subs['API-4272']['prs'][0]['title'], 'Publish settleGeneration from orders.settle_generation')
+        self.assertEqual(self.subs['API-4273']['prs'], [])
+
+    def test_the_stack_goes_down_to_main_through_other_storys_prs(self):
+        self.assertEqual(len(self.b['stack']), 1)
+        chain = self.b['stack'][0]
+        self.assertEqual(chain['base'], 'main')
+        self.assertEqual([(n['number'], n['key'], n['mine']) for n in chain['nodes']],
+                         [(149, 'API-4268', False), (150, 'API-4270', False), (152, 'API-4272', True)])
 
     def test_board_json_is_current(self):
         with open(BOARD) as f:
@@ -241,11 +252,12 @@ class Older(unittest.TestCase):
         facts['prs']['feature/API-4271'] = dict(facts['prs']['feature/API-4271'], state='MERGED',
                                                 mergedAt='2026-10-05T14:00:00Z')
         facts['prs']['feature/API-4271-fix'] = {'number': 360, 'state': 'OPEN', 'baseRefName': 'main',
-                                                'headRefOid': 'aa', 'url': 'https://x/pull/360'}
+                                                'headRefOid': 'aa', 'url': 'https://github.example/acme/acme-platform/pull/360'}
         facts['refs']['acme-platform'].append('feature/API-4271-fix')
         s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'API-4271')
         self.assertEqual(s['done'], 6)
         self.assertEqual(s['state'], 'waits merge · PR #360')
+        self.assertEqual([(p['number'], p['state'], p['follow']) for p in s['prs']], [(353, 'MERGED', False), (360, 'OPEN', True)])
         self.assertTrue(s['active'])
         self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-up #360 open')
         self.assertEqual(s['next'], 'review and merge PR #360')

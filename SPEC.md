@@ -89,4 +89,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.3.0 cards** (the maintainer: "would be nice to have some structure inside, cards, padding around the edges"):
   this replaces the "no boxes" rule above. Rounded dim cards for story, planning, subtasks, acceptance and next, two
   columns of padding at the pane's edge, one row between cards, the buttons under them.
+- **0.4.0 PRs and stack** (the maintainer: "I wish I could click on each pr next to the subtask", "if the story
+  branches have a chain structure I want to see it as well"): each subtask lists every PR it has, its own and the
+  follow-ups on `feature/API-n-<suffix>`, open or merged (one `gh pr list --search head:<branch>`), as clickable
+  numbers in its row and as lines with title and CI when opened. No story-wide PR button. A Stack card draws the
+  chain of open PRs based on other branches, followed through each PR's base down to main, other stories' PRs dim.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

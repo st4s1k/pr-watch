@@ -96,9 +96,24 @@ export default {
    "now": 0,
    "pr": {
     "number": 353,
-    "url": "https://git.example.com/acme/acme-platform/pull/353",
+    "url": "https://github.example/acme/acme-platform/pull/353",
     "state": "OPEN"
    },
+   "prs": [
+    {
+     "number": 353,
+     "url": "https://github.example/acme/acme-platform/pull/353",
+     "state": "OPEN",
+     "title": "Add optional settleGeneration to OrderSettled",
+     "follow": false,
+     "ci": "CI: 3 passed",
+     "branch": "feature/API-4271",
+     "base": "main"
+    }
+   ],
+   "branch": "feature/API-4271",
+   "has_branch": true,
+   "base": "",
    "drafted": false,
    "waits": "",
    "next": "review and merge PR #353",
@@ -152,9 +167,24 @@ export default {
    "now": 1,
    "pr": {
     "number": 152,
-    "url": "https://git.example.com/acme/acme-orders/pull/152",
+    "url": "https://github.example/acme/acme-orders/pull/152",
     "state": "OPEN"
    },
+   "prs": [
+    {
+     "number": 152,
+     "url": "https://github.example/acme/acme-orders/pull/152",
+     "state": "OPEN",
+     "title": "Publish settleGeneration from orders.settle_generation",
+     "follow": false,
+     "ci": "CI 402668: 3 passed, 1 running",
+     "branch": "feature/API-4272",
+     "base": "feature/API-4270"
+    }
+   ],
+   "branch": "feature/API-4272",
+   "has_branch": true,
+   "base": "feature/API-4270",
    "drafted": false,
    "waits": "",
    "next": "CI on PR #152 finishes, then review",
@@ -207,6 +237,10 @@ export default {
    "done": 2,
    "now": 0,
    "pr": null,
+   "prs": [],
+   "branch": "feature/API-4273",
+   "has_branch": false,
+   "base": "feature/API-4272",
    "drafted": true,
    "waits": "#353 merge, then 0.1.60 release",
    "next": "bump event-schemas-models.version 0.1.58 → 0.1.60 once released (also brings 0.1.59 Brand fields)",
@@ -294,6 +328,37 @@ export default {
    }
   ]
  },
+ "stack": [
+  {
+   "base": "main",
+   "nodes": [
+    {
+     "branch": "feature/API-4268",
+     "number": 149,
+     "url": "https://github.example/acme/acme-orders/pull/149",
+     "key": "API-4268",
+     "mine": false,
+     "title": ""
+    },
+    {
+     "branch": "feature/API-4270",
+     "number": 150,
+     "url": "https://github.example/acme/acme-orders/pull/150",
+     "key": "API-4270",
+     "mine": false,
+     "title": ""
+    },
+    {
+     "branch": "feature/API-4272",
+     "number": 152,
+     "url": "https://github.example/acme/acme-orders/pull/152",
+     "key": "API-4272",
+     "mine": true,
+     "title": "Publish settleGeneration from orders.settle_generation"
+    }
+   ]
+  }
+ ],
  "next": "CI on PR #152 finishes, then review (API-4272)",
  "waits": "API-4273 waits #353 merge, then 0.1.60 release",
  "channels": [
@@ -307,8 +372,6 @@ export default {
  ],
  "buttons": {
   "work": "FIXTURE/fixture/tickets/acme-orders/API-3654/WORK.md",
-  "pr": "https://git.example.com/acme/acme-orders/pull/152",
-  "pr_label": "PR #152",
   "channel": "FIXTURE/fixture/tickets/acme-orders/API-3654/CHANNEL-ORDERS-PLATFORM.md"
  },
  "status": "API-3654 · 11/18 · 4271 waits merge · 4272 CI running · 4273 waits #353"

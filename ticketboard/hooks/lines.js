@@ -31,12 +31,44 @@ export function stateParts(state) {
   return [word, rest.join(' · ').replace(/^PR /, '')]
 }
 
+// The row's last column: its PRs as buttons, or the words of what it waits on
+function detailSegs(s, detail, width) {
+  if (!(s.prs || []).length) return [T(pad(detail, width), { d: true })]
+  const c = chips(s.prs, width, '')
+  return [...c.segs, T(' '.repeat(Math.max(0, width - c.width)))]
+}
+
 // Right-align `right` after `left` on a row `cols` wide
 function spread(left, right, cols) {
   const lw = left.reduce((w, s) => w + segWidth(s), 0)
   const rw = right.reduce((w, s) => w + segWidth(s), 0)
   return [...left, T(' '.repeat(Math.max(1, cols - lw - rw))), ...right]
 }
+
+const prBtn = (p, scope = '') => ({
+  btn: { key: 'pr-' + scope + p.number, label: '#' + p.number, press: 'url:' + p.url, plain: true, dim: p.state === 'MERGED' },
+})
+
+// The PR numbers of a row, as many as fit in `width`, then "+n"
+function chips(prs, width, scope) {
+  const out = []
+  let used = 0
+  for (let i = 0; i < prs.length; i++) {
+    const w = String(prs[i].number).length + 1 + (out.length ? 1 : 0)
+    const more = prs.length - i - 1
+    if (used + w + (more ? 3 : 0) > width && out.length) {
+      out.push(T(' +' + (prs.length - i), { d: true }))
+      used += String(prs.length - i).length + 2
+      break
+    }
+    if (out.length) out.push(T(' '))
+    out.push(prBtn(prs[i], scope))
+    used += w
+  }
+  return { segs: out, width: used }
+}
+
+const chipsWidth = (prs) => prs.reduce((w, p, i) => w + String(p.number).length + 1 + (i ? 1 : 0), 0)
 
 function trackSegs(steps, w) {
   const segs = []
@@ -53,7 +85,7 @@ function stepRows(s, cols, indent, rows) {
   const room = cols - indent - 4 - 2 - 11
   s.steps.forEach((st, i) => {
     const [m, c] = STEP_MARK[st.state] || STEP_MARK.todo
-    const last = i === s.steps.length - 1 && !s.next
+    const last = i === s.steps.length - 1 && !s.next && !(s.prs || []).length
     const mark = st.state === 'now' && s.group === 'running' ? spin('spin-' + s.key + '-' + st.name) : T(m, tone(c))
     rows.push({
       key: s.key + '-' + st.name,
@@ -61,6 +93,17 @@ function stepRows(s, cols, indent, rows) {
         T(pad(st.name, 11), st.state === 'todo' ? { d: true } : {}), T(fit(st.fact, room), { d: true })],
     })
   })
+  for (const p of s.prs || []) {
+    const state = p.state === 'MERGED' ? [T('merged', { c: 'green' })]
+      : [T('open', { c: 'amber' }), ...(p.ci ? [T(' · ' + p.ci, { d: true })] : [])]
+    const stateW = state.reduce((n, x) => n + segWidth(x), 0)
+    const num = '#' + p.number
+    rows.push({
+      key: s.key + '-pr-' + p.number,
+      segs: spread([T(' '.repeat(indent)), T('├─ ', { d: true }), prBtn(p, s.key + '-'), T(' '.repeat(Math.max(1, 6 - num.length))),
+        T(fit((p.follow ? 'follow-up: ' : '') + p.title, cols - indent - 3 - 6 - stateW - 2), { d: true })], state, cols),
+    })
+  }
   if (s.next) {
     rows.push({
       key: s.key + '-next',
@@ -138,7 +181,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
     const trackW = 6 * segW + 5
     const words = subs.map((s) => stateParts(s.state))
     const wordW = Math.min(12, Math.max(...words.map((x) => x[0].length)))
-    const detailW = Math.min(14, Math.max(0, ...words.map((x) => x[1].length)))
+    const detailW = Math.min(18, Math.max(0, ...subs.map((s, i) => ((s.prs || []).length ? chipsWidth(s.prs) : words[i][1].length))))
     const fixed = 1 + 12 + 2 + trackW + 2 + 3 + 3 + 2 + wordW + 2 + detailW
     const titleW = Math.max(8, w - fixed)
     rows.push({
@@ -158,11 +201,18 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
           T(pad(s.title, titleW), s.group === 'merged' ? { d: true } : {}), T('  '),
           ...trackSegs(s.steps, segW), T('  '),
           T(`${s.done}/${s.steps.length}`, { d: true }), T('   '),
-          dot, T(' '), T(pad(word, wordW), tone(s.tone)), T('  '), T(pad(detail, detailW), { d: true })],
+          dot, T(' '), T(pad(word, wordW), tone(s.tone)), T('  '), ...detailSegs(s, detail, detailW)],
       })
       if (isOpen) stepRows(s, w, 3, rows)
     })
     nodes.push(card('subtasks', rows))
+  }
+
+  // The stack: branches based on other branches, as a tree from main up
+  if ((data.stack || []).length) {
+    const rows = [{ key: 'stack-h', segs: [label('STACK', 10)] }]
+    for (const line of stackLines(data.stack, data.subtasks, w)) rows.push(line)
+    nodes.push(card('stack', rows))
   }
 
   // Acceptance criteria, grouped by state
@@ -204,13 +254,50 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   const bt = data.buttons
   const buttons = []
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
-  if (bt.pr) buttons.push({ btn: { key: 'pr', label: bt.pr_label || 'PR', press: 'open:pr', plain: true, hotkey: 'p' } })
   if (bt.channel) buttons.push({ btn: { key: 'channel', label: 'Chat', press: 'open:channel', plain: true, hotkey: 'c' } })
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs = [T(' '.repeat(1 + CARD_PAD))]
   buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
   nodes.push({ k: 'row', key: 'buttons', segs })
   return nodes
+}
+
+// The chains as one tree: chains that share their start share their lines
+function stackLines(chains, subs, w) {
+  const byKey = Object.fromEntries(subs.map((s) => [s.key, s]))
+  const root = { children: new Map() }
+  for (const c of chains) {
+    let at = root
+    const base = at.children.get('base:' + c.base) || { label: c.base, children: new Map() }
+    at.children.set('base:' + c.base, base)
+    at = base
+    for (const n of c.nodes) {
+      const next = at.children.get(n.branch) || { node: n, children: new Map() }
+      at.children.set(n.branch, next)
+      at = next
+    }
+  }
+  const rows = []
+  const walk = (t, lead, isLast, depth) => {
+    const kids = [...t.children.values()]
+    if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T(t.label, { d: true })] })
+    if (t.node) {
+      const n = t.node
+      const sub = byKey[n.key]
+      const right = sub ? [T('● ', tone(sub.tone)), T(stateParts(sub.state)[0], tone(sub.tone))] : [T('other story', { d: true })]
+      const rightW = right.reduce((x, y) => x + segWidth(y), 0)
+      const head = [T(lead + (isLast ? '╰─ ' : '├─ '), { d: true }),
+        n.number ? prBtn({ number: n.number, url: n.url, state: 'OPEN' }, 'stack-') : T('no PR', { d: true }),
+        T('  '), T(n.branch.replace(/^feature\//, ''), n.mine ? {} : { d: true })]
+      const headW = head.reduce((x, y) => x + segWidth(y), 0)
+      const title = n.title ? [T('  '), T(fit(n.title, w - headW - 2 - rightW - 2), { d: true })] : []
+      rows.push({ key: 'stack-' + n.branch, segs: spread([...head, ...title], right, w) })
+    }
+    const nextLead = t.node ? lead + (isLast ? '   ' : '│  ') : lead
+    kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1, depth + 1))
+  }
+  for (const t of root.children.values()) walk(t, '', true, 0)
+  return rows
 }
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height

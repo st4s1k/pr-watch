@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The rebase comment says only what the PR's readers need
+- **Fixed** The comment Auto-rebase and Rebase now leave on a PR after their push says what it was rebased on and
+  why, the new head and the old one, and in plain words whether the changes moved: "The changes are the same; only
+  the base moved.", or "The rebase changed the patches in `Svc.java`: worth a second look." with the files named.
+  The check shows only when one ran ("`mvn -q verify` passed after the rebase").
+- **Fixed** Gone from the comment: the line "Auto-rebase by pr-watch, for the PR's author.", "No check command set for
+  this repo." and the tool names in brackets.
+
 ## v1.75.0 · 2026-10-05
 
 ### The test suite sets up once per class: one install copied, one Chrome with a private window per test

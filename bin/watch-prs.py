@@ -146,6 +146,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
+import rangediff  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
@@ -650,7 +651,7 @@ def after_update(repo, pr, mark, where=None):
         bases = [rebase.git(where, "merge-base", main, sha, timeout=30) for sha in (old, head)]
         if not held and (any(code for code, _, _ in bases) or bases[0][1].strip() == bases[1][1].strip()):
             return None                               # not a rebase (or not told): a full review, no line
-        same = rebase.patches_unchanged(where, bases[0][1].strip(), old, bases[1][1].strip(), head) \
+        same = rangediff.compare(rebase.git, where, bases[0][1].strip(), old, bases[1][1].strip(), head)[0] \
             if not any(code for code, _, _ in bases) else None
         merges = rebase.git(where, "rev-list", "--merges", f"{main}..{head}", timeout=30)
         if same and (merges[0] or merges[1]):
@@ -665,8 +666,7 @@ def after_update(repo, pr, mark, where=None):
                 + ", not the whole PR again; then end as usual")
     if same is False:
         return f"{label}: the PR's own patches changed {since} (git range-diff): a full review"
-    return (f"{label}: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: "
-            "a full review")
+    return f"{label}: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: a full review"
 
 
 def start_pass(config, repo, number, session):

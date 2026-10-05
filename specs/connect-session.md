@@ -1,8 +1,8 @@
 # Connect a session: pick the Claude session that joins a PR's channel
 
 The maintainer (2026-10-05): "I wish you could connect both sessions in pr watch by selecting the other session
-(human redable) list", then "yes, mock it up and queue it". Look: `specs/connect-session-mockup.png` (today, the
-picker, after Connect); to be accepted ("lgtm" or changes) before the build.
+(human redable) list", then "yes, mock it up and queue it". Look, accepted ("lgtm, accepted"):
+`specs/connect-session-accepted.png` (today, the picker, after Connect).
 
 ## Today
 

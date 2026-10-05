@@ -357,16 +357,29 @@ def parse_work(text):
     }
     bname, blines = section(secs, 'blocker')
     work['blocker'] = None
+    why = {}
     if bname and not re.search(r'\bnone\b', bname, re.I):
-        first = next((b['full'] for b in bullets(blines)), '')
-        work['blocker'] = {'keys': sorted(set(KEY.findall(bname + ' ' + '\n'.join(blines)))),
-                           'why': plain(re.sub(r'^blockers?:?\s*', '', bname, flags=re.I) or first)}
+        rest = plain(re.sub(r'^blockers?\W*', '', bname, flags=re.I))
+        for k in KEY.findall(bname):
+            why[k] = rest
+        for b in bullets(blines):
+            k = KEY.search(b['text'])
+            if k and k.start() < 4 and k.group(1) not in why:     # the bullet is about that subtask
+                why[k.group(1)] = first_clause(b['text'][k.end():]).strip(' *:—-')
+    for name, _ in subsections(section(secs, 'todo')[1]):
+        k, on = KEY.search(name), re.search(r'\(blocked\s+(on [^)]+)\)', name, re.I)
+        if k and on:
+            why[k.group(1)] = plain(on.group(1))
+    if why:
+        work['blocker'] = {'keys': sorted(why), 'why': why}
     _, olines = section(secs, 'build order')
     work['order'] = []
+    work['covers'] = {}                       # the ACs a subtask's build-order line says it covers ("tests for AC 1–6")
     for line in olines:
         k = re.match(r'^\d+\.\s+\**([A-Z][A-Z0-9]+-\d+)', line)
         if k:
             work['order'].append(k.group(1))
+            work['covers'][k.group(1)] = ac_mentions(line)
     _, slines = section(secs, 'stack')
     work['stack'] = '\n'.join(slines)
     _, dlines = section(secs, 'done')
@@ -389,7 +402,7 @@ def parse_work(text):
             'notes': [b['full'] for b in bullets(lines) if b['box'] is None],
             'base': base.group(1) if base else '', 'text': '\n'.join(lines),
         }
-    acs = set(int(n) for n in re.findall(r'\bAC (\d+)\b', text))
+    acs = set(int(n) for n in re.findall(r'\bAC (\d+)\b', text)) | set(ac_mentions(text))
     work['ac_total'] = max(acs) if acs else 0
     return work
 
@@ -677,7 +690,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     elif merged:
         group, tone, words, brief = 'merged', 'green', 'merged · PR #%d' % pr['number'], 'merged'
     elif blocked:
-        group, tone, words, brief = 'blocked', 'amber', 'blocked · ' + work['blocker']['why'], 'blocked'
+        group, tone, words, brief = 'blocked', 'amber', 'blocked · ' + work['blocker']['why'].get(key, ''), 'blocked'
     elif waiting:
         group, tone = 'waiting', 'amber'
         words = ('drafted · waits ' if drafted else 'waits ') + waits_on
@@ -787,7 +800,32 @@ def ranges(ns):
     return 'AC ' + ', '.join(out)
 
 
-def acceptance(subs, total):
+def ac_mentions(text):
+    """Every AC a line names: "AC 1–6", "AC 1+6", "ACs 2, 3", "AC 1–4, 7"."""
+    out = set()
+    for m in re.finditer(r'\bACs?\s+(\d+(?:\s*(?:[–-]|\+|,|and|&)\s*\d+)*)', text):
+        for part in re.split(r'\s*(?:\+|,|and|&)\s*', m.group(1)):
+            r = re.match(r'(\d+)\s*[–-]\s*(\d+)', part)
+            if r:
+                out.update(range(int(r.group(1)), int(r.group(2)) + 1))
+            elif part.strip().isdigit():
+                out.add(int(part))
+    return sorted(out)
+
+
+def covered(s):
+    """Where the ACs a subtask covers stand, from where the subtask stands."""
+    if s['group'] == 'merged':
+        return 'met', 'met in ' + s['key']
+    main = next((p for p in s.get('prs', []) if not p['follow'] and p['state'] == 'OPEN'), None)
+    if main:
+        return 'review', 'in review in %s (#%d)' % (s['key'], main['number'])
+    if s['drafted']:
+        return 'drafted', 'tests drafted in ' + s['key']
+    return 'open', 'open in ' + s['key']
+
+
+def acceptance(subs, total, covers=None):
     groups = {}
     met = set()
     for s in subs:
@@ -809,12 +847,27 @@ def acceptance(subs, total):
             groups.setdefault(g, []).append(a['n'])
     total = max(total, max((n for s in subs for n in (a['n'] for a in s['acs'])), default=0))
     listed = {n for s in subs for n in (a['n'] for a in s['acs'])}
-    loose = [n for n in range(1, total + 1) if n not in listed]
+    # An AC with no item of its own follows the subtask whose build-order line covers it
+    by_key = {s['key']: s for s in subs}
+    loose = []
+    for n in range(1, total + 1):
+        if n in listed:
+            continue
+        # several lines may name it ("gates the AC 1 test"): the one that names the most ACs is the tests' subtask
+        lines = sorted(((k, ns) for k, ns in (covers or {}).items() if n in ns and k in by_key), key=lambda kv: -len(kv[1]))
+        cover = by_key[lines[0][0]] if lines else None
+        if cover:
+            state, what = covered(cover)
+            if state == 'met':
+                met.add(n)
+            groups.setdefault((state, what, ''), []).append(n)
+        else:
+            loose.append(n)
     if loose:
         groups[('loose', 'in no todo item', '')] = loose
-    order = {'met': 0, 'drafted': 1, 'open': 2, 'waits': 3, 'loose': 4}
-    marks = {'met': ('✓', 'green'), 'drafted': ('◐', 'blue'), 'open': ('○', 'dim'), 'waits': ('○', 'amber'),
-             'loose': ('·', 'dim')}
+    order = {'met': 0, 'review': 1, 'drafted': 2, 'open': 3, 'waits': 4, 'loose': 5}
+    marks = {'met': ('✓', 'green'), 'review': ('◐', 'blue'), 'drafted': ('◐', 'blue'), 'open': ('○', 'dim'),
+             'waits': ('○', 'amber'), 'loose': ('·', 'dim')}
     out = []
     for (state, what, need), ns in sorted(groups.items(), key=lambda kv: (order[kv[0][0]], min(kv[1]))):
         if state == 'waits' and len(ns) == 1:
@@ -990,7 +1043,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
         'subtasks': subs,
         'bar': {'done': done, 'now': nowc, 'total': total, 'segments': segments},
         'legend': legend,
-        'acceptance': acceptance(subs, (work or {}).get('ac_total', 0)),
+        'acceptance': acceptance(subs, (work or {}).get('ac_total', 0), (work or {}).get('covers')),
         'stack': stack(subs, facts),
         'next': next_line, 'waits': waits,
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],

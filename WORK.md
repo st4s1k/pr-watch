@@ -34,6 +34,31 @@ One reader of GitHub: the page shows what the check read.
 
 Nothing.
 
+## Bugs (in order)
+
+Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
+reports. Order: size ascending; a new item goes after the ones of its size.
+
+1. **Coming back to the window never blurs the cards.** *(S · bug)* The maintainer: "github sync is getting so fucking
+   annoying, everytime I open the app it's blurring my UI, shouldn't it have been one call with check?". Back after a
+   minute away, the data counts as stale and the grey cover ("Reading GitHub…") sits over both columns for the ~15 s of
+   the read the return starts, every time. Now drawn cards stay sharp while a read runs and for 30 s after the page
+   shows (the chip says Checking…); the cover only for a failed read, a stopped or restarting server, an update, or no
+   read for 2 min. Ahead of its size (the maintainer's complaint, 2026-10-06). Spec:
+   `~/Workspace/pr-watch-tools/specs/cards-stay-sharp.md`.
+
+2. **Settings: a wrong field turns only itself red, and its red goes the moment it is fixed.** *(S · bug)* The
+   maintainer: "when I mess up a field in settings, everything (many fields) become red, and when I fix it, red doesn't
+   go away until I save". Simple fields clear as you type today; the Rules block and fields the server marked stay red
+   (with the sidebar's dot and "Not saved") until the next Save. Now one mistake marks one field, row or group, and each
+   mark is checked again as you type by the rule Save applies. Spec: `~/Workspace/pr-watch-tools/specs/settings-red.md`.
+
+3. **Renaming a repo renames it in the rules at once, and its rules follow it.** *(S · bug)* The maintainer: "changing
+   the alias of a repo doesn't change it instantly in the list for rules". The rules' repo dropdowns are filled when
+   Settings opens, and rules store the short name, so a rename leaves them pointing at a name that no longer matches,
+   without a word. Now a rename shows in every rule at once, its rules follow it, and Save writes the new name. Spec:
+   `~/Workspace/pr-watch-tools/specs/repo-rename-rules.md`.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

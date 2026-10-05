@@ -86,4 +86,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   bar with its percentage, a segmented six-step track per subtask, a dot and a word for the state with the PR in its
   own column, rows light up under the pointer, opened steps as a small tree, keycap buttons (w, p, c, r). Spinners
   only on what runs (CI running, a GitHub refresh). Text-only fallback on Desktop.
+- **0.3.0 cards** (the maintainer: "would be nice to have some structure inside, cards, padding around the edges"):
+  this replaces the "no boxes" rule above. Rounded dim cards for story, planning, subtasks, acceptance and next, two
+  columns of padding at the pane's edge, one row between cards, the buttons under them.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

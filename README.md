@@ -43,7 +43,7 @@ script here (or a pr-watch command, when it runs inside a review pass).
 
 Rules: check `usage.py` before each build; builds wait while the week's use runs more than 15 % ahead of the
 calendar, and never from 95 % of the week (`usage.py --gate`, its numbers in `gate.json`; the maintainer, 2026-10-04:
-"make it 5% ahead ... if we are at 95+% no need to stop, just squeeze it all"; it replaced 15 points, which replaced a
+"make it 5% ahead ... if we are at 95+% no need to stop, just squeeze it all"; it replaced 15 %, which replaced a
 4 %-a-day cap on 2026-09-28); report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
 

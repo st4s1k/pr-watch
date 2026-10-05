@@ -9,7 +9,7 @@
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
-import { add, due, fromToolCall, fromUserText, joinPrompt, scan } from './joins.js'
+import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -39,6 +39,8 @@ let nextCheck = 0       // clock time of the next GitHub check while the pane is
 let left = null         // seconds until then, drawn on the pane
 let checking = false    // a read that asks GitHub runs now
 let ticks = 0
+let nowMs = 0           // the clock at the last tick, for what is drawn
+const REJOINING_MS = 60 * 1000
 let theme = 'dark'      // /config's theme: the Raster colours follow it
 let surface = ''
 let moving = []         // the spinners the last drawing holds: { key, tone }
@@ -91,6 +93,7 @@ async function schedule($) {
 async function tick($) {
   if (!isOpen) return
   const now = await $.clock.now()
+  nowMs = now
   ticks += 1
   if (now >= nextCheck && !inflight) {
     nextCheck = now + CHECK_EVERY_MS
@@ -116,11 +119,33 @@ async function spinFrame($) {
   }
 }
 
-// Ask the session to join a channel again: the open-channel skill reads the log, answers what waits, and watches
+// Ask the session to join a channel again: the open-channel skill reads the log, answers what waits, and watches.
+// The prompt runs as its own turn once the session is idle; a refusal or an error is shown, never swallowed.
 async function rejoin($, c, why) {
   rejoined = { ...rejoined, [c.file]: await $.clock.now() }
-  $.prompt.submit({ text: joinPrompt(c) }).catch(() => {})
   $.ui.toast('Rejoining ' + c.name + (why ? ': ' + why : ''))
+  $.ui.invalidate('ui.render')
+  submitJoin($, c)
+}
+
+async function submitJoin($, c) {
+  let failed = ''
+  try {
+    // The skill's own command, as if typed: /open-channel join <name> <side>
+    await $.command.run({ command: 'open-channel', args: joinArgs(c) })
+    return
+  } catch (err) {
+    failed = err.message || String(err)
+  }
+  try {
+    const r = await $.prompt.submit({ text: joinPrompt(c), asUser: true })
+    failed = r && r.drop ? r.drop : ''
+  } catch (err) {
+    failed += '; ' + (err.message || String(err))
+  }
+  if (!failed) return
+  rejoined = Object.fromEntries(Object.entries(rejoined).filter(([f]) => f !== c.file))
+  $.ui.toast('Rejoin of ' + c.name + ' was not sent: ' + failed)
   $.ui.invalidate('ui.render')
 }
 
@@ -365,7 +390,7 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined), auto }).map((n) => (n.k === 'card'
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,
           paddingX: CARD_PAD, children: n.rows.map(line),

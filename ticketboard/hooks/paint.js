@@ -49,6 +49,13 @@ export function barParts(parts, total, columns) {
   }).filter((p) => p.n > 0)
 }
 
+// Bars drawn thick, as devboard draws them: two rows of half blocks (▄ over ▀), one solid bar a cell thick across the
+// line between the rows; inside a line of text, one row of ▆. The pr-watch session, 2026-10-06: "devboard's thicker
+// progress bars, for the ticket board to match"
+export const BAR_ROWS = 2
+export const thick = (cells, rows = BAR_ROWS) =>
+  (rows === 2 ? [0, 1] : [0]).flatMap((row) => cells.map(([, color]) => [rows === 2 ? (row ? '▀' : '▄') : '▆', color]))
+
 // The story bar: each part a gradient in its colour, then the track
 export function barCells(parts, total, columns, p) {
   const cells = []

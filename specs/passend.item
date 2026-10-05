@@ -1,0 +1,4 @@
+**A finished pass leaves Reviewing now at once.** The maintainer: "review done, 2/6" (the card said "Reviewing ·
+2/6 Ticket" next to "review done · open for questions", while GitHub already showed the finished lock and the
+triage note). A pass of this Mac that ended wins over older GitHub data, and its end checks that PR right away.
+Spec: `~/Workspace/pr-watch-tools/specs/passend.md`.

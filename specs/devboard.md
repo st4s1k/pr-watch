@@ -1,0 +1,71 @@
+# Dev board: a Claude Code mod that shows everything the development flow runs
+
+The maintainer (2026-10-04): "now we need a dashboard for the development flow =) add it to the queue, I want to see
+all the watchers, agents, everything running". Then, on Claude Code's mods: "it might be worth looking into claude
+mods newly introduced, to avoid building a separate app", and "yes on devboard mod".
+
+Tools-side, not pr-watch: it names this Mac's paths and is never shipped. Built by a session opened in
+`~/Workspace/pr-watch` with the `/create-mod` skill (its rules, gotchas and template), in
+`~/Workspace/pr-watch-tools/devboard/` (a plugin folder), not by the runner: the runner builds pr-watch only.
+Build after the weekly usage reset (Mon 08:00), not on the last points of a week.
+
+## What it is
+
+A mod (Claude Code 2.1.287+): one hooks module in JavaScript that Claude Code runs inside the session. No server, no
+port, no HTML page. It shows in the terminal (IntelliJ's too) and in the Desktop app's Code tab; text only (Box,
+Text, Button), so both draw it. Rejected: a stdlib HTTP server with its own page (the first version of this spec):
+a second app to keep.
+
+- **One reader:** `progress.py --peek --json` gives every number the mod shows (it gains `--json`). The mod runs it
+  with `$.process.run` and only draws: no file parsing in JavaScript. live.log is 1 MB and grows; progress.py reads
+  it, the mod never does.
+- **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
+  folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
+  maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"). Anywhere else (service
+  repos, pr-watch's worktrees, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
+- **Loaded:** while building, `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`. To keep: install it at user
+  scope from a local marketplace in pr-watch-tools (the self-limit above keeps it out of other sessions); each
+  change bumps `version`, since Claude Code runs an installed mod's cached copy.
+
+## Step 1: progress.py gives the pane its numbers; no `/progress` command
+
+The maintainer (2026-10-05): "there's no need for progress command anymore, given that the devboard will contain
+development progress details, queue, sessions, everything". The mod has no `/progress` command. progress.py gains
+`--json` for the pane, and what the skill did by hand moves into it: release lines cut to the feature's title (the
+commit subject up to its first ". "), and when the runner is not running or a line shows a failure, the item, the
+test and the first error line from queue.log. The `progress` skill (`.claude/skills/progress/`) stays; it goes only
+when the maintainer says so ("let's not rush with deleting stuff").
+
+## Step 2: `/devboard`, a pane that stays current
+
+`/devboard` opens a pane (beside the transcript in a wide terminal, above the prompt otherwise), read again every
+5 s while it is open, nothing while it is closed. One block each:
+
+1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
+2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
+3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
+4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails.
+5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
+   cost (from the runner's own records: `claude agents --json` does not list them); every other Claude Code session
+   on this Mac from `claude agents --json` (folder, busy or idle); the installed PR Watch's review sessions
+   (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
+6. **Queue**: the next 5 items of WORK.md on origin/main with size and kind, the inbox, parked items (WORK.md's
+   Waiting for the maintainer), flaky tests (flaky.log).
+7. **Releases**: the last 5, with time and title.
+8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
+   opens.
+9. **Log**: queue.log's last 30 lines, new ones on top.
+
+And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
+30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
+<test>" or "builds paused by the gate until <time>".
+
+## Rules
+
+- Reads only; the one action is ending a session the runner started (asks first). Start, stop and park stay
+  commands (`run-queue.sh`).
+- No secrets on the page (no tokens, no account e-mail).
+- One file per part past 400 lines. Tests with `claude plugin test`, stubbing `process.run` with progress.py's JSON:
+  each block's words, a stopped runner, a failed test, the End question; nothing real runs in a test.
+- Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
+- Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

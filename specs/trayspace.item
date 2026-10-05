@@ -1,0 +1,4 @@
+**The menu-bar panel opens over a full-screen app.** The maintainer: "it opens the tray on desktop instead of on top
+of that fullscreen app". The panel no longer activates the app (which made macOS jump to the desktop Space where the
+dashboard window is): a non-activating panel on every Space, also over full-screen apps; Dashboard and Settings from
+it still bring the window. Spec: `~/Workspace/pr-watch-tools/specs/trayspace.md`.

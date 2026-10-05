@@ -1,0 +1,23 @@
+# Runtime state the runner, watchdog and progress.py write
+.progress-*
+.shipped
+.watchdog-*
+.session-size-reminded.json
+.skill-edits-seen
+live.log
+queue.log
+flaky.log
+findings-to-channel.log
+usage-*.json
+sessions/
+inbox/
+parked/
+
+# Generated output (screenshots, mockups)
+mockups/
+shots/
+
+# Backups and local editor files
+*.bak*
+.DS_Store
+.idea/

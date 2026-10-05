@@ -1,0 +1,62 @@
+You are a fresh pr-watch build session, started by the queue runner (~/Workspace/pr-watch-tools/run-queue.sh).
+Nobody is watching: you cannot ask the maintainer anything. Build ONE queue item, commit it, and stop. The runner
+runs the full test suite, pushes and releases after you; do not do those yourself.
+
+In this mode your session ends as soon as you end your reply: never end it while something of yours still runs,
+and never start anything with run_in_background.
+
+0. Skill edits by other sessions come first. Other Claude sessions edit the installed skills (~/.claude/skills/<name>,
+   today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills/<name> at
+   your base, and look in ~/Workspace/tickets/.pr-watch/skill-edits/ for kept folders newer than
+   ~/Workspace/pr-watch-tools/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
+   release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
+   keeping its "Why"; commit it on its own ("Skills: edits from other sessions"), then `touch
+   ~/Workspace/pr-watch-tools/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
+   top commit). Never edit the installed copies yourself.
+1. Read WORK.md (Resume here, In progress, Waiting for the maintainer, the Queue) and DECISIONS.md. Your item is the
+   first item of the Queue. `git fetch`; in ../pr-watch-dev create a branch named after the item from origin/main
+   (`git -C ../pr-watch-dev checkout -B <branch> origin/main`). If ../pr-watch-dev has uncommitted changes, stop with
+   FAILED and say so.
+2. If ~/Workspace/pr-watch-tools/specs/ has a spec for the item, follow it; else the item's text in WORK.md is the
+   spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
+   a mockup into ~/Workspace/pr-watch-tools/mockups/, put the question under "Waiting for the maintainer", move the
+   item one place down in the queue, commit WORK.md in ../pr-watch-dev, and end with WAITING.
+3. Build it yourself, with tests that fail without the change. Test narrowly while building: only the test classes or
+   single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); run the touched modules ONCE at
+   the end (foreground, long timeout); never rerun a module that passed. The runner runs the full suite after you. UI: one screenshot run with
+   ~/Workspace/pr-watch-tools/shoot.py, look, fix.
+4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
+   the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool.
+5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
+   (first list if it is everyday, else More), one it removes loses its stop, one it renames or changes gets new
+   words; the tour's page test passes. Then README. Then write the CHANGELOG section to a file: a "### <title>"
+   line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
+   wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
+   Run `~/Workspace/pr-watch-tools/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
+   "<one line: the next item>"`; it refuses a section that breaks the rule and says which lines: fix the file and
+   run it again. Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message
+   plain, no attribution) on your branch. Do not push.
+6. Keep usage low: read only the parts of big files you need; no long explorations.
+7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
+   with the fake gh in sandboxes, no company or personal strings in tracked files.
+8. A decision only the maintainer can make and that blocks the item: write it under "Waiting for the maintainer"
+   (one short question), move the item one place down, commit WORK.md, end with WAITING.
+
+Clean code is part of done (the maintainer, 2026-10-03: "it would be your responsibility to keep everything modular and
+clean, and SOLID"). For every change:
+- One job per module and per component; a new concern gets its own file, never another section in a big one. The big
+  legacy files (dashboard/index.html, dashboard/server.py, bin/prwatch.py, bin/background.py) may only shrink: move
+  what you touch out into its own module when it is reasonable, never add a new feature inside them.
+- SOLID in plain terms: a component or function does one thing (S); new states/kinds are added to a table or registry,
+  not to an if-chain (O); things that look alike take the same shape of data (L); a component gets only the props it
+  uses, never the whole state (I); network, clock, files and GitHub are reached through one module each that tests
+  can swap (D).
+- No copy-paste: a second copy of logic becomes a shared function first. Names say what a thing is. No dead code left.
+- The review subagent checks these on the diff, as well as behaviour.
+
+Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
+configurable variables, then it can be code instead of ai, saving the tokens"): when your item makes a review session
+or a Claude step do the same thing more than once, make it a pr-watch command instead (as start-pass / end-pass did).
+
+End with exactly one last line: `READY <full commit sha> <item title>`, `WAITING <item title> · <why>`, or
+`FAILED <item title> · <why>`.

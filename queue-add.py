@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""queue-add.py <name> <item file> [--dry-run]: puts a new queue item in the inbox at the place the queue rule gives it.
+
+The item file holds the item's text as in WORK.md (bold title, then "*(<size> · <kind>)*", the maintainer's words,
+Spec: ...). The place is counted on the queue as the runner will see it at its next look: WORK.md of the build in
+progress (../pr-watch-dev), without the item being built, with the inbox's pending removals and items applied.
+Rule (DECISIONS): size ascending (S, M, L, XL), then kind (bug, behaviour, feature, docs, polish); a new item goes
+after the ones of its own size and kind. Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+T = os.path.dirname(os.path.abspath(__file__))
+DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
+SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
+TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
+
+
+def rank(text):
+    m = TAG.search(text)
+    if not m:
+        sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
+    return SIZES.index(m.group(1)), KINDS.index(m.group(2))
+
+
+def title(text):
+    return re.match(r"\*\*(.+?)\*\*", text.strip()).group(1)
+
+
+def queue():
+    work = subprocess.run(["git", "-C", DEV, "show", "HEAD:WORK.md"], capture_output=True, text=True, check=True).stdout
+    part = work.split("## Queue (in order)\n", 1)[1].split("\n## Later", 1)[0]
+    items = [re.sub(r"^\d+\. ", "", b.strip()) for b in re.split(r"\n(?=\d+\. \*\*)", part) if re.match(r"\s*\d+\. \*\*", b)]
+    log = open(os.path.join(T, "queue.log")).read().splitlines()
+    starts = [l.split("start: ", 1)[1].split(" (while")[0].rstrip(".") for l in log if " start: " in l]
+    building = starts[-1] if starts else None             # the item being built leaves the queue before the next look
+    items = [i for i in items if not (building and title(i).rstrip(".") == building)]
+    for f in sorted(glob.glob(os.path.join(T, "inbox", "remove-*.txt"))):
+        start = open(f).read().splitlines()[0].strip()
+        items = [i for i in items if not title(i).startswith(start.rstrip("."))]
+    for f in sorted(glob.glob(os.path.join(T, "inbox", "*.item"))):
+        pos = int(os.path.basename(f).split("-", 1)[0])
+        items.insert(pos - 1, open(f).read().strip())
+    return items
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--dry-run"]
+    if len(args) != 2:
+        sys.exit(__doc__)
+    name, text = args[0], open(args[1]).read().strip()
+    items, mine = queue(), rank(text)
+    place = 1 + sum(1 for i in items if rank(i) <= mine)
+    before = title(items[place - 2]) if place > 1 else "(top)"
+    after = title(items[place - 1]) if place <= len(items) else "(end)"
+    print(f"place {place} of {len(items) + 1}: after {before!r}, before {after!r}")
+    if "--dry-run" not in sys.argv:
+        # pending items at or after this place move one down, so the runner (it applies them in file-name order,
+        # each at its number) puts them where they were counted
+        for f in sorted(glob.glob(os.path.join(T, "inbox", "*.item")), reverse=True):
+            pos, rest = os.path.basename(f).split("-", 1)
+            if int(pos) >= place:
+                os.rename(f, os.path.join(T, "inbox", f"{int(pos) + 1:02d}-{rest}"))
+        out = os.path.join(T, "inbox", f"{place:02d}-{name}.item")
+        open(out, "w").write(text + "\n")
+        print("wrote", out)
+
+
+main()

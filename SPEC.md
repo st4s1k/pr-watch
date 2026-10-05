@@ -82,4 +82,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   the tickets folder), not only on a ticket branch; timers read only once a story is found. Opened by the tool, the
   pane shows only in a terminal of 144 columns or more (110 once opened by hand); narrower, a toast says
   `/ticketboard`. Before WORK.md exists the board shows the planning steps 1–6 from the folder.
+- **0.2.0 look** (the maintainer: "please make a better UI something more modern"), still no boxes: a gradient story
+  bar with its percentage, a segmented six-step track per subtask, a dot and a word for the state with the PR in its
+  own column, rows light up under the pointer, opened steps as a small tree, keycap buttons (w, p, c, r). Spinners
+  only on what runs (CI running, a GitHub refresh). Text-only fallback on Desktop.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

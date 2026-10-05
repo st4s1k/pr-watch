@@ -16,7 +16,7 @@ const pane = (columns: number) => ({
 }) as const
 
 function stubs(on, opts: { probe?: object, board?: object, placed?: boolean } = {}) {
-  const calls = { runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
+  const calls = { blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
   const clock = mock.clock(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
@@ -41,6 +41,11 @@ function stubs(on, opts: { probe?: object, board?: object, placed?: boolean } = 
     return { value: undefined }
   })
   on('ui.log', () => ({ value: undefined }))
+  on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }))
+  on('ui.blit', ($, e) => {
+    calls.blits.push(e.key)
+    return { value: {} }
+  })
   on('ui.open', ($, e) => {
     calls.opened.push(e.id)
     return { value: opts.placed === false ? { isPlaced: false, reason: '100 columns, 144 needed unasked' } : { isPlaced: true } }
@@ -78,11 +83,14 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
   expect(calls.opened).toEqual(['ticketboard'])
   for (const columns of [80, 95]) {
     const ui = await $.ui.mount({ ...pane(columns), surface: 'terminal' })
-    await has(ui, 'API-3654  ')
-    await has(ui, '   11 of 18 steps')
-    await has(ui, 'waits merge · PR #353')
-    await has(ui, 'CI running · PR #152')
-    await has(ui, 'drafted · waits #353')
+    await has(ui, 'API-3654')
+    await has(ui, '11 of 18 steps')
+    await has(ui, '61%')
+    await has(ui, /^waits merge\s*$/)
+    await has(ui, /^#353\s*$/)
+    await has(ui, /^CI running\s*$/)
+    await has(ui, /^drafted\s*$/)
+    await has(ui, /^waits #353\s*$/)
     await hasNot(ui, /^Hand over/)
     await has(ui, 'CI on PR #152 finishes, then review (API-4272)')
     await ui.unmount()
@@ -107,8 +115,8 @@ test('colours: green done, blue now, amber waiting', async ($, on) => {
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: 'drafted · waits #353' })).props.color).toBe('warning')
-  expect((await ui.find({ type: 'Text', text: 'CI running · PR #152' })).props.color).toBe('permission')
+  expect((await ui.find({ type: 'Text', text: /^drafted\s*$/ })).props.color).toBe('warning')
+  expect((await ui.find({ type: 'Text', text: /^CI running\s*$/ })).props.color).toBe('permission')
   expect((await ui.find({ type: 'Text', text: 'needs 0.1.60' })).props.color).toBe('warning')
 })
 
@@ -117,7 +125,8 @@ test('the Desktop app draws the same board', async ($, on) => {
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'desktop' })
-  await has(ui, 'CI running · PR #152')
+  await has(ui, /^CI running\s*$/)
+  await has(ui, '61%')
 })
 
 test('the buttons open WORK.md, the PR and the channel', async ($, on) => {
@@ -148,14 +157,14 @@ test('the pane counts down to the next GitHub check, then asks GitHub', async ($
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await clock.advance(1000)
-  await has(ui, 'refresh in 29 s')
+  await has(ui, '↻ 29s')
   const fresh = () => calls.runs.filter((r) => r.includes('--fresh')).length
   await clock.advance(9000)
   expect(fresh()).toBe(0)                       // the 10 s read is a local one
-  await has(ui, 'refresh in 20 s')
+  await has(ui, '↻ 20s')
   await clock.advance(20000)
   expect(fresh()).toBe(1)
-  await has(ui, 'refresh in 30 s')
+  await has(ui, '↻ 30s')
 })
 
 test('/ticketboard KEY pins the story', async ($, on) => {
@@ -193,6 +202,25 @@ test('the tool says what is missing when there is no story folder yet', async ($
   expect(calls.opened).toEqual([])
 })
 
+test('only what runs moves: the CI running dot spins, nothing else is repainted', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await clock.advance(250)
+  expect([...new Set(calls.blits)]).toEqual(['spin-API-4272'])
+})
+
+test('nothing spins when nothing runs', async ($, on) => {
+  const quiet = { ...BOARD, subtasks: BOARD.subtasks.map((s) => (s.group === 'running' ? { ...s, group: 'waiting', tone: 'amber' } : s)) }
+  const { calls, clock } = stubs(on, { board: quiet })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await clock.advance(1000)
+  expect(calls.blits).toEqual([])
+})
+
 test('every line fits at 80 and 95 columns, collapsed and opened', () => {
   for (const columns of [80, 95]) {
     for (const opened of [[], ['API-4271', 'API-4272', 'API-4273']]) {
@@ -203,22 +231,22 @@ test('every line fits at 80 and 95 columns, collapsed and opened', () => {
 
 test('two active subtasks carry the edge, the others none', () => {
   const edges = board(BOARD, 95, []).filter((r) => r.key.startsWith('sub-api')).map((r) => [r.key, r.segs[0].t])
-  expect(edges).toEqual([['sub-API-4271', '▌'], ['sub-API-4272', '▌'], ['sub-API-4273', ' ']])
+  expect(edges).toEqual([['sub-API-4271', '▎'], ['sub-API-4272', '▎'], ['sub-API-4273', ' ']])
 })
 
 test('a long AC range keeps a gap before its text', () => {
   const data = { ...BOARD, acceptance: { total: 7, met: 5, groups: [{ state: 'met', mark: '✓', tone: 'green', acs: 'AC 1–4, 7', what: 'met in API-3855', need: '' }] } }
   const row = board(data, 95, []).find((r) => r.key === 'acc-AC 1–4, 7')
-  expect(row.segs.map((s) => s.t || '').join('')).toBe('  ✓ AC 1–4, 7  met in API-3855')
+  expect(row.segs.map((s) => s.t || '').join('')).toBe('   ✓ AC 1–4, 7  met in API-3855')
 })
 
 test('acceptance is grouped by state, not one mark per AC', () => {
   const text = (r) => r.segs.map((s) => s.t || '').join('')
   const acs = board(BOARD, 95, []).filter((r) => r.key.startsWith('acc-')).map(text)
   expect(acs.length).toBe(3)
-  expect(acs[0]).toMatch(/^ {2}ACCEPTANCE {2}0 of 6 met$/)
-  expect(acs[1]).toMatch(/^ {2}◐ AC 2–6 {3}tests drafted in API-4273$/)
-  expect(acs[2]).toBe('  ○ AC 1     OrderSettled schema declares optional integer  needs 0.1.60')
+  expect(acs[0]).toMatch(/^ {3}ACCEPTANCE +0 of 6 met$/)
+  expect(acs[1]).toBe('   ◐ AC 2–6   tests drafted in API-4273')
+  expect(acs[2]).toBe('   ○ AC 1     OrderSettled schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge
   const wide = board(BOARD, 95, []).find((r) => r.key === 'acc-AC 1')
   expect(wide.segs.map((s) => s.t || '').join('')).toBe(acs[2])

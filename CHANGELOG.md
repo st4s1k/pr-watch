@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.76.3 · 2026-10-06
 
 ### A finished pass's head is in past.json the moment its end shows
 - **Fixed** A pass's record goes into past.json before sessions.json shows it, so whoever sees a pass's end (the page,

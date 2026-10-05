@@ -1,2 +1,4 @@
 CHANGELOG.md merge=changelog
 docs/**/*.png merge=keepmain
+WORK.md merge=workmd
+tests/architecture.json merge=ratchet

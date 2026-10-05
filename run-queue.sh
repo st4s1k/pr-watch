@@ -44,7 +44,8 @@ if [ "$LANE" = bugs ]; then
 else
   FIX="$W/pr-watch-fix"; SHIPPED="$T/.shipped"; INBOX="$T/inbox"; SECTION="Queue"; TAG=""; QWT="$W/pr-watch-queue"
 fi
-CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true)  # replays keep CHANGELOG.md whole
+CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true
+    -c "merge.workmd.driver=$T/runner/workmd-merge.py %O %A %B" -c "merge.ratchet.driver=$T/runner/ratchet-merge.py %O %A %B")   # the two runners' WORK.md lists and the test ratchet merge by themselves  # replays keep CHANGELOG.md whole
 say() { echo "$(date '+%Y-%m-%d %H:%M') $TAG$*" | tee -a "$LOG"; }
 quiet_git() {                       # git, without the SSH warnings; git's own exit status
   local out rc; out=$(git "$@" 2>&1); rc=$?

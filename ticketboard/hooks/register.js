@@ -135,7 +135,7 @@ async function press($, what) {
     return
   }
   const b = (data && data.buttons) || {}
-  const target = { 'open:work': b.work, 'open:pr': b.pr, 'open:channel': b.channel }[what]
+  const target = what.startsWith('url:') ? what.slice(4) : { 'open:work': b.work, 'open:channel': b.channel }[what]
   if (!target) return
   try {
     const r = await $.process.run(['/usr/bin/open', target], { cwd, timeoutMs: 10000 })
@@ -271,7 +271,7 @@ export function register(on) {
       if (s.paint) return paint(s, i)
       if (s.btn) {
         return Button({
-          key: s.btn.key, label: s.btn.label, ...(s.btn.plain ? { plain: true } : {}),
+          key: s.btn.key, label: s.btn.label, ...(s.btn.plain ? { plain: true } : {}), ...(s.btn.dim ? { dimColor: true } : {}),
           ...(s.btn.hotkey ? { hotkey: s.btn.hotkey } : {}), onPress: () => press($, s.btn.press),
         })
       }

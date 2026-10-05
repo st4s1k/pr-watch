@@ -92,11 +92,12 @@ class Facts:
                          'refs/heads'], repo)
         return (out or '').split()
 
-    def pr(self, repo, branch):
-        prs = self._gh(['pr', 'list', '--head', branch, '--state', 'all', '--limit', '5', '--json',
-                        'number,state,baseRefName,url,headRefOid,mergedAt'], repo) or []
-        prs = [p for p in prs if p.get('state') != 'CLOSED'] or prs
-        return prs[0] if prs else None
+    def prs_for(self, repo, branch):
+        """Every PR from `branch` or a follow-up `branch-<suffix>`: GitHub's head: search matches a prefix, and it
+        finds merged follow-ups whose branch is deleted."""
+        prs = self._gh(['pr', 'list', '--state', 'all', '--search', 'head:' + branch, '--limit', '30', '--json',
+                        'number,state,headRefName,baseRefName,url,title,headRefOid,mergedAt'], repo) or []
+        return [p for p in prs if p.get('headRefName') == branch or p.get('headRefName', '').startswith(branch + '-')]
 
     def checks(self, repo, number):
         return self._gh(['pr', 'checks', str(number), '--json', 'name,bucket,workflow'], repo) or []
@@ -125,8 +126,9 @@ class FakeFacts:
     def local(self, repo):
         return self.f.get('local', [])
 
-    def pr(self, repo, branch):
-        return self.f.get('prs', {}).get(branch)
+    def prs_for(self, repo, branch):
+        return [dict(p, headRefName=b) for b, p in self.f.get('prs', {}).items()
+                if b == branch or b.startswith(branch + '-')]
 
     def checks(self, repo, number):
         return self.f.get('checks', {}).get(str(number), [])
@@ -432,19 +434,18 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     branch = 'feature/' + key
     names = facts.branches(repo) if repo else []
     has_branch = branch in names
-    pr = facts.pr(repo, branch) if repo else None
+    # Every PR of the subtask: its own branch's, then the follow-ups on feature/API-n-<suffix> (ticket-workflow step 7),
+    # open or merged; a closed one that never merged is left out. The row takes the worst CI among the open follow-ups.
+    found = sorted((p for p in (facts.prs_for(repo, branch) if repo else []) if p.get('state') in ('OPEN', 'MERGED')),
+                   key=lambda p: p['number'])
+    mains = [p for p in found if p.get('headRefName') == branch]
+    pr = max(mains, key=lambda p: (p.get('state') == 'OPEN', p['number'])) if mains else None
     merged = bool(pr and pr.get('state') == 'MERGED')
-    has_pr = bool(pr and pr.get('state') in ('OPEN', 'MERGED'))
-    # Follow-up work on a subtask goes on feature/API-n-<suffix> (ticket-workflow step 7), often more than one at once:
-    # every open one counts. The row takes the worst CI among them; the button and NEXT the checked-out one.
-    follows = []
-    for name in names:
-        if name.startswith(branch + '-'):
-            p = facts.pr(repo, name)
-            if p and p.get('state') == 'OPEN':
-                follows.append(dict(p, branch=name, ci=ci_summary(facts.checks(repo, p['number']),
-                                                                  facts.runs(repo, name), p)))
-    follows.sort(key=lambda f: f['number'])
+    has_pr = bool(pr)
+    others = [p for p in found if p is not pr]
+    follows = [dict(p, branch=p['headRefName'], ci=ci_summary(facts.checks(repo, p['number']),
+                                                            facts.runs(repo, p['headRefName']), p))
+               for p in others if p.get('state') == 'OPEN']
     rank = lambda f: {'failed': 0, 'running': 1}.get((f['ci'] or {}).get('state'), 2)
     worst = min(follows, key=rank) if follows else None
     follow = next((f for f in follows if f['branch'] == head), None) or worst
@@ -454,6 +455,14 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         ci = worst['ci']
     else:
         ci = ci_summary(facts.checks(repo, live['number']), facts.runs(repo, branch), live) if live else None
+    cis = {f['number']: f['ci'] for f in follows}
+    if pr and pr.get('state') == 'OPEN':
+        cis[pr['number']] = ci
+    listed = ([pr] if pr else []) + others
+    pr_list = [{'number': p['number'], 'url': p.get('url', ''), 'state': p.get('state'),
+                'title': plain(re.sub(r'^\[[A-Z]+-\d+\]\s*', '', p.get('title', ''))),
+                'follow': p is not pr, 'ci': (cis.get(p['number']) or {}).get('text', ''),
+                'branch': p.get('headRefName', ''), 'base': p.get('baseRefName', '')} for p in listed]
     active = active and (not merged or bool(follow))
     drafted = os.path.isdir(os.path.join(folder, 'draft-' + key)) or \
         bool(re.search(r'^\**Drafted', todo.get('text', ''), re.M))
@@ -549,6 +558,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         'done': sum(1 for s in steps if s['state'] == 'done'), 'now': sum(1 for s in steps if s['state'] == 'now'),
         'pr': {'number': (live or pr)['number'], 'url': (live or pr).get('url', ''), 'state': (live or pr).get('state')}
         if (live or pr) else None,
+        'prs': pr_list, 'branch': branch, 'has_branch': has_branch, 'base': todo.get('base', ''),
         'drafted': drafted, 'waits': waits['text'] if waiting else '', 'next': acme,
         'acs': [{'n': n, 'box': a['box'], 'text': a['full']} for a in acs for n in ac_numbers(a['text'])],
         'version': waits['version'],
@@ -561,6 +571,53 @@ def ac_numbers(text):
     if one:
         return [int(one.group(1))]
     return sorted(set(int(n) for n in re.findall(r'\bAC (\d+)\b', text)))
+
+
+DEFAULT_BRANCHES = ('main', 'master', 'develop')
+
+
+def stack(subs, facts):
+    """Branches stacked on other branches, read from the PRs' bases: chains from the default branch up, each a list
+    of {branch, number, url, key, mine, title}. Only open PRs stack (a merged one has left the chain); a subtask branch
+    with no PR yet joins on the base its WORK.md names. Chains that are the start of a longer one are dropped."""
+    mine = {s['key']: s for s in subs}
+    seen = {}
+
+    def node(repo, branch, pr=None, base=''):
+        if branch in seen:
+            return seen[branch]
+        if pr is None:
+            open_ = [p for p in (facts.prs_for(repo, branch) if repo else [])
+                     if p.get('headRefName') == branch and p.get('state') == 'OPEN']
+            pr = open_[0] if open_ else None
+        key = (KEY.findall(branch) or [''])[0]
+        n = {'branch': branch, 'number': pr['number'] if pr else None, 'url': (pr or {}).get('url', ''),
+             'key': key, 'mine': key in mine, 'title': mine[key]['title'] if key in mine else '',
+             'base': (pr or {}).get('baseRefName') or (pr or {}).get('base') or base}
+        seen[branch] = n
+        return n
+
+    chains = []
+    for s in subs:
+        starts = [p for p in s['prs'] if p['state'] == 'OPEN']
+        if not starts and s['has_branch'] and s['base'] and s['base'] not in DEFAULT_BRANCHES:
+            starts = [None]
+        for p in starts:
+            top = node(s['repo'], p['branch'] if p else s['branch'], p, '' if p else s['base'])
+            path = [top]
+            while path[0]['base'] and path[0]['base'] not in DEFAULT_BRANCHES and len(path) < 12:
+                path.insert(0, node(s['repo'], path[0]['base']))
+            if len(path) > 1:
+                chains.append([path[0]['base'] or 'main'] + path)
+    names = [[c[0]] + [n['branch'] for n in c[1:]] for c in chains]
+    keep = [c for c, n in zip(chains, names) if not any(len(m) > len(n) and m[:len(n)] == n for m in names)]
+    out, done = [], set()
+    for c in keep:
+        sig = tuple(n['branch'] for n in c[1:])
+        if sig not in done:
+            done.add(sig)
+            out.append({'base': c[0], 'nodes': [{k: v for k, v in n.items() if k != 'base'} for n in c[1:]]})
+    return out
 
 
 def stack_pr(work, branch):
@@ -753,7 +810,6 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
             acme = later['key'] + ': ' + later['next'] if later and later['next'] else ''
     waits = '; '.join(s['key'] + ' waits ' + s['waits'] for s in subs if s['waits'])
 
-    pr_sub = cur if cur and cur['pr'] else next((s for s in subs if s['pr'] and s['pr']['state'] == 'OPEN'), None)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])
@@ -768,12 +824,11 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         'bar': {'done': done, 'now': nowc, 'total': total, 'segments': segments},
         'legend': legend,
         'acceptance': acceptance(subs, (work or {}).get('ac_total', 0)),
+        'stack': stack(subs, facts),
         'next': acme, 'waits': waits,
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],
                       'last': (c['last'] or {}).get('time', ''), 'unanswered': c['unanswered']} for c in chans],
-        'buttons': {'work': work_path if work else '', 'pr': pr_sub['pr']['url'] if pr_sub else '',
-                    'pr_label': 'PR #%d' % pr_sub['pr']['number'] if pr_sub else '',
-                    'channel': newest['file'] if newest else ''},
+        'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},
         'status': status,
     }
 

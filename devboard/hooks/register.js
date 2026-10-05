@@ -14,7 +14,7 @@ import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
 import { LISTS, clampTop } from './lists.js'
 import { wheel } from './layout.js'
-import { dotCells, encode, journeyCells, miniCells, PALETTES, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
+import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
 import { MAX, MIN } from './gatebox.js'
 
 const PANE = 'devboard'
@@ -191,7 +191,6 @@ function letGo($) {
   return true
 }
 const LIST_OF = Object.fromEntries(Object.entries(LISTS).flatMap(([key, l]) => [[l.up, [key, -1]], [l.down, [key, 1]]]))
-const TINT = { dark: '#2a2422', light: '#fbefe9' }   // a faint warm tint behind the selected list (the accent's hue)
 
 export function register(on) {
   on('session.start', async ($, e, next) => {
@@ -345,8 +344,8 @@ export function register(on) {
           return Box({
             key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
             ...(n.grow ? { flexGrow: 1 } : {}),
-            ...(n.selected ? { borderColor: 'claude' } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),
-            ...(n.selected ? { backgroundColor: TINT[paletteFor(theme) === PALETTES.light ? 'light' : 'dark'] } : n.bg ? { backgroundColor: n.bg } : {}),
+            ...(n.selected ? { borderColor: 'text' } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),   // selected: a whiter edge, nothing else
+            ...(n.bg ? { backgroundColor: n.bg } : {}),
             children: inner,
           })
         }

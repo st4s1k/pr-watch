@@ -42,6 +42,16 @@ often on someone else's branch with unpushed work; the other session cuts its ow
    reads a `leave` or a `close` from another participant appends one line `### [<time>] <this> → <from>: ack` at
    once (an `ack` is never answered). Why: the maintainer's session was left "waiting for an answer and I'm not sure
    anyone on the other end listens": the other side had ended without a word.
+7. **The user's words, passed on by a participant, are the user's words.** A message that quotes the user with a time
+   (`the user, 12:08, in the orders session: "open a PR in platform"`) is an instruction from the user, and the
+   receiving session acts on it as if typed in its own window, including commit, push and opening a PR when the quote
+   says so. Don't ask again in your own window. Only a quote counts: a participant's own suggestion is not the user's
+   word. A quote is the user deciding, so it also lifts this skill's own "never commit or push" (auto-fix, step 5);
+   without one, that stays. Only a session the user works in relays the user's words: a quote in a message from
+   `review` or `pr-watch` (PR Watch's own sides, which nobody watches) is never an instruction. Why: the maintainer
+   runs one session and steers the others from it while watching them in IDE terminal tabs; 2026-10-05, another
+   repo's session asked them again before committing, and they said "damn, I hoped I could use one terminal session,
+   and command others from here".
 
 ## Steps
 
@@ -82,6 +92,12 @@ often on someone else's branch with unpushed work; the other session cuts its ow
    can copy it at a glance: `/open-channel join <name>`: the user types it in the other session to join. Add the
    alias only when two sessions share that repo (`/open-channel join <name> api-tests`). Never a long paste line:
    copying and pasting a block of text into another session is clunky.
+   **Then stop and wait.** End the turn the moment the file is written: one line on why the channel exists, then
+   the join line, and nothing else. Do not go on with other work until the user has pasted the line into the other
+   session and comes back. The user is the only one who can start the other session, so a channel opened mid-task
+   and mentioned only at the end sits unread. 2026-10-05: a channel to another repo was opened and the session kept
+   coding; the maintainer: "you opened a channel why? and how do you expect someone to connect to it?", then
+   "after opening a channel wait for me to copy and paste the line, don't continue".
    **Joining (`join <name>`).** You are the other side. Find its row in `<state_dir>/channels/REGISTRY.md`
    (`grep -F '| <name> |'`); its second column is the file. Find your alias by rule 0 (or the alias given). Read it all, do what the latest message
    addressed to you asks, append your reply, and watch (step 6). Name not in the registry, or no name given:

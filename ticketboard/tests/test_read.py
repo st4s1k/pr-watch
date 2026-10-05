@@ -250,6 +250,20 @@ class Older(unittest.TestCase):
         self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-up #360 open')
         self.assertEqual(s['next'], 'review and merge PR #360')
 
+    def test_every_open_follow_up_pr_shows(self):
+        with open(FACTS) as f:
+            facts = json.load(f)
+        facts['prs']['feature/API-4271'] = dict(facts['prs']['feature/API-4271'], state='MERGED', mergedAt='2026-10-05')
+        for n, b in ((362, 'feature/API-4271-acca'), (369, 'feature/API-4271-void')):
+            facts['prs'][b] = {'number': n, 'state': 'OPEN', 'baseRefName': 'main', 'headRefOid': str(n), 'url': 'u'}
+            facts['refs']['acme-platform'].append(b)
+        facts['checks'] = {'369': [{'name': 'build', 'bucket': 'pending'}], '362': [{'name': 'build', 'bucket': 'pass'}]}
+        s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'API-4271')
+        self.assertEqual(s['state'], 'CI running · PR #362, #369')
+        self.assertEqual(s['steps'][4]['fact'], 'follow-ups #362 CI: 1 passed; #369 CI: 1 running')
+        self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-ups #362, #369 open')
+        self.assertEqual(s['next'], 'CI on PR #369 finishes, then review')
+
     def test_a_merged_subtask_still_named_in_progress_is_not_active(self):
         with open(FACTS) as f:
             prs = json.load(f)['prs']

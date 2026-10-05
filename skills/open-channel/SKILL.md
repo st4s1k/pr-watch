@@ -111,7 +111,11 @@ Watch retires them).
    **Told by pr-watch** (a line in your context: `<repo> #N: K open findings of the private review in channel
    <name>; join it with /open-channel join <name> <alias> · auto-fix …`). PR Watch's hook says it once per channel
    to a session open in that repo on that PR's branch. Join it at once, as above with that alias, without asking,
-   once per channel per session. Read the log first: a message from your alias that you did not write means another
+   once per channel per session. **Or told by a message** from pr-watch (Claude Code's session messaging, starting
+   `pr-watch, <repo> #N (<branch>), channel <name>`): with Auto-fix on, pr-watch tells the session on the PR's branch
+   the open findings, then each new message for it. Do what it says (its auto-fix line as below), answer in the
+   channel file it names, as your alias, and start no watch: pr-watch brings the next message, and types yours into
+   the review's window. Read the log first: a message from your alias that you did not write means another
    session on this branch joined first and fixes the findings: tell your user "<that session> joined channel <name>
    first and fixes its findings", and do not join. Then do what the line's auto-fix part says:
    - `auto-fix off: ask before changing anything`: list the findings in your own window, one line each (id, file,
@@ -131,7 +135,12 @@ Watch retires them).
    on the PR Watch card is final; pr-watch says so in the channel. **Why:** the maintainer: "I don't want to
    maintain two windows, intellij and pr watch UI", "I want an auto-fix toggle if it is going to fix review findings
    automatically", "no no push, just staged".
-6. **Watch the channel.** Start a `Monitor` on the file (load the tool with ToolSearch if it is deferred):
+6. **Watch the channel**, unless its header says **No watch** (PR Watch carries its PR channels: it types each
+   message to the review into its window and brings each one to you as a message; a watch there only burns turns)
+   and pr-watch's line to you did not say `watch it` (a Claude Code that takes no session messages).
+   **Why:** Claude Code ends every Monitor after 30 minutes, and only a turn of that session starts it again: on a
+   PR channel the other side's session heard nothing for 4.5 h. Otherwise start a `Monitor` on the file (load the
+   tool with ToolSearch if it is deferred):
    `timeout_ms` 1800000, description `chat log <this> ⇄ <other>: new message`, and this command, which prints the
    newest message header each time the file changes:
    ```bash

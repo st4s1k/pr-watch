@@ -986,6 +986,7 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # off, Send stays: it tells your session
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
@@ -1025,6 +1026,7 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # pr-watch tells the session on the branch
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
@@ -1045,6 +1047,9 @@ class Pages(unittest.TestCase):
                          ["Copy", "Close"])
         self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
                         .startswith("review → api: the open findings of the private review of #199 · "))
+        self.assertEqual(page.js("document.querySelector('.minecard .chan .ctell').textContent"),
+                         "No Claude session on its branch: the next one you open there is told at its first prompt",
+                         "who pr-watch tells: none is open on the PR's branch in this sandbox")
         f1 = "document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"
         self.assertRegex(page.js(f1), r"^in api-199 since \d\d:\d\d$", "the first message holds f1: in the channel")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
@@ -1103,9 +1108,9 @@ class Pages(unittest.TestCase):
         page.wait("/api: busy/.test((document.querySelector('.minecard .csides') || {}).textContent || '')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cside')].find(e => e.textContent.startsWith('api:')).title"),
                          "Claude session API-12")
-        page.click(".minecard [data-chan-close]")
+        page.click(".minecard [data-chan-close]")           # carried: nobody acks, it goes once pr-watch carried it
         page.wait("(document.querySelector('.minecard .chead') || {}).textContent === "
-                  "'Channel api-199 closing… waiting for acks'")
+                  "'Channel api-199 closed: closed on its card'")
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240

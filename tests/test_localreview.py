@@ -139,6 +139,7 @@ class ReadsTheLocalWork(Base):
         tree = os.path.join(self.tmp, "api-retry")
         git(self.clone, "checkout", "-q", "main")
         git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
+        self.config["auto_fix"] = {"on": True}            # the hook speaks only with Auto-fix on
         self.assertTrue(channelhint.line(self.config, "s-1", tree, T0))
         self.assertEqual(channel.opened(self.config, "api", 199)["folders"], [tree])
         with open(os.path.join(tree, "src", "retry.py"), "w") as out:

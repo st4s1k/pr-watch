@@ -20,10 +20,12 @@ sys.path.insert(0, HERE)
 import background  # noqa: E402
 import channel  # noqa: E402
 import channelauto  # noqa: E402
+import channelcarry  # noqa: E402
 import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
 import jobfiles  # noqa: E402
 import paneinput  # noqa: E402
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfreview  # noqa: E402
@@ -42,8 +44,9 @@ JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about yo
         "is final: the command refuses it, pr-watch says so here. A push they announce: {reads} start {repo} {pr} (what "
         "to read, and the findings file to write as a private review does), then {reads} end {repo} {pr}: your "
         "reading is that head's review, its result comes here as review, and the private review queued for that head "
-        "leaves the queue. A leave or a close from another side: one line `review → <them>: ack`. Watch the channel "
-        "with Monitor running: {watch} {file}")
+        "leaves the queue. A leave or a close from another side: one line `review → <them>: ack`. {listen}")
+LISTEN = {True: "No watch: pr-watch types each new message to you into this window; answer it in the file.",
+          False: "Watch the channel with Monitor running: {watch} {file}"}   # a channel from before pr-watch carried
 FRESH = (" · Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
          "the review's own could not be opened again ({why}).")
 
@@ -55,10 +58,12 @@ def command(script):
 
 def join_text(config, record):
     """What the review's session gets: the join line with its alias, who it is, its marks, its reading of a push
-    (channelread.py), and its watch (channel.py watch, on its list)."""
+    (channelread.py), and that pr-watch brings each message (a channel from before: its watch, channel.py watch)."""
+    listen = LISTEN[bool(record.get("carried"))].format(watch=f"{command('channel.py')} watch",
+                                                        file=shlex.quote(record["file"]))
     return JOIN.format(line=channel.join_line(record["name"], channel.ALIAS), repo=record["repo"], pr=record["pr"],
                        mark=command("selfmark.py"), local=command("localreview.py"), reads=command("channelread.py"),
-                       watch=f"{command('channel.py')} watch", file=shlex.quote(record["file"]))
+                       listen=listen)
 
 
 NOT_TOLD = "the review was not told to join: Open terminal and press Enter"
@@ -86,7 +91,7 @@ def told_over(config, record):
 
 def log_of(record):
     """The log Claude Code keeps of the channel's review session, or None."""
-    return background.transcript(record["session"]) if record.get("session") else None
+    return presence.transcript(record["session"]) if record.get("session") else None
 
 
 def settle_not_sent(config, now):
@@ -127,7 +132,7 @@ def type_join(config, name, live, text, repo_name, number, now):
     alone; one not sent waits in it for your Enter), then pasted (bin/paneinput.py). Returns ((how, tmux, why,
     session) as join_channel() says it, the size of its log before the paste when not sent)."""
     held = hold(config, name, repo_name, number, now)
-    log = background.transcript(live["session"]) if live.get("session") else None
+    log = presence.transcript(live["session"]) if live.get("session") else None
     before = paneinput.size(log)
     typed = paneinput.type_into(held, text, log, before)
     if typed == paneinput.REFUSED:
@@ -268,7 +273,8 @@ def pending(config, repo_name, number):
 
 def settle_channels(config, now, gone=()):
     """The channels' turn: a join not sent (settle_not_sent()), what pr-watch says in them by itself (channeltalk.turn(): a review side that ended, a
-    message with no answer, a channel with nothing left open), then channel.due() (a quiet one, or one whose PR is
+    message with no answer, a channel with nothing left open), each message carried to the side it is for
+    (channelcarry.due(): in a process of its own), then channel.due() (a quiet one, or one whose PR is
     gone, gone: "<repo>#<PR>" keys, is closed), the review's join of a channel that opened by itself
     (channelauto.due_joins(): in a process of its own), and a closed one's session closes with it. Returns what to
     log."""
@@ -279,6 +285,7 @@ def settle_channels(config, now, gone=()):
         said += [(line, None) for line in channeltalk.turn(
             config, now, lambda record: answering(config, record), lambda *pr: selfreview.read(config, *pr),
             lambda *pr: pending(config, *pr))]
+        said += [(line, None) for line in channelcarry.due(config, now)]   # before due(): a close just said is carried too
         removed = channel.due(config, now, gone)
         said += [(line, None) for line in channelauto.due_joins(config, now)]   # after the closes: none for a merged PR
     except Exception as failure:                          # a channel must never stop the sessions' turn

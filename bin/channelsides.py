@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """Who is on each side of a channel (bin/channel.py), from Claude Code's own session list (bin/presence.py): busy,
-idle or gone. The review's side is its session by id, once it joined, and listens only while its watch of the
-channel's file runs; the repo's side is every session open in the repo's folder that pr-watch did not start (the list
-cannot tell which of them joined). The timer's look (observe(),
-in the channels' turn) keeps when each side was last seen, so a side that goes is "gone since" then.
+idle or gone. The review's side is its session by id, once it joined; on a channel from before pr-watch carried them
+(bin/channelcarry.py), it listens only while its watch of the channel's file runs. The repo's side is every session
+open in the repo's folder that pr-watch did not start (the list cannot tell which of them joined). The timer's look
+(observe(), in the channels' turn) keeps when each side was last seen, so a side that goes is "gone since" then.
 """
 import os
 import sys
@@ -75,7 +75,7 @@ def sides(config, record, found, watched=None):
             else "gone" if alias in seen or alias == channel.ALIAS else "none"   # the review ran when it joined
         side = {"alias": alias, "state": state, "since": seen.get(alias) if state == "gone" else None,
                 "sessions": [{"name": one["name"], "busy": one["busy"]} for one in running]}
-        if alias == channel.ALIAS and state == "idle":
+        if alias == channel.ALIAS and state == "idle" and not record.get("carried"):   # pr-watch carries: no watch
             side["watching"] = watching(record, watched)
         shown.append(side)
     return shown

@@ -7,6 +7,13 @@
   .chan .crow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) 10px; margin-top: 6px; }
   .chan code { font-size: var(--text-s); padding: 1px 6px; border-radius: 5px; background: var(--grey-bg); user-select: all; }
   .chan .linkbtn { font-size: var(--text-s); padding: 0 2px; }
-  .chan .clast.cwait { color: var(--amber); }
+  .chan .clast.cwait, .chan .ctell.stopped { color: var(--amber); }
+  .chan .ctell { margin-top: 3px; overflow-wrap: anywhere; }
+  .chan .ctell.off, .chan .ctell.none { color: var(--muted); }
+  .chan .cpick { display: grid; gap: 2px; margin-top: 6px; }
+  .chan .cpickrow { display: flex; align-items: baseline; gap: var(--space-xs); padding: var(--space-xs) 6px; border-radius: 6px; cursor: pointer; }
+  .chan .cpickrow.on { background: var(--grey-bg); }
+  .chan .cpickrow i { display: block; color: var(--muted); overflow-wrap: anywhere; }
+  .chan .cpickstate { color: var(--muted); margin-left: 6px; }
   .finding .fside .linkbtn.fsent { color: var(--muted); }
 }

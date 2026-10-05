@@ -2567,20 +2567,22 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Channel api-199 is open already: copied its join line"))
         code, answer = self.api.call("/api/action", {"action": "channel-close", "repo": "api", "pr": 199})
         self.assertEqual((code, answer["message"]), (200, "api #199: channel closed"))
-        self.assertTrue(mine(answer["status"])["channel"]["closing"])
+        closed = mine(answer["status"])["channel"]                 # pr-watch carries it: nobody acks, it goes at once
+        self.assertEqual((bool(closed.get("closed")), closed["closeWhy"], closed["noAck"]), (True, "closed on its card", []))
         code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
-        self.assertEqual(code, 200, "a closing channel's name stays taken until its file goes")
+        self.assertEqual((code, answer["name"]), (200, "api-199"), "a closed channel's name is free again")
         self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 199]))
         self.api.call("/api/status?fresh=1")
         self.assertIn("The channel is closed: the PR was merged or closed.", open(next(
             os.path.join(self.box.state, "channels", name) for name in os.listdir(os.path.join(self.box.state, "channels"))
-            if name.endswith("-api-199-2.md"))).read())
+            if name.endswith("-api-199.md"))).read())
 
     def test_send_to_channel_opens_the_channel_with_that_finding_then_sends_into_it_once(self):
         """Send to channel on a My PRs finding: with no channel open it opens one with that finding only (its join
         line in the answer: the page copies it) and the review joins; a second press sends nothing; Send all sends the
         open ones not sent yet; the card shows each one sent until the channel answers it."""
         mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # off: below
         self.api.status()
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
             {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""},
@@ -2606,6 +2608,16 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(sorted(mine(answer["status"])["channel"]["sent"]), ["f1", "f2"])
         code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f9"})
         self.assertEqual((code, answer["message"]), (400, "api #199: no open finding f9"))
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": False}))   # nobody told by itself: a press tells
+        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f1"})
+        self.assertTrue(answer["message"].endswith("; no Claude session on its branch to tell"), answer["message"])
+        owed = lambda: json.load(open(os.path.join(self.box.state, "channels", "tell.json")))["api#199"].get("findings")
+        self.assertTrue(self.box.wait_for(lambda: not owed(), timeout=20, step=0.2), "owed, then dropped: nobody there")
+        code, answer = self.api.call("/api/action", {"action": "channel-tell", "repo": "api", "pr": 199, "do": "stop",
+                                                     "session": "id-API-12", "name": "API-12"})
+        self.assertEqual((code, answer["message"]), (200, "Stopped telling API-12: nothing more about this PR goes to it"))
+        self.assertEqual(json.load(open(os.path.join(self.box.state, "channels", "tell.json")))["api#199"]["stopped"],
+                         "id-API-12")
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):

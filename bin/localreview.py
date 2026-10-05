@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
-import channelhint  # noqa: E402
+import devsession  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import selfcarry  # noqa: E402
@@ -100,7 +100,7 @@ def checkout(config, record, review):
     whys, clones = [], dict(config, session_list=True)   # the origin check, whatever the hook's switch says
     for folder in folders(record, config):
         repo, (code, top) = prwatch.session_repo(clones, folder), git(folder, "rev-parse", "--show-toplevel")
-        branch = channelhint.branch_of(folder) if repo and not code else ""
+        branch = devsession.branch_of(folder) if repo and not code else ""
         if not repo or repo["name"] != record["repo"] or code:
             whys.append(f"{folder} is not a clone of {record['repo']}")
         elif branch != review.get("branch"):

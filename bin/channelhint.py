@@ -3,15 +3,16 @@
 pr-watch's one hook in ~/.claude/settings.json (bin/session-start.sh) runs this at a session's start and at each
 prompt. Nothing to set: the session's folder gives the repo (its git origin, a watched repo, with "Show waiting PRs
 when you start Claude" on) and its branch the PR (the head branch its private review read). Once per channel per
-session (heard.json in the channels folder); a session on another branch, or in another folder, hears nothing. The
-auto_fix switch says what a session that joins does with the findings (skills/open-channel).
+session (heard.json in the channels folder); a session on another branch, or in another folder, hears nothing; nor
+one pr-watch told already through Claude Code's messaging (bin/devtell.py). The auto_fix switch says what a session
+that joins does with the findings (skills/open-channel); off, nobody hears anything (pr-watch tells your sessions
+nothing by itself).
 
     channelhint.py <session id> <folder>    prints the line, or nothing
 """
 import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,28 +20,15 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import channelwords  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 
 HEARD = "heard.json"                                   # in the channels folder: {channel name: {session id: when}}
-AUTO_FIX = {False: "auto-fix off: ask before changing anything",
-            True: "auto-fix on: fix, test, stage; never commit or push"}
-
-
-def auto_fix(config):
-    """auto_fix.on: off unless turned on."""
-    return (config.get("auto_fix") or {}).get("on") is True
-
-
-def branch_of(folder):
-    """The branch checked out in `folder`, or "" (detached, or not a clone)."""
-    try:
-        found = subprocess.run(["git", "-C", folder, "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True,
-                               text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    name = found.stdout.strip() if found.returncode == 0 else ""
-    return "" if name == "HEAD" else name
+WATCH = {True: "; no watch: pr-watch brings each new message",   # a channel pr-watch carries (bin/channelcarry.py)
+         False: "; watch it: this Claude Code takes no session messages, so pr-watch cannot bring them"}
 
 
 def channel_on_branch(config, repo, branch):
@@ -85,21 +73,27 @@ def read(path):
 def line(config, session, folder, now=None):
     """The line for this session in `folder`, or "" (nothing open on its branch, or heard already). No channel open:
     no git call (every prompt of every session asks)."""
-    if not any(not record.get("closing") for record in channel.records(config).values()):
+    if not channelwords.auto_fix(config) or not any(not record.get("closing")
+                                                    for record in channel.records(config).values()):
         return ""
     repo = prwatch.session_repo(config, folder)
-    branch = branch_of(folder) if repo else ""
+    branch = devsession.branch_of(folder) if repo else ""
     found = channel_on_branch(config, repo, branch) if branch else None
     if not found:
         return ""
     record, review = found
     count = len(channelwords.open_findings(review))
-    if not count or not first_time(config, record, session, now or prwatch.clock()):
+    if not count or devtell.told_it(config, repo["name"], record["pr"], session) \
+            or not first_time(config, record, session, now or prwatch.clock()):
         return ""                                         # nothing left open: the channel's turn closes it
     channel.told(config, repo["name"], record["pr"], folder)   # where the review may read your fixes before a push
+    messaging = presence.messaging(session)
+    if record.get("carried") and messaging:               # pr-watch tells it each new message from now on
+        devtell.heard(config, repo["name"], record["pr"], session, now or prwatch.clock())
     return (f"{repo['name']} #{record['pr']}: {count} open finding{'' if count == 1 else 's'} of the private review "
             f"in channel {record['name']}; join it with {channel.join_line(record['name'], repo['name'])} · "
-            f"{AUTO_FIX[auto_fix(config)]} (from pr-watch; the open-channel skill says what to do)")
+            f"{channelwords.AUTO_FIX[True]}" + (WATCH[messaging] if record.get("carried") else "")
+            + " (from pr-watch; the open-channel skill says what to do)")
 
 
 def main():

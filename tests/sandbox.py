@@ -111,6 +111,17 @@ def port_block():
     raise RuntimeError(f"no free block of ports between {PORT_BLOCKS[0]} and {PORT_BLOCKS[-1] + 9}")
 
 
+def write_whole(path, data, spare=None, indent=None):
+    """`data` as JSON at `path`, whole or not at all, as pr-watch saves its own files: written under another name (in
+    the folder `spare`, else beside it), then moved over it. A running dashboard, watcher or fake gh that reads it
+    meanwhile sees the file as it was, never an empty or half-written one: prwatch.read_state keeps a state file that
+    does not parse as <file>.broken and starts again without it, and the fake gh fails on a fixture that does not."""
+    temporary = os.path.join(spare or os.path.dirname(path), os.path.basename(path) + ".test.tmp")
+    with open(temporary, "w") as out:
+        json.dump(data, out, indent=indent)
+    os.replace(temporary, path)
+
+
 class Sandbox:
     def __init__(self, scenario="default", config=True, seed=True, at=None):
         self.at = at
@@ -299,9 +310,9 @@ class Sandbox:
         return [entry["args"] for entry in self.lines("tmux.log")]
 
     def network(self, facts=None):
-        """The network the dashboard sees (bin/phone.py local_network): facts, or {} for none."""
-        with open(self.env["PR_WATCH_NETWORK"], "w") as out:
-            json.dump(facts or {}, out)
+        """The network the dashboard sees (bin/phone.py local_network): facts, or {} for none. Whole: the server
+        reads it every 0.5 s, and an empty file is no network."""
+        write_whole(self.env["PR_WATCH_NETWORK"], facts or {})
 
     def read(self, *parts):
         with open(os.path.join(self.home, *parts)) as source:
@@ -320,42 +331,37 @@ class Sandbox:
         with open(path) as source:
             data = json.load(source)
         change(data)
-        with open(path, "w") as out:
-            json.dump(data, out)
+        write_whole(path, data)
 
     def readable_repo(self, full, host="github.com"):
         """A repo with no PRs that the fake gh can read on `host`."""
-        with open(os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json"), "w") as out:
-            json.dump({"host": host, "full_name": full, "default_branch": "main", "private": True,
-                       "main_sha": "c1" * 20, "permissions": {"push": True, "pull": True}, "prs": [], "reviews": {},
-                       "runs": {}, "issue_comments": {}, "review_comments": {}}, out)
+        write_whole(os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json"),
+                    {"host": host, "full_name": full, "default_branch": "main", "private": True,
+                     "main_sha": "c1" * 20, "permissions": {"push": True, "pull": True}, "prs": [], "reviews": {},
+                     "runs": {}, "issue_comments": {}, "review_comments": {}}, spare=os.path.join(self.fake, "fixtures"))
 
     def repo(self, full, change):
         path = os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json")
         with open(path) as source:
             data = json.load(source)
         change(data)
-        with open(path, "w") as out:
-            json.dump(data, out)
+        write_whole(path, data, spare=os.path.join(self.fake, "fixtures"))   # the fake gh reads every file in repos/
 
     def edit_config(self, change):
         with open(self.config) as source:
             data = json.load(source)
         change(data)
-        with open(self.config + ".test.tmp", "w") as out:   # whole or not at all, as pr-watch saves it (under another
-            json.dump(data, out, indent=2)                # name): a dashboard or a watcher reading never sees half a file
-        os.replace(self.config + ".test.tmp", self.config)
+        write_whole(self.config, data, indent=2)
 
     def put_state(self, name, data):
         """A JSON file of the state folder written as pr-watch writes it: under its lock (bin/filelock.py), then whole.
         For a file pr-watch changes under <file>.lock (background/queue.json, background/sessions.json): a running
         dashboard or watcher that reads, changes and writes it meanwhile (a start step taking its PR off the queue)
-        never writes back what it read before the test's data, and a reader never sees half of it."""
+        never writes back what it read before the test's data. For any state file a running dashboard reads
+        (rebase/<repo>.json): a reader never sees half of it (write_whole())."""
         path = os.path.join(self.state, name)
         with filelock.locked(path):
-            with open(path + ".test.tmp", "w") as out:
-                json.dump(data, out)
-            os.replace(path + ".test.tmp", path)
+            write_whole(path, data)
 
     def background_on(self):
         """Background review sessions on: auto_review.background, and a pr-review skill in ~/.claude/skills (a stub:

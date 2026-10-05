@@ -882,12 +882,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"state.autoReview.hours = Object.assign({{}}, state.autoReview.hours, {{active: false, from: '08:00'}}),"
                                  f" state.watcher.interval = 60, {note}"),
                          "Auto-rebase is on: rebased when the working hours start (08:00).")
-        os.makedirs(os.path.join(box.state, "rebase"), exist_ok=True)
-        results = os.path.join(box.state, "rebase", "api.json")
-        with open(results, "w") as out:
-            json.dump({"199": {"state": "skipped", "why": "check", "text": "not rebased: the check failed (make test)",
-                               "detail": "Test x failed", "main": "a0" * 20, "head": head, "base": "main",
-                               "at": "2026-09-25T10:00:00Z"}}, out)
+        skipped = {"state": "skipped", "why": "check", "text": "not rebased: the check failed (make test)",
+                   "detail": "Test x failed", "main": "a0" * 20, "head": head, "base": "main", "at": "2026-09-25T10:00:00Z"}
+        box.put_state("rebase/api.json", {"199": skipped})   # whole: the dashboard reads it the moment it is there
         reread = lambda: page.js("fetch('/api/status' + Q + '&fresh=1', {cache: 'no-store'}).then(() => load()); 0")
         reread()
         skip = "document.querySelector('#mine-api-199 .behind .rbskip')"
@@ -897,10 +894,9 @@ class Pages(unittest.TestCase):
         new = "1992000000000000000000000000000000000199"
         box.repo("acme/api", lambda d: (next(p for p in d["prs"] if p["number"] == 199).update(headRefOid=new),
                                         d.update(behind={})))
-        with open(results, "w") as out:
-            json.dump({"199": {"state": "rebased", "text": "rebased on main a0a0a0a, patches unchanged, check passed",
-                               "main": "a0" * 20, "head": head, "newHead": new, "base": "main",
-                               "at": "2026-09-25T10:00:00Z"}}, out)
+        rebased = {"state": "rebased", "text": "rebased on main a0a0a0a, patches unchanged, check passed",
+                   "main": "a0" * 20, "head": head, "newHead": new, "base": "main", "at": "2026-09-25T10:00:00Z"}
+        box.put_state("rebase/api.json", {"199": rebased})
         reread()
         page.wait("(state.myPrs[0].rebase || {}).state === 'rebased'")
         page.click("#mine-api-199 .caret")                 # nothing needs you now: folded, a click opens it

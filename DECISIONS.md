@@ -918,14 +918,22 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-05): "are the flaky tests actually fixed or do they always spawn new bugs that starve
   the queue? ... if it is a perpetual loop of spawning bugs, what's the point", then "yes do all three"; three of that
   day's fixes had one cause, a file rewritten in place while the app's loop read it.
-- **Build first, test later: each item is released after its quick checks; the full suite runs every 4 items.**
-  The quick checks: the test modules the item touched and every module the last full run timed under 60 s (the
-  plain-function ones). The full suite runs on main once 4 items shipped since its last pass, and when the queue is
-  empty; a failure there gets one fix session that adds a commit on top of main and a release with it.
-  Why: the maintainer (2026-10-05): "how come we were developing the app so fast at the beginning, 80% done, and now
-  it's so fricking slow, do we overtest?", "full suite per release", then "can we build first and test later? I
-  wanna see progress": the full run grew from 13 min (500 tests) to 44 min (1,160) and set the runner's pace. The
-  cost, accepted: a bug only the full suite catches can reach a release, for up to 4 items.
+- **Shipping never waits for tests: each item is released once its scripts parse; a tests job runs the full suite
+  on each release beside the builds, and what fails comes back as a bug item.** Builders write the tests and run none
+  (until the suite is fast). The tests job takes the newest release tag, one run at a time, reruns failed tests alone,
+  names flakes in flaky.log and queues each real failure as an S · bug item ("<test> fails on vX.Y.Z").
+  Why: the maintainer (2026-10-05/06): "how come we were developing the app so fast at the beginning, 80% done, and
+  now it's so fricking slow, do we overtest?", "can we build first and test later? I wanna see progress", "can you
+  write the tests for the features, don't run them, deliver the features, improve the test performance to be much
+  faster, and then run all the tests?", then "tests can be a separate parallel job on the release tag or something,
+  and you can add bugfixes to the queue later": the full run grew from 13 min (500 tests) to 44 min (1,160) and set
+  the runner's pace. The cost, accepted: a release can carry a bug until the tests job's run on it, and its fix item.
+- **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the tests
+  job's failures, flaky tests, the maintainer's bug reports); a second runner works it beside the feature runner, in
+  its own folders, and the two take turns to push and release. An empty Bugs list waits for the next bug.
+  Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
+  them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
+  run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
@@ -1066,8 +1074,8 @@ shipped is in `CHANGELOG.md`.
   component is not done without its states there; mockups and docs pictures can come from it.
   Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
-  tmux): a session builds and commits; the script runs the quick checks, pushes and releases, and every 4 items the
-  full suite (4 jobs), without tokens;
+  tmux): a session builds and commits; the script checks that its scripts parse, pushes and releases, and a tests
+  job beside it runs the full suite (4 jobs) on each release, without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
   runs on Opus. A usage gate pauses builds while the week's use runs 15 % ahead of the calendar. Other Claude
   sessions' edits to the installed skills are brought into the repo first, made neutral.

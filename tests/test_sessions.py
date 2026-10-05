@@ -2725,7 +2725,6 @@ class Background(unittest.TestCase):
         self.box.edit_config(lambda c: c.update(check_interval=3600))
         self.working()
         self.cycle()
-        flaky = os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json")
         self.box.flaky({"match": "pr view 215", "times": 9, "error": "HTTP 403: Forbidden"})
         self.set_clock(minutes=5, seconds=10)
         self.cycle(PR_WATCH_TICK="1")                                       # its wait is over: the start step
@@ -2733,7 +2732,7 @@ class Background(unittest.TestCase):
         self.cycle()                                                        # and the next check tries again
         self.assertEqual((self.started(), self.queued()), ([], [215]))
         self.assertEqual(len([line for line in self.said() if "not started: gh pr view: HTTP 403" in line]), 1, self.said())
-        os.remove(flaky)
+        self.box.flaky()                                                   # nothing fails next
         self.set_clock(minutes=7)
         self.cycle()
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []))

@@ -491,8 +491,7 @@ class SpottyNetwork(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state, True)
 
     def flaky(self, match, times, error):
-        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
-            json.dump([{"match": match, "times": times, "error": error}], out)
+        self.box.flaky({"match": match, "times": times, "error": error})
 
     def tries(self, words):
         with open(os.path.join(self.box.home, ".fake-gh", "calls.log")) as log:
@@ -539,11 +538,7 @@ class SpottyNetwork(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 prwatch.gh("github.com", "api", "repos/acme/api")
             self.assertEqual(prwatch.OUT_OF_REACH, {})
-            with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json")) as source:
-                hosts = json.load(source)
-            hosts["github.com"]["hang"] = 3
-            with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json"), "w") as out:
-                json.dump(hosts, out)
+            self.box.hosts(lambda h: h["github.com"].update(hang=3))
             with self.assertRaises(RuntimeError) as first:
                 prwatch.gh_login("github.com", timeout=1)
             self.assertEqual(str(first.exception), "gh api user: timed out after 1 s")
@@ -554,9 +549,7 @@ class SpottyNetwork(unittest.TestCase):
             self.assertEqual((str(then.exception), self.tries("") - before), (str(first.exception), 0))
         self.assertIsNone(prwatch.OUT_OF_REACH, "outside a check of the watcher: nothing is given up on")
         prwatch.UNREACHED.clear()
-        hosts["github.com"].pop("hang")
-        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "hosts.json"), "w") as out:
-            json.dump(hosts, out)
+        self.box.hosts(lambda h: h["github.com"].pop("hang"))
         self.assertEqual(prwatch.gh_login("github.com"), "octo-reviewer")
 
     def test_an_answer_from_github_is_not_tried_again(self):

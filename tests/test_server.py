@@ -25,7 +25,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import prwatch  # noqa: E402
-from sandbox import Sandbox  # noqa: E402
+from sandbox import Sandbox, set_clock  # noqa: E402
 
 
 PRESETS = [{"seconds": 0, "text": "manual"}, {"seconds": 60, "text": "1 min"}, {"seconds": 300, "text": "5 min"},
@@ -425,8 +425,7 @@ class AuthorNames(unittest.TestCase):
         reads = lambda login: len([c for c in box.calls() if c["args"][:2] == ["api", f"users/{login}"]])
 
         def serve(moment):
-            with open(clock, "w") as out:
-                out.write(moment)
+            set_clock(clock, moment)
             proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock})
             data = Client(base, token).status()
             box.stop(proc)
@@ -441,8 +440,7 @@ class AuthorNames(unittest.TestCase):
         data = serve("2026-10-02T10:00:01Z")               # a week and a second on: read again
         self.assertEqual((reads("lena"), reads("mia")), (2, 2))
         self.assertEqual(pr(data, "web", 77)["authorName"], "Lena Kim-Stone")
-        with open(os.path.join(box.fake, "fixtures", "flaky.json"), "w") as out:
-            json.dump([{"match": "users/lena", "times": 5, "error": "gh: Server Error (HTTP 500)"}], out)
+        box.flaky({"match": "users/lena", "times": 5, "error": "gh: Server Error (HTTP 500)"})
         data = serve("2026-10-09T10:00:02Z")               # the next week's read fails: the name read before stays
         self.assertEqual(pr(data, "web", 77)["authorName"], "Lena Kim-Stone")
         self.assertEqual(pr(data, "web", 77)["reason"], "Nothing new since your last look")
@@ -1838,8 +1836,7 @@ class WorkingHours(unittest.TestCase):
         self.api = Client(base, token)
 
     def now(self, moment):
-        with open(self.clock, "w") as out:
-            out.write(moment)
+        set_clock(self.clock, moment)
 
     def saved(self):
         with open(self.box.config) as source:
@@ -2692,8 +2689,7 @@ class AtOnceWarning(unittest.TestCase):
 
     def move(self, days):
         self.moment += timedelta(days=days)
-        with open(self.clock, "w") as out:
-            out.write(stamp(self.moment))
+        set_clock(self.clock, self.moment)
 
     def numbers(self):
         with open(self.box.config) as source:

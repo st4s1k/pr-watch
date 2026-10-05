@@ -121,10 +121,12 @@ def write_whole(path, data, spare=None, indent=None):
     replace_whole(path, lambda out: json.dump(data, out, indent=indent), spare)
 
 
-def set_clock(path, stamp):
+def set_clock(path, moment):
     """The tests' clock file (PR_WATCH_NOW=<file>: prwatch.clock() reads it at every look of a running loop, watcher or
-    dashboard) set to `stamp`, whole. Written in place, a look between the truncate and the write found it empty and
-    clock() took the Mac's real time: a review's status loop then set its next try 10 days after the test's clock."""
+    dashboard) set to `moment` (an ISO stamp, or a datetime in UTC), whole. Written in place, a look between the
+    truncate and the write found it empty and clock() took the Mac's real time: a review's status loop then set its
+    next try 10 days after the test's clock. The one way the tests write a clock file (test_architecture's guard)."""
+    stamp = moment if isinstance(moment, str) else moment.strftime("%Y-%m-%dT%H:%M:%SZ")
     replace_whole(path, lambda out: out.write(stamp))
 
 
@@ -364,6 +366,16 @@ class Sandbox:
         writes back what it read before the test's entries."""
         with self.fake_gh_lock():
             write_whole(os.path.join(self.fake, "fixtures", "flaky.json"), list(entries))
+
+    def releases(self, full, entries):
+        """fixtures/releases/<owner>__<name>.json, the repo's releases as GitHub lists them, under the fake gh's lock
+        and whole (a quick look for an update reads it meanwhile). Returns its path."""
+        folder = os.path.join(self.fake, "fixtures", "releases")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, full.replace("/", "__") + ".json")
+        with self.fake_gh_lock():
+            write_whole(path, list(entries))
+        return path
 
     def hosts(self, change):
         self.change_fixture(os.path.join(self.fake, "fixtures", "hosts.json"), change)

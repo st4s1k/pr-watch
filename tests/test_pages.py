@@ -29,7 +29,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
 import prwatch  # noqa: E402
-from sandbox import Sandbox, local_zone  # noqa: E402
+from sandbox import Sandbox, local_zone, set_clock  # noqa: E402
 
 CSS = os.path.join(REPO, "dashboard", "common.css")
 TOKENS = os.path.join(REPO, "dashboard", "ui", "tokens.css")   # every theme's colours
@@ -2074,8 +2074,7 @@ class Pages(unittest.TestCase):
         clock, owner = os.path.join(box.tmp, "now"), os.path.join(box.state, "watch-owner.json")
 
         def now(after):
-            with open(clock, "w") as out:
-                out.write((beat + after).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            set_clock(clock, beat + after)
         now(timedelta(minutes=1))
         session, heartbeat = "5e55a0b1-2c3d-4e5f-8a9b-0c1d2e3f4a5b", beat.strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(owner, "w") as out:
@@ -2103,8 +2102,7 @@ class Pages(unittest.TestCase):
         self.addCleanup(box.close)
         box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
         clock = os.path.join(box.tmp, "now")
-        with open(clock, "w") as out:
-            out.write("2026-09-25T12:30:00Z")             # 21:30 in Tokyo
+        set_clock(clock, "2026-09-25T12:30:00Z")          # 21:30 in Tokyo
         proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock, "TZ": "Asia/Tokyo"})
         page = self.page(f"{base}/?t={token}", box=box)
         shown = "['hoursFrom', 'hoursTo', 'autoCount'].map(id => { const e = document.getElementById(id); return e.value ?? e.textContent; })"
@@ -2209,8 +2207,7 @@ class Pages(unittest.TestCase):
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(working_hours={"from": "08:00", "to": "19:00"}))   # saved before the switch: on
         clock = os.path.join(box.tmp, "now")
-        with open(clock, "w") as out:
-            out.write("2026-09-25T12:30:00Z")             # 21:30 in Tokyo
+        set_clock(clock, "2026-09-25T12:30:00Z")          # 21:30 in Tokyo
         proc, base, token = box.start_server(env={"PR_WATCH_NOW": clock, "TZ": "Asia/Tokyo"})
         page = self.page(f"{base}/?t={token}", box=box)
 
@@ -5251,8 +5248,7 @@ class Pages(unittest.TestCase):
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
         def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves
             clock = os.path.join(box.tmp, "now")
-            with open(clock, "w") as out:
-                out.write((datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            set_clock(clock, datetime.now(timezone.utc) + timedelta(minutes=minutes))
             return {"PR_WATCH_NOW": clock}
         page, box = self.errors_page(env=moved)
         page.click("#errorsBtn")

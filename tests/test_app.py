@@ -90,11 +90,7 @@ class App:
 
     def releases(self, *entries):
         """The fake gh's release list of acme/pr-watch."""
-        folder = os.path.join(self.box.fake, "fixtures", "releases")
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:
-            json.dump(list(entries), out)
-        return os.path.join(folder, "acme__pr-watch.json")
+        return self.box.releases("acme/pr-watch", entries)
 
 
 class Source(unittest.TestCase):

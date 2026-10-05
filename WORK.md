@@ -472,9 +472,10 @@ item says its size and kind after its title; a new item goes in by the same rule
 - The full `tests/run.sh` runs the tests side by side (about 36 min at `TEST_JOBS=4`, measured 2026-10-05;
   `TEST_JOBS=1` for one at a time). Each test class may be split into parts that each set up again (an install is
   copied, one Chrome per part): a test never relies on what an earlier test changed.
-- Full `tests/run.sh` once before each push, in `../pr-watch-test`, never in the build folder: commit in
-  `../pr-watch-dev`, `git -C ../pr-watch-test checkout --detach <commit>`, run the suite there and keep building
-  meanwhile; push that commit when it passes. Between commits run only the files you touched (`tests/run.sh test_x`).
+- Before each push, the quick checks: the test modules the change touched and the fast ones
+  (`~/Workspace/pr-watch-tools/runner/quick-modules.py`), in `../pr-watch-test`; then push and release. The full
+  `tests/run.sh` runs on main every 4 items (and when the queue is empty), in `../pr-watch-test`, never in the build
+  folder: `git -C ../pr-watch-test checkout --detach <commit>`, run there and keep building meanwhile. Between commits run only the files you touched (`tests/run.sh test_x`).
   Two runs at once slow each other down: a server test can drop a connection under load; rerun that module before
   calling it a failure.
 - Do not push this file while a build is running in `../pr-watch-dev`: it forces the build to rebase.

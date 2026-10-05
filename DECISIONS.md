@@ -879,6 +879,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-05): "are the flaky tests actually fixed or do they always spawn new bugs that starve
   the queue? ... if it is a perpetual loop of spawning bugs, what's the point", then "yes do all three"; three of that
   day's fixes had one cause, a file rewritten in place while the app's loop read it.
+- **Build first, test later: each item is released after its quick checks; the full suite runs every 4 items.**
+  The quick checks: the test modules the item touched and every module the last full run timed under 60 s (the
+  plain-function ones). The full suite runs on main once 4 items shipped since its last pass, and when the queue is
+  empty; a failure there gets one fix session that adds a commit on top of main and a release with it.
+  Why: the maintainer (2026-10-05): "how come we were developing the app so fast at the beginning, 80% done, and now
+  it's so fricking slow, do we overtest?", "full suite per release", then "can we build first and test later? I
+  wanna see progress": the full run grew from 13 min (500 tests) to 44 min (1,160) and set the runner's pace. The
+  cost, accepted: a bug only the full suite catches can reach a release, for up to 4 items.
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
@@ -1017,7 +1025,8 @@ shipped is in `CHANGELOG.md`.
   component is not done without its states there; mockups and docs pictures can come from it.
   Why: the maintainer: "you're fluent in HTML/CSS so previews, mockups, features, are a strong forte here".
 - **The queue runner builds the queue, one fresh session per item** (`~/Workspace/pr-watch-tools/run-queue.sh`, in
-  tmux): a session builds and commits; the script runs the full suite (4 jobs), pushes and releases, without tokens;
+  tmux): a session builds and commits; the script runs the quick checks, pushes and releases, and every 4 items the
+  full suite (4 jobs), without tokens;
   the next item builds while the one before is tested; a lost network waits and retries. Every session and helper
   runs on Opus. A usage gate pauses builds while the week's use runs 15 % ahead of the calendar. Other Claude
   sessions' edits to the installed skills are brought into the repo first, made neutral.

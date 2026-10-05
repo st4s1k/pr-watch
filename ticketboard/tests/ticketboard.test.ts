@@ -87,7 +87,7 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
     await has(ui, '11 of 18 steps')
     await has(ui, '61%')
     await has(ui, /^waits merge\s*$/)
-    await has(ui, /^#353\s*$/)
+    expect(await ui.find({ key: 'pr-353' })).toBeDefined()
     await has(ui, /^CI running\s*$/)
     await has(ui, /^drafted\s*$/)
     await has(ui, /^waits #353\s*$/)
@@ -129,17 +129,43 @@ test('the Desktop app draws the same board', async ($, on) => {
   await has(ui, '61%')
 })
 
-test('the buttons open WORK.md, the PR and the channel', async ($, on) => {
+test('the buttons open WORK.md and the channel; there is no story-wide PR button', async ($, on) => {
   const { calls } = stubs(on)
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
-  for (const key of ['work', 'pr', 'channel']) await ui.press({ key })
+  for (const key of ['work', 'channel']) await ui.press({ key })
   const opens = calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
-  expect(opens.length).toBe(3)
+  expect(opens.length).toBe(2)
   expect(opens[0]).toMatch(/API-3654\/WORK\.md$/)
-  expect(opens[1]).toBe('https://git.example.com/acme/acme-orders/pull/152')
-  expect(opens[2]).toMatch(/CHANNEL-ORDERS-PLATFORM\.md$/)
+  expect(opens[1]).toMatch(/CHANNEL-ORDERS-PLATFORM\.md$/)
+  expect(await ui.find({ key: 'pr' })).toBeUndefined()
+})
+
+test('each PR number opens its PR: in its row, in the opened steps, in the stack', async ($, on) => {
+  const { calls } = stubs(on)
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'pr-353' })
+  await ui.press({ key: 'row-API-4272' })
+  await ui.press({ key: 'pr-API-4272-152' })
+  await ui.press({ key: 'pr-stack-149' })
+  const opens = calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
+  expect(opens).toEqual([
+    'https://github.example/acme/acme-platform/pull/353',
+    'https://github.example/acme/acme-orders/pull/152',
+    'https://github.example/acme/acme-orders/pull/149',
+  ])
+})
+
+test('the stack card draws the chain from main up, other stories dim', () => {
+  const stack = board(BOARD, 95, []).find((n) => n.key === 'stack')
+  const text = stack.rows.map((r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t)).join('').trimEnd())
+  expect(text.slice(0, 2)).toEqual(['STACK', 'main'])
+  expect(stack.rows[2].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^╰─ #149  API-4268 +other story$/)
+  expect(stack.rows[3].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {3}╰─ #150  API-4270 +other story$/)
+  expect(stack.rows[4].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {6}╰─ #152  API-4272  Publish settleGeneration.* +● CI running$/)
 })
 
 test('Refresh reads again at once, past the gh cache', async ($, on) => {
@@ -234,7 +260,7 @@ test('every line fits its card at 80 and 95 columns, collapsed and opened', () =
 
 test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:acceptance', 'card:next', 'row:buttons'])
+    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

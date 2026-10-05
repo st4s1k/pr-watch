@@ -1,25 +1,98 @@
 {
   "repo": "acme-orders",
   "head": "feature/API-4272",
-  "local": ["feature/API-4272", "feature/API-4270", "feature/API-4268", "main"],
+  "local": [
+    "feature/API-4272",
+    "feature/API-4270",
+    "feature/API-4268",
+    "main"
+  ],
   "refs": {
-    "acme-orders": ["feature/API-4272", "feature/API-4270", "feature/API-4268", "main"],
-    "acme-platform": ["feature/API-4271", "main"]
+    "acme-orders": [
+      "feature/API-4272",
+      "feature/API-4270",
+      "feature/API-4268",
+      "main"
+    ],
+    "acme-platform": [
+      "feature/API-4271",
+      "main"
+    ]
   },
   "prs": {
-    "feature/API-4271": {"number": 353, "state": "OPEN", "baseRefName": "main", "headRefOid": "4be82f84",
-                         "url": "https://git.example.com/acme/acme-platform/pull/353"},
-    "feature/API-4272": {"number": 152, "state": "OPEN", "baseRefName": "feature/API-4270", "headRefOid": "637f1c83",
-                         "url": "https://git.example.com/acme/acme-orders/pull/152"}
+    "feature/API-4271": {
+      "number": 353,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "4be82f84",
+      "url": "https://github.example/acme/acme-platform/pull/353",
+      "title": "[API-4271] Add optional settleGeneration to OrderSettled"
+    },
+    "feature/API-4272": {
+      "number": 152,
+      "state": "OPEN",
+      "baseRefName": "feature/API-4270",
+      "headRefOid": "637f1c83",
+      "url": "https://github.example/acme/acme-orders/pull/152",
+      "title": "[API-4272] Publish settleGeneration from orders.settle_generation"
+    },
+    "feature/API-4270": {
+      "number": 150,
+      "state": "OPEN",
+      "baseRefName": "feature/API-4268",
+      "headRefOid": "40cba4da",
+      "title": "[API-4270] Amend from the billing",
+      "url": "https://github.example/acme/acme-orders/pull/150"
+    },
+    "feature/API-4268": {
+      "number": 149,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "c49c5d77",
+      "title": "[API-4268] Amended order",
+      "url": "https://github.example/acme/acme-orders/pull/149"
+    }
   },
   "checks": {
-    "353": [{"name": "build", "bucket": "pass"}, {"name": "validate-schemas", "bucket": "pass"},
-            {"name": "Code Quality", "bucket": "pass"}],
-    "152": [{"name": "labeler", "bucket": "pass"}, {"name": "notify", "bucket": "pass"},
-            {"name": "stale-main", "bucket": "pass"}]
+    "353": [
+      {
+        "name": "build",
+        "bucket": "pass"
+      },
+      {
+        "name": "validate-schemas",
+        "bucket": "pass"
+      },
+      {
+        "name": "Code Quality",
+        "bucket": "pass"
+      }
+    ],
+    "152": [
+      {
+        "name": "labeler",
+        "bucket": "pass"
+      },
+      {
+        "name": "notify",
+        "bucket": "pass"
+      },
+      {
+        "name": "stale-main",
+        "bucket": "pass"
+      }
+    ]
   },
   "runs": {
-    "feature/API-4272": [{"databaseId": 402668, "status": "in_progress", "conclusion": "", "workflowName": "ci-deploy",
-                          "headSha": "637f1c83", "event": "workflow_dispatch"}]
+    "feature/API-4272": [
+      {
+        "databaseId": 402668,
+        "status": "in_progress",
+        "conclusion": "",
+        "workflowName": "ci-deploy",
+        "headSha": "637f1c83",
+        "event": "workflow_dispatch"
+      }
+    ]
   }
 }

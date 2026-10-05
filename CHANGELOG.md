@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.4 · 2026-10-06
 
 ### Renaming a repo renames it in the rules at once, and its rules follow it
 - **Fixed** Settings → Repos & rules: a new short name for a repo shows in every rule's repo dropdown as you type, and

@@ -1,19 +1,21 @@
 // devboard: /devboard opens a pane with everything the pr-watch development flow runs: the runner and its watchdog,
-// the item in flight with its journey (build, check, push, release), the tests job (the full suite on each release,
-// beside the builds), the week's usage, what comes next, what shipped, what waits on the side, and the sessions and
-// the log behind buttons. Read again every 5 s while it is
+// the item in flight with its journey (build, check, push, release), the bug runner's own, the tests job (the full
+// suite on each release, beside the builds), the week's usage, what comes next (the Queue and the Bugs), what
+// shipped, what waits on the side, and the sessions and the log behind buttons. Read again every 5 s while it is
 // open; one line under the prompt, read every 30 s while it is closed. Every number comes from
 // `progress.py --peek --json`: words.js and lists.js lay it out, paint.js paints the bars, this file draws.
-// Motion (the light along the running stage, spinners, a busy session's dot) is repainted with $.ui.blit at about
-// 8 frames a second, only while something runs and the pane is open; the pane itself redraws only on a new read.
+// Motion (the light along the running stage and the item being built, spinners, a busy session's dot) is repainted
+// with $.ui.blit at about 8 frames a second, only while something runs and the pane is open, and never with
+// /config's reduced motion on; the pane itself redraws only on a new read.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
-import { QUEUE_ROWS, clampTop } from './lists.js'
-import { queueScroll } from './layout.js'
-import { dotCells, encode, journeyCells, miniCells, paletteFor, spinCells, usageCells } from './paint.js'
+import { LISTS, QUEUE_ROWS, clampTop } from './lists.js'
+import { wheel } from './layout.js'
+import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
+import { MAX, MIN } from './gatebox.js'
 
 const PANE = 'devboard'
 const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
@@ -30,7 +32,9 @@ let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let folds = { sessions: false, log: false }
 const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
-let queueTop = 0        // Next up's first row in the queue: the wheel over it and its ▲ ▼ move it
+let tops = { next: 0, bugs: 0 }   // each list's first row shown (Next up, Bugs): the wheel over it and its ▲ ▼ move it
+let lastWheel = -Infinity          // when the wheel last moved a list: a row at most every STEP_MS
+let reducedMotion = false          // /config's reduced motion: nothing moves
 let laid = null         // the board as last drawn, and the pane's scroll then: where a wheel tick lands
 let paneOffset = 0
 let theme = 'dark'      // /config's theme: the Raster colours follow it
@@ -49,18 +53,21 @@ function cells(draw, columns, n) {
   if (draw.kind === 'usage') return usageCells(draw.usage, columns, p)
   if (draw.kind === 'mini') return miniCells(draw.fraction, columns, p)
   if (draw.kind === 'spin') return spinCells(p, n)
+  if (draw.kind === 'shimmer') return shimmerCells(draw.text, p, n)
   return dotCells(p, n, draw.color || 'success')
 }
 
 // The Desktop app has no Raster: the same bars in text, in the theme's own colours
 const ROLE = { done: 'success', fill: 'permission', failed: 'error', track: undefined, now: undefined, gap: undefined }
 function asText(draw, columns) {
+  if (draw.kind === 'shimmer') return [{ t: draw.text, c: 'permission', b: true }]
   if (draw.kind === 'journey') {
     return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '━', c: ROLE[c.role], d: c.role === 'track' }))
   }
-  const fraction = draw.kind === 'usage' ? draw.usage.week / 100 : draw.fraction
+  if (draw.kind === 'usage') return usageText(draw.usage, columns)
+  const fraction = draw.fraction
   const used = Math.round(fraction * columns)
-  return [{ t: '━'.repeat(used), c: draw.kind === 'usage' ? 'success' : 'permission' }, { t: '━'.repeat(columns - used), d: true }]
+  return [{ t: '━'.repeat(used), c: 'permission' }, { t: '━'.repeat(columns - used), d: true }]
 }
 
 // Top-level, so validate can follow $ into them
@@ -69,6 +76,8 @@ async function read($) {
     const rows = await $.config.list()
     const row = rows.find((r) => r.key === 'theme')
     if (row) theme = String(row.value)
+    const motion = rows.find((r) => /reduc\w*motion/i.test(r.key))
+    reducedMotion = !!(motion && motion.value === true)
   } catch (err) {
     // the theme stays as it was
   }
@@ -103,7 +112,7 @@ async function tell($) {
 
 // One frame: only what moves is repainted, never the pane
 async function tick($) {
-  if (!isOpen || surface !== 'terminal' || !moving.length) return
+  if (!isOpen || surface !== 'terminal' || !moving.length || reducedMotion) return
   frame += 1
   for (const m of moving) {
     if (m.draw.kind === 'dot' && frame % 4) continue           // a busy dot changes twice a second
@@ -140,10 +149,29 @@ async function endSession($, s) {
   await refresh($)
 }
 
-const queued = () => (data && data.queue && data.queue.next ? data.queue.next.length : 0)
+// The gate box's change (gatebox.js posts it): gate.json written whole (a temp file, then a rename), holding only the
+// points; usage.py reads it before every build. The board follows at once, before the next read
+async function saveGate($, points) {
+  const path = tools + '/gate.json'
+  try {
+    await $.fs.write(path + '.tmp', JSON.stringify({ points }))
+    const r = await $.process.run(['/bin/mv', '-f', path + '.tmp', path], { timeoutMs: 10000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
+  } catch (err) {
+    $.ui.toast('Could not save the gate: ' + err.message)
+    return false
+  }
+  if (data && data.usage) data = { ...data, usage: { ...data.usage, gate_points: points, gate_open_from_used: 100 - points } }
+  $.ui.status(problem || statusLine(data))
+  $.ui.invalidate('ui.render')
+  return true
+}
 
-function moveQueue($, by) {
-  queueTop = clampTop(clampTop(queueTop, queued()) + by, queued())
+const lengths = () => Object.fromEntries(Object.entries(LISTS).map(([key, l]) => [key, l.items(data).length]))
+
+function moveList($, key, by) {
+  const n = lengths()[key]
+  tops = { ...tops, [key]: clampTop(clampTop(tops[key], n) + by, n) }
   $.ui.invalidate('ui.render')
 }
 
@@ -181,19 +209,30 @@ export function register(on) {
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
+  on('ui.message', async ($, e, next) => {
+    if (e.requestId !== PANE || e.element !== 'gate-box') return next(e)
+    const points = Math.round(Number((e.data || {}).points))
+    if (!Number.isFinite(points) || points < MIN || points > MAX) return next(e)
+    return (await saveGate($, points)) ? { props: { points } } : next(e)
+  })
+
   on('ui.close', async ($, e, next) => {
     if (e.id === PANE) isOpen = false
     return next(e)
   })
 
-  // A wheel tick over Next up moves the queue's window, not the pane; at the list's ends, and anywhere else, the
-  // pane scrolls as usual (keys too: they carry no pointer)
+  // A wheel tick over Next up or Bugs moves that list a row (no faster than one every STEP_MS), not the pane; at the
+  // list's top or bottom the tick stays the list's. Anywhere else the pane scrolls as usual (keys too: no pointer)
   on('ui.scroll', async ($, e, next) => {
     if (e.requestId !== PANE || !laid) return next(e)
-    const to = queueScroll(laid, e.pointer, paneOffset, { x: PAD_X, y: PAD_Y }, queueTop, e.by, queued())
+    const now = await $.clock.now()
+    const to = wheel(laid, e.pointer, paneOffset, { x: PAD_X, y: PAD_Y }, lengths(), tops, e.by, now, lastWheel)
     if (to === null) return next(e)
-    queueTop = to
-    $.ui.invalidate('ui.render')
+    if (to.to !== clampTop(tops[to.key], lengths()[to.key])) {
+      tops = { ...tops, [to.key]: to.to }
+      lastWheel = now
+      $.ui.invalidate('ui.render')
+    }
     return {}
   })
 
@@ -201,7 +240,7 @@ export function register(on) {
     if (e.requestId !== PANE) return next(e)
     isOpen = true                              // drawn means open, also after a reload reset the variable
     surface = e.surface
-    const { Box, Text, Button, Raster } = $.ui.resolve(e)
+    const { Box, Text, Button, Raster, Client } = $.ui.resolve(e)
     const cols = Math.max(40, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
     paneOffset = (e.props && e.props.scroll && e.props.scroll.offset) || 0
     const terminal = surface === 'terminal'
@@ -215,8 +254,10 @@ export function register(on) {
         folds = { ...folds, sessions: !folds.sessions }
         $.ui.invalidate('ui.render')
       },
-      'q-up': () => moveQueue($, -QUEUE_ROWS),
-      'q-down': () => moveQueue($, QUEUE_ROWS),
+      'q-up': () => moveList($, 'next', -QUEUE_ROWS),
+      'q-down': () => moveList($, 'next', QUEUE_ROWS),
+      'b-up': () => moveList($, 'bugs', -QUEUE_ROWS),
+      'b-down': () => moveList($, 'bugs', QUEUE_ROWS),
       log: () => {
         folds = { ...folds, log: !folds.log }
         $.ui.invalidate('ui.render')
@@ -234,9 +275,13 @@ export function register(on) {
     const paint = (key, draw, columns) => {
       if (!terminal) return null
       if (draw.kind === 'spin' || draw.kind === 'dot' || draw.live) animated.push({ key, draw, columns })
-      return Raster({ key, columns, rows: 1, cells: encode(cells(draw, columns, frame)) })
+      return Raster({ key, columns, rows: 1, cells: encode(cells(draw, columns, reducedMotion ? 0 : frame)) })
     }
     const seg = (s, i) => {
+      if (s.client) {                          // the gate's box: keys and clicks of its own (gatebox.js)
+        return Client ? Client({ key: s.key, module: './gatebox.js', props: s.props, width: s.columns })
+          : text({ t: String(s.props.points).padStart(3) + '  ' }, 'p' + i)
+      }
       if (!s.paint) return text(s, 'p' + i)
       if (s.draw) {
         return paint(s.key, s.draw, s.columns) ||
@@ -281,7 +326,7 @@ export function register(on) {
     }
     const tree = Box({                          // room around the board: two columns each side, a line above and below
       key: 'pad', flexDirection: 'column', paddingX: PAD_X, paddingY: PAD_Y,
-      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, queueTop }, problem))],
+      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, tops }, problem))],
     })
     moving = animated
     return tree

@@ -245,6 +245,15 @@ def stuck(d, sd, ours, now):
     for f in (d.get("failing") or []) + ((d.get("testing") or {}).get("failed") or []):
         rows.append({"key": f"failed:{f['test']}", "tone": "error",
                      "what": f"{f['test'].split('.')[-1]} failed: {f['error']}", "since": "", "minutes": None})
+    b = (d.get("bugs") or {}).get("runner") or {}
+    if b.get("stopped"):                          # the watchdog does not watch the bug runner: a stop waits on nobody
+        s = b["stopped"]
+        rows.append({"key": f"bugs-stopped:{s.get('time')}:{s.get('item')}", "tone": "error",
+                     "what": f"bug runner stopped: {s.get('why') or 'see the log'}", "since": s.get("time", ""), "minutes": None})
+    elif b.get("state") == "off" and ((d.get("bugs") or {}).get("queue") or {}).get("count"):
+        n = d["bugs"]["queue"]["count"]
+        rows.append({"key": "bugs-off", "tone": "warning", "what": f"{n} bug{'s' if n != 1 else ''} wait: the bug runner is not running",
+                     "since": "", "minutes": None})
     w = d["watchdog"]
     if w["doctors"] >= w["doctors_max"]:
         rows.append({"key": f"doctors:{now:%Y%m%d}", "tone": "error",

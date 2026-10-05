@@ -3,7 +3,8 @@
 // motion do not show; only= draws one card (tests, flight, usage, next, …) at the width the board gives it.
 import { readFileSync } from 'node:fs'
 import { board, statusLine } from './hooks/words.js'
-import { journeyCells, usageCells, miniCells, PALETTES } from './hooks/paint.js'
+import { journeyCells, usageText, miniCells, PALETTES } from './hooks/paint.js'
+import { face } from './hooks/gatebox.js'
 import { height } from './hooks/layout.js'
 
 const [file, cols, ...flags] = process.argv.slice(2)
@@ -13,7 +14,9 @@ const len = (s) => [...s].length
 const padTo = (s, w) => s + ' '.repeat(Math.max(0, w - len(s)))
 const p = PALETTES.dark
 function paintText(draw, columns) {
-  const cells = draw.kind === 'journey' ? journeyCells(draw.shape, p, 0) : draw.kind === 'usage' ? usageCells(draw.usage, columns, p) : miniCells(draw.fraction, columns, p)
+  if (draw.kind === 'shimmer') return draw.text
+  if (draw.kind === 'usage') return usageText(draw.usage, columns).map((s) => s.t).join('')
+  const cells = draw.kind === 'journey' ? journeyCells(draw.shape, p, 0) : miniCells(draw.fraction, columns, p)
   return cells.map((c) => c[0]).join('')
 }
 // h: the height a card stretches to (a card in a row, or the growing last card of a column in a row)
@@ -21,7 +24,8 @@ function render(n, w, h = 0) {
   let out
   switch (n.k) {
     case 'line': {
-      let s = n.segs.map((x) => (x.draw ? paintText(x.draw, x.columns) : x.paint ? (x.paint === 'spin' ? '⠋' : '●') : x.t)).join('')
+      const box = (x) => Object.values(face(x.props.points)).join('')
+      let s = n.segs.map((x) => (x.client ? box(x) : x.draw ? paintText(x.draw, x.columns) : x.paint ? (x.paint === 'spin' ? '⠋' : '●') : x.t)).join('')
       const b = (n.buttons || []).map((x) => '[ ' + x.label + ' ]')
       if (b.length) s = padTo(s, w - b.reduce((k, x) => k + len(x) + 1, 0)) + b.map((x) => ' ' + x).join('')
       out = [s]; break

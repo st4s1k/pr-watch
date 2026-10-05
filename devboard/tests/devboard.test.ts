@@ -2,7 +2,10 @@ import { expect, mock, test } from 'claude-code/testing'
 import { board, notes, statusLine, WIDE } from '../hooks/words.js'
 import { journeyCells, journeyShape, nowAt, PALETTES, paletteFor, usageCells } from '../hooks/paint.js'
 import { buttonsWidth, segsWidth } from '../hooks/text.js'
-import { place, queueScroll } from '../hooks/layout.js'
+import { place, STEP_MS, wheel } from '../hooks/layout.js'
+import { endQuestion } from '../hooks/words.js'
+import { shimmerCells, usageShape, usageText } from '../hooks/paint.js'
+import { DOWN } from '../hooks/gatebox.js'
 
 // Nothing real runs: process.run answers with progress.py's JSON from these fixtures, HOME is a made-up folder
 const HOME = '/Users/dev'
@@ -97,6 +100,26 @@ const RUNNING = {
   tests_job: JOB,
   log: ['11:15 build session: READY 83201e2 The tests never show a notification', '00:37 watchdog: left for the maintainer: no result line'],
 }
+// The bug runner (progress.py's bugs): waiting for a bug; building one with the one before it being released; stopped
+const BUGS_IDLE = { runner: { running: true, state: 'waiting', last: '01:00 no bugs queued: waiting for one', stopped: null, paused: null, stopping: false },
+  building: null, ship: null, waiting: null, inbox: [], queue: { next: [], count: 0 }, flight: null, usual_build: 1.5 }
+const BUG_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, title: 'Bug number ' + (i + 1), size: 'S', kind: 'bug', building: i === 1 }))
+const BUGS_BUILDING = { ...BUGS_IDLE,
+  runner: { ...BUGS_IDLE.runner, state: 'building', last: '01:20 start: Bug number 2' },
+  building: { item: 'Bug number 2.', minutes: 2, seconds: 130, expected: 15, note: '', label: 'build', cost: 0.4, size: 'S', kind: 'bug' },
+  queue: { next: BUG_ITEMS, count: 6 }, inbox: ['A bug from the tests job.'],
+  flight: { item: 'Bug number 1', commit: 'abcdef1', units: 1.1, replies: 40, release_eta: '01:24', size: 'S', kind: 'bug',
+    stages: stages({ state: 'done', value: '15', unit: 'min', detail: '01:05 – 01:20 · ready', weight: 15 },
+      { state: 'done', value: '01:20', unit: '', detail: 'scripts parse', weight: 1 },
+      { state: 'done', value: '01:21', unit: '', detail: 'to main', weight: 1 },
+      { state: 'running', value: '1', unit: 'of ~3 min', fraction: 0.4, detail: 'v1.72.5 · being cut', weight: 3 }),
+    next: { state: 'building', item: 'Bug number 2', minutes: 2, expected: 15 } } }
+const BUGS_STOPPED = { ...BUGS_IDLE, queue: { next: BUG_ITEMS.map((i) => ({ ...i, building: false })), count: 6 },
+  runner: { ...BUGS_IDLE.runner, running: false, state: 'stopped', last: '01:40 stopping: the build session did not finish',
+    stopped: { item: 'Bug number 2.', why: 'the build session did not finish', said: '', time: '01:40' } } }
+RUNNING.bugs = BUGS_IDLE
+const queueBuilding = (d) => ({ ...d, queue: { ...d.queue, next: d.queue.next.map((i, k) => ({ ...i, building: k === 0 })) } })
+
 const SHIPPING = {
   ...RUNNING,
   flight: SHIPPING_FLIGHT,
@@ -129,8 +152,13 @@ const STOPPED = {
 }
 
 // The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
-function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string } = {}) {
-  const calls = { runs: [] as string[][], status: [] as string[], registered: [] as string[], toasts: [] as string[], asked: [] as string[], blits: [] as string[] }
+function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string, still?: boolean, mv?: string } = {}) {
+  const calls = { runs: [] as string[][], status: [] as string[], registered: [] as string[], toasts: [] as string[], asked: [] as string[], blits: [] as string[],
+    writes: [] as string[][] }
+  on('fs.write', ($, e) => {
+    calls.writes.push([e.path, e.text])
+    return { value: undefined }
+  })
   const clock = mock.clock(on)
   mock.env(on, { HOME })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -138,11 +166,12 @@ function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string 
     calls.registered.push(e.name)
     return { value: undefined }
   })
-  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }] }))
+  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : [])] }))
   let n = 0
   on('process.run', ($, e) => {
     calls.runs.push([...e.argv])
     if (e.argv[0] === '/bin/kill') return { value: { exitCode: 0, stdout: '', stderr: '' } }
+    if (e.argv[0] === '/bin/mv') return { value: { exitCode: opts.mv ? 1 : 0, stdout: '', stderr: opts.mv || '' } }
     if (opts.fail) return { value: { exitCode: 1, stdout: '', stderr: opts.fail } }
     return { value: { exitCode: 0, stdout: JSON.stringify(answers[Math.min(n++, answers.length - 1)]), stderr: '' } }
   })
@@ -216,11 +245,13 @@ test('it starts only in an interactive session in pr-watch or pr-watch-tools', a
   expect(calls.registered).toEqual(['devboard'])
 })
 
-test('wide: In flight beside the Tests job over Usage, then Next up, Released and Waiting in three columns', () => {
+test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Next up beside Bugs; Released beside Waiting', () => {
   const b = board(SHIPPING, 140)
-  expect(find(b, 'row-top').children.map((c) => [c.key, c.width])).toEqual([['flight', 92], ['side', 47]])
+  expect(find(b, 'row-top').children.map((c) => [c.key, c.width])).toEqual([['main', 92], ['side', 47]])
+  expect(find(b, 'main').children.map((c) => [c.key, c.width, !!c.grow])).toEqual([['flight', 92, false], ['bug-flight', 92, true]])
   expect(find(b, 'side').children.map((c) => [c.key, c.width, !!c.grow])).toEqual([['tests', 47, false], ['usage', 47, true]])
-  expect(find(b, 'row-lists').children.map((c) => [c.key, c.width])).toEqual([['next', 46], ['released', 46], ['waiting', 46]])
+  expect(find(b, 'row-queues').children.map((c) => [c.key, c.width])).toEqual([['next', 69], ['bugs', 70]])
+  expect(find(b, 'row-lists').children.map((c) => [c.key, c.width])).toEqual([['released', 69], ['waiting', 70]])
   expect(find(b, 'stages').children.map((c) => c.key)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
 })
@@ -229,7 +260,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(b.children.filter((c) => c.k === 'card').map((c) => [c.key, c.width]))
-    .toEqual([['flight', 95], ['tests', 95], ['next', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
+    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['next', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
   const flight = find(b, 'flight')
   const stage = (name) => find(flight, 'st-' + name).segs.filter((x) => !x.paint).map((x) => x.t).join('')
   expect(stage('Build')).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
@@ -276,25 +307,34 @@ test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at
   await has(ui, 'Item 1')
 })
 
-test('a wheel tick over Next up moves the queue; anywhere else, or past an end, the pane scrolls', () => {
-  const laid = board(LONG, 80, { queueTop: 0 })
+test('the wheel over a list moves it a row a step, slowly; at its ends it stays the list\'s; elsewhere the pane scrolls', () => {
+  const both = { ...LONG, bugs: { ...BUGS_BUILDING } }
+  const laid = board(both, 80, { tops: { next: 0, bugs: 0 } })
   const box = place(laid, 'next')
   const pad = { x: 2, y: 1 }
   const over = { row: box.top + 3 + pad.y, column: box.left + 5 + pad.x }
-  expect(queueScroll(laid, over, 0, pad, 0, 1, 10)).toBe(1)
-  expect(queueScroll(laid, over, 0, pad, 0, -1, 10)).toBe(null)
-  expect(queueScroll(laid, over, 0, pad, 6, 3, 10)).toBe(null)
-  expect(queueScroll(laid, { ...over, row: over.row - 10 }, 10, pad, 0, 1, 10)).toBe(1)
-  expect(queueScroll(laid, { row: box.top + box.height + pad.y + 1, column: over.column }, 0, pad, 0, 1, 10)).toBe(null)
-  expect(queueScroll(laid, undefined, 0, pad, 0, 1, 10)).toBe(null)
-  const wide = board(LONG, 140, { queueTop: 0 })
-  const right = place(wide, 'released')
-  expect(queueScroll(wide, { row: right.top + 3 + pad.y, column: right.left + 3 + pad.x }, 0, pad, 0, 1, 10)).toBe(null)
+  const lists = { next: 10, bugs: 6 }
+  const at = (tops, by, now = 1000, last = 0) => wheel(laid, over, 0, pad, lists, tops, by, now, last)
+  expect(at({ next: 0 }, 1)).toEqual({ key: 'next', to: 1 })
+  expect(at({ next: 0 }, 5)).toEqual({ key: 'next', to: 1 })                    // a crowd of ticks is still one row
+  expect(at({ next: 3 }, -4)).toEqual({ key: 'next', to: 2 })
+  expect(at({ next: 0 }, 1, 1000, 1000 - STEP_MS + 1)).toEqual({ key: 'next', to: 0 })   // too soon after the last move
+  expect(at({ next: 0 }, -1)).toEqual({ key: 'next', to: 0 })                   // at the top: the list keeps the tick
+  expect(at({ next: 6 }, 1)).toEqual({ key: 'next', to: 6 })                    // at the bottom too
+  expect(wheel(laid, { ...over, row: over.row - 10 }, 10, pad, lists, { next: 0 }, 1, 1000, 0)).toEqual({ key: 'next', to: 1 })
+  const bugs = place(laid, 'bugs')
+  expect(wheel(laid, { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }, 0, pad, lists, { bugs: 0 }, 1, 1000, 0)).toEqual({ key: 'bugs', to: 1 })
+  expect(wheel(laid, { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }, 0, pad, { ...lists, bugs: 3 }, {}, 1, 1000, 0)).toBe(null)   // shown whole
+  const flight = place(laid, 'flight')
+  expect(wheel(laid, { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, 0, pad, lists, {}, 1, 1000, 0)).toBe(null)
+  expect(wheel(laid, undefined, 0, pad, lists, {}, 1, 1000, 0)).toBe(null)
 })
 
 test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
   for (const cols of [60, 80, 95, 110, 140]) {
     for (const d of [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
+      { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null },
+      { ...RUNNING, bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } } },
       { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
         failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]) {
       for (const ui of [{}, { sessions: true, log: true }]) fits(board(d, cols, ui), cols)
@@ -459,7 +499,7 @@ test('Show opens the sessions in three groups with End on the runner\'s own; Log
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
   await ui.press({ key: 'show' })
-  for (const t of ['Runner', 'PR Watch', 'Your pr-watch sessions']) await has(ui, t)
+  for (const t of ['Runners', 'PR Watch', 'Your pr-watch sessions']) await has(ui, t)
   await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
   await has(ui, ' review accounts #159')
   await has(ui, '  open for questions until 12:45')
@@ -607,4 +647,116 @@ test('toasts come from the 30 s timer even while the pane is open, and say nothi
   expect(notes(FAILING).map((n) => n.key)).toEqual(['release:v1.72.3', 'tests-failed:v1.72.3'])
   await clock.advance(30000)
   expect(calls.toasts.length).toBe(1)
+})
+
+test('the bug runner: its own In flight, a stage a line, and its state in words', () => {
+  const card = find(board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140), 'bug-flight')
+  const said = (key) => find(card, key).segs.filter((x) => !x.paint).map((x) => x.t).join('')
+  expect(said('bf-h')).toBe('BUGS IN FLIGHT  building')
+  expect(said('bf-title')).toBe('Bug number 1')
+  expect(find(card, 'journey-bugs').draw.live).toBe(true)
+  expect(said('st-bug-Check')).toBe('✓ Check   01:20           scripts parse')
+  expect(find(card, 'st-bug-Release').segs[0]).toMatchObject({ paint: 'spin', key: 'spin-bug-release' })
+  expect(said('bf-next')).toMatch(/^◐ Next bug: Bug number 2 +2 of ~15 min$/)
+  const waiting = find(board(RUNNING, 95), 'bug-flight')
+  expect(texts(waiting).join('|')).toBe('BUGS IN FLIGHT|  waiting for a bug|No bug in its list. It looks at main every 5 min.')
+  const stopped = find(board({ ...RUNNING, bugs: BUGS_STOPPED }, 95), 'bug-flight')
+  expect(stopped.edge).toBe('error')
+  expect(texts(stopped).join('|')).toMatch(/stopped at 01:40\|why   \|the build session did not finish\|on    \|Bug number 2\.\|run-queue.sh start\| starts it again\./)
+  const off = find(board({ ...RUNNING, bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } } }, 95), 'bug-flight')
+  expect(off.edge).toBe('warning')
+  expect(find(board(RUNNING, 95), 'states').segs.map((x) => x.t).join('')).toMatch(/runner: running   ● bug runner: waiting for a bug   ● watchdog on/)
+  expect(statusLine({ ...SHIPPING, bugs: BUGS_BUILDING })).toBe('release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %')
+  expect(statusLine({ ...RUNNING, bugs: BUGS_STOPPED })).toMatch(/· ✕ bug runner stopped ·/)
+})
+
+test('Bugs beside Next up: its items, the one being built in the running blue with a light along it, the inbox under them', async ($, on) => {
+  const list = find(board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140), 'bugs')
+  expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1–4 of 6')
+  const row = find(list, 'bugs1')
+  expect(row.segs[0]).toMatchObject({ t: ' 2  ', c: 'permission', b: true })
+  expect(row.segs[1]).toMatchObject({ paint: 'shimmer', key: 'shine-bugs', columns: 12, draw: { kind: 'shimmer', text: 'Bug number 2', live: true } })
+  expect(find(list, 'bugs-m0').segs.map((x) => x.t).join('')).toBe('+ 1 in inbox/bugs: A bug from the tests job.')
+  expect(find(board(queueBuilding(RUNNING), 140), 'next0').segs[1]).toMatchObject({ paint: 'shimmer', key: 'shine-next' })   // Next up's too
+  const p = PALETTES.dark
+  expect(shimmerCells('Bug', p, 0).map((c) => hex(c[1]))).toEqual([hex(p.blue), hex(p.blue), hex(p.blue)])   // still: plain blue
+  expect(shimmerCells('Bug number 2', p, 6).some((c) => hex(c[1]) !== hex(p.blue))).toBe(true)
+  stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
+  const ui = await opened($, 140)
+  expect((await ui.find({ key: 'shine-bugs' })).type).toBe('Raster')
+  await ui.press({ key: 'b-down' })
+  await has(ui, 'Bug number 5')
+})
+
+test('the light on the item being built moves only while the pane is open, and never with reduced motion', async ($, on) => {
+  const moving = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
+  const ui = await opened($, 140)
+  await moving.clock.advance(1000)
+  expect(new Set(moving.calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'shine-next']))
+  await ui.press({ key: 'close' })
+  await ui.unmount()
+  const seen = moving.calls.blits.length
+  await moving.clock.advance(3000)
+  expect(moving.calls.blits.length).toBe(seen)
+})
+
+test('reduced motion: nothing on the board moves', async ($, on) => {
+  const still = stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }], { still: true })
+  await opened($, 140)
+  await still.clock.advance(2000)
+  expect(still.calls.blits).toEqual([])
+})
+
+test('a bug runner that stops: one toast, its Stuck row not told twice; End on its build says what follows', async ($, on) => {
+  const d = { ...RUNNING, bugs: BUGS_STOPPED, stuck: [{ key: 'bugs-stopped:01:40:x', tone: 'error', what: 'bug runner stopped: the build session did not finish', since: '01:40', minutes: null }] }
+  expect(notes(d).filter((n) => !n.quiet).map((n) => n.text)).toEqual(['Bug runner stopped: the build session did not finish'])
+  expect(endQuestion({ label: 'build', pid: '9002', minutes: 2, lane: 'bugs' }))
+    .toBe("End the bug runner's build session (pid 9002, 2 min in)? The bug runner stops; the watchdog does not start it again.")
+  expect(endQuestion({ label: 'build', pid: '99104', minutes: 15, lane: '' })).toMatch(/^End the runner's build session/)
+})
+
+const GATE = TOOLS + '/gate.json'
+const gateRow = async (ui) => (await ui.find({ key: 'u-gate' }))
+
+test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.json is written whole and the card follows', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  expect((await ui.find({ key: 'gate-box' })).type).toBe('Client')
+  await has(ui, '% ahead · off from 95 %')
+  await ui.key({ key: 'up', in: 'gate-box' })
+  expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":6}']])
+  expect(calls.runs.filter((a) => a[0] === '/bin/mv')).toEqual([['/bin/mv', '-f', GATE + '.tmp', GATE]])
+  await has(ui, '% ahead · off from 94 %')
+  await has(ui, ' builds pause at 46 %')
+  await has(ui, ' off from 94 %')
+  await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
+  await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":4}'])
+  for (const k of ['2', '0', 'return']) await ui.key({ key: k, in: 'gate-box' })
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":20}'])
+  await has(ui, '% ahead · off from 80 %')
+  for (const k of ['9', '9', 'return']) await ui.key({ key: k, in: 'gate-box' })
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":50}'])     // 50 at most
+  expect(calls.status.at(-1)).toMatch(/week 20 %$/)
+})
+
+test('the gate box: a write that fails says so and changes nothing on the card', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING], { mv: 'Permission denied' })
+  const ui = await opened($, 140)
+  await ui.key({ key: 'down', in: 'gate-box' })
+  expect(calls.toasts).toEqual(['Could not save the gate: Permission denied'])
+  await has(ui, '% ahead · off from 95 %')
+})
+
+test('the week bar: the off stretch from 100 - points to the end, its mark at its start, and its legend entry', () => {
+  const u = { ...RUNNING.usage, week: 20, calendar: 40, gate_points: 15 }
+  const roles = usageShape(u, 100).map((c) => c.role)
+  expect(roles[85]).toBe('offmark')
+  expect(roles.slice(86).every((r) => r === 'off')).toBe(true)
+  expect(roles[55]).toBe('gatemark')
+  expect(roles[40]).toBe('calendar')
+  expect(roles.slice(0, 20).every((r) => r === 'used')).toBe(true)
+  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━━┇━━━━━┊╌╌')
+  const legend = texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
+  expect(legend).toMatch(/┇\| builds pause at 55 %\|   \|┊\| off from 85 %/)
 })

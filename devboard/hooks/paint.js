@@ -93,27 +93,63 @@ export function journeyCells(shape, p, frame = 0) {
   })
 }
 
-// The week: used in a green gradient (amber or red when ahead), a track, the calendar tick and the gate's dashed tick
+// The week, cell by cell: used; the track; the calendar tick; the gate's dashed tick (builds pause at calendar +
+// points); from 100 - points to the end the off stretch, where the gate is off, with a mark at its start. What was
+// used is drawn over the off stretch
+export function usageShape(u, columns) {
+  const used = (u.week / 100) * columns
+  const full = Math.floor(used)
+  const at = (pct) => Math.min(columns - 1, Math.max(0, Math.round((pct / 100) * columns)))
+  const offFrom = u.gate_points != null ? 100 - u.gate_points : null
+  const roles = []
+  for (let i = 0; i < columns; i++) {
+    if (i < full) roles.push({ role: 'used', i, full })
+    else if ((i === full && used - full >= 0.25) || (i === 0 && u.week > 0)) roles.push({ role: 'tip' })
+    else if (offFrom != null && i >= at(offFrom)) roles.push({ role: 'off' })
+    else roles.push({ role: 'track' })
+  }
+  if (offFrom != null && at(offFrom) >= Math.ceil(used)) roles[at(offFrom)] = { role: 'offmark' }
+  if (u.calendar != null) {
+    const gate = u.calendar + u.gate_points
+    if (gate <= 100) roles[at(gate)] = { role: 'gatemark' }
+    roles[at(u.calendar)] = { role: 'calendar' }
+  }
+  return roles
+}
+
+// The week as Raster cells: used in a green gradient (amber or red when ahead), the track, the off stretch fainter
+// and dashed, its mark, the calendar tick and the gate's dashed tick
 export function usageCells(u, columns, p) {
   const ahead = /ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0
   const top = ahead >= u.gate_points ? p.error : ahead > 0 ? p.warning : p.success
   const low = mix(top, p.track, 0.45)
-  const used = (u.week / 100) * columns
-  const full = Math.floor(used)
-  const cells = []
-  for (let i = 0; i < columns; i++) {
-    if (i < full) cells.push(['━', mix(low, top, full > 1 ? i / (full - 1) : 1)])
-    else if (i === full && used - full >= 0.25) cells.push(['╸', top])
-    else if (i === 0 && u.week > 0) cells.push(['╸', top])
-    else cells.push(['━', p.track])
+  return usageShape(u, columns).map((c) => {
+    switch (c.role) {
+      case 'used': return ['━', mix(low, top, c.full > 1 ? c.i / (c.full - 1) : 1)]
+      case 'tip': return ['╸', top]
+      case 'off': return ['╌', mix(p.faint, p.track, 0.35)]
+      case 'offmark': return ['┊', p.faint]
+      case 'gatemark': return ['┇', p.warning]
+      case 'calendar': return ['┃', p.tick]
+      default: return ['━', p.track]
+    }
+  })
+}
+
+// The same week in text, for a surface with no Raster (and the plain-text preview)
+export function usageText(u, columns) {
+  const ahead = /ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0
+  const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
+  const look = { used: ['━', { c: tone }], tip: ['╸', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
+    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['━', { d: true }] }
+  const segs = []
+  for (const c of usageShape(u, columns)) {
+    const [t, style] = look[c.role]
+    const last = segs[segs.length - 1]
+    if (last && last.role === c.role) last.t += t
+    else segs.push({ role: c.role, t, ...style })
   }
-  const at = (pct) => Math.min(columns - 1, Math.max(0, Math.round((pct / 100) * columns)))
-  if (u.calendar != null) {
-    const gate = u.calendar + u.gate_points
-    if (gate <= 100) cells[at(gate)] = ['┇', p.warning]
-    cells[at(u.calendar)] = ['┃', p.tick]
-  }
-  return cells
+  return segs.map(({ role, ...x }) => x)
 }
 
 // A thin bar: the 5-hour window
@@ -121,6 +157,15 @@ export function miniCells(fraction, columns, p) {
   const used = Math.max(0, Math.min(1, fraction)) * columns
   return Array.from({ length: columns }, (_, i) => (i < Math.floor(used) || (i === 0 && fraction > 0)
     ? ['─', p.blue] : ['─', p.track]))
+}
+
+// A title in the running blue with a soft light that moves along it, a letter a frame, then a pause: the item a
+// runner builds now, in its list. At frame 0 (and with reduced motion, which never moves on) plain blue
+export function shimmerCells(text, p, frame = 0) {
+  const chars = [...text]
+  const len = chars.length
+  const at = frame ? (frame % (len + 24)) - 4 : -99
+  return chars.map((ch, i) => [ch, mix(p.blue, p.shine, Math.max(0, 1 - Math.abs(i - at) / 4) * 0.85)])
 }
 
 const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'

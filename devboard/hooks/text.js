@@ -12,7 +12,7 @@ export function cut(s, n) {
 
 export const pad = (s, n) => s + ' '.repeat(Math.max(0, n - width(s)))
 export const padStart = (s, n) => ' '.repeat(Math.max(0, n - width(s))) + s
-const painted = (s) => s.spin || s.paint                   // a Raster in a line: a spinner, a dot, a small bar
+const painted = (s) => s.spin || s.paint || s.client       // a Raster in a line (a spinner, a dot, a small bar), or a Client
 const segWidth = (s) => (painted(s) ? s.columns || 1 : width(s.t))
 export const segsWidth = (segs) => segs.reduce((n, s) => n + segWidth(s), 0)
 export const buttonsWidth = (buttons) => (buttons || []).reduce((n, b) => n + width(b.label) + 5, 0)   // "[ Show ]", a gap

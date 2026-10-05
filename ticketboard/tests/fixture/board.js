@@ -416,7 +416,9 @@ export default {
    "me": "invoices",
    "last": "12:21",
    "new": [],
-   "state": "open"
+   "state": "open",
+   "auto": true,
+   "watching": false
   }
  ],
  "joined_ended": 0,

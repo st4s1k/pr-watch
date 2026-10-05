@@ -28,7 +28,9 @@
 # Nothing reaches GitHub or launchd: tests/fake-gh holds a fake gh (answers from tests/fixtures, records every
 # change in the sandbox's ~/.fake-gh/mutations.log instead of sending it) and fake launchctl, osascript,
 # swiftc, lipo, terminal-notifier, open, brew, tmux and claude (a background review session that plays a pass), and
-# codesign (the real one, able to name a team).
+# codesign (the real one, able to name a team). No notification reaches the Mac's screen either: each job's
+# notifications go to a log of its own, and tests/noscreen (first on its PATH) refuses osascript and
+# terminal-notifier and fails the job.
 #   tests/run.sh                 everything (about 2 min; one at a time it takes about 7)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
 #   TEST_JOBS=1 tests/run.sh     one job at a time
@@ -64,7 +66,7 @@ for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh docs/development/*.sh tests/run.sh \
-            tests/fake-gh/lipo skills/*/*.sh; do
+            tests/fake-gh/lipo tests/noscreen/osascript skills/*/*.sh; do
   bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 if command -v node > /dev/null; then

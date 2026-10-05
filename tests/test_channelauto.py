@@ -37,6 +37,10 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.notices = os.path.join(self.tmp, "notifications.log")    # an error's notification: a line here, never
+        notices = mock.patch.dict(os.environ, {"PR_WATCH_NOTIFIER_LOG": self.notices})   # the Mac's screen
+        notices.start()
+        self.addCleanup(notices.stop)
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "repos": [self.repo], "session_list": True, "title": "PR Watch"}
@@ -138,6 +142,9 @@ class TheReviewJoins(Base):
         self.assertEqual(channel.opened(self.config, "api", 199)["joinWhy"], "the join failed: tmux is gone")
         self.assertIn("the review did not join the channel that opened by itself: tmux is gone",
                       open(os.path.join(self.config["state_dir"], "errors.log")).read())
+        with open(self.notices) as log:
+            self.assertIn("the review did not join the channel that opened by itself: tmux is gone",
+                          json.loads(log.readline())["text"], "its notification went to the log")
         self.assertEqual(channelauto.due_joins(self.config, T0 + timedelta(hours=1), self.start), [], "not again")
 
     def test_a_channel_opened_with_a_press_is_left_to_the_press(self):

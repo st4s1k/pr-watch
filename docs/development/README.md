@@ -26,6 +26,10 @@ TEST_JOBS=1 tests/run.sh          # one job at a time (about 7 min)
 - **Other fakes** there: `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open`, `brew`, `tmux`, and
   `claude` (it plays a background review pass: done, hung, waiting at a question, or failed; or a Claude Code that is
   not logged in). `codesign` is the real one, but can name a signing team.
+- **No notification on the screen**: a test never shows a notification on the Mac. Each job's notifications go to
+  a log of its own (`PR_WATCH_NOTIFIER_LOG`; `tests/sandbox.py` sets one for a module run without `tests/run.sh`),
+  and `tests/noscreen/` comes first on its PATH: its `osascript` and `terminal-notifier` refuse and fail the job,
+  naming what it would have shown.
 - **The app**: `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it).
 - **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
   mock keychain); without Chrome they are skipped.

@@ -424,7 +424,7 @@ def tests_fact(notes):
     return plain(m.group(0))[:60] if m else ''
 
 
-def subtask(key, title, where, repo, work, facts, folder, current, active, story_text):
+def subtask(key, title, where, repo, work, facts, folder, current, active, story_text, head=''):
     todo = work['todo'].get(key, {}) if work else {}
     items = [i for i in todo.get('items', []) if not re.match(r'^AC \d', i['text'])]
     acs = [i for i in todo.get('items', []) if re.match(r'^AC \d', i['text'])]
@@ -435,17 +435,25 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     pr = facts.pr(repo, branch) if repo else None
     merged = bool(pr and pr.get('state') == 'MERGED')
     has_pr = bool(pr and pr.get('state') in ('OPEN', 'MERGED'))
-    # Follow-up work on a subtask goes on feature/API-n-<suffix> (ticket-workflow step 7): its open PR is the live one
-    follow = None
+    # Follow-up work on a subtask goes on feature/API-n-<suffix> (ticket-workflow step 7), often more than one at once:
+    # every open one counts. The row takes the worst CI among them; the button and NEXT the checked-out one.
+    follows = []
     for name in names:
         if name.startswith(branch + '-'):
             p = facts.pr(repo, name)
             if p and p.get('state') == 'OPEN':
-                follow = dict(p, branch=name)
-                break
+                follows.append(dict(p, branch=name, ci=ci_summary(facts.checks(repo, p['number']),
+                                                                  facts.runs(repo, name), p)))
+    follows.sort(key=lambda f: f['number'])
+    rank = lambda f: {'failed': 0, 'running': 1}.get((f['ci'] or {}).get('state'), 2)
+    worst = min(follows, key=rank) if follows else None
+    follow = next((f for f in follows if f['branch'] == head), None) or worst
+    nums = ', '.join('#%d' % f['number'] for f in follows)
     live = follow or (pr if pr and pr.get('state') == 'OPEN' else None)
-    live_branch = follow['branch'] if follow else branch
-    ci = ci_summary(facts.checks(repo, live['number']), facts.runs(repo, live_branch), live) if live else None
+    if follows:
+        ci = worst['ci']
+    else:
+        ci = ci_summary(facts.checks(repo, live['number']), facts.runs(repo, branch), live) if live else None
     active = active and (not merged or bool(follow))
     drafted = os.path.isdir(os.path.join(folder, 'draft-' + key)) or \
         bool(re.search(r'^\**Drafted', todo.get('text', ''), re.M))
@@ -487,10 +495,12 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
                  f'{done_items} of {len(items)} todo items done' if items else ''),
         'Tests': tests_fact(notes),
         'Verify': 'full reactor green' if re.search(r'full reactor run green|full build green', notes) else '',
-        'Hand over': (f'PR #{(live or pr)["number"]} into {(live or pr).get("baseRefName", "")}' +
-                      (' (follow-up)' if follow else '') + (' · ' + ci['text'] if ci else '')) if has_pr or follow else '',
+        'Hand over': ('follow-ups ' + '; '.join('#%d %s' % (f['number'], f['ci']['text'] if f['ci'] else 'no CI')
+                                                for f in follows)) if follows else
+        (f'PR #{(live or pr)["number"]} into {(live or pr).get("baseRefName", "")}' + (' · ' + ci['text'] if ci else ''))
+        if has_pr else '',
         'Merged': (f'#{pr["number"]} merged ' + (pr.get('mergedAt') or '')[:10] +
-                   (f', follow-up #{follow["number"]} open' if follow else '')) if merged else
+                   ((', follow-ups ' if len(follows) > 1 else ', follow-up ') + nums + ' open' if follows else '')) if merged else
         ('after ' + stack_pr(work, base) + ' merges' if base and base != 'main' and stack_pr(work, base) else
          'after ' + base + ' merges' if base and base != 'main' else ''),
     }
@@ -498,12 +508,13 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
               'fact': facts_[k] if st[k] != 'todo' or k in ('Branch', 'Merged') else ''} for k in STEPS]
 
     waits_on = waits['pr'] or waits['version']
+    prs = 'PR ' + (nums or '#%d' % live['number']) if live else ''
     if live and ci and ci['state'] == 'failed':
-        group, tone, words, brief = 'failed', 'red', 'CI failed · PR #%d' % live['number'], 'CI failed'
+        group, tone, words, brief = 'failed', 'red', 'CI failed · ' + prs, 'CI failed'
     elif live and ci and ci['state'] == 'running':
-        group, tone, words, brief = 'running', 'blue', 'CI running · PR #%d' % live['number'], 'CI running'
+        group, tone, words, brief = 'running', 'blue', 'CI running · ' + prs, 'CI running'
     elif live:
-        group, tone, words, brief = 'waiting', 'amber', 'waits merge · PR #%d' % live['number'], 'waits merge'
+        group, tone, words, brief = 'waiting', 'amber', 'waits merge · ' + prs, 'waits merge'
     elif merged:
         group, tone, words, brief = 'merged', 'green', 'merged · PR #%d' % pr['number'], 'merged'
     elif blocked:
@@ -521,11 +532,11 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         group, tone, words, brief = 'to do', 'dim', 'to do', ''
 
     if live and ci and ci['state'] == 'failed':
-        acme = 'fix CI on PR #%d' % live['number']
+        acme = 'fix CI on PR #%d' % (worst or live)['number']
     elif live and ci and ci['state'] == 'running':
-        acme = 'CI on PR #%d finishes, then review' % live['number']
+        acme = 'CI on PR #%d finishes, then review' % (worst or live)['number']
     elif live:
-        acme = 'review and merge PR #%d' % live['number']
+        acme = 'review and merge ' + prs
     elif merged:
         acme = ''
     else:
@@ -711,7 +722,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         jobs.append((k, title, other, repo, k == current_key, k == current_key or k in in_progress))
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        subs = list(pool.map(lambda j: subtask(j[0], j[1], j[2], j[3], work, facts, folder, j[4], j[5], work_text),
+        subs = list(pool.map(lambda j: subtask(j[0], j[1], j[2], j[3], work, facts, folder, j[4], j[5], work_text, head),
                              jobs))
 
     plan = planning(folder, story_key, work_text, work, any(s['steps'][0]['state'] == 'done' for s in subs))

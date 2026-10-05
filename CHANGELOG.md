@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.76.2 · 2026-10-06
 
 ### A push the channel's review reads counts as that head's review
 - **Changed** The review answering on a PR's channel records its reading of a push the other side announces as

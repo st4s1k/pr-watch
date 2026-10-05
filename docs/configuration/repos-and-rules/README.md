@@ -17,7 +17,8 @@ it. Each row has:
 - **Auto-rebase**: your PRs there that fall behind main are rebased and pushed by themselves, while Auto-rebase (next
   to My PRs) is on. On unless you turn it off here.
 - **⋯** opens its details:
-  - **Short name**: on cards, tabs and notifications. Empty: the repo's name.
+  - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name shows in its rules as you
+    type, and Save writes it there too.
   - **Host**: only for a repo on another host than the one in General.
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
@@ -48,7 +49,9 @@ conflicts box not on Not reviewed. The most specific rule wins: repo and author,
 is named under the rules.
 
 Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?}`; `repo` is its
-short name. An approval on a Comments only or Not reviewed rule is dropped on Save.
+short name (an `owner/name` written by hand stays as written). An approval on a Comments only or Not reviewed rule is
+dropped on Save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch reads, for
+example, "web (no longer watched)" in red and applies to no PR until you pick another repo or remove the rule.
 
 Making one: **Add rule**, pick the repo (or Any repo), type a login or a group (empty: anyone), pick the level.
 The Save bar counts the change. Each rule is checked as you type: one that names nobody or sets nothing, or a login

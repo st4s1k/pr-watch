@@ -12,10 +12,11 @@ VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks a
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/shell/shell.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js", "ui/rebase/rebase.js",
          "ui/whatsnew/whatsnew.js", "ui/duration/duration.js", "ui/pickmenu/pickmenu.js", "ui/channel/channel.js",
-         "ui/autofix/autofix.js", "ui/cover/cover.js", "ui/rowcheck/rowcheck.js")
+         "ui/autofix/autofix.js", "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
+         "ui/rulerepo/rulerepo.js")
 UI_CSS = ("ui/shell/shell.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css", "ui/rebase/rebase.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/channel/channel.css",
-          "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css")
+          "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
 COMMON_JS = ("common.js", "native.js")
 

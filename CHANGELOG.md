@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Renaming a repo renames it in the rules at once, and its rules follow it
+- **Fixed** Settings → Repos & rules: a new short name for a repo shows in every rule's repo dropdown as you type, and
+  a rule on that repo keeps pointing at it; Save writes the new name, so the rule still applies. Before, the dropdowns
+  were filled once when Settings opened, and a rename left the rule on a name that no longer matched.
+- **Changed** A rule on a repo you no longer watch reads, for example, "web (no longer watched)" in red, until you
+  pick another repo or remove the rule; Undo on Stop watching brings it back as it was. A rule's `owner/name` written
+  by hand shows as its repo and stays as written.
+
 ## v1.77.3 · 2026-10-06
 
 ### Settings: a wrong field turns only itself red, and its red goes the moment it is fixed

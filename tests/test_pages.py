@@ -3079,6 +3079,50 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(red), [], "back only from a Save")
         self.assertEqual(page.errors(), [])
 
+    def test_settings_a_repo_renamed_is_renamed_in_its_rules_at_once_and_save_writes_it(self):
+        """Item: "changing the alias of a repo doesn't change it instantly in the list for rules". Typing a repo's new
+        short name renames it in every rule's dropdown at once, the rule on it keeps pointing at it, Save writes the
+        new name and the rule still applies; a repo no longer watched shows in its rule in red until Undo."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "none"},
+                                                  {"repo": "acme/web", "review_level": "comments"}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        chosen = ("[...document.querySelectorAll('#ruleRows [data-q=repo]')]"
+                  ".map(s => [s.value, s.selectedOptions[0].text, s.classList.contains('unwatched')])")
+        choices = "[...document.querySelector('#ruleRows [data-q=repo]').options].map(o => o.text)"
+        self.assertEqual(page.js(chosen), [["api", "api", False], ["acme/web", "web", False]], "owner/name shows as its repo")
+        self.assertFalse(page.js("cfgChanged()"), "drawn as saved: nothing changed")
+        api, web = '#repoRows .rline[data-repo="acme/api"]', '#repoRows .rline[data-repo="acme/web"]'
+        self.section(page, "repos")
+        page.click(f"{api} .rmore")
+        page.js(f"(el => {{ el.focus(); el.select(); }})(document.querySelector('{api} [data-r=\"name\"]')); 0")
+        page.call("Input.insertText", {"text": "api2"})
+        self.assertEqual(page.js(chosen)[0], ["api2", "api2", False], "the rule follows at once, no Save")
+        self.assertIn("api2", page.js(choices))
+        self.assertNotIn("api", page.js(choices), "the old name is gone from every rule")
+        page.click(f"{web} .rmore")
+        page.click(f"{web} .rstop")                       # Stop watching web: its rule says so, in red
+        self.assertEqual(page.js(chosen)[1], ["acme/web", "acme/web (no longer watched)", True])
+        page.click("#cfgCheck")                           # the form drawn again unsaved: each rule keeps its repo
+        page.wait("document.getElementById('cfgNote').textContent === 'All good. Nothing saved yet.'")
+        self.assertEqual(page.js(chosen), [["api2", "api2", False], ["acme/web", "acme/web (no longer watched)", True]])
+        page.click(f"{web} .rundo")
+        self.assertEqual(page.js(chosen)[1], ["acme/web", "web", False], "Undo: back as it was")
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            saved = json.load(source)
+        self.assertEqual([r["repo"] for r in saved["rules"]], ["api2", "acme/web"])
+        entry = next(r for r in saved["repos"] if r["repo"] == "acme/api")
+        self.assertEqual(entry["name"], "api2")
+        repo = {"repo": "acme/api", "name": entry["name"], "host": "github.com"}
+        self.assertEqual(prwatch.pr_settings(saved, repo, "mia")["review_level"], "none", "the rule still applies")
+        self.assertEqual(page.errors(), [])
+
     def test_settings_rule_approval_box_shows_only_where_a_review_can_approve(self):
         """A rule's approval box reads "as above / auto approve / manual approve" and shows only on a Full review or
         "as above" row; on Comments only and Not reviewed it hides, and Save drops an old value there."""

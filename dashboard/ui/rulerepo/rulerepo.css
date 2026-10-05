@@ -1,0 +1,5 @@
+/* a rule's repo dropdown (ui/rulerepo/rulerepo.js): a repo no longer watched reads red until the rule is repointed */
+@layer components {
+  .rulesf select.unwatched { color: var(--red); border-color: var(--red); }
+  .rulesf select.unwatched option { color: var(--text); }
+}

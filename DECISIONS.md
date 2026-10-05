@@ -1084,6 +1084,9 @@ shipped is in `CHANGELOG.md`.
   And by about 7 KB for Settings' rows checked as you type (`ui/rowcheck/`: each repo, rule and group by the rule
   Save applies, its mark on its own row, Save's problem kept there until the row changes): one mistake must mark one
   row the moment it is made, and clear the moment it is fixed.
+  And by about 4.5 KB for a rule's repo that follows a rename (`ui/rulerepo/`: the dropdown keeps the repo the rule
+  means, a repo no longer watched in red, each rule's repo kept when the form is drawn again unsaved): a new short
+  name must show in every rule as it is typed.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

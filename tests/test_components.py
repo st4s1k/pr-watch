@@ -212,6 +212,45 @@ class Components(unittest.TestCase):
                 self.assertEqual(saved, {f"repos.{i}": problem["text"] for i, problem in enumerate(wanted) if problem},
                                  "Save says the same, on the same row")
 
+    def test_a_rules_repo_follows_a_rename_and_says_when_it_is_no_longer_watched(self):
+        """Item: "changing the alias of a repo doesn't change it instantly in the list for rules". A rule's repo
+        dropdown (ui/rulerepo/) keeps the repo it means while the repos are edited: a rename shows at once and is what
+        Save writes; an owner/name written by hand stays as written; a repo no longer watched stays, in red, and comes
+        back as it was with Undo, never through a name being typed; a form drawn again unsaved keeps each rule's repo."""
+        page = self.page("/gallery?only=repos", "typeof ruleRepo === 'object'")
+        page.js("window.pick = (given, ...lists) => { const select = document.createElement('select');"
+                " [select.dataset.given, select.dataset.meant] = [].concat(given, '');"
+                " lists.forEach(list => ruleRepo.follow([select], ruleRepo.watched(list, 'github.com')));"
+                " return [select.value, select.selectedOptions[0].text, select.classList.contains('unwatched')]; }; 0")
+        shop, api = "{repo: 'acme/shop', name: 'shop'}", "{repo: 'acme/api'}"
+        renamed, gone = "{repo: 'acme/shop', name: 'shop2'}", "(no longer watched)"
+        for name, given, lists, wanted in (
+                ("a rename", "shop", [f"[{shop}, {api}]", f"[{renamed}, {api}]"], ["shop2", "shop2", False]),
+                ("owner/name by hand", "acme/shop", [f"[{shop}]", f"[{renamed}]"], ["acme/shop", "shop2", False]),
+                ("host/owner/name by hand", "github.com/acme/shop", [f"[{shop}]", f"[{renamed}]"], ["github.com/acme/shop", "shop2", False]),
+                ("any case", "SHOP", [f"[{shop}]"], ["SHOP", "shop", False]),
+                ("a name left empty", "api", [f"[{api}]"], ["api", "api", False]),
+                ("any repo", "", [f"[{shop}]", f"[{renamed}]"], ["", "Any repo", False]),
+                ("stopped", "shop", [f"[{shop}, {api}]", f"[{api}]"], ["shop", f"shop {gone}", True]),
+                ("stopped, then Undo", "shop", [f"[{shop}, {api}]", f"[{api}]", f"[{shop}, {api}]"], ["shop", "shop", False]),
+                ("renamed, then stopped", "shop", [f"[{shop}]", f"[{renamed}]", "[]"], ["shop2", f"shop2 {gone}", True]),
+                ("never watched", "old", [f"[{api}]"], ["old", f"old {gone}", True]),
+                ("stopped, another repo typed through its name", "shop",
+                 [f"[{shop}, {api}]", f"[{api}]", "[{repo: 'acme/api', name: 'shop'}]", "[{repo: 'acme/api', name: 'shop2'}]"],
+                 ["shop", f"shop {gone}", True]),
+                ("never watched, another repo typed to its name", "old", [f"[{api}]", "[{repo: 'acme/api', name: 'old'}]"],
+                 ["old", f"old {gone}", True]),
+                ("never watched, then added", "old", [f"[{api}]", f"[{api}, {{repo: 'acme/old'}}]"], ["old", "old", False]),
+                ("drawn again unsaved, stopped", ["shop2", "acme/shop"], [f"[{api}]"], ["shop2", f"shop2 {gone}", True]),
+                ("drawn again unsaved, then Undo", ["shop2", "acme/shop"], [f"[{api}]", f"[{renamed}, {api}]"], ["shop2", "shop2", False]),
+                ("drawn again unsaved, two of one name", ["web", "acme/web"],
+                 ["[{repo: 'acme/api', name: 'web'}, {repo: 'acme/web'}]", f"[{api}, {{repo: 'acme/web'}}]"], ["web", "web", False])):
+            with self.subTest(name):
+                self.assertEqual(page.js(f"pick({json.dumps(given)}, {', '.join(lists)})"), wanted)
+        self.assertEqual(page.js(f"ruleRepo.options('shop', {{repo: 'acme/shop', value: 'shop'}}, ruleRepo.watched([{renamed}, {api}], 'github.com'))"
+                                 ".map(o => [o.value, o.label])"), [["", "Any repo"], ["shop2", "shop2"], ["api", "api"]],
+                         "the renamed repo once, under its new name")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

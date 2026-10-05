@@ -7,15 +7,20 @@
 // Motion (the light along the running stage and the item being built, spinners, a busy session's dot) is repainted
 // with $.ui.blit at about 8 frames a second, only while something runs and the pane is open, and never with
 // /config's reduced motion on; the pane itself redraws only on a new read.
+// Clicks: plain boxes and text hear none, so every card and every line of the board has a hit layer laid over it
+// (hit.js, a Client that draws nothing), and the board's background one under it; a click on a list (Next up, Bugs,
+// Released) selects it, a click anywhere else lets it go. Buttons and the gate's box are drawn over the hit layers,
+// where the line keeps their room, so they take their own clicks.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
 import { LISTS, clampTop } from './lists.js'
-import { wheel } from './layout.js'
-import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, usageCells, usageText } from './paint.js'
+import { boardRow, height, place, wheel } from './layout.js'
+import { BAR, dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
 import { MAX, MIN } from './gatebox.js'
+import { buttonsWidth, segsWidth, width } from './text.js'
 
 const PANE = 'devboard'
 const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
@@ -36,6 +41,8 @@ let tops = { next: 0, bugs: 0, released: 0 }   // each list's first row shown: i
 const hex = (c) => '#' + [c.r, c.g, c.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')   // a palette colour as Ink takes it
 let selected = null                // the list a click selected (Next up, Bugs, Released): it takes the wheel and the arrow keys
 let selectedAt = 0                 // when: the focus move of that same click must not let it go again
+let bodyRows = 40                  // the pane's window, as last drawn: the arrow and page keys move the board by it
+let gate = { want: null, seq: 0, written: 0, writing: null, timer: null }   // the gate as its box set it, and its writes
 let lastWheel = -Infinity          // when the wheel last moved a list: a row at most every STEP_MS
 let reducedMotion = false          // /config's reduced motion: nothing moves
 let laid = null         // the board as last drawn, and the pane's scroll then: where a wheel tick lands
@@ -49,12 +56,13 @@ let frame = 0
 // before the session are noted without a toast.
 const told = atom({ plugin: 'devboard', key: 'told' }, [])
 
-// The cells of one painted node at a frame
+// The cells of one painted node at a frame, row after row: a bar as thick as its rows (paint.js thick())
 function cells(draw, columns, n) {
   const p = paletteFor(theme)
-  if (draw.kind === 'journey') return journeyCells(draw.shape, p, n)
-  if (draw.kind === 'usage') return usageCells(draw.usage, columns, p)
-  if (draw.kind === 'mini') return miniCells(draw.fraction, columns, p)
+  const bar = (c) => thick(c, (draw.rows || 1) > 1 ? BAR : 'one').flat()
+  if (draw.kind === 'journey') return bar(journeyCells(draw.shape, p, n))
+  if (draw.kind === 'usage') return bar(usageCells(draw.usage, columns, p))
+  if (draw.kind === 'mini') return bar(miniCells(draw.fraction, columns, p))
   if (draw.kind === 'spin') return spinCells(p, n)
   if (draw.kind === 'shimmer') return shimmerCells(draw.text, p, n)
   return dotCells(p, n, draw.color || 'success')
@@ -65,12 +73,12 @@ const ROLE = { done: 'success', fill: 'permission', failed: 'error', track: unde
 function asText(draw, columns) {
   if (draw.kind === 'shimmer') return [{ t: draw.text, c: 'permission', b: true }]
   if (draw.kind === 'journey') {
-    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '━', c: ROLE[c.role], d: c.role === 'track' }))
+    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '▆', c: ROLE[c.role], d: c.role === 'track' }))
   }
   if (draw.kind === 'usage') return usageText(draw.usage, columns)
   const fraction = draw.fraction
   const used = Math.round(fraction * columns)
-  return [{ t: '━'.repeat(used), c: 'permission' }, { t: '━'.repeat(columns - used), d: true }]
+  return [{ t: '▆'.repeat(used), c: 'permission' }, { t: '▆'.repeat(columns - used), d: true }]
 }
 
 // Top-level, so validate can follow $ into them
@@ -84,12 +92,16 @@ async function read($) {
   } catch (err) {
     // the theme stays as it was
   }
+  const settledAtStart = gate.want != null && gate.written === gate.seq && !gate.writing
   try {
     const r = await $.process.run(['/usr/bin/python3', tools + '/progress.py', '--peek', '--json'],
       { cwd: tools, timeoutMs: 60000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
     data = JSON.parse(r.stdout)
     problem = ''
+    // A read that began before the gate's last write landed says the old gate: the box's value stays the truth
+    if (gate.want != null && !(settledAtStart && gate.written === gate.seq && !gate.writing)) data = withGate(data, gate.want)
+    else gate.want = null
   } catch (err) {
     problem = 'could not read progress.py: ' + err.message
   }
@@ -120,7 +132,7 @@ async function tick($) {
   for (const m of moving) {
     if (m.draw.kind === 'dot' && frame % 4) continue           // a busy dot changes twice a second
     try {
-      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: 1, cells: encode(cells(m.draw, m.columns, frame)) })
+      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: m.draw.rows || 1, cells: encode(cells(m.draw, m.columns, frame)) })
     } catch (err) {
       moving = moving.filter((x) => x.key !== m.key)           // not mounted any more: the next drawing says again
     }
@@ -152,22 +164,43 @@ async function endSession($, s) {
   await refresh($)
 }
 
-// The gate box's change (gatebox.js posts it): gate.json written whole (a temp file, then a rename), holding only the
-// points; usage.py reads it before every build. The board follows at once, before the next read
-async function saveGate($, points) {
-  const path = tools + '/gate.json'
-  try {
-    await $.fs.write(path + '.tmp', JSON.stringify({ points }))
-    const r = await $.process.run(['/bin/mv', '-f', path + '.tmp', path], { timeoutMs: 10000 })
-    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
-  } catch (err) {
-    $.ui.toast('Could not save the gate: ' + err.message)
-    return false
-  }
-  if (data && data.usage) data = { ...data, usage: { ...data.usage, gate_points: points, gate_open_from_used: 100 - points } }
+// The gate's box (gatebox.js) posts its whole state, { points, on }, at each press. The board shows it at once; gate.json
+// is written GATE_MS after the last of a run of presses, one write at a time, the latest last, whole (a temp file,
+// then a rename): { points } on, { points, on: false } off; usage.py reads it before every build. A read of
+// progress.py that began before the last write landed never puts the older gate back (read())
+const GATE_MS = 300
+const withGate = (d, g) => (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on, gate_open_from_used: 100 - g.points } } : d)
+
+function setGate($, want) {
+  gate.want = want
+  gate.seq += 1
+  data = withGate(data, want)
   $.ui.status(problem || statusLine(data))
   $.ui.invalidate('ui.render')
-  return true
+  if (gate.timer) gate.timer.cancel()
+  gate.timer = $.clock.after(GATE_MS, () => { gate.timer = null; writeGate($) })
+}
+
+async function writeGate($) {
+  if (gate.writing) return gate.writing                // the write after it takes the latest
+  gate.writing = (async () => {
+    while (gate.written < gate.seq) {
+      const seq = gate.seq
+      const want = gate.want
+      const path = tools + '/gate.json'
+      try {
+        await $.fs.write(path + '.tmp', JSON.stringify(want.on ? { points: want.points } : { points: want.points, on: false }))
+        const r = await $.process.run(['/bin/mv', '-f', path + '.tmp', path], { timeoutMs: 10000 })
+        if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
+        gate.written = seq
+      } catch (err) {
+        $.ui.toast('Could not save the gate: ' + err.message)
+        gate.want = null                               // the next read shows the gate as it is
+        gate.written = gate.seq
+      }
+    }
+  })().finally(() => { gate.writing = null })
+  return gate.writing
 }
 
 const lengths = () => Object.fromEntries(Object.entries(LISTS).map(([key, l]) => [key, { n: l.items(data).length, rows: l.rows }]))
@@ -176,6 +209,13 @@ function moveList($, key, by) {
   const { n, rows } = lengths()[key]
   tops = { ...tops, [key]: clampTop(clampTop(tops[key] || 0, n, rows) + by, n, rows) }
   $.ui.invalidate('ui.render')
+}
+
+// The arrow, page, Home and End keys move the board while a hit layer has the keyboard (a click gave it) and no list
+// is selected: the window is brought to a row marker (an empty box at each row of the board, register.js draws them)
+function scrollBoard($, key) {
+  const to = boardRow(key, paneOffset, bodyRows, laid ? height(laid) + 2 * PAD_Y : 0)
+  if (to !== null) $.ui.scroll({ in: PANE, to: { key: 'row-' + to }, block: 'start' }).catch(() => {})
 }
 
 // A click in a list selects it (one at a time); a click elsewhere, Escape or another button lets it go
@@ -221,7 +261,7 @@ export function register(on) {
   on('command.run', { command: 'devboard' }, async ($) => {
     if (!tools) return { text: 'devboard runs only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools.' }
     isOpen = true
-    await refresh($)
+    refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
     const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
@@ -234,25 +274,38 @@ export function register(on) {
     return next(e)
   })
 
-  // The pane's Clients post here: a list card's (listbox.js: a click in it selects it, its ▲ ▼ and keys move it) and
-  // the gate's box (gatebox.js: its new points)
+  // The pane's Clients post here: a hit layer (hit.js: a click on a list selects it, on anything else lets it go; its
+  // keys move the selected list, else the board) and the gate's box (gatebox.js: its points and switch)
   on('ui.message', async ($, e, next) => {
-    const key = e.requestId === PANE && /^list-/.test(e.element) ? e.element.slice(5) : ''
-    if (LISTS[key]) {
-      await select($, key)
-      const by = Math.round(Number((e.data || {}).move))
-      if (by) moveList($, key, by)
+    if (e.requestId !== PANE) return next(e)
+    const d = e.data || {}
+    if (/^hit-/.test(e.element)) {
+      const key = e.element.slice(4)
+      if (d.down) {
+        if (LISTS[key]) await select($, key)
+        else letGo($)
+      } else if (d.key) {
+        const dir = { up: -1, down: 1 }[d.key]
+        const page = { pageup: -1, pagedown: 1 }[d.key]
+        if (selected && (dir || page)) moveList($, selected, dir || page * LISTS[selected].rows)
+        else scrollBoard($, d.key)
+      }
       return {}
     }
-    if (e.requestId !== PANE || e.element !== 'gate-box') return next(e)
-    const points = Math.round(Number((e.data || {}).points))
+    if (e.element !== 'gate-box') return next(e)
+    letGo($)
+    const points = Math.round(Number(d.points))
     if (!Number.isFinite(points) || points < MIN || points > MAX) return next(e)
-    return (await saveGate($, points)) ? { props: { points } } : next(e)
+    const want = { points, on: d.on !== false }
+    const now = data && data.usage ? { points: data.usage.gate_points, on: data.usage.gate_on !== false } : null
+    if (!now || now.points !== want.points || now.on !== want.on) setGate($, want)
+    return { props: want }
   })
 
-  // Escape while the pane has the keyboard lets a selected list go first; the next Escape closes the pane
+  // Escape while the pane has the keyboard lets a selected list go first; the next Escape closes the pane. (A close
+  // hook answers { deny } or next: an empty answer is skipped, and the pane closes)
   on('ui.close', async ($, e, next) => {
-    if (e.id === PANE && e.origin && e.origin.kind === 'person' && letGo($)) return {}
+    if (e.id === PANE && e.origin && e.origin.kind === 'person' && letGo($)) return { deny: 'the selected list let go first' }
     if (e.id === PANE) isOpen = false
     return next(e)
   })
@@ -280,6 +333,7 @@ export function register(on) {
     const { Box, Text, Button, Raster, Client } = $.ui.resolve(e)
     const cols = Math.max(40, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
     paneOffset = (e.props && e.props.scroll && e.props.scroll.offset) || 0
+    bodyRows = (e.props && e.props.scroll && e.props.scroll.bodyRows) || bodyRows
     const terminal = surface === 'terminal'
     const animated = []
     const press = {
@@ -313,12 +367,13 @@ export function register(on) {
     const paint = (key, draw, columns) => {
       if (!terminal) return null
       if (draw.kind === 'spin' || draw.kind === 'dot' || draw.live) animated.push({ key, draw, columns })
-      return Raster({ key, columns, rows: 1, cells: encode(cells(draw, columns, reducedMotion ? 0 : frame)) })
+      return Raster({ key, columns, rows: draw.rows || 1, cells: encode(cells(draw, columns, reducedMotion ? 0 : frame)) })
     }
+    const layers = !!Client                    // a surface that draws Clients: hit layers, buttons and the gate box on top
+    const gateClient = (s) => Client({ key: s.key, module: './gatebox.js', props: s.props, width: s.columns })
     const seg = (s, i) => {
-      if (s.client) {                          // the gate's box: keys and clicks of its own (gatebox.js)
-        return Client ? Client({ key: s.key, module: './gatebox.js', props: s.props, width: s.columns })
-          : text({ t: String(s.props.points).padStart(3) + '  ' }, 'p' + i)
+      if (s.client) {                          // the gate's box: drawn over the hit layer (top()); here its room
+        return layers ? text({ t: ' '.repeat(s.columns) }, 'p' + i) : text({ t: String(s.props.points).padStart(3) + '  ' }, 'p' + i)
       }
       if (!s.paint) return text(s, 'p' + i)
       if (s.draw) {
@@ -328,27 +383,56 @@ export function register(on) {
       return paint(s.key, { kind: s.paint, color: s.color }, 1) ||
         text({ t: s.paint === 'spin' ? '◐' : '●', c: s.color === 'blue' ? 'permission' : s.color }, 'p' + i)
     }
-    const draw = (n) => {
+    // A hit layer over (or, for a container's background, under) what is drawn: it fills its parent
+    const hit = (key) => Box({ key: 'hl-' + key, position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+      children: [Client({ key: 'hit-' + key, module: './hit.js', width: '100%', height: '100%' })] })
+    // What takes its own clicks inside a card or a top-level line, drawn over its hit layer where the line keeps room:
+    // each Button, and the gate's box. Found in `n` (not in a card inside it), placed by layout.js
+    const top = (n) => {
+      const out = []
+      const walk = (x, inner) => {
+        if (inner && x.k === 'card') return
+        if (x.k === 'line') {
+          const at = place(n, x.key)
+          if (!at) return
+          let left = at.left + x.w - buttonsWidth(x.buttons) + 1
+          for (const b of x.buttons || []) {
+            out.push(Box({ key: 'tb-' + b.key, position: 'absolute', top: at.top, left, children: [Button({
+              key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key] })] }))
+            left += width(b.label) + 5
+          }
+          let col = at.left
+          for (const s of x.segs) {
+            if (s.client) out.push(Box({ key: 'tg-' + s.key, position: 'absolute', top: at.top, left: col, children: [gateClient(s)] }))
+            col += segsWidth([s])
+          }
+        }
+        for (const c of x.children || []) walk(c, true)
+      }
+      walk(n, false)
+      return out
+    }
+    const layered = (n, drawn, grow) => Box({ key: 'w-' + n.key, flexDirection: 'column', width: n.width || n.w,
+      ...(grow ? { flexGrow: 1 } : {}), children: [drawn, hit(n.key), ...top(n)] })
+    const draw = (n, inCard = false) => {
+      const kids = () => n.children.map((c) => draw(c, inCard))
       switch (n.k) {
         case 'col':
-          return Box({ key: n.key, flexDirection: 'column', ...(n.width ? { width: n.width } : {}), children: n.children.map(draw) })
+          return Box({ key: n.key, flexDirection: 'column', ...(n.width ? { width: n.width } : {}),
+            children: [...(layers && !inCard ? [hit('bg-' + n.key)] : []), ...kids()] })
         case 'row':
-          return Box({ key: n.key, flexDirection: 'row', columnGap: n.gap || 0, children: n.children.map(draw) })
+          return Box({ key: n.key, flexDirection: 'row', columnGap: n.gap || 0,
+            children: [...(layers && !inCard ? [hit('bg-' + n.key)] : []), ...kids()] })
         case 'card': {
-          // A list's inside is a Client (listbox.js): it hears the click that selects it, and its keys
           const p = paletteFor(theme)
-          const inner = n.list && Client
-            ? [Client({ key: 'list-' + n.key, module: './listbox.js', width: n.width - 4,
-              props: { lines: JSON.parse(JSON.stringify(n.children)), rows: LISTS[n.key].rows, blue: p.blue, shine: p.shine,   // plain data
-                still: reducedMotion } })]
-            : n.children.map(draw)
-          return Box({
+          const box = Box({
             key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
-            ...(n.grow ? { flexGrow: 1 } : {}),
+            ...(n.grow || (layers && !inCard) ? { flexGrow: 1 } : {}),
             ...(n.selected ? { borderColor: hex(p.blue) } : n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),   // selected: the board's blue edge, nothing else
             ...(n.bg ? { backgroundColor: n.bg } : {}),
-            children: inner,
+            children: n.children.map((c) => draw(c, true)),
           })
+          return layers && !inCard ? layered(n, box, n.grow) : box
         }
         case 'gap':
           return Box({ key: n.key, height: 1 })
@@ -356,23 +440,28 @@ export function register(on) {
           return paint(n.key, n.draw, n.columns) ||
             Box({ key: n.key, flexDirection: 'row', children: asText(n.draw, n.columns).map((s, i) => text(s, 'p' + i)) })
         default: {
-          const buttons = (n.buttons || []).map((b) => Button({
-            key: b.key,
-            label: b.label,
-            onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key],
-          }))
-          return Box({
+          const buttons = (n.buttons || []).map((b) => (layers
+            ? Box({ key: b.key, width: width(b.label) + 4 })   // its room: the Button is drawn over the hit layer (top())
+            : Button({ key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key] })))
+          const line = Box({
             key: n.key,
             flexDirection: 'row',
             columnGap: buttons.length ? 1 : 0,
             children: [Box({ key: 't', flexDirection: 'row', flexGrow: 1, flexShrink: 1, children: n.segs.map(seg) }), ...buttons],
           })
+          return layers && !inCard ? layered(n, line, false) : line
         }
       }
     }
+    laid = board(data, cols - 2 * PAD_X, { ...folds, tops, selected }, problem)
+    const rows = height(laid) + 2 * PAD_Y
     const tree = Box({                          // room around the board: two columns each side, a line above and below
-      key: 'pad', flexDirection: 'column', paddingX: PAD_X, paddingY: PAD_Y,
-      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, tops, selected }, problem))],
+      key: 'root', flexDirection: 'column', width: cols,
+      children: [
+        ...(layers ? [hit('bg-root')] : []),   // the background: under the board, it hears the margins
+        ...Array.from({ length: rows }, (_, i) => Box({ key: 'row-' + i, position: 'absolute', top: i, left: 0, width: 0, height: 1 })),
+        Box({ key: 'pad', flexDirection: 'column', marginX: PAD_X, marginY: PAD_Y, children: [draw(laid)] }),
+      ],
     })
     moving = animated
     return tree

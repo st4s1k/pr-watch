@@ -1,12 +1,11 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { board, notes, statusLine, WIDE } from '../hooks/words.js'
+import { board, gateWords, notes, statusLine, WIDE } from '../hooks/words.js'
 import { journeyCells, journeyShape, nowAt, PALETTES, paletteFor, usageCells } from '../hooks/paint.js'
 import { buttonsWidth, segsWidth } from '../hooks/text.js'
-import { place, STEP_MS, wheel } from '../hooks/layout.js'
+import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.js'
 import { endQuestion } from '../hooks/words.js'
 import { shimmerCells, usageShape, usageText } from '../hooks/paint.js'
 import { DOWN } from '../hooks/gatebox.js'
-import { lit } from '../hooks/listbox.js'
 
 // Nothing real runs: process.run answers with progress.py's JSON from these fixtures, HOME is a made-up folder
 const HOME = '/Users/dev'
@@ -174,7 +173,8 @@ function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string,
     if (e.argv[0] === '/bin/kill') return { value: { exitCode: 0, stdout: '', stderr: '' } }
     if (e.argv[0] === '/bin/mv') return { value: { exitCode: opts.mv ? 1 : 0, stdout: '', stderr: opts.mv || '' } }
     if (opts.fail) return { value: { exitCode: 1, stdout: '', stderr: opts.fail } }
-    return { value: { exitCode: 0, stdout: JSON.stringify(answers[Math.min(n++, answers.length - 1)]), stderr: '' } }
+    const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
+    return { value: { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' } }
   })
   on('ui.status', ($, e) => {
     calls.status.push(e.text)
@@ -285,7 +285,8 @@ test('the board sits two columns in from each side, a line below the top and abo
   stubs(on, [RUNNING])
   const ui = await opened($, 100)
   const pad = await ui.find({ key: 'pad' })
-  expect([pad.props.paddingX, pad.props.paddingY]).toEqual([2, 1])
+  expect([pad.props.marginX, pad.props.marginY]).toEqual([2, 1])
+  expect((await ui.find({ key: 'w-flight' })).props.width).toBe(96)
   expect((await ui.find({ key: 'flight' })).props.width).toBe(96)
 })
 
@@ -301,16 +302,16 @@ test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at
   expect(texts(find(board(RUNNING, 80, {}), 'next')).join('|')).toMatch(/52 in the queue/)
   stubs(on, [LONG])
   const ui = await opened($, 80)
-  await ui.post({ move: 4 }, { in: 'list-next' })                      // its ▲ ▼ (Buttons inside its Client)
-  expect(await listText(ui, 'next')).toMatch(/5–8 of 10.*Item 5/)
-  await ui.post({ move: -4 }, { in: 'list-next' })
-  await ui.post({ move: -4 }, { in: 'list-next' })
-  expect(await listText(ui, 'next')).toMatch(/1–4 of 10.*Item 1/)
+  await ui.press({ key: 'q-down' })                                      // its ▲ ▼, drawn over its hit layer
+  await has(ui, 'Item 5')
+  await ui.press({ key: 'q-up' })
+  await ui.press({ key: 'q-up' })
+  await has(ui, 'Item 1')
 })
 
-// The lines a list's Client draws, as text
-const listText = async (ui, key) => (await ui.find({ key: 'list-' + key })).props.props.lines
-  .flatMap((l) => l.segs.map((x) => x.t || (x.draw && x.draw.text) || '')).join('|')
+// What the drawing says now in an element, as text
+const drawn = async (ui, key) => [(await ui.find({ key })).text]
+const click = (ui, key) => ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + key })
 
 test('a click in a list selects it, highlighted; then its keys scroll it a row or a page; one list at a time', async ($, on) => {
   const both = { ...LONG, bugs: BUGS_BUILDING, releases: Array.from({ length: 8 }, (_, i) =>
@@ -319,29 +320,68 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   const ui = await opened($, 140)
   const edge = async (key) => (await ui.find({ key })).props.borderColor
   expect(await edge('next')).toBeUndefined()
-  await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-next' })
-  expect(await edge('next')).toMatch(/^#[0-9a-f]{6}$/)   // the board's blue
+  await click(ui, 'next')
+  expect(await edge('next')).toBe('#93a5ff')                                         // the board's blue
   expect((await ui.find({ key: 'next' })).props.backgroundColor).toBe(undefined)
-  await ui.key({ key: 'down', in: 'list-next' })
-  expect(await listText(ui, 'next')).toMatch(/2–5 of 10.*Item 2/)
-  await ui.key({ key: 'pagedown', in: 'list-next' })
-  await ui.key({ key: 'pagedown', in: 'list-next' })
-  expect(await listText(ui, 'next')).toMatch(/7–10 of 10.*Item 7/)                  // stops at the bottom
-  await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-released' })
-  expect(await edge('released')).toMatch(/^#[0-9a-f]{6}$/)
+  await ui.key({ key: 'down', in: 'hit-next' })
+  expect((await drawn(ui, 'next')).join('|')).toMatch(/2–5 of 10.*Item 2/)
+  await ui.key({ key: 'pagedown', in: 'hit-next' })
+  await ui.key({ key: 'pagedown', in: 'hit-next' })
+  expect((await drawn(ui, 'next')).join('|')).toMatch(/7–10 of 10.*Item 7/)          // stops at the bottom
+  await click(ui, 'released')
+  expect(await edge('released')).toBe('#93a5ff')
   expect(await edge('next')).toBeUndefined()                                         // one at a time
-  await ui.key({ key: 'down', in: 'list-released' })
-  expect(await listText(ui, 'released')).toMatch(/2–4 of 8.*v1\.72\.8/)
-  await ui.press({ key: 'show' })                                                    // another button lets it go
+  await ui.key({ key: 'down', in: 'hit-released' })
+  expect((await drawn(ui, 'released')).join('|')).toMatch(/2–4 of 8.*v1\.72\.8/)
+  await ui.press({ key: 'show' })                                                    // a button lets it go
   expect(await edge('released')).toBeUndefined()
 })
 
-test('the Client draws the lines it is given, the item being built lit, and holds still with reduced motion', () => {
-  const blue = PALETTES.dark.blue, shine = PALETTES.dark.shine
-  const still = lit('Bug', blue, shine, 0).map((c) => c[1])
-  expect(new Set(still).size).toBe(1)
-  expect(new Set(lit('Bug number 2', blue, shine, 6).map((c) => c[1])).size).toBeGreaterThan(1)
+test('a click anywhere but the selected list lets it go: the background, a plain card, a line, another list', async ($, on) => {
+  stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
+  const ui = await opened($, 140)
+  const edge = async (key) => (await ui.find({ key })).props.borderColor
+  for (const elsewhere of ['bg-root', 'bg-row-queues', 'flight', 'usage', 'tests', 'waiting', 'states', 'head', 'bg-board']) {
+    await click(ui, 'next')
+    expect(await edge('next')).toBe('#93a5ff')
+    await click(ui, elsewhere)
+    expect([elsewhere, await edge('next')]).toEqual([elsewhere, undefined])
+  }
+  await click(ui, 'next')
+  await click(ui, 'next')                                                            // a second click keeps it
+  expect(await edge('next')).toBe('#93a5ff')
+  await click(ui, 'bugs')                                                            // another list takes it
+  expect([await edge('next'), await edge('bugs')]).toEqual([undefined, '#93a5ff'])
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })     // the gate's box too
+  expect(await edge('bugs')).toBeUndefined()
+  await click(ui, 'next')
+  await ui.press({ key: 'b-down' })                                                  // a list's ▲ ▼ select that list
+  expect([await edge('next'), await edge('bugs')]).toEqual([undefined, '#93a5ff'])
 })
+
+test('every card and line has a hit layer over it; buttons and the gate box lie over the hit layers', async ($, on) => {
+  stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
+  const ui = await opened($, 140)
+  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'next', 'bugs', 'released', 'waiting', 'sessions', 'head', 'states']) {
+    const kids = (await ui.find({ key: 'w-' + key })).children
+    expect([key, kids[1].children[0].props.key]).toEqual([key, 'hit-' + key])
+    expect(kids[1].props.position).toBe('absolute')
+  }
+  const head = (await ui.find({ key: 'w-head' })).children
+  expect(head.at(-1).props).toMatchObject({ position: 'absolute', top: 0, left: 127 })   // Close: over its room in the line
+  expect(head.at(-1).children[0].type).toBe('Button')
+  expect((await ui.find({ key: 'w-usage' })).children.at(-1).children[0].props.key).toBe('gate-box')
+  expect((await ui.find({ key: 'root' })).children[0].children[0].props.key).toBe('hit-bg-root')   // under all
+})
+
+test('with no list selected, a hit layer\'s arrow and page keys move the board: to a row marker', async ($, on) => {
+  expect([boardRow('down', 0, 10, 41), boardRow('up', 0, 10, 41), boardRow('pagedown', 5, 10, 41), boardRow('end', 0, 10, 41),
+    boardRow('home', 3, 10, 41), boardRow('down', 31, 10, 41), boardRow('x', 0, 10, 41)]).toEqual([1, null, 14, 31, 0, null, null])
+  stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  expect((await ui.find({ key: 'row-1' })).props).toMatchObject({ position: 'absolute', top: 1, left: 0 })
+})
+
 
 test('the wheel over a list moves it a row a step, slowly; at its ends it stays the list\'s; elsewhere the pane scrolls', () => {
   const both = { ...LONG, bugs: { ...BUGS_BUILDING } }
@@ -406,7 +446,7 @@ test('the journey moves: frames change only the running fill, done stays still',
   const changed = a.map((c, i) => (c[1] && b[i][1] && hex(c[1]) !== hex(b[i][1]) ? shape[i].role : null)).filter(Boolean)
   expect(changed.length).toBeGreaterThan(0)
   expect(new Set(changed)).toEqual(new Set(['fill']))
-  expect(a[nowAt(shape)]).toEqual(['┃', p.tick])
+  expect(a[nowAt(shape)].slice(0, 2)).toEqual(['┃', p.tick])
 })
 
 test('the Raster colours follow the theme: light and dark', async ($, on) => {
@@ -419,7 +459,8 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
   const journey = await ui.find({ key: 'journey' })
   expect(journey.type).toBe('Raster')
   const cells = colours(journey.props.cells)
-  expect(cells[0]).toEqual(['━', hex(PALETTES.light.successLo)])
+  expect(cells[0]).toEqual(['▄', hex(PALETTES.light.successLo)])                     // thick: half blocks, two rows
+  expect(journey.props.rows).toBe(2)
   expect(cells.find((c) => c[0] === '┃')[1]).toBe(hex(PALETTES.light.tick))
 })
 
@@ -431,8 +472,9 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface })
     for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS']) await has(ui, t)
-    expect(await listText(ui, 'next')).toMatch(/^NEXT UP\|/)                // the lists are drawn in their Clients
-    expect(await listText(ui, 'released')).toMatch(/^RELEASED\|.*\|● \|v1\.72\.3/)
+    await has(ui, 'NEXT UP')
+    await has(ui, 'RELEASED')
+    await has(ui, '● ')
     await has(ui, "The tests never show a notification on the Mac's screen")
     await has(ui, ' 83201e2 ')
     await has(ui, '8.60 M units · 356 replies')
@@ -452,7 +494,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
     await has(ui, 'on pace · 20 % behind')
     await has(ui, ' builds pause at 45 %')
     await has(ui, 'Mon 12 08:00')
-    expect(await listText(ui, 'next')).toMatch(/S · behaviour/)
+    await has(ui, /^S · behaviour/)
     await has(ui, /^An update says the app/)
     const flight = await ui.find({ key: 'flight' })
     expect(flight.props.borderStyle).toBe('round')
@@ -726,19 +768,16 @@ test('Bugs beside Next up: its items, the one being built in the running blue wi
   expect(shimmerCells('Bug number 2', p, 6).some((c) => hex(c[1]) !== hex(p.blue))).toBe(true)
   stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  const client = await ui.find({ key: 'list-bugs' })
-  expect(client.type).toBe('Client')
-  expect(client.props.props).toMatchObject({ rows: 4, still: false, blue: PALETTES.dark.blue })
-  expect(JSON.stringify(client.props.props.lines)).toMatch(/"kind":"shimmer","text":"Bug number 2"/)
-  await ui.post({ move: 4 }, { in: 'list-bugs' })
-  expect(await listText(ui, 'bugs')).toMatch(/Bug number 5/)
+  expect((await ui.find({ key: 'shine-bugs' })).type).toBe('Raster')
+  await ui.press({ key: 'b-down' })
+  await has(ui, 'Bug number 5')
 })
 
 test('the light on the item being built moves only while the pane is open, and never with reduced motion', async ($, on) => {
   const moving = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
   const ui = await opened($, 140)
   await moving.clock.advance(1000)
-  expect(new Set(moving.calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release']))   // the lists' light: in their Clients
+  expect(new Set(moving.calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'shine-next']))
   await ui.press({ key: 'close' })
   await ui.unmount()
   const seen = moving.calls.blits.length
@@ -751,7 +790,7 @@ test('reduced motion: nothing on the board moves', async ($, on) => {
   const ui = await opened($, 140)
   await still.clock.advance(2000)
   expect(still.calls.blits).toEqual([])
-  expect((await ui.find({ key: 'list-bugs' })).props.props.still).toBe(true)
+  expect((await ui.find({ key: 'shine-bugs' })).type).toBe('Raster')
 })
 
 test('a bug runner that stops: one toast, its Stuck row not told twice; End on its build says what follows', async ($, on) => {
@@ -763,36 +802,117 @@ test('a bug runner that stops: one toast, its Stuck row not told twice; End on i
 })
 
 const GATE = TOOLS + '/gate.json'
-const gateRow = async (ui) => (await ui.find({ key: 'u-gate' }))
 
 test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.json is written whole and the card follows', async ($, on) => {
-  const { calls } = stubs(on, [RUNNING])
+  const { calls, clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'gate-box' })).type).toBe('Client')
-  await has(ui, '% ahead · off from 95 %')
+  await has(ui, '% · off from 95 %')
   await ui.key({ key: 'up', in: 'gate-box' })
+  await has(ui, '% · off from 94 %')                                        // at once
+  expect(calls.writes).toEqual([])                                                  // the write a moment later
+  await clock.advance(400)
   expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":6}']])
   expect(calls.runs.filter((a) => a[0] === '/bin/mv')).toEqual([['/bin/mv', '-f', GATE + '.tmp', GATE]])
-  await has(ui, '% ahead · off from 94 %')
   await has(ui, ' builds pause at 46 %')
   await has(ui, ' off from 94 %')
   await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
   await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
+  await clock.advance(400)
+  expect(calls.writes.length).toBe(2)                                               // two presses, one write
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":4}'])
   for (const k of ['2', '0', 'return']) await ui.key({ key: k, in: 'gate-box' })
+  await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":20}'])
-  await has(ui, '% ahead · off from 80 %')
+  await has(ui, '% · off from 80 %')
   for (const k of ['9', '9', 'return']) await ui.key({ key: k, in: 'gate-box' })
+  await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":50}'])     // 50 at most
   expect(calls.status.at(-1)).toMatch(/week 20 %$/)
 })
 
-test('the gate box: a write that fails says so and changes nothing on the card', async ($, on) => {
-  const { calls } = stubs(on, [RUNNING], { mv: 'Permission denied' })
+test('the gate box: ten fast presses end where they should, and a late read with the old gate never steps it back', async ($, on) => {
+  // progress.py answers with gate.json as it is when the read runs: 50 until a write lands, then what was written
+  const at = (points) => ({ ...RUNNING, usage: { ...RUNNING.usage, gate_points: points, calendar: 11 } })
+  const onDisk = (calls) => (calls.writes.length ? JSON.parse(calls.writes.at(-1)[1]).points : 50)
+  const { calls, clock } = stubs(on, (c) => at(onDisk(c)))
+  const ui = await opened($, 140)
+  const shown = async () => Number((await ui.find({ key: 'gate-box' })).props.props.points)
+  const seen = []
+  for (let i = 0; i < 10; i++) {
+    await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
+    if (i === 4) await $.command.run({ command: 'devboard', args: '' })            // a read mid-run: it says 50
+    await clock.advance(50)
+    seen.push(await shown())
+  }
+  expect(seen).toEqual([49, 48, 47, 46, 45, 44, 43, 42, 41, 40])                    // never a step back
+  await has(ui, '% · off from 60 %')
+  await clock.advance(400)
+  expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":40}']])                  // one write, the last value
+  await clock.advance(5000)                                                          // a read after the write: 40
+  expect(await shown()).toBe(40)
+  await has(ui, '% · off from 60 %')
+})
+
+test('the gate box: a write that fails says so, and the next read shows the gate as it is', async ($, on) => {
+  const { calls, clock } = stubs(on, [RUNNING], { mv: 'Permission denied' })
   const ui = await opened($, 140)
   await ui.key({ key: 'down', in: 'gate-box' })
+  await has(ui, '% · off from 96 %')                                                // at once, before the write
+  await clock.advance(400)
   expect(calls.toasts).toEqual(['Could not save the gate: Permission denied'])
-  await has(ui, '% ahead · off from 95 %')
+  await clock.advance(5000)                                                          // the next read: 5, as on disk
+  await has(ui, '% · off from 95 %')
+})
+
+test('the gate switch: off lets every build go, its mark and stretch gone, the number kept and still changeable', async ($, on) => {
+  const { calls, clock } = stubs(on, [{ ...RUNNING, usage: { ...RUNNING.usage, gate_points: 22 } }])
+  const ui = await opened($, 140)
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })     // the switch
+  await clock.advance(400)
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":22,"on":false}'])
+  await has(ui, 'gate off: builds never pause')
+  await has(ui, 'never pause (22 on)')                                                   // the row's words, as they fit at 140
+  expect(gateWords({ gate_points: 22, gate_on: false }, 99)).toBe('off · builds never pause (22 when on)')
+  await ui.key({ key: 'down', in: 'gate-box' })
+  await clock.advance(400)
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":21,"on":false}'])
+  await ui.key({ key: ' ', in: 'gate-box' })                                         // Space flips it back
+  await clock.advance(400)
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":21}'])
+  const u = { ...RUNNING.usage, week: 20, calendar: 40, gate_points: 15, gate_on: false }
+  expect(usageShape(u, 100).map((c) => c.role).filter((r) => /mark|off/.test(r))).toEqual([])   // no pause mark, no off stretch
+  const legend = texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
+  expect(legend).toMatch(/gate off: builds never pause/)
+  expect(legend).not.toMatch(/builds pause at|off from/)
+})
+
+test('a pause point at or past the off point: no pause mark, and the legend and the Gate row say there is no pause', () => {
+  const u = { ...RUNNING.usage, week: 20, calendar: 11, gate_points: 50 }          // pause 61 %, off from 50 %
+  const roles = usageShape(u, 100).map((c) => c.role)
+  expect(roles.includes('gatemark')).toBe(false)
+  expect(roles[50]).toBe('offmark')
+  const card = texts(find(board({ ...SHIPPING, usage: u }, 160), 'usage')).join('|')
+  expect(card).toMatch(/┊\| no pause this week: the gate is off from 50 %/)
+  expect(card).not.toMatch(/builds pause at/)
+  expect(texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')).toMatch(/┊\| no pause: the gate is off from 50 %/)
+  expect(gateWords(u, 99)).toBe('% ahead · no pause (off from 50 %)')
+  expect(gateWords({ ...u, gate_points: 15 }, 99)).toBe('% ahead · off from 85 %')   // 15 at calendar 11: as today
+  expect(gateWords(u, 20)).toBe('% · no pause')                                     // the words give, the box stays
+})
+
+test('the Gate row fits its card at every width, the other rows untouched', () => {
+  for (const cols of [60, 80, 95, 110, 115, 120, 140, 160]) {
+    for (const g of [{ gate_points: 50, calendar: 11 }, { gate_points: 15 }, { gate_points: 22, gate_on: false }, { gate_points: 5 }]) {
+      const d = { ...SHIPPING, usage: { ...SHIPPING.usage, ...g, week: 43, pace: '3 % ahead' } }   // the card, not the calm line
+      const b = board(d, cols)
+      const row = find(b, 'u-gate')
+      expect([cols, segsWidth(row.segs)]).toEqual([cols, Math.min(segsWidth(row.segs), row.w)])
+      expect(row.segs.some((x) => x.client)).toBe(true)                             // the box is always there
+      const resets = find(b, 'u-resets')
+      expect(resets.segs.map((x) => x.t).join('')).toMatch(/Mon 12 08:00$/)
+    }
+  }
 })
 
 test('the week bar: the off stretch from 100 - points to the end, its mark at its start, and its legend entry', () => {
@@ -803,7 +923,7 @@ test('the week bar: the off stretch from 100 - points to the end, its mark at it
   expect(roles[55]).toBe('gatemark')
   expect(roles[40]).toBe('calendar')
   expect(roles.slice(0, 20).every((r) => r === 'used')).toBe(true)
-  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━━┇━━━━━┊╌╌')
+  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('▆▆▆▆▆▆▆▆┃▆▆┇▆▆▆▆▆┊╌╌')
   const legend = texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
   expect(legend).toMatch(/┇\| builds pause at 55 %\|   \|┊\| off from 85 %/)
 })

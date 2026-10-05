@@ -1,7 +1,8 @@
 // devboard's paint: the Raster cells of its bars, spinners and dots. Pure functions, no $.
 // A Raster takes RGB, so the colours come from Claude Code's own theme tables (2.1.289: dark and light, read from
 // its binary), picked by the session's theme; the terminal's default background stays under every cell.
-// A cell is [character, colour]; encode() packs a row of them as a Raster's base64.
+// A cell is [character, colour]; encode() packs a row of them as a Raster's base64. A bar's cells carry a third
+// field, what the cell is (body, dash, mark, gap), so thick() can draw it thicker: BAR_ROWS rows of half blocks.
 
 export const DEFAULT = 0x01000000                      // the terminal's own colour
 
@@ -83,24 +84,56 @@ function shineAt(i, len, frame) {
 export function journeyCells(shape, p, frame = 0) {
   return shape.map((c) => {
     switch (c.role) {
-      case 'gap': return [' ', null]
-      case 'done': return ['━', mix(p.successLo, p.success, c.len > 1 ? c.i / (c.len - 1) : 1)]
-      case 'failed': return ['━', p.error]
-      case 'fill': return ['━', mix(mix(p.blueLo, p.blue, c.len > 1 ? c.i / (c.len - 1) : 1), p.shine, shineAt(c.i, c.len, frame))]
-      case 'now': return ['┃', p.tick]
-      default: return ['━', p.track]
+      case 'gap': return [' ', null, 'gap']
+      case 'done': return ['━', mix(p.successLo, p.success, c.len > 1 ? c.i / (c.len - 1) : 1), 'body']
+      case 'failed': return ['━', p.error, 'body']
+      case 'fill': return ['━', mix(mix(p.blueLo, p.blue, c.len > 1 ? c.i / (c.len - 1) : 1), p.shine, shineAt(c.i, c.len, frame)), 'body']
+      case 'now': return ['┃', p.tick, 'mark']
+      default: return ['━', p.track, 'body']
     }
   })
+}
+
+// How thick the bars are. 'two': two rows of half blocks (▄ over ▀), a bar one cell thick across the rows' line, its
+// marks (┃ ┇ ┊) through both rows so they stand out above and below it; 'one': one row of ▆ with the marks on it.
+// The maintainer: "could you make the progress bars thicker?"; two rows keep the marks clearest (see preview.txt)
+export const BAR = 'two'
+export const BAR_ROWS = BAR === 'two' ? 2 : 1
+
+// A bar's cells (journeyCells, usageCells, miniCells) as rows of [character, colour]: the body thick, the off stretch
+// dashed, the marks across it, the gaps empty
+export function thick(cells, style = BAR) {
+  const two = style === 'two'
+  const glyph = (c, i, row) => {
+    const [ch, color, kind] = c
+    if (kind === 'mark') return [ch, color]
+    if (kind === 'gap') return [' ', null]
+    if (kind === 'dash' && i % 2) return [' ', null]
+    return [two ? (row ? '▀' : '▄') : '▆', color]
+  }
+  const rows = two ? [0, 1] : [0]
+  return rows.map((row) => cells.map((c, i) => glyph(c, i, row)))
 }
 
 // The week, cell by cell: used; the track; the calendar tick; the gate's dashed tick (builds pause at calendar +
 // points); from 100 - points to the end the off stretch, where the gate is off, with a mark at its start. What was
 // used is drawn over the off stretch
+// What the gate does this week: on (gate.json "on", true unless false), where builds would pause (calendar + points)
+// and where the gate is off (100 - points); a pause point at or past the off point never pauses (usage.py: a pause
+// needs used > calendar + points and used + a build < 100 - points)
+export function gateOf(u) {
+  const on = u.gate_on !== false
+  const off = u.gate_points != null ? 100 - u.gate_points : null
+  const pause = u.calendar != null && u.gate_points != null ? u.calendar + u.gate_points : null
+  return { on, off, pause, pauses: on && pause != null && off != null && pause < off && pause <= 100 }
+}
+
 export function usageShape(u, columns) {
   const used = (u.week / 100) * columns
   const full = Math.floor(used)
   const at = (pct) => Math.min(columns - 1, Math.max(0, Math.round((pct / 100) * columns)))
-  const offFrom = u.gate_points != null ? 100 - u.gate_points : null
+  const gate = gateOf(u)
+  const offFrom = gate.on ? gate.off : null
   const roles = []
   for (let i = 0; i < columns; i++) {
     if (i < full) roles.push({ role: 'used', i, full })
@@ -110,8 +143,7 @@ export function usageShape(u, columns) {
   }
   if (offFrom != null && at(offFrom) >= Math.ceil(used)) roles[at(offFrom)] = { role: 'offmark' }
   if (u.calendar != null) {
-    const gate = u.calendar + u.gate_points
-    if (gate <= 100) roles[at(gate)] = { role: 'gatemark' }
+    if (gate.pauses) roles[at(gate.pause)] = { role: 'gatemark' }
     roles[at(u.calendar)] = { role: 'calendar' }
   }
   return roles
@@ -125,23 +157,23 @@ export function usageCells(u, columns, p) {
   const low = mix(top, p.track, 0.45)
   return usageShape(u, columns).map((c) => {
     switch (c.role) {
-      case 'used': return ['━', mix(low, top, c.full > 1 ? c.i / (c.full - 1) : 1)]
-      case 'tip': return ['╸', top]
-      case 'off': return ['╌', mix(p.faint, p.track, 0.35)]
-      case 'offmark': return ['┊', p.faint]
-      case 'gatemark': return ['┇', p.warning]
-      case 'calendar': return ['┃', p.tick]
-      default: return ['━', p.track]
+      case 'used': return ['━', mix(low, top, c.full > 1 ? c.i / (c.full - 1) : 1), 'body']
+      case 'tip': return ['╸', top, 'body']
+      case 'off': return ['╌', mix(p.faint, p.track, 0.35), 'dash']
+      case 'offmark': return ['┊', p.faint, 'mark']
+      case 'gatemark': return ['┇', p.warning, 'mark']
+      case 'calendar': return ['┃', p.tick, 'mark']
+      default: return ['━', p.track, 'body']
     }
   })
 }
 
-// The same week in text, for a surface with no Raster (and the plain-text preview)
+// The same week in text, for a surface with no Raster: one row, the bar's thick glyph
 export function usageText(u, columns) {
   const ahead = /ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0
   const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
-  const look = { used: ['━', { c: tone }], tip: ['╸', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
-    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['━', { d: true }] }
+  const look = { used: ['▆', { c: tone }], tip: ['▆', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
+    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['▆', { d: true }] }
   const segs = []
   for (const c of usageShape(u, columns)) {
     const [t, style] = look[c.role]
@@ -152,11 +184,11 @@ export function usageText(u, columns) {
   return segs.map(({ role, ...x }) => x)
 }
 
-// A thin bar: the 5-hour window
+// A small bar: the 5-hour window
 export function miniCells(fraction, columns, p) {
   const used = Math.max(0, Math.min(1, fraction)) * columns
   return Array.from({ length: columns }, (_, i) => (i < Math.floor(used) || (i === 0 && fraction > 0)
-    ? ['─', p.blue] : ['─', p.track]))
+    ? ['─', p.blue, 'body'] : ['─', p.track, 'body']))
 }
 
 // A title in the running blue with a soft light that moves along it, a letter a frame, then a pause: the item a

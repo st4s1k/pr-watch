@@ -425,12 +425,13 @@ def usage():
     calendar = re.search(r"calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))", line)
     try:
         with open(GATE) as f:
-            points = json.load(f)["points"]
+            rule = json.load(f)
+        points, on = rule["points"], rule.get("on") is not False
     except (OSError, ValueError, KeyError):
-        points = 15
+        points, on = 15, True
     return {"window": int(m.group(1)), "window_resets": (m.group(2) or "").replace("resets ", ""), "week": int(m.group(3)),
             "week_resets": m.group(4) or "", "calendar": int(calendar.group(1)) if calendar else None,
-            "pace": calendar.group(2) if calendar else "", "gate_points": points,
+            "pace": calendar.group(2) if calendar else "", "gate_points": points, "gate_on": on,
             "gate_open_from_used": 100 - points,           # usage.py: the gate is off once the week reaches 100 - points
             "estimated": "≈" in line}
 
@@ -760,6 +761,17 @@ def main():
         open(SEEN, "w").write(now.isoformat(timespec="minutes"))
 
 
+def gate_words(u):
+    """What the gate does this week, as the board says it: off (gate.json "on": false), no pause (its pause point,
+    calendar + points, at or past where it turns off, 100 - points), or where builds pause and where it turns off."""
+    points, off = u["gate_points"], u["gate_open_from_used"]
+    if not u.get("gate_on", True):
+        return f"gate off: builds never pause ({points:g} when on)"
+    if u["calendar"] is not None and u["calendar"] + points >= off:
+        return f"no pause this week: the gate is off from {off:g} %"
+    return f"builds pause at {points:g} % ahead, off from {off:g} % of the week"
+
+
 def ship_words(x):
     """One stage after the build, in a few words: "scripts parse", "pushed 00:31", "release: v1.76.3 · being cut"."""
     name = x["name"].lower()
@@ -828,7 +840,7 @@ def text(d, start):
         lines.append("The watchdog is not running (run-queue.sh start starts it).")
     u = d["usage"]
     if u:
-        rule = f"builds pause at {u['gate_points']:g} % ahead, off from {u['gate_open_from_used']:g} % of the week"
+        rule = gate_words(u)
         against = (f", {u['pace']} of the calendar ({u['calendar']}%; {rule})"
                    if u["calendar"] is not None else "").replace("on pace of the calendar", "on pace with the calendar")
         lines.append(f"Usage: {u['week']}% of the week{against}.")   # the week only: the 5-hour windows never run out (2026-10-04)

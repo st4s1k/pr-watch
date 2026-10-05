@@ -96,6 +96,12 @@ class Lanes(unittest.TestCase):
         self.assertEqual([r["what"] for r in off(2)], ["2 bugs wait: the bug runner is not running"])
         self.assertEqual(off(0), [])
 
+    def test_the_plain_gate_words_say_pause_no_pause_or_off(self):
+        u = {"gate_points": 15, "gate_open_from_used": 85, "gate_on": True, "calendar": 11}
+        self.assertEqual(P.gate_words(u), "builds pause at 15 % ahead, off from 85 % of the week")
+        self.assertEqual(P.gate_words(dict(u, gate_points=50, gate_open_from_used=50)), "no pause this week: the gate is off from 50 %")
+        self.assertEqual(P.gate_words(dict(u, gate_points=22, gate_on=False)), "gate off: builds never pause (22 when on)")
+
     def test_the_plain_line_says_the_bug_runners_state(self):
         b = {"runner": {"state": "waiting"}, "flight": None, "building": None, "queue": {"count": 0}, "inbox": ["x"]}
         self.assertEqual(P.bug_words(b), "Bug runner: waiting for a bug (it looks at main every 5 min); 1 in inbox/bugs.")

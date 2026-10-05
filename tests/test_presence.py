@@ -17,6 +17,8 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import channel  # noqa: E402
+import channeljoin  # noqa: E402
+import channeltalk  # noqa: E402
 import channelsides  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
@@ -128,6 +130,54 @@ class Sides(unittest.TestCase):
         channelsides.observe(self.config, T0)
         self.assertIn("A channel's sides could not be read", open(os.path.join(self.config["state_dir"], "errors.log")).read())
         self.assertEqual(background.PREFIX, presence.TMUX_PREFIX, "pr-watch's own sessions are told by that prefix")
+
+    def test_the_review_listens_only_while_its_watch_of_the_channel_file_runs(self):
+        """Seen 2026-10-05: the card said "review: idle, listening" while the review's join line sat in its window,
+        never sent, and nothing watched the channel: the author's message got no answer."""
+        self.session(os.getpid(), "private review api #199", "idle", "/r", REVIEW, "pr-watch-api-199:@1.%1")
+        self.assertIs(self.sides()["review"]["watching"], False)
+        path = channel.records(self.config)["api#199"]["file"]
+        watch = lambda file: subprocess.Popen([sys.executable, os.path.join(REPO, "bin", "channel.py"), "watch", file],
+                                              stdout=subprocess.DEVNULL)
+        elsewhere = os.path.join(self.tmp, "CHANNEL-REVIEW-WEB-web-7.md")
+        with open(elsewhere, "w") as out:                                               # a watch of a file that is gone ends
+            out.write("# Chat log `web-7`\n")
+        other = watch(elsewhere)
+        self.addCleanup(other.kill)
+        self.assertIs(self.sides()["review"]["watching"], False, "another channel's watch is not this one's")
+        mine = watch(path)
+        self.addCleanup(mine.kill)
+        self.assertIs(self.sides()["review"]["watching"], True)
+        with mock.patch.object(presence, "watched", return_value=None):              # ps cannot tell: no word on it
+            self.assertIsNone(self.sides()["review"]["watching"])
+        self.session(os.getpid(), "private review api #199", "busy", "/r", REVIEW, "pr-watch-api-199:@1.%1")
+        self.assertNotIn("watching", self.sides()["review"], "busy says busy")
+        mine.kill()
+        mine.wait()
+        self.assertNotIn(os.path.realpath(path), presence.watched())
+
+    def test_a_join_never_sent_whose_window_ended_leaves_without_a_word_and_its_warning_goes(self):
+        told = "the review was not told to join: Open terminal and press Enter"
+        channel.joined(self.config, "api", 199, channel.NOT_SENT, "pr-watch-api-199-channel", told, REVIEW)
+        channeljoin.not_sent(self.config, "api", 199, "pr-watch-api-199-channel")
+        warning = lambda: [record for record in prwatch.read_errors(self.config["state_dir"]) if told in record["message"]]
+        self.assertFalse(warning()[0].get("recoveredAt"))
+        review = {"head": "1" * 40, "findings": [{"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "mark": ""}]}
+        channeltalk.turn(self.config, T0 + timedelta(minutes=1), lambda record: False, lambda *pr: review,
+                         lambda *pr: False)
+        self.assertEqual(channel.records(self.config)["api#199"]["joined"], channel.NOT_SENT,
+                         "the channel's turn leaves a join not sent to its own settling")
+        with mock.patch.object(channeljoin, "answering", return_value=False):
+            said = channeljoin.settle_not_sent(self.config, T0 + timedelta(minutes=1))
+        self.assertEqual(said, ["api PR 199: the review's window ended before its join of channel api-199 was sent"])
+        record = channel.records(self.config)["api#199"]
+        self.assertEqual((record["joined"], record["joinWhy"]), (None, "its session ended"))
+        self.assertTrue(warning()[0].get("recoveredAt"))
+        channel.joined(self.config, "api", 200, channel.NOT_SENT, "pr-watch-api-200-channel", told, REVIEW)
+        channeljoin.not_sent(self.config, "api", 200, "pr-watch-api-200-channel")
+        self.assertEqual(len(warning()), 2, "one record per PR: #199's going takes nothing of #200's")
+        with open(record["file"]) as text:
+            self.assertNotIn("review → all: leave", text.read(), "it never joined: no leave line in the channel")
 
     def test_a_side_that_cannot_be_told_is_left_out(self):
         channel.joined(self.config, "api", 199, None, None, "tmux is not installed", None)

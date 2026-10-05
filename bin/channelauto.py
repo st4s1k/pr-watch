@@ -115,8 +115,7 @@ def main():
                        f"itself: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        fix_hint="Close the channel on its My PRs card and open it again.", state_dir=config["state_dir"])
         return
-    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: " + (
-        f"the review joined its channel ({how}, tmux {tmux})" if how else f"nobody joined its channel: {why}"))
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: " + channeljoin.said(how, tmux, why))
 
 
 if __name__ == "__main__":

@@ -93,6 +93,17 @@ def unanswered(path, now):
     return (who, since) if now >= since + timedelta(minutes=NO_ANSWER) else None
 
 
+def no_answer_why(record):
+    """Why the review has not answered, as the no-answer line says it."""
+    if record.get("left"):
+        return "its session ended"
+    if record.get("joined") == channel.NOT_SENT:          # its join line waits in its window
+        return record["joinWhy"]
+    if not record.get("joined"):
+        return f"nobody joined: {record['joinWhy']}" if record.get("joinWhy") else "it is still joining"
+    return "its session runs but did not answer (busy, or its watch stopped): Open terminal shows it"
+
+
 def turn(config, now, answering, review_of, pending):
     """The channels' turn: the leave line of a review side whose session ended (answering(record): its session still
     runs in its window; None: tmux cannot tell now), the line for a message with no answer, the close of a channel with
@@ -108,7 +119,7 @@ def turn(config, now, answering, review_of, pending):
             channel.close(config, repo_name, number, why, now)
             said.append(f"{repo_name} PR {number}: channel {record['name']} closed: {why}")
             continue
-        if record.get("joined") and record.get("tmux") and answering(record) is False:
+        if record.get("joined") not in (None, channel.NOT_SENT) and record.get("tmux") and answering(record) is False:
             if channel.left(config, repo_name, number, record.get("session"), now):
                 append(record["file"], now, channel.ALIAS, "all", "leave",
                        f"Its session ended; {COME_BACK}. (Written by pr-watch.)")
@@ -119,10 +130,7 @@ def turn(config, now, answering, review_of, pending):
         if waiting and channel.once(config, repo_name, number, lambda kept: kept.get("unanswered") != asked,
                                     {"unanswered": asked}):
             who, since = waiting
-            because = ("its session ended" if record.get("left") else "it is still joining" if not record.get("joined")
-                       and not record.get("joinWhy") else f"nobody joined: {record['joinWhy']}" if not record.get("joined")
-                       else "its session runs but did not answer (busy, or its watch stopped): Open terminal shows it")
             append(record["file"], now, channelfile.CLOSER, who,
-                   f"no answer from {channel.ALIAS} since {channel.local_time(since)[11:]}: {because}")
+                   f"no answer from {channel.ALIAS} since {channel.local_time(since)[11:]}: {no_answer_why(record)}")
             said.append(f"{repo_name} PR {number}: no answer on channel {record['name']} since {since}")
     return said

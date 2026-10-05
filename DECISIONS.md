@@ -363,6 +363,12 @@ shipped is in `CHANGELOG.md`.
   Each side shows busy, idle or gone from Claude Code's own session list (`~/.claude/sessions/<pid>.json`, read only
   by bin/presence.py): the review's side by its session id, the repo's side as every session open in the repo's
   folder that pr-watch did not start; messages still go through the file.
+  A join typed into the review's window counts only once seen sent (bin/paneinput.py: one bracketed paste, Enter, its
+  input line empty again or its log has it; Enter once more); never seen: the card says "the review was not told to
+  join: Open terminal and press Enter", never joined, with one Errors record. The review "listens" only while its
+  watch of the channel's file runs; idle without it, "idle, not watching".
+  Why: on 2026-10-05 the join line sat in the review's window as `[Pasted text #1][Pasted text #2 +1 lines]` while
+  the card said "joined by review · review: idle, listening", and the author's message got no answer.
   Why: the messaging trial (`specs/sendmessage-trial.md`): Claude Code's session messaging holds each message for an
   approval between sessions in other permission modes; the maintainer: "if there's a more efficient way, this is
   what I want".
@@ -916,6 +922,8 @@ shipped is in `CHANGELOG.md`.
   cut to fit, and "1 commit of feature/x (#72) is not in this branch"): the words of every card behind its base.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
+  And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open
+  terminal and press Enter", "idle, not watching", its gallery state): the channel box must never say joined for it.
   And by about 0.4 KB for an update whose jobs all ended (`ui/updatejobs/`: the hover's "Nothing it waited for runs
   now" and Update installing at once): the Update button and its dialog must say it at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:

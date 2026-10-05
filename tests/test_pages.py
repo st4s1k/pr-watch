@@ -1041,23 +1041,29 @@ class Pages(unittest.TestCase):
             "{joined: 'fresh', joinWhy: 'Claude Code no longer has its session', answering: true}",
             "{joinWhy: 'tmux or Claude Code is not installed'}", "{}", "{closing: '2026-10-03T10:00:00Z'}",
             "{left: '2026-10-03T10:00:00Z', joinWhy: 'its session ended'}",
-            "{closed: '2026-10-03T10:00:00Z', closeWhy: 'all fixed at 6bc7a0c', noAck: ['api']}")],
+            "{closed: '2026-10-03T10:00:00Z', closeWhy: 'all fixed at 6bc7a0c', noAck: ['api']}",
+            "{joined: 'not sent', joinWhy: 'the review was not told to join: Open terminal and press Enter', answering: true}")],
             ["Channel api-199 open · joined by review", "Channel api-199 open · joined by review, reopened with its memory · its session has ended",
              "Channel api-199 open · joined by a new review session with its findings (its own: Claude Code no longer has its session)",
              "Channel api-199 open · nobody joined: tmux or Claude Code is not installed",
              "Channel api-199 open · the review is joining…", "Channel api-199 closing… waiting for acks",
              "Channel api-199 open · the review left · Open channel brings it back",
-             "Channel api-199 closed: all fixed at 6bc7a0c · no ack from api"])
+             "Channel api-199 closed: all fixed at 6bc7a0c · no ack from api",
+             "Channel api-199 open · the review was not told to join: Open terminal and press Enter"],
+            "a join line left in the review's window is never \"joined\"")
         self.assertEqual(page.js(f"{drawn}({{noAnswer: true, last: {{text: 'pr-watch → api: no answer from review since "
                                  "16:23: its session ended', at: '2026-10-03T10:00:00Z'}}).querySelector('.clast').className"),
                          "clast cwait", "pr-watch's no-answer line stands out")
-        side = "(alias, state, since) => ({alias, state, since, sessions: []})"
+        side = "(alias, state, since, watching) => ({alias, state, since, watching, sessions: []})"
         self.assertEqual(page.js(f"(s => [{drawn}({{joined: 'reopened', answering: false, sides: [s('review', 'idle'), s('api', 'busy')]}})"
-                                 ".querySelector('.chead').textContent, ...[[s('review', 'idle'), s('api', 'busy')], [s('review', 'busy'),"
+                                 ".querySelector('.chead').textContent, ...[[s('review', 'idle', null, true), s('api', 'busy')],"
+                                 " [s('review', 'idle', null, false), s('api', 'idle')], [s('review', 'idle'), s('api', 'idle')], [s('review', 'busy'),"
                                  " s('api', 'gone', '2026-10-03T15:40:00Z')], [s('review', 'gone', null), s('api', 'none')]].map(sides =>"
                                  f" {drawn}({{joined: 'open session', sides}}).querySelector('.csides').textContent)])({side})"),
                          ["Channel api-199 open · joined by review, reopened with its memory",
                           "review: idle, listening · api: busy",
+                          "review: idle, not watching · api: idle",
+                          "review: idle · api: idle",
                           "review: busy · api: gone since " + page.js("when('2026-10-03T15:40:00Z')"),
                           "review: gone · api: no session open there"],
                          "with Claude Code's session list the sides say who is there, not \"its session has ended\"")

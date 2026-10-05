@@ -6,12 +6,14 @@
 const channelUi = (() => {
   const {html, render: paint} = htmPreact;   // render(): the page's, after a press
   const JOINED = {"open session": () => "joined by review", "reopened": () => "joined by review, reopened with its memory",
-    "fresh": c => `joined by a new review session with its findings (its own: ${c.joinWhy})`};
+    "fresh": c => `joined by a new review session with its findings (its own: ${c.joinWhy})`,
+    "not sent": c => c.joinWhy};                        // its join line sits in its window: never "joined"
   const who = c => JOINED[c.joined] ? JOINED[c.joined](c) : c.left ? "the review left · Open channel brings it back"
     : c.joinWhy ? `nobody joined: ${c.joinWhy}` : "the review is joining…";
-  const SIDE = {                                       // a side's state in words: the review listens while it is idle
+  const LISTENS = {true: "idle, listening", false: "idle, not watching"};   // the review's watch of the file runs, or not
+  const SIDE = {                                       // a side's state in words
     busy: () => "busy",
-    idle: s => s.alias === "review" ? "idle, listening" : "idle",
+    idle: s => LISTENS[s.watching] || "idle",
     gone: (s, when) => s.since ? `gone since ${when(s.since)}` : "gone",
     none: () => "no session open there",
   };
@@ -93,12 +95,14 @@ const channelUi = (() => {
     last: {text: "review → api: the open findings of the private review of #199", at: "2026-10-03T15:40:00Z"}}, more)});
   const side = (alias, state, more = {}) => Object.assign({alias, state, since: null, sessions: []}, more);
   return Object.assign(part("channel", {draw, frame: "panel chan", states: {
-    "both there": open({sides: [side("review", "idle", {sessions: [{name: "private review api #199", busy: false}]}),
+    "both there": open({sides: [side("review", "idle", {watching: true, sessions: [{name: "private review api #199", busy: false}]}),
       side("api", "busy", {sessions: [{name: "API-12", busy: true}, {name: "API-7", busy: false}]})]}),
     "the other side gone": open({sides: [side("review", "busy"), side("api", "gone", {since: "2026-10-03T15:40:00Z"})]}),
     "review gone, nobody in the repo": open({sides: [side("review", "gone", {since: "2026-10-03T15:40:00Z"}), side("api", "none")]}),
     "no session list": open({answering: false}),
     "joining": open({joined: null, last: null}),
+    "join not sent": open({joined: "not sent", joinWhy: "the review was not told to join: Open terminal and press Enter",
+      sides: [side("review", "idle", {watching: false}), side("api", "busy")]}),
     "closing": open({closing: "2026-10-03T15:40:00Z"}),
     "review left": open({joined: null, left: 1, joinWhy: "its session ended"}),
     "no answer": open({noAnswer: true, last: {text: "pr-watch → api: no answer from review since 16:23", at: "2026-10-03T15:40:00Z"}}),

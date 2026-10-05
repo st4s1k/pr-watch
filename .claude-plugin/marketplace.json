@@ -1,0 +1,11 @@
+{
+  "name": "ticket-tools",
+  "owner": { "name": "Alex Kim" },
+  "plugins": [
+    {
+      "name": "ticketboard",
+      "source": "./ticketboard",
+      "description": "/ticketboard: the ticket-workflow skill's progress for one story, in a pane, and one status line. Only in service repos with a tickets folder."
+    }
+  ]
+}

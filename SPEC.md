@@ -62,3 +62,23 @@ folder or any repo.
   `claude plugin install ticketboard@ticket-tools --scope user`; version 0.1.0. The maintainer checks it in an orders
   session with `/reload-plugins`, then `/ticketboard`.
 - This folder is its own git repo, local only.
+
+## Decided while building (0.1.0)
+
+The spec check found three gaps; the maintainer moved on, so these defaults were built. Each is one place to change.
+
+- **Other repo, draft.** A subtask whose Where names another repo (platform) is read there, through the channel's
+  participant path: a branch and an open PR there count. A `draft-API-n/` folder (or a `**Drafted` line) counts as
+  Code and Tests done, Branch not cut. Fixture: 4271 is 5/6, 4273 is 2/6.
+- **Bar, active, blocked.** The bar counts steps (3 subtasks × 6 = 18), the same cells as the rows; done steps take
+  their row's colour. Active follows the rule above (4271 and 4272 in the fixture, not the mockup's 4273). "Blocked"
+  only when WORK.md's blocker section names the subtask; a drafted subtask that waits for a PR or a release is
+  "waiting" (amber).
+- **Verify and CI.** Verify is the local build (done once a PR exists, or its box is ticked). CI goes on the Hand
+  over line: Hand over is done when the PR is open and CI is green, blue while CI runs, red when it fails.
+- **Opened by the skill.** The mod adds a tool, `mcp__ticketboard__open {key}`; the ticket-workflow skill calls it when
+  a ticket starts or resumes. So the mod runs in any interactive session in a service repo (its name has a folder under
+  the tickets folder), not only on a ticket branch; timers read only once a story is found. Opened by the tool, the
+  pane shows only in a terminal of 144 columns or more (110 once opened by hand); narrower, a toast says
+  `/ticketboard`. Before WORK.md exists the board shows the planning steps 1–6 from the folder.
+- **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

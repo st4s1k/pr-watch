@@ -426,6 +426,13 @@ export function notes(d) {
       text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' → ' + plural(inQueue, 'bug item') + ' queued' : '') })
   }
   for (const x of d.stuck || []) if (!/^(stopped|bugs-stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
+  // A build at twice its usual cost, once per item (the maintainer: "yes" to a toast for it, after one cost 29.9 M
+  // against a usual 5.4 M and nobody saw it until it was done)
+  for (const [who, f, usual] of [['', d.flight, d.usual_build], ['Bug runner: ', d.bugs && d.bugs.flight, d.bugs && d.bugs.usual_build]]) {
+    if (f && f.item && f.units && usual && f.units >= 2 * usual) {
+      out.push({ key: 'costly:' + f.item, text: who + cut(f.item, 60) + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
+    }
+  }
   return out
 }
 

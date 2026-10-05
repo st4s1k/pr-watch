@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Another reviewer's approval is not news, and a pass that finds nothing new still leaves Your turn
+- **Fixed** Another reviewer's approval with no text and no comments, also one GitHub dismissed since, no longer
+  counts as news: no event, no review pass and no "replied" on the card. An approval with text or comments, or a
+  change request, still does.
+- **Fixed** A review pass at a head already reviewed no longer takes itself for a duplicate: it reads what came since,
+  ends as usual and records its mark, so the card leaves Your turn. Before, it sat in Your turn with Review now,
+  waiting on nothing.
+- **Changed** `watch-prs.py end-pass --no-mark` is for an early stop only: it is refused (exit 4, nothing done) with a
+  verdict, a triage note, or the pass's status at its last step.
+
 ## v1.76.0 · 2026-10-05
 
 ### A rebase by pr-watch moves the PRs of yours built on the rebased one

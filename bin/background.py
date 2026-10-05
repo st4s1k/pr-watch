@@ -182,9 +182,9 @@ nothing was posted). Its "review level" and "verdict" lines say what this pass m
 "ticket" line names the PR's ticket; with none there is no ticket to read: review the PR against its description.
 End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict \
 approve|request|comment, as its verdict line says] [--note <triage note file>] (the lock off, the verdict, the note, \
-the mark and the release).
-Every early stop ends the pass too, even one before start-pass: after it, end-pass with --no-mark; before it, \
-{watch} release {repo} {pr} {session}. That tells pr-watch the pass is over.
+the mark and the release), also when it found nothing new: its mark records that it read what came since.
+Only an early stop (a gate, an error) ends otherwise, even one before start-pass: after it, end-pass with --no-mark; \
+before it, {watch} release {repo} {pr} {session}. That tells pr-watch the pass is over.
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
 this pass).
 The pass has {limit} minutes; then pr-watch stops this session.

@@ -323,6 +323,16 @@ shipped is in `CHANGELOG.md`.
   already reviewed leaves the line with one line in the actions log.
   Why: the maintainer: "why are we reviewing again? did the checksum of the branch change?"; a check that read the
   marks just before a pass saved its own reported the push again, and a second pass approved the same head.
+- **Another reviewer's approval with no text is not news; a pass that ran to its end always records its mark.** An
+  approval with no text and no inline comments (asked once, by the review's id), also one GitHub dismissed since, makes no
+  event, no pass and no "replied" on the card; one with text or comments, or a change request, still does
+  (bin/passmark.py). A pass at a head already reviewed is for what came since, not a duplicate (start-pass says
+  `since:`); it ends as usual and marks, also when it found nothing new: the mark's time moves. `--no-mark` is for an
+  early stop only: end-pass refuses it with a verdict, a triage note or the status at step 6; with no verdict at the
+  same head, the mark keeps what the earlier pass found.
+  Why: seen 2026-10-05 on a Comments-only PR: another reviewer's bare approval started a second pass, which took the
+  record of the head for a duplicate and ended with `--no-mark`; the card sat in Your turn with "<them> replied" and
+  Review now, waiting on nothing, and a press would have run a third pass that found nothing again.
 - **A push to the head a running pass reads is never shown in the queue; it stays and runs only if that pass ends by
   itself with nothing recorded.** actions.log says "the running review already reads it"; a pass that records drops
   it at its start; a Stop, a second time-limit stop or a pass that died takes it off too (not tried again). A newer

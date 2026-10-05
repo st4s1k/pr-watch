@@ -9,7 +9,7 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      {"read": N, "reviews": [...]}} (added just before the Nth read of that PR's
                                      reviews: another poster in between), runs, issue_comments (each may have "node_id", else IC_<id>,
                                      and "minimized"),
-                                     review_comments, "error" (makes every call on it fail), behind {"<head sha>": N} (compare
+                                     review_comments (a review's own: by "pull_request_review_id"), "error" (makes every call on it fail), behind {"<head sha>": N} (compare
                                      <main>...<head>: behind_by, else 0), merge_base {"<head sha>": sha}
                                      (its merge_base_commit, else main), branches {"<name>": head sha}
                                      (branches/<name>: else main_sha), pr_commits {"<pr>": [commits as
@@ -28,7 +28,7 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
 
 Supported: --version; auth status [--hostname] (a host "down" fails it as a revoked token would, as real gh does);
 auth login --web; auth refresh; api (GET, and -X/-f/--input writes, answered with the review or comment and its
-html_url; comments paged by per_page and page; one review by its id, with its node_id) with --jq for the simple forms
+html_url; comments paged by per_page and page; one review by its id, with its node_id, and its comments) with --jq for the simple forms
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the head's
 statusCheckRollup contexts (checks, below), and any mutation
@@ -317,6 +317,10 @@ def api():
         if not found:
             die("gh: Not Found (HTTP 404)")
         return emit(dict(found[0], node_id=node_of(found[0])), expr)
+    of_review = re.match(r"^/pulls/(\d+)/reviews/(\d+)/comments$", rest)
+    if of_review:                                      # one review's inline comments
+        return emit([c for c in data.get("review_comments", {}).get(of_review.group(1), [])
+                     if str(c.get("pull_request_review_id")) == of_review.group(2)], expr)
     if rest == "/actions/runs":
         return emit({"workflow_runs": data.get("runs", {}).get(params.get("head_sha", ""), [])}, expr)
     comments = re.match(r"^/(issues|pulls)/(\d+)/comments$", rest)

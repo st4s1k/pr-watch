@@ -1814,13 +1814,16 @@ class Pages(unittest.TestCase):
         """Item: while an update of the app installs, a line over the cards says "Updating to v… · the app restarts
         by itself to finish" (a git checkout's: none); after it, What's new opens by itself, once, with every release
         since the version the page last showed: not on a plain reload, not while it installs, never in a page that
-        had no version before. Close marks it seen."""
+        had no version before. Close marks it seen. The server's sections are this checkout's own CHANGELOG.md, which
+        has no "Unreleased" right after a release: an update is from one of its releases, never from a version the
+        test assumes (since the running one or "v9.9.8": nothing then)."""
         self.seen("v0.0.1")                                 # kept by pr-watch: a page with no storage of its own (as on a
         page = self.page(before=STORAGE_OFF)                # new port) knows it
         version = page.js("state.update.version")
         page.wait(self.WN_OPEN)
         since = page.js("fetch('/api/whatsnew' + Q + '&since=v0.0.1').then(r => r.json()).then(d => d.entries.map(e => e.title))")
         self.assertGreater(len(since), 1, "an update that jumped releases: each of them")
+        earlier = since[-1]                                # a release before the running one: what an update came from
         self.assertEqual(page.js("[...$('dlgBody').querySelectorAll('.entry .etitle')].map(e => e.textContent)"), since)
         self.assertIn("from v0.0.1", page.js("$('dlgSub').textContent"))
         self.assertEqual(page.js("[$('toast').classList.contains('show'), $('wnOff').checked, document.activeElement.textContent]"),
@@ -1832,6 +1835,7 @@ class Pages(unittest.TestCase):
         page.wait("document.querySelectorAll('.card').length > 0 && versionNoted")
         self.assertFalse(page.js("$('dialog').classList.contains('open') || $('toast').classList.contains('show')"))
         # while it installs: the line over the cards, and What's new only once it is done
+        self.seen(earlier)
         page.js("window.craft = null; const real = window.fetch; window.fetch = async (url, opts) => {"
                 " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
                 " const data = window.craft(await (await real(url, opts)).json());"
@@ -1849,8 +1853,8 @@ class Pages(unittest.TestCase):
         page.click("#dlgB1")
         self.box.wait_for(lambda: self.ui()["whatsNewSeen"] == "v9.9.9")
         # an error toast stays: What's new comes once it is closed
-        self.seen("v9.9.8")
-        page.wait("load().then(() => state.whatsNewSeen === 'v9.9.8')")
+        self.seen(earlier)
+        page.wait(f"load().then(() => state.whatsNewSeen === {json.dumps(earlier)})")
         page.js("versionNoted = false; toast('Updated, but re-applying it failed', true); noteVersion(); 0")
         self.assertEqual(page.js("[$('toastText').textContent, versionNoted, $('dialog').classList.contains('open')]"),
                          ["Updated, but re-applying it failed", False, False])

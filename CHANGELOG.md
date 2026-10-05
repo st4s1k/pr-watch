@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The update test passes again after a release
+- **Fixed** The test of the "Updating to …" line and What's new after an update failed every time right after a
+  release. Its server reads this checkout's own CHANGELOG.md, and the test assumed it had an "Unreleased" section,
+  which a release removes. The test now takes the release the update came from out of the server's own list.
+
 ## v1.73.1 · 2026-10-05
 
 ### The My PRs Auto-rebase test passes every time

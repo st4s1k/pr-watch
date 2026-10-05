@@ -5,7 +5,7 @@
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1161,
-    "bin/background.py": 2493,
+    "bin/background.py": 2466,
     "bin/conflicts.py": 457,
     "bin/pr-watchd.py": 770,
     "bin/prwatch.py": 3065,

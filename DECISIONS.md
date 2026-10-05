@@ -454,6 +454,18 @@ shipped is in `CHANGELOG.md`.
   "I just hoped the session and the channel would remain open until all fixes are shipped and acknowledged"; a push
   had started a new private review that killed the joined session without a word, and its findings never reached
   the channel.
+- **A push the channel's review reads counts as that head's review.** The review answering on a PR's channel reads a
+  push the other side announces (`channelread.py start`), writes its findings as a private review does and records
+  them (`channelread.py end`): fixed, new and still open, the result posted in the channel, and the private review
+  queued for that head leaves the queue ("already read in channel <name>"). Its start and findings files are its own
+  (`<pr>.channel.*`), so a private review of the PR never deletes its draft; while it reads (a pass's time limit at
+  most, and only while its session answers there), no private review of the PR starts and Review now says why; it
+  records only a head not reviewed yet, never while a private review of the PR runs, never over a review that moved
+  meanwhile (a newer one, a rebase that carried it); stopped before its end, it records nothing and the queued review
+  runs.
+  Why: asked with the rule above and left out of it, since both sides shared the PR's start and findings files; each
+  push the channel's review had read got a second private review of the same head, the token cost the maintainer
+  keeps asking to cut ("be more conservative on the token usage").
 - **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
   busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews

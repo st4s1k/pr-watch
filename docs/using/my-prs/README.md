@@ -123,10 +123,16 @@ without the button.
   a push starts the next private review as always, in a session of its own, and leaves it alone; **Open terminal**
   on the card reaches it once no pass runs. Each new private review posts its result in the channel: what is new
   (in the words of **Copy as prompt**), fixed and still open, by id.
-- The review's session may only edit that channel's file and read; it changes nothing in the repo. It marks each
-  finding the other side answers, as the card's box does: Done for a fix it sees at a pushed head, Not relevant for
-  one left as is (the card shows *"left as is: <their reason>"* under it, and later reviews never raise it again). A
-  push the other side announces it reads, and the next private review of that head posts its result.
+- The review's session may only edit that channel's file and its own findings file, and read; it changes nothing in
+  the repo. It marks each finding the other side answers, as the card's box does: Done for a fix it sees at a pushed
+  head, Not relevant for one left as is (the card shows *"left as is: <their reason>"* under it, and later reviews
+  never raise it again).
+- **A push the other side announces, the review reads, and that reading is the head's review.** It records what the
+  push fixed, what is new and what is still open, as a private review does, and posts that result in the channel; the
+  private review queued for that head leaves the queue (Activity: *"already read in channel api-199"*), so the head
+  is not reviewed twice. While it reads (a review's time limit at most, and only while its session runs), no
+  private review of the PR starts and **Review now** says so; a reading stopped before its end records nothing, and
+  the queued review runs as before.
 - **Nobody is left waiting.** Leaving and closing are said in the channel and acknowledged (`<side> → <them>: ack`).
   If the review's session ends (killed, crashed, its window closed), pr-watch writes its leave line for it and the
   card says *"the review left · Open channel brings it back"*; **Open channel** then joins it again. A message to the

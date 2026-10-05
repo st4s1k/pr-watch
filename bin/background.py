@@ -74,10 +74,11 @@ At the end of each cycle, tick():
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
     ("already reviewed at 7a39580", once in actions.log) and leaves the queue;
   - a push to the head a pass of that PR that runs now reads (its claim's head; a private review's, from its
-    self-start) is never shown in the queue: "pushed 3404c3e: the running review already reads it". It stays in
-    queue.json, so it runs after that pass only if that pass ends by itself with nothing recorded (self-end --none,
-    end-pass --no-mark); a pass that records drops it at its start; one stopped (Stop, its time limit twice) or that
-    died takes it off with it (not tried again). A newer head is queued and shown, again after that pass;
+    self-start; the channel's review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
+    review already reads it". It stays in queue.json, so it runs after that pass only if that pass ends by itself
+    with nothing recorded (self-end --none, end-pass --no-mark, channelread.py end --none); a pass that records
+    drops it at its start; one stopped (Stop, its time limit twice) or that died takes it off with it (not tried
+    again). A newer head is queued and shown, again after that pass;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill missing);
   - two queues, PR reviews (other people's PRs) and My PRs (private reviews of yours), each run up to
@@ -155,6 +156,7 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
 import prwatch  # noqa: E402
+import readsnow  # noqa: E402
 import refs  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfdescribe  # noqa: E402
@@ -196,7 +198,8 @@ This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py", "selfmark.py", "localreview.py")   # pr-watch's own: a description needs no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py", "selfmark.py", "localreview.py",
+             "channelread.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -390,7 +393,8 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     tag, counts, said = f"{repo['name']} PR {number}", None, []
     moved = PUSH_TO.search(event or "")
     head = head or (moved.group(1) if moved else None)
-    read = bool(why and moved and not (asked or retried)) and already_read(reads_now(config, repo["name"], number), head)
+    read = bool(why and moved and not (asked or retried)) \
+        and readsnow.already_read(readsnow.reads_now(config, repo["name"], number), head)
     if read:                                              # no wait for the author either: it shows only if that
         said.append((f"{tag}: pushed {head[:7]}: the running review already reads it", None))   # pass records nothing
     if why == "auto" and event and not (read or retried or asked) and prwatch.quiet_minutes(config) and by_author(event):
@@ -911,41 +915,6 @@ def begun(config, session):
                 return
 
 
-def reads_now(config, repo_name, number, sessions=None, claims=None):
-    """(head, text): what the pass of this PR that runs now reads, (None, None) when none runs or it has not read the
-    PR yet. A private review: the head and the title-and-description hash its self-start read (begun()); someone
-    else's PR: the head of its live claim (start-pass's, or a pass by hand), text None."""
-    sessions = load(home(config, "sessions.json"), {}) if sessions is None else sessions
-    for record in sessions.values():
-        if isinstance(record, dict) and record.get("private") and not record.get("passEndedAt") \
-                and not record.get("conflict") \
-                and record.get("repo") == repo_name and str(record.get("pr")) == str(number):
-            return record.get("head"), record.get("text")
-    claims = prwatch.live_claims(config) if claims is None else claims
-    claim = claims.get((repo_name, int(number))) if str(number).isdigit() else None
-    return (claim or {}).get("head"), None
-
-
-def already_read(running, head, text=None):
-    """True when the pass that runs now (reads_now()) reads `head` (whole, or its first 7) and, for a private review,
-    the same title and description (`text`): a queue entry for them would only be dropped at its start."""
-    have, read = running
-    return bool(have and head and len(head) >= 7 and have.startswith(head) and (not text or read == text))
-
-
-def entry_reads(config, entry):
-    """(head, text) a queue entry is for: its own (kept since this rule), else for a private review from before it the
-    newest the watcher put in line (the record's pushSeen and textSeen, or the head first seen); else (None, None)."""
-    if entry.get("head"):
-        return entry["head"], entry.get("text")
-    if not entry.get("private"):
-        return None, None
-    record = selfreview.read(config, entry.get("repo"), entry.get("pr")) or {}
-    if record.get("head"):
-        return record.get("pushSeen") or record["head"], record.get("textSeen")
-    return load(selfreview.seen_path(config, entry.get("repo"), entry.get("pr")), {}).get("head"), None
-
-
 def shown(config, entry, sessions, claims, repos):
     """False for a queue entry nobody needs to see: one for the head (and text) the pass of its PR that runs now reads
     (it runs after that pass only if the pass ends by itself with nothing recorded; a Stop or a death drops it:
@@ -953,22 +922,22 @@ def shown(config, entry, sessions, claims, repos):
     (its start drops it). A Review now or a retry is always shown."""
     if entry.get("asked") or entry.get("retried") or entry.get("conflict"):
         return True
-    head, text = entry_reads(config, entry)
-    if already_read(reads_now(config, entry.get("repo"), entry.get("pr"), sessions, claims), head, text):
+    head, text = readsnow.entry_reads(config, entry)
+    if readsnow.already_read(readsnow.reads_now(config, entry.get("repo"), entry.get("pr"), sessions, claims), head, text):
         return False
     if not entry.get("head"):
         return True
     if entry.get("private"):
         done = selfreview.read(config, entry.get("repo"), entry.get("pr")) or {}
-        return not already_read((done.get("head"), done.get("text")), head, text)
+        return not readsnow.already_read((done.get("head"), done.get("text")), head, text)
     repo = repos.get(entry.get("repo"))
     done = (load(prwatch.review_state_file(config, repo), {}).get(str(entry.get("pr"))) or {}) if repo else {}
-    return not already_read((done.get("head"), None), head)
+    return not readsnow.already_read((done.get("head"), None), head)
 
 
 def drop_hidden(config, running, repo_name, number):
     """A pass that was stopped (Stop, its time limit twice) or died is not tried again: the entry hidden behind it
-    (shown(): for the head it read, `running` from reads_now() before its end) leaves the queue with it. Returns
+    (shown(): for the head it read, `running` from readsnow.reads_now() before its end) leaves the queue with it. Returns
     what to log."""
     path = home(config, "queue.json")
     if not running[0] or not os.path.exists(path):
@@ -977,7 +946,7 @@ def drop_hidden(config, running, repo_name, number):
         entries = load(path, [])
         kept = [entry for entry in entries if (entry.get("repo"), str(entry.get("pr"))) != (repo_name, str(number))
                 or entry.get("asked") or entry.get("retried") or entry.get("conflict")
-                or not already_read(running, *entry_reads(config, entry))]
+                or not readsnow.already_read(running, *readsnow.entry_reads(config, entry))]
         if len(kept) == len(entries):
             return []
         prwatch.write_json(path, kept)
@@ -1040,6 +1009,7 @@ def slots(config, sessions):
             busy[queue_of(record)] += 1
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
+    runs |= readsnow.channel_busy(config)                 # the channel's review reads a push of it: none starts
     for name, record in load(home(config, "reopened.json"), {}).items():   # your folder: a reopened session holds it
         if isinstance(record, dict) and channel.holds(config, name, record.get("session")):
             continue                                      # too, but not one that only answers on its channel
@@ -1367,7 +1337,7 @@ def settle_one(config, sessions, name, now):
         screen = last_screen(config, name, server, how)
         if server:
             kill(name)
-        running = reads_now(config, record.get("repo"), record.get("pr"), {name: record})   # before its claim goes
+        running = readsnow.of_pass(config, record)   # before its claim goes
         note = end_pass(config, record, "ended")
         refused(config, record)
         drop_copy(config, record)
@@ -1384,7 +1354,7 @@ def settle_one(config, sessions, name, now):
             + drop_hidden(config, running, record.get("repo"), record.get("pr"))   # an error: report() announced it
     if now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"])):
         kill(name)
-        running = reads_now(config, record.get("repo"), record.get("pr"), {name: record})   # before its claim goes
+        running = readsnow.of_pass(config, record)   # before its claim goes
         note = end_pass(config, record, "stopped")
         refused(config, record)
         drop_copy(config, record)
@@ -1988,7 +1958,7 @@ def end(config, repo_name, number, by="the dashboard"):
             f"{noun(record)} session ended: closed from {by} (tmux {name})" if note is None
             else f"background review closed from {by} while a recheck ran (tmux {name}){note}"))
         return True, f"{repo_name} #{number}: session closed" + ("" if note is None else ", its recheck stopped" + note)
-    running = reads_now(config, repo_name, number, {name: record})   # before its claim goes
+    running = readsnow.of_pass(config, record)   # before its claim goes
     note = end_pass(config, record, "stopped")
     jobwait.ended(config)                                 # its status loop is stopped: an update that waited tries now
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {noun(record)} stopped from {by}{note}")
@@ -2111,6 +2081,9 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "not yours"
         return False, f"{short} is {what}: no private review", False
+    reading = readsnow.channel_reads(config, repo["name"], number)[0]   # bin/channelread.py
+    if readsnow.already_read((reading, None), pr["headRefOid"]):
+        return False, f"{short}: the review in its channel reads {reading[:7]} now; its result comes there", False
     done = reviewed_at(config, repo, number, pr)
     if done:
         return False, (f"{short}: already reviewed at {done[:7]}; a new push or an edit of its description gets a "

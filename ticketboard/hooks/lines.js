@@ -101,6 +101,21 @@ function trackSegs(steps, w) {
   return segs
 }
 
+// Words into lines of at most `width` characters
+export function wrap(text, width) {
+  const lines = []
+  let line = ''
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    if (line && (line + ' ' + word).length > width) {
+      lines.push(line)
+      line = ''
+    }
+    line = line ? line + ' ' + word : fit(word, width)
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
 // The opened steps of one subtask: a small tree under its row, then what is next
 function stepRows(s, cols, indent, rows) {
   const room = cols - indent - 4 - 2 - 11
@@ -127,6 +142,14 @@ function stepRows(s, cols, indent, rows) {
       segs: spread([T(' '.repeat(indent)), T('├─ ', { d: true }), prBtn(p, s.key + '-'), T(' '.repeat(Math.max(1, 6 - num.length))),
         T(fit((p.follow ? 'follow-up: ' : '') + p.title, cols - indent - 3 - 6 - stateW - 2), { d: true })], state, cols),
     })
+  }
+  if (s.blocker) {
+    // The blocker in WORK.md's own words, under the steps: up to four lines
+    wrap(s.blocker, room).slice(0, 4).forEach((line, i, all) => rows.push({
+      key: s.key + '-blocker-' + i,
+      segs: [T(' '.repeat(indent)), T(i ? '│  ' : '├─ ', { d: true }), T(i ? ' ' : '!', { c: 'amber' }), T(' '),
+        T(pad(i ? '' : 'blocked', 11), { c: 'amber' }), T(i === all.length - 1 && wrap(s.blocker, room).length > 4 ? fit(line + ' …', room) : line, { d: true })],
+    }))
   }
   if (s.next) {
     rows.push({

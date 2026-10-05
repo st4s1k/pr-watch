@@ -64,13 +64,13 @@ class Story(unittest.TestCase):
         s = self.subs['ABC-101']
         self.assertEqual(s['repo'], '/work/acme-platform')
         self.assertEqual(self.steps('ABC-101'), ['done'] * 5 + ['todo'])
-        self.assertEqual(s['state'], 'waits merge · PR #353')
-        self.assertEqual(s['tone'], 'amber')
+        self.assertEqual(s['state'], 'approved · PR #353')
+        self.assertEqual(s['tone'], 'green')
 
     def test_an_open_pr_with_ci_running_is_handing_over(self):
         s = self.subs['ABC-102']
         self.assertEqual(self.steps('ABC-102'), ['done', 'done', 'done', 'done', 'now', 'todo'])
-        self.assertEqual(s['steps'][4]['fact'], 'PR #152 into feature/ABC-99 · CI 402668: 3 passed, 1 running')
+        self.assertEqual(s['steps'][4]['fact'], 'PR #152 into feature/ABC-99 · CI running')
         self.assertEqual(s['steps'][5]['fact'], 'after #150 merges')
         self.assertEqual(s['state'], 'CI running · PR #152')
         self.assertEqual(s['tone'], 'blue')
@@ -79,7 +79,10 @@ class Story(unittest.TestCase):
         b = board(facts=facts_with(runs={}))
         s = next(x for x in b['subtasks'] if x['key'] == 'ABC-102')
         self.assertEqual(s['steps'][4]['state'], 'done')
-        self.assertEqual(s['state'], 'waits merge · PR #152')
+        self.assertEqual(s['state'], 'waits review · PR #152')
+        # a check that is not required failed: noted, not a CI failure
+        self.assertEqual(s['steps'][4]['fact'], 'PR #152 into feature/ABC-99 · CI passed')
+        self.assertEqual((s['prs'][0]['ci'], s['prs'][0]['ci_optional']), ('CI: 1 passed · 1 optional failed', 1))
 
     def test_failed_ci_and_a_merged_pr(self):
         failed = {'feature/ABC-102': [{'databaseId': 1, 'status': 'completed', 'conclusion': 'failure',
@@ -99,6 +102,50 @@ class Story(unittest.TestCase):
         checks = {'152': [{'name': 'build', 'bucket': 'cancel'}, {'name': 'build', 'bucket': 'pending'}]}
         s = next(x for x in board(facts=facts_with(checks=checks, runs={}))['subtasks'] if x['key'] == 'ABC-102')
         self.assertEqual(s['state'], 'CI running · PR #152')
+
+    def test_comments_changes_and_approvals(self):
+        def sub_with(**reviews):
+            b = board(facts=facts_with(runs={}, reviews=dict({'353': {'decision': 'APPROVED', 'approvals': 1}}, **reviews)))
+            return b, next(x for x in b['subtasks'] if x['key'] == 'ABC-102')
+        b, s = sub_with(**{'152': {'comments': 2, 'threads': 3}})
+        self.assertEqual((s['state'], s['tone'], s['group']), ('2 comments · PR #152', 'red', 'needs you'))
+        self.assertEqual(s['next'], 'answer 2 comments on PR #152')
+        self.assertEqual(b['attention'], [{'number': 152, 'url': 'https://github.example/acme/acme-invoices/pull/152',
+                                           'status': '2 comments', 'key': 'ABC-102'}])
+        self.assertEqual([p['number'] for p in b['approved']], [353])
+        b, s = sub_with(**{'152': {'changes': 1, 'comments': 2}})
+        self.assertEqual((s['state'], s['next']), ('changes asked · PR #152', 'address the requested changes on PR #152'))
+        b, s = sub_with(**{'152': {'decision': 'APPROVED', 'approvals': 2}})
+        self.assertEqual((s['state'], s['tone'], s['next']), ('approved · PR #152', 'green', 'merge PR #152'))
+
+    def test_a_required_check_that_failed_is_a_ci_failure(self):
+        checks = {'152': [{'name': 'test', 'bucket': 'fail', 'required': True}, {'name': 'scan', 'bucket': 'pass'}]}
+        s = next(x for x in board(facts=facts_with(checks=checks, runs={}))['subtasks'] if x['key'] == 'ABC-102')
+        self.assertEqual((s['state'], s['next']), ('CI failed · PR #152', 'fix CI on PR #152 (test)'))
+
+    def test_graphql_answer_to_facts(self):
+        raw = {'data': {'repository': {'pullRequest': {
+            'author': {'login': 'dev-one'}, 'reviewDecision': 'CHANGES_REQUESTED',
+            'latestOpinionatedReviews': {'nodes': [{'state': 'APPROVED', 'author': {'login': 'rev-a'}},
+                                                   {'state': 'CHANGES_REQUESTED', 'author': {'login': 'rev-b'}}]},
+            'reviewThreads': {'nodes': [
+                {'isResolved': False, 'comments': {'nodes': [{'author': {'login': 'rev-b'}}]}},
+                {'isResolved': False, 'comments': {'nodes': [{'author': {'login': 'dev-one'}}]}},
+                {'isResolved': True, 'comments': {'nodes': [{'author': {'login': 'rev-a'}}]}}]},
+            'commits': {'nodes': [{'commit': {'statusCheckRollup': {'contexts': {'nodes': [
+                {'__typename': 'CheckRun', 'name': 'test', 'status': 'COMPLETED', 'conclusion': 'FAILURE', 'isRequired': True},
+                {'__typename': 'CheckRun', 'name': 'scan', 'status': 'IN_PROGRESS', 'conclusion': None, 'isRequired': False},
+                {'__typename': 'CheckRun', 'name': 'old', 'status': 'COMPLETED', 'conclusion': 'CANCELLED', 'isRequired': False},
+                {'__typename': 'StatusContext', 'context': 'stale-main', 'state': 'SUCCESS', 'isRequired': True}]}}}}]},
+        }}}}
+        info = read.pr_info(raw)
+        self.assertEqual(info['checks'], [{'name': 'test', 'bucket': 'fail', 'required': True},
+                                          {'name': 'scan', 'bucket': 'pending', 'required': False},
+                                          {'name': 'old', 'bucket': 'cancel', 'required': False},
+                                          {'name': 'stale-main', 'bucket': 'pass', 'required': True}])
+        self.assertEqual({k: info[k] for k in ('decision', 'approvals', 'changes', 'threads', 'comments')},
+                         {'decision': 'CHANGES_REQUESTED', 'approvals': 1, 'changes': 1, 'threads': 2, 'comments': 1})
+        self.assertEqual(read.pr_info({'errors': ['no']}), read.NO_REVIEW)
 
     def test_a_drafted_subtask_without_a_branch_waits(self):
         s = self.subs['ABC-103']
@@ -134,11 +181,11 @@ class Story(unittest.TestCase):
 
     def test_bar_legend_next_waits_status(self):
         self.assertEqual(self.b['bar'], {'done': 11, 'now': 1, 'total': 18,
-                                         'segments': [{'tone': 'blue', 'steps': 4}, {'tone': 'amber', 'steps': 7}]})
-        self.assertEqual([(l['label'], l['count']) for l in self.b['legend']], [('running', 1), ('waiting', 2)])
+                                         'segments': [{'tone': 'green', 'steps': 5}, {'tone': 'blue', 'steps': 4}, {'tone': 'amber', 'steps': 2}]})
+        self.assertEqual([(l['label'], l['count']) for l in self.b['legend']], [('running', 1), ('waiting', 1), ('approved', 1)])
         self.assertEqual(self.b['next'], 'CI on PR #152 finishes, then review (ABC-102)')
         self.assertEqual(self.b['waits'], 'ABC-103 waits #353 merge, then 0.1.60 release')
-        self.assertEqual(self.b['status'], 'ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353')
+        self.assertEqual(self.b['status'], 'ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
 
     def test_channel_sides_last_message_and_nothing_unanswered(self):
         c = self.b['channels'][0]
@@ -257,10 +304,11 @@ class Older(unittest.TestCase):
         s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'ABC-101')
         self.assertEqual(s['done'], 6)
         self.assertEqual(s['state'], 'follow-ups · PR #360')
+        self.assertEqual([(p['number'], p['status']) for p in s['prs']], [(353, 'merged'), (360, 'waits review')])
         self.assertEqual([(p['number'], p['state'], p['follow']) for p in s['prs']], [(353, 'MERGED', False), (360, 'OPEN', True)])
         self.assertTrue(s['active'])
         self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-up #360 open')
-        self.assertEqual(s['next'], 'review and merge PR #360')
+        self.assertEqual(s['next'], 'get PR #360 reviewed')
 
     def test_every_open_follow_up_pr_shows(self):
         with open(FACTS) as f:

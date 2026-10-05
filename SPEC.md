@@ -94,4 +94,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   follow-ups on `feature/API-n-<suffix>`, open or merged (one `gh pr list --search head:<branch>`), as clickable
   numbers in its row and as lines with title and CI when opened. No story-wide PR button. A Stack card draws the
   chain of open PRs based on other branches, followed through each PR's base down to main, other stories' PRs dim.
+- **0.5.0 reviews** (the maintainer: "I also want to see if there are required CI failures, approves, and
+  unaddressed comments in my PRs"): one GraphQL query per open PR gives its checks (which are required), reviews and
+  unresolved threads. Only a required check failing (or a hand-started test run) makes CI red; a check that is not
+  required is noted as "optional failed". A PR's word, worst first: CI failed, changes asked, N comments (unresolved,
+  last word not the author's), CI running, approved, waits review. Each PR number carries a dot in that colour; the
+  Next card has "Needs you" and "Approved" lines with clickable numbers.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

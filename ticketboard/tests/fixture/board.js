@@ -56,10 +56,10 @@ export default {
    "repo": "/work/acme-platform",
    "current": false,
    "active": true,
-   "group": "waiting",
-   "tone": "amber",
-   "state": "waits merge · PR #353",
-   "brief": "waits merge",
+   "group": "approved",
+   "tone": "green",
+   "state": "approved · PR #353",
+   "brief": "approved",
    "steps": [
     {
      "name": "Branch",
@@ -84,7 +84,7 @@ export default {
     {
      "name": "Hand over",
      "state": "done",
-     "fact": "PR #353 into main · CI: 3 passed"
+     "fact": "PR #353 into main · CI passed"
     },
     {
      "name": "Merged",
@@ -106,9 +106,19 @@ export default {
      "state": "OPEN",
      "title": "Add optional revision to InvoiceIssued",
      "follow": false,
-     "ci": "CI: 3 passed",
+     "ci": "CI: 2 passed",
+     "ci_state": "passed",
+     "ci_failed": [],
+     "ci_optional": 0,
      "branch": "feature/ABC-101",
-     "base": "main"
+     "base": "main",
+     "status": "approved",
+     "tone": "green",
+     "todo": "merge PR #353",
+     "approvals": 1,
+     "changes": 0,
+     "comments": 0,
+     "threads": 0
     }
    ],
    "branch": "feature/ABC-101",
@@ -116,7 +126,7 @@ export default {
    "base": "",
    "drafted": false,
    "waits": "",
-   "next": "review and merge PR #353",
+   "next": "merge PR #353",
    "acs": [],
    "version": ""
   },
@@ -155,7 +165,7 @@ export default {
     {
      "name": "Hand over",
      "state": "now",
-     "fact": "PR #152 into feature/ABC-99 · CI 402668: 3 passed, 1 running"
+     "fact": "PR #152 into feature/ABC-99 · CI running"
     },
     {
      "name": "Merged",
@@ -177,9 +187,19 @@ export default {
      "state": "OPEN",
      "title": "Publish revision from invoices.revision",
      "follow": false,
-     "ci": "CI 402668: 3 passed, 1 running",
+     "ci": "CI 402668: 1 passed, 1 running · 1 optional failed",
+     "ci_state": "running",
+     "ci_failed": [],
+     "ci_optional": 1,
      "branch": "feature/ABC-102",
-     "base": "feature/ABC-99"
+     "base": "feature/ABC-99",
+     "status": "CI running",
+     "tone": "blue",
+     "todo": "CI on PR #152 finishes, then review",
+     "approvals": 0,
+     "changes": 0,
+     "comments": 0,
+     "threads": 0
     }
    ],
    "branch": "feature/ABC-102",
@@ -285,12 +305,16 @@ export default {
   "total": 18,
   "segments": [
    {
+    "tone": "green",
+    "steps": 5
+   },
+   {
     "tone": "blue",
     "steps": 4
    },
    {
     "tone": "amber",
-    "steps": 7
+    "steps": 2
    }
   ]
  },
@@ -302,8 +326,13 @@ export default {
   },
   {
    "label": "waiting",
-   "count": 2,
+   "count": 1,
    "tone": "amber"
+  },
+  {
+   "label": "approved",
+   "count": 1,
+   "tone": "green"
   }
  ],
  "acceptance": {
@@ -361,6 +390,15 @@ export default {
  ],
  "next": "CI on PR #152 finishes, then review (ABC-102)",
  "waits": "ABC-103 waits #353 merge, then 0.1.60 release",
+ "attention": [],
+ "approved": [
+  {
+   "number": 353,
+   "url": "https://github.example/acme/acme-platform/pull/353",
+   "status": "approved",
+   "key": "ABC-101"
+  }
+ ],
  "channels": [
   {
    "name": "abc-101-schema",
@@ -374,5 +412,5 @@ export default {
   "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",
   "channel": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"
  },
- "status": "ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353"
+ "status": "ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353"
 }

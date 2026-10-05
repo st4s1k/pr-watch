@@ -296,7 +296,7 @@ def usage():
     m = re.search(r"(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?", line)
     if not m:
         return None
-    calendar = re.search(r"calendar (\d+) %, (on pace|\d+ points (?:ahead|behind))", line)
+    calendar = re.search(r"calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))", line)
     try:
         gate = json.load(open(os.path.join(T, "gate.json")))
     except (OSError, ValueError):
@@ -374,7 +374,7 @@ def queue(building_item):
         flaky = [l.split(None, 3) for l in open(os.path.join(T, "flaky.log")).read().splitlines() if l.strip()][-5:]
     except OSError:
         flaky = []
-    return {"next": items[:5], "count": len(items), "parked": parked,
+    return {"next": items, "count": len(items), "parked": parked,                # all of it: the board scrolls
             "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}
 
 
@@ -592,7 +592,7 @@ def text(d, start):
         lines.append("The watchdog is not running (run-queue.sh start starts it).")
     u = d["usage"]
     if u:
-        rule = f"builds pause at {u['gate_points']:g} ahead" + (f", never once {u['gate_open_from_used']:g}% of the week is used"
+        rule = f"builds pause at {u['gate_points']:g} % ahead" + (f", never once {u['gate_open_from_used']:g}% of the week is used"
                                                                 if u["gate_open_from_used"] is not None else "")
         against = (f", {u['pace']} of the calendar ({u['calendar']}%; {rule})"
                    if u["calendar"] is not None else "").replace("on pace of the calendar", "on pace with the calendar")

@@ -58,6 +58,11 @@ class Channels(unittest.TestCase):
         old = channel(["### [2026-10-05 11:50] orders → review: ready?"])
         self.assertEqual(bs.channel_waits("c", old, NOW)[0]["tone"], "error")
 
+    def test_a_message_to_one_of_your_own_sessions_is_not_stuck(self):
+        path = channel(["### [2026-10-05 12:00] review → billing: the open findings of the private review of #74",
+                        "### [2026-10-05 12:01] orders → platform: should 0.1.60 ship?"])
+        self.assertEqual(bs.channel_waits("billing-74", path, NOW), [])
+
     def test_pr_watchs_own_no_answer_line_is_a_sign(self):
         path = channel(["### [2026-10-05 12:30] orders → review: fixed",
                         "### [2026-10-05 12:35] review → orders: ack",

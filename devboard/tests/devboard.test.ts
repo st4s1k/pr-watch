@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { board, notes, statusLine, WIDE } from '../hooks/words.js'
 import { journeyCells, journeyShape, nowAt, PALETTES, paletteFor, usageCells } from '../hooks/paint.js'
 import { buttonsWidth, segsWidth } from '../hooks/text.js'
+import { place, queueScroll } from '../hooks/layout.js'
 
 // Nothing real runs: process.run answers with progress.py's JSON from these fixtures, HOME is a made-up folder
 const HOME = '/Users/dev'
@@ -47,7 +48,7 @@ const RUNNING = {
   runner: { running: true, last: '10:32 start: The tests never show a notification.', paused: null, stopped: null, stopping: false },
   failing: [],
   watchdog: { running: true, doctors: 1, doctors_max: 3, last: '00:37 left for the maintainer: no result line', since: [] },
-  usage: { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 40, pace: '20 points behind', gate_points: 5, gate_open_from_used: 95, estimated: false },
+  usage: { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 40, pace: '20 % behind', gate_points: 5, gate_open_from_used: 95, estimated: false },
   sessions: {
     runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
     other: [
@@ -221,15 +222,58 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   expect(stage('Tests')).toBe(' Tests   10 of ~38 min   ends 11:53 · none failed · ~1094 tests')   // its spinner is a Raster
   const week = find(b, 'usage')
   expect(week.k).toBe('line')
-  expect(week.segs.find((x) => x.paint === 'bar').columns).toBe(95 - 8 - 59)
-  expect(week.segs.filter((x) => !x.paint).map((x) => x.t).join('')).toBe('USAGE     20 %  on pace · 20 behind · calendar 40 % · pause at 45 %')
+  expect(week.segs.find((x) => x.paint === 'bar').columns).toBe(95 - 8 - 61)
+  expect(week.segs.filter((x) => !x.paint).map((x) => x.t).join('')).toBe('USAGE     20 %  on pace · 20 % behind · calendar 40 % · pause at 45 %')
 })
 
 test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {
-  const ahead = { ...TESTING, usage: { ...TESTING.usage, week: 43, calendar: 40, pace: '3 points ahead' } }
+  const ahead = { ...TESTING, usage: { ...TESTING.usage, week: 43, calendar: 40, pace: '3 % ahead' } }
   expect(find(board(ahead, 95), 'usage').k).toBe('card')
   const near = { ...TESTING, usage: { ...TESTING.usage, week: 40, calendar: 40, pace: 'on pace', gate_points: 2 } }   // gate at 42 %
   expect(find(board(near, 95), 'usage').k).toBe('card')
+})
+
+test('the board sits two columns in from each side, a line below the top and above the end', async ($, on) => {
+  stubs(on, [RUNNING])
+  const ui = await opened($, 100)
+  const pad = await ui.find({ key: 'pad' })
+  expect([pad.props.paddingX, pad.props.paddingY]).toEqual([2, 1])
+  expect((await ui.find({ key: 'flight' })).props.width).toBe(96)
+})
+
+const LONG = { ...RUNNING, queue: { ...RUNNING.queue, count: 10,
+  next: Array.from({ length: 10 }, (_, i) => ({ n: i + 1, title: 'Item ' + (i + 1), size: 'S', kind: 'bug', building: false })) } }
+const texts = (node) => [...(node.segs || []).map((s) => s.t), ...(node.children || []).flatMap(texts)]
+
+test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at the ends', async ($, on) => {
+  const top = find(board(LONG, 80, { queueTop: 0 }), 'next')
+  expect(texts(top).join('|')).toMatch(/1–4 of 10/)
+  expect(texts(find(board(LONG, 80, { queueTop: 4 }), 'next')).join('|')).toMatch(/5–8 of 10.*Item 5/)
+  expect(texts(find(board(LONG, 80, { queueTop: 99 }), 'next')).join('|')).toMatch(/7–10 of 10.*Item 7/)
+  expect(texts(find(board(RUNNING, 80, {}), 'next')).join('|')).toMatch(/52 in the queue/)
+  stubs(on, [LONG])
+  const ui = await opened($, 80)
+  await ui.press({ key: 'q-down' })
+  await has(ui, 'Item 5')
+  await ui.press({ key: 'q-up' })
+  await ui.press({ key: 'q-up' })
+  await has(ui, 'Item 1')
+})
+
+test('a wheel tick over Next up moves the queue; anywhere else, or past an end, the pane scrolls', () => {
+  const laid = board(LONG, 80, { queueTop: 0 })
+  const box = place(laid, 'next')
+  const pad = { x: 2, y: 1 }
+  const over = { row: box.top + 3 + pad.y, column: box.left + 5 + pad.x }
+  expect(queueScroll(laid, over, 0, pad, 0, 1, 10)).toBe(1)
+  expect(queueScroll(laid, over, 0, pad, 0, -1, 10)).toBe(null)
+  expect(queueScroll(laid, over, 0, pad, 6, 3, 10)).toBe(null)
+  expect(queueScroll(laid, { ...over, row: over.row - 10 }, 10, pad, 0, 1, 10)).toBe(1)
+  expect(queueScroll(laid, { row: box.top + box.height + pad.y + 1, column: over.column }, 0, pad, 0, 1, 10)).toBe(null)
+  expect(queueScroll(laid, undefined, 0, pad, 0, 1, 10)).toBe(null)
+  const wide = board(LONG, 140, { queueTop: 0 })
+  const right = place(wide, 'released')
+  expect(queueScroll(wide, { row: right.top + 3 + pad.y, column: right.left + 3 + pad.x }, 0, pad, 0, 1, 10)).toBe(null)
 })
 
 test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
@@ -297,7 +341,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
     await has(ui, 'ends 11:53')
     await has(ui, ' Next build: ')
     await has(ui, '20 %')
-    await has(ui, 'on pace · 20 behind')
+    await has(ui, 'on pace · 20 % behind')
     await has(ui, ' builds pause at 45 %')
     await has(ui, 'Mon 12 08:00')
     await has(ui, '● ')

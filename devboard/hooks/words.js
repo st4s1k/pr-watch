@@ -174,7 +174,7 @@ function usage(d, w, wide) {
   const ahead = /ahead/.test(u.pace) ? parseInt(u.pace, 10) : 0
   const calm = ahead <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
   const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
-  const pace = ahead > 0 ? ahead + ' ahead' : 'on pace' + (/behind/.test(u.pace) ? ' · ' + parseInt(u.pace, 10) + ' behind' : '')
+  const pace = ahead > 0 ? ahead + ' % ahead' : 'on pace' + (/behind/.test(u.pace) ? ' · ' + parseInt(u.pace, 10) + ' % behind' : '')
   const about = u.estimated ? '≈ ' : ''
   if (!wide && calm) return usageLine(u, w, tone, pace)
   const kv = (key, k, v) => line(key, iw, [{ t: k, c: 'inactive' }], { right: v })
@@ -189,7 +189,7 @@ function usage(d, w, wide) {
       ...(gate != null && gate <= 100 ? [[{ t: '┇', c: 'warning' }, { t: ' builds pause at ' + gate + ' %', c: 'warning' }]] : [])], iw),
     { k: 'gap', key: 'u-gap' },
     kv('u-resets', 'Resets', [{ t: u.week_resets || '–' }]),
-    kv('u-gate', 'Gate', [{ t: u.gate_points + ' points ahead' + (u.gate_open_from_used != null ? ' · off from ' + u.gate_open_from_used + ' %' : '') }]),
+    kv('u-gate', 'Gate', [{ t: u.gate_points + ' % ahead' + (u.gate_open_from_used != null ? ' · off from ' + u.gate_open_from_used + ' %' : '') }]),
     { k: 'gap', key: 'u-gap2' },
     kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }]),
     { k: 'paint', key: 'window', columns: iw, draw: { kind: 'mini', fraction: u.window / 100 } },
@@ -206,9 +206,9 @@ export function board(d, cols, ui = {}, problem = '') {
   const children = [...top, ...banner(d, cols), ...stuck(d, cols)]
   if (wide) {
     children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left, true), ...usage(d, cols - 1 - left, true)] })
-    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [nextUp(d, third), released(d, third), waiting(d, cols - 2 - 2 * third)] })
+    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [nextUp(d, third, ui.queueTop), released(d, third), waiting(d, cols - 2 - 2 * third)] })
   } else {
-    children.push(inFlight(d, cols, false), ...usage(d, cols, false), nextUp(d, cols), released(d, cols), waiting(d, cols))
+    children.push(inFlight(d, cols, false), ...usage(d, cols, false), nextUp(d, cols, ui.queueTop), released(d, cols), waiting(d, cols))
   }
   children.push(sessions(d, cols, ui, wide))
   if (ui.log) children.push(log(d, cols))

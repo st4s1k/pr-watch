@@ -13,18 +13,26 @@ export const kindSeg = (size, kind) => ({ t: size + ' · ' + kind, ...(KIND_COLO
 const shortTest = (test) => test.split('.').pop()
 export const units = (m) => (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + ' M units'
 
-export function nextUp(d, w) {
+export const QUEUE_ROWS = 4                       // Next up shows this many items; the rest scroll into them
+export const clampTop = (top, n) => Math.max(0, Math.min(top, n - QUEUE_ROWS))
+
+// The whole queue, QUEUE_ROWS at a time from `top`: the wheel over the card or its ▲ ▼ move the window (register.js)
+export function nextUp(d, w, top = 0) {
   const q = d.queue || { next: [], count: 0 }
   const iw = inside(w)
-  const shown = q.next.slice(0, 4)
-  const kindW = Math.max(0, ...shown.map((i) => width(i.size + ' · ' + i.kind)))
+  const from = clampTop(top, q.next.length)
+  const shown = q.next.slice(from, from + QUEUE_ROWS)
+  const kindW = Math.max(0, ...q.next.map((i) => width(i.size + ' · ' + i.kind)))   // all of them: no jump as it scrolls
   const rows = shown.map((i, k) => {
     const kind = kindSeg(i.size, i.kind)
     return line('n' + k, iw, [{ t: padStart(String(i.n), 2) + '  ', d: true }, { t: i.title, ...(i.building ? { b: true } : {}) }],
       { right: [{ ...kind, t: pad(kind.t, kindW) }] })
   })
+  const scrolls = q.next.length > QUEUE_ROWS
+  const extra = scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + q.count : q.count + ' in the queue'
   return card('next', w, [
-    eyebrow('next-h', iw, 'Next up', q.count + ' in the queue'),
+    eyebrow('next-h', iw, 'Next up', extra,
+      scrolls ? { buttons: [{ key: 'q-up', label: '▲' }, { key: 'q-down', label: '▼' }] } : {}),
     ...(rows.length ? rows : [line('n0', iw, [{ t: 'The queue is empty.', d: true }])]),
   ])
 }

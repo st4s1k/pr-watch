@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
-import { add, due, fromToolCall, fromUserText, joinPrompt, scan } from '../hooks/joins.js'
+import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.js'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture
@@ -17,7 +17,7 @@ const pane = (columns: number) => ({
 }) as const
 
 function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown> } = {}) {
-  const calls = { blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
+  const calls = { commands: [] as string[], prompts: [] as string[], blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
   const clock = mock.clock(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
@@ -44,6 +44,14 @@ function stubs(on, opts: { probe?: object, board?: object | (() => object), plac
   })
   on('ui.log', () => ({ value: undefined }))
   on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }))
+  on('prompt.submit', ($, e) => {
+    calls.prompts.push(e.text)
+    return { text: e.text }
+  })
+  on('command.run', ($, e) => {
+    calls.commands.push('/' + e.command + ' ' + e.args)
+    return {}
+  })
   const saved = opts.store || new Map<string, unknown>()
   on('store.get', ($, e) => ({ value: saved.get(e.key) }))
   on('store.set', ($, e) => {
@@ -326,8 +334,10 @@ test('the channels card: each joined channel with its side, last message, what i
 
 test('which channels rejoin by themselves, and with what prompt', () => {
   const c = { name: 'abc-7', file: '/t/CHANNEL-X.md', me: 'invoices', state: 'open', watching: false, auto: true, new: [{ from: 'web' }] }
-  expect(joinPrompt(c)).toBe('/open-channel join abc-7 invoices')
-  expect(joinPrompt({ ...c, me: '' })).toBe('/open-channel join abc-7')
+  expect(joinPrompt(c)).toBe('Rejoin channel abc-7 as invoices: use the open-channel skill to join it (join abc-7 invoices): read the log, answer what waits for you, and watch it.')
+  expect(joinPrompt({ ...c, me: '' })).toMatch(/^Rejoin channel abc-7: use the open-channel skill to join it \(join abc-7\)/)
+  expect(joinPrompt(c).startsWith('/')).toBe(false)
+  expect(joinArgs(c)).toBe('join abc-7 invoices')
   expect(due([c], {}, 0, 600000)).toEqual([c])
   expect(due([{ ...c, watching: true }], {}, 0, 600000)).toEqual([])          // already watching
   expect(due([{ ...c, auto: false }], {}, 0, 600000)).toEqual([])             // not the checked-out work: button only
@@ -351,6 +361,8 @@ test('the rejoin button; auto-rejoin is off until turned on, then only for the c
   expect((await ui.find({ key: 'auto-rejoin' })).props.label).toBe('auto-rejoin off')
   await ui.press({ key: 'rejoin-abc-101-schema' })
   expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
+  expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
+  expect(calls.prompts).toEqual([])
   which = 0
   await ui.press({ key: 'auto-rejoin' })
   expect(saved.get('autoRejoin')).toBe(true)

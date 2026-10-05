@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.75.1 · 2026-10-05
 
 ### The rebase comment says only what the PR's readers need
 - **Fixed** The comment Auto-rebase and Rebase now leave on a PR after their push says what it was rebased on and

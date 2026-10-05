@@ -459,8 +459,9 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
   const journey = await ui.find({ key: 'journey' })
   expect(journey.type).toBe('Raster')
   const cells = colours(journey.props.cells)
-  expect(cells[0]).toEqual(['▄', hex(PALETTES.light.successLo)])                     // thick: half blocks, two rows
-  expect(journey.props.rows).toBe(2)
+  expect(cells[0]).toEqual(['▄', hex(PALETTES.light.successLo)])                     // one row of ▄, the marks on it
+  expect(journey.props.rows).toBe(1)
+  expect(cells.find((c) => c[0] === '┃')[1]).toBe(hex(PALETTES.light.tick))
   expect(cells.find((c) => c[0] === '┃')[1]).toBe(hex(PALETTES.light.tick))
 })
 
@@ -923,7 +924,7 @@ test('the week bar: the off stretch from 100 - points to the end, its mark at it
   expect(roles[55]).toBe('gatemark')
   expect(roles[40]).toBe('calendar')
   expect(roles.slice(0, 20).every((r) => r === 'used')).toBe(true)
-  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('▆▆▆▆▆▆▆▆┃▆▆┇▆▆▆▆▆┊╌╌')
+  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('▄▄▄▄▄▄▄▄┃▄▄┇▄▄▄▄▄┊╌╌')
   const legend = texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
   expect(legend).toMatch(/┇\| builds pause at 55 %\|   \|┊\| off from 85 %/)
 })

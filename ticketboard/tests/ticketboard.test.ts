@@ -462,6 +462,17 @@ test('a send that fails says why and keeps the box and its lines', async ($, on)
   await has(ui, 'hello')
 })
 
+test('an opened blocked subtask shows its blocker in WORK.md\'s words', () => {
+  const text = 'ABC-103 overlaps PR #68. It adds the same rule. Plan: when #68 merges, check the rule; if #68 drops it, add it here.'
+  const data = { ...BOARD, subtasks: BOARD.subtasks.map((x) => (x.key === 'ABC-103' ? { ...x, blocker: text, next: 'when #68 merges, check the rule' } : x)) }
+  const rows = allRows(board(data, 95, ['ABC-103']))
+  const lines = rows.filter((r) => r.key.startsWith('ABC-103-blocker-')).map((r) => r.segs.map((x) => x.t).join('').trim())
+  expect(lines.length).toBeGreaterThan(1)
+  expect(lines[0]).toMatch(/^├─ ! blocked +ABC-103 overlaps PR #68\./)
+  expect(lines.map((l) => l.replace(/^[│├─!\s]+(blocked\s+)?/, '')).join(' ')).toMatch(/Plan: when #68 merges, check the rule; if #68 drops it, add it here\./)
+  for (const r of rows) expect(rowWidth(r)).toBeLessThan(innerWidth(95) + 1)
+})
+
 test('a long legend drops the step count, then planning, before it would overflow', () => {
   const legend = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged'].map((label) => ({ label, count: 1, tone: 'amber' }))
   for (const columns of [60, 80, 95]) {

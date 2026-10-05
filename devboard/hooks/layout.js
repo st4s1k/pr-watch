@@ -1,7 +1,7 @@
 // Where a node of the board sits, in rows and columns from the board's top left corner, as register.js draws it:
 // a line, a paint and a gap are one row, a card adds its border's two rows and indents two columns (border and
 // padding), a col stacks, a row puts its children side by side with its gap. Pure functions, no $.
-import { QUEUE_ROWS, clampTop } from './lists.js'
+import { clampTop } from './lists.js'
 
 export function height(n) {
   const kids = (n.children || []).map(height)
@@ -26,21 +26,22 @@ export function place(n, key, top = 0, left = 0) {
 
 export const STEP_MS = 90                           // a list moves at most a row this often: a wheel step is a row
 
-// A wheel tick in the pane: over a list that scrolls (Next up, Bugs), { key, to } with its new first row, a row a step
-// whatever the tick's size, and no faster than one every STEP_MS (`now`, `last`: the time now and of the last move);
-// at its top or bottom `to` stays where it is and the tick is still the list's, so the pane does not scroll. Null
-// anywhere else, or over a list short enough to show whole: the pane scrolls as usual. `pointer` is the pane body's
-// cell, `offset` the pane's own scroll when it was drawn, `pad` the padding around the board, `lists` {key: length}.
-export function wheel(board, pointer, offset, pad, lists, tops, by, now = 0, last = -Infinity) {
-  if (!pointer) return null
+// What a wheel tick or a scroll key does to the lists (Next up, Bugs, Released): only the list selected (a click in
+// it) takes them. The wheel over it moves it a row a step, whatever the tick's size, no faster than one every STEP_MS
+// (`now`, `last`: the time now and of the last move); the arrow keys (no pointer, `by` ±1) a row, the page keys
+// (more) a page. At its top or bottom it keeps them, so the pane does not scroll. { key, to }: the list and its new
+// first row; null: the pane scrolls as usual (nothing selected, the wheel elsewhere, a list short enough to show
+// whole). `pointer` is the pane body's cell, `offset` the pane's own scroll when it was drawn, `pad` the padding
+// around the board, `lists` {key: {n, rows}}, `tops` each list's first row.
+export function wheel(board, pointer, offset, pad, lists, tops, by, now = 0, last = -Infinity, selected = null) {
+  const list = selected && lists[selected]
+  if (!list || list.n <= list.rows) return null
+  const top = clampTop(tops[selected] || 0, list.n, list.rows)
+  const to = (step) => ({ key: selected, to: clampTop(top + step, list.n, list.rows) })
+  if (!pointer) return to(Math.abs(by) > 1 ? Math.sign(by) * list.rows : Math.sign(by))
+  const box = place(board, selected)
   const row = offset + pointer.row - pad.y
   const col = pointer.column - pad.x
-  for (const key of Object.keys(lists)) {
-    const box = place(board, key)
-    if (!box || row < box.top || row >= box.top + box.height || col < box.left || col >= box.left + box.width) continue
-    if (lists[key] <= QUEUE_ROWS) return null
-    const top = clampTop(tops[key] || 0, lists[key])
-    return { key, to: now - last < STEP_MS || !by ? top : clampTop(top + Math.sign(by), lists[key]) }
-  }
-  return null
+  if (!box || row < box.top || row >= box.top + box.height || col < box.left || col >= box.left + box.width) return null
+  return now - last < STEP_MS || !by ? to(0) : to(Math.sign(by))
 }

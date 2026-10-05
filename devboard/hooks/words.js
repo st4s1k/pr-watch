@@ -326,7 +326,8 @@ export function board(d, cols, ui = {}, problem = '') {
   const wide = cols >= WIDE
   const left = Math.floor(((cols - 1) * 2) / 3)
   const children = [...top, ...banner(d, cols), ...stuck(d, cols)]
-  const tops = { next: ui.queueTop || 0, bugs: 0, ...(ui.tops || {}) }
+  const tops = { next: ui.queueTop || 0, bugs: 0, released: 0, ...(ui.tops || {}) }
+  const sel = (key) => ui.selected === key
   if (wide) {
     const right = cols - 1 - left
     const half = Math.floor((cols - 1) / 2)
@@ -335,11 +336,13 @@ export function board(d, cols, ui = {}, problem = '') {
     const side = grow([testsJob(d, right), ...usage(d, right, true)])
     children.push({ k: 'row', key: 'row-top', gap: 1, children: [{ k: 'col', key: 'main', width: left, children: main },
       { k: 'col', key: 'side', width: right, children: side }] })
-    children.push({ k: 'row', key: 'row-queues', gap: 1, children: [nextUp(d, half, tops.next), bugList(d, cols - 1 - half, tops.bugs)] })
-    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [released(d, half), waiting(d, cols - 1 - half)] })
+    children.push({ k: 'row', key: 'row-queues', gap: 1, children: [nextUp(d, half, tops.next, sel('next')),
+      bugList(d, cols - 1 - half, tops.bugs, sel('bugs'))] })
+    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [released(d, half, tops.released, sel('released')), waiting(d, cols - 1 - half)] })
   } else {
     children.push(inFlight(d, cols, false), bugFlight(d, cols), testsJob(d, cols), ...usage(d, cols, false),
-      nextUp(d, cols, tops.next), bugList(d, cols, tops.bugs), released(d, cols), waiting(d, cols))
+      nextUp(d, cols, tops.next, sel('next')), bugList(d, cols, tops.bugs, sel('bugs')), released(d, cols, tops.released, sel('released')),
+      waiting(d, cols))
   }
   children.push(sessions(d, cols, ui, wide))
   if (ui.log) children.push(log(d, cols))

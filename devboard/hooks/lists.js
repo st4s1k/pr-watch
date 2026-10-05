@@ -1,10 +1,13 @@
-// devboard's list cards: Next up, Released, Waiting on the side, Sessions and the runner's log. Pure functions, no $.
-// A card is { k: 'card', key, width, edge, children }; its inside is `width - 4` (a round border and one space
+// devboard's list cards: Next up, Bugs, Released, Waiting on the side, Sessions and the runner's log. Pure functions,
+// no $. A card is { k: 'card', key, width, edge, children }; its inside is `width - 4` (a round border and one space
 // each side). Text has three levels: plain, muted (the theme's "inactive") and faint (dim); colour only for state.
+// A list card (`list: true`) is drawn by register.js inside a Client region, so a click in it selects it; `selected`
+// marks the one selected (the wheel and the arrow keys scroll it).
 import { cut, line, pad, padStart, span, width } from './text.js'
 
 export const inside = (w) => w - 4
-export const card = (key, w, children, more = {}) => ({ k: 'card', key, width: w, edge: more.edge || 'dim', bg: more.bg, children })
+export const card = (key, w, children, more = {}) => ({ k: 'card', key, width: w, edge: more.edge || 'dim', bg: more.bg, children,
+  ...(more.list ? { list: true, selected: !!more.selected } : {}) })
 export const eyebrow = (key, w, title, extra, more = {}) =>
   line(key, w, [{ t: title.toUpperCase(), d: true, b: true }, ...(extra ? [{ t: '  ' + extra, c: 'inactive' }] : [])], more)
 
@@ -13,18 +16,20 @@ export const kindSeg = (size, kind) => ({ t: size + ' · ' + kind, ...(KIND_COLO
 const shortTest = (test) => test.split('.').pop()
 export const units = (m) => (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + ' M units'
 
-export const QUEUE_ROWS = 4                       // a list shows this many items; the rest scroll into them
-export const clampTop = (top, n) => Math.max(0, Math.min(top, n - QUEUE_ROWS))
+export const QUEUE_ROWS = 4                       // a queue shows this many items; the rest scroll into them
+export const clampTop = (top, n, rows = QUEUE_ROWS) => Math.max(0, Math.min(top, n - rows))
 
-// The lists that scroll, by card key: their items and their ▲ ▼ buttons (register.js moves them)
+// The lists that scroll, by card key: their items, how many show at once, their ▲ ▼ buttons (register.js moves them)
 export const LISTS = {
-  next: { items: (d) => ((d && d.queue) || {}).next || [], up: 'q-up', down: 'q-down' },
-  bugs: { items: (d) => ((d && d.bugs && d.bugs.queue) || {}).next || [], up: 'b-up', down: 'b-down' },
+  next: { items: (d) => ((d && d.queue) || {}).next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
+  bugs: { items: (d) => ((d && d.bugs && d.bugs.queue) || {}).next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
+  released: { items: (d) => (d && d.releases) || [], rows: 3, up: 'r-up', down: 'r-down' },
 }
+export const RELEASE_ROWS = LISTS.released.rows
 
 // One list, QUEUE_ROWS at a time from `top`: the wheel over the card or its ▲ ▼ move the window (register.js). The
 // item its runner builds now is in the running blue with a light that moves along it (a painted title)
-function listCard(key, w, title, items, count, top, empty, more = []) {
+function listCard(key, w, title, items, count, top, empty, more = [], selected = false) {
   const iw = inside(w)
   const from = clampTop(top, items.length)
   const shown = items.slice(from, from + QUEUE_ROWS)
@@ -45,35 +50,42 @@ function listCard(key, w, title, items, count, top, empty, more = []) {
       scrolls ? { buttons: [{ key: LISTS[key].up, label: '▲' }, { key: LISTS[key].down, label: '▼' }] } : {}),
     ...(rows.length ? rows : [line(key + '0', iw, [{ t: empty, d: true }])]),
     ...more.map((segs, i) => line(key + '-m' + i, iw, segs)),
-  ])
+  ], { list: true, selected })
 }
 
-export const nextUp = (d, w, top = 0) =>
-  listCard('next', w, 'Next up', LISTS.next.items(d), ((d.queue || {}).count || 0) + ' in the queue', top, 'The queue is empty.')
+export const nextUp = (d, w, top = 0, selected = false) =>
+  listCard('next', w, 'Next up', LISTS.next.items(d), ((d.queue || {}).count || 0) + ' in the queue', top, 'The queue is empty.', [], selected)
 
 // The bug runner's list (WORK.md's Bugs), and what waits in inbox/bugs for its next build
-export function bugList(d, w, top = 0) {
+export function bugList(d, w, top = 0, selected = false) {
   const inbox = (d.bugs && d.bugs.inbox) || []
   const n = LISTS.bugs.items(d).length
   return listCard('bugs', w, 'Bugs', LISTS.bugs.items(d), n ? n + ' queued for the bug runner' : 'the bug runner\'s list', top, 'No bugs queued.',
-    inbox.length ? [[{ t: '+ ' + inbox.length + ' in inbox/bugs: ', c: 'inactive' }, { t: inbox.join(' · '), d: true }]] : [])
+    inbox.length ? [[{ t: '+ ' + inbox.length + ' in inbox/bugs: ', c: 'inactive' }, { t: inbox.join(' · '), d: true }]] : [], selected)
 }
 
-export function released(d, w) {
+// What shipped, newest first, RELEASE_ROWS at a time from `top` (a list like Next up: it scrolls once selected)
+export function released(d, w, top = 0, selected = false) {
   const iw = inside(w)
   const fresh = new Set((d.released || []).map((x) => x.tag))
-  const shown = (d.releases || []).slice(0, 3)
+  const all = LISTS.released.items(d)
+  const from = clampTop(top, all.length, RELEASE_ROWS)
+  const shown = all.slice(from, from + RELEASE_ROWS)
+  const scrolls = all.length > RELEASE_ROWS
   const rows = []
-  shown.forEach((x, i) => {
-    const last = i === shown.length - 1
-    rows.push(line('r' + i, iw, [{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, ...(fresh.has(x.tag) ? { c: 'success' } : {}) },
+  shown.forEach((x, k) => {
+    const i = from + k
+    const last = i === all.length - 1
+    rows.push(line('r' + k, iw, [{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, ...(fresh.has(x.tag) ? { c: 'success' } : {}) },
       { t: '  ' + x.when, d: true }], { right: x.cost != null ? [{ t: units(x.cost), c: 'inactive' }] : undefined }))
-    rows.push(line('r' + i + 't', iw, [{ t: last ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]))
+    rows.push(line('r' + k + 't', iw, [{ t: last ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]))
   })
+  const extra = [fresh.size ? fresh.size + ' new since you last looked' : '',
+    scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + all.length : ''].filter(Boolean).join(' · ')
   return card('released', w, [
-    eyebrow('rel-h', iw, 'Released', fresh.size ? fresh.size + ' new since you last looked' : ''),
+    eyebrow('rel-h', iw, 'Released', extra, scrolls ? { buttons: [{ key: 'r-up', label: '▲' }, { key: 'r-down', label: '▼' }] } : {}),
     ...(rows.length ? rows : [line('r0', iw, [{ t: 'Nothing released yet.', d: true }])]),
-  ])
+  ], { list: true, selected })
 }
 
 // Waiting on the side: a label, a count in a tinted box, one line of what it is

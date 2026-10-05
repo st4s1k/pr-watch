@@ -6,6 +6,7 @@ import { place, STEP_MS, wheel } from '../hooks/layout.js'
 import { endQuestion } from '../hooks/words.js'
 import { shimmerCells, usageShape, usageText } from '../hooks/paint.js'
 import { DOWN } from '../hooks/gatebox.js'
+import { lit } from '../hooks/listbox.js'
 
 // Nothing real runs: process.run answers with progress.py's JSON from these fixtures, HOME is a made-up folder
 const HOME = '/Users/dev'
@@ -300,11 +301,46 @@ test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at
   expect(texts(find(board(RUNNING, 80, {}), 'next')).join('|')).toMatch(/52 in the queue/)
   stubs(on, [LONG])
   const ui = await opened($, 80)
-  await ui.press({ key: 'q-down' })
-  await has(ui, 'Item 5')
-  await ui.press({ key: 'q-up' })
-  await ui.press({ key: 'q-up' })
-  await has(ui, 'Item 1')
+  await ui.post({ move: 4 }, { in: 'list-next' })                      // its ▲ ▼ (Buttons inside its Client)
+  expect(await listText(ui, 'next')).toMatch(/5–8 of 10.*Item 5/)
+  await ui.post({ move: -4 }, { in: 'list-next' })
+  await ui.post({ move: -4 }, { in: 'list-next' })
+  expect(await listText(ui, 'next')).toMatch(/1–4 of 10.*Item 1/)
+})
+
+// The lines a list's Client draws, as text
+const listText = async (ui, key) => (await ui.find({ key: 'list-' + key })).props.props.lines
+  .flatMap((l) => l.segs.map((x) => x.t || (x.draw && x.draw.text) || '')).join('|')
+
+test('a click in a list selects it, highlighted; then its keys scroll it a row or a page; one list at a time', async ($, on) => {
+  const both = { ...LONG, bugs: BUGS_BUILDING, releases: Array.from({ length: 8 }, (_, i) =>
+    ({ tag: 'v1.72.' + (9 - i), time: '00:36', when: '00:36', titles: ['Release ' + i], cost: 1 })) }
+  stubs(on, [both])
+  const ui = await opened($, 140)
+  const edge = async (key) => (await ui.find({ key })).props.borderColor
+  expect(await edge('next')).toBeUndefined()
+  await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-next' })
+  expect(await edge('next')).toBe('claude')
+  expect((await ui.find({ key: 'next' })).props.backgroundColor).toBe('#2a2422')
+  await ui.key({ key: 'down', in: 'list-next' })
+  expect(await listText(ui, 'next')).toMatch(/2–5 of 10.*Item 2/)
+  await ui.key({ key: 'pagedown', in: 'list-next' })
+  await ui.key({ key: 'pagedown', in: 'list-next' })
+  expect(await listText(ui, 'next')).toMatch(/7–10 of 10.*Item 7/)                  // stops at the bottom
+  await ui.pointer({ type: 'down', x: 3, y: 2, button: 'left', in: 'list-released' })
+  expect(await edge('released')).toBe('claude')
+  expect(await edge('next')).toBeUndefined()                                         // one at a time
+  await ui.key({ key: 'down', in: 'list-released' })
+  expect(await listText(ui, 'released')).toMatch(/2–4 of 8.*v1\.72\.8/)
+  await ui.press({ key: 'show' })                                                    // another button lets it go
+  expect(await edge('released')).toBeUndefined()
+})
+
+test('the Client draws the lines it is given, the item being built lit, and holds still with reduced motion', () => {
+  const blue = PALETTES.dark.blue, shine = PALETTES.dark.shine
+  const still = lit('Bug', blue, shine, 0).map((c) => c[1])
+  expect(new Set(still).size).toBe(1)
+  expect(new Set(lit('Bug number 2', blue, shine, 6).map((c) => c[1])).size).toBeGreaterThan(1)
 })
 
 test('the wheel over a list moves it a row a step, slowly; at its ends it stays the list\'s; elsewhere the pane scrolls', () => {
@@ -313,21 +349,27 @@ test('the wheel over a list moves it a row a step, slowly; at its ends it stays 
   const box = place(laid, 'next')
   const pad = { x: 2, y: 1 }
   const over = { row: box.top + 3 + pad.y, column: box.left + 5 + pad.x }
-  const lists = { next: 10, bugs: 6 }
-  const at = (tops, by, now = 1000, last = 0) => wheel(laid, over, 0, pad, lists, tops, by, now, last)
+  const lists = { next: { n: 10, rows: 4 }, bugs: { n: 6, rows: 4 }, released: { n: 2, rows: 3 } }
+  const at = (tops, by, now = 1000, last = 0, sel = 'next') => wheel(laid, over, 0, pad, lists, tops, by, now, last, sel)
+  expect(at({ next: 0 }, 1, 1000, 0, null)).toBe(null)                           // nothing selected: the pane scrolls
+  expect(at({ next: 0 }, 1, 1000, 0, 'bugs')).toBe(null)                         // another list selected: the pane too
+  expect(wheel(laid, undefined, 0, pad, lists, { next: 0 }, 1, 1000, 0, 'next')).toEqual({ key: 'next', to: 1 })   // an arrow
+  expect(wheel(laid, undefined, 0, pad, lists, { next: 0 }, 20, 1000, 0, 'next')).toEqual({ key: 'next', to: 4 })  // a page
+  expect(wheel(laid, undefined, 0, pad, lists, { next: 6 }, 1, 1000, 0, 'next')).toEqual({ key: 'next', to: 6 })   // its end
   expect(at({ next: 0 }, 1)).toEqual({ key: 'next', to: 1 })
   expect(at({ next: 0 }, 5)).toEqual({ key: 'next', to: 1 })                    // a crowd of ticks is still one row
   expect(at({ next: 3 }, -4)).toEqual({ key: 'next', to: 2 })
   expect(at({ next: 0 }, 1, 1000, 1000 - STEP_MS + 1)).toEqual({ key: 'next', to: 0 })   // too soon after the last move
   expect(at({ next: 0 }, -1)).toEqual({ key: 'next', to: 0 })                   // at the top: the list keeps the tick
   expect(at({ next: 6 }, 1)).toEqual({ key: 'next', to: 6 })                    // at the bottom too
-  expect(wheel(laid, { ...over, row: over.row - 10 }, 10, pad, lists, { next: 0 }, 1, 1000, 0)).toEqual({ key: 'next', to: 1 })
+  expect(wheel(laid, { ...over, row: over.row - 10 }, 10, pad, lists, { next: 0 }, 1, 1000, 0, 'next')).toEqual({ key: 'next', to: 1 })
   const bugs = place(laid, 'bugs')
-  expect(wheel(laid, { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }, 0, pad, lists, { bugs: 0 }, 1, 1000, 0)).toEqual({ key: 'bugs', to: 1 })
-  expect(wheel(laid, { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }, 0, pad, { ...lists, bugs: 3 }, {}, 1, 1000, 0)).toBe(null)   // shown whole
+  const overBugs = { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }
+  expect(wheel(laid, overBugs, 0, pad, lists, { bugs: 0 }, 1, 1000, 0, 'bugs')).toEqual({ key: 'bugs', to: 1 })
+  expect(wheel(laid, overBugs, 0, pad, { ...lists, bugs: { n: 3, rows: 4 } }, {}, 1, 1000, 0, 'bugs')).toBe(null)   // shown whole
+  expect(wheel(laid, overBugs, 0, pad, lists, {}, 1, 1000, 0, 'next')).toBe(null)   // over Bugs while Next up is selected
   const flight = place(laid, 'flight')
-  expect(wheel(laid, { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, 0, pad, lists, {}, 1, 1000, 0)).toBe(null)
-  expect(wheel(laid, undefined, 0, pad, lists, {}, 1, 1000, 0)).toBe(null)
+  expect(wheel(laid, { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, 0, pad, lists, {}, 1, 1000, 0, 'next')).toBe(null)
 })
 
 test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
@@ -388,7 +430,9 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
   expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/progress.py', '--peek', '--json'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface })
-    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'NEXT UP', 'RELEASED', 'WAITING ON THE SIDE', 'SESSIONS']) await has(ui, t)
+    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS']) await has(ui, t)
+    expect(await listText(ui, 'next')).toMatch(/^NEXT UP\|/)                // the lists are drawn in their Clients
+    expect(await listText(ui, 'released')).toMatch(/^RELEASED\|.*\|● \|v1\.72\.3/)
     await has(ui, "The tests never show a notification on the Mac's screen")
     await has(ui, ' 83201e2 ')
     await has(ui, '8.60 M units · 356 replies')
@@ -408,9 +452,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
     await has(ui, 'on pace · 20 % behind')
     await has(ui, ' builds pause at 45 %')
     await has(ui, 'Mon 12 08:00')
-    await has(ui, '● ')
-    await has(ui, 'v1.72.3')
-    await has(ui, 'S · behaviour')
+    expect(await listText(ui, 'next')).toMatch(/S · behaviour/)
     await has(ui, /^An update says the app/)
     const flight = await ui.find({ key: 'flight' })
     expect(flight.props.borderStyle).toBe('round')
@@ -673,6 +715,7 @@ test('the bug runner: its own In flight, a stage a line, and its state in words'
 test('Bugs beside Next up: its items, the one being built in the running blue with a light along it, the inbox under them', async ($, on) => {
   const list = find(board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140), 'bugs')
   expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1–4 of 6')
+  expect(list.list).toBe(true)
   const row = find(list, 'bugs1')
   expect(row.segs[0]).toMatchObject({ t: ' 2  ', c: 'permission', b: true })
   expect(row.segs[1]).toMatchObject({ paint: 'shimmer', key: 'shine-bugs', columns: 12, draw: { kind: 'shimmer', text: 'Bug number 2', live: true } })
@@ -683,16 +726,19 @@ test('Bugs beside Next up: its items, the one being built in the running blue wi
   expect(shimmerCells('Bug number 2', p, 6).some((c) => hex(c[1]) !== hex(p.blue))).toBe(true)
   stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  expect((await ui.find({ key: 'shine-bugs' })).type).toBe('Raster')
-  await ui.press({ key: 'b-down' })
-  await has(ui, 'Bug number 5')
+  const client = await ui.find({ key: 'list-bugs' })
+  expect(client.type).toBe('Client')
+  expect(client.props.props).toMatchObject({ rows: 4, still: false, blue: PALETTES.dark.blue })
+  expect(JSON.stringify(client.props.props.lines)).toMatch(/"kind":"shimmer","text":"Bug number 2"/)
+  await ui.post({ move: 4 }, { in: 'list-bugs' })
+  expect(await listText(ui, 'bugs')).toMatch(/Bug number 5/)
 })
 
 test('the light on the item being built moves only while the pane is open, and never with reduced motion', async ($, on) => {
   const moving = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
   const ui = await opened($, 140)
   await moving.clock.advance(1000)
-  expect(new Set(moving.calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'shine-next']))
+  expect(new Set(moving.calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release']))   // the lists' light: in their Clients
   await ui.press({ key: 'close' })
   await ui.unmount()
   const seen = moving.calls.blits.length
@@ -702,9 +748,10 @@ test('the light on the item being built moves only while the pane is open, and n
 
 test('reduced motion: nothing on the board moves', async ($, on) => {
   const still = stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }], { still: true })
-  await opened($, 140)
+  const ui = await opened($, 140)
   await still.clock.advance(2000)
   expect(still.calls.blits).toEqual([])
+  expect((await ui.find({ key: 'list-bugs' })).props.props.still).toBe(true)
 })
 
 test('a bug runner that stops: one toast, its Stuck row not told twice; End on its build says what follows', async ($, on) => {

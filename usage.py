@@ -206,7 +206,7 @@ def main(argv):
               f"1 % of a 5 h window = {window_units / window_pct / 1e6:.2f} M units")
         return
     if argv[:1] == ["--gate"]:                          # a Claude Code hook before a build: exit 2 refuses it
-        try:                                             # gate.json holds the numbers (the maintainer, 2026-10-04: 5 points
+        try:                                             # gate.json holds the numbers (the maintainer, 2026-10-04: 5 %
             rule = json.load(open(os.path.join(HERE, "gate.json")))   # ahead; from 95 % of the week no pause, use the rest)
         except (OSError, ValueError):
             rule = {}

@@ -477,17 +477,7 @@ def registry_file(name, regs):
     return ''
 
 
-def pr_channels(state):
-    """PR Watch's review channels: file → (repo, PR number), from its channels/pr-channels.json."""
-    try:
-        with open(os.path.join(state, 'channels', 'pr-channels.json')) as f:
-            d = json.load(f)
-    except (OSError, ValueError, TypeError):
-        return {}
-    return {v['file']: (v.get('repo', ''), v.get('pr')) for v in d.values() if isinstance(v, dict) and v.get('file')}
-
-
-def joined_channels(refs, regs, root, facts=None, story='', review=None, branches=None):
+def joined_channels(refs, regs, root, facts=None):
     """The channels this session joined, opened or wrote to ({file} or {name}, maybe {alias}), each as: its name,
     sides, which side this session is, the last message, the messages for it since it last wrote, open or not."""
     out, seen = [], set()
@@ -512,14 +502,9 @@ def joined_channels(refs, regs, root, facts=None, story='', review=None, branche
                if m[2] != me and m[3] in (me, 'all') and m[4].strip().lower() != 'ack'] if me else []
         closed = any(m[4].strip().lower() == 'close' for m in msgs)
         left = bool(mine) and msgs[mine[-1]][4].strip().lower() == 'leave'
-        # May the board rejoin it without asking? Only a channel of the work checked out now: one in the story folder,
-        # or PR Watch's review channel of a PR whose branch is checked out (its auto-fix works in this checkout)
-        repo_pr = (review or {}).get(path)
-        auto = bool(story and os.path.dirname(path) == story) or \
-            bool(repo_pr and (branches or {}).get(repo_pr[1]) == (branches or {}).get('HEAD'))
         out.append({'name': c['name'], 'file': path, 'sides': c['sides'], 'me': me,
                     'last': (c['last'] or {}).get('time', ''), 'new': new,
-                    'state': 'closed' if closed else 'left' if left else 'open', 'auto': auto})
+                    'state': 'closed' if closed else 'left' if left else 'open'})
     watched = facts.watched({c['file'] for c in out if c['state'] == 'open'}) if facts else set()
     for c in out:
         c['watching'] = c['file'] in watched
@@ -1069,10 +1054,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     approved = [p for p in open_prs if p['status'] == 'approved']
     pick = lambda p: {'number': p['number'], 'url': p['url'], 'status': p['status'], 'key': p['key']}
 
-    branches = {p['number']: p['branch'] for s in subs for p in s['prs']}
-    branches['HEAD'] = head
-    review = {f: rp for f, rp in pr_channels(state).items() if rp[0] and (service == rp[0] or service.endswith('-' + rp[0]))}
-    joined_all = joined_channels(joined, regs, root, facts, folder, review, branches)
+    joined_all = joined_channels(joined, regs, root, facts)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])

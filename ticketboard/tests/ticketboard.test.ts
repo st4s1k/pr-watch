@@ -429,6 +429,26 @@ test('connect: a box of lines sent as the person\'s own words; replies, notices 
   expect((saved.get('peers:s-own') as any)['s-platform'].msgs.map((m) => m.dir)).toEqual(['out', 'in', 'out'])
 })
 
+test('disconnect tells the other side, puts the conversation away, and a new message reopens it', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { calls } = stubs(on, { store: saved })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'connect-s-platform' })
+  await ui.input({ key: 'msg-s-platform', text: 'first request' })
+  await ui.input({ key: 'msg-s-platform', text: '' })
+  await ui.press({ key: 'disconnect-s-platform' })
+  expect(calls.sends.at(-1)).toEqual({ to: 's-platform', text: 'The user disconnected from you in the ticket board of ABC-100. Nothing more is expected here; no reply needed.' })
+  expect((saved.get('peers:s-own') as any)['s-platform'].closed).toBe(true)
+  await hasNot(ui, /first request/)
+  expect((await ui.find({ key: 'connect-s-platform' })).props.label).toBe('connect')
+  expect(await ui.find({ key: 'disconnect-s-platform' })).toBeUndefined()
+  await $.session.receive({ origin: { kind: 'peer' }, text: '<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat">one more thing</cross-session-message>' })
+  await has(ui, 'one more thing')                                           // reopened, history kept
+  expect((saved.get('peers:s-own') as any)['s-platform'].msgs.map((m) => m.text)).toEqual(['first request', 'one more thing'])
+})
+
 test('a send that fails says why and keeps the box and its lines', async ($, on) => {
   const { calls } = stubs(on, { sendFails: 'tools is gone' })
   await start($)

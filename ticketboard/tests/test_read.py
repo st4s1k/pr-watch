@@ -389,6 +389,41 @@ class Older(unittest.TestCase):
         self.assertEqual(a['met'], 2)
         self.assertEqual(a['groups'][0]['acs'], 'AC 2–3')
 
+    def test_acs_without_items_follow_the_subtask_whose_build_order_line_covers_them(self):
+        self.assertEqual(read.ac_mentions('3. ABC-103 — tests for AC 1–4, 7; AC 2+6 again; ACs 8 and 9'), [1, 2, 3, 4, 6, 7, 8, 9])
+        folder = copy_story()
+        work = os.path.join(folder, 'acme-invoices', 'ABC-100', 'WORK.md')
+        with open(work) as f:
+            text = f.read()
+        text = '\n'.join(l for l in text.splitlines() if not l.startswith('- [ ] AC '))
+        text = text.replace('3. **ABC-103** last: tests on the ACs;', '3. **ABC-103** last: tests for AC 1–6;')
+        with open(work, 'w') as f:
+            f.write(text)
+        a = board(tickets=folder)['acceptance']
+        self.assertEqual((a['met'], [(g['acs'], g['what']) for g in a['groups']]), (0, [('AC 1–6', 'tests drafted in ABC-103')]))
+        with open(FACTS) as f:
+            prs = json.load(f)['prs']
+        prs['feature/ABC-103'] = {'number': 153, 'state': 'OPEN', 'baseRefName': 'feature/ABC-102', 'headRefOid': 'x',
+                                  'title': '[ABC-103] Tests', 'url': 'https://github.example/acme/acme-invoices/pull/153'}
+        a = board(tickets=folder, facts=facts_with(prs=prs))['acceptance']
+        self.assertEqual([(g['mark'], g['acs'], g['what']) for g in a['groups']], [('◐', 'AC 1–6', 'in review in ABC-103 (#153)')])
+        prs['feature/ABC-103']['state'] = 'MERGED'
+        a = board(tickets=folder, facts=facts_with(prs=prs))['acceptance']
+        self.assertEqual((a['met'], a['groups'][0]['what']), (6, 'met in ABC-103'))
+
+    def test_the_blocker_reason_is_the_subtask_s_own(self):
+        folder = self.edited('## Blocker: none for the code', '## Blocker / overlap\n\n- **ABC-103 overlaps PR #68 (ABC-102 helps).** More.')
+        s = {x['key']: x for x in board(tickets=folder, facts=NEW_TICKET, key='ABC-100')['subtasks']}
+        self.assertEqual(s['ABC-103']['state'], 'blocked · overlaps PR #68 (ABC-102 helps)')
+        self.assertNotEqual(s['ABC-102']['group'], 'blocked')       # named inside the bullet, not its subject
+        work = os.path.join(folder, 'acme-invoices', 'ABC-100', 'WORK.md')
+        with open(work) as f:
+            text = f.read().replace('### ABC-103 (invoices),', '### ABC-103 (blocked on #68) (invoices),')
+        with open(work, 'w') as f:
+            f.write(text)
+        s = {x['key']: x for x in board(tickets=folder, facts=NEW_TICKET, key='ABC-100')['subtasks']}
+        self.assertEqual(s['ABC-103']['state'], 'blocked · on #68')
+
     def test_a_title_loses_any_tag_in_brackets(self):
         folder = self.edited('| ABC-102 | Publish', '| ABC-102 | [BE/Infra] Publish')
         s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'ABC-102')

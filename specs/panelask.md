@@ -18,7 +18,7 @@ Build:
 - The dashboard keeps its dialogs as they are.
 - Tests (pages, the panel at 300 px): Pause opens the inline block with its rows; ↵ picks the default, esc cancels;
   Quit with a running review shows its red row; the block uses the menu rows' classes (no .dialog in the panel); the
-  second delimiter is there. `~/Workspace/pr-watch-tools/panel-states.py` can render the panel to look.
+  second delimiter is there. `~/Workspace/pr-watch-tools/pictures/panel-states.py` can render the panel to look.
 
 **The play triangle is centred** (the maintainer: "and paused triangle icon isn't centered"): the Pause button's ▶
 (shown while paused) sits optically in the middle of its button, in the panel and on the dashboard (a play triangle's

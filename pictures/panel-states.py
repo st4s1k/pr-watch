@@ -70,7 +70,7 @@ APPLY_JS = """(() => {
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--theme", default="springnight")
-    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "mockups", "panel-states"))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mockups", "panel-states"))
     ap.add_argument("--rows", type=int, default=120)
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--variant", action="append", default=[], help="NAME=FILE.js")

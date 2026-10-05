@@ -3,13 +3,26 @@
 Tools for building pr-watch from a Claude session opened in ~/Workspace/pr-watch. Not part of the product (they
 name this Mac's paths), so they live outside the repo.
 
-- `build-queue-item.js`: the build workflow for one queue item (build → one reviewer → a skeptic for
+Layout:
+- At the top, what other things call by path: `run-queue.sh` and `runner-prompt.md` (the runner), `progress.py` and
+  `usage.py` (the progress skill, the dev board, the usage hook), `session-size-reminder.py` (a hook), `gate.json`.
+- `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live) and
+  `ship.py` (build sessions run it).
+- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
+  `mockups/` at the top (not in git).
+- `devboard/`: the Claude Code mod (`/devboard`), installed from the local marketplace in `.claude-plugin/`.
+- `specs/`, `examples/`, `notes/` (resume-here and the maintainer's notes), `old/` (scripts nothing calls any more,
+  old backups; kept, not deleted).
+- Runtime state at the top, not in git (`.gitignore`): `queue.log`, `live.log`, `flaky.log`, `sessions/`, `inbox/`,
+  `parked/`, the usage caches, the runner's dot files.
+
+- `old/build-queue-item.js`: the build workflow for one queue item (build → one reviewer → a skeptic for
   high findings only → fix, at most 2 rounds). Run with the Workflow tool: `scriptPath` this file, `args`
   `{key, branch, title, wt: ~/Workspace/pr-watch-dev, scr: <a scratch folder>, spec, tests, ui, lens}`.
 - `specs/<item>.md`: the written-up specs of queued items; pass one as `spec` (or tell the workflow to read it).
-- `ship.py <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]`: applies a shipped item's
+- `runner/ship.py <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]`: applies a shipped item's
   docs: its CHANGELOG section under "## Unreleased", drops it from WORK.md's queue, sets "In progress".
-- `shoot.py`: sandbox screenshots and a contrast scan of the pages (run from a worktree; `--help`).
+- `pictures/shoot.py`: sandbox screenshots and a contrast scan of the pages (run from a worktree; `--help`).
 - `usage.py`: Claude usage from the session logs, in % of the 5-hour window and of the week (calibrated from
   `/usage`: `usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>`); `usage.py --since ISO` gives a
   build's cost.
@@ -26,19 +39,19 @@ name this Mac's paths), so they live outside the repo.
   one status line every 30 s. Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it:
   `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder;
   `preview.txt` shows it as text. Spec: `specs/devboard.md`.
-- `queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
+- `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
-- `mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
+- `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
   icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`).
 
-- `panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel
+- `pictures/panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel
   in every state of its top line as one sheet (sandbox + headless Chrome, no tokens); variants are JS files run on the
   page, one column each next to "Now". Run from a pr-watch folder.
-- `page-shots.py <out> NAME=PATH[|JS] … [--width] [--height] [--clip x,y,w,h | #selector] [--open]`: screenshots of any
+- `pictures/page-shots.py <out> NAME=PATH[|JS] … [--width] [--height] [--clip x,y,w,h | #selector] [--open]`: screenshots of any
   page of the sandbox app after its first read, with optional JS run on it first.
-- `rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
+- `runner/rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
   runner calls it, and for any other clash `rebase_fix` starts one short session that settles it.
-- `restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
+- `old/restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
   superseded by `rebase_fix` in run-queue.sh.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
@@ -56,7 +69,7 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
 `runner-prompt.md`) and ends with `READY <sha>`; the script (no tokens) runs the full suite in ../pr-watch-test,
-reruns failed modules alone once (flakes under load; `failed-tests.py` names each failed test and its first error line in queue.log), pushes, and releases (minor with an **Added**, else patch).
+reruns failed modules alone once (flakes under load; `runner/failed-tests.py` names each failed test and its first error line in queue.log), pushes, and releases (minor with an **Added**, else patch).
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
@@ -75,12 +88,12 @@ change would conflict.
   a stopped runner by hand).
 - Flaky tests (2026-10-04, DECISIONS "A flaky test is a bug"): a test that fails in the full run and passes alone
   (in the rerun, or 3 of 3 alone after a fix session) goes into `flaky.log` and becomes an S · bug queue item at once
-  (`queue_flakes`, through `queue-add.py`: "<test> passes every time."); a test flaky before gets "rewrite it or
+  (`queue_flakes`, through `runner/queue-add.py`: "<test> passes every time."); a test flaky before gets "rewrite it or
   delete it". The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
   broke or a part hung); full runs and quick checks at TEST_JOBS=4.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
-  passes 3 of 3 alone (`flaky.log`), else the item is parked (`park.py`: out of the queue into WORK.md's Waiting for
+  passes 3 of 3 alone (`flaky.log`), else the item is parked (`runner/park.py`: out of the queue into WORK.md's Waiting for
   the maintainer, its text in `parked/<slug>.item`, its build at `refs/parked/<slug>`, the queue goes on; two parked
   in a row stop it). A session stopped by the account's usage limit is tried again after 30 min, never parked. Any
   other stop (not STOP, not an empty queue): the watchdog starts one doctor session with the log (at most 3 in 12 h),
@@ -88,7 +101,7 @@ change would conflict.
   the watchdog then starts the runner again or leaves it for the maintainer. All of it in queue.log; /progress names
   parked items and flaky tests.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
-  (CHANGELOG.md merged by `changelog-merge.py`).
-- Helpers: `queue-insert.py`, `queue-remove.py`, `queue-order.py` (only while the runner is stopped).
+  (CHANGELOG.md merged by `runner/changelog-merge.py`).
+- Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped).
 - `usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage-anchor.json`), else from the calibration.

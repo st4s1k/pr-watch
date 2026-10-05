@@ -1,14 +1,15 @@
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane. /ticketboard [key] opens it; Claude
 // opens it through the mcp__ticketboard__open tool when the skill starts or resumes a ticket. A status line under the
 // prompt says the same in a few words. Every fact comes from `read.py --json` (WORK.md, the tickets folder, git, gh);
-// lines.js lays it out, this file draws. Read every 15 s while the pane is open, every 60 s while it is closed.
+// lines.js lays it out, this file draws. Read every 10 s while the pane is open (gh cached 30 s), every 60 s while
+// it is closed; the Refresh button asks gh again at once.
 // Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, statusLine } from './lines.js'
 
 const PANE = 'ticketboard'
-const OPEN_EVERY_MS = 15000
+const OPEN_EVERY_MS = 10000
 const CLOSED_EVERY_MS = 60000
 const KEY = /^[A-Z][A-Z0-9]+-\d+$/
 const COLOUR = { green: 'success', blue: 'permission', amber: 'warning', red: 'error' }
@@ -25,9 +26,10 @@ let inflight = null     // the read that runs now: one at a time
 let opened = []         // subtasks whose steps are shown
 
 // Top-level, so validate can follow $ into them
-async function read($) {
+async function read($, fresh) {
   try {
     const argv = ['/usr/bin/python3', reader, '--json', '--cwd', cwd]
+    if (fresh) argv.push('--fresh')
     if (pinned) argv.push('--key', pinned)
     if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
     const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
@@ -44,8 +46,8 @@ async function read($) {
   $.ui.invalidate('ui.render')
 }
 
-function refresh($) {
-  if (!inflight) inflight = read($).finally(() => { inflight = null })
+function refresh($, fresh = false) {
+  if (!inflight) inflight = read($, fresh).finally(() => { inflight = null })
   return inflight
 }
 
@@ -63,6 +65,10 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
+  if (what === 'refresh') {
+    await refresh($, true)
+    return
+  }
   if (what.startsWith('toggle:')) {
     const key = what.slice(7)
     opened = opened.includes(key) ? opened.filter((k) => k !== key) : [...opened, key]

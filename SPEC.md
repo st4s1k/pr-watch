@@ -42,7 +42,7 @@ folder or any repo.
   ✓; CI from `gh pr checks`.
 - Active subtasks: the checked-out branch and the ones named in `## In progress` (several at once).
 - Channels in the story folder: name, sides, last message time, anything unanswered.
-- `gh` calls cached at least 60 s, at most one read at a time.
+- `gh` calls cached 30 s (a Refresh button skips the cache), at most one read at a time.
 
 ## Mod
 

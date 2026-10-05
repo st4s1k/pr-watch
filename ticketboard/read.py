@@ -8,7 +8,7 @@ The story comes from --key, else the checked-out branch's ticket key, else the n
 Its folder is where <KEY>.xml sits under the tickets folder (`open-channel/config.sh tickets_dir`), at any depth.
 Steps per subtask follow the ticket-workflow skill (7 Branch, 8 Code, 9 Tests, 10 Verify, 11 Hand over, Merged)
 and come from facts: the branch exists, WORK.md's boxes, a draft folder, the PR and its CI. `gh` answers are cached
-60 s in the temp folder; nothing else is written anywhere.
+30 s in the temp folder (--fresh skips it); nothing else is written anywhere.
 
 Tests: --tickets DIR replaces the tickets folder, --facts FILE answers git and gh from a JSON file, --now HH:MM.
 """
@@ -27,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 KEY = re.compile(r'\b([A-Z][A-Z0-9]+-\d+)\b')
 STEPS = ['Branch', 'Code', 'Tests', 'Verify', 'Hand over', 'Merged']
-CACHE_S = 60
+CACHE_S = 30
 CONFIG = os.path.expanduser('~/.claude/skills/open-channel/config.sh')
 
 
@@ -36,8 +36,9 @@ CONFIG = os.path.expanduser('~/.claude/skills/open-channel/config.sh')
 class Facts:
     """git and gh, read only. gh answers are cached CACHE_S seconds; one gh read at a time across processes."""
 
-    def __init__(self):
+    def __init__(self, fresh=False):
         self.cache = os.path.join(tempfile.gettempdir(), 'ticketboard-cache')
+        self.fresh = fresh
 
     def _run(self, argv, cwd, timeout=30):
         try:
@@ -51,7 +52,7 @@ class Facts:
         name = hashlib.sha1(json.dumps([cwd] + argv).encode()).hexdigest()
         path = os.path.join(self.cache, name + '.json')
         try:
-            if time.time() - os.path.getmtime(path) < CACHE_S:
+            if not self.fresh and time.time() - os.path.getmtime(path) < CACHE_S:
                 with open(path) as f:
                     return json.load(f)
         except (OSError, ValueError):
@@ -791,8 +792,9 @@ def main(argv=None):
     p.add_argument('--tickets', default='')
     p.add_argument('--facts', default='')
     p.add_argument('--now', default='')
+    p.add_argument('--fresh', action='store_true', help='ask gh again, not the cache')
     a = p.parse_args(argv)
-    facts = FakeFacts(a.facts) if a.facts else Facts()
+    facts = FakeFacts(a.facts) if a.facts else Facts(a.fresh)
     tickets = os.path.abspath(a.tickets) if a.tickets else tickets_dir()
     if a.probe:
         out = probe(a.cwd, tickets, facts)

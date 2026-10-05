@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.3 · 2026-10-05
 
 ### The background queue test passes every time
 - **Fixed** test_one_pass_at_a_time_and_each_waiting_pr_checked_again_when_its_turn_comes failed now and then under

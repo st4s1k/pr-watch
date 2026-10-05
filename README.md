@@ -22,12 +22,14 @@ Layout:
   runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
-  from 100 − points %, and the gate's box: ▲ ▼, the arrow keys or typed digits change the points, written to gate.json
-  at once), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
-  cost) · Waiting. A click in Next up, Bugs or Released selects it (its border in the theme's accent, a faint tint;
-  one at a time; each list's inside is a Client, listbox.js, so it hears the click): then the wheel over it moves it a
-  row a step and the arrow and page keys move it, never spilling into the pane; a click elsewhere, another button or
-  Escape lets it go (Escape then closes the pane),
+  from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
+  points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to gate.json after a run of presses, the
+  latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
+  cost) · Waiting. Bars are two rows of half blocks, the marks through both. Clicks: every card and line has a hit
+  layer over it (hooks/hit.js, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
+  or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
+  and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
+  gate lie over the hit layers,
   and Sessions (PR Watch's named from its records) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in

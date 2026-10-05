@@ -4,9 +4,9 @@
 // the bug runner's In flight, beside the Tests job over Usage; then Next up · Bugs, then Released · Waiting on the
 // side, then Sessions; narrower, one column in the same order.
 import { bugList, card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, units, waiting } from './lists.js'
-import { journeyShape, nowAt } from './paint.js'
+import { BAR_ROWS, gateOf, journeyShape, nowAt } from './paint.js'
 import { WIDTH } from './gatebox.js'
-import { cut, line, pack, pad, plainBar, segsWidth, span } from './text.js'
+import { cut, line, pack, pad, plainBar, segsWidth, span, width } from './text.js'
 
 export const WIDE = 110
 const shortTest = (test) => test.split('.').pop()
@@ -113,7 +113,7 @@ function testsJob(d, w) {
       head('the full suite on each release'),
       line('t-run', iw, [{ paint: 'spin', key: 'spin-job', color: 'blue' }, { t: ' ' + j.tag, b: true }, { t: '  running', c: 'inactive' }],
         { right: j.minutes != null ? [{ t: String(j.minutes), b: true }, { t: j.expected ? ' of ~' + j.expected + ' min' : ' min', c: 'inactive' }] : undefined }),
-      { k: 'paint', key: 'job-bar', columns: iw, draw: { kind: 'journey', shape, live: true } },
+      { k: 'paint', key: 'job-bar', columns: iw, rows: BAR_ROWS, draw: { kind: 'journey', shape, live: true, rows: BAR_ROWS } },
       line('t-x', iw, status, j.next ? { right: [{ t: j.next + ' waits', c: 'inactive' }] } : {}),
     ])
   }
@@ -215,7 +215,7 @@ function bugFlight(d, w) {
       ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' }] : []),
     ]
     body.push(line('bf-title', iw, [{ t: f.item, b: true }]), line('bf-meta', iw, meta),
-      { k: 'paint', key: 'journey-bugs', columns: iw, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running') } },
+      { k: 'paint', key: 'journey-bugs', columns: iw, rows: BAR_ROWS, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running'), rows: BAR_ROWS } },
       ...f.stages.map((x) => stageLine(x, iw, 'bug-')), ...afterLine(f.next, iw, 'bf-next', 'bug'))
   } else if (r.state === 'waiting') {
     body.push(line('bf-wait', iw, [{ t: 'No bug in its list. It looks at main every 5 min.', d: true }]))
@@ -254,7 +254,7 @@ function inFlight(d, w, wide) {
     line('f-title', iw, [{ t: f.item, b: true }]),
     line('f-meta', iw, meta),
     now != null ? line('f-now', iw, [{ t: ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now', d: true }]) : { k: 'gap', key: 'f-gap' },
-    { k: 'paint', key: 'journey', columns: iw, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running') } },
+    { k: 'paint', key: 'journey', columns: iw, rows: BAR_ROWS, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running'), rows: BAR_ROWS } },
     ...(wide ? [{ k: 'gap', key: 'f-gap2' }] : []),
     ...grid,
     ...after,
@@ -272,21 +272,44 @@ function legend(entries, w) {
   return rows.map((segs, i) => line('u-legend' + i, w, segs))
 }
 
-// The gate's box (gatebox.js, a Client: ▲ ▼, the arrow keys, typed digits) and what the gate does: builds pause that
-// far ahead of the calendar; off from 100 - points % of the week. Both follow the box at once (register.js)
-const gateBox = (u) => ({ client: 'gate', key: 'gate-box', columns: WIDTH, props: { points: u.gate_points } })
-const gateWords = (u) => '% ahead · off from ' + (100 - u.gate_points) + ' %'   // the box ends with a space
+// The gate's switch and box (gatebox.js, a Client: [on]/[off], ▲ ▼, the arrow keys, typed digits) and what the gate
+// does: builds pause that far ahead of the calendar, and the gate is off from 100 - points % of the week; a pause point
+// at or past that never pauses; switched off, builds never pause. All follow the box at once (register.js). The
+// words are the longest that fit `room` (the numbers last to go)
+const gateBox = (u) => ({ client: 'gate', key: 'gate-box', columns: WIDTH, props: { points: u.gate_points, on: u.gate_on !== false } })
+export function gateWords(u, room = 99) {
+  const g = gateOf(u)
+  const ways = !g.on ? ['off · builds never pause (' + u.gate_points + ' when on)', 'builds never pause (' + u.gate_points + ' when on)',
+    'never pause (' + u.gate_points + ' on)', 'never pause']
+    : g.pauses ? ['% ahead · off from ' + g.off + ' %', '% · off from ' + g.off + ' %', '% · off ' + g.off + ' %', '%']
+      : ['% ahead · no pause (off from ' + g.off + ' %)', '% · no pause (off from ' + g.off + ' %)', '% · no pause, off ' + g.off + ' %',
+        '% · no pause', '%']
+  return ways.find((w) => width(w) <= room) || ''
+}
+
+// The week's legend: used, the calendar, then what the gate does (in words that fit `w`)
+function gateLegend(u, tone, w) {
+  const g = gateOf(u)
+  const noPause = [' no pause this week: the gate is off from ' + g.off + ' %', ' no pause: the gate is off from ' + g.off + ' %',
+    ' no pause, off from ' + g.off + ' %'].find((t) => width(t) + 1 <= w) || ' no pause'
+  return [[{ t: '━', c: tone }, { t: ' used', c: 'inactive' }],
+    ...(u.calendar != null ? [[{ t: '┃', b: true }, { t: ' calendar ' + u.calendar + ' %', c: 'inactive' }]] : []),
+    ...(!g.on ? [[{ t: 'gate off: builds never pause', c: 'inactive' }]]
+      : g.pauses ? [[{ t: '┇', c: 'warning' }, { t: ' builds pause at ' + g.pause + ' %', c: 'warning' }],
+        [{ t: '┊', c: 'inactive' }, { t: ' off from ' + g.off + ' %', c: 'inactive' }]]
+        : [[{ t: '┊', c: 'inactive' }, { t: noPause, c: 'inactive' }]])]
+}
 
 // Usage in one line, for a narrow pane while the week is calm: its bar, %, pace, the calendar and the gate; the
 // gate's box on a line under it
 function usageLine(u, cols, tone, pace) {
-  const gate = u.calendar != null ? u.calendar + u.gate_points : null
+  const g = gateOf(u)
   const words = [{ t: '  ' + u.week + ' %', b: true }, { t: '  ' + pace, c: tone },
-    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (gate != null ? ' · pause at ' + gate + ' %' : ''), c: 'inactive' }]
+    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (g.pauses ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
   const bar = Math.max(8, Math.min(30, cols - 8 - segsWidth(words)))      // the words first; the bar takes the rest
   return [line('usage', cols, [{ t: pad('USAGE', 8), d: true, b: true },
-    { paint: 'bar', key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]),
-  line('u-gate', cols, [{ t: pad('GATE', 8), d: true, b: true }, gateBox(u), { t: gateWords(u), c: 'inactive' }])]
+    { paint: 'bar', key: 'week', columns: bar, draw: { kind: 'usage', usage: u, rows: 1 } }, ...words]),
+  line('u-gate', cols, [{ t: pad('GATE', 8), d: true, b: true }, gateBox(u), { t: gateWords(u, cols - 8 - WIDTH - 2), c: 'inactive' }])]
 }
 
 function usage(d, w, wide) {
@@ -300,22 +323,19 @@ function usage(d, w, wide) {
   const about = u.estimated ? '≈ ' : ''
   if (!wide && calm) return usageLine(u, w, tone, pace)
   const kv = (key, k, v) => line(key, iw, [{ t: k, c: 'inactive' }], { right: v })
-  const gate = u.calendar != null ? u.calendar + u.gate_points : null
   const resets = u.window_resets && u.window_resets !== 'none open' ? ' · resets ' + u.window_resets : ''
   return [card('usage', w, [
     eyebrow('u-h', iw, 'Usage this week'),
     line('u-pct', iw, [{ t: about + u.week + ' %', b: true }, { t: '  ' }, { t: pace, c: tone, b: true }]),
-    { k: 'paint', key: 'week', columns: iw, draw: { kind: 'usage', usage: u } },
-    ...legend([[{ t: '━', c: tone }, { t: ' used', c: 'inactive' }],
-      ...(u.calendar != null ? [[{ t: '┃', b: true }, { t: ' calendar ' + u.calendar + ' %', c: 'inactive' }]] : []),
-      ...(gate != null && gate <= 100 ? [[{ t: '┇', c: 'warning' }, { t: ' builds pause at ' + gate + ' %', c: 'warning' }]] : []),
-      [{ t: '┊', c: 'inactive' }, { t: ' off from ' + (100 - u.gate_points) + ' %', c: 'inactive' }]], iw),
+    { k: 'paint', key: 'week', columns: iw, rows: BAR_ROWS, draw: { kind: 'usage', usage: u, rows: BAR_ROWS } },
+    ...legend(gateLegend(u, tone, iw), iw),
     { k: 'gap', key: 'u-gap' },
     kv('u-resets', 'Resets', [{ t: u.week_resets || '–' }]),
-    kv('u-gate', 'Gate', [gateBox(u), { t: gateWords(u) }]),
+    kv('u-gate', 'Gate', [gateBox(u), { t: gateWords(u, iw - width('Gate') - 2 - WIDTH - 2) }]),   // fits the card, 2 to spare
+    // (a terminal that draws ▲ ▼ two columns wide); the words give first, the numbers last
     { k: 'gap', key: 'u-gap2' },
     kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }]),
-    { k: 'paint', key: 'window', columns: iw, draw: { kind: 'mini', fraction: u.window / 100 } },
+    { k: 'paint', key: 'window', columns: iw, rows: BAR_ROWS, draw: { kind: 'mini', fraction: u.window / 100, rows: BAR_ROWS } },
   ])]
 }
 

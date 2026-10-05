@@ -56,7 +56,8 @@ class Client:
     def status(self):
         def ready():
             code, data = self.call("/api/status")
-            return data if code == 200 and data.get("readAt") else None   # its first read done: not the kept cards
+            return data if code == 200 and (data.get("fetchedAt") or data.get("configProblem")) else None   # the cards
+                                                  # a check read; with a config.json that does not parse, no check ran
         for _ in range(120):
             data = ready()
             if data:
@@ -137,7 +138,7 @@ class Dashboard(unittest.TestCase):
         self.assertIsNotNone(pr(d, "api", 209)["since"])
         self.assertEqual(pr(d, "api", 215)["turn"], "me")
         self.assertEqual(pr(d, "api", 214)["turn"], "reviewing")
-        self.assertEqual((pr(d, "api", 214)["lock"]["step"], pr(d, "api", 214)["lock"]["state"]), (4, "ok"))
+        self.assertEqual((pr(d, "api", 214)["lock"]["step"], bool(pr(d, "api", 214)["lock"]["changedAt"])), (4, True))
         self.assertEqual(pr(d, "api", 203)["turn"], "done")
         self.assertEqual(pr(d, "api", 212)["turn"], "done")
         self.assertEqual(pr(d, "web", 77)["turn"], "author")
@@ -389,29 +390,41 @@ class Dashboard(unittest.TestCase):
 
 
 class Reading(unittest.TestCase):
-    """The page's grey cards say why: the status says whether a read of GitHub runs and since when, and when the
-    last one ended; Retry asks with ?fresh=1, which waits for a read."""
+    """One reader of GitHub: the page draws the cards the watcher's check wrote (bin/cardread.py), with that check's
+    time, and the dashboard never reads GitHub for them; a repo the check could not read keeps its last good cards,
+    greyed "as of" their read."""
 
-    def test_the_status_says_a_read_runs_and_fresh_waits_for_one(self):
+    def test_the_status_is_what_the_check_read_and_follows_only_the_next_check(self):
         box = Sandbox()
         self.addCleanup(box.close)
         _, base, token = box.start_server()
         api = Client(base, token)
         first = api.status()
-        self.assertEqual((first["reading"], first["readEvery"], first["firstRead"]), (None, 20, False))
-        box.hosts(lambda h: h["github.com"].update(slow=1.5))
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            retry = pool.submit(api.call, "/api/status?fresh=1")
-            seen = None
-            for _ in range(100):                         # a read that runs: since when
-                seen = api.call("/api/status")[1]["reading"]
-                if seen:
-                    break
-                time.sleep(0.1)
-            self.assertTrue(seen and utc(seen["since"]) >= utc(first["readAt"]), seen)
-            code, fresh = retry.result()
-        self.assertEqual((code, fresh["reading"]), (200, None), "the answer comes after the read")
-        self.assertGreater(utc(fresh["readAt"]), utc(seen["since"]))
+        self.assertEqual(first["fetchedAt"], json.loads(box.state_file("dashboard-cards.json"))["fetchedAt"])
+        self.assertFalse({"readAt", "reading", "readEvery", "firstRead", "error"} & set(first), "no read of its own")
+        title = lambda data: pr(data, "web", 77)["title"]
+        box.repo("acme/web", lambda r: next(p for p in r["prs"] if p["number"] == 77).update(title="Renamed on GitHub"))
+        calls = len(box.calls())
+        self.assertEqual(title(api.status()), "New checkout page", "GitHub changed, no check yet")
+        self.assertEqual(box.calls()[calls:], [], "the status read no GitHub")
+        box.read_cards()                                  # the next check
+        self.assertEqual(title(api.status()), "Renamed on GitHub")
+
+    def test_a_repo_the_check_cannot_read_keeps_its_last_cards_greyed_and_a_new_repo_waits_for_the_next_check(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        _, base, token = box.start_server()
+        api = Client(base, token)
+        read = api.status()["fetchedAt"]
+        box.repo("acme/web", lambda r: r.update(error="gh: Not Found (HTTP 404)"))
+        box.read_cards()
+        web = next(repo for repo in api.status()["repos"] if repo["name"] == "web")
+        self.assertEqual((web["stale"], web["errorKind"], web["asOf"]), (True, "repo", read))
+        self.assertEqual(sorted(p["number"] for p in web["prs"]), [77, 80, 81], "its last good cards")
+        box.readable_repo("acme/docs")
+        box.edit_config(lambda c: c["repos"].append({"repo": "acme/docs", "name": "docs"}))
+        docs = next(repo for repo in api.status()["repos"] if repo["name"] == "docs")
+        self.assertEqual((docs["waiting"], docs["prs"], docs.get("error")), (True, [], None), "its cards: next check")
 
 
 class AuthorNames(unittest.TestCase):
@@ -855,14 +868,13 @@ class Changes(unittest.TestCase):
         self.assertEqual(mode, "0o600")
 
     def test_repo_down_keeps_its_last_good_cards(self):
+        """The check that cannot read a repo keeps its last good cards and says why; the next one that can, brings
+        them back and closes the record."""
+        cycle = ["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")]
         self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))
-        deadline = time.time() + 60
-        while time.time() < deadline:
-            d = self.api.status()
-            web = next(r for r in d["repos"] if r["name"] == "web")
-            if web.get("stale"):
-                break
-            time.sleep(2)
+        self.box.run(cycle)
+        d = self.api.status()
+        web = next(r for r in d["repos"] if r["name"] == "web")
         self.assertTrue(web["stale"])
         self.assertEqual(len(web["prs"]), 3, "the last good PRs stay")
         self.assertEqual(d["github"]["repos"], ["web"])
@@ -872,9 +884,9 @@ class Changes(unittest.TestCase):
                          ("network", "warning", None, "Can't reach github.com from this Mac · check the VPN or the network (web)"))
         self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "warning"}, "the Errors button's badge")
         self.box.repo("acme/web", lambda r: r.pop("error"))
-        self.assertTrue(self.box.wait_for(lambda: not next(r for r in self.api.status()["repos"] if r["name"] == "web")
-                                          .get("stale"), timeout=60, step=2))
-        self.assertTrue(errors(self.box)[record["message"]]["recoveredAt"], "the dashboard's read works again")
+        self.box.run(cycle)
+        self.assertFalse(next(r for r in self.api.status()["repos"] if r["name"] == "web").get("stale"))
+        self.assertTrue(errors(self.box)[record["message"]]["recoveredAt"], "the check's read works again")
 
     def test_errors_are_listed_newest_first_and_acknowledged(self):
         state = self.box.state
@@ -1278,7 +1290,8 @@ class BrokenConfig(unittest.TestCase):
         self.assertIn('"repos",', box.read("config.json.broken"), "the hand edit is kept apart")
         self.assertEqual(json.loads(box.read("config.json.bak"))["repos"], self.good["repos"],
                          "the backup stays the last good version: a second Undo never brings the typo back")
-        self.assertIsNone(api.status()["configProblem"])
+        self.assertTrue(box.wait_for(lambda: api.call("/api/status")[1].get("configProblem", "?") is None),
+                        "it reads again (no check ran yet: no cards to wait for)")
         [record] = [record for message, record in errors(box).items() if message.startswith("Config: config.json")]
         self.assertTrue(record["recoveredAt"], "closed once it reads again")
 
@@ -1298,7 +1311,8 @@ class BrokenConfig(unittest.TestCase):
         fixed = box.read("config.json").replace('"repos",', '"repos"', 1)
         with open(box.config, "w") as out:                   # fixed by hand
             out.write(fixed)
-        self.assertIsNone(api.status()["configProblem"])
+        self.assertTrue(box.wait_for(lambda: api.call("/api/status")[1].get("configProblem", "?") is None),
+                        "it reads again (no check ran yet: no cards to wait for)")
         self.assertEqual([line["level"] for line in api.call("/api/health")[1]["checks"] if line["id"] == "config"],
                          ["green"])
 
@@ -1963,6 +1977,10 @@ class ReviewSettings(unittest.TestCase):
                               approval["fields"]["body"]),
                              ("repos/acme/api/pulls/215/reviews", "APPROVE", self.HEAD, "Approved: reviewed at 2150000."))
             self.assertNotIn("ready", json.loads(box.state_file("review/api.json"))["215"])
+            calls = len(box.calls())
+            self.assertEqual(pr(answer["status"], "api", 215)["turn"], "done",
+                             "approved here: the card says so before the next check reads it on GitHub")
+            self.assertEqual(box.calls()[calls:], [], "the answer reads no GitHub")
 
     def test_approve_never_lifts_a_change_request_of_yours(self):
         """GitHub counts only your latest review: an approval over your change request (or a guard hold) would lift it."""
@@ -2368,9 +2386,8 @@ class BackgroundSessions(unittest.TestCase):
                          ("author", None, False, "open"), done["reason"])
         self.assertNotIn("Reviewing", done["reason"])
         self.assertEqual(done["background"]["endedAt"], ended)
-        # its GitHub facts follow at once: the server reads again, not an interval (20 s) later
-        self.assertTrue(self.box.wait_for(
-            lambda: self.api.call("/api/status")[1]["fetchedAt"] != first["fetchedAt"], 10, 0.2), "read again at once")
+        # its GitHub facts follow with the next check: the dashboard never reads GitHub for the cards itself
+        self.assertEqual(self.api.call("/api/status")[1]["fetchedAt"], first["fetchedAt"], "no read by the dashboard")
 
     def test_stop_ends_the_pass_and_close_the_window(self):
         self.assertEqual(pr(self.api.status(), "api", 209)["turn"], "reviewing")
@@ -2572,7 +2589,8 @@ class BackgroundSessions(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
         self.assertEqual((code, answer["name"]), (200, "api-199"), "a closed channel's name is free again")
         self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 199]))
-        self.api.call("/api/status?fresh=1")
+        self.box.read_cards()                                     # the next check: the PR is gone
+        self.api.status()
         self.assertIn("The channel is closed: the PR was merged or closed.", open(next(
             os.path.join(self.box.state, "channels", name) for name in os.listdir(os.path.join(self.box.state, "channels"))
             if name.endswith("-api-199.md"))).read())

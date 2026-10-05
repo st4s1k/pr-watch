@@ -15,6 +15,7 @@ sys.path.insert(0, TESTS)
 from sandbox import Sandbox, set_clock  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
+CARDS_CHECKS = "statusCheckRollup"                     # in the cards' query of a PR's checks (bin/cardread.py), not the look's
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 
 
@@ -262,8 +263,34 @@ class Watcher(unittest.TestCase):
             box.run(CYCLE)
             calls = [" ".join(call["args"]) for call in box.calls()[before:]]
             self.assertFalse([call for call in calls if "acme/api" in call], calls)
-            self.assertTrue(health(box)["repos"]["web"]["ok"])
+            self.assertEqual({key for key in health(box)["failing"] if key.startswith("web ")}, {"web cards"},
+                             "its look works; its cards wait for the host, read again at the next check")
             self.assertEqual((health(box)["repos"]["api"]["ok"], health(box)["repos"]["api"]["kind"]), (False, "offline"))
+
+    def test_a_check_writes_the_cards_the_page_draws_each_repo_read_right_after_its_look(self):
+        """One reader of GitHub (the maintainer: "isn't check reading github pr states?"): the check reads what every
+        card shows and writes it whole (bin/cardread.py), with the look's reasons; a repo it cannot read keeps its last
+        good cards, greyed "as of" them, while the other repos' cards are this check's."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            cards = json.loads(box.state_file("dashboard-cards.json"))
+            self.assertEqual(sorted(cards["repos"]), ["api", "web"])
+            api = cards["repos"]["api"]
+            self.assertEqual((sorted(p["number"] for p in api["prs"]), [p["number"] for p in api["mine"]]),
+                             ([203, 209, 212, 214, 215], [199]))
+            looked = box.run(WATCH + ["check", "api"]).stdout.splitlines()
+            self.assertEqual(sorted(p["number"] for p in api["prs"] if p["waitingForReview"]),
+                             sorted(int(line.split()[1]) for line in looked if line.startswith("PR ")), "the look's lines")
+            self.assertTrue({"api cards", "web cards"}.isdisjoint(health(box)["failing"]), health(box)["failing"])
+            box.repo("acme/web", lambda r: r.update(error="gh: Not Found (HTTP 404)"))
+            box.run(CYCLE)
+            again = json.loads(box.state_file("dashboard-cards.json"))
+            web = again["repos"]["web"]
+            self.assertEqual((web["stale"], web["asOf"], web["errorKind"], len(web["prs"])),
+                             (True, cards["repos"]["web"]["fetchedAt"], "repo", 3), "its last good cards")
+            self.assertFalse(again["repos"]["api"]["stale"], "the other repo's cards are this check's")
+            self.assertGreaterEqual(again["fetchedAt"], cards["fetchedAt"])
+            self.assertEqual(oct(os.stat(os.path.join(box.state, "dashboard-cards.json")).st_mode & 0o777), "0o600")
 
     def test_health_is_written_as_the_check_goes(self):
         """Each repo's result is in health.json as soon as its steps ran, with "checking" and the hosts given up on so
@@ -425,8 +452,9 @@ class Watcher(unittest.TestCase):
             box.repo("acme/web", setup)
             box.repo("acme/web", resolve((5, "octo-reviewer")))
             events = lambda: [line for line in box.state_file("events.log").splitlines() if " web PR 77 " in line]
-            queries = lambda: [call for call in box.calls() if call["args"][:2] == ["api", "graphql"]
-                               and "name=web" in call["args"]]
+            queries = lambda: [call for call in box.calls() if call["args"][:2] == ["api", "graphql"]   # the look's,
+                               and "name=web" in call["args"] and CARDS_CHECKS not in " ".join(call["args"])]   # not the cards'
+
             box.run(CYCLE)
             self.assertEqual(events(), [], "a mark from before: the threads of now are its baseline")
             self.assertEqual(json.loads(box.state_file("review/web.json"))["77"]["threads"],
@@ -459,7 +487,8 @@ class Watcher(unittest.TestCase):
             asked = len(queries())
             box.run(CYCLE)
             self.assertEqual(len(queries()), asked, "none of yours open, no review since the mark: GitHub not asked")
-            self.assertFalse([call for call in box.calls() if "number=81" in call["args"]], "no review of yours on #81")
+            self.assertFalse([call for call in box.calls() if "number=81" in call["args"]
+                              and CARDS_CHECKS not in " ".join(call["args"])], "no review of yours on #81")
             self.assertEqual(box.unhandled(), [])
 
     def test_main_moving_after_your_approval_is_no_news_and_a_push_after_it_is(self):
@@ -472,9 +501,10 @@ class Watcher(unittest.TestCase):
             box.repo("acme/api", lambda r: r.update(main_sha="7" * 40))     # #203 is approved by you at its head
             box.run(CYCLE)
             self.assertEqual((events(), len(box.notifications())), (before, noted), "no event, no notification")
+            before = len(box.calls())
             self.assertNotIn("PR 203 ", box.run(WATCH + ["check", "api"]).stdout, "the card's Your turn reads this")
-            self.assertFalse([call for call in box.calls() if "repos/acme/api/branches/main" in " ".join(call["args"])],
-                             "main is not even read")
+            self.assertFalse([call for call in box.calls()[before:] if "branches/main" in " ".join(call["args"])],
+                             "the look does not even read main (the cards' read does, for My PRs)")
             box.repo("acme/api", lambda r: next(pr for pr in r["prs"] if pr["number"] == 203).update(
                 headRefOid="3" * 40))                                       # the author updates the branch
             box.run(CYCLE)
@@ -787,7 +817,8 @@ class Tidy(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file(".pr-watchd.tidied")), {"round": "2", "left": []})
         self.assertEqual([name for name in ("unblocked.json", "guard-notes.json", ".pr-watchd.no-block")
                           if os.path.exists(os.path.join(self.box.state, name))], [])
-        queries = lambda: [c for c in self.box.calls() if c["args"][:2] == ["api", "graphql"]]
+        queries = lambda: [c for c in self.box.calls() if c["args"][:2] == ["api", "graphql"]
+                           and CARDS_CHECKS not in " ".join(c["args"])]   # the cards' read asks for the checks each time
         before = len(queries())
         self.box.repo("acme/web", lambda r: r["reviews"]["77"].append(
             {"id": 7, "user": {"login": "octo-reviewer"}, "state": "DISMISSED", "body": STALE_77,

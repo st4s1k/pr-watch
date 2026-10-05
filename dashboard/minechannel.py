@@ -27,7 +27,7 @@ class Refused(Exception):
 
 
 def target(config, repos, request):
-    """(repo, number, pr, review, the review's folder) of the press (repos: the dashboard's last read of GitHub, each
+    """(repo, number, pr, review, the review's folder) of the press (repos: the cards the last check read, each
     with "mine"); Refused when it is not an open PR of yours with open findings, or its review runs now."""
     name, number = str(request.get("repo") or ""), request.get("pr")
     repo = next((entry for entry in config["repos"] if entry["name"] == name), None)

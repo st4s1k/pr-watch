@@ -23,9 +23,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
-- A new PR or a push is queued the moment the dashboard sees it (it reads GitHub every 20 s), not only at the
-  watcher's next check; until then the card says **Starts by itself**, with no Review now. In Manual, or while shut
-  down, only Check now finds it.
+- A new PR or a push is queued by the check that sees it: the same check that reads the cards, right after it.
+  Until then the card says **Starts by itself**, with no Review now. In Manual only Check now finds it; while shut
+  down nothing does.
 - **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.

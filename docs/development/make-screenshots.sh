@@ -251,7 +251,7 @@ try:
 
     if not themes:                                       # a first setup, before anything is installed: step 2
         page.dark(True)
-        proc, base, token = box.start_server(env=env, repo=inside)
+        proc, base, token = box.start_server(env=env, repo=inside, cards=False)   # no config yet: no check could run
         page.open(f"{base}/setup?t={token}&theme={THEME}")
         page.wait("typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         page.click('#stepper [data-step="1"]')

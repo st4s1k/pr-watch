@@ -1005,20 +1005,23 @@ function pill(kind, label, icon, url, title) {
   return url ? `<a class="pill ${kind}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title || "Open on GitHub")}">${inner}</a>`
              : `<span class="pill ${kind}" title="${esc(title || "")}">${inner}</span>`;
 }
-const allPrs = () => (state && state.repos || []).flatMap(r => (r.prs || []).map(p => Object.assign({}, p, {repoStale: r.stale, asOf: r.asOf})));
-const limits = () => (state && state.limits) || {stale: 120, lockSlow: 300, lockStuck: 600, ageOld: 10800};
+const allPrs = () => (state && state.repos || []).flatMap(r => (r.prs || []).map(p => Object.assign({}, p, {repoStale: r.stale, asOf: r.asOf, readAt: r.fetchedAt})));
+const limits = () => (state && state.limits) || {lockSlow: 300, lockStuck: 600, ageOld: 10800};
 
 // ---------- header: one health chip (dot, countdown ring and last check in one) ----------
-let shownAt = Date.now();                              // the page last showed: its cards stay sharp while it catches up
-const pageFacts = () => ({now: Date.now(), shownAt, stale: limits().stale, down: serverDown, downSince, lastOk,
-                          inApp: !!appHandler(), when, ago});
-const freshness = () => state ? cover.freshness(state, pageFacts()) : "current";
-function dataStale() { return serverDown || ["old", "stuck"].includes(freshness()); }   // the chip: "data from"
+const pageFacts = () => ({now: Date.now(), down: serverDown, downSince, lastOk, inApp: !!appHandler(), when, ago});
+function readFailed() { return !!state && cover.readFailed(state); }   // the check could read no repo's cards
+function dataStale() { return serverDown || readFailed(); }   // the cards are the check's: old only when it failed
 
 // ---------- the cover: why the data is grey, over both columns, blurred (ui/cover/) ----------
 function coverFacts() { return state && !PANEL ? cover.facts(state, pageFacts()) : null; }
+function noCardsText() {                               // before any check read the cards
+  const w = (state && state.watcher) || {};
+  return w.checking ? "Checking GitHub for the first time…"
+    : Number(w.interval) === 0 ? "No cards yet · press Check now" : "No cards yet · they come with the first check";
+}
 function renderCover() {
-  document.body.classList.toggle("stale", serverDown || freshness() === "stuck");   // grey only with its reason
+  document.body.classList.toggle("stale", dataStale());   // grey only with the cover's reason
   if (pageFailed()) return; const f = coverFacts();     // the start guard's line stays until the page starts
   $("cover").hidden = !f;
   document.body.classList.toggle("covered", !!f);       // the cards under it are blurred, not each greyed
@@ -1030,13 +1033,7 @@ function renderCover() {
   $("coverRetry").hidden = !f.retry;
   $("coverLog").hidden = !f.log;
 }
-$("coverRetry").onclick = async () => {                // a read now, not at the next ask: the page follows its answer
-  const b = $("coverRetry");
-  b.disabled = true; b.textContent = "Reading…";
-  try { await fetch("/api/status" + Q + "&fresh=1", {cache: "no-store"}); } catch (failure) { /* load says so */ }
-  b.disabled = false; b.textContent = "Retry";
-  load();
-};
+$("coverRetry").onclick = () => checkNow();            // the watcher checks again now: the cards come with it
 $("coverLog").onclick = () => { const h = appHandler(); if (h) h.postMessage("dashboard-log"); };
 
 function updatesGoOn() {                               // Manual stops the PR checks, never updates
@@ -1056,7 +1053,7 @@ function renderChip() {
   const manual = Number(w.interval) === 0;               // Manual: only Check now starts a check
   const slow = !manual && w.afterHours;                  // outside the working hours: a slow check, or none (Off)
   let level = h.level, text = h.text, next = "";
-  if (h.kind === "ok" && manual) text = "Manual · press Check now · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");
+  if (h.kind === "ok" && manual) text = "Manual · press Check now · " + (w.lastFinished ? "last check " + when(w.lastFinished) : "no check yet");   // the cards are that check's
   else if (h.kind === "ok") text = w.lastFinished ? "OK · " + ago(w.lastFinished) : "OK";   // from the last finished check
   if (h.kind === "down") text = "GitHub down since " + when(h.since);
   if (h.kind === "off") text = "Off since " + when(h.since);
@@ -1067,9 +1064,7 @@ function renderChip() {
   if (updating) { ringClass = "ring checking"; offset = full * 0.75; }   // the panel just opened: its read, not old data
   else if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
     level = "stale";
-    old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when(state.fetchedAt || state.now);
-  } else if (!manual && !w.off && freshness() === "checking") {   // shown again with old cards: sharp until its read brings them
-    ringClass = "ring checking"; offset = full * 0.75; old = PANEL ? "" : "Checking…";
+    old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when((state.github || {}).asOf || state.fetchedAt || state.now);
   } else if (w.running && manual) {
     checking = w.checking || pressed;                    // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
@@ -1102,9 +1097,9 @@ function renderChip() {
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
   chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
-    + (manual ? "\nManual: PRs are checked only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
+    + (manual ? "\nManual: PRs are checked only when you press Check now; the cards are as of the last check" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
-  if (PANEL) panelChip(h, w, ringClass === "ring checking", manual, updating);   // a check, or the page catching up
+  if (PANEL) panelChip(h, w, checking, manual, updating);
 }
 function panelChip(h, w, checking, manual, updating) {   // the panel's state, short: "Checking", "2 min ago", "Manual · press Check now"
   const since = (word, iso) => `<b>${word}</b> <span class="ssince">since ${esc(when(iso))}</span>`;
@@ -1315,7 +1310,7 @@ function renderBanner() {                              // one short line, never 
       : g.kind === "repo" ? list + ": repo not found or no access" : "GitHub error in " + list;
     html = esc(what) + (g.asOf ? ` · cards as of ${esc(when(g.asOf))}` : "") + `<span class="detail" title="${esc(g.detail)}">details</span>`;
     amber = g.kind === "down" || g.kind === "offline" || g.kind === "rate";
-  } else if (state.error) html = "GitHub unreachable · cards as of " + esc(when(state.fetchedAt));
+  }
   b.className = "banner" + (html ? " show" : "") + (amber ? " amber" : "");
   b.innerHTML = html;
   if ($("takeWatcher")) $("takeWatcher").onclick = () => act("take-watcher", $("takeWatcher"));
@@ -1359,12 +1354,14 @@ function lockHtml(pr) {
   const changed = lock.changedAt || (pr.background || {}).startedAt;   // a background pass before its lock: since its start
   const age = secondsSince(changed) ?? 0, L = limits();
   const asking = !lock.changedAt && (pr.background || {}).asking;   // no claim 3 min after its start: a question on its screen?
-  const level = asking ? "slow" : !lock.changedAt ? "ok" : age >= L.lockStuck ? "stuck" : age >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
+  // a lock seen only on GitHub (a pass run by hand elsewhere) is as fresh as the check that read it: quiet until then
+  const quiet = !lock.local && pr.readAt ? Math.max(0, age - (secondsSince(pr.readAt) ?? 0)) : age;
+  const level = asking ? "slow" : !lock.changedAt ? "ok" : quiet >= L.lockStuck ? "stuck" : quiet >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
   const segs = Array.from({length: lock.of || 6}, (_, i) => `<i class="${lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : ""}"></i>`).join("");
   let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : pr.liveLock ? "Reviewing now"
     : asking ? "May be waiting for your answer" : "Starting in the background";
-  if (level === "slow" && !asking) what = `Reviewing · no update ${span(age)}`;
-  if (level === "stuck") what = `Lock stuck: no update for ${span(age)}`;
+  if (level === "slow" && !asking) what = `Reviewing · no update ${span(quiet)}`;
+  if (level === "stuck") what = `Lock stuck: no update for ${span(quiet)}`;
   const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
   return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
     <span class="bar">${segs}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span>
@@ -1522,7 +1519,7 @@ function renderPrs() {
   if (PANEL) { renderPanel(); return; }
   const repos = state.repos || [];
   if (tab === MINE_TAB && !state.loading) { renderMine(); return; }
-  if (state.loading) { $("prs").innerHTML = `<div class="empty"><div class="spin" style="display:inline-block;font-size:28px">◌</div><br>${state.firstRead ? "Reading GitHub for the first time…" : "Reading GitHub…"}</div>`; return; }
+  if (state.loading) { $("prs").innerHTML = `<div class="empty">${state.watcher.checking ? '<div class="spin" style="display:inline-block;font-size:28px">◌</div><br>' : ""}${noCardsText()}</div>`; return; }
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
   const by = t => prs.filter(p => p.turn === t);
@@ -2088,7 +2085,7 @@ async function load() {
     if (seen !== acted || busy || nth < drawnRead) return;
     state = data; drawnRead = nth; if (patchedAt >= asked) readSoon();   // a card the stream moved meanwhile: this answer may be older
     // the panel just opened: an answer from the old cache keeps "Updating…", asked again
-    if (panelUpdating() && freshness() !== "current") setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
+    if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
     if (state.configured === false && PANEL) { renderPanel(); pageStarted(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
@@ -2102,7 +2099,6 @@ async function load() {
     if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
     if (errorsOpen()) { loadErrors(); loadHealth(false); }
     if (activityOpen()) loadActivity();
-    if (state.loading) setTimeout(load, 1500);          // first fetch still running
   } catch (failure) {
     panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) downSince = Date.now();
@@ -2934,7 +2930,6 @@ const HEARD = {
     Object.assign(state, {errors: e.errors, notices: e.notices}); PANEL ? renderPanel() : renderErrorsBtn(); toastNotices();
     if (errorsOpen() || panelErrOpen) loadErrors();
   },
-  read: e => { Object.assign(state, {fetchedAt: e.fetchedAt || state.fetchedAt, readAt: e.readAt, reading: e.reading}); renderChip(); renderCover(); },
 };
 let rereading = 0, opens = 0, patchedAt = 0;            // patchedAt: when the stream last moved a reviewing card
 function readSoon() {                                   // events in a row: one read
@@ -2944,9 +2939,9 @@ function readSoon() {                                   // events in a row: one 
   }, 100);
 }
 const listening = api.listen(event => { if (state && !asleep()) (busy || dialogBusy ? readSoon : HEARD[event.kind] || readSoon)(event); },
-           function streamOpened() { shownAt = Date.now(); if (opens++ && !asleep()) load(); });   // a wake, a server back
+           function streamOpened() { if (opens++ && !asleep()) load(); });
 whileShown(() => { if (!busy && !dialogBusy && !runBusy && !asleep()) load(); }, 60000);   // the safety read
-function wake() { asleep() ? (opens = 1, listening.stop()) : (shownAt = Date.now(), listening.start()); }   // hidden: no stream; shown: one read
+function wake() { asleep() ? (opens = 1, listening.stop()) : listening.start(); }   // hidden: no stream; shown: one read
 document.addEventListener("visibilitychange", wake);
 
 // ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
@@ -2964,7 +2959,7 @@ function bridge(message) {                              // the desktop app's pan
 }
 window.panelShown = on => {                             // the app, as it opens or closes the panel
   panelHidden = !on;
-  on ? (shownAt = Date.now(), listening.start()) : listening.stop();
+  on ? listening.start() : listening.stop();
   if (!on && !dialogBusy && $("dialog").classList.contains("open")) closeDialog();   // a question is not left for the next open
   if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
   panelOpened = Date.now();                            // never an old "data from" while its read runs
@@ -3041,7 +3036,7 @@ function renderPanel() {
   if (state.configured === false) {
     body.innerHTML = `<div class="pnone">Not set up yet. <a href="/setup${Q}">Open the setup</a></div>`;
   } else if (state.loading) {
-    body.innerHTML = `<div class="pnone">${state.firstRead ? "Reading GitHub for the first time…" : "Reading GitHub…"}</div>`;
+    body.innerHTML = `<div class="pnone">${noCardsText()}</div>`;
   } else if (!(state.repos || []).length) {
     body.innerHTML = `<div class="pnone">No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a></div>`;
   } else {
@@ -4335,9 +4330,9 @@ $("checkUpd").onclick = checkForUpdates;
 // The page dims and one element stays lit, with a small card next to it. The essentials first, then an optional
 // More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
-  {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check. Back at the window it adds \"Checking…\" while the page reads GitHub again; the cards stay sharp."},
+  {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago; the cards below are what that check read, and they redraw the moment the next one ends, sharp while it runs. The ring counts down to it."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
-  {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
+  {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away and brings fresh cards: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks, and the cards are as of the last one: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
@@ -4551,7 +4546,7 @@ $("cfgTour").onclick = async () => {                    // Settings closes first
   await tryCloseSettings();
   if (!$("settings").classList.contains("open")) startTour();
 };
-function tourReady() { return !!state && !state.loading && !state.firstRead && $("cover").hidden; }
+function tourReady() { return !!state && !state.loading && $("cover").hidden; }
 function openTourFromHash() {                           // #tour: after the first setup, and the app's menu
   history.replaceState(null, "", location.pathname + location.search);
   if ($("settings").classList.contains("open") && !$("dialog").classList.contains("open")) { $("cfgTour").click(); return; }

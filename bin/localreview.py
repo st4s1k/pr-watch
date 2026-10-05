@@ -230,7 +230,7 @@ def record_at(config, repo, number, head, record):
 
 
 def news(config, repo, number, head, text=None):
-    """selfreview.news() for the watcher and the dashboard's read, after landed(): a push of the work the review read
+    """selfreview.news() for the watcher, after landed(): a push of the work the review read
     before it is no news."""
     return None if landed(config, repo, number, head) else selfreview.news(config, repo, number, head, text)
 

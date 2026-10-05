@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### One reader of GitHub: the page shows what the check read
+- **Changed** The watcher's check is the one reader of GitHub: right after its look at each repo it reads what the
+  cards need (checks' pills, locks, change requests, behind main, My PRs) and writes them whole; the page draws them
+  the moment the check writes them. The dashboard no longer reads GitHub every 20 s while a page is open: half the
+  GitHub calls, and one moment of truth.
+- **Changed** A check that runs never covers or greys the cards: the chip says it. The grey cover shows only when
+  something is wrong (the check could read no repo, with Retry, which is Check now; the dashboard restarting or
+  stopped; an update installing), never "Reading GitHub…" or "Waiting for GitHub": the cards are never old by their
+  age alone. "data from" is the time of the cards; in Manual the cards are as of the last Check now.
+- **Changed** A PR of yours is queued only by the check that sees it; the dashboard queues nothing by itself. Until
+  then its card says "Starts by itself".
+- **Fixed** After Approve on a card, the card shows it approved at once, before the next check reads it on GitHub.
+
 ## v1.77.1 · 2026-10-06
 
 ### Coming back to the window never blurs the cards

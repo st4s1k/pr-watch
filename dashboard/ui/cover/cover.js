@@ -1,15 +1,13 @@
 // ---------- the cover: why the cards are grey, from the page's state and clock (drawn by renderCover) ----------
 const cover = (() => {
-  // page: {now, shownAt (ms), stale (s)}. "checking": old cards, but a read runs or the page showed under 30 s ago
-  // (sharp, the chip says Checking…); "old": neither ("data from"); "stuck": no read for `stale` s while it shows
-  function freshness(state, page) {
-    const read = Date.parse(state.fetchedAt), limit = page.stale * 1000;  // no read yet (NaN): current
-    if (!(page.now - read > limit)) return "current";
-    if (page.now - Math.max(read, page.shownAt) > limit) return "stuck";
-    return state.reading || page.now - page.shownAt < 30000 ? "checking" : "old";
+  // The cards are what the watcher's check read: old only when it could read no repo (every card greyed "as of").
+  // A check that runs never covers or greys them: the chip says Checking.
+  function readFailed(state) {
+    const repos = state.repos || [];
+    return repos.length > 0 && repos.every(r => r.error);
   }
 
-  // {line, sub, spin, retry, log}, or null: no cover. page: freshness's and {down, downSince, lastOk, inApp, when, ago}
+  // {line, sub, spin, retry, log}, or null: no cover. page: {now, down, downSince, lastOk, inApp, when, ago}
   function facts(state, page) {
     const {when, ago} = page;
     if (page.down) {  // the page lost its server: an update restarts it in seconds
@@ -19,21 +17,16 @@ const cover = (() => {
     }
     const busy = (state.update || {}).installing;  // the app is swapped, then it restarts by itself
     if (busy && busy.app) return {line: `Updating to ${busy.version}`, sub: "the app restarts by itself to finish", spin: true};
-    if (state.loading) return null;  // no cards yet: the empty band says it (renderPrs)
-    const repos = state.repos || [], g = state.github;
-    const failed = !!state.error || (repos.length > 0 && repos.every(r => r.error));  // every card greyed "as of"
-    if (!failed && freshness(state, page) !== "stuck") return null;
-    const last = failed && g ? g.asOf : state.fetchedAt;  // the last read that brought cards
-    const lastRead = last ? `last read ${when(last)} (${ago(last)})` : "no cards read yet";
-    if (!failed) return {line: "Waiting for GitHub", sub: lastRead, retry: true};
-    const hosts = (g && g.hosts || []).join(", ") || "GitHub", kind = g ? g.kind : "error";
+    if (state.loading || !readFailed(state)) return null;  // no cards yet: the empty band says it; a check that runs never covers
+    const g = state.github || {}, w = state.watcher || {};
+    const last = g.asOf ? `last read ${when(g.asOf)} (${ago(g.asOf)})` : "no cards read yet";
+    const hosts = (g.hosts || []).join(", ") || "GitHub", kind = g.kind || "error";
     const line = kind === "offline" ? `Can't reach ${hosts} · VPN or network?` : kind === "auth" ? `gh is not logged in for ${hosts}`
       : kind === "down" ? `${hosts} is down` : kind === "rate" ? `GitHub's rate limit used up · goes on once it resets`
-      : kind === "repo" ? "Repo not found or no access" : "Reading GitHub failed";
-    if (state.reading) return {line, sub: "trying again now · " + lastRead, spin: true};
-    const next = state.readAt ? Math.round((Date.parse(state.readAt) + (state.readEvery || 20) * 1000 - page.now) / 1000) : 0;
-    return {line, sub: (next > 0 ? `trying again in ${next} s` : "trying again in a moment") + " · " + lastRead, retry: true};
+      : kind === "repo" ? "Repo not found or no access" : "The check could not read GitHub";
+    if (w.checking) return {line, sub: "checking again now · " + last, spin: true};
+    return {line, sub: (Number(w.interval) === 0 ? "press Check now" : "checked again at the next check") + " · " + last, retry: true};
   }
 
-  return {freshness, facts};
+  return {readFailed, facts};
 })();

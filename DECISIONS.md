@@ -190,12 +190,11 @@ shipped is in `CHANGELOG.md`.
   checkout without the app is unchanged.
   Why: the maintainer: "quit is dangerous, it should shut down everything on quit"; the watcher went on checking,
   reviewing and updating with no icon left to show it.
-- **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it: a read that
-  failed (with Retry), no read for 2 min while the page shows ("Waiting for GitHub", with Retry), a server that
-  restarts or stopped, an update that installs. The header, the controls and the tabs row stay usable; the line goes
-  the moment fresh data comes. And they go grey only when something is wrong, never for a read that runs: a page
-  shown again keeps its cards sharp, its chip saying Checking… while its read runs and for its first 30 s, then
-  "data from …" (the panel and the phone alike).
+- **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it, and they go grey
+  only when something is wrong, never for a check that runs: the check could read no repo (with Retry, which is Check
+  now), a server that restarts or stopped, an update installing. The header, the controls and the tabs row stay
+  usable; the line goes the moment fresh data comes. A check that runs is said by the chip alone; a page shown again
+  keeps its cards sharp (the panel and the phone alike).
   Why: the maintainer: "why is the app grayed out sometimes ... nothing says anything is wrong", "want some kind of
   overlay spinner with something written for clarity".
   Then: "it is only in the column with PRs, other elements are affected as well, maybe it could cover them all,
@@ -203,6 +202,17 @@ shipped is in `CHANGELOG.md`.
   Never for a read that runs: "github sync is getting so fucking annoying, everytime I open the app it's blurring my
   UI, shouldn't it have been one call with check?" (2026-10-06: the cover sat over the cards for the ~15 s of the read
   each return to the window started).
+- **One reader of GitHub: the watcher's check; the page draws what the check read.** The check reads everything the
+  cards need (the checks' pills, locks, change requests, behind main, My PRs) once, right after its look at the repos,
+  and writes the cards to `<state_dir>/dashboard-cards.json` whole (`bin/cardread.py`); the page draws them the moment
+  the file changes (the event stream's "pr"). The dashboard never reads GitHub for the cards: only for what a press
+  needs at once (Approve's head, Review now's PR, Rebase now's facts). Check now refreshes everything; "data from" is
+  the check's time; in Manual the cards are as of the last Check now. The check is the one place that decides: the
+  dashboard queues no review by itself.
+  Why: the maintainer: "what is reading github and how it differs from check? isn't check reading github pr
+  states?", then "ok" to one reader: two readers doubled the GitHub calls, gave two moments of truth (the page saw a
+  new PR of yours 2.5 min before the check; "Review now" showed for a review already on its way) and two words
+  ("check" on the chip, "Reading GitHub…" on the grey cover).
 - **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.
@@ -213,8 +223,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want
   to mess with calendars".
 - **The chip never hides its state.** Manual and Off always say it with its real time ("Manual · press Check now ·
-  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it (Checking… while a
-  page shown again catches up, never in Manual or Off: "Grey cards always say why"), one that lost its server
+  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it (the cards' time, only when
+  the check could read no repo: "Grey cards always say why"), one that lost its server
   "page not updated since …".
   Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.
 - **The working hours are the whole checker's, and optional: off (a new install's default) means always working.**
@@ -319,10 +329,10 @@ shipped is in `CHANGELOG.md`.
   and what it waits for come from the status file and steps.json the lock is made from, sent to the page the moment they change; a pass run
   by hand elsewhere shows from its lock on GitHub.
   Why: the maintainer: "UI was out of date showing your turn, and not showing same steps in sync with github lock
-  progress"; the GitHub data is read every 20 s or slower, the local files at no cost.
+  progress"; the GitHub data is read at each check, the local files at no cost.
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
-  step. Its end asks for a fresh look at once: the dashboard reads GitHub again, the watcher checks at its next tick
-  (not in Manual, while shut down or outside the working hours: those keep their own rules).
+  step. The next check reads GitHub again (not in Manual, while shut down or outside the working hours: those keep
+  their own rules).
   Why: the maintainer: "review done, 2/6"; a pass that ran its last steps in under 2 minutes kept the step its lock
   had at the last read, next to "review done".
 - **A pass never starts for a head already reviewed with nothing new since.** The watcher reads the PR's mark
@@ -533,13 +543,14 @@ shipped is in `CHANGELOG.md`.
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
   one PR in 15 minutes, one per push, each on a head already left behind.
-- **A PR of yours is queued at the first look that sees it: the watcher's check or the dashboard's read.** The
-  dashboard's read of GitHub (every 20 s) hands a new PR or a push of yours to the watcher's decision
-  (`mineevent.seen`: once per head, the same switches, limits and wait); the other's later look adds nothing.
-  Not in Manual or while shut down. Until then its card says "Starts by itself", with no Review now. Pushes into an
-  entry already queued count once against the daily limit: they make one pass.
+- **A PR of yours is queued by the check that sees it, the one that read its card.** The check hands a new PR or a
+  push of yours to its decision (`mineevent.seen`: once per head, the same switches, limits and wait) right after it
+  wrote the cards; the dashboard queues nothing (one reader of GitHub, above). Not while shut down. Until then its
+  card says "Starts by itself", with no Review now. Pushes into an entry already queued count once against the daily
+  limit: they make one pass.
   Why: the maintainer: "there was a review now button, so why didn't it autoreview? why do I have to do it
-  manually?" (the page showed Review now for minutes before the watcher's check saw the new PR).
+  manually?" (the page showed Review now for minutes before the watcher's check saw the new PR); the page now shows
+  only what the check saw.
 - **On your own PRs, an edit of the title or description is new, as a push is.** The private review keeps their hash;
   an edit since gets the next private review (after the same wait) and allows Review now; a review from before the
   hash counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
@@ -721,8 +732,7 @@ shipped is in `CHANGELOG.md`.
   Dashboard ⌘1, Logs ⌘L, Errors; PR: Check Now ⌘R and the interval, Manual first; Window); the window comes up
   painted in the theme; no web context menu in the app; only content selects (PR titles, findings, errors, logs,
   code, fields), the rest has the arrow; a hidden page runs nothing (no timers, no stream, so no GitHub reads for
-  it) and reads once when it shows; a server's first answer is the cards the last one saved, never an empty
-  "Reading GitHub…". Budgets as tests: the DMG 5 MB, the server 60 MB, the page's JS heap 20 MB, first paint 300 ms.
+  it) and reads once when it shows; a server's first answer is the cards the last check wrote. Budgets as tests: the DMG 5 MB, the server 60 MB, the page's JS heap 20 MB, first paint 300 ms.
   The page's side lives in `dashboard/native.js` and `native.css` (every page); the menu commands reach the page
   through one table (`prwatchMenu`). View → Reload is gone (the page reconnects by itself).
   Why: the maintainer: "people often hate on electron apps, this is very much like it, I want to avoid that hate".
@@ -1061,8 +1071,8 @@ shipped is in `CHANGELOG.md`.
   And by about 5 KB for telling your session (`ui/channel/`: who pr-watch tells, the picker of the sessions on the
   branch, Stop telling and Tell again, their gallery states): every channel box shows them as they change.
   And by about 1.3 KB for cards that stay sharp when the page shows again (`ui/cover/`: the cover's facts as plain
-  functions of the state and the clock, the moment the page showed, the chip's Checking…): the cover's facts moved out
-  of index.html with them, and the chip must say it the moment the page shows.
+  functions of the state and the clock): the cover's facts moved out of index.html with them, and the cover must say
+  why the moment the page shows.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).
@@ -1070,12 +1080,12 @@ shipped is in `CHANGELOG.md`.
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
   the pages show every 0.25 s while someone listens (`dashboard/watched.py` names them; nothing while nobody does)
-  and adds its own (a press, a read of GitHub). An event of a kind with a slice (a review's steps, the Errors badge,
-  a read's times) patches only that; any other makes one read of the page. The polls are gone: a read after a
+  and adds its own (a press). An event of a kind with a slice (a review's steps, the Errors badge) patches only that;
+  any other makes one read of the page. The polls are gone: a read after a
   reconnect, and one safety read every 60 s; the app reads its summary every 30 s only while the stream is down. A
-  file a read of the page writes is never watched (each read would announce the next). While a page listens, the
-  server reads GitHub every 20 s as before; the app's icon is no page (it needs no GitHub read), a hidden panel stops
-  listening, and a phone's stream ends when phone access does.
+  file a read of the page writes is never watched (each read would announce the next). The server never reads GitHub
+  for the cards: the check writes them (one reader, above), so every listener (a page, the panel, a phone, the
+  app's icon) costs the same; a hidden panel stops listening, and a phone's stream ends when phone access does.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"; most of
   the page's reads every 3, 5 and 10 s found nothing new.
 - **A component gallery: `/gallery` shows every component in each of its states**, side by side, in the theme of

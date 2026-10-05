@@ -107,7 +107,7 @@ def current(record, head, text=None):
 
 def edited(record, head):
     """True when the record is a review of `head` and the watcher has seen another title or description since
-    ("textSeen"): the dashboard's read never reads the descriptions of every PR."""
+    ("textSeen"): the cards' read never reads the descriptions of every PR."""
     record = record or {}
     return current(record, head) and bool(record.get("textSeen")) and record["textSeen"] != record.get("text")
 
@@ -283,7 +283,7 @@ def seen_path(config, repo_name, number):
 
 
 def news(config, repo, number, head, text=None):
-    """The watcher (or the dashboard's read, text None) saw `head` (and the title and description hashed to `text`)
+    """The watcher saw `head` (and the title and description hashed to `text`)
     on a PR of yours: "new" once per head while it was never reviewed here (a new PR, or one open before this rule
     came: each gets its first private review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
     "edited" once per text when it was reviewed at this head with another title or description (an edit is reviewed

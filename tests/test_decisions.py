@@ -11,7 +11,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -30,11 +29,12 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is a line there, never on the screen
 import behind  # noqa: E402
+import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
-from sandbox import Sandbox, local_zone  # noqa: E402
+from sandbox import local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
 
@@ -63,14 +63,14 @@ LOOKALIKE = "Checks ran against the old schema only. Please add a migration test
 class ReviewFacts(unittest.TestCase):
     def test_a_hold_the_old_guard_left_is_no_finding(self):
         """The Stale-main guard left pr-watch: a hold of it still standing says nothing about the code."""
-        facts = server.review_facts(ME, 80, [review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)],
+        facts = cardread.review_facts(ME, 80, [review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)],
                                     "https://github.com/acme/web/pull/80")
         self.assertFalse(facts["changesRequested"])
         self.assertFalse(facts["liveLock"])
         self.assertFalse(any(key.startswith(("rebase", "hold")) for key in facts), facts)
 
     def test_a_finding_that_starts_like_a_hold_is_a_finding(self):
-        facts = server.review_facts(ME, 81, [review(3, "CHANGES_REQUESTED", LOOKALIKE)], "https://x/pull/81")
+        facts = cardread.review_facts(ME, 81, [review(3, "CHANGES_REQUESTED", LOOKALIKE)], "https://x/pull/81")
         self.assertTrue(facts["changesRequested"])
         self.assertEqual(facts["changesBy"], ["octo"])
         self.assertFalse(prwatch.is_guard_ask(LOOKALIKE))
@@ -80,7 +80,7 @@ class ReviewFacts(unittest.TestCase):
     def test_lock_is_parsed_and_never_counts_as_changes_requested(self):
         body = ("### 🟡 reviewing: step 4 of 6, Find\n\n🟩🟩🟩🟨⬜⬜ looking for problems\n\n"
                 "⏳ **Waiting for:** the verify checks\n\nUpdated 10:00 UTC.")
-        facts = server.review_facts(ME, 214, [review(5, "CHANGES_REQUESTED", body)], "https://x/pull/214")
+        facts = cardread.review_facts(ME, 214, [review(5, "CHANGES_REQUESTED", body)], "https://x/pull/214")
         self.assertTrue(facts["liveLock"])
         self.assertFalse(facts["changesRequested"])
         lock = facts["lock"]
@@ -94,7 +94,7 @@ class ReviewFacts(unittest.TestCase):
         left stand until the sweep after the update)."""
         finding = review(1, "CHANGES_REQUESTED", "The header overlaps the menu. Please add a test.", minutes_ago=300)
         hold = review(2, "CHANGES_REQUESTED", HOLD, minutes_ago=40)
-        facts = server.review_facts(ME, 80, [finding, hold], "https://x/pull/80")
+        facts = cardread.review_facts(ME, 80, [finding, hold], "https://x/pull/80")
         self.assertTrue(facts["changesRequested"], "my finding is hidden by the hold")
         self.assertEqual(facts["changesBy"], ["octo"])
         self.assertTrue(facts["changesUrl"].endswith("#pullrequestreview-1"))
@@ -103,16 +103,16 @@ class ReviewFacts(unittest.TestCase):
         self.assertEqual(server.since_of(card, "author", []), finding["submitted_at"])
         # the hold dismissed on top of it (an Unblock from before this rule): the finding is still shown
         dismissed = dict(hold, state="DISMISSED")
-        facts = server.review_facts(ME, 80, [finding, dismissed], "https://x/pull/80")
+        facts = cardread.review_facts(ME, 80, [finding, dismissed], "https://x/pull/80")
         self.assertTrue(facts["changesRequested"])
         # my own later verdict still counts: an approval after the finding closes it
-        facts = server.review_facts(ME, 80, [finding, hold, review(3, "APPROVED", "ok", minutes_ago=5)], "https://x/pull/80")
+        facts = cardread.review_facts(ME, 80, [finding, hold, review(3, "APPROVED", "ok", minutes_ago=5)], "https://x/pull/80")
         self.assertFalse(facts["changesRequested"])
 
     def test_the_word_reviewing_in_a_finding_is_not_a_lock(self):
         """Item: "While reviewing the footer ..." counted as a live review lock."""
         finding = "While reviewing the footer I found it breaks on mobile. Please fix."
-        facts = server.review_facts(ME, 81, [review(4, "CHANGES_REQUESTED", finding)], "https://x/pull/81")
+        facts = cardread.review_facts(ME, 81, [review(4, "CHANGES_REQUESTED", finding)], "https://x/pull/81")
         self.assertFalse(facts["liveLock"])
         self.assertIsNone(facts["lock"])
         self.assertTrue(facts["changesRequested"])
@@ -123,7 +123,7 @@ class ReviewFacts(unittest.TestCase):
                   "looking\n\nUpdated 10:00 UTC.")
         for body in ("reviewing: starting.", status, "### \U0001F7E1 reviewing: reading the ticket", "\n reviewing: x"):
             self.assertTrue(prwatch.is_lock(body), body)
-            self.assertTrue(server.is_lock({"body": body}), body)
+            self.assertTrue(prwatch.is_lock({"body": body}), body)
 
     def test_the_finished_lock_is_a_lock_too_never_a_finding(self):
         """The table review-status.py --final pushes at the end of a pass: scaffolding, which the end of every pass
@@ -133,13 +133,13 @@ class ReviewFacts(unittest.TestCase):
         for body in ("reviewed: looks fine to me", "### Reviewed files", "I reviewed: the footer breaks. Please fix."):
             self.assertFalse(prwatch.is_lock(body), body)
         finished = review(5, "CHANGES_REQUESTED", FINISHED)             # pushed, not dismissed yet
-        facts = server.review_facts(ME, 214, [finished], "https://x/pull/214")
+        facts = cardread.review_facts(ME, 214, [finished], "https://x/pull/214")
         self.assertEqual((facts["liveLock"], facts["changesRequested"]), (True, False))
         self.assertEqual(facts["lock"]["detail"], "all 6 steps done")
         self.assertIsNone(prwatch.open_finding([finished], "octo"), "never your own change request")
 
     def test_other_reviewers_change_request_is_linked(self):
-        facts = server.review_facts(ME, 9, [review(7, "CHANGES_REQUESTED", "Rename this.", login="anna")], "https://x/pull/9")
+        facts = cardread.review_facts(ME, 9, [review(7, "CHANGES_REQUESTED", "Rename this.", login="anna")], "https://x/pull/9")
         self.assertTrue(facts["changesRequested"])
         self.assertEqual(facts["changesBy"], ["anna"])
         self.assertTrue(facts["changesUrl"].endswith("#pullrequestreview-7"))
@@ -152,7 +152,7 @@ class ReviewFacts(unittest.TestCase):
             out.write("3 reading the code, 9 of 19 files\nthe build\n")
         body = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "github.com/acme/api", "7",
                                "1", status], env=dict(os.environ, DRY_RUN="1"), capture_output=True, text=True).stdout
-        parsed = server.parse_lock(body)
+        parsed = cardread.parse_lock(body)
         self.assertEqual((parsed["step"], parsed["name"]), (3, "Code"))
         self.assertEqual(parsed["detail"], "reading the code, 9 of 19 files")
         self.assertEqual(parsed["waiting"], "the build")
@@ -208,22 +208,36 @@ class ReviewFacts(unittest.TestCase):
                                    "7", "1", status], env=dict(os.environ, DRY_RUN="1", TZ=zone),
                                   capture_output=True, text=True).stdout
             seen[zone] = re.search(r"Updated (\d\d:\d\d UTC.*)\.", body).group(1)
-            self.assertRegex(server.parse_lock(body)["updated"], r"^\d\d:\d\d$")
+            self.assertRegex(cardread.parse_lock(body)["updated"], r"^\d\d:\d\d$")
         self.assertRegex(seen["UTC"], r"^\d\d:\d\d UTC$")
         self.assertRegex(seen["Asia/Kolkata"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT\+5:30\)$")
         self.assertRegex(seen["Asia/Tokyo"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT\+9\)$")
         self.assertRegex(seen["America/Sao_Paulo"], r"^\d\d:\d\d UTC \(\d\d:\d\d GMT-3\)$")
 
     def test_lock_age_uses_the_updated_line(self):
-        server.LOCK_SEEN.clear()
         old = (datetime.now(timezone.utc) - timedelta(minutes=12)).strftime("%H:%M")
         rev = review(9, "CHANGES_REQUESTED", f"### reviewing: step 2 of 6, Ticket\n\nUpdated {old} UTC.", minutes_ago=30)
-        changed = server.lock_time(("web", 1, 9), rev, server.parse_lock(rev["body"]))
+        changed, _, seen = cardread.lock_time(rev, cardread.parse_lock(rev["body"]))
+        self.assertIsNone(seen, "the first sight of a lock says nothing of when it changed")
         age = (datetime.now(timezone.utc) - changed).total_seconds()
         self.assertGreater(age, 600)
         self.assertEqual(server.lock_state(age), "stuck")
         self.assertEqual(server.lock_state(400), "slow")
         self.assertEqual(server.lock_state(30), "ok")
+
+    def test_a_lock_text_one_check_saw_change_is_as_old_as_that_check_also_for_the_next_one(self):
+        """The check is a new process each time: when it saw a lock's text change is kept in the cards it wrote
+        (bodySum, seenAt), as the server kept it in its memory before."""
+        rev = review(9, "CHANGES_REQUESTED", "### reviewing: step 2 of 6, Ticket", minutes_ago=30)
+        first = cardread.review_facts(ME, 1, [rev], "https://x/pull/1")["lock"]
+        self.assertIsNone(first["seenAt"])
+        moved = dict(rev, body="### reviewing: step 3 of 6, Code")
+        at = datetime.now(timezone.utc).replace(microsecond=0)
+        second = cardread.review_facts(ME, 1, [moved], "https://x/pull/1", before=first, now=at)["lock"]
+        said = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual((second["seenAt"], second["changedAt"]), (said, said))
+        third = cardread.review_facts(ME, 1, [moved], "https://x/pull/1", before=second, now=at + timedelta(minutes=9))
+        self.assertEqual(third["lock"]["changedAt"], said, "the same text: as old as its change")
 
 
 def status_body(status, session=None, final=False, **env):
@@ -335,7 +349,7 @@ class WhatTheReviewDid(unittest.TestCase):
         for private in (UNIT_HOME, os.path.basename(UNIT_HOME), "/Users/", self.checkout, "null check"):
             self.assertNotIn(private, body, "never this Mac's paths or user name, never a finding's text")
         self.assertTrue(prwatch.is_lock(body) and prwatch.is_finished_lock(body))
-        parsed = server.parse_lock(body)
+        parsed = cardread.parse_lock(body)
         self.assertEqual((parsed["step"], parsed["detail"]), (None, "all 6 steps done"))
 
     def test_the_running_body_keeps_the_table_open_and_the_actions_folded_but_the_running_step(self):
@@ -353,7 +367,7 @@ class WhatTheReviewDid(unittest.TestCase):
                          [("", "Lock"), ("", "Ticket"), ("", "Code"), ("", "Find"), (" open", "Comments")])
         self.assertIn("<b>5. Comments</b> · $\\color{orange}{\\textsf{working, 1 action so far}}$", fold_part)
         self.assertNotIn("6. Verdict</b>", fold_part)
-        parsed = server.parse_lock(body)
+        parsed = cardread.parse_lock(body)
         self.assertEqual((parsed["step"], parsed["name"], parsed["detail"]), (5, "Comments", "posting comments"))
         self.assertRegex(parsed["updated"], r"^\d\d:\d\d$")
 
@@ -371,7 +385,7 @@ class WhatTheReviewDid(unittest.TestCase):
             out.write("5 posting comments, 1 of 2\nthe architecture check\n")
         self.assertIsNone(background.progress(config, name)["actions"], "no count before the lock shows one")
         body = status_body(status, session)
-        lock, card = server.parse_lock(body), background.progress(config, name)
+        lock, card = cardread.parse_lock(body), background.progress(config, name)
         same = ("step", "of", "name", "detail", "waiting")
         self.assertEqual({key: card[key] for key in same}, {key: lock[key] for key in same})
         self.assertEqual(card["name"], "Comments")
@@ -593,7 +607,7 @@ class WhatTheReviewDid(unittest.TestCase):
     def test_the_finished_lock_of_an_older_body_is_read_too(self):
         new = "### \U0001F7E2 reviewed: 4 steps done, 2 skipped · Finished 18:59 UTC (21:59 GMT+3)\n\n<details>…"
         for body, detail in ((FINISHED, "all 6 steps done"), (new, "4 steps done, 2 skipped")):
-            self.assertEqual(server.parse_lock(body)["detail"], detail)
+            self.assertEqual(cardread.parse_lock(body)["detail"], detail)
             self.assertTrue(prwatch.is_finished_lock(body))
         self.assertFalse(prwatch.is_finished_lock("### \U0001F7E1 reviewing: step 2 of 6, Ticket"))
         self.assertFalse(prwatch.is_finished_lock("I reviewed: the footer breaks."))
@@ -736,7 +750,7 @@ class CheckPills(unittest.TestCase):
                 "detailsUrl": f"https://x/runs/{name}", "isRequired": required, "completedAt": "2026-01-01T09:00:00Z"}
 
     def test_a_failing_check_not_required_is_amber_and_holds_nothing(self):
-        ci = server.ci_of([self.run_of("PR Size Labeler", required=False, conclusion="FAILURE"), self.run_of("test")])
+        ci = cardread.ci_of([self.run_of("PR Size Labeler", required=False, conclusion="FAILURE"), self.run_of("test")])
         self.assertEqual((ci["state"], [(c["name"], c["required"], c["url"]) for c in ci["failing"]]),
                          ("amber", [("PR Size Labeler", False, "https://x/runs/PR Size Labeler")]))
         pr = {"ci": ci, "reviewDecision": "APPROVED"}
@@ -744,7 +758,7 @@ class CheckPills(unittest.TestCase):
         self.assertEqual(server.turn_of({"ci": ci, "readyAt": "2026-01-01T09:00:00Z"}), "ready")
 
     def test_a_required_one_red_wins_over_running_and_comes_first(self):
-        ci = server.ci_of([self.run_of("labeler", required=False, conclusion="FAILURE"),
+        ci = cardread.ci_of([self.run_of("labeler", required=False, conclusion="FAILURE"),
                            self.run_of("deploy", status="IN_PROGRESS", conclusion=None),
                            self.run_of("test", conclusion="TIMED_OUT")])
         self.assertEqual((ci["state"], ci["running"], [c["name"] for c in ci["failing"]]), ("red", 1, ["test", "labeler"]))
@@ -754,21 +768,21 @@ class CheckPills(unittest.TestCase):
     def test_a_commit_status_counts_as_a_check(self):
         status = {"__typename": "StatusContext", "context": "ci/jenkins", "state": "ERROR", "isRequired": True,
                   "targetUrl": "https://jenkins/1", "createdAt": "2026-01-01T08:00:00Z"}
-        ci = server.ci_of([status, dict(status, context="docs", state="PENDING", isRequired=False)])
+        ci = cardread.ci_of([status, dict(status, context="docs", state="PENDING", isRequired=False)])
         self.assertEqual((ci["state"], ci["failing"], ci["running"]),
                          ("red", [{"name": "ci/jenkins", "required": True, "url": "https://jenkins/1",
                                    "at": "2026-01-01T08:00:00Z"}], 1))
-        self.assertEqual(server.ci_of([])["state"], "none")
-        self.assertEqual(server.ci_of([self.run_of("skipped", conclusion="SKIPPED")])["state"], "green")
+        self.assertEqual(cardread.ci_of([])["state"], "none")
+        self.assertEqual(cardread.ci_of([self.run_of("skipped", conclusion="SKIPPED")])["state"], "green")
 
     def test_a_run_again_counts_its_newest_run_only(self):
         """A labeler's label starts the workflow again and cancels the first run: both stay listed under the commit."""
         old = dict(self.run_of("test", conclusion="CANCELLED"), startedAt="2026-01-01T09:00:00Z")
         new = dict(self.run_of("test"), startedAt="2026-01-01T09:05:00Z")
-        self.assertEqual(server.ci_of([old, new])["state"], "green")
-        self.assertEqual(server.ci_of([new, old])["state"], "green", "whatever the order")
+        self.assertEqual(cardread.ci_of([old, new])["state"], "green")
+        self.assertEqual(cardread.ci_of([new, old])["state"], "green", "whatever the order")
         other = dict(self.run_of("test", conclusion="FAILURE"), checkSuite={"workflowRun": {"workflow": {"name": "e2e"}}})
-        self.assertEqual([c["name"] for c in server.ci_of([old, new, other])["failing"]], ["test"],
+        self.assertEqual([c["name"] for c in cardread.ci_of([old, new, other])["failing"]], ["test"],
                          "a job of the same name in another workflow is another check")
 
     def test_approval_skip_checks_defaults_to_an_empty_list(self):
@@ -776,7 +790,7 @@ class CheckPills(unittest.TestCase):
         self.assertEqual(prwatch.expand({"approval_skip_checks": None})["approval_skip_checks"], [])
 
     def test_a_notification_check_is_a_check_like_any_other(self):
-        ci = server.ci_of([self.run_of("Slack notify", required=False, conclusion="FAILURE")])
+        ci = cardread.ci_of([self.run_of("Slack notify", required=False, conclusion="FAILURE")])
         self.assertEqual((ci["state"], [c["name"] for c in ci["failing"]]), ("amber", ["Slack notify"]))
 
 
@@ -793,12 +807,12 @@ class StaleMain(unittest.TestCase):
 
     def card(self, rollup, **kw):
         base = {"number": 1, "author": "james", "defaultBranch": "main", "base": "main", "ci": {"state": "green"},
-                "mergeable": "MERGEABLE", "draft": False, "staleMain": server.stale_main_of(rollup)}
+                "mergeable": "MERGEABLE", "draft": False, "staleMain": prwatch.stale_main_of(rollup)}
         base.update(kw)
         return base
 
     def test_a_red_status_is_its_own_pill_and_reason_not_ci_red(self):
-        found = server.stale_main_of([{"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+        found = prwatch.stale_main_of([{"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
                                        "conclusion": "SUCCESS"}, self.RED])
         self.assertEqual((found["state"], found["url"], found["at"]),
                          ("red", self.RED["targetUrl"], self.RED["createdAt"]))
@@ -814,13 +828,13 @@ class StaleMain(unittest.TestCase):
     def test_a_check_run_of_that_name_any_case_and_its_other_states(self):
         run = {"__typename": "CheckRun", "name": "stale main", "status": "COMPLETED", "conclusion": "FAILURE",
                "detailsUrl": "https://x/runs/1"}
-        self.assertEqual(server.stale_main_of([run])["state"], "red")
-        self.assertEqual(server.stale_main_of([dict(run, conclusion="SUCCESS")])["state"], "green")
-        self.assertEqual(server.stale_main_of([dict(run, status="IN_PROGRESS", conclusion=None)])["state"], "pending")
-        self.assertEqual(server.stale_main_of([dict(self.RED, state="SUCCESS")])["state"], "green")
-        self.assertEqual(server.stale_main_of([dict(self.RED, state="PENDING")])["state"], "pending")
-        self.assertIsNone(server.stale_main_of([dict(self.RED, context="Stale mainline")]))
-        self.assertIsNone(server.stale_main_of(None), "a repo without the workflow")
+        self.assertEqual(prwatch.stale_main_of([run])["state"], "red")
+        self.assertEqual(prwatch.stale_main_of([dict(run, conclusion="SUCCESS")])["state"], "green")
+        self.assertEqual(prwatch.stale_main_of([dict(run, status="IN_PROGRESS", conclusion=None)])["state"], "pending")
+        self.assertEqual(prwatch.stale_main_of([dict(self.RED, state="SUCCESS")])["state"], "green")
+        self.assertEqual(prwatch.stale_main_of([dict(self.RED, state="PENDING")])["state"], "pending")
+        self.assertIsNone(prwatch.stale_main_of([dict(self.RED, context="Stale mainline")]))
+        self.assertIsNone(prwatch.stale_main_of(None), "a repo without the workflow")
         for state in ("green", "pending"):
             card = self.card([dict(self.RED, state={"green": "SUCCESS", "pending": "PENDING"}[state])],
                              reviewDecision="APPROVED")
@@ -831,7 +845,7 @@ class StaleMain(unittest.TestCase):
                   {"__typename": "CheckRun", "name": "Stale main", "status": "COMPLETED", "conclusion": "FAILURE",
                    "isRequired": True},
                   {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}]
-        ci = server.ci_of(checks)
+        ci = cardread.ci_of(checks)
         self.assertEqual((ci["state"], ci["failing"]), ("green", []), "its own pill and reason, never CI red")
 
     def test_the_old_guard_recognises_exactly_its_own_words(self):
@@ -854,7 +868,7 @@ class MineBehindMain(unittest.TestCase):
 
     def own(self, rollup=None, **kw):
         return dict({"number": 5, "head": "c" * 40, "base": "main", "mergeable": "MERGEABLE",
-                     "staleMain": server.stale_main_of(rollup)}, **kw)
+                     "staleMain": prwatch.stale_main_of(rollup)}, **kw)
 
     def test_the_stale_main_check_red_or_main_not_in_the_branch_or_conflicts(self):
         line = lambda **kw: dict({"branch": "main", "main": MAIN[:7], "forked": None, "behind": 0, "pr": None,
@@ -891,9 +905,10 @@ class MineBehindMain(unittest.TestCase):
             return {"sha": "9" * 40} if "/branches/" in args[1] else {"behind": 1, "base": "8" * 40}
         with mock.patch.multiple(behind, gh_once=gh_once, KEPT={}, FAILED={}):
             self.assertEqual(behind.lacks(config, "feature/x-1", {"sha": "d" * 40, "pr": 72}, "c" * 40),
-                             {"behind": 1, "base": "8" * 40, "pr": 72})
+                             {"behind": 1, "base": "8" * 40, "pr": 72, "tip": "d" * 40})
             self.assertEqual(calls, [f"repos/acme/web/compare/{'d' * 40}...{'c' * 40}?per_page=1"], "no read of the branch")
-            self.assertEqual(behind.lacks(config, "release/2.0", None, "c" * 40), {"behind": 1, "base": "8" * 40, "pr": None})
+            self.assertEqual(behind.lacks(config, "release/2.0", None, "c" * 40),
+                             {"behind": 1, "base": "8" * 40, "pr": None, "tip": "9" * 40})
             self.assertEqual(calls[1:], ["repos/acme/web/branches/release/2.0",
                                          f"repos/acme/web/compare/{'9' * 40}...{'c' * 40}?per_page=1"],
                              "a base no PR names: its head read first, then the compare")
@@ -917,7 +932,7 @@ class MineBehindMain(unittest.TestCase):
             self.assertEqual(behind.behind_by(config, "c" * 40, "d" * 40), two, "the base moved: asked again")
             self.assertEqual([behind.behind_by(config, "bad", MAIN) for _ in range(2)], [none, none])
             self.assertEqual(len(calls), 3, "a failure is kept: the next read does not wait on it again")
-            self.assertEqual([behind.lacks(config, "bad-base", None, "c" * 40) for _ in range(2)], [dict(none, pr=None)] * 2)
+            self.assertEqual([behind.lacks(config, "bad-base", None, "c" * 40) for _ in range(2)], [dict(none, pr=None, tip=None)] * 2)
             self.assertEqual(len(calls), 4, "a failed read of a base's head is kept too")
             now[0] += behind.RETRY
             self.assertEqual(behind.behind_by(config, "bad", MAIN), none)
@@ -972,28 +987,33 @@ class Age(unittest.TestCase):
         self.assertEqual(server.since_of({"waitingForReview": why}, "me", older, None), "2026-09-25T13:56:19Z",
                          "never marked: every line counts")
 
-    def test_a_read_cut_short_by_the_server_stopping_is_no_error(self):
-        """At an automatic update the old server stops while it reads GitHub: Python refuses new threads then. That
-        is not an error to show or notify (seen once as three, one per repo); a real failure still is."""
+    def test_a_repo_the_check_cannot_read_keeps_its_last_cards_greyed_and_one_read_well_closes_the_old_record(self):
+        """cardread.save: the cards of every repo, whole; one whose read failed keeps its last good cards "as of" their
+        read, failing since its first failure; a record the dashboard's own reads left is closed once its repo reads."""
         folder = temp_folder(self)
-        saved = (server.WATCH_DIR, server.repos_config, server.repo_data, dict(server.LAST_GOOD))
-        configs = [{"name": "api", "repo": "acme/api", "host": "github.com"},
-                   {"name": "web", "repo": "acme/web", "host": "github.com"}]
-        failures = {"api": RuntimeError("cannot schedule new futures after interpreter shutdown"),
-                    "web": RuntimeError("gh api repos/acme/web: HTTP 500")}
+        config = {"state_dir": folder, "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"},
+                                                 {"name": "web", "repo": "acme/web", "host": "github.com"}]}
+        good = lambda name, at: {"name": name, "prs": [{"number": 1}], "mine": [], "fetchedAt": at, "error": None}
+        prwatch.report("dashboard", "error", "api: GitHub read failed: HTTP 500", state_dir=folder, repo="api")
+        cardread.save(config, {"api": good("api", "2026-10-06T10:00:00Z"), "web": good("web", "2026-10-06T10:00:00Z")}, {})
+        self.assertTrue(prwatch.read_errors(folder)[0].get("recoveredAt"), "the old record is closed")
+        cardread.save(config, {"api": good("api", "2026-10-06T10:05:00Z")}, {"web": "gh: Server Error (HTTP 500)"})
+        first = cardread.load(config)["repos"]["web"]
+        self.assertEqual((first["stale"], first["asOf"], first["prs"], first["error"]),
+                         (True, "2026-10-06T10:00:00Z", [{"number": 1}], "gh: Server Error (HTTP 500)"))
+        cardread.save(config, {"api": good("api", "2026-10-06T10:10:00Z")}, {"web": "gh: Server Error (HTTP 500)"})
+        again = cardread.load(config)["repos"]["web"]
+        self.assertEqual((again["asOf"], again["failedAt"]), ("2026-10-06T10:00:00Z", first["failedAt"]),
+                         "failing since its first failure, its cards as of their read")
+        self.assertEqual(oct(os.stat(cardread.path(config)).st_mode & 0o777), "0o600", "PR titles: this user only")
 
-        def fails(config, pool):
-            raise failures[config["name"]]
-        try:
-            server.WATCH_DIR, server.repos_config, server.repo_data = folder, lambda: configs, fails
-            server.LAST_GOOD.clear()                     # read again from the temp folder: none there
-            server.github()
-        finally:
-            server.WATCH_DIR, server.repos_config, server.repo_data = saved[:3]
-            server.LAST_GOOD.clear()
-            server.LAST_GOOD.update(saved[3])
-        self.assertEqual([record["message"] for record in prwatch.read_errors(folder)],
-                         ["web: GitHub read failed: gh api repos/acme/web: HTTP 500"])
+    def test_a_repo_with_no_cards_yet_closes_no_channel(self):
+        """A repo added since the last check (or no cards file at all) has no cards yet: its open channels are not
+        taken for merged or closed PRs."""
+        records = {"api-199": {"repo": "api", "pr": 199}, "web-82": {"repo": "web", "pr": 82}}
+        repos = [{"name": "api", "mine": [], "waiting": True}, {"name": "web", "mine": [{"number": 81}]}]
+        with mock.patch.object(server.channel, "records", lambda config: records):
+            self.assertEqual(server.gone_channels({}, repos), {"web-82"})
 
     def test_the_status_reads_only_events_log(self):
         folder = temp_folder(self)
@@ -1025,12 +1045,12 @@ class Spans(unittest.TestCase):
 
 
 class GitHubRead(unittest.TestCase):
-    """The dashboard's read of GitHub. Item: a read of 5 repos took ~40 s, one call after another in each repo, and
-    right after a restart over 2 min: the page greyed its cards meanwhile."""
+    """The check's read of the cards (bin/cardread.py). Item: a read of 5 repos took ~40 s, one call after another in
+    each repo; a repo's calls go side by side."""
 
-    def test_the_repos_and_their_calls_are_read_side_by_side(self):
+    def test_a_repos_calls_are_read_side_by_side(self):
         folder, calls = temp_folder(self), []
-        configs = [{"name": f"r{n}", "repo": f"acme/r{n}", "host": "github.com", "me": "me"} for n in range(2)]
+        repo = {"name": "r0", "repo": "acme/r0", "host": "github.com", "me": "me"}
         pr = {"title": "Fix", "author": {"login": "james"}, "url": "https://github.com/acme/r/pull/1", "additions": 1,
               "deletions": 1, "headRefOid": "a" * 40, "isDraft": False, "mergeable": "MERGEABLE",
               "reviewDecision": None, "baseRefName": "main",
@@ -1043,21 +1063,26 @@ class GitHubRead(unittest.TestCase):
                 return [dict(pr, number=n) for n in (1, 2)]
             if "--jq" in args:
                 return {"b": "main", "sha": "b" * 40}
-            return [] if "/reviews" in args[1] else {"workflow_runs": []}
-        with mock.patch.multiple(server, WATCH_DIR=folder, repos_config=lambda: configs, gh=gh, LAST_GOOD={},
-                                 FAILED_AT={}, waiting=lambda name: {}, author_name=lambda host, author: author["login"],
-                                 remember_authors=lambda name, prs: None, my_open_threads=lambda name: {},
-                                 save_last_good=lambda names: None):
+            return [] if "/reviews" in args[1] else {}
+        with mock.patch.object(cardread, "gh", gh), mock.patch.multiple(
+                cardread.authors, name=lambda state_dir, host, author: author["login"],
+                remember=lambda state_dir, name, prs: None):
             began = time.time()
-            data = server.github()
+            data = cardread.read_one(repo, {"1": "pushed a -> b"}, None, folder)
             took = time.time() - began
-        self.assertEqual([[p["number"] for p in repo["prs"]] for repo in data["repos"]], [[1, 2]] * 2)
+        self.assertEqual([p["number"] for p in data["prs"]], [1, 2])
+        self.assertEqual([p["waitingForReview"] for p in data["prs"]], ["pushed a -> b", None], "the look's reasons")
         self.assertIn("statusCheckRollup", calls[[a[0] for a in calls].index("pr")][-1], "read with the list: no call more")
-        self.assertEqual(data["repos"][0]["prs"][0]["staleMain"]["state"], "red")
-        self.assertEqual(len(calls), 2 * (3 + 2 * 2), "branch, main, the list; each PR's reviews and runs")
-        # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and runs meanwhile, 10 calls
-        # in a pool of 12): 0.8 s. One call after another in a repo: 2 s; one repo after another: 4 s
+        self.assertEqual(data["prs"][0]["staleMain"]["state"], "red")
+        self.assertEqual(len(calls), 3 + 2 * 2, "branch, main, the list; each PR's reviews and checks")
+        # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and checks meanwhile): 0.8 s.
+        # One call after another: 2.8 s
         self.assertLess(took, 1.4, f"the read took {took:.1f} s")
+
+    def test_the_looks_lines_give_each_pr_its_reason(self):
+        self.assertEqual(cardread.reasons(["PR 12 (40 lines): pushed abc -> def", "# open 3", "",
+                                           "PR 7 (3 lines): new PR by lena: Fix: the footer"]),
+                         {"12": "pushed abc -> def", "7": "new PR by lena: Fix: the footer"})
 
 
 class ResolvedThreads(unittest.TestCase):
@@ -2107,46 +2132,6 @@ class PageRequestFails(unittest.TestCase):
         handler.do_GET()
         self.assertEqual(sent, [(400, {"error": "bad address"})])
         self.assertEqual(prwatch.read_errors(server.WATCH_DIR), [])
-
-
-class FreshRead(unittest.TestCase):
-    """?fresh=1 (the grey page's Retry, a press, a test that waits for the server's own start) answers with a read
-    that began after it was asked: one already running is waited for, then one more runs, one for all the asks that
-    waited. The reads in the background still never wait: one that meets a read running leaves it alone."""
-
-    def test_a_fresh_read_waits_for_the_one_that_runs_then_one_more_reads_for_all(self):
-        began, release, reads, threads = threading.Event(), threading.Event(), [], []
-
-        def github():
-            reads.append(len(reads) + 1)
-            if len(reads) == 1:
-                began.set()
-                release.wait(60)
-            return {"repos": [], "fetchedAt": f"read {len(reads)}"}
-
-        def finish():                                     # also after a failure: no read left on the stand-ins
-            release.set()
-            for thread in threads:
-                thread.join(60)
-        for target, name, stand_in in ((server, "github", github), (server, "hand_over", lambda data: None),
-                                       (server.HUB, "publish", lambda kind: None)):
-            patch = mock.patch.object(target, name, stand_in)
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.addCleanup(server.cache.update, dict(server.cache))
-        self.addCleanup(finish)
-        threads.append(threading.Thread(target=server.refresh, daemon=True))
-        threads[0].start()
-        self.assertTrue(began.wait(60))
-        server.refresh()                                  # a read in the background: the one that runs is enough
-        threads += [threading.Thread(target=server.refresh, kwargs={"wait": True}, daemon=True) for _ in range(2)]
-        for fresh in threads[1:]:
-            fresh.start()
-        self.assertIsNone(Sandbox.within(lambda: any(not fresh.is_alive() for fresh in threads[1:]), 1),
-                          "both wait for the read that runs")
-        finish()
-        self.assertEqual(reads, [1, 2], "one more read for both")
-        self.assertEqual(server.cache["data"]["fetchedAt"], "read 2", "their answer comes from a read begun after them")
 
 
 class IntervalWords(unittest.TestCase):

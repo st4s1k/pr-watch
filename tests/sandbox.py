@@ -223,8 +223,31 @@ class Sandbox:
         """close() runs when the sandbox closes, before its processes stop: a page on its dashboard."""
         self.closers.append(close)
 
-    def start_server(self, *args, env=None, repo=REPO):
-        """Starts dashboard/server.py of this repo, or of another copy; returns (process, base URL, token)."""
+    def config_reads(self):
+        """True when config.json is there and parses: else no check could run either."""
+        try:
+            with open(self.config) as source:
+                return isinstance(json.load(source), dict)
+        except (OSError, ValueError):
+            return False
+
+    def read_cards(self, env=None, repo=REPO):
+        """The cards' read the watcher's check makes (bin/cardread.py, with the look's reasons), alone: the dashboard
+        draws what it wrote and never reads GitHub for the cards itself. After a change on the fake GitHub, a test
+        that wants the cards to follow calls it, as the next check would."""
+        script = os.path.join(repo, "bin", "cardread.py")
+        if not os.path.exists(script):                    # a copy from before one reader: its server reads itself
+            return None
+        done = self.run(["/usr/bin/python3", script], env=env)
+        if "cards read:" not in done.stdout:
+            raise RuntimeError(f"the cards' read did not run: {done.stdout}{done.stderr}")
+        return done
+
+    def start_server(self, *args, env=None, repo=REPO, cards=True):
+        """Starts dashboard/server.py of this repo, or of another copy; returns (process, base URL, token). cards: the
+        check's read of the cards first (read_cards), when there is a config: a server only draws what a check read."""
+        if cards and "--setup" not in args and self.config_reads():
+            self.read_cards(env=env, repo=repo)
         budget.count("server_starts")
         proc = subprocess.Popen(["/usr/bin/python3", os.path.join(repo, "dashboard", "server.py"), *args], cwd=repo,
                                 env=dict(self.env, **(env or {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -238,9 +261,9 @@ class Sandbox:
 
     @staticmethod
     def settled(base, token, quiet=2):
-        """Waits until a server's own start is over (its first read of GitHub, the marks it tidies): its event stream
-        says nothing for `quiet` s. A test that then sets the page's state by hand meets no read the server announced."""
-        urllib.request.urlopen(f"{base}/api/status?t={token}&fresh=1", timeout=browser.PATIENCE).read()
+        """Waits until a server's own start is over (the marks it tidies): its event stream says nothing for `quiet`
+        s. A test that then sets the page's state by hand meets no change the server announced."""
+        urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read()
         address = urllib.parse.urlparse(base)
         connection = http.client.HTTPConnection(address.hostname, address.port, timeout=quiet)
         try:

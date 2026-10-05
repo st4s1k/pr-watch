@@ -3344,13 +3344,13 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(sum(json.loads(self.box.state_file("review-count.json")).values()), 1, "counted once")
 
     def read_mine(self, **env):
-        """A dashboard's first read of GitHub (dashboard/server.py, /api/status): its card of api #199."""
+        """The cards a check read (bin/cardread.py), as the dashboard shows them (/api/status): its card of api #199."""
         _, base, token = self.box.start_server(env=dict({"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"}, **env))
 
         def read():
-            with urllib.request.urlopen(f"{base}/api/status?t={token}&fresh=1", timeout=60) as answer:
+            with urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=60) as answer:
                 data = json.load(answer)
-            return data["readAt"] and next((pr for pr in data["myPrs"] if pr["number"] == 199), None)
+            return data["fetchedAt"] and next((pr for pr in data["myPrs"] if pr["number"] == 199), None)
         return self.box.wait_for(read, step=0.2)
 
     def starts_by_itself(self):
@@ -3362,24 +3362,22 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
-    def test_a_new_pr_of_yours_is_queued_at_the_dashboards_read_once(self):
-        """Item: "there was a review now button, so why didn't it autoreview?": the page read GitHub every 20 s and
-        showed Review now while the watcher's check had not seen the new PR yet. The dashboard's read hands it to the
-        watcher's decision: queued and started before any check; the watcher's later sight of it is nothing new."""
+    def test_a_new_pr_of_yours_is_queued_by_the_check_never_by_the_dashboard(self):
+        """One reader of GitHub: the page draws the cards the check read, and that check is the one place that
+        decides. Its card says "Starts by itself" (no Review now) until the check queues it, once."""
         self.box.mine_unseen()
-        self.assertTrue(self.starts_by_itself(), "before the read: the card says so, no Review now")
         card = self.read_mine(FAKE_CLAUDE="hang")
-        self.assertTrue(card["queued"] or card["background"], card)
-        self.assertFalse(card["startsByItself"])
+        self.assertEqual((card["queued"], card["background"], card["startsByItself"]), (None, None, True))
+        self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]", "the dashboard queues nothing")
+        self.cycle(FAKE_CLAUDE="hang")
         self.assertTrue(self.box.wait_for(lambda: self.started() == ["pr-watch-api-199"], step=0.1), self.started())
         self.assertFalse(self.starts_by_itself())
         self.cycle(FAKE_CLAUDE="hang")
         said = self.box.state_file("actions.log")
         self.assertEqual(said.count("api PR 199: new PR: private review queued"), 1, said)
-        self.assertEqual(self.started(), ["pr-watch-api-199"])
         self.assertEqual(sum(json.loads(self.box.state_file("review-count.json")).values()), 1, "counted once")
 
-    def test_with_automatic_review_off_the_dashboards_read_queues_nothing(self):
+    def test_with_automatic_review_off_nothing_starts_by_itself(self):
         self.box.mine_unseen()
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.assertFalse(self.starts_by_itself())
@@ -3387,10 +3385,10 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual((card["queued"], card["background"], card["startsByItself"]), (None, None, False))
         self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]")
 
-    def test_in_manual_the_dashboards_read_leaves_your_pr_to_check_now(self):
+    def test_in_manual_your_pr_waits_for_check_now(self):
         self.box.mine_unseen()
         self.box.edit_config(lambda c: c.update(check_interval=0))
-        self.assertFalse(self.starts_by_itself())
+        self.assertFalse(self.starts_by_itself(), "only Check now checks: Review now stays")
         card = self.read_mine()
         self.assertEqual((card["queued"], card["startsByItself"]), (None, False))
         self.cycle()                                                        # Manual: no check by itself

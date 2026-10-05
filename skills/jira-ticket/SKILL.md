@@ -160,6 +160,20 @@ Do not guess which — check through the REST API, which does not have the expor
 briefing or WORK.md and treat the parent story's ACs as the contract. Text there but not in the XML
 means a re-export is needed — note in that folder's WORK.md how it was handled.
 
+## 4b. Post a comment (only when the user asks)
+
+Write the text first (`simple-message` skill) to a file in the ticket folder, e.g. `JIRA-COMMENT.md`, then:
+
+```bash
+~/.claude/skills/jira-ticket/jira-comment.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" ABC-123 <file>
+```
+
+It posts through REST v3 as Atlassian document format: `` `name` `` becomes inline code, URLs become links,
+blank-line blocks become paragraphs, and a block of `- ` lines becomes a bullet list. It prints `201 <comment id>`.
+Open `<site>/browse/<KEY>?focusedCommentId=<id>` so the user sees it. Why v3: a REST v2 body is wiki markup, so
+backticks show as literal characters. The token is read inside the script, never put on a command line.
+2026-10-05, the maintainer: "update the ticket with what we did".
+
 ## 5. WORK.md
 
 One `WORK.md` per ticket folder. It is the running record of *this* piece of work, not a copy of

@@ -48,14 +48,6 @@ class Hub(unittest.TestCase):
         with open(os.path.join(self.folder, name), "a") as out:
             out.write(text)
 
-    def test_the_apps_icon_is_no_page(self):
-        hub = self.hub()
-        page, icon = hub.subscribe(), hub.subscribe(page=False)
-        self.assertEqual((hub.listening(), hub.pages()), (2, 1))
-        hub.unsubscribe(page)
-        self.assertEqual((hub.listening(), hub.pages()), (1, 0))
-        hub.unsubscribe(icon)
-
     def hub(self, **slices):
         return stream.Hub(self.sources, slices=slices)
 
@@ -201,33 +193,32 @@ class Server(unittest.TestCase):
         errors = listener.kinds_until("errors")[-1]
         self.assertEqual(set(errors), {"kind", "errors", "notices"})
 
-    def test_a_read_of_the_page_announces_nothing_and_a_read_of_github_with_the_same_cards_only_its_times(self):
-        """A file a read of /api/status writes would make every listening page read again, and again. A read of
-        GitHub that brings the same cards (a lock's age moves by itself) sends only its times, which the page patches."""
+    def test_a_read_of_the_page_announces_nothing_and_a_checks_cards_are_one_pr_event(self):
+        """A file a read of /api/status writes would make every listening page read again, and again. The cards come
+        from the watcher's check (bin/cardread.py): the file it writes whole is one "pr" event, and the page reads."""
         listener = self.listen()
-        for fresh in ("", "&fresh=1", ""):
-            urllib.request.urlopen(f"{self.base}/api/status?t={self.token}{fresh}", timeout=browser.PATIENCE).read()
-        read = listener.kinds_until("read")[-1]
-        self.assertEqual(set(read), {"kind", "fetchedAt", "readAt", "reading"})
+        for _ in range(2):
+            urllib.request.urlopen(f"{self.base}/api/status?t={self.token}", timeout=browser.PATIENCE).read()
         Sandbox.within(lambda: False, 2)
-        found = [listener.events.get_nowait() for _ in range(listener.events.qsize())]
-        self.assertEqual([event["kind"] for event in found if event["kind"] != "read"], [])
+        self.assertEqual([listener.events.get_nowait()["kind"] for _ in range(listener.events.qsize())], [])
+        self.box.read_cards()                             # a check's end
+        self.assertEqual(listener.kinds_until("pr")[-1], {"kind": "pr"})
 
-    def test_the_apps_icon_listening_alone_reads_nothing_on_github(self):
-        """The app listens all day, also with no window open, shut down or in Manual: only a page that listens makes the
-        server read GitHub every 20 s, as a page's own reads did before."""
+    def test_with_a_page_listening_and_the_watcher_stopped_no_gh_call_comes_from_the_dashboard(self):
+        """One reader of GitHub (the item: "isn't check reading github pr states?"): the dashboard draws the cards the
+        check wrote and reads none itself, also with a page and the app's icon listening for longer than the 20 s its
+        own read used to wait."""
         box = Sandbox()
         self.addCleanup(box.close)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        urllib.request.urlopen(f"{base}/api/status?t={token}&fresh=1", timeout=browser.PATIENCE).read()
-        icon = Listener(base, f"{token}&app=1")
-        self.addCleanup(icon.close)
-        def quiet():                                      # the server's own start (its first reads) is over
-            before = len(box.calls())
-            return Sandbox.within(lambda: len(box.calls()) != before, 3) is None and [before]
-        calls = box.wait_for(quiet)[0]
-        Sandbox.within(lambda: False, 25)                 # past the 20 s a page's read waits for
-        self.assertEqual(len(box.calls()), calls, "no read of GitHub for the icon")
+        urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read()
+        calls = len(box.calls())
+        for who in (token, f"{token}&app=1"):
+            listener = Listener(base, who)
+            self.addCleanup(listener.close)
+        Sandbox.within(lambda: False, 25)
+        urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read()
+        self.assertEqual(box.calls()[calls:], [], "no read of GitHub from the dashboard")
 
 
 class Sources(unittest.TestCase):
@@ -246,7 +237,7 @@ class Sources(unittest.TestCase):
         app, events = read("app", "PRWatch.swift"), read("app", "Stream.swift")
         self.assertIn("if self?.events.connected == false { self?.poll() }", app)
         self.assertNotIn("poke", app)
-        self.assertIn('if kind == "session" || kind == "read" { return }', app)
+        self.assertIn('if kind == "session" || kind == "read" { return }', app)   # "read": servers from before
         self.assertIn("self.events.start()", app)
         for line in ('heard("open")', 'if was { heard("drop") }', "retry()", "Self.kinds(in:"):
             self.assertIn(line, events)

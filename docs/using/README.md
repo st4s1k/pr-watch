@@ -46,12 +46,15 @@ What each setting does: [Configuration](../configuration/README.md).
 
 ## When the page has old data
 
-Back at the window after a while, the cards stay as they were, sharp, while the page reads GitHub again (the chip
-says **Checking…**), and change when the read comes back. Only when something is wrong do the PRs, Repos and Recent
-blur, with a line over them that says why:
+The cards are what the watcher's last check read: the dashboard itself never reads GitHub for them, and they redraw
+the moment a check ends. Back at the window after a while, they stay as they were, sharp. A check that runs never
+greys them: the chip says **checking now** (or **Checking… slow**). In Manual the cards are as of the last
+**Check now**.
 
-- **Waiting for GitHub**, with **Retry**: no read came for 2 minutes while the page showed.
-- **Can't reach github.com · VPN or network?**, with **Retry**.
+The PRs, Repos and Recent blur only when something is wrong, and a line over them says why:
+
+- **Can't reach github.com · VPN or network?** (or another reason the check could read no repo), with **Retry**,
+  which is Check now.
 - **The dashboard is restarting…**; after 30 s **The dashboard stopped** (in the app, **Open the log**).
 - **Updating to v1.2.3**: the app restarts by itself to finish.
 - **The page could not start: …**, with **Reload**: the page met an error before its first data, or had none 10 s
@@ -59,7 +62,8 @@ blur, with a line over them that says why:
   more; if that fails too, the window says what is wrong, with **Reload** and **Open Errors** (the records as text).
 
 It goes the moment fresh data comes. The header, the controls and the tabs stay usable meanwhile. When GitHub fails,
-the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts.
+the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts. Before the first check there
+are no cards: the page says **No cards yet** (in Manual: **press Check now**).
 
 ## Times
 

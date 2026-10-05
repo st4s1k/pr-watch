@@ -160,38 +160,38 @@ class Page(unittest.TestCase):
 
 
 class Kept(unittest.TestCase):
-    """Never an empty "Reading GitHub…" on open: before its first read the server answers with the cards the last one
-    saved, greyed by their age while the read runs."""
+    """Never an empty page on open: a server answers at once with the cards the last check wrote (bin/cardread.py),
+    also from a file a dashboard of before wrote; with none yet, or only for some repos, the others wait for the next
+    check."""
 
-    def test_a_page_opened_before_the_first_read_gets_the_last_cards(self):
+    def test_a_new_server_draws_the_cards_the_last_check_wrote_at_once(self):
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
-        first, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        Sandbox.settled(base, token)
+        box.read_cards()                                  # the last check
         saved = json.loads(box.state_file("dashboard-cards.json"))
-        box.stop(first)
         box.hosts(lambda hosts: [host.update(slow=30) for host in hosts.values() if isinstance(host, dict)])
-        second, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-
-        def read():
-            return json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
-        status = read()
+        calls = len(box.calls())
+        first, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"}, cards=False)
+        status = json.loads(urllib.request.urlopen(f"{base}/api/status?t={token}", timeout=browser.PATIENCE).read())
         self.assertFalse(status["loading"])
-        self.assertEqual([repo["name"] for repo in status["repos"]], list(saved))
-        self.assertEqual(status["fetchedAt"], min(repo["fetchedAt"] for repo in saved.values()))
+        self.assertEqual([repo["name"] for repo in status["repos"]], list(saved["repos"]))
+        self.assertEqual(status["fetchedAt"], saved["fetchedAt"], "data from: the check's time")
         self.assertTrue(any(repo["prs"] for repo in status["repos"]))
-        self.assertTrue(box.wait_for(lambda: read()["reading"]), "the read began in the background, and still runs")
-        box.stop(second)                                  # one dashboard per install
-        cards = os.path.join(box.state, "dashboard-cards.json")
-        for kept in ({"api": saved["api"]}, dict(saved, web="not a repo")):   # a repo added since, a damaged file
+        self.assertEqual(box.calls()[calls:], [], "a slow GitHub is never waited for: not read at all")
+        box.stop(first)                                   # one dashboard per install
+        cards, older = os.path.join(box.state, "dashboard-cards.json"), saved["repos"]   # older: {name: cards}
+        for kept, loading in ((older, False), ({"api": older["api"]}, False), (dict(older, web="not a repo"), False),
+                              ({}, True)):                # a repo added since, a damaged file, none at all
             with self.subTest(kept=sorted(kept)):
                 with open(cards, "w") as out:
                     json.dump(kept, out)
-                third, other, key = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+                third, other, key = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"}, cards=False)
                 answer = json.loads(urllib.request.urlopen(f"{other}/api/status?t={key}", timeout=browser.PATIENCE).read())
                 box.stop(third)
-                self.assertTrue(answer["loading"], "as before: Reading GitHub…")
+                self.assertEqual(answer["loading"], loading, "no cards yet: they come with the first check")
+                self.assertEqual([repo["name"] for repo in answer["repos"] if repo.get("waiting")],
+                                 [name for name in ("api", "web") if not isinstance(kept.get(name), dict)])
 
 
 class App(unittest.TestCase):

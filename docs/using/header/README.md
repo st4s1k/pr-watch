@@ -18,9 +18,9 @@ The chip next to the title says whether the watcher works. Look at it first when
   access** (renamed, deleted, or not visible to this login) or **api: watch failed**.
 - Red: **Stopped** (press **Power on**), **gh not logged in** or **Not installed**. Grey: **Off since Sat 03:11**
   after Shut down.
-- Back at the window with old cards, it adds **Checking…** while the page reads GitHub again, and for 30 s after the
-  window shows. With old data and no read running it adds **data from 12:04**, or **page not updated since 12:04**
-  when the dashboard server stopped.
+- The cards are what the last check read: back at the window they stay sharp, and a check that runs never greys
+  them. When the check could read no repo it adds **data from 12:04** (the cards' time), or **page not updated since
+  12:04** when the dashboard server stopped.
 
 When something fails, the actions log gets it once, a "still failing" line at most every 30 minutes, and one
 "recovered" line when it works again. [Errors](../errors/README.md) counts it every time.

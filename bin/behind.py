@@ -1,11 +1,12 @@
 """My PRs' red line: an own PR whose branch lacks its base's head (the default branch, or the branch of another PR it
 is stacked on), and how many of the base's commits it lacks. Only a hint for the card: nothing goes to GitHub.
 
-The base's head comes from the read itself where it can: main's head, or the open PR whose head branch the base is
-(its head and number: "1 commit of feature/x (#72)"); a base that is neither is read with each read, as main's head
-is (branches/<base>). The compare <base head>...<PR head> is kept per head and base head, so a read asks GitHub only
-after a push or a move of the base. Every call here is one try of 10 s at most, never the retries nor the host's
-out-of-reach mark of the reads the cards need; a failure is no count for RETRY seconds, then asked again.
+The base's head comes from the check's read of the cards (bin/cardread.py) where it can: main's head, or the open PR
+whose head branch the base is (its head and number: "1 commit of feature/x (#72)"); a base that is neither is read
+with each read, as main's head is (branches/<base>). The compare <base head>...<PR head> is kept per head and base
+head, and with the card (compared()), so the next check asks GitHub only after a push or a move of the base (known()). Every call here is one try of 10 s at most, never the retries nor the host's
+out-of-reach mark of the reads the cards need; a failure is no count for RETRY seconds in the check that met it (each
+check is a process of its own), then asked again.
 """
 import json
 import os
@@ -16,7 +17,7 @@ import time
 import urllib.parse
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 
 KEPT = {}                                              # (repo, head, base head) -> {behind: commits of the base the head lacks, base}
@@ -95,9 +96,23 @@ def behind_by(config, head, tip):
 
 def lacks(config, base, tip, head):
     """What an own PR's branch lacks of its base: {"behind", "base": where it left the base, "pr": the PR whose branch
-    the base is}. tip: the base's head as the read knows it (tips()), else None: read here, in this same task."""
+    the base is, "tip": the base's head compared with}. tip: the base's head as the read knows it (tips()), else None:
+    read here, in this same task."""
     sha = tip["sha"] if tip else branch_head(config, base)
-    return dict(behind_by(config, head, sha) if sha else NONE, pr=tip["pr"] if tip else None)
+    return dict(behind_by(config, head, sha) if sha else NONE, pr=tip["pr"] if tip else None, tip=sha)
+
+
+def known(repo, head, compared):
+    """A compare an earlier check kept with the card (compared()): not asked again for that head and base head."""
+    if isinstance(compared, dict) and isinstance(compared.get("tip"), str) and isinstance(compared.get("behind"), int):
+        keep(KEPT, (repo, head, compared["tip"]), {"behind": compared["behind"], "base": compared.get("base")})
+
+
+def compared(repo, head, tip):
+    """The compare kept for this head and base head, {"tip", "behind", "base"}, to keep with the card; else None."""
+    with LOCK:
+        found = KEPT.get((repo, head, tip))
+    return dict(found, tip=tip) if found and tip else None
 
 
 def wanted(pr):

@@ -81,7 +81,7 @@ const pageShell = (() => {
 
   // the two columns: the PRs, and the side (Review queue, Repos, Recent); the cover over both says why they are grey
   const columns = () => html`<div class="grid">
-    <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Read GitHub again now">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
+    <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Check now: the watcher reads GitHub again">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
       <section id="lineBox"><h2>Review queue</h2><div class="panel rline" id="lineList"></div></section>

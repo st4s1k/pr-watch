@@ -30,10 +30,11 @@ keeps it up while someone looks at it.
                            the icon greys), checking, critical (an open critical error: a red dot on the icon),
                            update (a newer release, or null)}
     GET  /api/stream       Server-Sent Events: one small event per change, {"kind", ...} (dashboard/stream.py, watched.py);
-                           ?app=1: the app's icon, which needs no read of GitHub; a phone's ends with phone access
+                           (the app's icon listens too, ?app=1); a phone's ends with phone access
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
                            and the session that claimed its review pass), the session that watches the events,
-                           timeline (GitHub data cached for 20 s; a repo that fails keeps its last good PRs)
+                           timeline: the cards the watcher's last check read (bin/cardread.py), no GitHub call
+                           here; a repo that fails keeps its last good PRs
     GET  /api/whatsnew     ?since=v1.2.0 (every release since it), ?at=v1.2.0 (that one) or ?before=<title> (Earlier
                            releases): {ok, entries, more}, CHANGELOG.md's sections (whatsnew.py)
     POST /api/action       {"action": "shutdown" [, "review": "finish"|"stop"] | "power-on"}:
@@ -259,7 +260,9 @@ REPO_DIR = os.path.dirname(HERE)
 BIN = os.path.join(REPO_DIR, "bin")
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
+import authors  # noqa: E402
 import background  # noqa: E402
+import cardread  # noqa: E402
 import channel  # noqa: E402
 import channeljoin  # noqa: E402
 import channelwords  # noqa: E402
@@ -270,7 +273,6 @@ import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
 sys.path.insert(0, HERE)
-import behind  # noqa: E402
 import pages  # noqa: E402
 import support  # noqa: E402
 import looks  # noqa: E402
@@ -292,11 +294,8 @@ import watched  # noqa: E402
 import whatsnew  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
-WATCH = os.path.join(BIN, "watch-prs.py")
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 IDLE_SECONDS = 15 * 60
-CACHE_SECONDS = 20
-STALE_SECONDS = 120                                  # the page greys out data older than this
 LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with no update for this long
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
 ACTIONS = {action: action for action in ("run", "shutdown", "power-on", "notify-on", "notify-off", "auto-review-on",
@@ -306,10 +305,6 @@ REPO_ACTIONS = {"repo-auto-review-on": "auto-review-on", "repo-auto-review-off":
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
-LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
-LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
-LOCK_WAITING = re.compile(r"\*\*Waiting for:\*\*\s*(.+)")
-BAR = re.compile("^[\U0001F7E9\U0001F7E8⬜️\\s]+")
 LOG_PR = re.compile(r"^(\S+) (\S+) PR (\d+)\b")
 LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ")   # a log entry; older logs may hold the
                                                                     # extra lines of a multi-line error: skipped
@@ -356,10 +351,6 @@ SERVER = None
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event(), "once": threading.Lock()}
 last_request = time.time()
-cache = {"at": 0.0, "began": 0.0, "data": None, "reading": None, "reads": 0}   # at: the last read's end, began: its start;
-                                                     # reading: when the read that runs now began (None: none runs); reads: how many began
-cache_lock = threading.Lock()
-refreshing = threading.Lock()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
@@ -372,10 +363,6 @@ PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the networ
 VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/javascript; charset=utf-8",
           "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
 COOKIE = "pr-watch-token"                              # the token on the phone, where the page drops it from the URL
-LAST_GOOD = {}                                       # repo name -> its last good data (kept when GitHub fails)
-FAILED_AT = {}                                       # repo name -> when its reads began to fail (this server)
-CARDS_FILE = "dashboard-cards.json"                  # LAST_GOOD on disk: a restarted server still has it
-LOCK_SEEN = {}                                       # (repo, pr, review id) -> (body, when the body last changed)
 check_running = threading.Lock()
 
 
@@ -386,13 +373,6 @@ def gh(host, *args):
 def report(source, severity, message, detail=None, fix_hint=None, link=None, repo=None):
     """prwatch.report into this dashboard's state folder: the Errors panel."""
     return prwatch.report(source, severity, message, detail, fix_hint, link, state_dir=WATCH_DIR, repo=repo)
-
-
-def stopping(failure):
-    """True when a GitHub read failed only because this server is stopping (a restart after an update, the idle
-    stop): Python refuses new threads then ("cannot schedule new futures after interpreter shutdown"). Not an error:
-    the next server reads again at once. Seen once as three false errors, one per repo, at an automatic update."""
-    return RESTART["requested"].is_set() or "interpreter shutdown" in str(failure)
 
 
 class AgentNotLoaded(RuntimeError):
@@ -558,62 +538,22 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
     return {"level": "green", "kind": "ok", "text": "OK", "detail": "Every repo was read on the last check."}
 
 
-# ---------- GitHub data ----------
+# ---------- the cards: what the watcher's check read (bin/cardread.py); the dashboard never reads GitHub for them ----------
 
-CHECKS = """query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) { commits(last: 1) { nodes { commit {
-    statusCheckRollup { contexts(first: 100) { nodes { __typename
-      ... on CheckRun { name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: $number)
-                        checkSuite { workflowRun { workflow { name } } } }
-      ... on StatusContext { context state description targetUrl createdAt isRequired(pullRequestNumber: $number) }
-    } } } } } } } } }"""
-
-
-def checks_of(config, number):
-    """The checks on a PR's head, as GitHub lists them under the PR (check runs and commit statuses), each with
-    whether GitHub requires it for this PR's merge: one GraphQL query. The first 100 only: no PR has more."""
-    owner, name = config["repo"].split("/")
-    found = gh(config["host"], "api", "graphql", "-f", f"query={CHECKS}", "-f", f"owner={owner}", "-f", f"name={name}",
-               "-F", f"number={number}") or {}
-    nodes = (((found.get("data") or {}).get("repository") or {}).get("pullRequest") or {}).get("commits", {}).get("nodes")
-    rollup = (nodes or [{}])[0].get("commit", {}).get("statusCheckRollup") or {}
-    return (rollup.get("contexts") or {}).get("nodes") or []
+def cards():
+    """The cards the check last wrote, in the order of config.json's repos: {"repos", "fetchedAt" (that check's
+    read)}. A repo added since has none yet ("waiting": its cards come with the next check)."""
+    config = settings_now()
+    saved = cardread.load(config)
+    repos = [saved["repos"].get(entry["name"]) or dict(cardread.empty(entry), error=None, stale=False, waiting=True)
+             for entry in config["repos"]]
+    read = [repo["fetchedAt"] for repo in repos if repo.get("fetchedAt")]
+    return {"repos": repos, "fetchedAt": saved.get("fetchedAt") or (min(read) if read else None)}
 
 
-def check_state(item):
-    """red, running or green, for a check run (status, conclusion) or a commit status (state)."""
-    if "context" in item:                                 # a commit status: SUCCESS, PENDING, EXPECTED, FAILURE, ERROR
-        return {"SUCCESS": "green", "PENDING": "running", "EXPECTED": "running"}.get(item.get("state"), "red")
-    if item.get("status") != "COMPLETED":
-        return "running"
-    return "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
-
-
-def ci_of(contexts):
-    """The checks of a PR head (checks_of): "failing", one entry per failing check {name, required, url (its Details
-    on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it), running,
-    amber (only checks it does not require fail), green or none; "running": how many still run. The repo's Stale main
-    check is left out: it shows on its own (stale_main_of)."""
-    newest = {}                                           # a run again (a new event, a re-run) leaves the old one
-    for item in contexts or []:                           # listed: the newest per workflow and name counts
-        name = str(item.get("context") or item.get("name") or "").strip()
-        if not name or name.lower() == prwatch.STALE_MAIN:
-            continue
-        workflow = (((item.get("checkSuite") or {}).get("workflowRun") or {}).get("workflow") or {}).get("name")
-        started = item.get("startedAt") or item.get("createdAt") or ""
-        if (workflow, name) in newest and newest[(workflow, name)][0] > started:
-            continue
-        newest[(workflow, name)] = (started, {
-            "name": name, "state": check_state(item), "required": bool(item.get("isRequired")),
-            "url": item.get("detailsUrl") or item.get("targetUrl"),
-            "at": item.get("completedAt") or item.get("startedAt") or item.get("createdAt")})
-    checks = [check for _, check in newest.values()]
-    failing = sorted((dict(name=c["name"], required=c["required"], url=c["url"], at=c["at"])
-                      for c in checks if c["state"] == "red"), key=lambda c: not c["required"])
-    running = sum(c["state"] == "running" for c in checks)
-    required = [c for c in failing if c["required"]]
-    state = "none" if not checks else "red" if required else "running" if running else "amber" if failing else "green"
-    return {"state": state, "failing": failing, "running": running, "redAt": required[0]["at"] if required else None}
+def failing_since(broken):
+    """When the first of these repos began to fail to read (the checks' reads), or None."""
+    return min((repo.get("failedAt") or "" for repo in broken), default="") or None
 
 
 def red_names(ci):
@@ -622,95 +562,8 @@ def red_names(ci):
     return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") if names else "CI"
 
 
-is_lock = prwatch.is_lock                             # the lock's exact format, never the bare word "reviewing"
-
-
-def parse_lock(body):
-    """What a "reviewing" lock body says: {step, of, name, detail, waiting, updated (HH:MM UTC or None)}. Old bodies
-    ("done, 9 steps", a bar and "Finished …" under the table) and new ones ("actions", one line, the rest folded) alike."""
-    body = body or ""
-    found = LOCK_STEP.search(body)
-    lines = [line.strip() for line in body.splitlines() if line.strip()]
-    detail = ""
-    if found:
-        after = [line for line in lines[1:] if not line.startswith("|") and not line.startswith("#")]
-        if after and BAR.match(after[0]):
-            detail = BAR.sub("", after[0]).strip()
-    elif lines:
-        detail = re.sub(r"^[#\s\U0001F7E1\U0001F7E2]*review(?:ing|ed):?\s*", "", lines[0]).strip().rstrip(".")
-        detail = detail.split(" · Finished ")[0]          # the finished lock's one line: "all 6 steps done · Finished …"
-    waiting = LOCK_WAITING.search(body)
-    updated = LOCK_UPDATED.search(body)
-    return {"step": int(found.group(1)) if found else None, "of": int(found.group(2)) if found else 6,
-            "name": found.group(3) if found else None, "detail": detail[:120],
-            "waiting": waiting.group(1).strip()[:120] if waiting else None,
-            "updated": f"{int(updated.group(1)):02d}:{updated.group(2)}" if updated else None}
-
-
-def lock_time(key, review, parsed, now=None):
-    """When the lock text last changed: its "Updated HH:MM UTC", or when this server saw the text change,
-    or when the lock was posted, whichever is latest."""
-    now = now or datetime.now(timezone.utc)
-    moments = []
-    if review.get("submitted_at"):
-        moments.append(utc(review["submitted_at"]))
-    if parsed.get("updated"):
-        hours, minutes = map(int, parsed["updated"].split(":"))
-        moment = now.replace(hour=hours, minute=minutes, second=0, microsecond=0)
-        if moment > now + timedelta(minutes=2):
-            moment -= timedelta(days=1)
-        moments.append(moment)
-    body = review.get("body") or ""
-    seen = LOCK_SEEN.get(key)
-    if seen is None:
-        LOCK_SEEN[key] = (body, None)
-    elif seen[0] != body:
-        LOCK_SEEN[key] = (body, now)
-        moments.append(now)
-    elif seen[1]:
-        moments.append(seen[1])
-    return max(moments) if moments else now
-
-
 def lock_state(age):
     return "stuck" if age >= LOCK_STUCK else "slow" if age >= LOCK_SLOW else "ok"
-
-
-stale_main_of = prwatch.stale_main_of                  # also end-pass's: an approval waits while it is red
-
-
-def review_facts(config, number, reviews, url=""):
-    """What the reviews of one PR mean for the card: lock, real change requests (yours too, also under a hold the old
-    Stale-main guard left, standing or dismissed)."""
-    mine = [r for r in prwatch.by_time(reviews) if r["user"]["login"] == config["me"] and r["state"] == "CHANGES_REQUESTED"]
-    locks = [r for r in mine if is_lock(r)]
-    lock = None
-    if locks:
-        review = locks[-1]
-        parsed = parse_lock(review.get("body"))
-        changed = lock_time((config["name"], number, review["id"]), review, parsed)
-        age = int((datetime.now(timezone.utc) - changed).total_seconds())
-        lock = dict(parsed, id=review["id"], changedAt=stamp(changed), age=age, state=lock_state(age),
-                    url=f"{url}#pullrequestreview-{review['id']}" if url else None)
-    # each reviewer's open change request: the latest verdict with the old guard's holds left out, so a hold it
-    # left on top of your own finding never hides it
-    changes = prwatch.by_time(found for found in (prwatch.open_finding(reviews, login)
-                                                  for login in {r["user"]["login"] for r in reviews}) if found)
-    return {"liveLock": bool(locks), "lock": lock, "changesRequested": bool(changes),
-            "changesBy": sorted(r["user"]["login"] for r in changes),
-            "changesUrl": f"{url}#pullrequestreview-{changes[-1]['id']}" if changes and url else None,
-            "changesAt": changes[-1].get("submitted_at") if changes else None,
-            "myRequests": len(mine)}
-
-
-def waiting(name):
-    out = subprocess.run([sys.executable, WATCH, "check", name], capture_output=True, text=True, timeout=120).stdout
-    reasons = {}
-    for line in out.splitlines():
-        if line.startswith("PR ") and "): " in line:
-            number = line.split()[1]
-            reasons[number] = line.split("): ", 1)[1]
-    return reasons
 
 
 def my_open_threads(name):
@@ -724,235 +577,6 @@ def my_open_threads(name):
         return {}
     return {int(number): (mark.get("threads") or {}).get("open") or 0
             for number, mark in saved.items() if isinstance(mark, dict) and str(number).isdigit()}
-
-
-AUTHORS_FILE = "authors.json"                        # {"names": {"<host>/<login>": {"name", "at"}}, "prs": [["<repo>#<n>", login]]}
-NAME_DAYS = 7                                        # a display name is read again after a week
-NAME_RETRY = 3600                                    # a failed read: the login until then, then read again
-PRS_KEPT = 1000                                      # Recent names the authors of this many PRs, closed ones too
-authors = {"path": None, "data": None, "failed": {}, "reading": {}}
-authors_lock = threading.Lock()
-
-
-def authors_data():
-    """The name cache of this state folder, read once (authors_lock held)."""
-    path = os.path.join(WATCH_DIR, AUTHORS_FILE)
-    if authors["path"] != path:
-        try:
-            with open(path) as saved:
-                data = json.load(saved)
-        except (OSError, ValueError):
-            data = {}
-        data = data if isinstance(data, dict) else {}
-        names, prs = data.get("names"), data.get("prs")
-        authors.update(path=path, failed={}, data={
-            "names": {key: value for key, value in names.items() if isinstance(value, dict)} if isinstance(names, dict) else {},
-            "prs": {pair[0]: pair[1] for pair in prs if isinstance(pair, list) and len(pair) == 2}
-            if isinstance(prs, list) else {}})
-    return authors["data"]
-
-
-def save_authors():
-    try:
-        data = authors["data"]                        # the PRs as a list: oldest first also after a restart
-        prwatch.write_json(authors["path"], {"names": data["names"], "prs": [list(pair) for pair in data["prs"].items()]})
-    except OSError:
-        pass
-
-
-def author_name(host, author):
-    """The display name of a PR's author (gh pr list's author), or the login when they set none. gh pr list gives
-    the name; when it does not (another gh), users/<login> is read once a week per login; two repos with the same
-    author read it once. Either way it is kept in <state_dir>/authors.json, for Recent. A bot has no user to read.
-    A failed read shows the login (or the name read before) and tries again in an hour: only a name is missing, the
-    card is complete without it, so it is not an error."""
-    login = author["login"]
-    key = f"{host}/{login}"
-    if "name" in author or author.get("is_bot") or "/" in login:
-        name = (author.get("name") or "").strip() or None
-        with authors_lock:
-            known = authors_data()["names"].get(key)
-            if not known or known.get("name") != name:
-                authors_data()["names"][key] = {"name": name, "at": prwatch.clock().timestamp()}
-                save_authors()
-        return name or login
-    with authors_lock:
-        one = authors["reading"].setdefault(key, threading.Lock())
-    with one:
-        moment = prwatch.clock().timestamp()
-        with authors_lock:
-            known = authors_data()["names"].get(key)
-            known = known if isinstance(known, dict) else {}
-            if known and moment - (known.get("at") or 0) < NAME_DAYS * 86400 \
-                    or moment - authors["failed"].get(key, -NAME_RETRY) < NAME_RETRY:
-                return known.get("name") or login
-        try:
-            name = (prwatch.gh(host, "api", f"users/{login}", "--jq", "{name: .name}", timeout=20) or {}).get("name")
-        except Exception:
-            with authors_lock:
-                authors["failed"][key] = moment
-            return known.get("name") or login
-        name = name.strip() if isinstance(name, str) and name.strip() else None
-        with authors_lock:
-            authors_data()["names"][key] = {"name": name, "at": moment}
-            save_authors()
-        return name or login
-
-
-def remember_authors(name, prs):
-    """Keeps who opened each PR, so Recent names the author also after the PR is closed."""
-    with authors_lock:
-        kept = authors_data()["prs"]
-        new = {f"{name}#{pr['number']}": pr["author"]["login"] for pr in prs}
-        if all(kept.get(key) == login for key, login in new.items()):
-            return
-        for key in new:
-            kept.pop(key, None)
-        kept.update(new)
-        while len(kept) > PRS_KEPT:                  # the oldest go first (a dict keeps its order)
-            kept.pop(next(iter(kept)))
-        save_authors()
-
-
-def pr_author(repo_name, number, host):
-    """{"login", "name"} of a PR's author from the cache, without reading GitHub; None when unknown."""
-    with authors_lock:
-        data = authors_data()
-        login = data["prs"].get(f"{repo_name}#{number}")
-        if not login:
-            return None
-        known = data["names"].get(f"{host}/{login}")
-        return {"login": login, "name": (known.get("name") if isinstance(known, dict) else None) or login}
-
-
-def repo_data(config, pool):
-    """One repo's PRs; its GitHub calls go to the shared pool, so all repos load at once, and side by side, so a read
-    takes about its longest chain of calls: the PR list while the default branch is read, then each PR's reviews and
-    runs while main's head is (a pool task never waits for another). readFrom: when the read began (a pass of this
-    Mac that ended since wins over these cards: after_pass)."""
-    repo, host, read_from = config["repo"], config["host"], stamp()
-    listing = pool.submit(prwatch.open_prs, host, repo,
-                          "number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,"
-                          "baseRefName,headRefName,statusCheckRollup,isCrossRepository", config["name"], None, gh)
-    branch = gh(host, "api", f"repos/{repo}", "--jq", "{b: .default_branch}")["b"]
-    head = pool.submit(gh, host, "api", f"repos/{repo}/branches/{branch}", "--jq", "{sha: .commit.sha}")
-    listed = listing.result()[0]
-    others = [pr for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] != config["me"]]
-    mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
-             "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
-             "mergeable": pr.get("mergeable"), "staleMain": stale_main_of(pr.get("statusCheckRollup")),
-             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName")}
-            for pr in sorted(listed, key=lambda p: p["number"]) if pr["author"]["login"] == config["me"]]
-    pending = pool.submit(waiting, config["name"])
-    reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100"),
-                            pool.submit(checks_of, config, pr["number"])) for pr in others}
-    authors_of = {pr["author"]["login"]: pr["author"] for pr in others}
-    names = {login: pool.submit(author_name, host, author) for login, author in authors_of.items()}
-    main = head.result()["sha"]
-    known = behind.tips(listed, branch, main)          # the base's head: main's, or the PR whose branch it is
-    lacks = {pr["number"]: pool.submit(behind.lacks, config, pr["base"], known.get(pr["base"]), pr["head"])
-             for pr in mine if behind.wanted(pr)}
-    remember_authors(config["name"], others)
-    reasons = pending.result()
-    open_threads = my_open_threads(config["name"])
-    prs = []
-    for pr in others:
-        facts = review_facts(config, pr["number"], reads[pr["number"]][0].result() or [], pr["url"])
-        ci = ci_of(reads[pr["number"]][1].result())
-        prs.append(dict(facts, **{
-            "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": pr["url"],
-            "authorName": names[pr["author"]["login"]].result(),
-            "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
-            "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
-            "ci": ci, "staleMain": stale_main_of(pr.get("statusCheckRollup")), "waitingForReview": reasons.get(str(pr["number"])), "defaultBranch": branch,
-            "myOpenThreads": open_threads.get(pr["number"], 0),
-        }))
-    for pr in mine:
-        lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
-        pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
-    return {"name": config["name"], "repo": repo, "host": host, "url": f"https://{host}/{repo}/pulls",
-            "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
-            "readFrom": read_from, "fetchedAt": stamp()}
-
-
-def cards_path():
-    return os.path.join(WATCH_DIR, CARDS_FILE)
-
-
-def load_last_good():
-    """The last good cards of each repo, as saved by the previous server (so a restart while GitHub is down
-    still shows them, greyed, "as of 14:01")."""
-    return background.load(cards_path(), {})
-
-
-def kept_cards():
-    """Before this server's first read: the cards the last one saved, when it saved every repo's, so a page opened
-    then draws them at once (sharp while its read runs) and never an empty "Reading GitHub…"."""
-    saved = LAST_GOOD or load_last_good()
-    repos = [saved.get(config["name"]) for config in repos_config()]
-    if repos and all(isinstance(repo, dict) and repo.get("fetchedAt") for repo in repos):   # a repo added since: none
-        return {"repos": repos, "fetchedAt": min(repo["fetchedAt"] for repo in repos)}
-    return None
-
-
-def save_last_good(names):
-    old = os.umask(0o077)                                 # PR titles of private repos: this user only
-    try:
-        prwatch.write_json(cards_path(), {name: data for name, data in LAST_GOOD.items() if name in names})
-    except OSError:
-        pass
-    finally:
-        os.umask(old)
-
-
-def github():
-    configs = repos_config()
-    if not LAST_GOOD:
-        LAST_GOOD.update(load_last_good())
-    fresh, reached, missed = False, set(), set()
-    with ThreadPoolExecutor(max_workers=12) as pool, ThreadPoolExecutor(max_workers=len(configs) or 1) as outer:
-        futures = [(config, outer.submit(repo_data, config, pool)) for config in configs]
-        repos = []
-        for config, future in futures:
-            try:
-                data = future.result()
-                LAST_GOOD[config["name"]] = data
-                FAILED_AT.pop(config["name"], None)
-                fresh = True
-                repos.append(data)
-                prwatch.recovered("dashboard", f"{config['name']}: GitHub read failed", state_dir=WATCH_DIR,
-                                  repo=config["name"], prefix=True)
-                reached.add(config["host"])
-            except Exception as failure:                 # one repo failing must not hide the others
-                text = str(failure)[:200]
-                severity, hint, link = prwatch.failure_advice(text, config["host"],
-                                                              f"https://{config['host']}/{config['repo']}")
-                if prwatch.failure_kind(text) in ("offline", "down", "rate"):
-                    missed.add(config["host"])
-                if not stopping(failure) and not prwatch.network_failure(failure, config["host"], config["name"],
-                                                                         state_dir=WATCH_DIR):
-                    report("dashboard", severity, f"{config['name']}: GitHub read failed: {text}", str(failure), hint,
-                           link, config["name"])
-                kept = LAST_GOOD.get(config["name"])
-                failed_at = FAILED_AT.setdefault(config["name"], stamp())
-                if kept:                                  # keep its last good PRs, greyed, "as of 14:01"
-                    repos.append(dict(kept, error=text, errorKind=prwatch.failure_kind(text), stale=True,
-                                      asOf=kept["fetchedAt"], host=config["host"], failedAt=failed_at))
-                else:
-                    repos.append({"name": config["name"], "repo": config["repo"], "host": config["host"],
-                                  "branch": None, "main": None, "url": f"https://{config['host']}/{config['repo']}/pulls",
-                                  "prs": [], "error": text, "errorKind": prwatch.failure_kind(text), "stale": True,
-                                  "asOf": None, "failedAt": failed_at})
-    for host in sorted(reached - missed):               # a host another repo failed to reach stays out of reach
-        prwatch.network_recovered(host, state_dir=WATCH_DIR)
-    if fresh:
-        save_last_good({config["name"] for config in configs})
-    return {"repos": repos, "fetchedAt": stamp()}
-
-
-def failing_since(broken):
-    """When the first of these repos began to fail to read (this server's reads), or None."""
-    return min((repo.get("failedAt") or "" for repo in broken), default="") or None
 
 
 # ---------- what each card says ----------
@@ -1089,13 +713,16 @@ def marks_of(name, whole=False):
 
 def with_level(config, entry, pr, mark):
     """The card with its review settings (prwatch.pr_settings: the rules on its repo and author): "level", "levelWhy"
-    ("api · Other team"), "autoApprove"; and "readyAt" while its last pass left the approval to you at this head."""
+    ("api · Other team"), "autoApprove"; "readyAt" while its last pass left the approval to you at this head; and
+    approved once you approved this head here (Approve), before the next check reads it on GitHub."""
     if not entry:
         return pr
     settings = prwatch.pr_settings(config, entry, pr.get("author"))
-    ready = (mark or {}).get("ready") and str((mark or {}).get("head") or "")[:7] == pr.get("head")
+    at_head = lambda key: str((mark or {}).get(key) or "")[:7] == pr.get("head")   # noqa: E731
+    ready = (mark or {}).get("ready") and at_head("head")
     return dict(pr, level=settings["review_level"], levelWhy=settings["why"]["review_level"],
-                autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None)
+                autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None,
+                **({"reviewDecision": "APPROVED"} if at_head("approved") else {}))
 
 
 def since_of(pr, turn, events, marked=None):
@@ -1138,7 +765,8 @@ def tail(name, source, urls, count=80, hosts=None):
         at, _, text = line.partition(" ")
         said = prwatch.describe(text, source)
         url = urls.get(said["name"])
-        author = pr_author(said["name"], said["number"], (hosts or {}).get(said["name"])) if said["number"] else None
+        author = authors.of_pr(WATCH_DIR, said["name"], said["number"], (hosts or {}).get(said["name"])) \
+            if said["number"] else None
         short = said["short"]
         if author and said["kind"] in ("new", "reply"):  # "new PR by lena", "reply from james, lena": the card's name
             named = re.sub(rf"((?: by | from |, ){re.escape(author['login'])})(?![\w-])",
@@ -1207,69 +835,9 @@ def log_entries(name, after=None, before=None, limit=LOG_LIMIT):
     return answer
 
 
-def refresh(wait=False):
-    """Fetches GitHub data once; only one fetch runs at a time. `wait`: one that runs is waited for, then one more,
-    unless one that began after the ask ended meanwhile (two fresh asks at once make one read)."""
-    asked = cache["reads"]                               # the reads begun so far
-    if not refreshing.acquire(blocking=wait):
-        return
-    if wait and cache["reads"] > asked:
-        return refreshing.release()
-    began = time.time()
-    with cache_lock:
-        cache["reading"], before = began, (cache["data"], cache.get("error"))
-        cache["reads"] += 1
-    HUB.publish("read")
-    try:
-        try:
-            data, error = github(), None
-            hand_over(data)
-        except Exception as failure:                     # keep the last good data, show the error
-            data, error = None, str(failure)
-            if not stopping(failure):
-                report("dashboard", "error", f"GitHub read failed: {failure}", traceback.format_exc(),
-                       "It is read again in 20 s.")
-        with cache_lock:
-            if data is not None:
-                cache["data"] = data
-            cache["error"] = error
-            cache["at"], cache["began"] = time.time(), began
-    finally:
-        with cache_lock:
-            cache["reading"] = None
-        refreshing.release()
-    HUB.publish("pr" if cards_text(before[0]) != cards_text(data or before[0]) or before[1] != error else "read")
-
-
-def cards_text(data):
-    """The cards a read of GitHub brought, without the times of the read and the ages: the same text, nothing new."""
-    def bare(value):
-        if isinstance(value, list):
-            return [bare(item) for item in value]
-        return {key: bare(item) for key, item in value.items() if key not in ("fetchedAt", "readFrom", "age")} \
-            if isinstance(value, dict) else value
-    return data and json.dumps(bare(data["repos"]), sort_keys=True)
-
-
-def read_slice():
-    """The stream's "read" event: a read of GitHub began or ended with nothing new; the page moves its times."""
-    with cache_lock:
-        data, began, at = cache["data"] or {}, cache["reading"], cache["at"]
-    moment = lambda seconds: stamp(datetime.fromtimestamp(seconds, timezone.utc)) if seconds else None   # noqa: E731
-    return {"fetchedAt": data.get("fetchedAt"), "readAt": moment(at), "reading": {"since": moment(began)} if began else None}
-
-
-def read_when_due():
-    """While a page listens (not the app's icon alone), GitHub is read every CACHE_SECONDS, as a page's ask used to."""
-    if HUB.pages() and time.time() - cache["at"] > CACHE_SECONDS and not cache["reading"] and repos_config():
-        threading.Thread(target=refresh, daemon=True).start()
-
-
 def head_now(repo_name, number):
-    """The PR's head as the last read of GitHub saw it (others' PRs: its first 7), or None."""
-    with cache_lock:
-        data = cache["data"] or {"repos": []}
-    for repo in data["repos"]:
+    """The PR's head as the last check read it (others' PRs: its first 7), or None."""
+    for repo in cards()["repos"]:
         if repo.get("name") == repo_name:
             for pr in (repo.get("prs") or []) + (repo.get("mine") or []):
                 if pr.get("number") == number:
@@ -1288,15 +856,13 @@ def live():
     file), never GitHub: the stream's "session" event. {"running": ["web#77"], "cards": {"web#77": {lock, reason}}}; a
     "running" list other than the page's means a pass started or ended: the page loads /api/status."""
     config = settings_now()
-    with cache_lock:
-        data = cache["data"] or {"repos": []}
-    github = {f"{repo['name']}#{pr['number']}": pr for repo in data["repos"] for pr in repo.get("prs", [])}
-    cards = {}
+    github = {f"{repo['name']}#{pr['number']}": pr for repo in cards()["repos"] for pr in repo.get("prs", [])}
+    reviewing = {}
     for key, session in background.listing(config)["sessions"].items():
         if session["phase"] == "reviewing":
             pr = with_progress(dict(github.get(key) or {}, background=session))
-            cards[key] = {"lock": pr.get("lock"), "reason": reason_of(pr, "reviewing")}
-    return {"running": sorted(cards), "cards": cards}
+            reviewing[key] = {"lock": pr.get("lock"), "reason": reason_of(pr, "reviewing")}
+    return {"running": sorted(reviewing), "cards": reviewing}
 
 
 def listened():
@@ -1304,23 +870,15 @@ def listened():
     last_request = time.time()
 
 
-HUB = stream.Hub(lambda: watched.sources(settings_now()), tick=read_when_due, beat=listened,
-                 slices={"session": live, "errors": lambda: {"errors": errors_badge(), "notices": recent_notices()}, "read": read_slice})
+HUB = stream.Hub(lambda: watched.sources(settings_now()), beat=listened,
+                 slices={"session": live, "errors": lambda: {"errors": errors_badge(), "notices": recent_notices()}})
 
 
-def status(fresh=False):
-    """Answers at once from the cache; a stale cache is refreshed in the background. `fresh` waits."""
-    if fresh:
-        refresh(wait=True)                               # a read already running began before the ask: not fresh
-    elif time.time() - cache["at"] > CACHE_SECONDS:
-        threading.Thread(target=refresh, daemon=True).start()
-    with cache_lock:
-        data = dict(cache["data"] or kept_cards() or {"repos": [], "fetchedAt": None})
-        data["error"] = cache.get("error")
-        data["loading"] = not data["repos"] and bool(repos_config())
-        data["firstRead"] = data["loading"] and not os.path.exists(cards_path())   # no cards read before, ever
-        data["readEvery"] = CACHE_SECONDS                # the next read: readEvery s after readAt
-    data.update(read_slice(), fetchedAt=data.get("fetchedAt"))   # reading: the page says so over cards past their limit
+def status():
+    """The page's state, from the cards the last check wrote (cards()) and the local files: no GitHub call. loading:
+    no card read yet, by any check."""
+    data = cards()
+    data["loading"] = bool(data["repos"]) and all(repo.get("waiting") for repo in data["repos"])
     config = settings_now()             # switches change config.json while the server runs
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
@@ -1328,19 +886,18 @@ def status(fresh=False):
     claims = prwatch.live_claims(config)                 # who holds each running review pass
     sessions = background.listing(config)                # the review sessions the watcher started (tmux)
     reopened = background.load(background.home(config, "reopened.json"), {})
-    repos, last_end = [], 0
+    repos = []
     for repo in data["repos"]:
         entry = by_name.get(repo["name"], {})
-        marks = marks_of(repo["name"], whole=True)
+        marks, threads = marks_of(repo["name"], whole=True), my_open_threads(repo["name"])
         prs = []
         for pr in repo.get("prs", []):
             key = f"{repo['name']}#{pr['number']}"
-            pr = with_level(config, entry, pr, marks.get(str(pr["number"])))
+            pr = with_level(config, entry, dict(pr, myOpenThreads=threads.get(pr["number"], 0)),
+                            marks.get(str(pr["number"])))
             pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key),
                                     past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
-            ended = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt"))
-            if ended:
-                pr, last_end = ended, max(last_end, utc(pr["background"]["endedAt"]).timestamp())
+            pr = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt")) or pr
             turn = turn_of(pr)
             since = since_of(pr, turn, events.get((repo["name"], pr["number"])),
                              (marks.get(str(pr["number"])) or {}).get("at"))
@@ -1348,8 +905,6 @@ def status(fresh=False):
                             reason=reason_of(pr, turn), since=since, repo=repo["name"],
                             claim=claims.get((repo["name"], pr["number"]))))
         repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True)), autoRebase=rebase.repo_on(entry)))
-    if last_end and cache["began"] < last_end:           # a pass ended after the last read began: its PR's GitHub
-        threading.Thread(target=refresh, daemon=True).start()   # facts follow within seconds, not at the next read
     data["repos"] = repos
     try:                                                 # a channel quiet too long, or its PR merged: closed
         channeljoin.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
@@ -1388,7 +943,7 @@ def status(fresh=False):
                  "configured": config_exists(),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
-                 "limits": {"stale": STALE_SECONDS, "lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
+                 "limits": {"lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
                  "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR)})
@@ -1398,7 +953,7 @@ def status(fresh=False):
 def gone_channels(config, repos):
     """The open channels whose PR is no longer among your open PRs of a repo read well (merged or closed)."""
     read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
-            if not repo.get("error") and not repo.get("stale") and "mine" in repo}
+            if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
     return {key for key, record in channel.records(config).items()
             if record.get("repo") in read and record.get("pr") not in read[record["repo"]]}
 
@@ -1438,12 +993,6 @@ def decision(config, entry, pr, done_today):
     return {"auto": auto, "text": text}
 
 
-def last_cards():
-    """The cards the dashboard last had, with no GitHub call: this server's, else the ones the last one saved."""
-    with cache_lock:
-        return (cache["data"] or {"repos": list(load_last_good().values())})["repos"]
-
-
 def menu_summary():
     """/api/summary: the desktop app asks at each event, also with no page open, so it reads only local files. Your
     turn as the dashboard counts it: the PRs waiting at the watcher's last check, less those a review pass claimed
@@ -1456,7 +1005,7 @@ def menu_summary():
     reviewing |= {(repo, int(number)) for repo, number in
                   (key.rsplit("#", 1) for key in running) if number.isdigit()}
     now = datetime.now(timezone.utc)
-    for repo in last_cards():
+    for repo in cards()["repos"]:
         if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
             reviewing |= {(repo["name"], pr["number"]) for pr in repo["prs"] if pr.get("liveLock")}
     w = watcher(config)
@@ -1586,11 +1135,11 @@ def approve(name, number, head):
                 marks = json.load(saved)
             if (marks.get(str(number)) or {}).get("head") == mark["head"]:
                 marks[str(number)].pop("ready", None)
+                marks[str(number)]["approved"] = mark["head"]   # the card says so before the next check reads it
                 prwatch.write_json(path, marks)
         except (OSError, ValueError, AttributeError):
             pass
     log_action(f"{name} PR {number}: approved from the dashboard at {mark['head'][:7]}")
-    cache["at"] = 0.0
     return True, f"{what} approved at {mark['head'][:7]}"
 
 
@@ -1645,23 +1194,8 @@ def review_now(name, number, turn=None, mine=False):
     return ok, message, config if start else None
 
 
-def hand_over(data):
-    """A read's own PRs that need a private review, queued before the page sees them (dashboard/mine.py), and started
-    when a slot is free. What fails goes to errors.log; the read stands."""
-    try:
-        config = settings_now()
-        said = mine.hand_over(config, data["repos"])
-    except Exception as failure:
-        report("background reviews", "error", f"Your PRs' private reviews were not queued: {failure}",
-               traceback.format_exc(), "The watcher's next check queues them.")
-        return
-    background.tell(config, said)
-    if said:
-        threading.Thread(target=start_review, args=(config,), daemon=True).start()
-
-
 def start_review(config):
-    """background.start_now() after Review now or a read's hand-over; what fails there it reports itself, the rest
+    """background.start_now() after Review now; what fails there it reports itself, the rest
     goes to errors.log here."""
     try:
         background.start_now(config)
@@ -1687,7 +1221,6 @@ def after_shutdown(request):
                 done.append(f"{name} #{number}: not stopped: {prwatch.one_line(failure, 160)}")
                 report("background reviews", "error", f"Shut down: {name} #{number}'s review not stopped: {failure}",
                        traceback.format_exc(), "Press Stop on its card.")
-    cache["at"] = 0.0
     return done
 
 
@@ -1985,7 +1518,6 @@ def set_at_once(request, by):
     use_settings(prwatch.load())
     if ask:                                               # OK on the warning: quiet for a while that grows
         prwatch.raise_ok(config)
-    cache["at"] = 0.0
     return {"ok": True, "message": said + ("; a review that runs goes on" if not raised else "")}
 
 
@@ -2026,7 +1558,6 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
         applied.append(session_hook(SETTINGS))
     os.makedirs(WATCH_DIR, exist_ok=True)
     save_address()
-    cache["at"] = 0.0
     return {"ok": True, "errors": {}, "config": prwatch.read_raw(), "applied": applied}
 
 
@@ -2682,7 +2213,6 @@ def install_job(options, config_file, first_lines=()):
         proc.wait()
         job["ok"], job["done"] = proc.returncode == 0, True
         use_settings(settings_now())
-        cache["at"] = 0.0
         if not job["ok"]:
             report("setup", "error", "Install failed: " + (job["lines"][-1] if job["lines"] else "no output"),
                    "\n".join(job["lines"][-60:]), "The setup page lists each step: fix the one that failed, "
@@ -3345,10 +2875,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/gallery":
             self.send(200, page("gallery.html").encode(), "text/html; charset=utf-8")
         elif path == "/api/status":
-            self.send(200, status(fresh=query.get("fresh") == ["1"]))   # fresh: the grey page's Retry, waits for a read
+            self.send(200, status())
         elif path == "/api/stream":
             phone_on = lambda: settings_now().get("phone_access") and PHONE.server   # noqa: E731
-            HUB.serve(self, query.get("app") != ["1"], phone_on if self.remote else None)
+            HUB.serve(self, phone_on if self.remote else None)
         elif path == "/api/whatsnew":
             self.send(200, whatsnew.answer({key: values[0] for key, values in query.items()}))
         elif path == "/api/summary":
@@ -3512,7 +3042,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as failure:
                 ok, message = False, f"not approved: {str(failure)[:200]}"
                 report("dashboard", "error", f"Approve failed: {failure}", traceback.format_exc())
-            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
+            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status()})
             return
         if path.startswith("/api/setup/"):
             self.setup_post(path[len("/api/setup/"):], request)
@@ -3527,7 +3057,7 @@ class Handler(BaseHTTPRequestHandler):
         action, repo = request.get("action"), request.get("repo")
         if action == "run":
             ok, message = run_check()
-            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status(fresh=ok)})
+            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status()})
             return
         if action == "whats-new":
             ok, message = set_whats_new(request.get("on"))
@@ -3566,7 +3096,6 @@ class Handler(BaseHTTPRequestHandler):
                                                 mine=action == "review-mine")
             finally:
                 turn.finish()                             # a press refused before it had one: the next go on
-            cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             if start:                                     # after the answer: the page never waits for a start
                 threading.Thread(target=start_review, args=(start,), daemon=True).start()
@@ -3589,13 +3118,10 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = background.reorder(settings_now(), keys, by=by)
             else:
                 ok, message = False, "which order?"
-            cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action in minechannel.ACTIONS:                # the channel's presses (dashboard/minechannel.py)
-            with cache_lock:
-                data = cache["data"] or {"repos": []}
-            code, body, join = minechannel.action(settings_now(), data["repos"], request, self.remote)
+            code, body, join = minechannel.action(settings_now(), cards()["repos"], request, self.remote)
             self.send(code, dict(body, status=status()))
             if join:                                     # a new channel, or one the review left: it joins
                 threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
@@ -3607,7 +3133,6 @@ class Handler(BaseHTTPRequestHandler):
                     else background.end(settings_now(), str(repo or ""), number)
             except (TypeError, ValueError):
                 ok, message = False, "which PR?"
-            cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
         if action == "reveal-log":                       # the Logs window's "Show the file in Finder"
@@ -3844,7 +3369,6 @@ def main():
                          daemon=True).start()
     if config_exists():
         pause_moved()
-        threading.Thread(target=refresh, daemon=True).start()   # warm the cache while the browser opens
         threading.Thread(target=look_for_update, daemon=True).start()
         skills_repoint()
     threading.Thread(target=phone_loop, daemon=True).start()   # also after a first setup: it reads the switch

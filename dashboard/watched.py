@@ -1,8 +1,9 @@
 """The files the event stream (stream.py) watches, and what kind of change each one is for the pages.
 
 Only what the watcher, a review session or another page writes: never a file a read of /api/status writes itself
-(the cards' cache, authors.json, the channels), or each read would announce the next one. A folder stands for the
-files written whole in it (a rename moves its time).
+(the channels), or each read would announce the next one. The cards come from the watcher's check (bin/cardread.py):
+the page draws them the moment it writes them. A folder stands for the files written whole in it (a rename moves
+its time).
 """
 import os
 import sys
@@ -10,6 +11,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import background  # noqa: E402
+import cardread  # noqa: E402
 import prwatch  # noqa: E402
 
 STATE = (                                                 # in the state folder: the file, the kind of its change
@@ -22,6 +24,7 @@ STATE = (                                                 # in the state folder:
     (prwatch.OFF_FILE, "health"),
     (prwatch.PAUSE_NOTE, "health"),
     (".pr-watchd.no-notify", "health"),
+    (cardread.FILE, "pr"),                                # a check read the cards
     ("events.log", "pr"),
     ("actions.log", "pr"),
     ("review-count.json", "pr"),

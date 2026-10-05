@@ -1,11 +1,8 @@
-"""My PRs on the server: the cards, and the private review a read of GitHub queues at once.
+"""My PRs on the server: the cards, from the cards the watcher's check read (bin/cardread.py).
 
-The page reads GitHub every 20 s; the watcher checks every interval from the end of its last check. A PR of yours
-that needs a private review (new, or pushed since its last one) goes to the watcher's own decision
-(bin/mineevent.py: once per head, the same switches, limits and wait) at the first read that sees it, so it is
-queued at once and starts when a slot is free; the watcher's later sight of that head is nothing new. An edit of the
-title or description stays the watcher's: this read never reads the descriptions. Not while shut down or in Manual:
-there only Check now finds PRs.
+The check is the one place that decides: a PR of yours that needs a private review (new, or pushed or edited since
+its last one) is queued by that same check, right after it wrote the cards (bin/mineevent.py), so until then its card
+says "Starts by itself", never Review now. In Manual only Check now checks, so Review now stays.
 """
 import os
 import sys
@@ -21,7 +18,6 @@ import devsession  # noqa: E402
 import devtell  # noqa: E402
 import conflicts  # noqa: E402
 import localreview  # noqa: E402
-import mineevent  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import rebaseresults  # noqa: E402
@@ -32,9 +28,9 @@ import sessionend  # noqa: E402
 
 
 def hands_over(config, active):
-    """True when a read may queue private reviews: automatic review starts sessions (active: background.active()),
-    the watcher is not shut down and not in Manual (a check_interval that is not a number: the watcher checks
-    nothing, nor does this), and the dashboard is no dry run (DRY_RUN=1)."""
+    """True when the checks queue your PRs' private reviews by themselves: automatic review starts sessions (active:
+    background.active()), the watcher is not shut down and not in Manual (there only Check now checks; a
+    check_interval that is not a number: nothing is checked), and the dashboard is no dry run (DRY_RUN=1)."""
     if os.environ.get("DRY_RUN") == "1":
         return False
     try:
@@ -44,28 +40,13 @@ def hands_over(config, active):
     return bool(active) and not manual and not prwatch.off_state(config)
 
 
-def hand_over(config, repos):
-    """Each PR of yours in a read of GitHub (`repos`: the read's repos, each with "mine") to the watcher's decision,
-    with the switches as config.json has them now. Returns what it said, actions.log's lines (background.tell)."""
-    if not hands_over(config, background.active(config)[0]):
-        return []
-    said = []
-    for read in repos:
-        if not handed(read):
-            continue
-        settings, repo = prwatch.reread(config, {"name": read["name"]})
-        for pr in read["mine"] if repo else []:
-            said += mineevent.seen(settings, repo, pr["number"], pr["head"], pr["lines"])
-    return said
-
-
 def handed(read):
-    """True for a repo of a read whose own PRs are handed over: read well now, not kept from before."""
-    return bool(read.get("mine")) and not read.get("error") and not read.get("stale")
+    """True for a repo whose cards the last check read well, not kept from before."""
+    return not read.get("error") and not read.get("stale")
 
 
 def starts_by_itself(config, repo, pr, hands):
-    """True for a card the next read hands over and the decision queues (hands: hands_over()): its head not seen yet
+    """True for a card the check that read it queues at its end (hands: hands_over()): its head not seen yet
     (selfreview.unseen), within its switches and limits, or outside the working hours (it waits for them)."""
     if not (hands and repo and selfreview.unseen(config, repo["name"], pr["number"], pr["head"])):
         return False
@@ -77,8 +58,8 @@ def cards(config, repos, sessions, past):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
-    this read never reads the descriptions), its pass running or in line, and "startsByItself" (the decision queues
-    it at the next read: no Review now). past(repo name, number): the card's closed session. Nothing of it is on
+    the cards' read never reads the descriptions), its pass running or in line, and "startsByItself" (the check that
+    read it queues it: no Review now). past(repo name, number): the card's closed session. Nothing of it is on
     GitHub."""
     found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
     watched = channelsides.watches(listed)

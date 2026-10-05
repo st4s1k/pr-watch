@@ -25,7 +25,8 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    for "review: auto" lines (config "auto_review": on/off, working hours, max_lines, max_per_day; per repo
    "auto_review": false; the switches read again from config.json when a repo's lines are written, so one
    turned off during the check says so). Outside the hours a line says "review: notify only (outside
-   08:00–19:00)".
+   08:00–19:00)". Then the cards' read (bin/cardread.py): what every PR card shows, read once and written whole to
+   dashboard-cards.json; the dashboard draws that file and never reads GitHub for the cards.
 2. The sweep after an update (.pr-watchd.tidied, once per round: prwatch.TIDY_ROUND): prwatch.tidy goes over every
    open PR of the watched repos, releases a hold the old Stale-main guard left standing (it left pr-watch: each repo
    has its own "Stale main" workflow now; never a real finding, never a hold on top of your own change request)
@@ -43,12 +44,9 @@ Each cycle, for every repo, for every open PR into the default branch that is no
    `update.py auto` installs it and sends the one notification (a refusal: "Update not installed"); one that cannot
    install now is not announced: while a review runs the Update button says why, and each start tries again; one
    whose DMG went after the look is no update until a look finds it whole. Without auto_update: one notification
-   ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded in update.json and
-   errors.log (the Errors panel, as is a refused automatic update), is tried again after 30 min at most, and never
-   stops the PR checks. Manual stops the PR checks, never this step: in Manual (check_interval 0) on each start
-   Check now did not ask for (the LaunchAgent starts one every 5 min), the watcher runs step 3 alone. An update
-   posts nothing on GitHub. A pause an older version left counts as Manual (prwatch.check_interval_now) until the
-   dashboard, an update or Install makes it Manual for good.
+   ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded (update.json, errors.log),
+   tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this step: a
+   start Check now did not ask for runs step 3 alone. A pause an older version left counts as Manual.
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -59,23 +57,17 @@ the hours.
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
    hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
-   in a tmux session of its own (pr-watch-<repo>-<pr>), smallest first (one that waited auto_review.max_wait goes
-   first, oldest first), as many side by side as its queue allows (auto_review.at_once: PR reviews and My PRs, 1 to 4
-   each), in its working hours,
-   at once, or, while its author is working through the reviewer's unanswered comments, when they are answered, after
-   auto_review.quiet_minutes with no new event, or at 3 x quiet_minutes (a wait whose time ends between two checks:
-   the next tick starts it alone, prwatch.quiet_due; not in Manual).
+   in a tmux session of its own (pr-watch-<repo>-<pr>), in the queue's order, as many side by side as its queue
+   allows (auto_review.at_once), in its working hours; while its author works through your comments it waits
+   (prwatch.quiet_due: a wait that ends between two checks is started by the next tick alone).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
-   time open for questions; between two cycles (Manual, after hours) the time keeper in tmux session pr-watch-timer does
-   that. Review now on a card puts a PR in line (asks in press order) and starts it at once when its queue has a free slot. Lines
-   in actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...".
+   time open for questions (between two cycles the time keeper, tmux session pr-watch-timer, does that).
    Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed (or its
    title or description edited) since, goes in line for a private review, once per head (and per edit), decided as an
    event (bin/mineevent.py; an edit alone gets a short pass on the text), once your pushes stop
    (quiet_minutes with no new push, or 3 x quiet_minutes after the first); nothing of it goes to GitHub.
 
-Notifications go through terminal-notifier when it is installed (a click opens the PR; a newer one for
-the same PR replaces the older), else osascript. Text: "api #209: reply from james".
+Notifications: terminal-notifier when installed (a click opens the PR), else osascript (prwatch.notify).
 
 Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-notify (no notifications; events are still logged),
 .pr-watchd.off (Shut down; set while a cycle runs, it skips the sweep and the start of a background pass),
@@ -92,17 +84,9 @@ check's end kept): the page knows a check runs and what it met.
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (prwatch.OUT_OF_REACH). The next check tries again.
-A start that runs step 3 alone writes .pr-watchd.update-step: after hours, the next one comes 5 min later.
-actions.log gets each failure once per (repo, step, message): "api watch failed: <message>". While the
-same failure goes on, one "api watch still failing since 14:02 UTC: <message>" at most every 30 min; when
-that step works again, one "api watch recovered (failing since 14:02 UTC)". Each failure also goes to
-errors.log (prwatch.report, the dashboard's Errors panel): one record per failure, counted every cycle, with
-its severity and fix hint, marked recovered when the step works again; so does a failing update check. An error
-or critical one is a notification too (prwatch.report announces it): the first time, "still failing" every
-errors.still_failing_minutes (30), and once when it works again and stays so for 10 min (one that comes and goes
-in between is the same stretch).
+A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: one actions.log line and one
+errors.log record (failed(), failure_line(), log_recoveries()).
 Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
-Plain gh calls only.
 """
 import fcntl
 import json
@@ -122,6 +106,7 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
 import background  # noqa: E402
+import cardread  # noqa: E402
 import mineevent  # noqa: E402
 import update  # noqa: E402
 
@@ -134,6 +119,7 @@ WAITS = []                                             # (repo, pr, lines, "auto
 MINE = []                                              # (repo, pr, head, lines, text): your own PRs, for step 4
 REBASE = {}                                            # repo name -> (repo, [your own PRs]): Auto-rebase (bin/rebase.py)
 CONFLICTS = {}                                         # repo name -> (repo, [open PRs]): the conflict check (bin/conflicts.py)
+CARDS = {}                                             # repo name -> its cards read this check (bin/cardread.py)
 FULL_LIST = set()                                      # repos whose PR list came back full: older PRs may be missing
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
@@ -184,8 +170,7 @@ def watch(repo, reported):
         raise RuntimeError(f"reading {repo['name']} took over {round(REPO_SECONDS / 60)} min: stopped, "
                            "tried again at the next check")
     if run.returncode != 0:                            # the last line of its traceback says what gh answered
-        last = (run.stderr.strip().splitlines() or ["watch-prs.py failed"])[-1]
-        text = re.sub(r"^\w*(Error|Exception): ", "", last)[:300]
+        text = cardread.look_failure(run.stderr)
         prwatch.give_up(repo["host"], text)            # its own calls gave up on the host: the other repos' too
         raise RuntimeError(text)
     current, listed = [], None
@@ -569,6 +554,7 @@ def check_prs():
         try:
             reported[repo["name"]] = watch(repo, reported)
             RAN_OK.add(f"{repo['name']} watch")
+            read_cards(repo, reported[repo["name"]])
         except Exception as failure:
             failed(repo, "watch", failure)
             # the menu bar keeps its last good count, as the dashboard keeps its cards
@@ -584,6 +570,8 @@ def check_prs():
         except Exception as failure:
             failed(repo, "login", failure)
         write_health(started, running=True)
+    if not dry_run:                                    # whole, once every repo was read: the page draws them
+        cardread.save(CONFIG, CARDS, {name: entry.get("error") for name, entry in HEALTH["repos"].items()})
     if not dry_run and not off_meanwhile():
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
@@ -594,6 +582,17 @@ def check_prs():
     if not dry_run:
         write_json(reported_file, reported)
     write_health(started)
+
+
+def read_cards(repo, lines):
+    """Step 1's cards (bin/cardread.py), right after the repo's look: the page draws what this check read."""
+    if not dry_run:
+        try:
+            CARDS[repo["name"]] = cardread.read_one(repo, cardread.reasons(lines),
+                                                    cardread.load(CONFIG)["repos"].get(repo["name"]), STATE)
+            RAN_OK.add(f"{repo['name']} cards")
+        except Exception as failure:                   # the repo's last good cards stay, greyed "as of"
+            failed(repo, "cards", failure)
 
 
 def run_background(current):

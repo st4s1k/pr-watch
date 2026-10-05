@@ -1,4 +1,4 @@
-"""A PR of yours seen by the watcher's check (bin/pr-watchd.py) or the dashboard's read (dashboard/mine.py): what it
+"""A PR of yours seen by the watcher's check (bin/pr-watchd.py), the one place that decides: what it
 means for the My PRs queue (bin/background.py). One never reviewed in private (new), one pushed since its review (a
 private review), or one whose title or description alone was edited at the head reviewed (a short pass on the text:
 bin/selfdescribe.py) goes in line, decided as an event: the working hours, the size and daily limits, its repo's Auto
@@ -21,7 +21,7 @@ EVENTS = {                                             # what selfreview.news() 
 
 
 def seen(config, repo, number, head, lines, text=None):
-    """The watcher, or the dashboard's read (text None), saw `head` on a PR of yours: one never reviewed here (new),
+    """The watcher saw `head` on a PR of yours (text None: no title and description read): one never reviewed here (new),
     or reviewed at another head (a push, unless of the work its review read before it: bin/localreview.py) or with
     another title or description (`text`: an edit) goes in line. Once per head; a new one whose review runs or was
     asked for is left as it is, one in line takes the new head. Returns what to log."""

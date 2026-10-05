@@ -2,13 +2,12 @@
 
 The hub looks at the files the pages show (watched.py says which, and what kind of change each is) every TURN while
 someone listens, and sends one small event per change: {"kind": "pr" | "session" | "health" | "errors" | "update" |
-"config" | "ui" | "read", ...}, with that kind's slice when the server gives one (the reviewing cards for "session",
-the Errors badge for "errors", the read's times for "read"), never the whole state. A press or a read of GitHub in
-the server publishes its own. With nobody listening the loop waits: no stat at all.
+"config" | "ui", ...}, with that kind's slice when the server gives one (the reviewing cards for "session", the
+Errors badge for "errors"), never the whole state. The cards come from the watcher's check, which writes them whole: a
+"pr" event. A press in the server publishes its own. With nobody listening the loop waits: no stat at all.
 
-    hub = Hub(sources, slices, tick)    sources() -> {path: kind}; slices {kind: () -> dict}; tick() once a turn
-    hub.serve(handler, page, alive)     answers one GET /api/stream until the other end goes away (or alive() fails)
-    hub.pages()                         how many pages listen (the app's icon is not one: it needs no read of GitHub)
+    hub = Hub(sources, slices)          sources() -> {path: kind}; slices {kind: () -> dict}
+    hub.serve(handler, alive)           answers one GET /api/stream until the other end goes away (or alive() fails)
     hub.publish("health")               a change the files do not show (a press)
 """
 import json
@@ -34,11 +33,10 @@ def stamp_of(path):
 
 
 class Hub:
-    def __init__(self, sources, slices=None, tick=None, beat=None):
+    def __init__(self, sources, slices=None, beat=None):
         self.sources, self.slices = sources, slices or {}
-        self.tick = tick                                  # the server's read of GitHub, when one is due
         self.beat = beat                                  # a listener is still there (the server's idle timer)
-        self.listeners = {}                               # {box: True for a page, False for the app's icon}
+        self.listeners = set()                            # a page, the panel, a phone or the app's icon each
         self.seen = {}
         self.lock = threading.Condition()
         self.thread = None
@@ -50,12 +48,12 @@ class Hub:
         except Exception:                                 # a half-written list of sessions: the next turn
             return self.seen
 
-    def subscribe(self, page=True):
+    def subscribe(self):
         box = queue.Queue(maxsize=64)
         with self.lock:
             if not self.listeners:
                 self.seen = self.look()                   # what is there as the first one connects is not news
-            self.listeners[box] = page
+            self.listeners.add(box)
             if self.thread is None:
                 self.thread = threading.Thread(target=self.run, daemon=True)
                 self.thread.start()
@@ -64,15 +62,11 @@ class Hub:
 
     def unsubscribe(self, box):
         with self.lock:
-            self.listeners.pop(box, None)
+            self.listeners.discard(box)
 
     def listening(self):
         with self.lock:
             return len(self.listeners)
-
-    def pages(self):
-        with self.lock:
-            return sum(self.listeners.values())
 
     def publish(self, *kinds):
         """One event per kind, to everyone listening; a kind with a slice carries it."""
@@ -106,17 +100,12 @@ class Hub:
                 while not self.listeners:
                     self.lock.wait()
             time.sleep(TURN)
-            if self.tick:
-                try:
-                    self.tick()
-                except Exception:
-                    pass
             with self.lock:
                 changed = self.changes()
             if changed:
                 self.publish(*changed)
 
-    def serve(self, handler, page=True, alive=None):
+    def serve(self, handler, alive=None):
         """GET /api/stream: the events as they come, a comment line every BEAT, until the other end goes away or
         alive() says this listener may listen no more (a phone after phone access went off)."""
         handler.send_response(200)
@@ -124,7 +113,7 @@ class Hub:
             handler.send_header(key, value)
         handler.end_headers()
         handler.close_connection = True
-        box = self.subscribe(page)
+        box = self.subscribe()
         try:
             handler.wfile.write(f"retry: {RETRY_MS}\n: open\n\n".encode())
             while alive is None or alive():

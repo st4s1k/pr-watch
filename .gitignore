@@ -1,6 +1,7 @@
 # Runtime state the runner, watchdog and progress.py write
 .progress-*
 .shipped
+STOP
 .watchdog-*
 .session-size-reminded.json
 .skill-edits-seen

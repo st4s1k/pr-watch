@@ -450,14 +450,14 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     worst = min(follows, key=rank) if follows else None
     follow = next((f for f in follows if f['branch'] == head), None) or worst
     nums = ', '.join('#%d' % f['number'] for f in follows)
-    live = follow or (pr if pr and pr.get('state') == 'OPEN' else None)
-    if follows:
-        ci = worst['ci']
-    else:
-        ci = ci_summary(facts.checks(repo, live['number']), facts.runs(repo, branch), live) if live else None
+    main_open = bool(pr and pr.get('state') == 'OPEN')
+    # The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
+    main_ci = ci_summary(facts.checks(repo, pr['number']), facts.runs(repo, branch), pr) if main_open else None
+    live = pr if main_open else follow
+    ci = main_ci if main_open else (worst['ci'] if worst else None)
     cis = {f['number']: f['ci'] for f in follows}
-    if pr and pr.get('state') == 'OPEN':
-        cis[pr['number']] = ci
+    if main_open:
+        cis[pr['number']] = main_ci
     listed = ([pr] if pr else []) + others
     pr_list = [{'number': p['number'], 'url': p.get('url', ''), 'state': p.get('state'),
                 'title': plain(re.sub(r'^\[[A-Z]+-\d+\]\s*', '', p.get('title', ''))),
@@ -479,15 +479,13 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         (not by['tests'] and st['Code'] == 'done' and st['Branch'] == 'done') else 'todo'
     st['Verify'] = 'done' if has_pr or ticked(by['verify']) else 'todo'
     if has_pr:
-        st['Hand over'] = 'failed' if ci and ci['state'] == 'failed' else \
-            'now' if ci and ci['state'] == 'running' and not merged else 'done'
+        st['Hand over'] = 'failed' if main_ci and main_ci['state'] == 'failed' else \
+            'now' if main_ci and main_ci['state'] == 'running' else 'done'
     else:
         st['Hand over'] = 'todo'
     st['Merged'] = 'done' if merged else 'todo'
     if merged:
         st = {k: 'done' for k in STEPS}
-    if merged and follow and ci and ci['state'] in ('running', 'failed'):
-        st['Hand over'] = 'now' if ci['state'] == 'running' else 'failed'
     waiting = not has_pr and (blocked or (drafted and waits['text']))
     if active and not has_pr and not waiting:
         for k in STEPS:
@@ -504,9 +502,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
                  f'{done_items} of {len(items)} todo items done' if items else ''),
         'Tests': tests_fact(notes),
         'Verify': 'full reactor green' if re.search(r'full reactor run green|full build green', notes) else '',
-        'Hand over': ('follow-ups ' + '; '.join('#%d %s' % (f['number'], f['ci']['text'] if f['ci'] else 'no CI')
-                                                for f in follows)) if follows else
-        (f'PR #{(live or pr)["number"]} into {(live or pr).get("baseRefName", "")}' + (' · ' + ci['text'] if ci else ''))
+        'Hand over': (f'PR #{pr["number"]} into {pr.get("baseRefName", "")}' + (' · ' + main_ci['text'] if main_ci else ''))
         if has_pr else '',
         'Merged': (f'#{pr["number"]} merged ' + (pr.get('mergedAt') or '')[:10] +
                    ((', follow-ups ' if len(follows) > 1 else ', follow-up ') + nums + ' open' if follows else '')) if merged else
@@ -517,13 +513,15 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
               'fact': facts_[k] if st[k] != 'todo' or k in ('Branch', 'Merged') else ''} for k in STEPS]
 
     waits_on = waits['pr'] or waits['version']
-    prs = 'PR ' + (nums or '#%d' % live['number']) if live else ''
-    if live and ci and ci['state'] == 'failed':
+    prs = 'PR ' + (nums if follows and not main_open else '#%d' % live['number']) if live else ''
+    if main_open and main_ci and main_ci['state'] == 'failed':
         group, tone, words, brief = 'failed', 'red', 'CI failed · ' + prs, 'CI failed'
-    elif live and ci and ci['state'] == 'running':
+    elif main_open and main_ci and main_ci['state'] == 'running':
         group, tone, words, brief = 'running', 'blue', 'CI running · ' + prs, 'CI running'
-    elif live:
+    elif main_open:
         group, tone, words, brief = 'waiting', 'amber', 'waits merge · ' + prs, 'waits merge'
+    elif merged and follows:
+        group, tone, words, brief = 'waiting', 'amber', 'follow-ups · ' + prs, 'follow-ups open'
     elif merged:
         group, tone, words, brief = 'merged', 'green', 'merged · PR #%d' % pr['number'], 'merged'
     elif blocked:

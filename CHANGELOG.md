@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.3 · 2026-10-06
 
 ### Settings: a wrong field turns only itself red, and its red goes the moment it is fixed
 

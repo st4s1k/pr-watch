@@ -49,12 +49,9 @@ export function barParts(parts, total, columns) {
   }).filter((p) => p.n > 0)
 }
 
-// Bars drawn as devboard draws them: one row of ▄ (the lower half block), a solid line half a cell tall, a bit thicker
-// than ━. The pr-watch session, 2026-10-06: two rows (▄ over ▀) first, then one, since in the maintainer's terminal
-// the two rows showed a seam: "I think the lines are too thick, look like double lines"
-export const BAR_ROWS = 1
-export const thick = (cells, rows = BAR_ROWS) =>
-  (rows === 2 ? [0, 1] : [0]).flatMap((row) => cells.map(([, color]) => [rows === 2 ? (row ? '▀' : '▄') : '▄', color]))
+// Bars are the thin ━, as devboard's are. Tried and dropped on 2026-10-06 (with the pr-watch session): two rows of half
+// blocks (▄ over ▀) and one row of ▄ or ▆. In the maintainer's terminal every block character shows a seam between
+// cells, so they read as double or tiled lines; only box drawing (━) draws one unbroken line there.
 
 // The story bar: each part a gradient in its colour, then the track
 export function barCells(parts, total, columns, p) {

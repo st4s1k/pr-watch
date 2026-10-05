@@ -1,2 +1,9 @@
-@WORK.md
-@DECISIONS.md
+# pr-watch
+
+Not loaded by themselves, to keep every session small (the maintainer, 2026-10-06: "ok" to cutting the 165 KB of
+WORK.md and DECISIONS.md that every session reread on every reply). Read before working here:
+
+- **WORK.md**: "Resume here", "In progress", "Waiting for the maintainer" and "Rules for building" first; the Bugs and
+  Queue lists only for the item you work on.
+- **DECISIONS.md**: the settled choices. List them with `grep -n '^- \*\*' DECISIONS.md`, then read in full the ones
+  your work touches before deciding anything. Never reopen one without the maintainer.

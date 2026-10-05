@@ -419,6 +419,39 @@ class BusyMac(unittest.TestCase):
         with open(fixture) as source:
             self.assertEqual(len(json.load(source)["reviews"]["215"]), 2)
 
+    def test_a_clock_file_is_never_empty_to_a_running_loop(self):
+        """test_a_read_github_does_not_answer_never_ends_the_loop_three_in_a_row_are_reported wrote its clock file in
+        place while the review's status loop read it every 0.1 s: a look between the truncate and the write found it
+        empty, prwatch.clock() took the Mac's real time, and the loop set its next try 10 days after the test's clock
+        (the unanswered tries stopped short of 4). set_clock() replaces the file whole: a look already under way reads
+        the old time whole, the next one the new time."""
+        clock = os.path.join(self.box.tmp, "now")
+        sandbox.set_clock(clock, "2026-09-25T10:00:00Z")
+        with open(clock) as look:
+            sandbox.set_clock(clock, "2026-09-25T10:02:00Z")
+            self.assertEqual(look.read(), "2026-09-25T10:00:00Z", "the look under way: the old time, whole")
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": clock}):
+            self.assertEqual(prwatch.clock(), prwatch.parse_stamp("2026-09-25T10:02:00Z"))
+        self.assertEqual([name for name in os.listdir(self.box.tmp) if name.startswith("now")], ["now"])
+
+    def test_a_flaky_entry_waits_for_the_fake_ghs_own_writer(self):
+        """The tests wrote fixtures/flaky.json in place while a loop's gh ran: the fake gh reads it, counts a try down
+        and writes it back, under its own lock (flaky()). Read empty, it died on it; written back over the test's
+        entries, it lost them. box.flaky() takes the same lock and writes the file whole."""
+        flaky = os.path.join(self.box.fake, "fixtures", "flaky.json")
+        entry = {"match": "pr view 215", "times": 2, "error": "HTTP 500: Internal Server Error"}
+        setting = threading.Thread(target=self.box.flaky, args=(entry,))
+        with self.box.fake_gh_lock():                     # the fake gh's writer: it has read the file
+            setting.start()
+            self.assertIsNone(self.box.within(lambda: not setting.is_alive(), 0.5), "the test's entry waits")
+            self.assertFalse(os.path.exists(flaky))
+        setting.join()
+        view = subprocess.run([os.path.join(sandbox.FAKE_BIN, "gh"), "pr", "view", "215", "-R", "acme/api", "--json",
+                               "number"], env=self.box.env, capture_output=True, text=True, timeout=60)
+        self.assertIn("HTTP 500", view.stderr)
+        with open(flaky) as source:
+            self.assertEqual(json.load(source), [dict(entry, times=1)], "one try counted down")
+
     def test_within_says_nothing_happened_in_its_time_and_wait_for_waits_longer(self):
         started = time.time()
         self.assertIsNone(self.box.within(lambda: False, 0.3, 0.05))

@@ -1,32 +1,107 @@
 {
   "repo": "acme-invoices",
   "head": "feature/ABC-102",
-  "local": ["feature/ABC-102", "feature/ABC-99", "feature/ABC-98", "main"],
+  "local": [
+    "feature/ABC-102",
+    "feature/ABC-99",
+    "feature/ABC-98",
+    "main"
+  ],
   "refs": {
-    "acme-invoices": ["feature/ABC-102", "feature/ABC-99", "feature/ABC-98", "main"],
-    "acme-platform": ["feature/ABC-101", "main"]
+    "acme-invoices": [
+      "feature/ABC-102",
+      "feature/ABC-99",
+      "feature/ABC-98",
+      "main"
+    ],
+    "acme-platform": [
+      "feature/ABC-101",
+      "main"
+    ]
   },
   "prs": {
-    "feature/ABC-101": {"number": 353, "state": "OPEN", "baseRefName": "main", "headRefOid": "4be82f84",
-                        "title": "[ABC-101] Add optional revision to InvoiceIssued",
-                        "url": "https://github.example/acme/acme-platform/pull/353"},
-    "feature/ABC-102": {"number": 152, "state": "OPEN", "baseRefName": "feature/ABC-99", "headRefOid": "637f1c83",
-                        "title": "[ABC-102] Publish revision from invoices.revision",
-                        "url": "https://github.example/acme/acme-invoices/pull/152"},
-    "feature/ABC-99": {"number": 150, "state": "OPEN", "baseRefName": "feature/ABC-98", "headRefOid": "40cba4da",
-                       "title": "[ABC-99] Correct an issued invoice",
-                       "url": "https://github.example/acme/acme-invoices/pull/150"},
-    "feature/ABC-98": {"number": 149, "state": "OPEN", "baseRefName": "main", "headRefOid": "c49c5d77",
-                       "title": "[ABC-98] Corrected invoice", "url": "https://github.example/acme/acme-invoices/pull/149"}
+    "feature/ABC-101": {
+      "number": 353,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "4be82f84",
+      "title": "[ABC-101] Add optional revision to InvoiceIssued",
+      "url": "https://github.example/acme/acme-platform/pull/353"
+    },
+    "feature/ABC-102": {
+      "number": 152,
+      "state": "OPEN",
+      "baseRefName": "feature/ABC-99",
+      "headRefOid": "637f1c83",
+      "title": "[ABC-102] Publish revision from invoices.revision",
+      "url": "https://github.example/acme/acme-invoices/pull/152"
+    },
+    "feature/ABC-99": {
+      "number": 150,
+      "state": "OPEN",
+      "baseRefName": "feature/ABC-98",
+      "headRefOid": "40cba4da",
+      "title": "[ABC-99] Correct an issued invoice",
+      "url": "https://github.example/acme/acme-invoices/pull/150"
+    },
+    "feature/ABC-98": {
+      "number": 149,
+      "state": "OPEN",
+      "baseRefName": "main",
+      "headRefOid": "c49c5d77",
+      "title": "[ABC-98] Corrected invoice",
+      "url": "https://github.example/acme/acme-invoices/pull/149"
+    }
   },
   "checks": {
-    "353": [{"name": "build", "bucket": "pass"}, {"name": "validate-schemas", "bucket": "pass"},
-            {"name": "Code Quality", "bucket": "pass"}],
-    "152": [{"name": "labeler", "bucket": "pass"}, {"name": "notify", "bucket": "pass"},
-            {"name": "stale-main", "bucket": "pass"}]
+    "353": [
+      {
+        "name": "build",
+        "bucket": "pass",
+        "required": true
+      },
+      {
+        "name": "validate-schemas",
+        "bucket": "pass",
+        "required": true
+      },
+      {
+        "name": "Code Quality",
+        "bucket": "pass"
+      }
+    ],
+    "152": [
+      {
+        "name": "labeler",
+        "bucket": "pass"
+      },
+      {
+        "name": "scan",
+        "bucket": "fail"
+      },
+      {
+        "name": "stale-main",
+        "bucket": "pass",
+        "required": true
+      }
+    ]
   },
   "runs": {
-    "feature/ABC-102": [{"databaseId": 402668, "status": "in_progress", "conclusion": "", "workflowName": "ci-deploy",
-                         "headSha": "637f1c83", "event": "workflow_dispatch"}]
+    "feature/ABC-102": [
+      {
+        "databaseId": 402668,
+        "status": "in_progress",
+        "conclusion": "",
+        "workflowName": "ci-deploy",
+        "headSha": "637f1c83",
+        "event": "workflow_dispatch"
+      }
+    ]
+  },
+  "reviews": {
+    "353": {
+      "decision": "APPROVED",
+      "approvals": 1
+    }
   }
 }

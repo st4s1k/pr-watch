@@ -73,7 +73,7 @@ test('in a service repo it adds the command and the tool, and a status line', as
   expect(calls.registered).toEqual(['ticketboard'])
   expect(calls.tools).toEqual(['open'])
   await clock.advance(1000)
-  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353')
+  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
 })
 
 test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, on) => {
@@ -86,7 +86,7 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
     await has(ui, 'ABC-100')
     await has(ui, '11 of 18 steps')
     await has(ui, '61%')
-    await has(ui, /^waits merge\s*$/)
+    await has(ui, /^approved\s*$/)
     expect(await ui.find({ key: 'pr-353' })).toBeDefined()
     await has(ui, /^CI running\s*$/)
     await has(ui, /^drafted\s*$/)
@@ -104,7 +104,7 @@ test('a press on a row opens its steps under it, and closes them again', async (
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await ui.press({ key: 'row-ABC-102' })
   await has(ui, /^Hand over/)
-  await has(ui, 'PR #152 into feature/ABC-99 · CI 402668: 3 passed, 1 running')
+  await has(ui, 'PR #152 into feature/ABC-99 · CI running')
   await has(ui, 'after #150 merges')
   await ui.press({ key: 'row-ABC-102' })
   await hasNot(ui, /^Hand over/)
@@ -206,7 +206,7 @@ test('the tool opens the board for the key it is given', async ($, on) => {
   on('tool.call', () => ({ result: 'claude code answered' }))
   await start($)
   const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'ABC-100' })
-  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353')
+  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
   expect(calls.opened).toEqual(['ticketboard'])
 })
 
@@ -245,6 +245,27 @@ test('nothing spins when nothing runs', async ($, on) => {
   await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await clock.advance(1000)
   expect(calls.blits).toEqual([])
+})
+
+test('PR numbers carry a dot in their colour; Needs you lists the PRs to act on, Approved the approved ones', () => {
+  const sub = BOARD.subtasks.find((x) => x.key === 'ABC-102')
+  const pr = { ...sub.prs[0], status: '2 comments', tone: 'red', comments: 2, todo: 'answer 2 comments on PR #152' }
+  const data = {
+    ...BOARD,
+    subtasks: BOARD.subtasks.map((x) => (x.key === 'ABC-102' ? { ...x, prs: [pr] } : x)),
+    attention: [{ number: 152, url: pr.url, status: '2 comments', key: 'ABC-102' }],
+  }
+  const nodes = board(data, 95, ['ABC-102'])
+  const rows = allRows(nodes)
+  const row = rows.find((r) => r.key === 'sub-ABC-102')
+  const dot = row.segs.findIndex((x) => x.btn && x.btn.key === 'pr-152') - 1
+  expect(row.segs[dot]).toEqual({ t: '•', c: 'red' })
+  const approvedRow = rows.find((r) => r.key === 'sub-ABC-101')
+  expect(approvedRow.segs[approvedRow.segs.findIndex((x) => x.btn && x.btn.key === 'pr-353') - 1]).toEqual({ t: '•', c: 'green' })
+  const text = (r) => r.segs.map((x) => (x.btn ? x.btn.label : x.t)).join('').trimEnd()
+  expect(text(rows.find((r) => r.key === 'needs'))).toBe('Needs you  #152 2 comments')
+  expect(text(rows.find((r) => r.key === 'approved'))).toBe('Approved   #353')
+  expect(text(rows.find((r) => r.key === 'ABC-102-pr-152'))).toMatch(/^ {3}├─ #152 +Publish revision[^ ]* .* +2 comments · CI running · 1 optional failed$/)
 })
 
 test('every line fits its card at 80 and 95 columns, collapsed and opened', () => {

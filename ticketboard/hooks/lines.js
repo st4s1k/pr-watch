@@ -49,12 +49,15 @@ const prBtn = (p, scope = '') => ({
   btn: { key: 'pr-' + scope + p.number, label: '#' + p.number, press: 'url:' + p.url, plain: true, dim: p.state === 'MERGED' },
 })
 
-// The PR numbers of a row, as many as fit in `width`, then "+n"
+// A PR's colour: its state's tone while open (red needs you, blue CI running, green approved, amber waits), dim merged
+const prTone = (p) => (p.state === 'MERGED' ? { d: true } : tone(p.tone))
+
+// The PR numbers of a row, each after a dot in its colour, as many as fit in `width`, then "+n"
 function chips(prs, width, scope) {
   const out = []
   let used = 0
   for (let i = 0; i < prs.length; i++) {
-    const w = String(prs[i].number).length + 1 + (out.length ? 1 : 0)
+    const w = String(prs[i].number).length + 2 + (out.length ? 1 : 0)
     const more = prs.length - i - 1
     if (used + w + (more ? 3 : 0) > width && out.length) {
       out.push(T(' +' + (prs.length - i), { d: true }))
@@ -62,13 +65,31 @@ function chips(prs, width, scope) {
       break
     }
     if (out.length) out.push(T(' '))
-    out.push(prBtn(prs[i], scope))
+    out.push(T('•', prTone(prs[i])), prBtn(prs[i], scope))
     used += w
   }
   return { segs: out, width: used }
 }
 
-const chipsWidth = (prs) => prs.reduce((w, p, i) => w + String(p.number).length + 1 + (i ? 1 : 0), 0)
+const chipsWidth = (prs) => prs.reduce((w, p, i) => w + String(p.number).length + 2 + (i ? 1 : 0), 0)
+
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
+
+// An open PR's line end: its state word, then CI, approvals, comments and change requests not already in the word
+function prDetails(p) {
+  if (p.state === 'MERGED') return [T('merged', { c: 'green' })]
+  const out = [T(p.status, tone(p.tone))]
+  const more = []
+  if (p.ci_state === 'failed' && p.status !== 'CI failed') more.push(T('CI failed' + (p.ci_failed.length ? ' (' + p.ci_failed.join(', ') + ')' : ''), { c: 'red' }))
+  if (p.ci_state === 'running' && p.status !== 'CI running') more.push(T('CI running', { c: 'blue' }))
+  if (p.ci_state === 'passed') more.push(T('CI passed', { d: true }))
+  if (p.ci_optional) more.push(T(p.ci_optional + ' optional failed', { d: true }))
+  if (p.approvals) more.push(T(plural(p.approvals, 'approval'), { c: 'green' }))
+  if (p.comments && !/comment/.test(p.status)) more.push(T(plural(p.comments, 'comment'), { c: 'red' }))
+  if (p.changes && p.status !== 'changes asked') more.push(T('changes asked', { c: 'red' }))
+  for (const m of more) out.push(T(' · ', { d: true }), m)
+  return out
+}
 
 function trackSegs(steps, w) {
   const segs = []
@@ -94,9 +115,12 @@ function stepRows(s, cols, indent, rows) {
     })
   })
   for (const p of s.prs || []) {
-    const state = p.state === 'MERGED' ? [T('merged', { c: 'green' })]
-      : [T('open', { c: 'amber' }), ...(p.ci ? [T(' · ' + p.ci, { d: true })] : [])]
-    const stateW = state.reduce((n, x) => n + segWidth(x), 0)
+    let state = prDetails(p)
+    let stateW = state.reduce((n, x) => n + segWidth(x), 0)
+    while (stateW > cols - indent - 3 - 6 - 12 && state.length > 1) {
+      state = state.slice(0, -2)                                   // the least important detail goes first
+      stateW = state.reduce((n, x) => n + segWidth(x), 0)
+    }
     const num = '#' + p.number
     rows.push({
       key: s.key + '-pr-' + p.number,
@@ -233,11 +257,27 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
     nodes.push(card('acceptance', rows))
   }
 
-  // Next, waits, chats: a coloured word, then the line
-  const room = w - 8
+  // Next, what needs you, what is approved, waits, chats: a coloured word, then the line
+  const LW = 11
+  const room = w - LW
   const next = []
-  if (data.next) next.push({ key: 'next', segs: [T(pad('Next', 8), { b: true, c: 'blue' }), T(fit(data.next, room))] })
-  if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', 8), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
+  const prLine = (key, word, c, prs, withStatus) => {
+    const segs = [T(pad(word, LW), { b: true, c })]
+    let used = 0
+    prs.forEach((p, i) => {
+      const text = withStatus ? ' ' + p.status : ''
+      const width = (i ? 5 : 0) + String(p.number).length + 1 + text.length
+      if (used + width > room) return
+      if (i) segs.push(T('  ·  ', { d: true }))
+      segs.push(prBtn(p, key + '-'), T(text, tone(withStatus ? 'red' : 'dim')))
+      used += width
+    })
+    return { key, segs }
+  }
+  if ((data.attention || []).length) next.push(prLine('needs', 'Needs you', 'red', data.attention, true))
+  if (data.next) next.push({ key: 'next', segs: [T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
+  if ((data.approved || []).length) next.push(prLine('approved', 'Approved', 'green', data.approved, false))
+  if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
   for (const c of data.channels) {
     const open = c.unanswered.length
       ? `${c.unanswered.length} unanswered: ${c.unanswered[0].from} → ${c.unanswered[0].to} ${c.unanswered[0].time}`
@@ -245,7 +285,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
     const text = [c.name, c.sides, c.last ? 'last ' + c.last : '', open].filter(Boolean).join('  ·  ')
     next.push({
       key: 'chan-' + c.name,
-      segs: [T(pad('Chat', 8), { b: true, d: true }), T(fit(text, room), c.unanswered.length ? { c: 'amber' } : { d: true })],
+      segs: [T(pad('Chat', LW), { b: true, d: true }), T(fit(text, room), c.unanswered.length ? { c: 'amber' } : { d: true })],
     })
   }
   if (next.length) nodes.push(card('next', next))

@@ -617,7 +617,7 @@ function problemStep(k) {                               // the step whose field 
     : k === "me" || k === "github_host" || k.startsWith("repos") ? stepRepos : stepOptions);
 }
 function problemLabel(k) {
-  return k.startsWith("repos.") ? (answers.repos[Number(k.split(".")[1])] || {}).repo || k
+  return k.startsWith("repos.") ? (answers.repos[Number(k.split(".")[1])] || {}).repo || k : /^(rules|groups)\b/.test(k) ? "Rules"
     : {session_list: "Show waiting PRs when you start Claude", tickets_dir: "Tickets folder", jira_team: "Jira team"}[k] || k;
 }
 function tilde(path) {                                 // a path under your home, as ~/…

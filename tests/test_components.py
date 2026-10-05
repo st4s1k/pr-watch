@@ -1,6 +1,7 @@
 """The dashboard's components (dashboard/ui/) in headless Chrome: the gallery (GET /gallery) shows each one in every
 state and every theme with no error, no cut text and readable colours; the Repos list re-renders only when its slice
 changes and puts back a switch the server refused; the render budgets. Skipped without Google Chrome."""
+import json
 import os
 import re
 import sys
@@ -165,6 +166,51 @@ class Components(unittest.TestCase):
                          {"line": "The dashboard stopped", "sub": "Open the app again: this page reconnects by itself.", "log": True})
         self.assertEqual(page.js("facts({fetchedAt: iso(20), update: {installing: {version: 'v9.9.9', app: true}}}, {})"),
                          {"line": "Updating to v9.9.9", "sub": "the app restarts by itself to finish", "spin": True})
+
+    def test_a_settings_row_says_what_save_says_and_only_on_itself(self):
+        """Item: one mistake in a rule or a group turned the whole Rules block red, and the red stayed until a Save.
+        Now each row of Settings' lists is checked as you type by the rule Save applies (ui/rowcheck/, plain
+        functions of the table bin/listrules.py sends): each row gets Save's words, Save names the row it is about
+        ("rules.1" or "groups.ops", never "rules"), and the page points at the control at fault."""
+        page = self.page("/gallery?only=repos", "typeof rowCheck === 'object'")
+        page.js("window.both = async (change, mine) => { const got = await api.get('/api/config'), rules = got.rowRules;"
+                " const saved = await api.post('/api/config', {config: Object.assign({}, got.config, change), check: true});"
+                " return [mine(rules), saved.errors]; }; 0")
+        web = {"web": ["mia"]}
+        for name, change, mine, field, said, at in (
+                ("a group's name", {"groups": {"@web": ["mia"]}}, "r => rowCheck.group('@web', ['mia'], r)", "groups.@web",
+                 'group name "@web": 1 to 60 characters, no comma, not starting with @', "name"),
+                ("a group's login", {"groups": dict(web, ops=["b@d"])}, "r => rowCheck.group('ops', ['b@d'], r)", "groups.ops",
+                 "group ops: not a GitHub login: b@d", "add"),
+                ("a group with no login", {"groups": {"ops": []}}, "r => rowCheck.group('ops', [], r)", "groups.ops",
+                 "group ops: add at least one login", "add"),
+                ("a rule's login", {"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
+                 "r => rowCheck.rule({author: 'b@d', review_level: 'none'}, 2, {}, r)", "rules.1", "rule 2: not a GitHub login: b@d", "who"),
+                ("a rule's group", {"rules": [{"group": "nobody", "review_level": "none"}]},
+                 "r => rowCheck.rule({group: 'nobody', review_level: 'none'}, 1, {}, r)", "rules.0", "rule 1: no group named nobody", "who"),
+                ("a login and a group", {"groups": web, "rules": [{"author": "lena", "group": "web", "review_level": "none"}]},
+                 "r => rowCheck.rule({author: 'lena', group: 'web', review_level: 'none'}, 1, {web: ['mia']}, r)", "rules.0",
+                 "rule 1: a login or a group, not both", "who"),
+                ("a rule that sets nothing", {"rules": [{"author": "lena"}]}, "r => rowCheck.rule({author: 'lena'}, 1, {}, r)",
+                 "rules.0", "rule 1: set what it changes (review level, approval or conflicts)", "review_level"),
+                ("a rule on nobody", {"rules": [{"auto_approve": True}]}, "r => rowCheck.rule({auto_approve: true}, 1, {}, r)",
+                 "rules.0", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)", "repo")):
+            with self.subTest(name):
+                mine, saved = page.js(f"both({json.dumps(change)}, {mine})")
+                self.assertEqual(saved, {field: said}, "Save names the row, and only it")
+                self.assertEqual(mine, {"text": said, "at": at}, "the page says what Save says, at its control")
+        self.assertIsNone(page.js("api.get('/api/config').then(({rowRules: r}) => rowCheck.rule({author: 'lena', review_level: 'none'}, 1, {}, r))"))
+        self.assertIsNone(page.js("api.get('/api/config').then(({rowRules: r}) => rowCheck.group('web team', ['mia', 'ci[bot]'], r))"))
+        repos = page.js("api.get('/api/config').then(d => d.config.repos)")
+        twice = [repos[0], dict(repos[-1], name=repos[0].get("name") or repos[0]["repo"].split("/")[-1])]
+        for name, given, wanted in (("a name taken above", repos + twice[1:], [None] * len(repos) + [{"text": "short name must be unique, letters/digits/dashes", "at": "name"}]),
+                                    ("not owner/name", [dict(repos[0], repo="api")], [{"text": "owner/name", "at": ""}]),
+                                    ("its host", [dict(repos[0], host="git hub")], [{"text": "host must be a host name", "at": "host"}])):
+            with self.subTest(name):
+                mine, saved = page.js(f"both({json.dumps({'repos': given})}, r => rowCheck.repos({json.dumps(given)}, r))")
+                self.assertEqual(mine, wanted)
+                self.assertEqual(saved, {f"repos.{i}": problem["text"] for i, problem in enumerate(wanted) if problem},
+                                 "Save says the same, on the same row")
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

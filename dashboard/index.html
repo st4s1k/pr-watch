@@ -344,8 +344,8 @@ a.item:hover { background: var(--grey-bg); }
 .field textarea { min-height: 56px; resize: vertical; }
 .field select { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
   font: inherit; min-width: 160px; }
-.field.bad:not(.repos) input, .field.bad textarea, .field.bad select, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
-.bad input:focus-visible, .bad textarea:focus-visible { outline-color: var(--red); }
+.field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .field.bad:not(.rulesf) select, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
+.field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible, select.bad:focus-visible { outline-color: var(--red); }
 /* Settings: a header (title, search, ✕), the sections on the left, one section at a time on the right, the Save bar
    at the bottom; only the section scrolls. A phone: the list of sections, then one section full screen */
 #settings .sheet { max-width: 920px; height: min(calc(100vh - 80px), 860px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -3217,7 +3217,7 @@ const FIELDS = [
   ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
   ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", "advanced"],
 ];
-let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgRowRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
 let cfgErrors = {};                                     // what the server found wrong in config.json as Settings opened
 let cfgBroken = "";                                     // config.json does not read (a typo by hand): no form, Undo last save
 function openSettings() {                               // at General (a phone: the list of sections); #settings/<section or key>: there
@@ -3254,7 +3254,7 @@ async function loadConfig(at) {                         // at: a section or a fi
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
   yourRepos = {};                                       // the repo search reads GitHub's list again
-  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgPermissions = data.permissionRules || [];
+  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgRowRules = data.rowRules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
   $("cfgUndo").disabled = !data.hasBackup;
   loadRefs();
@@ -3381,7 +3381,7 @@ function sectionOfKey(path) {                           // a changed key's secti
 function markNav(keys) {
   const changed = new Set(keys.map(sectionOfKey).filter(Boolean)), cfg = readForm();
   $("cfgNav").querySelectorAll("[data-sec]").forEach(b => {
-    const sec = $("sec_" + b.dataset.sec), bad = !!sec && !!sec.querySelector(".field.bad, .rline.bad"), dot = b.querySelector(".dot");
+    const sec = $("sec_" + b.dataset.sec), bad = !!sec && !!sec.querySelector(MARKED), dot = b.querySelector(".dot");
     dot.hidden = !bad && !changed.has(b.dataset.sec); dot.classList.toggle("bad", bad);
     dot.title = bad ? "Something here needs fixing" : "Changes not saved yet";
     b.querySelector(".sum").textContent = sectionSummary(b.dataset.sec, cfg);
@@ -3443,8 +3443,9 @@ function memberLine(login) {                           // one author of a group:
   return `<li tabindex="0" data-login="${esc(login)}"${name ? ` title="${esc(name)}"` : ""}><span>${esc(login)}</span>`
     + `<button class="linkbtn" data-unmember title="Remove ${esc(login)}" aria-label="Remove ${esc(login)}">×</button></li>`;
 }
-function groupLine(name, logins) {
-  return `<div class="gline"><div class="ghead"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
+function toldAttr(text) { return text ? ` data-told="${esc(text)}"` : ""; }   // Save's problem with a row (ui/rowcheck/)
+function groupLine(name, logins, told) {
+  return `<div class="gline"${toldAttr(told)}><div class="ghead"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
     + `<button class="linkbtn" data-drop title="Remove this group">Remove</button></div>`
     + `<ul class="members" aria-label="Its GitHub logins">${(logins || []).map(memberLine).join("")}</ul>`
     + `<div class="gadd"><input type="text" data-g="add" placeholder="GitHub login" aria-label="Add a GitHub login to this group" list="memberAuthors">`
@@ -3460,13 +3461,13 @@ function addMembers(group) {                           // Enter or +: the typed 
   });
   box.value = "";
 }
-function ruleLine(rule, repos) {
+function ruleLine(rule, repos, told) {
   const repo = rule.repo || "", who = rule.group || rule.author || "";
   const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
   const fixes = rule.suggest_conflicts === true ? "on" : rule.suggest_conflicts === false ? "off" : "";
   const names = repos.map(r => r.name || (r.repo || "").split("/").pop()).filter(Boolean);
   if (repo && !names.includes(repo)) names.push(repo);  // a rule on a repo written by hand, or no longer watched: kept
-  return `<div class="ruleline"><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
+  return `<div class="ruleline"${toldAttr(told)}><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
     + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
     + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
     + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
@@ -3475,14 +3476,13 @@ function ruleLine(rule, repos) {
 }
 function rulesField(cfg, errors) {
   const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
-  const bad = errors.rules || errors.groups;
-  return `<div class="field rulesf ${bad ? "bad" : ""}" id="rulesField"><span class="name">Rules</span>
+  return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}><span class="name">Rules</span>
     <div class="help">${helpHtml("For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings in Reviews; of two at the same level, the lower one.")}</div>
-    <div class="err" id="e_rules"${bad ? "" : " hidden"}>${esc(bad || "")}</div>
-    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map(r => ruleLine(r, cfg.repos || [])).join("")}</div>
+    <div class="err" id="e_rules" hidden></div>
+    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map((r, i) => ruleLine(r, cfg.repos || [], errors["rules." + i])).join("")}</div>
     <div class="repo-actions"><button id="addRule">Add rule</button></div>
     <div class="help"><b>Groups</b>: a name for a list of authors, used in any rule, e.g. the members of another team.</div>
-    <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins)).join("")}</div>
+    <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins, errors["groups." + name])).join("")}</div>
     <div class="repo-actions"><button id="addGroup">Add group</button></div>
     <div class="help warn" id="ruleWarn" hidden></div>
     <datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
@@ -3525,25 +3525,26 @@ function authorChoices() {                              // the groups, then the 
   $("ruleAuthors").innerHTML = [...groups, ...logins.filter(l => !groups.includes(l))].map(v => `<option value="${esc(v)}">`).join("");
   $("memberAuthors").innerHTML = logins.map(v => `<option value="${esc(v)}">`).join("");
 }
+function groupOf(row) {                                // [name, logins] as Save sends them: blank, a row left out
+  const logins = [];                                    // the list, then what is typed and not yet added (Save keeps it)
+  [...row.querySelectorAll(".members li")].map(li => li.dataset.login).concat(splitLogins(row.querySelector('[data-g="add"]').value))
+    .forEach(login => { if (!logins.some(l => l.toLowerCase() === login.toLowerCase())) logins.push(login); });
+  return [row.querySelector('[data-g="name"]').value.trim(), logins];
+}
+function ruleOf(row, groups) {                          // a rule as Save sends it; {}: a blank row, left out
+  const get = k => row.querySelector(`[data-q="${k}"]`).value.trim(), rule = {}, who = get("who");
+  if (get("repo")) rule.repo = get("repo");
+  if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
+  if (get("review_level")) rule.review_level = get("review_level");
+  if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
+  if (get("suggest_conflicts") && get("review_level") !== "none") rule.suggest_conflicts = get("suggest_conflicts") === "on";
+  return rule;
+}
+const blankGroup = ([name, logins]) => !name && !logins.length, ruleLines = () => [...document.querySelectorAll("#ruleRows .ruleline")];
 function readRules() {                                  // {groups, rules} as Save sends them
   const groups = {};
-  document.querySelectorAll("#groupRows .gline").forEach(row => {
-    const name = row.querySelector('[data-g="name"]').value.trim();
-    const logins = [];                                  // the list, then what is typed and not yet added (Save keeps it)
-    [...row.querySelectorAll(".members li")].map(li => li.dataset.login).concat(splitLogins(row.querySelector('[data-g="add"]').value))
-      .forEach(login => { if (!logins.some(l => l.toLowerCase() === login.toLowerCase())) logins.push(login); });
-    if (name || logins.length) groups[name] = logins;
-  });
-  const rules = [...document.querySelectorAll("#ruleRows .ruleline")].map(row => {
-    const get = k => row.querySelector(`[data-q="${k}"]`).value.trim(), rule = {}, who = get("who");
-    if (get("repo")) rule.repo = get("repo");
-    if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
-    if (get("review_level")) rule.review_level = get("review_level");
-    if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
-    if (get("suggest_conflicts") && get("review_level") !== "none") rule.suggest_conflicts = get("suggest_conflicts") === "on";
-    return rule;
-  });
-  return {groups, rules};
+  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = groupOf(row); if (!blankGroup(group)) groups[group[0]] = group[1]; });
+  return {groups, rules: ruleLines().map(row => ruleOf(row, groups)).filter(rule => Object.keys(rule).length)};
 }
 function ruleWarnings() {                              // a login in two groups whose rules set the same thing at the same level: the later wins
   const {groups, rules} = readRules(), seen = {}, said = new Set();
@@ -3634,7 +3635,20 @@ function showChanges(n, where) {                        // Save and Discard only
   $("cfgCount").textContent = (n === 1 ? "1 change" : n + " changes") + (where && where.length ? " · " + where.join(", ") : "");
   $("cfgActions").classList.toggle("pinned", !!n);
 }
+function checkRows() {                                  // each row of Repos & rules by the rule Save applies (ui/rowcheck/)
+  const block = $("rulesField"), {groups} = readRules(), rules = cfgRowRules;
+  if (!block) return;
+  rowCheck.show(block, null);                           // a list config.json holds in a shape Settings never writes
+  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = groupOf(row); rowCheck.show(row, blankGroup(group) ? null : rowCheck.group(...group, rules), "data-g"); });
+  let number = 0;                                       // a rule's number as Save gives it: blank rows are left out
+  ruleLines().forEach(row => { const rule = ruleOf(row, groups); rowCheck.show(row, Object.keys(rule).length ? rowCheck.rule(rule, ++number, groups, rules) : null, "data-q"); });
+  const lines = watchedLines(), get = (row, k) => row.querySelector(`[data-r="${k}"]`).value.trim();
+  rowCheck.repos(lines.map(row => ({repo: row.dataset.repo, name: get(row, "name"), host: get(row, "host")})), rules)
+    .forEach((problem, i) => rowCheck.show(lines[i], problem, "data-r", lineField));   // Save's alone: a folder, what gh reads
+  document.querySelectorAll("#repoRows .rline.gone").forEach(row => rowCheck.mark(row, ""));
+}
 function cfgEdited() {
+  checkRows();
   const keys = cfgChanged() ? changedKeys() : [], where = markNav(keys);
   showChanges(cfgChanged() ? Math.max(1, keys.length) : 0, where);
   if (!$("cfgProblems").hidden) tellProblems();         // the line on top goes once every field is fixed
@@ -3654,10 +3668,13 @@ function markField(el, text) {                          // its rule or what the 
   err.textContent = text; err.hidden = !text;
   (el.classList.contains("timefield") ? el.querySelector(".tnum") : el).setAttribute("aria-invalid", String(!!text));
 }
+const MARKED = ".field.bad, .rline.bad, .ruleline.bad, .gline.bad";   // a field or a row of a list, red
 function problems() {                                   // the fields marked red, in the sheet's order: what takes the cursor, and the name
-  return [...$("cfgForm").querySelectorAll(".field.bad, .rline.bad")].map(box => {
+  return [...$("cfgForm").querySelectorAll(MARKED)].map(box => {
     if (box.classList.contains("rline"))                // its field in the details, else its ⋯
       return {el: box.querySelector(".rdetails input.bad") || box.querySelector(".rmore"), name: box.dataset.repo || "a repo"};
+    if (!box.classList.contains("field"))               // a rule or a group: the control at fault, else its first
+      return {el: box.querySelector(".bad") || box.querySelector("input, select"), name: box.querySelector(":scope > .err").textContent.split(":")[0].replace(/^./, c => c.toUpperCase())};
     const el = box.id === "repoField" ? $("addRepoName") : box.querySelector(".tnum") || box.querySelector("input:not([type=checkbox]), textarea, select");
     return {el, name: box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
   });
@@ -3697,11 +3714,7 @@ $("cfgForm").addEventListener("input", e => {
   if (keyed) markField(keyed, broken(keyed));
   const other = e.target.id && $("d_" + e.target.id);
   if (other) { other.innerHTML = otherThan(e.target.dataset.key, e.target.value.trim()); other.hidden = !other.innerHTML; }
-  else if (e.target.closest(".rline")) {
-    const row = e.target.closest(".rline");
-    if (row.classList.contains("bad")) clearLine(row);   // an edited repo is checked again on Save
-    nameLine(row);
-  }
+  else if (e.target.closest(".rline")) nameLine(e.target.closest(".rline"));
   if (e.target.id === "f_state_dir") document.querySelectorAll("#repoRows .rline").forEach(nameLine);   // the folders' default follows
   if (e.target.closest("#repoRows") && $("repoField").classList.contains("bad") && readForm().repos.length) {   // "add at least one repo": done
     $("repoField").classList.remove("bad"); $("repoField").querySelector(":scope > .err").remove();
@@ -3980,8 +3993,8 @@ let lineSeq = 0;                                        // ids that tie a ⋯ to
 function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
   const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
   const input = (key, label, placeholder, hint, value = r[key]) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
-    value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err"${where === key ? ' class="bad" aria-invalid="true"' : ""}>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
-  return `<div class="rline ${err ? "bad" : ""}" data-repo="${esc(r.repo || "")}">
+    value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err">${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+  return `<div class="rline"${toldAttr(err)} data-repo="${esc(r.repo || "")}">
     <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
       <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label><label class="switch small" title="Auto-rebase my PRs when main moves, here, while Auto-rebase (next to My PRs) is on"><input type="checkbox" data-r="auto_rebase_on" ${(r.auto_rebase || {}).on !== false ? "checked" : ""}><span class="track"></span>Auto-rebase</label></div>
       <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
@@ -3991,7 +4004,7 @@ function repoLine(r, err, host) {                       // host: the default one
       ${input("folder", "Local folder", folderDefault(r.name || (r.repo || "").split("/").pop()), "Only if you want reviews to run in your own clone. Nothing is written in it.")}
       ${input("rebase_check", "Auto-rebase check", "none", "A command Auto-rebase runs in the rebased branch before it pushes, e.g. make test; if it fails, nothing is pushed. Empty: none.", (r.auto_rebase || {}).check)}
       <span></span><div><button type="button" class="danger rstop"></button></div></div>
-    <div class="err" id="${id}_err" ${err ? "" : "hidden"}>${esc(err || "")}</div></div>`;
+    <div class="err" id="${id}_err" hidden></div></div>`;
 }
 function lineField(err) {                               // the detail a server's problem is about; "": the repo itself
   return /^short name/.test(err) ? "name" : /^host/.test(err) ? "host" : /^local folder/.test(err) ? "folder" : "";
@@ -4034,14 +4047,9 @@ function openLine(row, open) {
   row.querySelector(".rmore").setAttribute("aria-expanded", String(open));
   row.querySelector(".rdetails").hidden = !open;
 }
-function clearLine(row) {                               // its problem goes once it is edited: Save checks it again
-  row.classList.remove("bad");
-  const err = row.querySelector(":scope > .err"); err.hidden = true; err.textContent = "";
-  row.querySelectorAll(".rdetails input.bad").forEach(i => { i.classList.remove("bad"); i.removeAttribute("aria-invalid"); });
-}
 function stopLine(row, gone) {
   row.classList.toggle("gone", gone);
-  if (gone) { openLine(row, false); clearLine(row); }
+  if (gone) { openLine(row, false); rowCheck.forget(row); }   // its red goes with it, Save's too (checkRows)
   row.querySelectorAll(".rsw input").forEach(i => i.disabled = gone);
   row.querySelector(".rmore").hidden = gone; row.querySelector(".rundo").hidden = !gone;
   row.dispatchEvent(new Event("input", {bubbles: true}));

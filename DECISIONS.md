@@ -39,9 +39,17 @@ shipped is in `CHANGELOG.md`.
 - **Settings shows Save only after a change, and checks each field as you type with the rules Save applies.** A
   value that breaks its rule is red with the rule under it, also one already wrong when Settings opens; a Save with
   a problem saves nothing, puts the cursor in the first field to fix and names them at the top. The rules live
-  once, in `bin/setup.py` (`RULES`); the page gets them with the config and never keeps its own.
+  once, in `bin/setup.py` (`RULES`) and, for the rows of its lists, `bin/listrules.py` (`ROW_RULES`); the page gets
+  them with the config and never keeps its own.
   Why: the maintainer set the update check to 30 s and missed the small red "at least 300" line far down the
   sheet; a Save that is always there invites saving nothing; two sets of rules would drift apart.
+- **One mistake marks one field or row, and its red goes the moment it is fixed.** Each row of a list (a repo, a
+  rule, a group) is checked as you type like a field: its rule under it, only the control at fault red, never the
+  whole list; Save names the row (`rules.1`, `groups.<name>`, `repos.0`). The section's red dot and the line at the
+  top follow at once. What only Save can check (a folder, what `gh` reads) stays red on its own row until that row
+  changes, and comes back only from a Save. A rule left blank is dropped on Save, as an empty group is.
+  Why: the maintainer: "when I mess up a field in settings, everything (many fields) become red, and when I fix it,
+  red doesn't go away until I save" (one rule's problem turned every rule and group red until the next Save).
 - **Save is always in reach while there are changes.** Settings pins its Save row (with the count of changes) to the
   bottom of the sheet; leaving Settings or a preset with changes asks Save / Discard / Keep editing, and that Save
   is the sheet's Save, with its checks.
@@ -1073,6 +1081,9 @@ shipped is in `CHANGELOG.md`.
   And by about 1.3 KB for cards that stay sharp when the page shows again (`ui/cover/`: the cover's facts as plain
   functions of the state and the clock): the cover's facts moved out of index.html with them, and the cover must say
   why the moment the page shows.
+  And by about 7 KB for Settings' rows checked as you type (`ui/rowcheck/`: each repo, rule and group by the rule
+  Save applies, its mark on its own row, Save's problem kept there until the row changes): one mistake must mark one
+  row the moment it is made, and clear the moment it is fixed.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

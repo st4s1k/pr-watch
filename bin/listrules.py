@@ -1,0 +1,103 @@
+"""The rows of Settings' lists, the groups, the rules and the repos: the rule each row keeps. Save applies them
+(bin/setup.py validate()), and the page checks each row as you type by the same table (GET /api/config sends ROW_RULES
+as "rowRules"; dashboard/ui/rowcheck/). A problem names its own row: "groups.<name>", "rules.<i>" or "repos.<i>", i its
+place in the list as sent (a group by its name: a page reads number-like names first), so one mistake marks one row,
+never the whole list.
+Why: the maintainer, "when I mess up a field in settings, everything (many fields) become red, and when I fix it, red
+doesn't go away until I save": one rule's problem turned every rule and group red until the next Save."""
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prwatch  # noqa: E402
+
+HOST_OK = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]+)?$")
+REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
+GROUP_OK = re.compile(r"^[^\s@,][^,]{0,59}$")
+LOGIN_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}(\[bot\])?$")
+# "rule": what the row says under it, each {} a value (the group, the rule's number, the login); "match": the pattern
+# the value matches; "keys": a rule row sets at least one of them
+ROW_RULES = {
+    "group_name": {"match": GROUP_OK.pattern, "rule": 'group name "{}": 1 to 60 characters, no comma, not starting with @'},
+    "group_login": {"match": LOGIN_OK.pattern, "rule": "group {}: not a GitHub login: {}"},
+    "group_empty": {"rule": "group {}: add at least one login"},
+    "rule_both": {"rule": "rule {}: a login or a group, not both"},
+    "rule_group": {"rule": "rule {}: no group named {}"},
+    "rule_login": {"match": LOGIN_OK.pattern, "rule": "rule {}: not a GitHub login: {}"},
+    "rule_level": {"rule": "rule {}: Full review, Comments only or Not reviewed"},
+    "rule_sets": {"keys": prwatch.RULE_KEYS, "rule": "rule {}: set what it changes (review level, approval or conflicts)"},
+    "rule_where": {"keys": ("repo", "author", "group"),
+                   "rule": "rule {}: pick a repo, a login or a group (for everyone, use the settings above)"},
+    "repo": {"match": REPO_OK.pattern, "rule": "owner/name"},
+    "repo_name": {"match": NAME_OK.pattern, "rule": "short name must be unique, letters/digits/dashes"},
+    "repo_host": {"match": HOST_OK.pattern, "rule": "host must be a host name"},
+}
+
+
+def say(kind, *values):
+    return ROW_RULES[kind]["rule"].format(*values)
+
+
+def fits(kind, text):
+    return bool(re.search(ROW_RULES[kind]["match"], text))
+
+
+def review_rules(raw):
+    """(groups, rules, problem) from a raw config: the groups {name: [logins]} and the rules on (repo, author) as
+    Save writes them (empty parts left out), and the first problem as (field, text) or None. A rule names at most
+    one of a login and a group, a group that exists, and sets at least one of prwatch.RULE_KEYS."""
+    groups, rules = {}, []
+    empty = lambda value: value is None or isinstance(value, str) and not value.strip()   # its default: none
+    given_groups = raw.get("groups") if isinstance(raw.get("groups"), dict) else {}
+    if not empty(raw.get("groups")) and not isinstance(raw.get("groups"), dict):
+        return {}, [], ("groups", "groups: a name and its logins each")
+    if not empty(raw.get("rules")) and not isinstance(raw.get("rules"), list):
+        return {}, [], ("rules", "rules: a list")
+    for name, logins in given_groups.items():
+        field, name = f"groups.{name}", str(name).strip()   # the key as config.json has it
+        logins = [str(login).strip() for login in (logins if isinstance(logins, list) else [])
+                  if str(login).strip()]
+        if not fits("group_name", name):
+            return groups, rules, (field, say("group_name", name))
+        bad = [login for login in logins if not fits("group_login", login)]
+        if bad or not logins:
+            return groups, rules, (field, say("group_login", name, bad[0]) if bad else say("group_empty", name))
+        groups[name] = list(dict.fromkeys(logins))
+    given_rules = raw.get("rules") if isinstance(raw.get("rules"), list) else []
+    for index, rule in enumerate(given_rules):
+        rule = rule if isinstance(rule, dict) else {}
+        cleaned = {key: str(rule[key]).strip() for key in ("repo", "author", "group") if str(rule.get(key) or "").strip()}
+        field, number = f"rules.{index}", index + 1
+        if "author" in cleaned and "group" in cleaned:
+            return groups, rules, (field, say("rule_both", number))
+        if "group" in cleaned and cleaned["group"] not in groups:
+            return groups, rules, (field, say("rule_group", number, cleaned["group"]))
+        if "author" in cleaned and not fits("rule_login", cleaned["author"]):
+            return groups, rules, (field, say("rule_login", number, cleaned["author"]))
+        if rule.get("review_level") not in (None, ""):
+            if rule["review_level"] not in prwatch.LEVEL_NAMES:
+                return groups, rules, (field, say("rule_level", number))
+            cleaned["review_level"] = rule["review_level"]
+        for key in ("auto_approve", "suggest_conflicts"):
+            if isinstance(rule.get(key), bool):
+                cleaned[key] = rule[key]
+        for kind in ("rule_sets", "rule_where"):
+            if not any(key in cleaned for key in ROW_RULES[kind]["keys"]):
+                return groups, rules, (field, say(kind, number))
+        rules.append(cleaned)
+    return groups, rules, None
+
+
+def repo_problem(repo, name, host, names):
+    """The rule a repo row breaks, or None: owner/name, a short name not in `names` (the rows before it), a host
+    name when it has its own host. The folder is checked by Save alone (bin/setup.py validate())."""
+    if not fits("repo", repo):
+        return say("repo")
+    if not fits("repo_name", name) or name in names:
+        return say("repo_name")
+    if host and not fits("repo_host", host):
+        return say("repo_host")
+    return None

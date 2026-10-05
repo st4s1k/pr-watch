@@ -39,13 +39,7 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Settings: a wrong field turns only itself red, and its red goes the moment it is fixed.** *(S · bug)* The
-   maintainer: "when I mess up a field in settings, everything (many fields) become red, and when I fix it, red doesn't
-   go away until I save". Simple fields clear as you type today; the Rules block and fields the server marked stay red
-   (with the sidebar's dot and "Not saved") until the next Save. Now one mistake marks one field, row or group, and each
-   mark is checked again as you type by the rule Save applies. Spec: `~/Workspace/pr-watch-tools/specs/settings-red.md`.
-
-2. **Renaming a repo renames it in the rules at once, and its rules follow it.** *(S · bug)* The maintainer: "changing
+1. **Renaming a repo renames it in the rules at once, and its rules follow it.** *(S · bug)* The maintainer: "changing
    the alias of a repo doesn't change it instantly in the list for rules". The rules' repo dropdowns are filled when
    Settings opens, and rules store the short name, so a rename leaves them pointing at a name that no longer matches,
    without a word. Now a rename shows in every rule at once, its rules follow it, and Save writes the new name. Spec:

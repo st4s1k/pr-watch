@@ -43,6 +43,9 @@ key in `config.json`, its default and its rule.
   editing.
 - Each field is checked as you type, with the same rules Save uses (each section's page quotes them). A value out of
   range turns red with its rule under it, also one already wrong when Settings opens.
+- So is each row of a list (a repo, a rule, a group). One mistake marks only its own field or row, and its red goes
+  the moment it is fixed, with the section's red dot and the line at the top. What only Save can check (a repo's
+  local folder, what `gh` reads) stays red on its own row until that row changes.
 - A Save with a problem saves nothing: it opens the section of the first field to fix, with the cursor in it, and
   names them all at the top.
 - Save also checks GitHub: every repo must be readable with `gh`, and `gh` must be logged in as your login.

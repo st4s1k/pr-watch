@@ -2890,7 +2890,7 @@ class Handler(BaseHTTPRequestHandler):
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
                             "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
                                              errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,
-                            "permissionRules": setup.rules(settings_now()),
+                            "rowRules": setup.ROW_RULES, "permissionRules": setup.rules(settings_now()),
                             "errors": config_problems(raw)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(settings_now())})

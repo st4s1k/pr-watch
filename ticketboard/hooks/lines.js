@@ -294,7 +294,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
   if (next.length) nodes.push(card('next', next))
 
-  // Sessions: the other Claude sessions on this Mac, to connect to and talk with
+  // Sessions: the other Claude sessions on this Mac, to message
   const sess = sessionRows(data, w, clock.talk || {})
   if (sess.length) nodes.push(card('sessions', sess))
 
@@ -357,7 +357,7 @@ export function ago(seconds) {
   return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'
 }
 
-// One row per session: name, repo and branch, busy or idle and since when, connect (message, once talked to).
+// One row per session: name, repo and branch, busy or idle and since when, message (and close, once talked to).
 // Under one with a conversation: its last message (all of them when opened), a delivery notice, the box being typed.
 // A session that ended keeps its conversation, dim. `talk` is { convo, open: [keys], composing, draft: [lines] }.
 function sessionRows(data, w, talk) {
@@ -380,8 +380,8 @@ function sessionRows(data, w, talk) {
     const busy = x.status === 'busy'
     const right = x.ended ? [T('ended', { d: true })]
       : [T(busy ? '● ' : '○ ', busy ? { c: 'blue' } : { d: true }), T(`${x.status || '?'} ${ago(x.for_s)}`.padEnd(10), { d: true }), T('  '),
-        { btn: { key: 'connect-' + x.sessionId, label: msgs.length ? 'message' : 'connect', press: 'connect:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } },
-        ...(msgs.length ? [T('  '), { btn: { key: 'disconnect-' + x.sessionId, label: 'disconnect', press: 'disconnect:' + x.sessionId, plain: true, dim: true } }] : [])]
+        { btn: { key: 'message-' + x.sessionId, label: 'message', press: 'message:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } },
+        ...(msgs.length ? [T('  '), { btn: { key: 'close-' + x.sessionId, label: 'close', press: 'close:' + x.sessionId, plain: true, dim: true } }] : [])]
     const rightW = right.reduce((n, y) => n + segWidth(y), 0)
     const name = msgs.length
       ? { btn: { key: 'peer-' + x.sessionId, label: fit(x.name, nameW - 2), press: 'peer:' + x.sessionId, plain: true } }

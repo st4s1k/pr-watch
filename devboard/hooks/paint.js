@@ -97,13 +97,16 @@ export function journeyCells(shape, p, frame = 0) {
 // How thick the bars are: one row of ▄ (the lower half block), half a cell tall, a bit thicker than ━, the marks
 // (┃ ┇ ┊) on it in that row. The maintainer: "could you make the progress bars thicker?", then of two rows of half
 // blocks (0.6.4): "I think the lines are too thick, look like double lines" (a seam between the rows in the terminal).
-// 'two' (▄ over ▀) stays for a look in the preview (bars=two)
-export const BAR = 'one'
+// 'two' (▄ over ▀) stays for a look in the preview (bars=two). Then one row of ▄ (0.6.5) showed a seam between
+// every cell in the maintainer's terminal ("now there's that ... I wonder if we should go back to the thin lines, if
+// there are no alternatives"): only the box-drawing ━ draws as one unbroken line there, so 'thin' is back (0.6.6)
+export const BAR = 'thin'
 export const BAR_ROWS = BAR === 'two' ? 2 : 1
 
 // A bar's cells (journeyCells, usageCells, miniCells) as rows of [character, colour]: the body thick, the off stretch
 // dashed, the marks across it, the gaps empty
 export function thick(cells, style = BAR) {
+  if (style === 'thin') return [cells.map(([ch, color, kind]) => (kind === 'gap' ? [' ', null] : [ch, color]))]   // ━ as drawn
   const two = style === 'two'
   const glyph = (c, i, row) => {
     const [ch, color, kind] = c

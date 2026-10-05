@@ -109,6 +109,33 @@ class Facts:
                         '-F', 'name=' + name, '-F', 'number=' + number], repo)
         return pr_info(raw or {})
 
+    def sessions_dir(self):
+        return os.path.expanduser('~/.claude/sessions')
+
+    def own_pid(self):
+        return os.getppid()                       # read.py runs under this session's Claude process
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+
+    def now_ms(self):
+        return int(time.time() * 1000)
+
+    def git_info(self, cwd):
+        """A folder's repo (its origin's name, else its root's) and checked-out branch; ('', '') outside git."""
+        root = self.root(cwd) if cwd and os.path.isdir(cwd) else None
+        if not root:
+            return '', ''
+        url = (self._run(['git', 'remote', 'get-url', 'origin'], root) or '').strip()
+        name = re.sub(r'\.git$', '', url.rstrip('/').split('/')[-1].split(':')[-1]) if url else os.path.basename(root)
+        return name, self.head(root)
+
     def watched(self, paths):
         """The channel files this session watches now: read.py runs under the session's Claude process, and so does a
         watch it started (a Monitor's shell); one of those whose command names the file. Another session's watch on the
@@ -139,6 +166,7 @@ class FakeFacts:
     def __init__(self, path):
         with open(path) as f:
             self.f = json.load(f)
+        self.base = os.path.dirname(os.path.abspath(path))
 
     def root(self, cwd):
         return cwd
@@ -165,6 +193,21 @@ class FakeFacts:
 
     def watched(self, paths):
         return {p for p in paths if p in self.f.get('watching', []) or os.path.basename(p) in self.f.get('watching', [])}
+
+    def sessions_dir(self):
+        return os.path.join(self.base, self.f.get('sessions_dir', '/nowhere'))
+
+    def own_pid(self):
+        return self.f.get('own_pid', -1)
+
+    def alive(self, pid):
+        return pid in self.f.get('alive', [])
+
+    def now_ms(self):
+        return self.f.get('now_ms', 0)
+
+    def git_info(self, cwd):
+        return tuple(self.f.get('git', {}).get(cwd, ['', '']))
 
 
 PR_QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -949,6 +992,43 @@ def short(key):
     return key.split('-')[-1]
 
 
+def list_sessions(facts, state, story_repos):
+    """The other Claude sessions on this Mac, from Claude Code's session files: live ones only, not headless ones, not
+    PR Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since when;
+    this story's repos first, then the latest active. And this session's own name and id."""
+    out, me = [], None
+    try:
+        files = sorted(f for f in os.listdir(facts.sessions_dir()) if f.endswith('.json'))
+    except OSError:
+        files = []
+    for f in files:
+        try:
+            with open(os.path.join(facts.sessions_dir(), f)) as fh:
+                s = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        pid = s.get('pid')
+        if not isinstance(pid, int) or not facts.alive(pid):
+            continue
+        if pid == facts.own_pid():
+            me = {'name': s.get('name', ''), 'sessionId': s.get('sessionId', '')}
+            continue
+        name, cwd = s.get('name') or '', s.get('cwd') or ''
+        if s.get('entrypoint') == 'sdk-cli' or s.get('kind', 'interactive') != 'interactive' or name.startswith('review '):
+            continue
+        if state and os.path.realpath(cwd).startswith(os.path.realpath(state) + os.sep):
+            continue
+        repo, branch = facts.git_info(cwd)
+        since = s.get('statusUpdatedAt') or s.get('updatedAt') or 0
+        out.append({'name': name, 'sessionId': s.get('sessionId', ''), 'pid': pid, 'cwd': cwd, 'repo': repo,
+                    'branch': branch, 'status': s.get('status', ''), 'for_s': max(0, (facts.now_ms() - since) // 1000),
+                    'socket': s.get('messagingSocketPath', ''),
+                    'story': bool(repo) and any(repo == r or r.endswith('-' + repo) or repo.endswith('-' + r)
+                                                for r in story_repos)})
+    out.sort(key=lambda e: (not e['story'], e['for_s']))
+    return out, me
+
+
 def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state=''):
     root = facts.root(cwd)
     if not root:
@@ -1055,6 +1135,8 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     pick = lambda p: {'number': p['number'], 'url': p['url'], 'status': p['status'], 'key': p['key']}
 
     joined_all = joined_channels(joined, regs, root, facts)
+    story_repos = {service} | {os.path.basename(s['repo']) for s in subs if s['repo']}
+    sessions_all, me_session = list_sessions(facts, state, story_repos)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])
@@ -1077,6 +1159,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         # Only channels still joined: one this session left, or that was closed (its file is deleted on close), is
         # counted, not listed
         'joined': [c for c in joined_all if c['state'] == 'open'],
+        'sessions': sessions_all, 'me': me_session,
         'joined_ended': sum(1 for c in joined_all if c['state'] != 'open'),
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},
         'status': status,

@@ -16,7 +16,7 @@ export const fit = (s, n) => {
 const pad = (s, n) => fit(s, n).padEnd(Math.max(0, n))
 
 export const segWidth = (s) => (s.btn ? s.btn.label.length + (s.btn.plain ? (s.btn.hotkey ? 3 : 0) : 4)
-  : s.paint ? s.paint.columns : s.t.length)
+  : s.paint ? s.paint.columns : s.input ? s.input.columns : s.t.length)
 export const rowWidth = (r) => r.segs.reduce((w, s) => w + segWidth(s), 0)
 
 const T = (t, more = {}) => ({ t, ...more })
@@ -294,6 +294,10 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
   if (next.length) nodes.push(card('next', next))
 
+  // Sessions: the other Claude sessions on this Mac, to connect to and talk with
+  const sess = sessionRows(data, w, clock.talk || {})
+  if (sess.length) nodes.push(card('sessions', sess))
+
   // Channels: the ones this session joined, then the story folder's it has not; each name opens its file
   const chans = channelRows(data, w, clock.rejoining || [], Boolean(clock.auto))
   if (chans.length) nodes.push(card('channels', chans))
@@ -344,6 +348,65 @@ function stackLines(chains, subs, w) {
     kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1, depth + 1))
   }
   for (const t of root.children.values()) walk(t, '', true, 0)
+  return rows
+}
+
+// How long ago, in a few characters: 40s, 12m, 3h, 2d
+export function ago(seconds) {
+  const s = Math.max(0, Math.round(seconds || 0))
+  return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'
+}
+
+// One row per session: name, repo and branch, busy or idle and since when, connect (message, once talked to).
+// Under one with a conversation: its last message (all of them when opened), a delivery notice, the box being typed.
+// A session that ended keeps its conversation, dim. `talk` is { convo, open: [keys], composing, draft: [lines] }.
+function sessionRows(data, w, talk) {
+  const convo = talk.convo || {}
+  const live = data.sessions || []
+  const ended = Object.keys(convo).filter((k) => !live.some((x) => x.sessionId === k)).map((k) => ({ sessionId: k, name: convo[k].name || k, ended: true }))
+  const list = [...live, ...ended]
+  if (!list.length) return []
+  const rows = [{ key: 'sess-h', segs: spread([label('SESSIONS', 10)], [T('on this Mac', { d: true })], w) }]
+  const nameW = Math.min(18, Math.max(...list.map((x) => x.name.length)) + 2)
+  const room = w - 3 - 2 - 6
+  const msgRow = (key, m) => ({
+    key,
+    segs: [T(m.dir === 'out' ? '   ↗ ' : '   ↙ ', m.dir === 'out' ? { d: true } : { c: 'blue' }), T(pad(m.at || '', 6), { d: true }),
+      T(fit(m.text.replace(/\s*\n\s*/g, ' ⏎ '), room), m.dir === 'out' ? { d: true } : {})],
+  })
+  for (const x of list) {
+    const c = convo[x.sessionId]
+    const msgs = (c && c.msgs) || []
+    const busy = x.status === 'busy'
+    const right = x.ended ? [T('ended', { d: true })]
+      : [T(busy ? '● ' : '○ ', busy ? { c: 'blue' } : { d: true }), T(`${x.status || '?'} ${ago(x.for_s)}`.padEnd(10), { d: true }), T('  '),
+        { btn: { key: 'connect-' + x.sessionId, label: msgs.length ? 'message' : 'connect', press: 'connect:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } }]
+    const rightW = right.reduce((n, y) => n + segWidth(y), 0)
+    const name = msgs.length
+      ? { btn: { key: 'peer-' + x.sessionId, label: fit(x.name, nameW - 2), press: 'peer:' + x.sessionId, plain: true } }
+      : T(fit(x.name, nameW - 2), x.ended ? { d: true } : {})
+    const nameUsed = msgs.length ? Math.min(x.name.length, nameW - 2) : Math.min(x.name.length, nameW - 2)
+    const where = [x.repo, x.branch].filter(Boolean).join(' ')
+    rows.push({
+      key: 'sess-' + x.sessionId,
+      hover: true,
+      segs: spread([name, T(' '.repeat(nameW - nameUsed)), T(fit(where, w - nameW - rightW - 1), { d: true })], right, w),
+    })
+    const shown = (talk.open || []).includes(x.sessionId) ? msgs.slice(-12) : msgs.slice(-1)
+    shown.forEach((m, i) => rows.push(msgRow('sess-msg-' + x.sessionId + '-' + i, m)))
+    if (c && c.notice) rows.push({ key: 'sess-note-' + x.sessionId, segs: [T('   ◷ ', { c: 'amber' }), T(fit(c.notice, w - 5), { c: 'amber' })] })
+    if (talk.composing === x.sessionId) {
+      ;(talk.draft || []).forEach((line, i) => rows.push({ key: 'sess-draft-' + i, segs: [T('   │ ', { d: true }), T(fit(line, w - 5))] }))
+      rows.push({
+        key: 'sess-compose-' + x.sessionId,
+        segs: [T('   │ ', { d: true }),
+          { input: { key: 'msg-' + x.sessionId, sessionId: x.sessionId, placeholder: (talk.draft || []).length ? 'next line, or Enter to send' : 'what you need from ' + x.name, columns: Math.max(10, w - 5 - 20) } },
+          T('  '), { btn: { key: 'send-' + x.sessionId, label: 'send', press: 'send-compose', plain: true } },
+          T('  '), { btn: { key: 'cancel-' + x.sessionId, label: 'cancel', press: 'cancel-compose', plain: true, dim: true } }],
+      })
+      rows.push({ key: 'sess-hint', segs: [T('   ', {}), T(fit('Enter adds a line · Enter on an empty line sends · sent as typed by you', w - 3), { d: true })] })
+    }
+  }
   return rows
 }
 

@@ -10,6 +10,7 @@
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
+import { addMsg, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -32,6 +33,11 @@ let inflight = null     // the read that runs now: one at a time
 let opened = []         // subtasks whose steps are shown
 let joined = []         // the channels this session joined, opened or wrote to: { file } or { name, alias? }
 let rejoined = {}       // channel file → clock time this board last asked the session to join it again
+let convo = {}          // this session's conversations with other sessions (peers.js); kept in $.store
+let convoFor = ''       // the session id they were loaded for
+let talkOpen = []       // peers whose whole conversation is shown
+let composing = ''      // the peer whose message box is open
+let draft = []          // its lines so far
 const REJOIN_AGAIN_MS = 10 * 60 * 1000
 const AUTO_KEY = 'autoRejoin'
 let auto = false        // rejoin by itself: off until the person turns it on; kept in $.store, for every session
@@ -73,6 +79,7 @@ async function read($, fresh) {
     problem = 'could not read the board: ' + err.message
   }
   checking = false
+  await loadConvo($)
   await autoRejoin($)
   $.ui.status(problem || statusLine(data))
   $.ui.invalidate('ui.render')
@@ -119,6 +126,54 @@ async function spinFrame($) {
   }
 }
 
+async function loadConvo($) {
+  const me = data && data.me && data.me.sessionId
+  if (!me || convoFor === me) return
+  convoFor = me
+  try {
+    const saved = await $.store.get('peers:' + me)
+    if (saved && typeof saved === 'object') convo = { ...saved, ...convo }
+  } catch (err) {
+    // none kept yet
+  }
+}
+
+async function saveConvo($) {
+  $.ui.invalidate('ui.render')
+  if (!convoFor) return
+  try {
+    await $.store.set('peers:' + convoFor, convo)
+  } catch (err) {
+    // kept for this session only
+  }
+}
+
+async function stamp($) {
+  const d = new Date(await $.clock.now())
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
+
+// Send the box's lines to a session as the person's own words, and keep them in the conversation
+async function sendTo($, sid, lines) {
+  const peer = ((data && data.sessions) || []).find((x) => x.sessionId === sid)
+  if (!peer || !lines.length) return
+  let failed = ''
+  try {
+    const r = await $.session.send({ to: { sessionId: sid }, text: framed(data.me && data.me.name, data, lines) })
+    if (!r || !r.isDelivered) failed = (r && r.reason) || 'not delivered'
+  } catch (err) {
+    failed = err.message || String(err)
+  }
+  if (failed) {
+    $.ui.toast('Not sent to ' + peer.name + ': ' + failed)
+    return
+  }
+  convo = addMsg(convo, sid, peer.name, { dir: 'out', at: await stamp($), text: lines.join('\n') })
+  composing = ''
+  draft = []
+  await saveConvo($)
+}
+
 // Ask the session to join a channel again: the open-channel skill reads the log, answers what waits, and watches.
 // The prompt runs as its own turn once the session is idle; a refusal or an error is shown, never swallowed.
 async function rejoin($, c, why) {
@@ -159,6 +214,15 @@ async function autoRejoin($) {
   for (const c of due(data.joined, rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, c.new.length ? 'a message waits for you' : 'not watched')
 }
 
+async function typed($, sid, value) {
+  if (String(value || '').trim()) {
+    draft = [...draft, String(value)]
+    $.ui.invalidate('ui.render')
+  } else if (draft.length) {
+    await sendTo($, sid, draft)
+  }
+}
+
 function pin(key) {
   pinned = key
   pinHead = null                               // the read sets it to the branch checked out now
@@ -173,6 +237,29 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
+  if (what.startsWith('connect:')) {
+    composing = what.slice(8)
+    draft = []
+    if (!talkOpen.includes(composing)) talkOpen = [...talkOpen, composing]
+    $.ui.invalidate('ui.render')
+    return
+  }
+  if (what.startsWith('peer:')) {
+    const k = what.slice(5)
+    talkOpen = talkOpen.includes(k) ? talkOpen.filter((x) => x !== k) : [...talkOpen, k]
+    $.ui.invalidate('ui.render')
+    return
+  }
+  if (what === 'send-compose') {
+    await sendTo($, composing, draft)
+    return
+  }
+  if (what === 'cancel-compose') {
+    composing = ''
+    draft = []
+    $.ui.invalidate('ui.render')
+    return
+  }
   if (what.startsWith('rejoin:')) {
     const c = ((data && data.joined) || []).find((x) => x.file === what.slice(7))
     if (c) await rejoin($, c, '')
@@ -340,6 +427,42 @@ export function register(on) {
     return next(e)
   })
 
+  // A message from another session, or a delivery notice about one of ours: into the conversation, then on to Claude
+  on('session.receive', async ($, e, next) => {
+    if (reader && data && data.ok) {
+      if (isNotice(e.text)) {
+        const k = noticeKey(data.sessions, convo, e.text)
+        if (k) {
+          convo = setNotice(convo, k, noticeLine(e.text))
+          await saveConvo($)
+        }
+      } else if (e.origin && (e.origin.kind === 'peer' || e.origin.kind === 'peer-send-message')) {
+        const env = envelope(e.text)
+        const k = peerKey(data.sessions, env.from, env.fromName)
+        if (k) {
+          convo = addMsg(convo, k, env.fromName, { dir: 'in', at: await stamp($), text: env.body })
+          await saveConvo($)
+        }
+      }
+    }
+    return next(e)
+  })
+
+  // What this session's Claude sends with SendMessage goes into the conversation too (the board's own sends are kept
+  // where they are made)
+  on('session.send', async ($, e, next) => {
+    const result = await next(e)
+    if (reader && data && data.ok && e.origin && e.origin.kind === 'model' && result && result.isDelivered) {
+      const k = peerKey(data.sessions, e.to)
+      const peer = (data.sessions || []).find((x) => x.sessionId === k)
+      if (k) {
+        convo = addMsg(convo, k, peer ? peer.name : String(e.to), { dir: 'out', at: await stamp($), text: e.text })
+        await saveConvo($)
+      }
+    }
+    return result
+  })
+
   on('ui.close', async ($, e, next) => {
     if (e.id === PANE) isOpen = false
     return next(e)
@@ -349,7 +472,7 @@ export function register(on) {
     if (e.requestId !== PANE) return next(e)
     isOpen = true                              // drawn means open, also after a reload reset the variable
     surface = e.surface
-    const { Box, Text, Button, Raster } = $.ui.resolve(e)
+    const { Box, Text, Button, Raster, Input } = $.ui.resolve(e)
     const cols = Math.max(60, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
     const terminal = surface === 'terminal'
     const p = paletteFor(theme)
@@ -371,6 +494,12 @@ export function register(on) {
     }
     const seg = (s, i) => {
       if (s.paint) return paint(s, i)
+      if (s.input) {
+        return Input({
+          key: s.input.key, placeholder: s.input.placeholder, value: '', submitLabel: 'add line', autoFocus: true,
+          onSubmit: (value) => typed($, s.input.sessionId, value),
+        })
+      }
       if (s.btn) {
         return Button({
           key: s.btn.key, label: s.btn.label, ...(s.btn.plain ? { plain: true } : {}), ...(s.btn.dim ? { dimColor: true } : {}),
@@ -390,7 +519,8 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto }).map((n) => (n.k === 'card'
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto,
+        talk: { convo, open: talkOpen, composing, draft } }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,
           paddingX: CARD_PAD, children: n.rows.map(line),

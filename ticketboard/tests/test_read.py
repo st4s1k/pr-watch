@@ -320,6 +320,23 @@ class Joined(unittest.TestCase):
         self.assertEqual(([c['name'] for c in b['joined']], b['joined_ended']), (['abc-101-schema'], 3))
 
 
+class Sessions(unittest.TestCase):
+    """The other Claude sessions on this Mac, from Claude Code's session files."""
+
+    def test_live_interactive_sessions_this_story_s_repos_first(self):
+        b = board()
+        self.assertEqual(b['me'], {'name': 'ABC-100', 'sessionId': 's-own'})
+        self.assertEqual([(x['name'], x['repo'], x['branch'], x['status'], x['for_s'], x['story']) for x in b['sessions']],
+                         [('platform-chat', 'acme-platform', 'feature/ABC-101', 'idle', 300, True),
+                          ('tools', 'tools', 'main', 'busy', 10, False)])
+        self.assertEqual(b['sessions'][0]['sessionId'], 's-platform')
+
+    def test_pr_watch_s_own_sessions_are_left_out(self):
+        facts = read.FakeFacts(facts_with(sessions_dir=os.path.join(HERE, 'fixture', 'sessions')))
+        self.assertEqual([x['name'] for x in read.list_sessions(facts, '/elsewhere', set())[0]], ['tools', 'platform-chat'])
+        self.assertEqual(read.list_sessions(facts, '/work', set())[0], [])   # every folder under its state folder
+
+
 class Older(unittest.TestCase):
     """WORK.md files written before the skill's current shape, and follow-up work (2026-10-05)."""
 

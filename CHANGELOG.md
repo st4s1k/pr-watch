@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.2 · 2026-10-06
 
 ### One reader of GitHub: the page shows what the check read
 - **Changed** The watcher's check is the one reader of GitHub: right after its look at each repo it reads what the

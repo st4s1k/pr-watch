@@ -66,7 +66,7 @@ class Lanes(unittest.TestCase):
         b = P.bug_runner(bugs + ["2026-10-06 01:40 start: Another bug."], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
         self.assertEqual(b["building"]["item"], "Another bug.")
         q = P.queue(None, b["building"]["item"])
-        self.assertEqual([(i["title"], i["building"]) for i in q["bugs"]], [("Another bug", True), ("A bug", False)]   # the item being built first)
+        self.assertEqual([(i["title"], i["building"]) for i in q["bugs"]], [("Another bug", True), ("A bug", False)])   # the item being built first
         self.assertEqual([(i["title"], i["building"]) for i in q["next"]], [("A feature", False)])
 
     def test_a_fix_in_one_runner_never_takes_the_others_build(self):

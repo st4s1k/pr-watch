@@ -370,7 +370,7 @@ def ci_summary(checks, runs, pr):
         b = c.get('bucket')
         passed += b in ('pass', 'skipping')
         running += b == 'pending'
-        failed += b in ('fail', 'cancel')
+        failed += b == 'fail'             # 'cancel' is a check a newer push replaced, not a failure
     run_id = None
     head = (pr or {}).get('headRefOid')
     seen = set()
@@ -385,7 +385,7 @@ def ci_summary(checks, runs, pr):
             running += 1
         elif r.get('conclusion') in ('success', 'skipped', 'neutral'):
             passed += 1
-        else:
+        elif r.get('conclusion') != 'cancelled':
             failed += 1
     if not (passed or running or failed):
         return None

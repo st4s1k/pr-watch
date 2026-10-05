@@ -95,6 +95,11 @@ class Story(unittest.TestCase):
         self.assertEqual(s['done'], 6)
         self.assertEqual(s['state'], 'merged · PR #353')
 
+    def test_checks_a_newer_push_cancelled_are_not_a_failure(self):
+        checks = {'152': [{'name': 'build', 'bucket': 'cancel'}, {'name': 'build', 'bucket': 'pending'}]}
+        s = next(x for x in board(facts=facts_with(checks=checks, runs={}))['subtasks'] if x['key'] == 'API-4272')
+        self.assertEqual(s['state'], 'CI running · PR #152')
+
     def test_a_drafted_subtask_without_a_branch_waits(self):
         s = self.subs['API-4273']
         self.assertEqual(self.steps('API-4273'), ['todo', 'done', 'done', 'todo', 'todo', 'todo'])

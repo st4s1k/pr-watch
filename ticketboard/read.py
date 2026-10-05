@@ -114,7 +114,8 @@ class Facts:
         if not repo or not self._run(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], repo):
             return None
         simple = cls.split('.')[-1]
-        files = (self._run(['git', 'grep', '-l', '-E', r'(class|object|record) ' + simple + r'\b', ref, '--',
+        # no \b: git grep -E does not know it, so the end of the name is spelled out
+        files = (self._run(['git', 'grep', '-l', '-E', r'(class|object|record) ' + simple + r'([^A-Za-z0-9_$]|$)', ref, '--',
                             '*.java', '*.kt', '*.groovy'], repo) or '').split()
         for f in files:
             path = f.split(':', 1)[1] if ':' in f else f
@@ -490,13 +491,16 @@ def parse_work(text):
     _, alines = section(secs, 'acceptance')
     work['acceptance'] = []
     for r in table(alines, 'ac'):
-        n = re.search(r'\d+', r.get('ac', ''))
-        if not n:
+        cell = plain(r.get('ac', ''))
+        n = re.search(r'\d+', cell)
+        nfr = re.match(r'NFR\b\s*(.*)', cell, re.I)
+        if not n and not nfr:
             continue
         proven = r.get('proven by', '')
         key = KEY.search(r.get('in', ''))
         work['acceptance'].append({
-            'n': int(n.group()), 'what': plain(r.get('what', '')), 'in': key.group(1) if key else '',
+            'n': 0 if nfr else int(n.group()), 'nfr': (nfr.group(1).strip() or 'NFR') if nfr else '',
+            'what': plain(r.get('what', '')), 'in': key.group(1) if key else '',
             'tests': re.findall(r'`([\w.$]+)#(\w+)`', proven),
             'ignored': plain(proven) if re.match(r'\W*ignored', proven, re.I) else '',
         })
@@ -935,7 +939,7 @@ def acceptance_from_table(rows, subs, facts):
     """Each AC's state from WORK.md's Acceptance table (ticket-workflow step 6): which test proves it and in which
     subtask, read against that subtask's PR, its CI, and the code (is the test there?)."""
     by_key = {s['key']: s for s in subs}
-    groups, met = {}, set()
+    groups, met, nfrs = {}, set(), []
     for r in rows:
         s = by_key.get(r['in'])
         if r['ignored']:
@@ -964,6 +968,9 @@ def acceptance_from_table(rows, subs, facts):
                 g = ('drafted', 'tests drafted in ' + s['key'], '')
             else:
                 g = ('open', 'to do in ' + s['key'], '')
+        if r['nfr']:                                   # an NFR: a line of its own, under the ACs
+            nfrs.append((g, r['nfr']))
+            continue
         if g[0] == 'met':
             met.add(r['n'])
         groups.setdefault(g, []).append(r['n'])
@@ -973,7 +980,9 @@ def acceptance_from_table(rows, subs, facts):
              'ignored': ('·', 'dim')}
     out = [{'state': st, 'mark': marks[st][0], 'tone': marks[st][1], 'acs': ranges(ns), 'what': what, 'need': need}
            for (st, what, need), ns in sorted(groups.items(), key=lambda kv: (order.index(kv[0][0]), min(kv[1])))]
-    counted = [r for r in rows if not r['ignored']]
+    out += [{'state': st, 'mark': marks[st][0], 'tone': marks[st][1], 'acs': 'NFR ' + name, 'what': what, 'need': need}
+            for (st, what, need), name in nfrs]
+    counted = [r for r in rows if not r['ignored'] and not r['nfr']]
     return {'total': len(counted), 'met': len(met), 'groups': out, 'table': True}
 
 

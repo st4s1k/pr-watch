@@ -49,14 +49,16 @@ item says its size and kind after its title; a new item goes in by the same rule
    select the session from the pr card in PR watch, and then let it do it's thing, notify the dev session of new
    findings", then "actually I don't see a point for a picker for a session, we know the PRs branch, just find the
    session with the same branch, and only show the picker if there are multiple, sorting on top/first the one with the
-   most recent discussion". Seen on billing #62: the channel reopened with a new finding and the review joined at
+   most recent discussion". Seen on a PR of the maintainer's (#62): the channel reopened with a new finding and the review joined at
    once, but the dev session heard nothing for 4.5 h (the hook speaks only at a prompt, and any session's watch ends
    after 30 min: Claude Code's Monitor limit). Now pr-watch finds the Claude session open on this Mac in a clone of the
    PR's repo on the PR's branch and tells it itself the open findings, each new review's result and the review's
    messages, through Claude Code's session messaging (a fixed template, sent by one short `claude -p` run; tested
    2026-10-05: delivered at once, no approval); no press. Several on that branch: the one with the most recent
    discussion is told, and the channel box shows a picker of only those, it first, to switch. None: the card says so,
-   and the hook tells one at its next prompt as today. Your session's answers are typed into the review's window by
+   and the hook tells one at its next prompt as today. Auto-fix is the switch (the maintainer: "just making sure
+   Auto-fix coveres the messaging part, if it's off no messaging, if it's on, fixing found issues automatically"):
+   off, pr-watch tells your sessions nothing by itself; on, it tells the session on the branch, which fixes them. Your session's answers are typed into the review's window by
    pr-watch; nobody watches the file. Replaces "Connect a session: pick from a list the Claude session that joins a
    PR's channel". Ahead of its size (the maintainer, 2026-10-05: "yes move both to the top"). Spec:
    `~/Workspace/pr-watch-tools/specs/connect-session.md`.

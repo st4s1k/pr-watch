@@ -107,8 +107,6 @@ class Page(unittest.TestCase):
                          ["none", "none", "text"])
         page.click("#gearBtn")
         self.assertEqual(page.js(f"[{style}('#cfgSearch', 'cursor'), {style}('#cfgSearch', 'userSelect')]"), ["text", "text"])
-        for name in ("index.html", "setup.html", "logs.html"):
-            self.assertNotIn("cursor: pointer", pages.page(name, {}, "PR Watch"), f"{name}: the hand is for links only")
 
     def test_the_menu_bar_reaches_the_page_through_one_table(self):
         page = self.page(APP)
@@ -157,6 +155,20 @@ class Page(unittest.TestCase):
         self.assertLessEqual(resident, 60, "the server's resident memory, MB")
         heap = page.call("Runtime.getHeapUsage")["usedSize"] / 2 ** 20
         self.assertLessEqual(heap, 20, "the page's JS heap, MB")
+
+
+class Served(unittest.TestCase):
+    """The pages as served (dashboard/pages.py: the dashboard with every component's CSS, the setup and the logs with
+    the shared CSS), read with no browser."""
+
+    def test_the_hand_is_for_links_only(self):
+        """A plain control has the arrow, as in a Mac app: no rule of a page or a component sets the hand (a picker
+        row of the channel box did)."""
+        for name in ("index.html", "setup.html", "logs.html"):
+            with self.subTest(page=name):
+                served = pages.page(name, {}, "PR Watch")
+                self.assertEqual([line.strip() for line in served.splitlines() if re.search(r"cursor\s*:\s*pointer", line)],
+                                 [])
 
 
 class Kept(unittest.TestCase):

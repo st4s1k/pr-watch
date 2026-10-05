@@ -10,6 +10,8 @@
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
+import { QUEUE_ROWS, clampTop } from './lists.js'
+import { queueScroll } from './layout.js'
 import { dotCells, encode, journeyCells, miniCells, paletteFor, spinCells, usageCells } from './paint.js'
 
 const PANE = 'devboard'
@@ -26,6 +28,10 @@ let data = null         // progress.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let folds = { sessions: false, log: false }
+const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
+let queueTop = 0        // Next up's first row in the queue: the wheel over it and its ▲ ▼ move it
+let laid = null         // the board as last drawn, and the pane's scroll then: where a wheel tick lands
+let paneOffset = 0
 let theme = 'dark'      // /config's theme: the Raster colours follow it
 let moving = []         // what the last drawing animates: { key, draw, columns }
 let surface = ''
@@ -133,6 +139,13 @@ async function endSession($, s) {
   await refresh($)
 }
 
+const queued = () => (data && data.queue && data.queue.next ? data.queue.next.length : 0)
+
+function moveQueue($, by) {
+  queueTop = clampTop(clampTop(queueTop, queued()) + by, queued())
+  $.ui.invalidate('ui.render')
+}
+
 export function register(on) {
   on('session.start', async ($, e, next) => {
     const home = await $.env.get('HOME')
@@ -172,12 +185,24 @@ export function register(on) {
     return next(e)
   })
 
+  // A wheel tick over Next up moves the queue's window, not the pane; at the list's ends, and anywhere else, the
+  // pane scrolls as usual (keys too: they carry no pointer)
+  on('ui.scroll', async ($, e, next) => {
+    if (e.requestId !== PANE || !laid) return next(e)
+    const to = queueScroll(laid, e.pointer, paneOffset, { x: PAD_X, y: PAD_Y }, queueTop, e.by, queued())
+    if (to === null) return next(e)
+    queueTop = to
+    $.ui.invalidate('ui.render')
+    return {}
+  })
+
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
     isOpen = true                              // drawn means open, also after a reload reset the variable
     surface = e.surface
     const { Box, Text, Button, Raster } = $.ui.resolve(e)
     const cols = Math.max(40, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
+    paneOffset = (e.props && e.props.scroll && e.props.scroll.offset) || 0
     const terminal = surface === 'terminal'
     const animated = []
     const press = {
@@ -189,6 +214,8 @@ export function register(on) {
         folds = { ...folds, sessions: !folds.sessions }
         $.ui.invalidate('ui.render')
       },
+      'q-up': () => moveQueue($, -QUEUE_ROWS),
+      'q-down': () => moveQueue($, QUEUE_ROWS),
       log: () => {
         folds = { ...folds, log: !folds.log }
         $.ui.invalidate('ui.render')
@@ -250,7 +277,10 @@ export function register(on) {
         }
       }
     }
-    const tree = draw(board(data, cols, folds, problem))
+    const tree = Box({                          // room around the board: two columns each side, a line above and below
+      key: 'pad', flexDirection: 'column', paddingX: PAD_X, paddingY: PAD_Y,
+      children: [draw(laid = board(data, cols - 2 * PAD_X, { ...folds, queueTop }, problem))],
+    })
     moving = animated
     return tree
   })

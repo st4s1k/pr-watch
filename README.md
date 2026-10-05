@@ -11,8 +11,8 @@ Layout:
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
-  banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message unanswered for
-  5 min, input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
+  banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
+  review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages, the build's cost against the usual one), Usage, Next up · Released (with each item's cost) · Waiting,
   and Sessions (PR Watch's named from its records) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. One toast per session for a stop, a failed test, a release or a new
@@ -41,7 +41,7 @@ Automate what repeats (the maintainer, 2026-10-02: "if your doing something mult
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).
 
-Rules: check `usage.py` before each build; builds wait while the week's use runs more than 5 points ahead of the
+Rules: check `usage.py` before each build; builds wait while the week's use runs more than 15 % ahead of the
 calendar, and never from 95 % of the week (`usage.py --gate`, its numbers in `gate.json`; the maintainer, 2026-10-04:
 "make it 5% ahead ... if we are at 95+% no need to stop, just squeeze it all"; it replaced 15 points, which replaced a
 4 %-a-day cap on 2026-09-28); report

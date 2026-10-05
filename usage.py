@@ -2,7 +2,7 @@
 """Claude usage on this Mac, from the session logs (~/.claude/projects/**/*.jsonl): every reply records its tokens.
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
-    usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when the week is gate.json's points (5) ahead of the
+    usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when the week is gate.json's points (15 %) ahead of the
                             calendar, never once one more build reaches open_from_used (95 %) of the week, or the
                             calendar reaches open_from_calendar (95 %); POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
@@ -152,10 +152,10 @@ def calendar_pct(week_reset, now):
 
 
 def pace(used, week_reset, now):
-    """The week's use against the calendar: "calendar 74 %, 2 points ahead"."""
+    """The week's use against the calendar: "calendar 74 %, 2 % ahead"."""
     calendar = calendar_pct(week_reset, now)
     gap = round(used - calendar)
-    side = "on pace" if not gap else f"{abs(gap)} points {'ahead' if gap > 0 else 'behind'}"
+    side = "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
     return f"calendar {calendar:.0f} %, {side}"
 
 
@@ -239,7 +239,7 @@ def main(argv):
             back = week_start + timedelta(days=7) * (used - points) / 100
             opens = week_start + timedelta(days=7) * min(open_from, 100) / 100
             sys.stderr.write(f"Build paused: {used:.0f} % of the week is used, the calendar is at {calendar:.0f} % "
-                             f"(more than {points:.0f} points ahead). On pace again about "
+                             f"(more than {points:.0f} % ahead). On pace again about "
                              f"{back.astimezone():%a %H:%M}, no pause at all from {opens.astimezone():%a %H:%M} or from {open_used - step:.0f} % used. Small fixes can go on; the maintainer lifts it for today "
                              f"with: date +%Y-%m-%d > {override}\n")
             sys.exit(2)

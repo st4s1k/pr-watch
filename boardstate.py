@@ -18,6 +18,7 @@ HOME = os.path.expanduser("~")
 NO_ANSWER_MIN = 5                                         # a channel message waits this long before it counts
 UNSENT_MIN = 2                                            # typed input untouched this long counts
 NOT_QUESTIONS = {"ack", "leave", "close"}
+OURS = {"review", "pr-watch"}                             # PR Watch's own side and this dev session: a wait on them is ours
 
 
 def run(*c):
@@ -84,14 +85,16 @@ def replies(said, i):
 
 
 def channel_waits(name, path, now):
-    """The oldest message to a side that no later message from that side answers (acks, leaves and closes ask
-    nothing, nor does an answer), waiting NO_ANSWER_MIN or more; PR Watch's own "no answer from" line is a sign too."""
+    """The oldest message to PR Watch's review side or to this dev session (OURS) that no later message from that
+    side answers (acks, leaves and closes ask nothing, nor does an answer), waiting NO_ANSWER_MIN or more; PR Watch's
+    own "no answer from" line is a sign too. A message to one of your own sessions (billing, orders) is that
+    session's business, not the development flow's: it may be busy fixing."""
     said = messages(path)
     rows = []
     for i, m in enumerate(said):
         if m["text"].lower().split(" ")[0].rstrip(".:") in NOT_QUESTIONS or m["to"] == ["all"] or replies(said, i):
             continue
-        waiting = [t for t in m["to"] if t != m["from"] and not any(n["from"] == t for n in said[i + 1:])]
+        waiting = [t for t in m["to"] if t in OURS and t != m["from"] and not any(n["from"] == t for n in said[i + 1:])]
         age = (now - m["at"]).total_seconds() / 60
         if waiting and age >= NO_ANSWER_MIN:
             rows.append({"key": f"channel:{name}:{m['at']:%H%M}:{m['from']}", "tone": "warning" if age < 30 else "error",

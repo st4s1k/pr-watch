@@ -446,6 +446,19 @@ class Older(unittest.TestCase):
         s = {x['key']: x for x in board(tickets=folder, facts=NEW_TICKET, key='ABC-100')['subtasks']}
         self.assertEqual(s['ABC-103']['state'], 'blocked · on #68')
 
+    def test_see_blocker_becomes_the_blocker_s_plan_and_its_text_travels(self):
+        folder = self.edited('## Blocker: none for the code',
+                             '## Blocker / overlap\n\n- **ABC-103 overlaps PR #68.** It adds the same rule.\n'
+                             '  Plan: when #68 merges, check the rule; if #68 drops it, add it here.')
+        work = os.path.join(folder, 'acme-invoices', 'ABC-100', 'WORK.md')
+        with open(work) as f:
+            text = f.read().replace('- [ ] AC 2: first issue', '- [ ] see Blocker\n- [ ] AC 2: first issue')
+        with open(work, 'w') as f:
+            f.write(text)
+        s = next(x for x in board(tickets=folder, facts=NEW_TICKET, key='ABC-100')['subtasks'] if x['key'] == 'ABC-103')
+        self.assertEqual(s['next'], 'when #68 merges, check the rule')
+        self.assertEqual(s['blocker'], 'ABC-103 overlaps PR #68. It adds the same rule. Plan: when #68 merges, check the rule; if #68 drops it, add it here.')
+
     def test_a_title_loses_any_tag_in_brackets(self):
         folder = self.edited('| ABC-102 | Publish', '| ABC-102 | [BE/Infra] Publish')
         s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'ABC-102')

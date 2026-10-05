@@ -127,6 +127,7 @@ export default {
    "drafted": false,
    "waits": "",
    "next": "merge PR #353",
+   "blocker": "",
    "acs": [],
    "version": ""
   },
@@ -208,6 +209,7 @@ export default {
    "drafted": false,
    "waits": "",
    "next": "CI on PR #152 finishes, then review",
+   "blocker": "",
    "acs": [],
    "version": ""
   },
@@ -264,6 +266,7 @@ export default {
    "drafted": true,
    "waits": "#353 merge, then 0.1.60 release",
    "next": "bump schemas.version 0.1.58 → 0.1.60 once released",
+   "blocker": "",
    "acs": [
     {
      "n": 2,

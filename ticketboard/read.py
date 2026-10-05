@@ -422,21 +422,25 @@ def parse_work(text):
     }
     bname, blines = section(secs, 'blocker')
     work['blocker'] = None
-    why = {}
+    why, said = {}, {}                        # the short reason (the row), and the blocker's own words (opened)
     if bname and not re.search(r'\bnone\b', bname, re.I):
         rest = plain(re.sub(r'^blockers?\W*', '', bname, flags=re.I))
+        first = next((plain(b['full']) for b in bullets(blines)), '')
         for k in KEY.findall(bname):
             why[k] = rest
+            said[k] = first or rest
         for b in bullets(blines):
             k = KEY.search(b['text'])
-            if k and k.start() < 4 and k.group(1) not in why:     # the bullet is about that subtask
-                why[k.group(1)] = first_clause(b['text'][k.end():]).strip(' *:—-')
+            if k and k.start() < 4:                  # the bullet is about that subtask
+                said.setdefault(k.group(1), plain(b['full']))
+                if k.group(1) not in why:
+                    why[k.group(1)] = first_clause(b['text'][k.end():]).strip(' *:—-')
     for name, _ in subsections(section(secs, 'todo')[1]):
         k, on = KEY.search(name), re.search(r'\(blocked\s+(on [^)]+)\)', name, re.I)
         if k and on:
             why[k.group(1)] = plain(on.group(1))
     if why:
-        work['blocker'] = {'keys': sorted(why), 'why': why}
+        work['blocker'] = {'keys': sorted(why), 'why': why, 'said': said}
     _, olines = section(secs, 'build order')
     work['order'] = []
     work['covers'] = {}                       # the ACs a subtask's build-order line says it covers ("tests for AC 1–6")
@@ -780,6 +784,11 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     else:
         first = next((i for i in items + acs if not i['box']), None)
         next_line = first_clause(first['text']) if first else ''
+    blocker = work['blocker']['said'].get(key, '') if blocked else ''
+    if blocked and (not next_line or re.match(r'^see (the )?blocker', next_line, re.I)):
+        # "see Blocker" says nothing on its own: the blocker's plan, else its first sentence
+        plan = re.search(r'\bPlan:\s*(.+)', blocker)
+        next_line = first_clause(plan.group(1) if plan else blocker)
 
     return {
         'key': key, 'title': title, 'where': where, 'repo': repo, 'current': current, 'active': active,
@@ -788,7 +797,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         'pr': {'number': (live or pr)['number'], 'url': (live or pr).get('url', ''), 'state': (live or pr).get('state')}
         if (live or pr) else None,
         'prs': pr_list, 'branch': branch, 'has_branch': has_branch, 'base': todo.get('base', ''),
-        'drafted': drafted, 'waits': waits['text'] if waiting else '', 'next': next_line,
+        'drafted': drafted, 'waits': waits['text'] if waiting else '', 'next': next_line, 'blocker': blocker,
         'acs': [{'n': n, 'box': a['box'], 'text': a['full']} for a in acs for n in ac_numbers(a['text'])],
         'version': waits['version'],
     }

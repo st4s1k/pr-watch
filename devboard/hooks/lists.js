@@ -1,0 +1,135 @@
+// devboard's list cards: Next up, Released, Waiting on the side, Sessions and the runner's log. Pure functions, no $.
+// A card is { k: 'card', key, width, edge, children }; its inside is `width - 4` (a round border and one space
+// each side). Text has three levels: plain, muted (the theme's "inactive") and faint (dim); colour only for state.
+import { cut, line, pad, padStart, span, width } from './text.js'
+
+export const inside = (w) => w - 4
+export const card = (key, w, children, more = {}) => ({ k: 'card', key, width: w, edge: more.edge || 'dim', bg: more.bg, children })
+export const eyebrow = (key, w, title, extra, more = {}) =>
+  line(key, w, [{ t: title.toUpperCase(), d: true, b: true }, ...(extra ? [{ t: '  ' + extra, c: 'inactive' }] : [])], more)
+
+export const KIND_COLOR = { bug: 'error', behaviour: 'permission', feature: 'success', docs: 'inactive' }
+export const kindSeg = (size, kind) => ({ t: size + ' · ' + kind, ...(KIND_COLOR[kind] ? { c: KIND_COLOR[kind] } : { d: true }) })
+const shortTest = (test) => test.split('.').pop()
+
+export function nextUp(d, w) {
+  const q = d.queue || { next: [], count: 0 }
+  const iw = inside(w)
+  const shown = q.next.slice(0, 4)
+  const kindW = Math.max(0, ...shown.map((i) => width(i.size + ' · ' + i.kind)))
+  const rows = shown.map((i, k) => {
+    const kind = kindSeg(i.size, i.kind)
+    return line('n' + k, iw, [{ t: padStart(String(i.n), 2) + '  ', d: true }, { t: i.title, ...(i.building ? { b: true } : {}) }],
+      { right: [{ ...kind, t: pad(kind.t, kindW) }] })
+  })
+  return card('next', w, [
+    eyebrow('next-h', iw, 'Next up', q.count + ' in the queue'),
+    ...(rows.length ? rows : [line('n0', iw, [{ t: 'The queue is empty.', d: true }])]),
+  ])
+}
+
+export function released(d, w) {
+  const iw = inside(w)
+  const fresh = new Set((d.released || []).map((x) => x.tag))
+  const shown = (d.releases || []).slice(0, 3)
+  const rows = []
+  shown.forEach((x, i) => {
+    const last = i === shown.length - 1
+    rows.push(line('r' + i, iw, [{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, ...(fresh.has(x.tag) ? { c: 'success' } : {}) },
+      { t: '  ' + x.when, d: true }]))
+    rows.push(line('r' + i + 't', iw, [{ t: last ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]))
+  })
+  return card('released', w, [
+    eyebrow('rel-h', iw, 'Released', fresh.size ? fresh.size + ' new since you last looked' : ''),
+    ...(rows.length ? rows : [line('r0', iw, [{ t: 'Nothing released yet.', d: true }])]),
+  ])
+}
+
+// Waiting on the side: a label, a count in a tinted box, one line of what it is
+export function waiting(d, w) {
+  const iw = inside(w)
+  const q = d.queue || { parked: [], flaky: [] }
+  const wd = d.watchdog
+  const chip = (n, tone) => ({ t: ' ' + n + ' ', ...{ amber: { bg: 'subtle', c: 'warning', b: true }, green: { bg: 'diffAdded', b: true },
+    red: { bg: 'diffRemoved', b: true }, grey: { bg: 'subtle' } }[tone] })
+  const lastFlaky = q.flaky[q.flaky.length - 1]
+  const doctors = wd.doctors + ' / ' + wd.doctors_max
+  const chipW = Math.max(width(doctors), String(d.inbox.length).length, String(q.flaky.length).length)
+  const row = (key, label, count, tone, what, style = { c: 'inactive' }) =>
+    line(key, iw, [{ t: pad(label, 9), c: 'inactive' }, chip(padStart(String(count), chipW), tone), { t: '  ' }, { t: what, ...style }])
+  return card('waiting', w, [
+    eyebrow('wait-h', iw, 'Waiting on the side'),
+    row('inbox', 'Inbox', d.inbox.length, d.inbox.length ? 'amber' : 'grey', d.inbox.length ? d.inbox.join(' · ') : 'empty',
+      d.inbox.length ? {} : { d: true }),
+    row('flaky', 'Flaky', q.flaky.length, q.flaky.length ? 'amber' : 'grey',
+      lastFlaky ? 'last ' + lastFlaky.time.slice(5) + ' · ' + shortTest(lastFlaky.test) : 'none', lastFlaky ? { c: 'inactive' } : { d: true }),
+    row('parked', 'Parked', q.parked.length, q.parked.length ? 'red' : 'grey',
+      q.parked.length ? q.parked.join(' · ') : 'nothing waits for you', q.parked.length ? { c: 'warning' } : { d: true }),
+    row('doctors', 'Doctors', doctors, wd.doctors >= wd.doctors_max ? 'red' : wd.doctors ? 'amber' : 'green',
+      wd.last || 'none in 12 h', { c: 'inactive' }),
+  ])
+}
+
+// One session: its dot (a busy one pulses), its name, its state and age; its folder faint under it
+function session(key, w, s, more = {}) {
+  const dot = s.state === 'busy' ? { paint: 'dot', key: 'dot-' + key, color: 'success' }
+    : { t: '●', ...(s.state === 'idle' ? { d: true } : { c: 'warning' }) }
+  const rows = [line(key, w, [dot, { t: ' ' + s.name, ...(more.bold ? { b: true } : {}) }],
+    { right: [{ t: s.state + ' · ' + span(s.minutes), c: 'inactive' }], buttons: more.buttons })]
+  if (s.folder) rows.push(line(key + '-f', w, [{ t: '  ' + s.folder, d: true }]))
+  return rows
+}
+
+function group(key, w, title, count, rows, empty) {
+  return {
+    k: 'col', key, width: w,
+    children: [line(key + '-h', w, [{ t: title, b: true, c: 'inactive' }, { t: '  ' + count, d: true }]),
+      ...(rows.length ? rows : [line(key + '-e', w, [{ t: empty, d: true }])])],
+  }
+}
+
+export function sessions(d, w, ui, wide) {
+  const iw = inside(w)
+  const s = d.sessions || { runner: [], other: [], reviews: [] }
+  const count = (state) => s.other.filter((o) => o.state === state).length
+  const rest = s.other.length - count('busy') - count('idle')
+  const head = eyebrow('ses-h', iw, 'Sessions',
+    count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') +
+    ' · runner ' + s.runner.length + ' · PR Watch ' + s.reviews.length,
+    { buttons: [{ key: 'show', label: ui.sessions ? 'Hide' : 'Show' }, { key: 'log', label: ui.log ? 'Hide log' : 'Log' }] })
+  if (!ui.sessions) return card('sessions', w, [head])
+  const cols = wide ? 3 : 1
+  const gw = wide ? Math.floor((iw - 2 * 2) / 3) : iw
+  const order = { busy: 0, blocked: 1, idle: 2 }
+  const others = [...s.other].sort((a, b) => (order[a.state] ?? 1) - (order[b.state] ?? 1) || a.minutes - b.minutes)
+  const shownOthers = others.slice(0, 8)
+  const groups = [
+    group('g-runner', gw, 'Runner', s.runner.length, s.runner.flatMap((r) => session('s-' + r.pid, gw,
+      { name: r.label + ' · pid ' + r.pid, state: 'busy', minutes: r.minutes, folder: r.cost != null ? r.cost.toFixed(2) + ' M units so far' : '' },
+      { bold: true, buttons: [{ key: 'end-' + r.pid, label: 'End', end: r }] })),
+      d.testing ? 'The suite runs without a Claude session.' : 'No runner session now.'),
+    group('g-reviews', gw, 'PR Watch reviews', s.reviews.length,
+      s.reviews.map((name, i) => line('rv' + i, gw, [{ t: '● ', d: true }, { t: name }])), 'No review sessions.'),
+    group('g-yours', gw, 'Your Claude sessions', s.other.length, [
+      ...shownOthers.flatMap((o) => session('s-' + (o.pid || o.name), gw, o)),
+      ...(others.length > shownOthers.length ? [line('more', gw, [{ t: (others.length - shownOthers.length) + ' more', d: true }])] : []),
+    ], 'None open.'),
+  ]
+  return card('sessions', w, [head, { k: cols > 1 ? 'row' : 'col', key: 'groups', gap: 2, children: groups }])
+}
+
+const OK = /READY|ALL CHECKS PASSED|released v|pushed \w+ to main|quick checks/
+const WARN = /stopping|stopped|watchdog|failed|FAIL|parked|no result line|paused|limit/
+
+export function log(d, w) {
+  const iw = inside(w)
+  return card('log', w, [
+    eyebrow('log-h', iw, 'Runner log', 'newest first · queue.log'),
+    ...(d.log || []).map((l, i) => {
+      const when = (l.match(/^((?:yesterday |[A-Z][a-z]{2} |\d+ \S+ )?\d\d:\d\d) /) || ['', ''])[1]
+      const text = l.slice(when ? when.length + 1 : 0)
+      return line('l' + i, iw, [{ t: pad(when, 5) + '  ', d: true },
+        { t: cut(text, 400), ...(OK.test(text) ? { c: 'success' } : WARN.test(text) ? { c: 'warning' } : { c: 'inactive' }) }])
+    }),
+  ])
+}

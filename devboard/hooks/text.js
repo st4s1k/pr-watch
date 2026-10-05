@@ -11,23 +11,51 @@ export function cut(s, n) {
 }
 
 export const pad = (s, n) => s + ' '.repeat(Math.max(0, n - width(s)))
-export const segsWidth = (segs) => segs.reduce((n, s) => n + (s.spin ? 1 : width(s.t)), 0)
+export const padStart = (s, n) => ' '.repeat(Math.max(0, n - width(s))) + s
+const one = (s) => s.spin || s.paint                       // a one-column Raster: a spinner or a dot
+export const segsWidth = (segs) => segs.reduce((n, s) => n + (one(s) ? 1 : width(s.t)), 0)
+export const buttonsWidth = (buttons) => (buttons || []).reduce((n, b) => n + width(b.label) + 5, 0)   // "[ Show ]", a gap
 
 // Cuts a row's segments to n columns: the segment that does not fit ends with …, the rest go
 export function fitSegs(segs, n) {
   const out = []
   let left = n
   for (const s of segs) {
-    const w = s.spin ? 1 : width(s.t)
+    const w = one(s) ? 1 : width(s.t)
     if (w <= left) {
       out.push(s)
       left -= w
       continue
     }
-    if (!s.spin && left > 0) out.push({ ...s, t: cut(s.t, left) })
+    if (!one(s) && left > 0) out.push({ ...s, t: cut(s.t, left) })
     break
   }
   return out
+}
+
+// One line of `w` columns: its segments cut to fit, the buttons keep their room, a right part pushed to the edge
+export function line(key, w, segs, more = {}) {
+  const room = w - buttonsWidth(more.buttons)
+  if (!more.right) return { k: 'line', key, w, segs: fitSegs(segs, room), buttons: more.buttons }
+  const rightW = segsWidth(more.right)
+  const left = fitSegs(segs, Math.max(0, room - rightW - 2))
+  const gap = Math.max(1, room - segsWidth(left) - rightW)
+  return { k: 'line', key, w, segs: fitSegs([...left, { t: ' '.repeat(gap) }, ...more.right], room), buttons: more.buttons }
+}
+
+// Parts joined with " · " on up to `max` lines of `w`: whole parts per line, the last line cut with …
+// (a part longer than a line breaks between its words)
+export function pack(parts, w, max = 2) {
+  const tokens = parts.flatMap((part, i) => (width(part) <= w ? [{ t: part, sep: ' · ' }]
+    : part.split(' ').map((word, j) => ({ t: word, sep: j ? ' ' : ' · ' }))).map((x, j) => (i || j ? x : { ...x, sep: '' })))
+  const lines = ['']
+  for (const { t, sep } of tokens) {
+    const at = lines.length - 1
+    const joined = lines[at] ? lines[at] + sep + t : t
+    if (width(joined) <= w || !lines[at] || lines.length >= max) lines[at] = joined
+    else lines.push(t)
+  }
+  return lines.map((l) => cut(l, w))
 }
 
 // Spans as pr-watch says them: s, min, h, d, then w (never months)

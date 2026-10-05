@@ -256,7 +256,7 @@ class Older(unittest.TestCase):
         facts['refs']['acme-platform'].append('feature/ABC-101-fix')
         s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'ABC-101')
         self.assertEqual(s['done'], 6)
-        self.assertEqual(s['state'], 'waits merge · PR #360')
+        self.assertEqual(s['state'], 'follow-ups · PR #360')
         self.assertEqual([(p['number'], p['state'], p['follow']) for p in s['prs']], [(353, 'MERGED', False), (360, 'OPEN', True)])
         self.assertTrue(s['active'])
         self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-up #360 open')
@@ -271,8 +271,12 @@ class Older(unittest.TestCase):
             facts['refs']['acme-platform'].append(b)
         facts['checks'] = {'369': [{'name': 'build', 'bucket': 'pending'}], '362': [{'name': 'build', 'bucket': 'pass'}]}
         s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'ABC-101')
-        self.assertEqual(s['state'], 'CI running · PR #362, #369')
-        self.assertEqual(s['steps'][4]['fact'], 'follow-ups #362 CI: 1 passed; #369 CI: 1 running')
+        self.assertEqual(s['state'], 'follow-ups · PR #362, #369')
+        # Hand over is the subtask's own PR: done, whatever the follow-ups' CI does; theirs is on their own lines
+        self.assertEqual([x['state'] for x in s['steps']], ['done'] * 6)
+        self.assertEqual(s['steps'][4]['fact'], 'PR #353 into main')
+        self.assertEqual([(p['number'], p['ci']) for p in s['prs']],
+                         [(353, ''), (362, 'CI: 1 passed'), (369, 'CI: 1 running')])
         self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-ups #362, #369 open')
         self.assertEqual(s['next'], 'CI on PR #369 finishes, then review')
 

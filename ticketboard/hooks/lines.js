@@ -2,8 +2,8 @@
 // A row is { key, segs, hover }; a seg is text { t, c, b, d }, a button { btn }, or a painted strip { paint, alt }:
 // register.js draws `paint` as a Raster in the terminal and its `alt` text elsewhere. c is a tone (green, blue,
 // amber, red), turned into the theme's colour by register.js. A `hover` row lights up under the pointer.
-// The look: no boxes; a gradient story bar, one segmented track per subtask, a dot and a word for its state,
-// opened steps as a small tree under their row, keycap buttons at the bottom.
+// The look: rounded cards with padding (story, planning, subtasks, acceptance, next), a gradient story bar, one
+// segmented track per subtask, a dot and a word for its state, opened steps as a small tree, keycap buttons.
 
 const STEP_MARK = { done: ['✓', 'green'], now: ['◐', 'blue'], failed: ['✗', 'red'], todo: ['○', null] }
 const SEG = { done: ['━', 'green'], now: ['━', 'blue'], failed: ['━', 'red'], todo: ['─', null] }
@@ -70,70 +70,80 @@ function stepRows(s, cols, indent, rows) {
   }
 }
 
+// The pane's frame: padding around its edge, and each card's border plus padding inside
+export const EDGE_X = 2
+export const EDGE_Y = 1
+export const CARD_PAD = 1
+export const cardWidth = (cols) => cols - 2 * EDGE_X
+export const innerWidth = (cols) => cardWidth(cols) - 2 - 2 * CARD_PAD
+
+const card = (key, rows, accent) => ({ k: 'card', key, rows, ...(accent ? { accent } : {}) })
+
+// The board as nodes: cards ({ k: 'card', key, rows }) laid out for innerWidth(cols), and loose rows (the buttons)
+// for cardWidth(cols). Story, planning (until done), subtasks, acceptance, next; the buttons under them.
 export function board(data, cols, opened = [], problem = '', clock = {}) {
-  const rows = []
+  const w = innerWidth(cols)
   if (!data || !data.ok) {
-    rows.push({ key: 'why', segs: [T(' '), T(fit(problem || (data && data.why) || 'reading…', cols - 1), { d: true })] })
-    return rows
+    return [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
   }
   const st = data.story
   const subs = data.subtasks
+  const nodes = []
 
-  // Header: key and title, the countdown on the right; then the story's facts
+  // Story: key and title with the countdown on the right, its facts, the bar with its share, the legend
+  const story = []
   const when = clock.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })]
     : clock.left != null ? [T(`↻ ${clock.left}s`, { d: true })] : [T(data.now || '', { d: true })]
-  const whenW = when.reduce((w, s) => w + segWidth(s), 0)
-  const head = [T(' '), T(st.key, { b: true, c: 'blue' }), T('  ')]
-  const titleW = cols - 1 - st.key.length - 2 - whenW - 2
-  rows.push({ key: 'title', segs: spread([...head, T(fit(st.title, titleW), { b: true })], when, cols) })
+  const whenW = when.reduce((n, x) => n + segWidth(x), 0)
+  const titleW = w - st.key.length - 2 - whenW - 2
+  story.push({ key: 'title', segs: spread([T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
   const meta = [st.code, st.kind, subs.length + ' subtasks', data.branch ? 'on ' + data.branch : '',
     data.pinned ? 'pinned' : ''].filter(Boolean).join('  ·  ')
-  rows.push({ key: 'meta', segs: [T(' '), T(fit(meta, cols - 1), { d: true })] })
-  if (problem) rows.push({ key: 'problem', segs: [T(' '), T(fit(problem, cols - 1), { c: 'red' })] })
-  rows.push(blank('g1'))
-
-  // The story bar, its share in big type, the legend under it
+  story.push({ key: 'meta', segs: [T(fit(meta, w), { d: true })] })
+  if (problem) story.push({ key: 'problem', segs: [T(fit(problem, w), { c: 'red' })] })
+  story.push(blank('s1'))
   const b = data.bar
   const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
-  const barW = Math.max(10, cols - 1 - 2 - 4)
-  rows.push({
+  const barW = Math.max(10, w - 2 - 4)
+  story.push({
     key: 'bar',
-    segs: [T(' '), { paint: { key: 'bar', kind: 'bar', columns: barW, parts: b.segments || [], total: b.total }, alt: barAlt(b, barW) },
+    segs: [{ paint: { key: 'bar', kind: 'bar', columns: barW, parts: b.segments || [], total: b.total }, alt: barAlt(b, barW) },
       T('  '), T(pct.padStart(4), { b: true })],
   })
-  const legend = [T(' ')]
+  const legend = []
   for (const l of data.legend) legend.push(T('● ', tone(l.tone)), T(`${l.count} ${l.label}`), T('    '))
   legend.push(T(data.planning.done ? '✓ ' : '○ ', data.planning.done ? { c: 'green' } : { d: true }), T('planning', { d: true }))
-  rows.push({ key: 'legend', segs: spread(legend, [T(`${b.done} of ${b.total} steps`, { d: true })], cols) })
-  rows.push(blank('g2'))
+  story.push({ key: 'legend', segs: spread(legend, [T(`${b.done} of ${b.total} steps`, { d: true })], w) })
+  nodes.push(card('story', story))
 
   // Planning, while steps 1–6 are not all done
   if (!data.planning.done) {
-    rows.push({ key: 'plan-h', segs: [T('   '), label('PLANNING', 10)] })
+    const plan = [{ key: 'plan-h', segs: [label('PLANNING', 10)] }]
     data.planning.steps.forEach((p, i) => {
       const [m, c] = STEP_MARK[p.state] || STEP_MARK.todo
       const last = i === data.planning.steps.length - 1
-      rows.push({
+      plan.push({
         key: 'plan-' + p.name,
-        segs: [T('   '), T(last ? '╰─ ' : '├─ ', { d: true }), T(m, tone(c)), T(' '),
-          T(pad(p.name, 14), p.state === 'todo' ? { d: true } : {}), T(fit(p.fact, cols - 23), { d: true })],
+        segs: [T(last ? '╰─ ' : '├─ ', { d: true }), T(m, tone(c)), T(' '),
+          T(pad(p.name, 14), p.state === 'todo' ? { d: true } : {}), T(fit(p.fact, w - 20), { d: true })],
       })
     })
-    rows.push(blank('g3'))
+    nodes.push(card('planning', plan))
   }
 
   // Subtasks: edge, ▸ key, title, the six-step track, n/6, a dot and a word, the PR or what it waits on
   if (subs.length) {
-    const segW = cols >= 90 ? 2 : 1
+    const rows = []
+    const segW = w >= 86 ? 2 : 1
     const trackW = 6 * segW + 5
     const words = subs.map((s) => stateParts(s.state))
-    const wordW = Math.min(12, Math.max(...words.map((w) => w[0].length)))
-    const detailW = Math.min(14, Math.max(0, ...words.map((w) => w[1].length)))
+    const wordW = Math.min(12, Math.max(...words.map((x) => x[0].length)))
+    const detailW = Math.min(14, Math.max(0, ...words.map((x) => x[1].length)))
     const fixed = 1 + 12 + 2 + trackW + 2 + 3 + 3 + 2 + wordW + 2 + detailW
-    const titleW = Math.max(8, cols - fixed)
+    const titleW = Math.max(8, w - fixed)
     rows.push({
       key: 'sub-h',
-      segs: [T(' '.repeat(3)), label('SUBTASK', 12 + titleW), label('PROGRESS', trackW + 8), label('STATE', 2 + wordW + 2 + detailW)],
+      segs: [T('   '), label('SUBTASK', 12 + titleW), label('PROGRESS', trackW + 8), label('STATE', 2 + wordW + 2 + detailW)],
     })
     subs.forEach((s, i) => {
       const isOpen = opened.includes(s.key)
@@ -150,57 +160,63 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
           T(`${s.done}/${s.steps.length}`, { d: true }), T('   '),
           dot, T(' '), T(pad(word, wordW), tone(s.tone)), T('  '), T(pad(detail, detailW), { d: true })],
       })
-      if (isOpen) stepRows(s, cols, 3, rows)
+      if (isOpen) stepRows(s, w, 3, rows)
     })
-    rows.push(blank('g4'))
+    nodes.push(card('subtasks', rows))
   }
 
   // Acceptance criteria, grouped by state
   const acc = data.acceptance
   if (acc.total) {
-    rows.push({ key: 'acc-h', segs: spread([T('   '), label('ACCEPTANCE', 10)], [T(`${acc.met} of ${acc.total} met`, { d: true })], cols) })
+    const rows = [{ key: 'acc-h', segs: spread([label('ACCEPTANCE', 10)], [T(`${acc.met} of ${acc.total} met`, { d: true })], w) }]
     const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2))
     const whatW = Math.max(...acc.groups.map((g) => g.what.length))
     for (const g of acc.groups) {
       const need = g.need ? [T('  ·  ', { d: true }), T(g.need, { c: 'amber' })] : []
       const needW = g.need ? 5 + g.need.length : 0
-      const room = Math.min(whatW, cols - 3 - 2 - acsW - needW)
+      const room = Math.min(whatW, w - 2 - acsW - needW)
       rows.push({
         key: 'acc-' + g.acs,
-        segs: [T('   '), T(g.mark + ' ', tone(g.tone)), T(pad(g.acs, acsW)), T(need.length ? pad(g.what, room) : fit(g.what, room), { d: true }), ...need],
+        segs: [T(g.mark + ' ', tone(g.tone)), T(pad(g.acs, acsW)), T(need.length ? pad(g.what, room) : fit(g.what, room), { d: true }), ...need],
       })
     }
-    rows.push(blank('g5'))
+    nodes.push(card('acceptance', rows))
   }
 
   // Next, waits, chats: a coloured word, then the line
-  const room = cols - 3 - 8
-  if (data.next) rows.push({ key: 'next', segs: [T('   '), T(pad('Next', 8), { b: true, c: 'blue' }), T(fit(data.next, room))] })
-  if (data.waits) rows.push({ key: 'waits', segs: [T('   '), T(pad('Waits', 8), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
+  const room = w - 8
+  const next = []
+  if (data.next) next.push({ key: 'next', segs: [T(pad('Next', 8), { b: true, c: 'blue' }), T(fit(data.next, room))] })
+  if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', 8), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
   for (const c of data.channels) {
     const open = c.unanswered.length
       ? `${c.unanswered.length} unanswered: ${c.unanswered[0].from} → ${c.unanswered[0].to} ${c.unanswered[0].time}`
       : 'all answered'
     const text = [c.name, c.sides, c.last ? 'last ' + c.last : '', open].filter(Boolean).join('  ·  ')
-    rows.push({
+    next.push({
       key: 'chan-' + c.name,
-      segs: [T('   '), T(pad('Chat', 8), { b: true, d: true }), T(fit(text, room), c.unanswered.length ? { c: 'amber' } : { d: true })],
+      segs: [T(pad('Chat', 8), { b: true, d: true }), T(fit(text, room), c.unanswered.length ? { c: 'amber' } : { d: true })],
     })
   }
-  if (data.next || data.waits || data.channels.length) rows.push(blank('g6'))
+  if (next.length) nodes.push(card('next', next))
 
-  // Keycap buttons: the key, then what it opens
+  // Keycap buttons under the cards, in line with the cards' text
   const bt = data.buttons
   const buttons = []
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
   if (bt.pr) buttons.push({ btn: { key: 'pr', label: bt.pr_label || 'PR', press: 'open:pr', plain: true, hotkey: 'p' } })
   if (bt.channel) buttons.push({ btn: { key: 'channel', label: 'Chat', press: 'open:channel', plain: true, hotkey: 'c' } })
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
-  const segs = [T('   ')]
+  const segs = [T(' '.repeat(1 + CARD_PAD))]
   buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
-  rows.push({ key: 'buttons', segs })
-  return rows
+  nodes.push({ k: 'row', key: 'buttons', segs })
+  return nodes
 }
+
+// Every row of the board, cards opened up: for tests and for counting the pane's height
+export const allRows = (nodes) => nodes.flatMap((n) => (n.k === 'card' ? n.rows : [n]))
+export const height = (nodes) => 2 * EDGE_Y + nodes.reduce((h, n) => h + (n.k === 'card' ? n.rows.length + 2 : 1), 0) +
+  Math.max(0, nodes.length - 1)
 
 // The story bar as text, for a surface with no Raster: each part in its colour, then the track
 function barAlt(b, width) {

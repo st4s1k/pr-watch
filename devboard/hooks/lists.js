@@ -56,12 +56,12 @@ function listCard(key, w, title, items, count, top, empty, more = [], selected =
 export const nextUp = (d, w, top = 0, selected = false) =>
   listCard('next', w, 'Next up', LISTS.next.items(d), ((d.queue || {}).count || 0) + ' in the queue', top, 'The queue is empty.', [], selected)
 
-// The bug runner's list (WORK.md's Bugs), and what waits in inbox/bugs for its next build
+// The bug runner's list as it works it (progress.py lane_list: its inbox/bugs items already in place, so no line of
+// their own: the maintainer, on one shown twice, "duplicate?")
 export function bugList(d, w, top = 0, selected = false) {
-  const inbox = (d.bugs && d.bugs.inbox) || []
   const n = LISTS.bugs.items(d).length
   return listCard('bugs', w, 'Bugs', LISTS.bugs.items(d), n ? n + ' queued for the bug runner' : 'the bug runner\'s list', top, 'No bugs queued.',
-    inbox.length ? [[{ t: '+ ' + inbox.length + ' in inbox/bugs: ', c: 'inactive' }, { t: inbox.join(' · '), d: true }]] : [], selected)
+    [], selected)
 }
 
 // What shipped, newest first, RELEASE_ROWS at a time from `top` (a list like Next up: it scrolls once selected)

@@ -118,9 +118,21 @@ def write_whole(path, data, spare=None, indent=None):
     the folder `spare`, else beside it), then moved over it. A running dashboard, watcher or fake gh that reads it
     meanwhile sees the file as it was, never an empty or half-written one: prwatch.read_state keeps a state file that
     does not parse as <file>.broken and starts again without it, and the fake gh fails on a fixture that does not."""
+    replace_whole(path, lambda out: json.dump(data, out, indent=indent), spare)
+
+
+def set_clock(path, stamp):
+    """The tests' clock file (PR_WATCH_NOW=<file>: prwatch.clock() reads it at every look of a running loop, watcher or
+    dashboard) set to `stamp`, whole. Written in place, a look between the truncate and the write found it empty and
+    clock() took the Mac's real time: a review's status loop then set its next try 10 days after the test's clock."""
+    replace_whole(path, lambda out: out.write(stamp))
+
+
+def replace_whole(path, write, spare=None):
+    """write(out) into a file under another name (in the folder `spare`, else beside it), then moved over `path`."""
     temporary = os.path.join(spare or os.path.dirname(path), os.path.basename(path) + ".test.tmp")
     with open(temporary, "w") as out:
-        json.dump(data, out, indent=indent)
+        write(out)
     os.replace(temporary, path)
 
 
@@ -345,6 +357,13 @@ class Sandbox:
                 data = json.load(source)
             change(data)
             write_whole(path, data, spare=spare)
+
+    def flaky(self, *entries):
+        """fixtures/flaky.json, the calls that fail next ({"match", "times", "error"}: tests/fake-gh/gh), under the fake
+        gh's lock and whole: a gh that counts a try down meanwhile never reads it empty (it dies on that) and never
+        writes back what it read before the test's entries."""
+        with self.fake_gh_lock():
+            write_whole(os.path.join(self.fake, "fixtures", "flaky.json"), list(entries))
 
     def hosts(self, change):
         self.change_fixture(os.path.join(self.fake, "fixtures", "hosts.json"), change)

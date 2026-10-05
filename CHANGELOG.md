@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The unanswered-GitHub test passes every time
+- **Fixed** test_a_read_github_does_not_answer_never_ends_the_loop_three_in_a_row_are_reported failed now and then
+  in full runs. The test moved its clock by rewriting a file in place; the review's status loop read it empty
+  between the two steps and took the Mac's real time, so its next try was set 10 days after the test's clock and
+  never came. The tests' clock files are now written whole, and the tests' failing-call list (flaky.json) is
+  written whole under the fake gh's own lock. The test also waits for the "not refreshed" error before it checks
+  it, in place of a fixed 0.3 s pause. Its assertions stay.
+
 ## v1.73.3 · 2026-10-05
 
 ### The background queue test passes every time

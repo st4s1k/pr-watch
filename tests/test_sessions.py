@@ -25,6 +25,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import prwatch  # noqa: E402
+import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
@@ -64,6 +65,11 @@ background.keep_time()
 
 def at(minutes=0, seconds=0):
     return {"PR_WATCH_NOW": (T0 + timedelta(minutes=minutes, seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def move_clock(path, **when):
+    """The clock file a running process reads (PR_WATCH_NOW=<file>) set to T0 + when, whole (sandbox.set_clock)."""
+    sandbox.set_clock(path, at(**when)["PR_WATCH_NOW"])
 
 
 class Claims(unittest.TestCase):
@@ -291,8 +297,7 @@ class PassCommands(unittest.TestCase):
         self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 215).update(
             headRefName="ABC-12-readme"))                   # a ticket named: the pass starts at step 2
         now = os.path.join(self.box.tmp, "now")
-        with open(now, "w") as out:
-            out.write(at()["PR_WATCH_NOW"])
+        move_clock(now)
         started = self.box.run(WATCH + ["start-pass", "api", "215", "session-a"],
                                env={"PR_WATCH_NOW": now, "PR_WATCH_STATUS_POLL": "0.1"})
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
@@ -324,8 +329,7 @@ class PassCommands(unittest.TestCase):
         time.sleep(0.5)                                     # a few more looks: the clock has not moved
         self.assertEqual(len(pushes()), 1, "a count alone never pushes twice within 20 s")
 
-        with open(now, "w") as out:
-            out.write(at(seconds=21)["PR_WATCH_NOW"])
+        move_clock(now, seconds=21)
         self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 2, timeout=5), "20 s on: the new count is pushed")
         self.assertIn("working, 3 actions so far", pushes()[1])
         act(1)
@@ -344,8 +348,7 @@ class PassCommands(unittest.TestCase):
         say("3 reading the code, 5 of 9 files")
         time.sleep(0.5)
         self.assertEqual(len(pushes()), 3, "a new detail alone: at most one push every 15 s")
-        with open(now, "w") as out:
-            out.write(at(seconds=36)["PR_WATCH_NOW"])
+        move_clock(now, seconds=36)
         self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 4, timeout=5))
         self.assertIn("5 of 9 files", pushes()[3])
         os.remove(self.status)
@@ -368,8 +371,7 @@ class PassCommands(unittest.TestCase):
         return kept, pushes
 
     def move(self, seconds):
-        with open(self.now, "w") as out:
-            out.write(at(seconds=seconds)["PR_WATCH_NOW"])
+        move_clock(self.now, seconds=seconds)
 
     def test_a_read_github_does_not_answer_never_ends_the_loop_three_in_a_row_are_reported(self):
         """Seen: one Wi-Fi blip ended the loop; the lock stayed at its last "Updated" and the finished table said
@@ -384,6 +386,8 @@ class PassCommands(unittest.TestCase):
             time.sleep(0.3)
             self.assertTrue(alive(kept["pid"]), f"{tries} unanswered: the loop goes on")
             self.assertEqual(len(pushes()), 1, "nothing pushed while GitHub does not answer")
+            if tries >= 3:                                  # reported after the gh call has ended: wait for it
+                self.box.wait_for(self.records, step=0.05)
             self.assertEqual([r["message"] for r in self.records()], [unread] if tries >= 3 else [], tries)
         self.assertEqual(unanswered(), 4, "one try per heartbeat, not one per look")
         self.move(600)
@@ -516,8 +520,7 @@ class PassCommands(unittest.TestCase):
         self.assertIn("released api PR 215", stopped.stdout)
 
     def flaky(self, match, times, error="gh: Internal Server Error (HTTP 500)"):
-        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
-            json.dump([{"match": match, "times": times, "error": error}], out)
+        self.box.flaky({"match": match, "times": times, "error": error})
 
     def records(self):
         return [record for record in prwatch.read_errors(self.box.state) if record["source"] == "review passes"]
@@ -784,8 +787,7 @@ class ReviewLevels(unittest.TestCase):
 
     def test_comments_only_takes_its_lock_off_also_when_a_step_fails(self):
         lock_path = self.comments_only_pass()
-        with open(os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json"), "w") as out:
-            json.dump([{"match": "event=COMMENT", "times": 9, "error": "gh: Internal Server Error (HTTP 500)"}], out)
+        self.box.flaky({"match": "event=COMMENT", "times": 9, "error": "gh: Internal Server Error (HTTP 500)"})
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
         self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
         self.assertTrue([m for m in self.posted() if m["path"] == lock_path + "/dismissals"], ended.stdout)
@@ -1045,8 +1047,7 @@ class WatchOwner(unittest.TestCase):
         self.set_clock()
 
     def set_clock(self, **when):
-        with open(self.clock, "w") as out:
-            out.write(at(**when)["PR_WATCH_NOW"])
+        move_clock(self.clock, **when)
 
     def start(self, session, clock):
         result = self.box.run(START, env=clock, stdin=json.dumps({"session_id": session, "hook_event_name": "SessionStart"}))
@@ -1327,8 +1328,7 @@ class Background(unittest.TestCase):
         self.set_clock()
 
     def set_clock(self, **when):
-        with open(self.clock, "w") as out:
-            out.write(at(**when)["PR_WATCH_NOW"])
+        move_clock(self.clock, **when)
 
     def cycle(self, **env):
         # the time keeper a cycle starts sleeps an hour between turns, unless a test says otherwise
@@ -2726,8 +2726,7 @@ class Background(unittest.TestCase):
         self.working()
         self.cycle()
         flaky = os.path.join(self.box.home, ".fake-gh", "fixtures", "flaky.json")
-        with open(flaky, "w") as out:
-            json.dump([{"match": "pr view 215", "times": 9, "error": "HTTP 403: Forbidden"}], out)
+        self.box.flaky({"match": "pr view 215", "times": 9, "error": "HTTP 403: Forbidden"})
         self.set_clock(minutes=5, seconds=10)
         self.cycle(PR_WATCH_TICK="1")                                       # its wait is over: the start step
         self.set_clock(minutes=6)
@@ -4058,8 +4057,7 @@ class Reopen(unittest.TestCase):
         self.set_clock()
 
     def set_clock(self, **when):
-        with open(self.clock, "w") as out:
-            out.write(at(**when)["PR_WATCH_NOW"])
+        move_clock(self.clock, **when)
 
     def cycle(self, **env):
         result = self.box.run(CYCLE, env=dict({"PR_WATCH_NOW": self.clock, "PR_WATCH_BEAT": "3600"}, **env))

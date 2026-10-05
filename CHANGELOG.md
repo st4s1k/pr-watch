@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.5 · 2026-10-06
 
 ### The channel box's session picker has the arrow, as every plain control
 - **Fixed** The rows of the picker of sessions on a PR's branch showed the hand; a plain control has the arrow, as in a

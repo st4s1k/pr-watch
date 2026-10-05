@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.6 · 2026-10-05
 
 ### A finding already in the PR's channel says "in api-199 since 11:56", not Send to channel
 - **Fixed** A finding pr-watch already put into the PR's channel no longer offers Send to channel. That covers the

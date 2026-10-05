@@ -3282,6 +3282,7 @@ function helpHtml(help) {                               // one line of help: the
 }
 function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
   const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
+  const meant = fresh ? [] : ruleLines().filter(row => Object.keys(ruleOf(row, {})).length).map(row => ruleRepo.kept(row.querySelector('[data-q="repo"]')));   // and each rule its repo
   const field = ([key, label, kind, help, section]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
@@ -3312,7 +3313,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
         <div class="raddrow"><input type="text" id="addRepoName" autocomplete="off" placeholder="owner/name" aria-describedby="addRepoErr" aria-controls="repoChoices"><button id="addRepo">Add</button></div>
         <div class="err" id="addRepoErr" hidden></div><div class="rchoices" id="repoChoices" role="listbox" aria-label="Your repos" hidden></div></div></div>
     <div class="repo-actions"><span id="teamBox"></span></div></div>
-    ${rulesField(cfg, errors)}`,
+    ${rulesField(cfg, errors, meant)}`,
     claude: `<div class="field" id="permField"><span class="name">Permission rules</span>
       <div class="help">${helpHtml("Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them. Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.")}</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
@@ -3461,25 +3462,23 @@ function addMembers(group) {                           // Enter or +: the typed 
   });
   box.value = "";
 }
-function ruleLine(rule, repos, told) {
-  const repo = rule.repo || "", who = rule.group || rule.author || "";
+function ruleLine(rule, told, kept) {                  // its repo's choices come from the repos as edited (followRules); kept: ruleRepo.kept()
+  const who = rule.group || rule.author || "";
   const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
   const fixes = rule.suggest_conflicts === true ? "on" : rule.suggest_conflicts === false ? "off" : "";
-  const names = repos.map(r => r.name || (r.repo || "").split("/").pop()).filter(Boolean);
-  if (repo && !names.includes(repo)) names.push(repo);  // a rule on a repo written by hand, or no longer watched: kept
-  return `<div class="ruleline"${toldAttr(told)}><select data-q="repo" aria-label="Repo">${options([["", "Any repo"], ...names.map(n => [n, n])], repo)}</select>`
+  return `<div class="ruleline"${toldAttr(told)}><select data-q="repo" aria-label="Repo" data-given="${esc(rule.repo || "")}" data-meant="${esc(kept && kept.value === (rule.repo || "") ? kept.repo : "")}"></select>`
     + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
     + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
     + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
     + `<select data-q="suggest_conflicts" aria-label="A PR in conflict with main: a short pass suggests the resolution, none, or as above"${rule.review_level === "none" ? " hidden" : ""}>${options(RULE_CONFLICTS, fixes)}</select>`
     + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
 }
-function rulesField(cfg, errors) {
+function rulesField(cfg, errors, meant) {
   const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
   return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}><span class="name">Rules</span>
     <div class="help">${helpHtml("For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings in Reviews; of two at the same level, the lower one.")}</div>
     <div class="err" id="e_rules" hidden></div>
-    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map((r, i) => ruleLine(r, cfg.repos || [], errors["rules." + i])).join("")}</div>
+    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map((r, i) => ruleLine(r, errors["rules." + i], meant[i])).join("")}</div>
     <div class="repo-actions"><button id="addRule">Add rule</button></div>
     <div class="help"><b>Groups</b>: a name for a list of authors, used in any rule, e.g. the members of another team.</div>
     <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins, errors["groups." + name])).join("")}</div>
@@ -3488,13 +3487,12 @@ function rulesField(cfg, errors) {
     <datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
 }
 function wireRules() {
-  const repos = () => readForm().repos;
   const again = () => { authorChoices(); ruleWarnings(); cfgEdited(); };
-  $("addRule").onclick = () => { $("ruleRows").insertAdjacentHTML("beforeend", ruleLine({}, repos())); wireRuleRows(again); $("ruleRows").lastElementChild.querySelector("input").focus(); again(); };
+  $("addRule").onclick = () => { $("ruleRows").insertAdjacentHTML("beforeend", ruleLine({})); followRules(); wireRuleRows(again); $("ruleRows").lastElementChild.querySelector("input").focus(); again(); };
   $("addGroup").onclick = () => { $("groupRows").insertAdjacentHTML("beforeend", groupLine("", [])); wireRuleRows(again); $("groupRows").lastElementChild.querySelector("input").focus(); again(); };
-  wireRuleRows(again);
-  authorChoices(); ruleWarnings();
+  wireRuleRows(again); followRules(); authorChoices(); ruleWarnings();
 }
+function followRules() { ruleRepo.follow(document.querySelectorAll('#ruleRows [data-q="repo"]'), ruleRepo.watched(watchedRepos(), defaultHost())); }
 function wireRuleRows(again) {
   document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.closest(".ruleline, .gline").remove(); again(); });
   document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
@@ -3642,8 +3640,8 @@ function checkRows() {                                  // each row of Repos & r
   document.querySelectorAll("#groupRows .gline").forEach(row => { const group = groupOf(row); rowCheck.show(row, blankGroup(group) ? null : rowCheck.group(...group, rules), "data-g"); });
   let number = 0;                                       // a rule's number as Save gives it: blank rows are left out
   ruleLines().forEach(row => { const rule = ruleOf(row, groups); rowCheck.show(row, Object.keys(rule).length ? rowCheck.rule(rule, ++number, groups, rules) : null, "data-q"); });
-  const lines = watchedLines(), get = (row, k) => row.querySelector(`[data-r="${k}"]`).value.trim();
-  rowCheck.repos(lines.map(row => ({repo: row.dataset.repo, name: get(row, "name"), host: get(row, "host")})), rules)
+  const lines = watchedLines();
+  rowCheck.repos(watchedRepos(), rules)
     .forEach((problem, i) => rowCheck.show(lines[i], problem, "data-r", lineField));   // Save's alone: a folder, what gh reads
   document.querySelectorAll("#repoRows .rline.gone").forEach(row => rowCheck.mark(row, ""));
 }
@@ -3720,6 +3718,7 @@ $("cfgForm").addEventListener("input", e => {
     $("repoField").classList.remove("bad"); $("repoField").querySelector(":scope > .err").remove();
   }
   if (e.target.closest("#repoRows")) countRepos();
+  if (e.target.closest("#repoRows, #ruleRows") || e.target.id === "f_github_host") followRules();   // a rename shows in the rules at once (ui/rulerepo/)
   cfgEdited();
 });
 $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line field saves, once Save shows
@@ -4055,6 +4054,7 @@ function stopLine(row, gone) {
   row.dispatchEvent(new Event("input", {bubbles: true}));
 }
 function watchedLines() { return [...document.querySelectorAll("#repoRows .rline:not(.gone)")]; }
+function watchedRepos() { return watchedLines().map(row => { const get = k => row.querySelector(`[data-r="${k}"]`).value.trim(); return {repo: row.dataset.repo, name: get("name"), host: get("host")}; }); }   // as Save sends them
 function countRepos() { $("repoCount").textContent = `${watchedLines().length} watched`; }
 function addRepo(typed) {                               // from the search or typed; checked against GitHub on Save
   const full = typed.trim(), box = $("addRepoErr"), say = text => { box.textContent = text; box.hidden = !text; };

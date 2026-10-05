@@ -38,7 +38,11 @@ folder or any repo.
   lists every element read.py parses. Change the skill and the board together (the maintainer, 2026-10-06:
   "ticketboard is tightly related to the ticket-workflow, you should work both in agreement and harmony, highly
   integrated"). 0.9.0: the `## Acceptance` table (AC, What, Proven by `Class#method`, In) gives each AC its state:
-  met, tested, CI running, failing, test not found, drafted, untested, ignored.
+  met, tested, CI running, failing, test not found, drafted, untested, ignored. `NFR <name>` rows are listed apart; a
+  Proven by in plain words (a one-time check, a code reading) follows its subtask's PR, marked "not a test".
+- 0.9.5: the Branches card (was Stack) draws every open PR of the story, standalone or stacked, as one tree per repo
+  rooted at that repo's default branch by its real name (the maintainer: "one ticket can have multiple stacks of
+  branches", "I want to see the main branch name somewhere as the root").
 - WORK.md as the ticket-workflow skill writes it (`~/.claude/skills/ticket-workflow/SKILL.md`, step 6): title, the
   subtask table, build order, `## Done` / `## In progress` / `## Todo` with per-subtask `### API-…` checklists,
   blockers, `AC n` in todo items.

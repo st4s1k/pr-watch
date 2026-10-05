@@ -362,6 +362,21 @@ export default {
  },
  "stack": [
   {
+   "repo": "acme-platform",
+   "base": "main",
+   "nodes": [
+    {
+     "branch": "feature/ABC-101",
+     "number": 353,
+     "url": "https://github.example/acme/acme-platform/pull/353",
+     "key": "ABC-101",
+     "mine": true,
+     "title": "Schema dry-run and optional revision in InvoiceIssued"
+    }
+   ]
+  },
+  {
+   "repo": "acme-invoices",
    "base": "main",
    "nodes": [
     {

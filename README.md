@@ -6,6 +6,9 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - At the top, what other things call by path: `run-queue.sh` and `runner-prompt.md` (the runner), `progress.py` and
   `usage.py` (the progress skill, the dev board, the usage hook), `session-size-reminder.py` (a hook), `gate.json`.
+  `progress.py` shows the item in flight in four stages (Build, Check: its changed scripts parse, Push, Release) and
+  the tests job (`testsjob.py` reads `tests-job.json` and its lines in queue.log, apart from the items'; `--tests-job
+  <file>` reads another state file).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live) and
   `ship.py` (build sessions run it).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
@@ -13,13 +16,16 @@ Layout:
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
-  the stages, the build's cost against the usual one), Usage, Next up · Released (with each item's cost) · Waiting,
+  the stages Build, Check, Push, Release, the build's cost against the usual one), Tests job beside it (the full
+  suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
+  queued as bug items; idle with its last result; amber when not running), Usage, Next up · Released (with each item's cost) · Waiting,
   and Sessions (PR Watch's named from its records) and the log behind buttons. Two columns from 110 columns; narrower,
-  a stage per line and a calm week in one line. One toast per session for a stop, a failed test, a release or a new
-  Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
+  a stage per line and a calm week in one line. One toast per session for a stop, a failed test, a release, a tests
+  job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there, and `python3 -m unittest discover -s
-  tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text. Spec: `specs/devboard.md`.
+  tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node preview.mjs <json> <columns>`). Spec:
+  `specs/devboard.md`.
 - `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, PR Watch's sessions, costs); read
   only: never writes into PR Watch's folder, never types into a session.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the

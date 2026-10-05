@@ -184,6 +184,19 @@ class Costs(unittest.TestCase):
         self.assertEqual(paid["by_subject"]["The tests never show a notification"], 8.6)
         self.assertNotIn("Old name", paid["by_subject"])
 
+    def test_a_fix_after_a_check_that_did_not_parse_takes_the_build_with_it(self):
+        log = ["2026-10-06 01:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-06T19:00:00Z (80 replies)",
+               "2026-10-06 01:11   1111111 does not parse: bin/x.py",
+               "2026-10-06 01:15   fix session: READY 3333333bbbb fix · 0.20 M units since 2026-10-06T20:00:00Z (12 replies)",
+               "2026-10-06 01:15   3333333 parses (the tests job tests its release)"]
+        subjects = {"1111111": "Old name", "3333333": "New name"}
+        real, bs.run = bs.run, lambda *c: "".join(f"{s[:7]}\t{s}\t{subjects[s[:7]]}\n" for s in c[6:] if s[:7] in subjects)
+        try:
+            paid = bs.costs(log, "/repo")
+        finally:
+            bs.run = real
+        self.assertEqual(paid["by_subject"], {"New name": 1.86})
+
 
 if __name__ == "__main__":
     unittest.main()

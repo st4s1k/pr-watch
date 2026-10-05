@@ -119,7 +119,8 @@ export function sessions(d, w, ui, wide) {
     group('g-runner', gw, 'Runner', s.runner.length, s.runner.flatMap((r) => session('s-' + r.pid, gw,
       { name: r.label + ' · pid ' + r.pid, state: 'busy', minutes: r.minutes, folder: r.cost != null ? r.cost.toFixed(2) + ' M units so far' : '' },
       { bold: true, buttons: [{ key: 'end-' + r.pid, label: 'End', end: r }] })),
-      d.testing ? 'The suite runs without a Claude session.' : 'No runner session now.'),
+      d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
+        ? 'The tests job runs without a Claude session.' : 'No runner session now.'),
     group('g-reviews', gw, 'PR Watch', s.reviews.filter((r) => r.kind !== 'timer').length,
       s.reviews.flatMap((r, i) => session('rv' + i, gw, r)), 'No PR Watch sessions.'),
     group('g-yours', gw, 'Your pr-watch sessions', s.other.length, [
@@ -131,8 +132,8 @@ export function sessions(d, w, ui, wide) {
   return card('sessions', w, [head, { k: cols > 1 ? 'row' : 'col', key: 'groups', gap: 2, children: groups }])
 }
 
-const OK = /READY|ALL CHECKS PASSED|released v|pushed \w+ to main|quick checks/
-const WARN = /stopping|stopped|watchdog|failed|FAIL|parked|no result line|paused|limit/
+const OK = /READY|ALL CHECKS PASSED|released v|pushed \w+ to main|quick checks|\w{7} parses|^tests v\S+: passed/
+const WARN = /stopping|stopped|watchdog|failed|FAIL|parked|no result line|paused|limit|does not parse|already queued|: place \d+ of/
 
 export function log(d, w) {
   const iw = inside(w)

@@ -1,6 +1,7 @@
 // devboard: /devboard opens a pane with everything the pr-watch development flow runs: the runner and its watchdog,
-// the item in flight with its journey (build, tests, push, release), the week's usage, what comes next, what
-// shipped, what waits on the side, and the sessions and the log behind buttons. Read again every 5 s while it is
+// the item in flight with its journey (build, check, push, release), the tests job (the full suite on each release,
+// beside the builds), the week's usage, what comes next, what shipped, what waits on the side, and the sessions and
+// the log behind buttons. Read again every 5 s while it is
 // open; one line under the prompt, read every 30 s while it is closed. Every number comes from
 // `progress.py --peek --json`: words.js and lists.js lay it out, paint.js paints the bars, this file draws.
 // Motion (the light along the running stage, spinners, a busy session's dot) is repainted with $.ui.blit at about
@@ -36,9 +37,9 @@ let theme = 'dark'      // /config's theme: the Raster colours follow it
 let moving = []         // what the last drawing animates: { key, draw, columns }
 let surface = ''
 let frame = 0
-// What a toast has already said in this session (a stop, a failed test, a release, a Stuck row): each once. It lives
-// in $.state, so a reload of the module does not say it again; the releases that shipped before the session are
-// noted without a toast.
+// What a toast has already said in this session (a stop, a failed test, a release, a failed tests job run, a Stuck
+// row): each once. It lives in $.state, so a reload of the module does not say it again; the releases that shipped
+// before the session are noted without a toast.
 const told = atom({ plugin: 'devboard', key: 'told' }, [])
 
 // The cells of one painted node at a frame
@@ -96,7 +97,7 @@ async function tell($) {
   const fresh = notes(data).filter((n) => !said.includes(n.key))
   if (!fresh.length) return
   const first = !said.includes('baseline')
-  for (const n of fresh) if (!(first && n.release)) $.ui.toast(n.text)
+  for (const n of fresh) if (!(first && n.quiet)) $.ui.toast(n.text)
   await update($, told, (old) => [...old, ...(first ? ['baseline'] : []), ...fresh.map((n) => n.key)])
 }
 
@@ -253,6 +254,7 @@ export function register(on) {
         case 'card':
           return Box({
             key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
+            ...(n.grow ? { flexGrow: 1 } : {}),
             ...(n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),
             ...(n.bg ? { backgroundColor: n.bg } : {}),
             children: n.children.map(draw),

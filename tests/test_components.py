@@ -49,7 +49,7 @@ class Components(unittest.TestCase):
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
-        installed = cls.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
         _, cls.base, cls.token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 

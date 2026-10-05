@@ -18,5 +18,10 @@
     "dashboard/index.html": 4593,
     "dashboard/server.py": 3888,
     "dashboard/setup.html": 782
+  },
+  "suite": {
+    "chrome_starts": 58,
+    "installs": 49,
+    "server_starts": 311
   }
 }

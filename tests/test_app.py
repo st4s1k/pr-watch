@@ -1196,7 +1196,7 @@ class Unbuilt(unittest.TestCase, App):
         self.box.edit_config(lambda c: c.pop("state_dir", None))   # the checkout's default: ~/.pr-watch
         shared = os.path.join(self.box.home, ".pr-watch")
         quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
-        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env=quiet)
+        installed = self.box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         _, base, token = self.box.start_server(env=dict(self.env, **quiet), repo=os.path.join(self.app, PART))
         app = Client(base, token)
@@ -1263,7 +1263,7 @@ class Unbuilt(unittest.TestCase, App):
         copy that stopped since the page offered it is a warning there."""
         os.remove(self.config)
         quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
-        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env=quiet)
+        installed = self.box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         with open(self.box.config, "w") as out:
             out.write("{ not json")

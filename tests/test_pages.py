@@ -272,7 +272,7 @@ class Pages(unittest.TestCase):
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
-        installed = cls.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
         proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         cls.base, cls.token = base, token
@@ -322,7 +322,7 @@ class Pages(unittest.TestCase):
         dashboard had, says what is wrong on its red line, and Settings shows that instead of a form of defaults."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         good = box.read("config.json")
         with open(box.config + ".bak", "w") as out:
             out.write(good)
@@ -353,7 +353,7 @@ class Pages(unittest.TestCase):
         strip says what stops, with its own Power on."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}", box=box)
         self.assertEqual(page.js("[$('controls').lastElementChild.id, $('powerBtn').getAttribute('aria-label')]"),
@@ -459,7 +459,7 @@ class Pages(unittest.TestCase):
         prompt is for a coding assistant session already open in the repo: no repo, PR or branch line."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         head = "1990000000000000000000000000000000000199"
         link = f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"
         hint = lambda on, what="a push": (f"The next private review starts after {what}." if on
@@ -637,7 +637,7 @@ class Pages(unittest.TestCase):
         all of them to be collapsible"."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         # six PRs, in the server's order the reverse of the page's; set again before each look (a status read replaces them)
@@ -725,7 +725,7 @@ class Pages(unittest.TestCase):
         anything dangerous, it's up to the individual user's session"."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         run = "https://github.com/acme/api/actions/runs/1990"
         own = lambda change: box.repo("acme/api", lambda d: change(next(p for p in d["prs"] if p["number"] == 199)))
         own(lambda pr: pr.update(statusCheckRollup=[{"__typename": "StatusContext", "context": "Stale main",
@@ -838,7 +838,7 @@ class Pages(unittest.TestCase):
         to Auto-rebase on the My PRs title; a flip saves auto_fix.on at once, one settings.log line."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-autofix-switch]')")
         box_js = "document.querySelector('[data-autofix-switch]')"
@@ -862,7 +862,7 @@ class Pages(unittest.TestCase):
         of this head stays red with its details, and a push it made says what it did."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         head = "1990000000000000000000000000000000000199"
         box.repo("acme/api", lambda d: d.update(behind={head: 2}))
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
@@ -916,7 +916,7 @@ class Pages(unittest.TestCase):
         the row."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         head = "1990000000000000000000000000000000000199"
         box.repo("acme/api", lambda d: (d.update(behind={head: 2}), next(p for p in d["prs"] if p["number"] == 199).update(
             headRefName="feature/x", latestReviews=[{"author": {"login": "lena"}, "state": "APPROVED"}])))
@@ -967,7 +967,7 @@ class Pages(unittest.TestCase):
         api-199 since 18:40", muted, and Send all stays for the one not sent."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
                   "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
                                 "fix": "", "since": "new", "mark": ""},
@@ -1006,7 +1006,7 @@ class Pages(unittest.TestCase):
         (its name, who joined, the latest message, the join line with Copy, Close) in place of the button."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
                   "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
                                 "fix": "", "since": "new", "mark": ""},
@@ -1107,7 +1107,7 @@ class Pages(unittest.TestCase):
         the card's edge), and stays open or folded as it was left across status reads, until a new head."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         box.repo("acme/web", lambda d: d["prs"].append({"number": 82, "title": "Tidy the cart", "author": {"login": "octo-reviewer"},
                                                         "additions": 12, "deletions": 3, "headRefOid": "0820000000000000000000000000000000000082"}))
         path = "billing-service/src/main/java/com/example/billing/application/charging/DoubleChargeGuardService.java"
@@ -1954,7 +1954,7 @@ class Pages(unittest.TestCase):
         the next update shows the short note. Opened by hand: no box. Settings → Updates turns it back on."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         self.seen("v0.0.1", box)
         page = self.page(f"{base}/?t={token}", box=box)
@@ -4752,7 +4752,7 @@ class Pages(unittest.TestCase):
         and the PR it starts after."""
         box = Sandbox()                                   # its own server: api #215 and #209 wait, nothing runs
         self.addCleanup(box.close)
-        installed = box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         box.background_on()
         slow, go = os.path.join(box.home, "slow-git"), os.path.join(box.home, "fetch-go")

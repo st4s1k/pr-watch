@@ -328,7 +328,7 @@ class Phone(unittest.TestCase):
     def test_uninstall_switches_it_off(self):
         self.start()
         self.box.stop(self.proc)
-        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = self.box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         self.proc, self.base, self.token = self.box.start_server()
         self.port = int(self.base.rsplit(":", 1)[1])

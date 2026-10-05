@@ -595,7 +595,7 @@ class Changes(unittest.TestCase):
 
     def test_a_missing_repo_is_not_github_down(self):
         """Item: "Could not resolve to a Repository" (a renamed or missing repo) showed as GitHub down."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         for full in ("acme/api", "acme/web"):
             self.box.repo(full, lambda r, full=full: r.update(
                 error=f"GraphQL: Could not resolve to a Repository with the name '{full}'. (repository)"))
@@ -624,7 +624,7 @@ class Changes(unittest.TestCase):
         """The maintainer: "I like manual cause it implies something, that the user should press the button, but pause
         doesn't do this". Manual is the one way to stop the automatic checks: no pause or resume action is left, and
         Check now still checks in Manual."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         for action in ("pause", "resume"):
             code, answer = self.api.call("/api/action", {"action": action})
             self.assertEqual((code, answer), (400, {"error": "unknown action"}), action)
@@ -639,7 +639,7 @@ class Changes(unittest.TestCase):
     def test_an_interval_picked_in_manual_checks_at_once(self):
         """Out of Manual by the picker: a check at once, as Check now does, not an interval after the last one."""
         self.box.edit_config(lambda c: c.update(check_interval=0))
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/action", {"action": "run"})[0], 200)   # a check that just ended
         last = self.api.status()["watcher"]["lastEnd"]
         code, answer = self.api.call("/api/action", {"action": "interval", "seconds": 300})
@@ -655,7 +655,7 @@ class Changes(unittest.TestCase):
         """Shut down: the job disabled and booted out, so it stays off after a login or a restart (the marker in the
         state folder, not config.json); Check now waits for Power on; off by choice is no error.
         Power on: enabled, loaded again, and a check at once."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         os.remove(os.path.join(self.box.state, ".pr-watchd.check-now"))     # install's own first check
         target = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
         before = len(self.box.launchctl())
@@ -687,7 +687,7 @@ class Changes(unittest.TestCase):
 
     def test_power_on_in_manual_starts_no_check(self):
         self.box.edit_config(lambda c: c.update(check_interval=0))
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
         code, answer = self.api.call("/api/action", {"action": "power-on"})
         self.assertEqual((code, answer["message"]), (200, "Watcher on, manual: checks only when you press Check now"))
@@ -695,7 +695,7 @@ class Changes(unittest.TestCase):
 
     def test_shut_down_posts_nothing_on_github(self):
         """The Stale-main guard left pr-watch: Shut down has no holds to ask about; an old page's "release" does nothing."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         code, answer = self.api.call("/api/action", {"action": "shutdown", "release": ["web#80"]})
         self.assertEqual(code, 200, answer)
         self.assertEqual(self.box.mutations(), [])
@@ -703,7 +703,7 @@ class Changes(unittest.TestCase):
     def test_a_power_on_that_fails_stays_off_and_install_or_uninstall_clear_it(self):
         """launchd refuses the job: Power on says so and leaves it off (since as before, disabled again). Install
         powers it on; Uninstall leaves no disabled job and no marker behind."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
         marker = os.path.join(self.box.state, ".pr-watchd.off")
         label = f"test.pr-watch.{self.box.id}"
@@ -717,7 +717,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(answer["status"]["health"]["kind"], "off")
         self.assertFalse(os.path.exists(os.path.join(self.box.state, ".pr-watchd.check-now")))
         os.remove(os.path.join(self.box.fake, "launchd", label + ".refused"))
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertFalse(os.path.exists(marker), "Install powers it on")
         self.assertTrue(self.api.status()["watcher"]["running"])
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
@@ -728,7 +728,7 @@ class Changes(unittest.TestCase):
 
     def test_a_settings_change_while_off_keeps_it_off(self):
         """A new interval (Manual on: the plist changes) or an update's reapply rewrites the plist, and loads nothing."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
         with open(self.plist()) as written:
             old = written.read()
@@ -742,7 +742,7 @@ class Changes(unittest.TestCase):
             self.assertNotEqual(written.read(), old, "the plist is the new one")
 
     def test_check_now_says_what_it_did(self):
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         code, answer = self.api.call("/api/action", {"action": "run"})
         self.assertEqual(code, 200, answer)
         self.assertIn("new PR by", answer["message"])
@@ -758,7 +758,7 @@ class Changes(unittest.TestCase):
         """/api/summary, which the desktop app asks at each event: the PRs waiting for your pass at the last check,
         less the one under review (api #214, "Reviewing now": claimed here, and its lock on the cards): the
         dashboard's Your turn."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         marks = os.path.join(self.box.state, "review", "api.json")
         with open(marks) as source:
             state = json.load(source)
@@ -830,7 +830,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(mode, "0o600")
 
     def test_chip_after_one_failed_cycle_and_recent_stays_clean(self):
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.box.repo("acme/api", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
         self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))   # down
         self.box.run(["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")])
@@ -1468,7 +1468,7 @@ class Reload(unittest.TestCase):
     def test_a_new_interval_needs_no_reload_and_a_new_label_keeps_the_fake_gh_first_in_the_job(self):
         """The watcher reads check_interval at each start (every 10 s): a Settings save of it alone reloads nothing."""
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             proc, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             api = Client(base, token)
             _, saved = api.call("/api/config")
@@ -1496,7 +1496,7 @@ class UiKept(unittest.TestCase):
 
     def test_the_theme_is_kept_by_pr_watch_and_given_to_each_page_of_a_server_on_another_port(self):
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             env = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
             proc, base, token = box.start_server(env=env)
             api, ui = Client(base, token), os.path.join(box.state, "ui.json")
@@ -1526,7 +1526,7 @@ class UiKept(unittest.TestCase):
 
     def test_a_start_takes_its_saved_port_back_once_it_frees_up(self):
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             env = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
             proc, base, _ = box.start_server(env=env)
             box.stop(proc)
@@ -1546,7 +1546,7 @@ class IntervalPresets(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox()
         self.addCleanup(self.box.close)
-        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = self.box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         self.proc, base, token = self.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         self.api = Client(base, token)
@@ -1752,7 +1752,7 @@ class IntervalPresets(unittest.TestCase):
         self.assertEqual([item["text"] for item in self.api.call("/api/activity?kind=config")[1]["items"]],
                          [f"Watcher moved here from {away['where']}"], "in the Activity panel")
         self.elsewhere()
-        installed = self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        installed = self.box.install()
         self.assertIn(f"the watcher runs {away['where']} now: this install moves it here, and that copy stops checking",
                       installed.stdout)
         self.assertEqual(self.job()["ProgramArguments"][-1], os.path.join(REPO, "bin", "pr-watchd.py"))
@@ -2446,7 +2446,7 @@ class BackgroundSessions(unittest.TestCase):
         """The app's Quit: the watcher off as Shut down, marked "quit"; api #209's pass stopped as its Stop, web #77's
         window closed, the timer too; the dashboard stopped. Nothing of PR Watch runs after it (the uninstall's
         check). The app's next start (reopen) powers it on and checks at once, once."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/summary")[1]["running"], ["api #209"], "the app names it before it quits")
         target = f"gui/{os.getuid()}/test.pr-watch.{self.box.id}"
         self.assertEqual(self.quit(), [["disable", target], ["bootout", target]])
@@ -2470,7 +2470,7 @@ class BackgroundSessions(unittest.TestCase):
     def test_a_power_on_at_start_that_fails_stays_a_quit(self):
         """launchd refuses the job at the app's start: still off, and still "quit", so the next start tries again. A
         step of Quit that fails never keeps the next from running."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         label = f"test.pr-watch.{self.box.id}"
         with open(os.path.join(self.box.fake, "launchd", label + ".stuck"), "w"):
             pass
@@ -2494,7 +2494,7 @@ class BackgroundSessions(unittest.TestCase):
         """Shut down, then Quit, then the app's start: still off until Power on (the marker keeps its "shut down"
         and its time); the sessions and the dashboard stop all the same. A marker of a version before Quit (no
         "by") is a Shut down too."""
-        self.box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        self.box.install()
         self.assertEqual(self.api.call("/api/action", {"action": "shutdown"})[0], 200)
         marker = self.box.state_file(".pr-watchd.off")
         self.assertEqual(json.loads(marker)["by"], "shut down")
@@ -3165,7 +3165,7 @@ class Wizard(unittest.TestCase):
         """Item: nothing of pr-watch keeps running. The uninstall stops every dashboard of this install (an older one
         too), never another install's; the one that ran it stops once it answered; the last line says so."""
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             proc, base, token = box.start_server()
             pids = os.path.join(box.state, ".dashboard-pids")
             self.assertTrue(os.path.exists(os.path.join(pids, str(proc.pid))), "each dashboard writes its pid")
@@ -3188,7 +3188,7 @@ class Wizard(unittest.TestCase):
 
     def test_uninstall_without_keep_my_settings_removes_what_it_wrote(self):
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             with open(box.config) as source:
                 logs = os.path.join(box.home, "Library", "Logs", json.load(source)["title"])
             os.makedirs(logs)
@@ -3204,7 +3204,7 @@ class Wizard(unittest.TestCase):
     def test_uninstall_says_what_still_runs(self):
         """A job launchd will not let go of: the uninstall goes on, and its last check names it and why."""
         with Sandbox() as box:
-            box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            box.install()
             label = f"test.pr-watch.{box.id}"
             open(os.path.join(box.fake, "launchd", label + ".stuck"), "w").close()
             result = box.run(["./uninstall.sh"])

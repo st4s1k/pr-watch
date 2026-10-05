@@ -1,5 +1,6 @@
 """The test harness cleans up after itself: no temp folder is left once a test is done (tests/run.sh also fails
 when one is). tests/run.sh runs the tests side by side (tests/parallel.py), and no test takes another's ports."""
+import glob
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -19,11 +21,23 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
+import budget  # noqa: E402
 import filelock  # noqa: E402
+import installs  # noqa: E402
 import prwatch  # noqa: E402
 import parallel  # noqa: E402
 import sandbox  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
+
+
+def counting(test):
+    """A folder of counts of the test's own (tests/budget.py), as tests/run.sh gives a run: {kind: count} from it."""
+    folder = tempfile.mkdtemp(prefix="pr-watch-counts-")
+    test.addCleanup(shutil.rmtree, folder, True)
+    patch = mock.patch.dict(os.environ, PR_WATCH_TEST_COUNTS=folder)
+    patch.start()
+    test.addCleanup(patch.stop)
+    return lambda: budget.totals(folder)
 
 
 class Cleanup(unittest.TestCase):
@@ -473,11 +487,208 @@ class BusyMac(unittest.TestCase):
                       f'exec "{browser.CHROME}" "$@"\n')
         os.chmod(fake, 0o755)
         with mock.patch.object(browser, "CHROME", fake):
-            page = browser.Browser(self.box)
+            chrome = browser.Chrome()                     # a Chrome of its own, not this process's
+        self.addCleanup(chrome.close)
+        page = browser.Browser(self.box, chrome=chrome)
         self.addCleanup(page.close)
         self.assertEqual(page.js("1 + 1"), 2)
         with open(tries) as source:
             self.assertEqual(len(source.read().splitlines()), 2)
+
+
+class InstallCopies(unittest.TestCase):
+    """The queue item "the test suite sets up once per class": install.sh runs once per starting state, and every
+    sandbox that starts the same way gets a copy of what it did, every path moved to its own folder."""
+
+    def setUp(self):
+        store = tempfile.mkdtemp(prefix="pr-watch-installs-")       # templates of this test's own, not the run's
+        self.addCleanup(shutil.rmtree, store, True)
+        patch = mock.patch.object(installs, "_store", store)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.counts = counting(self)
+
+    def box(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        return box
+
+    def same(self, box):
+        """The sandbox's files, its own folder, id and times written alike, without the fake gh's lock."""
+        found = {}
+        for path, (kind, mode, data) in installs.files(box.home).items():
+            if not path.endswith(".lock"):
+                path, data = installs.general(box, path, data)
+                found[path] = (kind, mode, data)
+        return found
+
+    def test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder(self):
+        real, copied = self.box(), self.box()
+        first, second = real.install(), copied.install()
+        self.assertEqual(self.counts()["installs"], 1, "the second sandbox starts the same way: a copy")
+        self.assertEqual(self.counts()["install_copies"], 1)
+        self.assertEqual(installs.strays(copied.home), [])
+        self.assertEqual(self.same(copied), self.same(real))
+        self.assertEqual(second.returncode, 0)
+        self.assertEqual(second.stdout, first.stdout.replace(real.home, copied.home).replace(real.id, copied.id))
+        self.assertIn(copied.home, second.stdout)
+        plist = os.path.join(copied.home, "Library", "LaunchAgents", f"test.pr-watch.{copied.id}.plist")
+        with open(plist) as source:
+            self.assertIn(f"<string>{copied.home}/state</string>", source.read())
+        self.assertEqual(copied.launchctl()[-1], ["bootstrap", f"gui/{os.getuid()}", plist])
+
+    def test_a_sandbox_that_starts_otherwise_installs_for_real(self):
+        self.box().install()
+        manual = self.box()
+        manual.edit_config(lambda c: c.update(check_interval=0))
+        manual.install()
+        self.assertEqual(self.counts()["installs"], 2)
+        plist = os.path.join(manual.home, "Library", "LaunchAgents", f"test.pr-watch.{manual.id}.plist")
+        with open(plist) as source:
+            self.assertRegex(source.read(), r"<key>RunAtLoad</key>\s*<false/>")
+        self.assertFalse(os.path.exists(os.path.join(manual.state, ".pr-watchd.check-now")))
+
+    def test_an_install_that_leaves_the_watcher_running_is_never_copied(self):
+        self.box().install(env={})                        # the fake launchd runs the watcher's first cycle
+        self.box().install(env={})
+        self.assertEqual(self.counts()["installs"], 2)
+        self.assertEqual(glob.glob(os.path.join(installs.store(), "*", "install.json")), [])
+
+    def test_a_sandbox_whose_dashboard_runs_installs_for_real_and_keeps_nothing(self):
+        busy = self.box()
+        busy.start_server()                               # it writes into the state folder whenever it likes
+        busy.install()
+        self.assertEqual(glob.glob(os.path.join(installs.store(), "*", "install.json")), [])
+        self.box().install()
+        self.assertEqual(self.counts()["installs"], 2)
+
+    def test_a_copy_that_names_another_folder_or_points_outside_is_refused(self):
+        real = self.box()
+        real.install()
+        kept = glob.glob(os.path.join(installs.store(), "*", "files", "*"))   # the template's files
+        self.assertTrue(kept)
+        for path in kept:
+            with open(path, "ab") as out:
+                out.write(b"\n/private/tmp/pr-watch-sandbox-elsewhere/state\n")
+        with self.assertRaisesRegex(AssertionError, r"a copied install names what is not its own: .*"
+                                                    r"names pr-watch-sandbox-elsewhere"):
+            self.box().install()
+        os.symlink("/etc", os.path.join(real.home, "outside"))
+        os.symlink(os.path.join(REPO, "skills"), os.path.join(real.home, "skills"))   # the repo: its own
+        self.assertEqual(installs.strays(real.home), ["outside points to /etc"])
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):                         # no line per request in the test's output
+        pass
+
+
+@unittest.skipUnless(browser.available(), "Google Chrome is not installed")
+class PrivateWindows(unittest.TestCase):
+    """The same queue item: one Chrome per test process, each page a browser context of its own."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        folder = os.path.join(self.box.home, "site")
+        os.mkdir(folder)
+        with open(os.path.join(folder, "index.html"), "w") as out:
+            out.write("<!doctype html><title>a page</title>")
+        server = ThreadingHTTPServer(("127.0.0.1", 0), lambda *a: Quiet(*a, directory=folder))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_address[1]}/"
+        shared = mock.patch.dict(browser.SHARED, clear=True)   # this test's Chrome, closed with it
+        shared.start()
+        self.addCleanup(shared.stop)
+        self.addCleanup(browser.close_shared)
+        self.counts = counting(self)
+
+    def page(self):
+        page = browser.Browser(self.box)
+        self.addCleanup(page.close)
+        page.open(self.url)
+        return page
+
+    def test_storage_set_in_one_page_is_not_seen_in_the_next(self):
+        first = self.page()
+        first.js("localStorage.setItem('theme', 'dark'); sessionStorage.setItem('tab', 'api');"
+                 " document.cookie = 'seen=1'; 0")
+        self.assertEqual(first.js("[localStorage.getItem('theme'), document.cookie]"), ["dark", "seen=1"])
+        second = self.page()
+        self.assertEqual(second.js("[localStorage.length, sessionStorage.length, document.cookie]"), [0, 0, ""])
+        self.assertIs(second.chrome, first.chrome)
+        self.assertEqual(self.counts()["chrome_starts"], 1, "one Chrome for both")
+        first.close()
+        self.assertEqual(second.js("document.title"), "a page", "closing a page leaves the others")
+
+    def test_a_chrome_that_died_is_started_again_for_the_next_page(self):
+        first = self.page()
+        os.killpg(first.chrome.proc.pid, signal.SIGKILL)
+        first.chrome.proc.wait(timeout=10)
+        second = self.page()
+        self.assertIsNot(second.chrome, first.chrome)
+        self.assertEqual(second.js("document.title"), "a page")
+        self.assertEqual({k: v for k, v in self.counts().items() if v}, {"pages": 2, "chrome_starts": 1,
+                                                                         "chrome_restarts": 1})
+
+    def test_a_page_closes_with_its_sandbox(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        page = browser.Browser(box)
+        context = page.context
+        box.close()
+        self.assertIsNone(page.context)
+        contexts = page.chrome.call("Target.getBrowserContexts")["browserContextIds"]
+        self.assertNotIn(context, contexts)
+
+
+class Budget(unittest.TestCase):
+    """The same queue item: tests/run.sh counts a full run's installs, dashboard and Chrome starts, and a ratchet
+    in tests/architecture.json lets them only go down."""
+
+    def test_a_count_over_the_budget_fails_and_one_under_it_says_how_to_lower_it(self):
+        kept = {"installs": 10, "server_starts": 20, "chrome_starts": 5}
+        found = dict.fromkeys(budget.HELD + budget.SAID, 0)
+        self.assertEqual(budget.check(dict(found, **kept), kept), (True, []))
+        ok, lines = budget.check(dict(found, **dict(kept, installs=11)), kept)
+        self.assertFalse(ok)
+        self.assertEqual(lines, ['FAIL 11 installs, the budget is 10: a test that needs one more says why in '
+                                 'DECISIONS.md and raises "suite" in tests/architecture.json'])
+        ok, lines = budget.check(dict(found, **dict(kept, chrome_starts=4, chrome_restarts=3)), kept)
+        self.assertTrue(ok, "a Chrome started again is said, not held")
+        self.assertEqual(lines, ["     4 Chrome starts, fewer than the budget's 5: "
+                                 "python3 tests/budget.py --lower 10 20 4"])
+
+    def test_a_sandbox_counts_its_installs_and_dashboard_starts(self):
+        counts = counting(self)
+        box = Sandbox()
+        self.addCleanup(box.close)
+        for looks in ("--help", "--check", "--dry-run"):  # install nothing
+            box.run(["./install.sh", looks])
+        box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        box.start_server()
+        self.assertEqual({k: v for k, v in counts().items() if v}, {"installs": 1, "server_starts": 1})
+        self.assertEqual(budget.said(counts()), "1 installs · 1 dashboard starts · 0 Chrome starts")
+
+    def test_the_lower_counts_go_into_the_baseline_and_never_a_higher_one(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-budget-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        baseline = os.path.join(folder, "architecture.json")
+        with open(baseline, "w") as out:
+            json.dump({"gh_runs": 8, "suite": {"installs": 10, "server_starts": 20, "chrome_starts": 5}}, out)
+        with mock.patch.object(budget, "BASELINE", baseline), mock.patch("sys.stdout"):
+            budget.main(["--lower", "9", "25", "5"])
+            self.assertEqual(budget.kept(), {"installs": 9, "server_starts": 20, "chrome_starts": 5})
+            counts = os.path.join(folder, "counts")
+            os.mkdir(counts)
+            with open(os.path.join(counts, "1.txt"), "w") as out:
+                out.write("installs\n" * 10)
+            self.assertEqual(budget.main(["--check", counts]), 0, "a run of some tests holds nothing")
+            self.assertEqual(budget.main(["--check", counts, "--full"]), 1)
+        with open(baseline) as source:
+            self.assertEqual(json.load(source)["gh_runs"], 8, "the other counts stay")
 
 
 if __name__ == "__main__":

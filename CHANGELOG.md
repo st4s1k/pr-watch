@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test suite sets up once per class: one install copied, one Chrome with a private window per test
+- **Changed** `box.install()` runs install.sh once per starting state for the whole run; every other sandbox that
+  starts the same way gets a copy of what it did, every path moved to its own folder (`tests/installs.py`). A copy
+  that names another folder, or a link out of its folder and the repo, fails the install; a sandbox with something
+  running, a failed install and one that leaves a job running install for real. test_install still installs from
+  scratch.
+- **Changed** Each part of a test class starts one Chrome; each test's page is a private window of its own (a
+  browser context: its own cookies, storage and cache), closed with its sandbox. A Chrome that stops answering is
+  replaced at the next page.
+- **Added** tests/run.sh's "== budget" counts the installs, dashboard starts and Chrome starts; after a full run a
+  ratchet in tests/architecture.json lets them only go down (`tests/budget.py`).
+
 ## v1.74.0 · 2026-10-05
 
 ### Tests never write a file a running app reads in place

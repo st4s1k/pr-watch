@@ -1,19 +1,26 @@
 """Headless Chrome for the page tests, driven over --remote-debugging-pipe: no extra packages and no port.
 
-Chrome runs with its own profile folder inside the sandbox, a mock keychain and basic password storage (so macOS
-never asks for the keychain), no background networking and reduced motion. Without Google Chrome the page tests
-are skipped (CHROME=/path/to/chrome for another one).
+One Chrome per test process (a part of tests/run.sh), started at its first page and ended when the process ends;
+each page is a browser context of its own (CDP Target.createBrowserContext: its own cookies, storage and cache, as a
+new Chrome), so a test never sees what an earlier test left in the browser. Chrome runs with its own folder (its
+profile, HOME and TMPDIR), a mock keychain and basic password storage (so macOS never asks for the keychain), no
+background networking and reduced motion. Without Google Chrome the page tests are skipped (CHROME=/path/to/chrome
+for another one).
 
     with Browser(box) as page:
         page.open(url); page.wait("document.querySelector('.card')"); page.js("document.title")
 """
+import atexit
 import json
 import os
 import select
+import shutil
 import signal
 import subprocess
 import tempfile
 import time
+
+import budget
 
 CHROME = os.environ.get("CHROME") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
@@ -31,14 +38,18 @@ class BrowserError(RuntimeError):
 ANSWER = 90
 PATIENCE = 60
 STARTS = 2
+SHARED = {}                                               # gpu (True / False): this process's one Chrome for it
+GRANT = "Browser.grantPermissions"                       # per browser context: a page's own
 
 
-class Browser:
-    def __init__(self, box, width=1240, height=900, gpu=True):
-        """gpu=False draws without the GPU: the same pixels every time (the README pictures)."""
-        self.box, self.size, self.gpu = box, (width, height), gpu
-        self.proc = self.writer = self.reader = None
-        for tries_left in reversed(range(STARTS)):        # a busy Mac: Chrome may die or stay mute while it starts
+class Chrome:
+    """One headless Chrome with a folder of its own, attached over the pipe; started again once when it dies or stays
+    mute while it starts (a busy Mac). gpu=False draws without the GPU: the same pixels every time (the README
+    pictures)."""
+
+    def __init__(self, gpu=True):
+        self.gpu, self.proc, self.writer, self.reader, self.folder = gpu, None, None, None, None
+        for tries_left in reversed(range(STARTS)):
             try:
                 self.start()
                 return
@@ -51,48 +62,45 @@ class Browser:
                 raise
 
     def start(self):
-        """One Chrome with one page, attached; BrowserError when it does not come up."""
-        self.next_id, self.buffer, self.session = 0, b"", None
-        width, height = self.size
+        self.next_id, self.buffer, self.gone = 0, b"", False
+        self.folder = tempfile.mkdtemp(prefix="chrome-")
+        home, tmp = os.path.join(self.folder, "home"), os.path.join(self.folder, "tmp")
+        os.mkdir(home)
+        os.mkdir(tmp)
         to_chrome, self.writer = os.pipe()                # Chrome reads commands on its fd 3 ...
         self.reader, from_chrome = os.pipe()              # ... and answers on its fd 4
         args = [CHROME, "--headless=new", "--remote-debugging-pipe", "--use-mock-keychain", "--password-store=basic",
-                f"--user-data-dir={tempfile.mkdtemp(prefix='chrome-', dir=self.box.home)}", "--no-first-run",
+                f"--user-data-dir={os.path.join(self.folder, 'profile')}", "--no-first-run",
                 "--no-default-browser-check", "--disable-default-apps", "--disable-extensions", "--disable-sync",
                 "--disable-background-networking", "--disable-component-update", "--metrics-recording-only",
                 "--force-prefers-reduced-motion", "--force-device-scale-factor=1", "--hide-scrollbars",
-                f"--window-size={width},{height}", *([] if self.gpu else ["--disable-gpu"]),
-                "about:blank"]
+                *([] if self.gpu else ["--disable-gpu"]), "about:blank"]
+        env = {"HOME": home, "TMPDIR": tmp, "USER": os.environ.get("USER", "tester"), "LANG": "en_US.UTF-8",
+               "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
         # the shell puts the two pipe ends on fd 3 and 4, then becomes Chrome
         self.proc = subprocess.Popen(["/bin/sh", "-c", f'exec "$@" 3<&{to_chrome} 4>&{from_chrome}', "chrome", *args],
-                                     pass_fds=(to_chrome, from_chrome), env=self.box.env, stdin=subprocess.DEVNULL,
+                                     pass_fds=(to_chrome, from_chrome), env=env, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        self.box.processes.append(self.proc)              # the sandbox stops it too, also after a Ctrl-C
         os.close(to_chrome)
         os.close(from_chrome)
-        target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
-        self.session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
-        self.call("Page.enable")
-        self.call("Runtime.enable")
-        # every page records its uncaught errors, so a test can say none happened
-        self.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.__errors = [];"
-                  "addEventListener('error', e => window.__errors.push(String(e.message)));"
-                  "addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason)));"})
+        self.call("Browser.getVersion")                   # it answers: it is up
 
-    # ---------- the pipe ----------
-    def call(self, method, params=None, timeout=ANSWER, browser=False):
+    def call(self, method, params=None, session=None, timeout=ANSWER):
+        if self.gone:
+            raise BrowserError("Chrome stopped answering")
         self.next_id += 1
         message = {"id": self.next_id, "method": method, "params": params or {}}
-        if self.session and not browser:
-            message["sessionId"] = self.session
+        if session:
+            message["sessionId"] = session
         try:
             os.write(self.writer, json.dumps(message).encode() + b"\0")
         except OSError as failure:                        # Chrome died before it read it
+            self.gone = True
             raise BrowserError(f"Chrome closed the pipe ({failure})") from failure
         end = time.time() + timeout
         while True:
             answer = self.receive(end)
-            if answer.get("id") == self.next_id:
+            if answer.get("id") == self.next_id:          # not an event, nor a late answer to a call that gave up
                 if "error" in answer:
                     raise BrowserError(f"{method}: {answer['error']}")
                 return answer.get("result", {})
@@ -101,13 +109,110 @@ class Browser:
         while b"\0" not in self.buffer:
             left = end - time.time()
             if left <= 0 or not select.select([self.reader], [], [], left)[0]:
+                self.gone = True
                 raise BrowserError("Chrome did not answer in time")
             chunk = os.read(self.reader, 1 << 16)
             if not chunk:
+                self.gone = True
                 raise BrowserError("Chrome closed the pipe")
             self.buffer += chunk
         raw, self.buffer = self.buffer.split(b"\0", 1)
         return json.loads(raw)
+
+    def alive(self):
+        return not self.gone and self.proc is not None and self.proc.poll() is None
+
+    def close(self):
+        proc = self.proc
+        if proc and proc.poll() is None:
+            try:
+                self.call("Browser.close", timeout=5)
+            except (BrowserError, OSError):
+                pass
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        if proc:
+            try:                                          # a helper that outlived the browser would write into
+                os.killpg(proc.pid, signal.SIGKILL)       # its folder after it is deleted
+            except (ProcessLookupError, PermissionError):
+                pass
+        for fd in (self.writer, self.reader):
+            try:
+                os.close(fd)
+            except (OSError, TypeError):
+                pass
+        self.writer = self.reader = self.proc = None
+        if self.folder:
+            remove_whole(self.folder)
+            self.folder = None
+
+
+def remove_whole(folder):
+    """The folder deleted, also when a process that is ending writes into it meanwhile (tests/sandbox.py too)."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if os.path.exists(folder):                            # something wrote into it while it was being deleted
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def shared(gpu=True):
+    """This process's Chrome for `gpu`: started at its first page, again only after one that died."""
+    chrome = SHARED.get(gpu)
+    if chrome is None or not chrome.alive():
+        if chrome is not None:
+            chrome.close()
+        elif not SHARED:
+            atexit.register(close_shared)
+        budget.count("chrome_starts" if chrome is None else "chrome_restarts")   # a busy Mac's, not the code's
+        chrome = SHARED[gpu] = Chrome(gpu)
+    return chrome
+
+
+def close_shared():
+    for chrome in list(SHARED.values()):
+        chrome.close()
+    SHARED.clear()
+
+
+class Browser:
+    def __init__(self, box, width=1240, height=900, gpu=True, chrome=None):
+        """One page at width × height in a browser context of its own, in this process's Chrome (or `chrome`); it
+        closes with the sandbox `box` at the latest."""
+        self.size, self.session, self.context = (width, height), None, None
+        budget.count("pages")
+        self.chrome = chrome or shared(gpu)
+        box.on_close(self.close)
+        try:
+            self.start()
+        except BaseException:
+            self.close()
+            raise
+
+    def start(self):
+        self.context = self.chrome.call("Target.createBrowserContext", {"disposeOnDetach": True})["browserContextId"]
+        width, height = self.size
+        target = self.chrome.call("Target.createTarget", {"url": "about:blank", "browserContextId": self.context,
+                                                          "newWindow": True, "width": width, "height": height})
+        self.session = self.chrome.call("Target.attachToTarget", {"targetId": target["targetId"],
+                                                                  "flatten": True})["sessionId"]
+        self.call("Page.enable")
+        self.call("Runtime.enable")
+        self.call("Emulation.setFocusEmulationEnabled", {"enabled": True})   # focused, as the one window of a Chrome
+        # every page records its uncaught errors, so a test can say none happened
+        self.call("Page.addScriptToEvaluateOnNewDocument", {"source": "window.__errors = [];"
+                  "addEventListener('error', e => window.__errors.push(String(e.message)));"
+                  "addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason)));"})
+
+    def call(self, method, params=None, timeout=ANSWER, browser=False):
+        """A CDP call to this page, or with browser=True to Chrome itself (a permission only for this page's
+        context)."""
+        if browser:
+            if method == GRANT:
+                params = dict(params or {}, browserContextId=self.context)
+            return self.chrome.call(method, params, timeout=timeout)
+        return self.chrome.call(method, params, session=self.session, timeout=timeout)
 
     # ---------- what the tests use ----------
     def js(self, expression, timeout=ANSWER):
@@ -166,28 +271,13 @@ class Browser:
         return self.js("window.__errors") or []
 
     def close(self):
-        proc = self.proc
-        if proc and proc.poll() is None:
+        """Ends the page with its context (its cookies, storage and cache); Chrome stays for the next page."""
+        context, self.context, self.session = self.context, None, None
+        if context and self.chrome.alive():
             try:
-                self.call("Browser.close", timeout=5, browser=True)
-            except (BrowserError, OSError):
+                self.chrome.call("Target.disposeBrowserContext", {"browserContextId": context})
+            except BrowserError:
                 pass
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=10)
-        if proc:
-            try:                                          # a helper that outlived the browser would write into
-                os.killpg(proc.pid, signal.SIGKILL)       # the sandbox after it is deleted
-            except (ProcessLookupError, PermissionError):
-                pass
-        for fd in (self.writer, self.reader):
-            try:
-                os.close(fd)
-            except (OSError, TypeError):
-                pass
-        self.writer = self.reader = None
 
     def __enter__(self):
         return self

@@ -169,6 +169,7 @@ export function board(data, cols, opened = [], problem = '') {
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work' } })
   if (bt.pr) buttons.push({ btn: { key: 'pr', label: bt.pr_label || 'PR', press: 'open:pr' } })
   if (bt.channel) buttons.push({ btn: { key: 'channel', label: 'Channel', press: 'open:channel' } })
+  buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh' } })
   if (buttons.length) {
     const segs = [T('  ')]
     buttons.forEach((x, i) => segs.push(...(i ? [T('  ')] : []), x))

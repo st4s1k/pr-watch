@@ -271,8 +271,8 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
 
   // The stack: branches based on other branches, as a tree from main up
   if ((data.stack || []).length) {
-    const rows = [{ key: 'stack-h', segs: [label('STACK', 10)] }]
-    for (const line of stackLines(data.stack, data.subtasks, w)) rows.push(line)
+    const rows = [{ key: 'stack-h', segs: spread([label('BRANCHES', 10)], [T('open PRs, from the default branch up', { d: true })], w) }]
+    for (const line of stackLines(data.stack, data.subtasks, w, data.service)) rows.push(line)
     nodes.push(card('stack', rows))
   }
 
@@ -336,14 +336,16 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   return nodes
 }
 
-// The chains as one tree: chains that share their start share their lines
-function stackLines(chains, subs, w) {
+// The chains as trees, one per repo and default branch: chains that share their start share their lines; the root is
+// the default branch by its real name (the repo named too when it is not this one)
+function stackLines(chains, subs, w, service = '') {
   const byKey = Object.fromEntries(subs.map((s) => [s.key, s]))
   const root = { children: new Map() }
   for (const c of chains) {
     let at = root
-    const base = at.children.get('base:' + c.base) || { label: c.base, children: new Map() }
-    at.children.set('base:' + c.base, base)
+    const rootKey = 'base:' + (c.repo || '') + ':' + c.base
+    const base = at.children.get(rootKey) || { label: (c.repo && c.repo !== service ? c.repo + ' · ' : '') + c.base, children: new Map() }
+    at.children.set(rootKey, base)
     at = base
     for (const n of c.nodes) {
       const next = at.children.get(n.branch) || { node: n, children: new Map() }
@@ -354,7 +356,7 @@ function stackLines(chains, subs, w) {
   const rows = []
   const walk = (t, lead, isLast, depth) => {
     const kids = [...t.children.values()]
-    if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T(t.label, { d: true })] })
+    if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T('⎇ ', { d: true }), T(t.label, { b: true })] })
     if (t.node) {
       const n = t.node
       const sub = byKey[n.key]

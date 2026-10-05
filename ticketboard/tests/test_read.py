@@ -337,6 +337,27 @@ class Sessions(unittest.TestCase):
         self.assertEqual(read.list_sessions(facts, '/work', set())[0], [])   # every folder under its state folder
 
 
+class RealGit(unittest.TestCase):
+    """The test lookup against a real repository: `git grep -E` knows no \\b (2026-10-06: every test read as missing)."""
+
+    def test_a_test_method_is_found_at_a_ref(self):
+        import subprocess
+        repo = tempfile.mkdtemp()
+        os.makedirs(os.path.join(repo, 'src', 'test'))
+        with open(os.path.join(repo, 'src', 'test', 'StaleCountIT.java'), 'w') as f:
+            f.write('class StaleCountIT {\n    void shouldCountAStaleBet() {}\n}\n')
+        git = lambda *a: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com'] + list(a),
+                                        cwd=repo, capture_output=True, check=True)
+        git('init', '-q')
+        git('add', '.')
+        git('commit', '-q', '-m', 'test')
+        facts = read.Facts()
+        self.assertTrue(facts.test_present(repo, 'HEAD', 'StaleCountIT', 'shouldCountAStaleBet'))
+        self.assertFalse(facts.test_present(repo, 'HEAD', 'StaleCountIT', 'shouldNotBeHere'))
+        self.assertFalse(facts.test_present(repo, 'HEAD', 'StaleCount', 'shouldCountAStaleBet'))   # a prefix is not it
+        self.assertIsNone(facts.test_present(repo, 'no-such-branch', 'StaleCountIT', 'shouldCountAStaleBet'))
+
+
 class Older(unittest.TestCase):
     """WORK.md files written before the skill's current shape, and follow-up work (2026-10-05)."""
 
@@ -472,6 +493,19 @@ class Older(unittest.TestCase):
         prs['feature/ABC-102'] = dict(prs['feature/ABC-102'], state='MERGED')
         met, total, groups = self.acc(folder, prs=prs)
         self.assertEqual((met, total, groups[0]), (2, 5, ('met', 'AC 2–3', 'met in ABC-102 (#152)')))
+
+    def test_an_nfr_row_is_listed_under_the_acs(self):
+        folder = self.edited('## Decisions', '''## Acceptance
+
+| AC | What | Proven by | In |
+|---|---|---|---|
+| 1 | schema declares the field | `RevisionSchemaTest#declaresOptionalRevision` | ABC-103 |
+| NFR latency | one sweep under a second | `InvoiceIssuedIT#firstIssueCarriesZero` | ABC-102 |
+
+## Decisions''')
+        met, total, groups = self.acc(folder)
+        self.assertEqual((total, groups), (1, [('drafted', 'AC 1', 'tests drafted in ABC-103'),
+                                               ('running', 'NFR latency', 'in ABC-102 (#152), CI running')]))
 
     def test_the_blocker_reason_is_the_subtask_s_own(self):
         folder = self.edited('## Blocker: none for the code', '## Blocker / overlap\n\n- **ABC-103 overlaps PR #68 (ABC-102 helps).** More.')

@@ -365,17 +365,24 @@ test('the rejoin button; auto-rejoin is off until turned on, then rejoins what n
   await clock.advance(30 * 1000)
   expect(calls.commands).toEqual([])                            // off by default
   expect((await ui.find({ key: 'auto-rejoin' })).props.label).toBe('auto-rejoin off')
-  await ui.press({ key: 'rejoin-abc-101-schema' })
-  expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
-  expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
   await ui.press({ key: 'auto-rejoin' })
   expect(saved.get('autoRejoin')).toBe(true)
-  await clock.advance(30 * 1000)
-  expect(calls.commands.length).toBe(1)                         // asked a moment ago: not again yet
   await ui.unmount()                                            // no drawing to repaint every second from here on
-  await clock.advance(10 * 60 * 1000)
-  expect(calls.commands.length).toBe(2)                         // still not watched after 10 minutes: once more
+  await clock.advance(10 * 1000)
+  expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
   expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: not watched')
+  await clock.advance(60 * 1000)
+  expect(calls.commands.length).toBe(1)                         // once: again only after 10 minutes (due() test)
+})
+
+test('the rejoin button runs the skill\'s join at once', async ($, on) => {
+  const { calls } = stubs(on, { board: { ...BOARD, joined: [{ ...BOARD.joined[0], new: [] }] } })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'rejoin-abc-101-schema' })
+  expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])
+  expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
 })
 
 test('auto-rejoin leaves a watched channel alone', async ($, on) => {
@@ -525,6 +532,7 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   expect(accSummary({ total: 6, met: 6, groups: [g('met', 'AC 1–6')] })).toBe('6 of 6 met')
   expect(accSummary({ total: 5, met: 0, groups: [g('running', 'AC 2–3'), g('missing', 'AC 5'), g('drafted', 'AC 1'), g('untested', 'AC 4'), g('ignored', 'AC 6')] }))
     .toBe('2 CI running · 1 test not found · 1 drafted · 1 untested · 1 ignored')
+  expect(accSummary({ total: 1, met: 1, groups: [g('met', 'AC 1'), g('tested', 'NFR latency')] })).toBe('1 of 1 met · NFR 0 of 1 met')
   expect(acs[1]).toBe('◐ AC 2–6   tests drafted in ABC-103')
   expect(acs[2]).toBe('○ AC 1     InvoiceIssued schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge

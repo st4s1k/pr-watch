@@ -1,0 +1,25 @@
+{
+  "repo": "acme-orders",
+  "head": "feature/API-4272",
+  "local": ["feature/API-4272", "feature/API-4270", "feature/API-4268", "main"],
+  "refs": {
+    "acme-orders": ["feature/API-4272", "feature/API-4270", "feature/API-4268", "main"],
+    "acme-platform": ["feature/API-4271", "main"]
+  },
+  "prs": {
+    "feature/API-4271": {"number": 353, "state": "OPEN", "baseRefName": "main", "headRefOid": "4be82f84",
+                         "url": "https://git.example.com/acme/acme-platform/pull/353"},
+    "feature/API-4272": {"number": 152, "state": "OPEN", "baseRefName": "feature/API-4270", "headRefOid": "637f1c83",
+                         "url": "https://git.example.com/acme/acme-orders/pull/152"}
+  },
+  "checks": {
+    "353": [{"name": "build", "bucket": "pass"}, {"name": "validate-schemas", "bucket": "pass"},
+            {"name": "Code Quality", "bucket": "pass"}],
+    "152": [{"name": "labeler", "bucket": "pass"}, {"name": "notify", "bucket": "pass"},
+            {"name": "stale-main", "bucket": "pass"}]
+  },
+  "runs": {
+    "feature/API-4272": [{"databaseId": 402668, "status": "in_progress", "conclusion": "", "workflowName": "ci-deploy",
+                          "headSha": "637f1c83", "event": "workflow_dispatch"}]
+  }
+}

@@ -482,9 +482,11 @@ function channelRows(data, w, rejoining = [], auto = false) {
 }
 
 // The acceptance header: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in review")
-const AC_WORDS = { met: 'met', review: 'in review', drafted: 'drafted', open: 'open', waits: 'waiting', loose: 'untracked' }
+const AC_WORDS = { met: 'met', tested: 'tested', running: 'CI running', failing: 'failing', missing: 'test not found',
+  review: 'in review', drafted: 'drafted', open: 'open', waits: 'waiting', untested: 'untested', loose: 'untracked',
+  ignored: 'ignored' }
 export function accSummary(acc) {
-  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met`
+  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met` + (acc.groups.some((g) => g.state === 'ignored') ? ' · some ignored' : '')
   const count = {}
   for (const g of acc.groups) {
     const n = g.acs.replace(/^AC /, '').split(', ').reduce((sum, part) => {

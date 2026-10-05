@@ -117,10 +117,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.8.0 sessions** (HANDOVER-sessions.md, from the pr-watch session; the maintainer: "connect two sessions via
   ticketboard UI, without channels"): a Sessions card lists the other live interactive Claude sessions on this Mac
   (`~/.claude/sessions/<pid>.json`; not headless, not "review …", not under PR Watch's state folder), this story's
-  repos first. Connect opens a box (Enter adds a line, Enter on an empty line sends); the mod sends it with
+  repos first. "message" opens a box (Enter adds a line, Enter on an empty line sends); the mod sends it with
   `$.session.send` as "Typed by the user in the ticket board of <session> (<repo> <branch>), story <key>:". Each
   peer's conversation, both ways (Claude's own SendMessage too, via `session.send` / `session.receive`), is kept in
   `$.store` under `peers:<session id>`: the last message on the row, all of it when the name is clicked; a delivery
-  notice (held for approval) shows amber. Channels and auto-rejoin stay until the pr-watch session says its
+  notice (held for approval) shows amber. "close" (0.8.2; first named disconnect, renamed because nothing connects:
+  sessions can always message each other, the board only keeps the record) tells the other side no reply is needed
+  and puts the conversation away; the next message either way reopens it. Channels and auto-rejoin stay until the pr-watch session says its
   channel-free release is out.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

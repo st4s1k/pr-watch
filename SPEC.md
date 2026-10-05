@@ -42,7 +42,8 @@ folder or any repo.
   ✓; CI from `gh pr checks`.
 - Active subtasks: the checked-out branch and the ones named in `## In progress` (several at once).
 - Channels in the story folder: name, sides, last message time, anything unanswered.
-- `gh` calls cached 30 s (a Refresh button skips the cache), at most one read at a time.
+- `gh` calls cached 30 s, at most one read at a time. Pane open: GitHub asked every 30 s with a countdown on the
+  second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks at once.
 
 ## Mod
 

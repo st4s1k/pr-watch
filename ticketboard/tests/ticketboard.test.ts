@@ -142,6 +142,22 @@ test('Refresh reads again at once, past the gh cache', async ($, on) => {
   expect(calls.runs.at(-1)).toContain('--fresh')
 })
 
+test('the pane counts down to the next GitHub check, then asks GitHub', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await clock.advance(1000)
+  await has(ui, 'refresh in 29 s')
+  const fresh = () => calls.runs.filter((r) => r.includes('--fresh')).length
+  await clock.advance(9000)
+  expect(fresh()).toBe(0)                       // the 10 s read is a local one
+  await has(ui, 'refresh in 20 s')
+  await clock.advance(20000)
+  expect(fresh()).toBe(1)
+  await has(ui, 'refresh in 30 s')
+})
+
 test('/ticketboard KEY pins the story', async ($, on) => {
   const { calls } = stubs(on)
   await start($)

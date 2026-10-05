@@ -46,11 +46,28 @@ def queue():
     return items
 
 
+# DECISIONS "A flaky test is a bug", 2026-10-05: until both of these are on main, a new flaky test is only named in
+# flaky.log, not queued (the maintainer: "if it is a perpetual loop of spawning bugs, what's the point", then "yes do
+# all three"). Parked while either title is in the build's WORK.md, main's, or the inbox.
+PARK_UNTIL = ("Tests never write a file a running app reads in place", "The test suite sets up once per class")
+
+
+def flakes_parked():
+    texts = []
+    for ref in ([DEV, "HEAD:WORK.md"], [os.path.join(os.path.dirname(DEV), "pr-watch"), "origin/main:WORK.md"]):
+        texts.append(subprocess.run(["git", "-C", ref[0], "show", ref[1]], capture_output=True, text=True).stdout)
+    texts += [open(f).read() for f in glob.glob(os.path.join(T, "inbox", "*.item"))]
+    return any("**" + t in x for t in PARK_UNTIL for x in texts)
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--dry-run"]
     if len(args) != 2:
         sys.exit(__doc__)
     name, text = args[0], open(args[1]).read().strip()
+    if name.startswith("flaky-") and flakes_parked():
+        print("parked: named in flaky.log, not queued, until the in-place writes item and the suite's set-up item are on main")
+        return
     items, mine = queue(), rank(text)
     place = 1 + sum(1 for i in items if rank(i) <= mine)
     before = title(items[place - 2]) if place > 1 else "(top)"

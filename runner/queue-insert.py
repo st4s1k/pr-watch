@@ -10,6 +10,10 @@ import queuefile  # noqa: E402
 
 path, position, item = sys.argv[1], int(sys.argv[2]), open(sys.argv[3]).read()
 lane = queuefile.lane_of(item.split("\n", 1)[0])
+m = queuefile.TAG.search(item)
+if m and m.group(2) != "bug" and not item.lstrip().startswith("**Move-out:") and "Confirmed:" not in item:
+    sys.stderr.write(f"warning: queued without a Confirmed: line (the maintainer's yes to its look or behaviour): "
+                     f"{item.split(chr(10), 1)[0][:90]}\n")
 text = queuefile.ensure_bugs(open(path).read())
 head, intro, items, tail = queuefile.read(text, lane)
 block = queuefile.block_of(item)

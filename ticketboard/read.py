@@ -2,7 +2,7 @@
 """ticketboard's reader: one ticket story as JSON, for the mod to draw. Read only, stdlib only.
 
   read.py --probe --cwd DIR                 is DIR a service repo with a tickets folder, and which story it is on
-  read.py --json --cwd DIR [--key API-n]    the whole board
+  read.py --json --cwd DIR [--key ABC-123]  the whole board
 
 The story comes from --key, else the checked-out branch's ticket key, else the newest other local branch with one.
 Its folder is where <KEY>.xml sits under the tickets folder (`open-channel/config.sh tickets_dir`), at any depth.
@@ -434,7 +434,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
     branch = 'feature/' + key
     names = facts.branches(repo) if repo else []
     has_branch = branch in names
-    # Every PR of the subtask: its own branch's, then the follow-ups on feature/API-n-<suffix> (ticket-workflow step 7),
+    # Every PR of the subtask: its own branch's, then the follow-ups on feature/<KEY>-<suffix> (ticket-workflow step 7),
     # open or merged; a closed one that never merged is left out. The row takes the worst CI among the open follow-ups.
     found = sorted((p for p in (facts.prs_for(repo, branch) if repo else []) if p.get('state') in ('OPEN', 'MERGED')),
                    key=lambda p: p['number'])
@@ -541,16 +541,16 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         group, tone, words, brief = 'to do', 'dim', 'to do', ''
 
     if live and ci and ci['state'] == 'failed':
-        acme = 'fix CI on PR #%d' % (worst or live)['number']
+        next_line = 'fix CI on PR #%d' % (worst or live)['number']
     elif live and ci and ci['state'] == 'running':
-        acme = 'CI on PR #%d finishes, then review' % (worst or live)['number']
+        next_line = 'CI on PR #%d finishes, then review' % (worst or live)['number']
     elif live:
-        acme = 'review and merge ' + prs
+        next_line = 'review and merge ' + prs
     elif merged:
-        acme = ''
+        next_line = ''
     else:
         first = next((i for i in items + acs if not i['box']), None)
-        acme = first_clause(first['text']) if first else ''
+        next_line = first_clause(first['text']) if first else ''
 
     return {
         'key': key, 'title': title, 'where': where, 'repo': repo, 'current': current, 'active': active,
@@ -559,7 +559,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         'pr': {'number': (live or pr)['number'], 'url': (live or pr).get('url', ''), 'state': (live or pr).get('state')}
         if (live or pr) else None,
         'prs': pr_list, 'branch': branch, 'has_branch': has_branch, 'base': todo.get('base', ''),
-        'drafted': drafted, 'waits': waits['text'] if waiting else '', 'next': acme,
+        'drafted': drafted, 'waits': waits['text'] if waiting else '', 'next': next_line,
         'acs': [{'n': n, 'box': a['box'], 'text': a['full']} for a in acs for n in ac_numbers(a['text'])],
         'version': waits['version'],
     }
@@ -706,6 +706,19 @@ def planning(folder, story_key, work_text, work, started=False):
 
 # ---------- the board ----------
 
+def sibling_repo(root, alias):
+    """A repo beside this one named `alias`, or ending in `-alias` (a platform repo next to a service repo)."""
+    parent = os.path.dirname(root)
+    try:
+        names = sorted(os.listdir(parent))
+    except OSError:
+        return None
+    for n in names:
+        if (n == alias or n.endswith('-' + alias)) and os.path.isdir(os.path.join(parent, n)):
+            return os.path.join(parent, n)
+    return None
+
+
 def short(key):
     return key.split('-')[-1]
 
@@ -774,8 +787,8 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         other = '' if other in ('', mine, service) else other
         repo = root
         if other:
-            repo = people.get(other) or os.path.expanduser('~/Workspace/acme-' + other)
-            repo = repo if isinstance(facts, FakeFacts) or os.path.isdir(repo) else None
+            repo = people.get(other) or sibling_repo(root, other)
+            repo = repo if isinstance(facts, FakeFacts) or (repo and os.path.isdir(repo)) else None
         jobs.append((k, title, other, repo, k == current_key, k == current_key or k in in_progress))
 
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -799,15 +812,15 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
             segments.append({'tone': tone, 'steps': n})
 
     cur = next((s for s in subs if s['current']), None) or next((s for s in subs if s['active']), None)
-    acme = ''
+    next_line = ''
     if not plan['done']:
         step = next(s for s in plan['steps'] if s['state'] != 'done')
-        acme = 'planning: ' + step['name']
+        next_line = 'planning: ' + step['name']
     elif cur:
-        acme = cur['next'] and (cur['next'] + ('' if cur['key'] in cur['next'] else ' (' + cur['key'] + ')'))
+        next_line = cur['next'] and (cur['next'] + ('' if cur['key'] in cur['next'] else ' (' + cur['key'] + ')'))
         if not cur['next']:
             later = next((s for s in subs if s['group'] not in ('merged',) and s is not cur), None)
-            acme = later['key'] + ': ' + later['next'] if later and later['next'] else ''
+            next_line = later['key'] + ': ' + later['next'] if later and later['next'] else ''
     waits = '; '.join(s['key'] + ' waits ' + s['waits'] for s in subs if s['waits'])
 
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
@@ -825,7 +838,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None):
         'legend': legend,
         'acceptance': acceptance(subs, (work or {}).get('ac_total', 0)),
         'stack': stack(subs, facts),
-        'next': acme, 'waits': waits,
+        'next': next_line, 'waits': waits,
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],
                       'last': (c['last'] or {}).get('time', ''), 'unanswered': c['unanswered']} for c in chans],
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},

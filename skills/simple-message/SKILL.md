@@ -41,8 +41,9 @@ The message must work with zero context.
 
 ## Format
 
-- **Jira**: plain text only. Jira markup does NOT render in comments — no `*bold*`, no `# ` lists,
-  no `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put
+- **Jira**: a story's status comment is the exception, see the learned rule "A story's status comment uses the
+  status template". Any other Jira text: plain text only. Jira markup does NOT render in pasted comments,
+  so no `*bold*`, no `# ` lists, no `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put
   literal names and values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
 - **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
 - Always write the result **to a file** so it can be copied, and say the path. When working a
@@ -183,3 +184,8 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
   2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
   maintainer: "leave only parts that require change on his part, we don't want to confuse the author".
+- **A story's status comment uses the status template.** Summary, Pull requests (a table), Not changed,
+  Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one), posted and
+  edited in place with `jira-ticket/jira-comment.py`, which turns headings, tables, bold, code and SQL blocks into
+  Jira's own format. The QA part uses only the HTTP API and the database. **Why:** 2026-10-05: "should have a
+  beautiful structure, consistent everywhere, and should contain QA notes ... they have access to API and DB only".

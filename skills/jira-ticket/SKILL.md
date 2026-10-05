@@ -162,16 +162,20 @@ means a re-export is needed — note in that folder's WORK.md how it was handled
 
 ## 4b. Post a comment (only when the user asks)
 
-Write the text first (`simple-message` skill) to a file in the ticket folder, e.g. `JIRA-COMMENT.md`, then:
+A story's status comment follows the user's status template when they have one (a ticket workflow skill's
+"one status comment" step). Write the text to a file in the ticket folder, e.g. `JIRA-COMMENT.md`, then:
 
 ```bash
 ~/.claude/skills/jira-ticket/jira-comment.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" ABC-123 <file>
+~/.claude/skills/jira-ticket/jira-comment.py <site> ABC-123 <file> --update <comment id>   # edit it in place
+~/.claude/skills/jira-ticket/jira-comment.py <site> ABC-123 <file> --dry-run                # print the document only
 ```
 
-It posts through REST v3 as Atlassian document format: `` `name` `` becomes inline code, URLs become links,
-blank-line blocks become paragraphs, and a block of `- ` lines becomes a bullet list. It prints `201 <comment id>`.
-Open `<site>/browse/<KEY>?focusedCommentId=<id>` so the user sees it. Why v3: a REST v2 body is wiki markup, so
-backticks show as literal characters. The token is read inside the script, never put on a command line.
+It posts through REST v3 as Atlassian document format: `#### heading`, `**bold**`, `` `code` ``, `[text](url)` and
+bare URLs, `- ` and `1. ` lists (a numbered list that continues after a code block keeps its numbering), tables
+with a `|---|` line, and ```` ```sql ```` code blocks. Lines inside one paragraph keep their line breaks. It prints
+the status, the comment id and the link; open the link so the user sees it. Why v3: a REST v2 body is wiki markup,
+so backticks show as literal characters. The token is read inside the script, never put on a command line.
 2026-10-05, the maintainer: "update the ticket with what we did".
 
 ## 5. WORK.md

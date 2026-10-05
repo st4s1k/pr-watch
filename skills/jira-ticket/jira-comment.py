@@ -1,36 +1,142 @@
 #!/usr/bin/env python3
-"""Post a comment on a Jira issue through REST v3, as Atlassian document format: jira-comment.py <site> <KEY> <file>."""
-import sys, re, json, base64, pathlib, urllib.request
-TOKEN = re.compile(r'(`[^`]+`|https?://\S+)')
-def inline(text):
-    out=[]
-    for part in TOKEN.split(text):
-        if not part: continue
-        if part.startswith('`'): out.append({'type':'text','text':part[1:-1],'marks':[{'type':'code'}]})
+"""Post (or edit) a Jira comment written in a small markdown subset, rendered as Atlassian document format.
+
+usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--dry-run]
+
+Supported: `#### heading`, paragraphs (lines inside one keep their line breaks), `- ` bullets, `1. ` numbered
+items, | tables | with a |---| line under the header, ```lang fenced code blocks, **bold**, `inline code`,
+[text](url) and bare URLs. The token is read from ~/.config/jira/credentials, never from the command line.
+"""
+import base64
+import json
+import pathlib
+import re
+import sys
+import urllib.request
+
+INLINE = re.compile(r'(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|https?://[^\s)]+)')
+
+
+def text_node(text, marks):
+    node = {'type': 'text', 'text': text}
+    if marks:
+        node['marks'] = list(marks)
+    return node
+
+
+def inline(text, marks=()):
+    out = []
+    for part in INLINE.split(text):
+        if not part:
+            continue
+        if part.startswith('**'):
+            out += inline(part[2:-2], marks + ({'type': 'strong'},))
+        elif part.startswith('`'):
+            out.append(text_node(part[1:-1], marks + ({'type': 'code'},)))
+        elif part.startswith('['):
+            label, url = re.match(r'\[([^\]]+)\]\(([^)]+)\)', part).groups()
+            out.append(text_node(label, marks + ({'type': 'link', 'attrs': {'href': url}},)))
         elif part.startswith('http'):
-            url=part.rstrip('.,')
-            tail=part[len(url):]
-            out.append({'type':'text','text':url,'marks':[{'type':'link','attrs':{'href':url}}]})
-            if tail: out.append({'type':'text','text':tail})
-        else: out.append({'type':'text','text':part})
-    return out
-def main():
-    if len(sys.argv) != 4:
-        sys.exit("usage: jira-comment.py <site> <KEY> <file>")
-    site, key, path = sys.argv[1], sys.argv[2], sys.argv[3]
-    cred = dict(l.split('=',1) for l in pathlib.Path.home().joinpath('.config/jira/credentials').read_text().splitlines() if '=' in l and not l.startswith('#'))
-    auth = base64.b64encode(f"{cred['JIRA_EMAIL'].strip()}:{cred['JIRA_TOKEN'].strip()}".encode()).decode()
-    content=[]
-    for block in pathlib.Path(path).read_text().strip().split('\n\n'):
-        lines=block.split('\n')
-        if all(l.startswith('- ') for l in lines):
-            content.append({'type':'bulletList','content':[{'type':'listItem','content':[{'type':'paragraph','content':inline(l[2:])}]} for l in lines]})
+            url = part.rstrip('.,;')
+            out.append(text_node(url, marks + ({'type': 'link', 'attrs': {'href': url}},)))
+            if part[len(url):]:
+                out.append(text_node(part[len(url):], marks))
         else:
-            content.append({'type':'paragraph','content':inline(' '.join(lines))})
-    body={'body':{'type':'doc','version':1,'content':content}}
-    req=urllib.request.Request(f"{site}/rest/api/3/issue/{key}/comment", data=json.dumps(body).encode(), method='POST',
-        headers={'Authorization':f'Basic {auth}','Content-Type':'application/json','Accept':'application/json'})
-    with urllib.request.urlopen(req) as r:
-        res=json.load(r); print(r.status, res.get('id'), res.get('self'))
-if __name__ == "__main__":
+            out.append(text_node(part, marks))
+    return out
+
+
+def paragraph(lines):
+    content = []
+    for i, line in enumerate(lines):
+        if i:
+            content.append({'type': 'hardBreak'})
+        content += inline(line)
+    return {'type': 'paragraph', 'content': content}
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip('|').split('|')]
+
+
+def to_adf(text):
+    lines = text.strip('\n').split('\n')
+    blocks, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+        elif line.startswith('```'):
+            lang, body, i = line[3:].strip(), [], i + 1
+            while i < len(lines) and not lines[i].startswith('```'):
+                body.append(lines[i])
+                i += 1
+            i += 1
+            block = {'type': 'codeBlock', 'content': [{'type': 'text', 'text': '\n'.join(body)}]}
+            if lang:
+                block['attrs'] = {'language': lang}
+            blocks.append(block)
+        elif line.startswith('#'):
+            level = len(line) - len(line.lstrip('#'))
+            blocks.append({'type': 'heading', 'attrs': {'level': level}, 'content': inline(line[level:].strip())})
+            i += 1
+        elif line.startswith('|'):
+            rows = []
+            while i < len(lines) and lines[i].startswith('|'):
+                if not re.fullmatch(r'\|[\s:|-]+\|', lines[i].strip()):
+                    rows.append(cells(lines[i]))
+                i += 1
+            table = []
+            for r, row in enumerate(rows):
+                kind = 'tableHeader' if r == 0 else 'tableCell'
+                table.append({'type': 'tableRow', 'content': [
+                    {'type': kind, 'content': [{'type': 'paragraph', 'content': inline(c)}]} for c in row]})
+            blocks.append({'type': 'table', 'attrs': {'layout': 'default'}, 'content': table})
+        elif re.match(r'(- |\d+\. )', line):
+            ordered = not line.startswith('- ')
+            pattern = r'\d+\. ' if ordered else r'- '
+            start = int(line.split('.')[0]) if ordered else None
+            items = []
+            while i < len(lines) and re.match(pattern, lines[i]):
+                item = [re.sub('^' + pattern, '', lines[i])]
+                i += 1
+                while i < len(lines) and lines[i].startswith('   ') and lines[i].strip():
+                    item.append(lines[i].strip())
+                    i += 1
+                items.append({'type': 'listItem', 'content': [paragraph([' '.join(item)])]})
+            if ordered:
+                blocks.append({'type': 'orderedList', 'attrs': {'order': start}, 'content': items})
+            else:
+                blocks.append({'type': 'bulletList', 'content': items})
+        else:
+            para = []
+            while i < len(lines) and lines[i].strip() and not re.match(r'(#|```|\||- |\d+\. )', lines[i]):
+                para.append(lines[i])
+                i += 1
+            blocks.append(paragraph(para))
+    return {'type': 'doc', 'version': 1, 'content': blocks}
+
+
+def main():
+    if len(sys.argv) < 4:
+        sys.exit('usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--dry-run]')
+    site, key, path = sys.argv[1].rstrip('/'), sys.argv[2], sys.argv[3]
+    adf = to_adf(pathlib.Path(path).read_text())
+    if '--dry-run' in sys.argv:
+        print(json.dumps(adf, indent=1))
+        return
+    update = sys.argv[sys.argv.index('--update') + 1] if '--update' in sys.argv else None
+    cred_lines = pathlib.Path.home().joinpath('.config/jira/credentials').read_text().splitlines()
+    cred = dict(l.split('=', 1) for l in cred_lines if '=' in l and not l.startswith('#'))
+    auth = base64.b64encode(f"{cred['JIRA_EMAIL'].strip()}:{cred['JIRA_TOKEN'].strip()}".encode()).decode()
+    url = f'{site}/rest/api/3/issue/{key}/comment' + (f'/{update}' if update else '')
+    req = urllib.request.Request(url, data=json.dumps({'body': adf}).encode(), method='PUT' if update else 'POST',
+                                 headers={'Authorization': f'Basic {auth}', 'Content-Type': 'application/json',
+                                          'Accept': 'application/json'})
+    with urllib.request.urlopen(req) as res:
+        out = json.load(res)
+        print(res.status, out.get('id'), f'{site}/browse/{key}?focusedCommentId={out.get("id")}')
+
+
+if __name__ == '__main__':
     main()

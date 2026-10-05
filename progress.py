@@ -39,6 +39,9 @@ def load(path):
     return module
 
 
+BOARD = load(os.path.join(T, "boardstate.py")) if JSON else None   # the dev board's other readers (read only)
+
+
 def since():
     if "--all" in sys.argv:
         return now - datetime.timedelta(hours=12)
@@ -348,12 +351,12 @@ def sessions(table):
     except ValueError:
         agents = []
     home = os.path.expanduser("~")
+    ours, taken = BOARD.pr_watch(BOARD.state_dir(), agents, now)       # PR Watch's own, named from its records
     other = [{"name": a.get("name", ""), "folder": (a.get("cwd") or "").replace(home, "~"), "kind": a.get("kind", ""),
               "state": a.get("status") or a.get("state") or "", "pid": str(a.get("pid", "")),
               "minutes": int((now.timestamp() * 1000 - a.get("startedAt", now.timestamp() * 1000)) // 60000)}
-             for a in agents if str(a.get("pid", "")) not in mine]
-    windows = run("tmux", "-L", "pr-watch", "list-windows", "-a", "-F", "#{session_name}:#{window_name}")
-    return own, other, [w for w in windows.splitlines() if w and "no server" not in w]
+             for a in agents if str(a.get("pid", "")) not in mine and a.get("sessionId") not in taken]
+    return own, other, ours
 
 
 def queue(building_item):
@@ -539,6 +542,13 @@ def main():
         data["suite_minutes"] = round((sum(durations) / len(durations) + 90) / 60) if durations else None
         data["ship"] = shipping(log, data["testing"]["commit"] if data["testing"] else "")
         data["flight"] = flight(log, data)
+        paid = BOARD.costs(log, REPO)                 # what builds cost: the usual one, and what each release shipped
+        data["usual_build"] = paid["usual"]
+        for r in data["releases"]:
+            prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{r['tag']}^")
+            spent = [paid["by_subject"].get(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{r['tag']}").splitlines()]
+            r["cost"] = round(sum(c for c in spent if c), 2) if any(spent) else None
+        data["stuck"] = BOARD.stuck(data, BOARD.state_dir(), reviews, now)
         print(json.dumps(data))
     else:
         print("\n".join(text(data, start)))

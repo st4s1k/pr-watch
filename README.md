@@ -10,35 +10,18 @@ Layout:
   `ship.py` (build sessions run it).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
-- `devboard/`: the Claude Code mod (`/devboard`), installed from the local marketplace in `.claude-plugin/`.
-- `specs/`, `examples/`, `notes/` (resume-here and the maintainer's notes), `old/` (scripts nothing calls any more,
-  old backups; kept, not deleted).
-- Runtime state at the top, not in git (`.gitignore`): `queue.log`, `live.log`, `flaky.log`, `sessions/`, `inbox/`,
-  `parked/`, the usage caches, the runner's dot files.
-
-- `old/build-queue-item.js`: the build workflow for one queue item (build → one reviewer → a skeptic for
-  high findings only → fix, at most 2 rounds). Run with the Workflow tool: `scriptPath` this file, `args`
-  `{key, branch, title, wt: ~/Workspace/pr-watch-dev, scr: <a scratch folder>, spec, tests, ui, lens}`.
-- `specs/<item>.md`: the written-up specs of queued items; pass one as `spec` (or tell the workflow to read it).
-- `runner/ship.py <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]`: applies a shipped item's
-  docs: its CHANGELOG section under "## Unreleased", drops it from WORK.md's queue, sets "In progress".
-- `pictures/shoot.py`: sandbox screenshots and a contrast scan of the pages (run from a worktree; `--help`).
-- `usage.py`: Claude usage from the session logs, in % of the 5-hour window and of the week (calibrated from
-  `/usage`: `usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>`); `usage.py --since ISO` gives a
-  build's cost.
-
-- `progress.py`: "how's the progress?" in a few plain lines (released since the last call, cut to their titles, being
-  tested with its expected end, being built, waiting, inbox, usage, runner alive, and on what and why it stopped);
-  `--peek` keeps the last-call time, `--since ISO`; `--json` gives the dev board everything it draws.
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
-  banner (red stopped, amber stopping or paused), In flight (the item's journey bar across build, tests, push and
-  release, four stage boxes, the next build), Usage (the week against the calendar and the gate, the 5-hour window),
-  Next up · Released · Waiting on the side, Sessions in three groups (End for the runner's own, asks first) and the
-  log behind buttons; two columns from 110 columns. Bars are true-colour Raster cells in the theme's palette; the
-  moving light, spinners and busy dots are blits, only while something runs. Reads progress.py every 5 s while open,
-  one status line every 30 s. Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it:
-  `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder;
-  `preview.txt` shows it as text. Spec: `specs/devboard.md`.
+  banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message unanswered for
+  5 min, input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
+  the stages, the build's cost against the usual one), Usage, Next up · Released (with each item's cost) · Waiting,
+  and Sessions (PR Watch's named from its records) and the log behind buttons. Two columns from 110 columns; narrower,
+  a stage per line and a calm week in one line. One toast per session for a stop, a failed test, a release or a new
+  Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
+  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there, and `python3 -m unittest discover -s
+  tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text. Spec: `specs/devboard.md`.
+- `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, PR Watch's sessions, costs); read
+  only: never writes into PR Watch's folder, never types into a session.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and

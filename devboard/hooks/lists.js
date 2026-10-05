@@ -11,6 +11,7 @@ export const eyebrow = (key, w, title, extra, more = {}) =>
 export const KIND_COLOR = { bug: 'error', behaviour: 'permission', feature: 'success', docs: 'inactive' }
 export const kindSeg = (size, kind) => ({ t: size + ' · ' + kind, ...(KIND_COLOR[kind] ? { c: KIND_COLOR[kind] } : { d: true }) })
 const shortTest = (test) => test.split('.').pop()
+export const units = (m) => (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + ' M units'
 
 export function nextUp(d, w) {
   const q = d.queue || { next: [], count: 0 }
@@ -36,7 +37,7 @@ export function released(d, w) {
   shown.forEach((x, i) => {
     const last = i === shown.length - 1
     rows.push(line('r' + i, iw, [{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, ...(fresh.has(x.tag) ? { c: 'success' } : {}) },
-      { t: '  ' + x.when, d: true }]))
+      { t: '  ' + x.when, d: true }], { right: x.cost != null ? [{ t: units(x.cost), c: 'inactive' }] : undefined }))
     rows.push(line('r' + i + 't', iw, [{ t: last ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]))
   })
   return card('released', w, [
@@ -70,13 +71,16 @@ export function waiting(d, w) {
   ])
 }
 
-// One session: its dot (a busy one pulses), its name, its state and age; its folder faint under it
+// One session: its dot (a busy one pulses), its name, its state and age; under it what it waits for, else its folder,
+// and input typed into it and not sent, in amber
 function session(key, w, s, more = {}) {
   const dot = s.state === 'busy' ? { paint: 'dot', key: 'dot-' + key, color: 'success' }
-    : { t: '●', ...(s.state === 'idle' ? { d: true } : { c: 'warning' }) }
+    : { t: '●', ...(s.state === 'idle' ? { d: true } : s.state === 'running' ? { c: 'success' } : { c: 'warning' }) }
+  const age = s.minutes != null ? ' · ' + span(s.minutes) : ''
   const rows = [line(key, w, [dot, { t: ' ' + s.name, ...(more.bold ? { b: true } : {}) }],
-    { right: [{ t: s.state + ' · ' + span(s.minutes), c: 'inactive' }], buttons: more.buttons })]
-  if (s.folder) rows.push(line(key + '-f', w, [{ t: '  ' + s.folder, d: true }]))
+    { right: s.state || age ? [{ t: (s.state || '') + age, c: 'inactive' }] : undefined, buttons: more.buttons })]
+  if (s.detail || s.folder) rows.push(line(key + '-f', w, [{ t: '  ' + (s.detail || s.folder), d: true }]))
+  if (s.unsent) rows.push(line(key + '-u', w, [{ t: '  ✎ typed, not sent: ', c: 'warning' }, { t: s.unsent, c: 'warning' }]))
   return rows
 }
 
@@ -95,7 +99,7 @@ export function sessions(d, w, ui, wide) {
   const rest = s.other.length - count('busy') - count('idle')
   const head = eyebrow('ses-h', iw, 'Sessions',
     count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') +
-    ' · runner ' + s.runner.length + ' · PR Watch ' + s.reviews.length,
+    ' · runner ' + s.runner.length + ' · PR Watch ' + s.reviews.filter((r) => r.kind !== 'timer').length,
     { buttons: [{ key: 'show', label: ui.sessions ? 'Hide' : 'Show' }, { key: 'log', label: ui.log ? 'Hide log' : 'Log' }] })
   if (!ui.sessions) return card('sessions', w, [head])
   const cols = wide ? 3 : 1
@@ -108,8 +112,8 @@ export function sessions(d, w, ui, wide) {
       { name: r.label + ' · pid ' + r.pid, state: 'busy', minutes: r.minutes, folder: r.cost != null ? r.cost.toFixed(2) + ' M units so far' : '' },
       { bold: true, buttons: [{ key: 'end-' + r.pid, label: 'End', end: r }] })),
       d.testing ? 'The suite runs without a Claude session.' : 'No runner session now.'),
-    group('g-reviews', gw, 'PR Watch reviews', s.reviews.length,
-      s.reviews.map((name, i) => line('rv' + i, gw, [{ t: '● ', d: true }, { t: name }])), 'No review sessions.'),
+    group('g-reviews', gw, 'PR Watch', s.reviews.filter((r) => r.kind !== 'timer').length,
+      s.reviews.flatMap((r, i) => session('rv' + i, gw, r)), 'No PR Watch sessions.'),
     group('g-yours', gw, 'Your Claude sessions', s.other.length, [
       ...shownOthers.flatMap((o) => session('s-' + (o.pid || o.name), gw, o)),
       ...(others.length > shownOthers.length ? [line('more', gw, [{ t: (others.length - shownOthers.length) + ' more', d: true }])] : []),

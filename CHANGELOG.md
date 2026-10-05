@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Coming back to the window never blurs the cards
+- **Fixed** Back at the window after a while, the cards no longer go grey and blurred under "Reading GitHub…" for the
+  read the return starts: they stay sharp, the chip says Checking… while that read runs and for the first 30 s, and
+  they change when it comes back. The same in the menu-bar panel and on the phone.
+- **Changed** The grey cover shows only when something is wrong: a failed read (with Retry), the dashboard restarting
+  or stopped, an update installing, or no read for 2 min while the page shows ("Waiting for GitHub", with Retry).
+
 ## v1.77.0 · 2026-10-06
 
 ### pr-watch tells the Claude session on your PR's branch each new finding

@@ -437,7 +437,7 @@ and the "your turn" count in the menu bar:
 
 - Top: one health chip: a ring counting down to the next check and "OK · 30 s ago" (green), amber
   "GitHub down since 14:02" / "api: watch failed 3 times", red "Stopped" / "gh not logged in", grey
-  "Manual · press Check now · last check 14:41" (check_interval 0: only Check now checks). Old data (server gone, or fetched over 2 min ago) greys the cards: "data from 12:04".
+  "Manual · press Check now · last check 14:41" (check_interval 0: only Check now checks). Old data says "data from 12:04"; the cards go grey only with a line that says why (server gone, a failed read, no read for 2 min while the page shows), never for a read that runs.
 - Controls: Check now (says what the check did), switches Automatic review and Notifications, Power (Shut down /
   Power on), logs; the chip's interval picker sets every 1m to 1h, or manual.
 - Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`

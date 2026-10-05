@@ -887,7 +887,7 @@ def load_last_good():
 
 def kept_cards():
     """Before this server's first read: the cards the last one saved, when it saved every repo's, so a page opened
-    then draws them at once (greyed while they are old) and never an empty "Reading GitHub…"."""
+    then draws them at once (sharp while its read runs) and never an empty "Reading GitHub…"."""
     saved = LAST_GOOD or load_last_good()
     repos = [saved.get(config["name"]) for config in repos_config()]
     if repos and all(isinstance(repo, dict) and repo.get("fetchedAt") for repo in repos):   # a repo added since: none

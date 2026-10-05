@@ -126,6 +126,43 @@ class Components(unittest.TestCase):
                                  "autoRebase": True, "rebasing": False}])
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
 
+    def test_the_cover_says_why_only_when_something_is_wrong(self):
+        """Item: back after a minute away, the grey cover ("Reading GitHub…") sat over both columns for the ~15 s of the
+        read the return started, every time. Now (ui/cover/, plain functions of the state and the clock): a page shown
+        again with old cards keeps them sharp (Checking… while its read runs and for its first 30 s, then "data from");
+        the cover only for no read for 2 min while it shows, a failed read, the server down or an update."""
+        page = self.page("/gallery?only=repos", "typeof cover === 'object'")
+        page.js("window.at = Date.parse('2026-10-06T12:00:00Z'); window.iso = s => new Date(at - s * 1000).toISOString();"
+                " window.fresh = (state, shown) => cover.freshness(state, Object.assign({now: at, shownAt: at, stale: 120}, shown));"
+                " window.facts = (state, shown) => cover.facts(state, Object.assign({now: at, shownAt: at, stale: 120,"
+                " when: () => '11:57', ago: () => '3 min ago'}, shown)); 0")
+        old, reading = "{fetchedAt: iso(180)}", "{fetchedAt: iso(180), reading: {since: iso(10)}}"
+        for name, state, shown, said in (("fresh cards", "{fetchedAt: iso(20)}", "{}", "current"),
+                                         ("no read yet", "{}", "{}", "current"),
+                                         ("shown again, its read runs", reading, "{shownAt: at - 5000}", "checking"),
+                                         ("shown again, its read not begun", old, "{shownAt: at - 5000}", "checking"),
+                                         ("shown 1 min ago, its read runs", reading, "{shownAt: at - 60000}", "checking"),
+                                         ("shown 1 min ago, no read runs", old, "{shownAt: at - 60000}", "old"),
+                                         ("no read for 2 min while shown", old, "{shownAt: at - 130000}", "stuck"),
+                                         ("a read that runs past 2 min", reading, "{shownAt: at - 130000}", "stuck")):
+            with self.subTest(name):
+                self.assertEqual(page.js(f"fresh({state}, {shown})"), said)
+        self.assertIsNone(page.js(f"facts({reading}, {{shownAt: at - 5000}})"), "shown again, its read runs: no cover")
+        self.assertIsNone(page.js(f"facts({old}, {{shownAt: at - 60000}})"), "the chip says data from; no cover")
+        self.assertEqual(page.js(f"facts({reading}, {{shownAt: at - 130000}})"),
+                         {"line": "Waiting for GitHub", "sub": "last read 11:57 (3 min ago)", "retry": True}, "stuck")
+        failed = ("{fetchedAt: iso(20), repos: [{error: 'dial tcp: i/o timeout'}], readAt: iso(5), readEvery: 20,"
+                  " github: {kind: 'offline', hosts: ['github.example.com'], asOf: iso(180)}}")
+        self.assertEqual(page.js(f"facts({failed}, {{}})"),
+                         {"line": "Can't reach github.example.com · VPN or network?",
+                          "sub": "trying again in 15 s · last read 11:57 (3 min ago)", "retry": True}, "a failed read: at once")
+        self.assertEqual(page.js("facts({fetchedAt: iso(20)}, {down: true, downSince: at - 5000, lastOk: at - 5000})"),
+                         {"line": "The dashboard is restarting…", "sub": "page not updated since 11:57", "spin": True})
+        self.assertEqual(page.js("facts({fetchedAt: iso(20)}, {down: true, downSince: at - 31000, lastOk: at - 31000, inApp: true})"),
+                         {"line": "The dashboard stopped", "sub": "Open the app again: this page reconnects by itself.", "log": True})
+        self.assertEqual(page.js(f"facts(Object.assign({reading}, {{update: {{installing: {{version: 'v9.9.9', app: true}}}}}}), {{}})"),
+                         {"line": "Updating to v9.9.9", "sub": "the app restarts by itself to finish", "spin": True})
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

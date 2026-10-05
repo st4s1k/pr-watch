@@ -205,12 +205,24 @@ class Story(unittest.TestCase):
         self.assertEqual(self.subs['ABC-102']['prs'][0]['title'], 'Publish revision from invoices.revision')
         self.assertEqual(self.subs['ABC-103']['prs'], [])
 
-    def test_the_stack_goes_down_to_main_through_other_storys_prs(self):
-        self.assertEqual(len(self.b['stack']), 1)
-        chain = self.b['stack'][0]
-        self.assertEqual(chain['base'], 'main')
-        self.assertEqual([(n['number'], n['key'], n['mine']) for n in chain['nodes']],
-                         [(149, 'ABC-98', False), (150, 'ABC-99', False), (152, 'ABC-102', True)])
+    def test_every_open_branch_from_its_repo_s_default_branch_up(self):
+        chains = [(c['repo'], c['base'], [(n['number'], n['key'], n['mine']) for n in c['nodes']]) for c in self.b['stack']]
+        self.assertEqual(chains, [
+            ('acme-platform', 'main', [(353, 'ABC-101', True)]),                       # on main alone: a chain of one
+            ('acme-invoices', 'main', [(149, 'ABC-98', False), (150, 'ABC-99', False), (152, 'ABC-102', True)]),
+        ])
+
+    def test_two_stacks_in_one_repo_and_the_default_branch_s_real_name(self):
+        with open(FACTS) as f:
+            facts = json.load(f)
+        facts['prs']['feature/ABC-103'] = {'number': 153, 'state': 'OPEN', 'baseRefName': 'develop', 'headRefOid': 'x',
+                                           'title': '[ABC-103] Tests', 'url': 'https://github.example/acme/acme-invoices/pull/153'}
+        facts['prs']['feature/ABC-98']['baseRefName'] = 'develop'
+        facts['default_branch'] = {'acme-invoices': 'develop'}
+        chains = board(facts=facts_with(**facts))['stack']
+        mine = [c for c in chains if c['repo'] == 'acme-invoices']
+        self.assertEqual([(c['base'], [n['number'] for n in c['nodes']]) for c in mine],
+                         [('develop', [149, 150, 152]), ('develop', [153])])
 
     def test_board_json_is_current(self):
         with open(BOARD) as f:

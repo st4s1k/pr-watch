@@ -181,13 +181,19 @@ test('each PR number opens its PR: in its row, in the opened steps, in the stack
   ])
 })
 
-test('the stack card draws the chain from main up, other stories dim', () => {
+test('the branches card: a tree per repo from its default branch, named, other stories dim', () => {
   const stack = board(BOARD, 95, []).find((n) => n.key === 'stack')
-  const text = stack.rows.map((r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t)).join('').trimEnd())
-  expect(text.slice(0, 2)).toEqual(['STACK', 'main'])
-  expect(stack.rows[2].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^╰─ #149  ABC-98 +other story$/)
-  expect(stack.rows[3].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {3}╰─ #150  ABC-99 +other story$/)
-  expect(stack.rows[4].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {6}╰─ #152  ABC-102  Publish revision.* +● CI running$/)
+  const text = (r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t)).join('').replace(/ {2,}.*$/, '').trimEnd()
+  const lines = stack.rows.map(text)
+  expect(lines[0]).toBe('BRANCHES')
+  expect(lines).toContain('⎇ acme-platform · main')                         // another repo: named
+  expect(lines).toContain('⎇ main')                                          // this repo: the branch alone
+  expect(stack.rows.find((r) => r.key === 'stack-⎇ main' || r.key === 'stack-main').segs.at(-1)).toEqual({ t: 'main', b: true })
+  const full = stack.rows.map((r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t)).join(''))
+  const at = lines.indexOf('⎇ main')
+  expect(full[at + 1]).toMatch(/^╰─ #149 {2}ABC-98 +other story$/)
+  expect(full[at + 2]).toMatch(/^ {3}╰─ #150 {2}ABC-99 +other story$/)
+  expect(full[at + 3]).toMatch(/^ {6}╰─ #152 {2}ABC-102 {2}Publish revision.* +● CI running$/)
 })
 
 test('Refresh reads again at once, past the gh cache', async ($, on) => {

@@ -109,6 +109,11 @@ class Facts:
                         '-F', 'name=' + name, '-F', 'number=' + number], repo)
         return pr_info(raw or {})
 
+    def default_branch(self, repo):
+        """The repo's default branch, as origin names it (origin/HEAD); main when it cannot tell."""
+        out = (self._run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo) or '').strip()
+        return out.split('/', 1)[1] if '/' in out else 'main'
+
     def test_present(self, repo, ref, cls, method):
         """Whether `cls` has a `method` at `ref` (a commit or branch this clone has); None when it cannot tell."""
         if not repo or not self._run(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], repo):
@@ -210,6 +215,9 @@ class FakeFacts:
 
     def test_present(self, repo, ref, cls, method):
         return (cls + '#' + method) in self.f.get('tests', [])
+
+    def default_branch(self, repo):
+        return self.f.get('default_branch', {}).get(os.path.basename(repo or ''), 'main')
 
     def sessions_dir(self):
         return os.path.join(self.base, self.f.get('sessions_dir', '/nowhere'))
@@ -503,6 +511,7 @@ def parse_work(text):
             'what': plain(r.get('what', '')), 'in': key.group(1) if key else '',
             'tests': re.findall(r'`([\w.$]+)#(\w+)`', proven),
             'ignored': plain(proven) if re.match(r'\W*ignored', proven, re.I) else '',
+            'other': plain(proven) if plain(proven) not in ('', '—', '-') else '',
         })
     acs = set(int(n) for n in re.findall(r'\bAC (\d+)\b', text)) | set(ac_mentions(text))
     work['ac_total'] = max(acs) if acs else 0
@@ -848,11 +857,18 @@ DEFAULT_BRANCHES = ('main', 'master', 'develop')
 
 
 def stack(subs, facts):
-    """Branches stacked on other branches, read from the PRs' bases: chains from the default branch up, each a list
-    of {branch, number, url, key, mine, title}. Only open PRs stack (a merged one has left the chain); a subtask branch
-    with no PR yet joins on the base its WORK.md names. Chains that are the start of a longer one are dropped."""
+    """Every open branch of the story as chains from its repo's default branch up, read from the PRs' bases: a PR on
+    main is a chain of one, a stack a longer one, and a story may have several of each, in more than one repo. Each
+    chain: {repo, base (the default branch's real name), nodes [{branch, number, url, key, mine, title}]}. Only open PRs
+    count (a merged one has left the chain); a subtask branch with no PR yet joins on the base its WORK.md names.
+    Chains that are the start of a longer one are dropped."""
     mine = {s['key']: s for s in subs}
-    seen = {}
+    seen, defaults = {}, {}
+
+    def default(repo):
+        if repo not in defaults:
+            defaults[repo] = facts.default_branch(repo) if repo else 'main'
+        return defaults[repo]
 
     def node(repo, branch, pr=None, base=''):
         if branch in seen:
@@ -870,24 +886,25 @@ def stack(subs, facts):
 
     chains = []
     for s in subs:
+        root = default(s['repo'])
+        is_root = lambda b: not b or b == root or b in DEFAULT_BRANCHES
         starts = [p for p in s['prs'] if p['state'] == 'OPEN']
-        if not starts and s['has_branch'] and s['base'] and s['base'] not in DEFAULT_BRANCHES:
+        if not starts and s['has_branch']:
             starts = [None]
         for p in starts:
             top = node(s['repo'], p['branch'] if p else s['branch'], p, '' if p else s['base'])
             path = [top]
-            while path[0]['base'] and path[0]['base'] not in DEFAULT_BRANCHES and len(path) < 12:
+            while not is_root(path[0]['base']) and len(path) < 12:
                 path.insert(0, node(s['repo'], path[0]['base']))
-            if len(path) > 1:
-                chains.append([path[0]['base'] or 'main'] + path)
-    names = [[c[0]] + [n['branch'] for n in c[1:]] for c in chains]
-    keep = [c for c, n in zip(chains, names) if not any(len(m) > len(n) and m[:len(n)] == n for m in names)]
+            chains.append((os.path.basename(s['repo'] or ''), path[0]['base'] or root, path))
+    names = [[r, b] + [n['branch'] for n in c] for r, b, c in chains]
+    keep = [ch for ch, n in zip(chains, names) if not any(len(m) > len(n) and m[:len(n)] == n for m in names)]
     out, done = [], set()
-    for c in keep:
-        sig = tuple(n['branch'] for n in c[1:])
+    for repo, base, c in keep:
+        sig = (repo,) + tuple(n['branch'] for n in c)
         if sig not in done:
             done.add(sig)
-            out.append({'base': c[0], 'nodes': [{k: v for k, v in n.items() if k != 'base'} for n in c[1:]]})
+            out.append({'repo': repo, 'base': base, 'nodes': [{k: v for k, v in n.items() if k != 'base'} for n in c]})
     return out
 
 
@@ -944,6 +961,13 @@ def acceptance_from_table(rows, subs, facts):
         s = by_key.get(r['in'])
         if r['ignored']:
             g = ('ignored', r['ignored'], '')
+        elif not r['tests'] and r['other'] and s:
+            # proven another way (a one-time check, a code reading): it follows its subtask's PR, marked not a test
+            main = next((p for p in s['prs'] if not p['follow']), None)
+            merged = s['group'] == 'merged' or (main and main['state'] == 'MERGED')
+            pr = ' (#%d)' % main['number'] if main else ''
+            g = ('met', 'met in ' + s['key'] + pr + ', not a test', '') if merged else \
+                ('review', 'in review in ' + s['key'] + pr + ', not a test', '') if main else ('open', 'to do in ' + s['key'] + ', not a test', '')
         elif not r['tests']:
             g = ('untested', 'no test named' + (' · ' + r['in'] if r['in'] else ''), '')
         elif not s:
@@ -974,8 +998,8 @@ def acceptance_from_table(rows, subs, facts):
         if g[0] == 'met':
             met.add(r['n'])
         groups.setdefault(g, []).append(r['n'])
-    order = ['met', 'tested', 'running', 'failing', 'missing', 'drafted', 'open', 'untested', 'ignored']
-    marks = {'met': ('✓', 'green'), 'tested': ('◐', 'green'), 'running': ('◐', 'blue'), 'failing': ('✗', 'red'),
+    order = ['met', 'tested', 'review', 'running', 'failing', 'missing', 'drafted', 'open', 'untested', 'ignored']
+    marks = {'met': ('✓', 'green'), 'tested': ('◐', 'green'), 'review': ('◐', 'blue'), 'running': ('◐', 'blue'), 'failing': ('✗', 'red'),
              'missing': ('!', 'amber'), 'drafted': ('◐', 'blue'), 'open': ('○', 'dim'), 'untested': ('○', 'amber'),
              'ignored': ('·', 'dim')}
     out = [{'state': st, 'mark': marks[st][0], 'tone': marks[st][1], 'acs': ranges(ns), 'what': what, 'need': need}

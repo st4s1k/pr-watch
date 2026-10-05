@@ -184,8 +184,11 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
   2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
   maintainer: "leave only parts that require change on his part, we don't want to confuse the author".
-- **A story's status comment uses the status template.** Summary, Pull requests (a table), Not changed,
-  Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one), posted and
+- **A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the
+  ticket, Not changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one), posted and
   edited in place with `jira-ticket/jira-comment.py`, which turns headings, tables, bold, code and SQL blocks into
   Jira's own format. The QA part uses only the HTTP API and the database. **Why:** 2026-10-05: "should have a
   beautiful structure, consistent everywhere, and should contain QA notes ... they have access to API and DB only".
+- **A link written as `#N` opens that PR.** Use `…/pull/N`, never a file view pinned to a commit
+  (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
+  2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".

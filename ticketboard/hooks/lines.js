@@ -486,16 +486,18 @@ const AC_WORDS = { met: 'met', tested: 'tested', running: 'CI running', failing:
   review: 'in review', drafted: 'drafted', open: 'open', waits: 'waiting', untested: 'untested', loose: 'untracked',
   ignored: 'ignored' }
 export function accSummary(acc) {
-  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met` + (acc.groups.some((g) => g.state === 'ignored') ? ' · some ignored' : '')
+  const nfr = acc.groups.filter((g) => g.acs.startsWith('NFR'))
+  const nfrText = nfr.length ? ' · NFR ' + nfr.filter((g) => g.state === 'met').length + ' of ' + nfr.length + ' met' : ''
+  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met` + nfrText
   const count = {}
-  for (const g of acc.groups) {
+  for (const g of acc.groups.filter((x) => !x.acs.startsWith('NFR'))) {
     const n = g.acs.replace(/^AC /, '').split(', ').reduce((sum, part) => {
       const r = part.split('–').map(Number)
       return sum + (r.length === 2 ? r[1] - r[0] + 1 : 1)
     }, 0)
     count[g.state] = (count[g.state] || 0) + n
   }
-  return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ')
+  return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
 }
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height

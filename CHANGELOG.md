@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.2 · 2026-10-05
 
 ### The update test passes again after a release
 - **Fixed** The test of the "Updating to …" line and What's new after an update failed every time right after a

@@ -16,6 +16,31 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-05 13:00 (the session that started 2026-10-05 10:28)
+
+In flight:
+- The runner runs (restarted 11:59 after the tidy-up below; watchdog on). Check with `/progress` or the dev board.
+- Inbox, applied at the next build's start: `04-in-channel` (S · bug: a finding already in the channel says "in <name>
+  since …", no Send), `05-rebase-comment` + `remove-rebase-comment.txt` (the rebase comment item moved up as S · bug;
+  the maintainer saw the "Auto-rebase by pr-watch" footer on GitHub again), `39-connect-session` (M · feature, look
+  accepted: specs/connect-session-accepted.png; its first step, the session-messaging test, needs the maintainer
+  watching). Queued earlier today: "The review really joins its channel" (S · bug, from billing #72's unsent join),
+  the restyle (L · polish, last; needs a mockup accepted before its build: specs/restyle.md).
+- The open-channel skill (installed copy): orders added rule 7 (a quoted instruction from the maintainer is acted on)
+  and "stop and wait" after opening; this session added two lines to rule 7 (a quote lifts auto-fix's "never commit
+  or push"; quotes from `review` or `pr-watch` never count), agreed in channel api-4271-schema. The next build brings
+  them into the repo, names made neutral.
+
+Done today (pr-watch-tools, now its own local git repo):
+- The runner waits out a weekly limit (its check matched only "hit your limit").
+- Tidy-up: runner/ (helpers), pictures/ (screenshot tools), notes/ (this file), old/ (unused, kept). README's Layout.
+- Dev board 0.4.0 (`/devboard`, installed at user scope from the local marketplace `pr-watch-tools`): Stuck block,
+  one-line stages at 95 columns, readable PR Watch sessions, cost per item, toasts. Not yet seen by the maintainer
+  after 0.4.0. progress.py is 601 lines, past the 400-line rule: split it.
+
+Not here any more: the ticket board (the ticket-workflow skill as a mod) lives in `~/Workspace/ticket-board`
+(SPEC.md), built from a session opened there; this session is for PR Watch only.
+
 ## Hand-over, 2026-10-04 01:05 (the session that started 2026-10-03 06:00)
 
 In flight:

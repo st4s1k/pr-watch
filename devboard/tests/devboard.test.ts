@@ -728,7 +728,8 @@ test('toasts come from the 30 s timer even while the pane is open, and say nothi
   await clock.advance(5000)
   expect(calls.toasts).toEqual([])
   await clock.advance(25000)
-  expect(calls.toasts).toEqual(['Tests failed on v1.72.3: test_a_hidden_page_runs_nothing → 1 bug item queued'])
+  expect(calls.toasts).toEqual(['Tests failed on v1.72.3: test_a_hidden_page_runs_nothing → 1 bug item queued',
+    "The tests never show a notification on the Mac's screen has cost 8.6 M, twice a usual build (3.2 M)"])   // its build ran at 2.7x
   expect(notes(FAILING).map((n) => n.key)).toEqual(['release:v1.72.3', 'tests-failed:v1.72.3'])
   await clock.advance(30000)
   expect(calls.toasts.length).toBe(1)
@@ -927,4 +928,14 @@ test('the week bar: the off stretch from 100 - points to the end, its mark at it
   expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━━┇━━━━━┊╌╌')
   const legend = texts(find(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
   expect(legend).toMatch(/┇\| builds pause at 55 %\|   \|┊\| off from 85 %/)
+})
+
+test('a build at twice its usual cost toasts once, for either runner', () => {
+  const d = { runner: { running: true }, flight: { item: 'Big item.', units: 12 }, usual_build: 5,
+    bugs: { flight: { item: 'Small bug.', units: 3 }, usual_build: 5 } }
+  const costly = notes(d).filter((n) => n.key.startsWith('costly:'))
+  expect(costly.map((n) => n.key)).toEqual(['costly:Big item.'])
+  expect(costly[0].text).toBe('Big item. has cost 12.0 M, twice a usual build (5.0 M)')
+  const both = notes({ ...d, bugs: { flight: { item: 'Big bug.', units: 11 }, usual_build: 5 } }).filter((n) => n.key.startsWith('costly:'))
+  expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
 })

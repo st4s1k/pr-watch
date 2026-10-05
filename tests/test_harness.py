@@ -382,6 +382,43 @@ class BusyMac(unittest.TestCase):
             self.assertEqual(json.load(source), [{"repo": "api", "pr": 209}])
         self.assertEqual([name for name in os.listdir(os.path.dirname(path)) if name.endswith(".tmp")], [], "whole")
 
+    def test_a_fixture_change_waits_for_the_fake_ghs_own_writer(self):
+        """test_one_pass_at_a_time_and_each_waiting_pr_checked_again_when_its_turn_comes: api #215's review session
+        posts its lock; the fake gh logs it in mutations.log, then reads the repo's fixture, adds the review and writes
+        the file, under its own lock. The test waits for that log line and pushes api #222 at once: written past the
+        lock, the fake gh wrote back what it had read, the push was lost now and then, and 222 stayed queued.
+        repo() takes the same lock: the fake gh's write lands first, then the test's change."""
+        fixture = os.path.join(self.box.fake, "fixtures", "repos", "acme__api.json")
+
+        def push(data):
+            [pr] = [pr for pr in data["prs"] if pr["number"] == 215]
+            pr["headRefOid"] = "f" * 40
+        change = threading.Thread(target=self.box.repo, args=("acme/api", push))
+        with self.box.fake_gh_lock():                     # the fake gh's writer (Locked): it has read
+            with open(fixture) as source:
+                data = json.load(source)
+            change.start()
+            self.assertIsNone(self.box.within(lambda: not change.is_alive(), 0.5), "the test's change waits")
+            data["reviews"].setdefault("215", []).append({"id": 9001, "state": "CHANGES_REQUESTED"})
+            sandbox.write_whole(fixture, data)            # then writes back what it read, the review added
+        change.join()
+        with open(fixture) as source:
+            data = json.load(source)
+        self.assertEqual(([r["id"] for r in data["reviews"]["215"]],
+                          [pr["headRefOid"] for pr in data["prs"] if pr["number"] == 215]), ([9001], ["f" * 40]))
+        with self.box.fake_gh_lock():                     # the very lock the fake gh takes
+            post = subprocess.Popen([os.path.join(sandbox.FAKE_BIN, "gh"), "api", "-X", "POST",
+                                     "repos/acme/api/pulls/215/reviews", "-f", "event=REQUEST_CHANGES"],
+                                    env=self.box.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.addCleanup(post.kill)
+            self.assertTrue(self.box.wait_for(self.box.calls), "it runs")
+            self.assertIsNone(self.box.within(lambda: post.poll() is not None or self.box.mutations(), 0.5),
+                              "and waits for the lock")
+        _, err = post.communicate(timeout=60)
+        self.assertEqual(post.returncode, 0, err)
+        with open(fixture) as source:
+            self.assertEqual(len(json.load(source)["reviews"]["215"]), 2)
+
     def test_within_says_nothing_happened_in_its_time_and_wait_for_waits_longer(self):
         started = time.time()
         self.assertIsNone(self.box.within(lambda: False, 0.3, 0.05))

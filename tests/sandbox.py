@@ -28,6 +28,8 @@ or another one (tests/run.sh runs tests side by side, and another checkout may r
 a test that stops a server and starts it again gets the same port back.
 """
 import atexit
+import contextlib
+import fcntl
 import glob
 import http.client
 import json
@@ -326,12 +328,26 @@ class Sandbox:
             return source.read()
 
     # ---------- changing the fixtures ----------
+    @contextlib.contextmanager
+    def fake_gh_lock(self):
+        """The fake gh's own lock (tests/fake-gh/gh, Locked): it reads, changes and writes a fixture under it (a
+        review posted, a comment, a thread resolved)."""
+        with open(os.path.join(self.fake, ".lock"), "w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            yield
+
+    def change_fixture(self, path, change, spare=None):
+        """change(data) on the fixture at `path`, under the fake gh's lock, then written whole: a review session's
+        gh that read the file before the test's change and writes it after (the lock it posts, about when the test
+        sees it in mutations.log) never writes back what it read, and the test's change is never lost."""
+        with self.fake_gh_lock():
+            with open(path) as source:
+                data = json.load(source)
+            change(data)
+            write_whole(path, data, spare=spare)
+
     def hosts(self, change):
-        path = os.path.join(self.fake, "fixtures", "hosts.json")
-        with open(path) as source:
-            data = json.load(source)
-        change(data)
-        write_whole(path, data)
+        self.change_fixture(os.path.join(self.fake, "fixtures", "hosts.json"), change)
 
     def readable_repo(self, full, host="github.com"):
         """A repo with no PRs that the fake gh can read on `host`."""
@@ -341,11 +357,8 @@ class Sandbox:
                      "runs": {}, "issue_comments": {}, "review_comments": {}}, spare=os.path.join(self.fake, "fixtures"))
 
     def repo(self, full, change):
-        path = os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json")
-        with open(path) as source:
-            data = json.load(source)
-        change(data)
-        write_whole(path, data, spare=os.path.join(self.fake, "fixtures"))   # the fake gh reads every file in repos/
+        self.change_fixture(os.path.join(self.fake, "fixtures", "repos", full.replace("/", "__") + ".json"), change,
+                            spare=os.path.join(self.fake, "fixtures"))   # the fake gh reads every file in repos/
 
     def edit_config(self, change):
         with open(self.config) as source:

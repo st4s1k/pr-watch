@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The background queue test passes every time
+- **Fixed** test_one_pass_at_a_time_and_each_waiting_pr_checked_again_when_its_turn_comes failed now and then under
+  load: a PR's push the test made was lost, so that PR stayed queued. The fake GitHub writes its data file under its
+  own lock when a review posts its lock; the test changed the same file without it, and the fake GitHub wrote back
+  the copy it had read before. The test sandbox now changes the fake GitHub's data under that same lock. Nothing
+  changes in the app.
+
 ## v1.73.2 · 2026-10-05
 
 ### The update test passes again after a release

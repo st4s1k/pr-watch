@@ -2,7 +2,7 @@
 # The pr-watch queue runner: one fresh Claude Code session per queue item, one after another, in tmux.
 #   run-queue.sh start [sha]  start it in tmux session pr-watch-queue (watch: tmux attach -t pr-watch-queue);
 #                             with a sha: test and ship that built commit first
-#   run-queue.sh stop         stop after the item that runs now
+#   run-queue.sh stop         stop both runners after the item each runs now (stop-bugs: the bug runner only)
 #   run-queue.sh status       running or not, and the log's last lines
 #   inbox/<pos>-<name>.item   a new queue item, put at <pos> before the next build (no stop needed);
 #   inbox/remove-<name>.txt   its first line: the title start of a queue item to drop
@@ -20,6 +20,12 @@
 # release tag in ../pr-watch-test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
 # are rerun alone; a flake goes to flaky.log, a real failure becomes an S · bug queue item ("<test> fails on vX.Y.Z").
 # Its state is in tests-job.json for the devboard. Builders write tests and run none while .test-later exists.
+# The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
+# given that we have a separate runner for them"): the same loop on WORK.md's "## Bugs (in order)" list, beside the
+# feature runner, in its own folders (../pr-watch-bugs, ../pr-watch-bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
+# its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. queue-add.py puts an item tagged
+# *(<size> · bug)* in inbox/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
+# over what the other pushed.
 # It stops when the queue
 # is empty, when STOP exists, when an item does not move twice, or after two parked items in a row. A session stopped
 # by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
@@ -31,8 +37,15 @@ W="$HOME/Workspace"
 REPO="$W/pr-watch"; DEV="$W/pr-watch-dev"; TEST="$W/pr-watch-test"; REL="$W/pr-watch-release"
 SHIP="$W/pr-watch-ship"             # replays over a release: never in ../pr-watch-test, where the tests job runs
 LOG="$T/queue.log"; STOP="$T/STOP"
+LANE=${LANE:-}                      # "": the feature runner (the Queue); bugs: the bug runner (the Bugs)
+if [ "$LANE" = bugs ]; then
+  DEV="$W/pr-watch-bugs"; FIX="$W/pr-watch-bugfix"; SHIPPED="$T/.shipped-bugs"; INBOX="$T/inbox/bugs"
+  STOP="$T/STOP-bugs"; SECTION="Bugs"; TAG="[bugs] "; QWT="$W/pr-watch-queue-bugs"
+else
+  FIX="$W/pr-watch-fix"; SHIPPED="$T/.shipped"; INBOX="$T/inbox"; SECTION="Queue"; TAG=""; QWT="$W/pr-watch-queue"
+fi
 CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true)  # replays keep CHANGELOG.md whole
-say() { echo "$(date '+%Y-%m-%d %H:%M') $*" | tee -a "$LOG"; }
+say() { echo "$(date '+%Y-%m-%d %H:%M') $TAG$*" | tee -a "$LOG"; }
 quiet_git() {                       # git, without the SSH warnings; git's own exit status
   local out rc; out=$(git "$@" 2>&1); rc=$?
   [ -n "$out" ] && printf '%s\n' "$out" | grep -v 'post-quantum\|store now\|upgraded'
@@ -106,26 +119,35 @@ syntax_check() {                    # syntax_check <sha>: the one check before a
 
 checks() { syntax_check "$1"; }      # checks <sha>: before a push, only that it parses
 
-push_and_release() { push_only "$1" && release_cut; }   # a commit whose full suite passed (the doctor's push)
+ship_lock() {                       # the two runners (and a doctor's push) take turns to push and release
+  local p
+  until mkdir "$T/.ship.lock" 2>/dev/null; do
+    p=$(cat "$T/.ship.lock/pid" 2>/dev/null)
+    [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && { rm -rf "$T/.ship.lock"; continue; }   # its holder is gone
+    sleep 5
+  done
+  echo "$$" > "$T/.ship.lock/pid"           # the runner's own process: bash 3.2 has no BASHPID
+}
+ship_unlock() { rm -rf "$T/.ship.lock"; }
+
+push_and_release() { local rc; ship_lock; push_only "$1" && release_cut; rc=$?; ship_unlock; return $rc; }   # the doctor's push
 
 ship_tree() {                       # ../pr-watch-ship, where a push is replayed over a release
   [ -d "$SHIP" ] || git -C "$REPO" worktree add -q --detach "$SHIP" origin/main >/dev/null 2>&1
   git -C "$SHIP" rebase --abort >/dev/null 2>&1; git -C "$SHIP" reset -q --hard >/dev/null 2>&1; return 0
 }
 
-push_only() {                       # push <sha> to main (main must not have moved: only the runner pushes)
+push_only() {                       # push <sha> to main (under ship_lock: one runner at a time)
   local sha=$1
   quiet_git -C "$REPO" fetch -q origin
   if ! git -C "$REPO" merge-base --is-ancestor origin/main "$sha"; then
-    # a release commit (CHANGELOG.md and docs/ only) on main since the item's base: replay the item over it
-    local fork others; fork=$(git -C "$REPO" merge-base origin/main "$sha")
-    others=$(git -C "$REPO" log --format=%s "$fork..origin/main" | grep -v '^Release v')
-    [ -z "$others" ] && ! git -C "$REPO" diff --name-only "$fork" origin/main | grep -v -E '^(CHANGELOG\.md|docs/)' | grep -q . \
-      && ship_tree && git -C "$SHIP" checkout -q --detach "$sha" && git -C "$SHIP" "${CL[@]}" rebase -q origin/main \
+    # main got a release, or the other runner's item, since the item's base: replay the item over it
+    local fork; fork=$(git -C "$REPO" merge-base origin/main "$sha")
+    ship_tree && git -C "$SHIP" checkout -q --detach "$sha" && git -C "$SHIP" "${CL[@]}" rebase -q origin/main \
       || "$T/runner/rebase-resolve.sh" "$SHIP" || { git -C "$SHIP" rebase --abort 2>/dev/null
            rebase_fix "$sha" origin/main "$fork" && git -C "$SHIP" checkout -q --detach "$REBASED" \
              || { say "  main moved under ${sha:0:7}: stopping (rebase by hand)"; return 1; }; }
-    say "  ${sha:0:7} replayed over the release: $(git -C "$SHIP" rev-parse --short HEAD)"; sha=$(git -C "$SHIP" rev-parse HEAD)
+    say "  ${sha:0:7} replayed over main: $(git -C "$SHIP" rev-parse --short HEAD)"; sha=$(git -C "$SHIP" rev-parse HEAD)
   fi
   local try=0                       # no network, VPN off or GitHub down: wait for it (1, 2, 4, 8, then every 10 min)
   until quiet_git -C "$REPO" push -q origin "$sha:main"; do
@@ -134,7 +156,7 @@ push_only() {                       # push <sha> to main (main must not have mov
     sleep "$wait"; quiet_git -C "$REPO" fetch -q origin
     git -C "$REPO" merge-base --is-ancestor origin/main "$sha" || { say "  main moved under ${sha:0:7} while waiting: stopping"; return 1; }
   done
-  echo "$sha" > "$T/.shipped"
+  echo "$sha" > "$SHIPPED"
   say "  pushed ${sha:0:7} to main"
 }
 
@@ -153,18 +175,18 @@ release_cut() {                     # release main's head as the next version
     && say "  released $next" || say "  release $next failed (see $T/sessions/release-$next.log)"
 }
 
-fix_tree() {                        # a clean worktree at <sha> for a fix session: ../pr-watch-fix
-  if [ -d "$W/pr-watch-fix" ]; then git -C "$W/pr-watch-fix" checkout -q --detach "$1" && git -C "$W/pr-watch-fix" reset -q --hard "$1"
-  else git -C "$REPO" worktree add -q --detach "$W/pr-watch-fix" "$1"; fi
+fix_tree() {                        # a clean worktree at <sha> for a fix session: ../pr-watch-fix (../pr-watch-bugfix)
+  if [ -d "$FIX" ]; then git -C "$FIX" rebase --abort >/dev/null 2>&1; git -C "$FIX" checkout -q --detach "$1" && git -C "$FIX" reset -q --hard "$1"
+  else git -C "$REPO" worktree add -q --detach "$FIX" "$1"; fi
 }
 
 rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<sha> onto <onto> in ../pr-watch-fix; a clash that
-  local F="$W/pr-watch-fix"         # is not only docs pictures gets one short session; REBASED=<new sha>, 1 when it fails
+  local F="$FIX"                    # is not only docs pictures gets one short session; REBASED=<new sha>, 1 when it fails
   fix_tree "$1"
   { git -C "$F" "${CL[@]}" rebase -q --onto "$2" "$3" >/dev/null 2>&1 || "$T/runner/rebase-resolve.sh" "$F"; } \
     && { REBASED=$(git -C "$F" rev-parse HEAD); return 0; }
   say "  ${1:0:7} clashes with main ($(git -C "$F" diff --name-only --diff-filter=U | tr '\n' ' ')): a short session settles it"
-  session "A rebase stopped with conflicts in ../pr-watch-fix: the queue item $1 (commits $3..$1) is being moved onto $2 (main, or the item before it after a fix). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. In ../pr-watch-fix only: resolve each conflict keeping both sides' intent; where both sides changed the same words for the same reason, keep $2's. CHANGELOG.md: the item's '### ' section under '## Unreleased', released sections untouched. Then GIT_EDITOR=true git rebase --continue until it is done, run the test modules of the files you resolved (TEST_JOBS=4 tests/run.sh <modules>, foreground) and fix what fails there (amend). Do not touch ../pr-watch-dev or ../pr-watch-test. Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of the rebased item> rebase, or FAILED rebase · <why>." rebase
+  session "A rebase stopped with conflicts in ../${FIX##*/}: the queue item $1 (commits $3..$1) is being moved onto $2 (main, or the item before it after a fix). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. In ../pr-watch-fix only: resolve each conflict keeping both sides' intent; where both sides changed the same words for the same reason, keep $2's. CHANGELOG.md: the item's '### ' section under '## Unreleased', released sections untouched. Then GIT_EDITOR=true git rebase --continue until it is done, run the test modules of the files you resolved (TEST_JOBS=4 tests/run.sh <modules>, foreground) and fix what fails there (amend). Do not touch ../pr-watch-dev or ../pr-watch-test. Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of the rebased item> rebase, or FAILED rebase · <why>." rebase
   case "$RESULT" in
     READY*) REBASED=$(echo "$RESULT" | awk '{print $2}')
       git -C "$F" merge-base --is-ancestor "$2" "$REBASED" 2>/dev/null && return 0 ;;
@@ -180,7 +202,7 @@ queue_flakes() {                    # queue_flakes <sha> <log>: each test that f
     m=${t##*.}; title="$m passes every time."
     before=$(awk -v t="$t" '{for (i = 4; i <= NF; i++) if ($i == t) print $1}' "$T/flaky.log" 2>/dev/null | sort -u | tr '\n' ' ')
     echo "$(date '+%Y-%m-%d %H:%M') ${1:0:7} $t" >> "$T/flaky.log"
-    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item; } 2>/dev/null | grep -cF "**$title**")
+    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item "$T/inbox/bugs/"*.item; } 2>/dev/null | grep -cF "**$title**")
     [ "$seen" -gt 0 ] && { say "  flaky $m: already queued"; continue; }
     item="$T/sessions/flaky-$m.item"
     printf '%s' "**$title** *(S · bug)* Flaky: it failed in the full run of ${1:0:7} on $(date '+%Y-%m-%d %H:%M') and passed alone. First error: $err. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: \`tests/run.sh $t\`." > "$item"
@@ -225,7 +247,7 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
     [ $n -gt 8 ] && { say "  tests $1: more failures than 8: the rest are in $2"; break; }
     title="$t fails on $1."
     tests_state failed "$1" "$t"
-    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item; } 2>/dev/null | grep -cF "**${t} fails on")
+    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item "$T/inbox/bugs/"*.item; } 2>/dev/null | grep -cF "**${t} fails on")
     [ "$seen" -gt 0 ] && { say "  tests $1: $t already queued"; continue; }
     item="$T/sessions/bug-${t//./-}.item"
     printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')), and it fails alone too. First error: $err. Alone: \`tests/run.sh $t\`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose." > "$item"
@@ -256,7 +278,7 @@ tests_job() {                       # the tests job: the full suite on each new 
 }
 
 park() {                            # park <sha|-> <why> [title]: the item leaves the queue for WORK.md's Waiting for the
-  local sha=$1 why=$2 subj P="$W/pr-watch-park" c out name slug   # maintainer (its text in parked/<slug>.item, its build
+  local sha=$1 why=$2 subj P="$W/pr-watch-park${LANE:+-$LANE}" c out name slug   # maintainer (its text in parked/<slug>.item, its build
   quiet_git -C "$REPO" fetch -q origin                  # refs/parked/<slug>); the queue changes in the item's base (inbox,
   subj=${3:-$(git -C "$REPO" log -1 --format=%s "$sha")}   # skills) go to main with it; .shipped = that main: the next
   if [ -d "$P" ]; then git -C "$P" checkout -q --detach origin/main && git -C "$P" reset -q --hard origin/main   # item moves onto it
@@ -275,9 +297,11 @@ park() {                            # park <sha|-> <why> [title]: the item leave
     || { say "  park: no queue item matches \"$(echo "$subj" | cut -c1-70)\""; return 1; }
   name=${out%%$'\t'*}; slug=${out#*$'\t'}
   [ "$sha" != "-" ] && git -C "$REPO" update-ref "refs/parked/$slug" "$sha"
+  ship_lock
   git -C "$P" commit -qam "WORK.md: parked $name" && quiet_git -C "$P" push -q origin HEAD:main \
-    || { say "  park: the push failed"; return 1; }
-  git -C "$P" rev-parse HEAD > "$T/.shipped"
+    || { ship_unlock; say "  park: the push failed"; return 1; }
+  ship_unlock
+  git -C "$P" rev-parse HEAD > "$SHIPPED"
   say "  parked \"$name\": $why (Waiting for the maintainer; the queue goes on)"
 }
 
@@ -289,28 +313,29 @@ ship() {                            # ship <sha>: the parse check, one fix sessi
       say "  still failing after a fix session: stopping"; return 1
     fi
     fixes=$((fixes + 1)); fix_tree "$sha"
-    session "Scripts of commit $sha do not parse (log: $SUITE_LOG). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../pr-watch-fix: fix the syntax there and amend the commit there; run no tests (the tests job tests each release). Do not touch ../pr-watch-dev: the next item is being built in it. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
+    session "Scripts of commit $sha do not parse (log: $SUITE_LOG). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../${FIX##*/}: fix the syntax there and amend the commit there; run no tests (the tests job tests each release). Do not touch ../${DEV##*/}: the next item is being built in it, nor ../pr-watch-dev or ../pr-watch-bugs (the two runners build there). Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
     case "$RESULT" in READY*) sha=$(echo "$RESULT" | awk '{print $2}') ;;
       *) if limited; then say "  the usage limit stopped the fix session: the suite again in 30 min"; sleep 1800; fixes=0; continue; fi
          park "$sha" "the fix session did not finish ($RESULT); suite log $SUITE_LOG" && return 2; return 1 ;; esac
   done
-  push_only "$sha" && release_cut
+  local rc; ship_lock; push_only "$sha" && release_cut; rc=$?; ship_unlock; return $rc
 }
 
 apply_inbox() {                     # apply_inbox <commit>: queue items from inbox/<position>-<name>.item on top of it,
-  local q="$W/pr-watch-queue" f pos titles=""   # one commit the next item builds on; prints that commit (or <commit>)
+  local q="$QWT" f pos titles=""    # one commit the next item builds on; prints that commit (or <commit>)
   [ -d "$q" ] || git -C "$REPO" worktree add -q --detach "$q" "$1" >/dev/null 2>&1 || { echo "$1"; return; }
   git -C "$q" checkout -q --detach "$1" && git -C "$q" reset -q --hard "$1" || { echo "$1"; return; }
-  for f in $(ls "$T/inbox/"remove-*.txt 2>/dev/null); do          # remove-<name>.txt: the title of an item to drop
+  mkdir -p "$INBOX/done"
+  for f in $(ls "$INBOX/"remove-*.txt 2>/dev/null); do            # remove-<name>.txt: the title of an item to drop
     if "$T/runner/queue-remove.py" "$q/WORK.md" "$(head -1 "$f")" 2>>"$LOG"; then
-      titles="$titles; dropped $(head -1 "$f")"; mv "$f" "$T/inbox/done/"
-    else mv "$f" "$T/inbox/done/$(basename "$f").failed"; fi
+      titles="$titles; dropped $(head -1 "$f")"; mv "$f" "$INBOX/done/"
+    else mv "$f" "$INBOX/done/$(basename "$f").failed"; fi
   done
-  for f in $(ls "$T/inbox/"*.item 2>/dev/null | sort); do
+  for f in $(ls "$INBOX/"*.item 2>/dev/null | sort); do
     pos=$(basename "$f"); pos=${pos%%-*}
     if "$T/runner/queue-insert.py" "$q/WORK.md" "$pos" "$f" >/dev/null 2>>"$LOG"; then
-      titles="$titles; $(sed -n '1s/^\*\*\([^*]*\)\*\*.*/\1/p' "$f")"; mv "$f" "$T/inbox/done/"
-    else mv "$f" "$T/inbox/done/$(basename "$f").failed"; fi
+      titles="$titles; $(sed -n '1s/^\*\*\([^*]*\)\*\*.*/\1/p' "$f")"; mv "$f" "$INBOX/done/"
+    else mv "$f" "$INBOX/done/$(basename "$f").failed"; fi
   done
   [ -n "$titles" ] && git -C "$q" commit -qam "WORK.md: queued ${titles#; }" && { git -C "$q" rev-parse HEAD; return; }
   echo "$1"
@@ -318,7 +343,7 @@ apply_inbox() {                     # apply_inbox <commit>: queue items from inb
 
 next_item() {                       # the first queue item as of <commit> (the item being tested removed itself there)
   git -C "$REPO" fetch -q origin 2>/dev/null
-  git -C "$REPO" show "$1:WORK.md" | awk '/^## Queue \(in order\)/{q=1; next} /^## /{q=0} q && /^1\. \*\*/{print; exit}' \
+  git -C "$REPO" show "$1:WORK.md" | awk -v h="## $SECTION (in order)" '$0 == h {q=1; next} /^## /{q=0} q && /^1\. \*\*/{print; exit}' \
     | sed -E 's/^1\. \*\*([^*]+)\*\*.*/\1/'
 }
 
@@ -331,6 +356,7 @@ save_queue() {                      # a build that does not finish must not lose
 
 loop() {                            # item N+1 builds on item N while N's suite runs (one build and one suite at a time)
   local last="" tries=0 wait_net=300 base="" ship_pid="" base_used sha parks=0
+  [ -d "$DEV" ] || git -C "$REPO" worktree add -q --detach "$DEV" origin/main >/dev/null 2>&1
   if [ -n "${FIRST:-}" ]; then                     # start <sha>: that built commit is tested and shipped while the next builds on it
     say "shipping ${FIRST:0:7} first (the next item builds on it meanwhile)"
     ( ship "$FIRST" ) & ship_pid=$!; base=$FIRST
@@ -350,11 +376,16 @@ loop() {                            # item N+1 builds on item N while N's suite 
     fi
     quiet_git -C "$REPO" fetch -q origin
     base_used=${base:-$(git -C "$REPO" rev-parse origin/main)}
-    if compgen -G "$T/inbox/*.item" >/dev/null || compgen -G "$T/inbox/remove-*.txt" >/dev/null; then                   # new queue items: in the next item's base
+    if compgen -G "$INBOX/*.item" >/dev/null || compgen -G "$INBOX/remove-*.txt" >/dev/null; then                   # new items: in the next item's base
       local before=$base_used; base_used=$(apply_inbox "$base_used")
       [ "$base_used" != "$before" ] && say "queued from the inbox: $(git -C "$REPO" log -1 --format=%s "$base_used" | cut -c17-)"
     fi
     local item; item=$(next_item "$base_used")
+    if [ -z "$item" ] && [ "$LANE" = bugs ]; then  # no bug waits: look again in 5 min, from main
+      finish; base=""; [ -f "$T/.bugs-idle" ] || { say "no bugs queued: waiting for one"; touch "$T/.bugs-idle"; }
+      sleep 300; continue
+    fi
+    rm -f "$T/.bugs-idle" 2>/dev/null
     [ -z "$item" ] && { finish; say "the queue is empty: done"; exit 0; }
     if [ "$item" = "$last" ]; then tries=$((tries + 1)); else last="$item"; tries=1; fi
     [ "$tries" -gt 2 ] && { finish; say "no progress on \"$item\" twice: stopping"; exit 1; }
@@ -362,7 +393,7 @@ loop() {                            # item N+1 builds on item N while N's suite 
     say "start: $item${ship_pid:+ (while the item before is tested)}"
     session "$(cat "$T/runner-prompt.md")
 
-RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/main: \`git -C ../pr-watch-dev checkout -B <branch> $base_used\`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder's may be one item behind).$( [ -f "$T/.test-later" ] && printf '%s' "
+RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/main: \`git -C ../${DEV##*/} checkout -B <branch> $base_used\`.$( [ "$LANE" = bugs ] && printf '%s' " You are the BUG runner: your build folder is ../pr-watch-bugs wherever the steps say ../pr-watch-dev (never touch ../pr-watch-dev: the feature runner builds there), and your item is the first of WORK.md's \"## Bugs (in order)\" list, not the Queue: remove it from that list when you commit, as the steps say for the Queue.") It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder's may be one item behind).$( [ -f "$T/.test-later" ] && printf '%s' "
 
 TEST LATER, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-06: \"can you write the tests for the features, don't run them, deliver the features\", then \"tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later\"): write the tests step 3 asks for, that would fail without the change, but run none: no tests/run.sh, no test class, not the tour's page test, not a module. The runner checks only that your scripts parse, then releases; the tests job runs the full suite on each release beside the builds and queues what fails as bug items. The one exception: the item \"The full suite runs in under 15 min\" runs tests, as its spec says.")
 
@@ -371,10 +402,10 @@ Your item: $item" build
       READY*)
         sha=$(echo "$RESULT" | awk '{print $2}')
         finish
-        if [ -n "$base" ] && [ "$(cat "$T/.shipped" 2>/dev/null)" != "$base" ]; then      # the item before got a fix, or was replayed over a release
-          if git -C "$DEV" checkout -q --detach "$sha" && git -C "$DEV" "${CL[@]}" rebase -q --onto "$(cat "$T/.shipped")" "$base" \
+        if [ -n "$base" ] && [ "$(cat "$SHIPPED" 2>/dev/null)" != "$base" ]; then      # the item before got a fix, or was replayed over a release
+          if git -C "$DEV" checkout -q --detach "$sha" && git -C "$DEV" "${CL[@]}" rebase -q --onto "$(cat "$SHIPPED")" "$base" \
             || "$T/runner/rebase-resolve.sh" "$DEV" || { git -C "$DEV" rebase --abort 2>/dev/null
-                 rebase_fix "$sha" "$(cat "$T/.shipped")" "$base" && git -C "$DEV" checkout -q --detach "$REBASED"; }; then
+                 rebase_fix "$sha" "$(cat "$SHIPPED")" "$base" && git -C "$DEV" checkout -q --detach "$REBASED"; }; then
             sha=$(git -C "$DEV" rev-parse HEAD)
           else
             park "$sha" "it does not rebase onto main after the item before it was fixed or parked" \
@@ -441,15 +472,19 @@ case "${1:-}" in
   start)
     tmux has-session -t pr-watch-watchdog 2>/dev/null \
       || tmux new-session -d -s pr-watch-watchdog "nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
-    tmux has-session -t pr-watch-queue 2>/dev/null && { echo "already running: tmux attach -t pr-watch-queue"; exit 0; }
-    rm -f "$STOP"
     tmux has-session -t pr-watch-tests 2>/dev/null \
       || tmux new-session -d -s pr-watch-tests "nice -n 10 caffeinate -i $T/run-queue.sh tests"   # the full suite on each release
+    tmux has-session -t pr-watch-bugs 2>/dev/null || { rm -f "$T/STOP-bugs"
+      tmux new-session -d -s pr-watch-bugs "LANE=bugs nice -n 10 caffeinate -i $T/run-queue.sh loop"; }   # the bug runner
+    tmux has-session -t pr-watch-queue 2>/dev/null && { echo "already running: tmux attach -t pr-watch-queue"; exit 0; }
+    rm -f "$STOP"
     tmux new-session -d -s pr-watch-queue "FIRST=${2:-} nice -n 10 caffeinate -i $T/run-queue.sh loop"   # no idle sleep while it works; the lid still sleeps; nice: the Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the maintainer: "even our services run under 15 min")
     echo "started: tmux attach -t pr-watch-queue (log: $LOG)" ;;
-  stop) touch "$STOP"; echo "stops after the item that runs now" ;;
+  stop) touch "$STOP" "$T/STOP-bugs"; echo "both runners stop after the item each runs now" ;;
+  stop-bugs) touch "$T/STOP-bugs"; echo "the bug runner stops after the item it runs now" ;;
   status)
     tmux has-session -t pr-watch-queue 2>/dev/null && echo "running" || echo "not running"
+    tmux has-session -t pr-watch-bugs 2>/dev/null && echo "bug runner: running" || echo "bug runner: not running"
     tmux has-session -t pr-watch-tests 2>/dev/null && echo "tests job: $(cat "$T/tests-job.json" 2>/dev/null | tr -d '\n ' | cut -c1-160)" || echo "tests job: not running"
     tail -8 "$LOG" 2>/dev/null ;;
   ship) ship "$2" ;;
@@ -460,7 +495,7 @@ case "${1:-}" in
   unwatch) tmux kill-session -t pr-watch-watchdog 2>/dev/null; echo "the watchdog is off (start turns it on)" ;;
   fix)                              # fix <sha> <failing log>: one fix session on that commit, then ship it, then go on
     fix_tree "$2"
-    session "The full test suite failed for commit $2 (log: $3). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../pr-watch-fix: find the cause IN THIS CHANGE (a test of this item fails: read it, run it alone, make it pass for the right reason; do not blame the clock or the load without proof), fix it there, run the failing modules there (TEST_JOBS=4 tests/run.sh <modules>, foreground), amend the commit there. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
+    session "The full test suite failed for commit $2 (log: $3). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../${FIX##*/}: find the cause IN THIS CHANGE (a test of this item fails: read it, run it alone, make it pass for the right reason; do not blame the clock or the load without proof), fix it there, run the failing modules there (TEST_JOBS=4 tests/run.sh <modules>, foreground), amend the commit there. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
     case "$RESULT" in READY*) ship "$(echo "$RESULT" | awk '{print $2}')" && loop ;; *) say "stopping: the fix session did not finish"; exit 1 ;; esac ;;
   push) push_and_release "$2" ;;                  # a commit whose suite already passed
   loop) loop ;;

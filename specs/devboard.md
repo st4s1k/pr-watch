@@ -14,7 +14,10 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 A mod (Claude Code 2.1.287+): one hooks module in JavaScript that Claude Code runs inside the session. No server, no
 port, no HTML page. It shows in the terminal (IntelliJ's too) and in the Desktop app's Code tab; text only (Box,
 Text, Button), so both draw it. Rejected: a stdlib HTTP server with its own page (the first version of this spec):
-a second app to keep.
+a second app to keep. Rejected again (2026-10-05) after a web mockup (`restyle-devboard-reference.png`) and a test in
+IntelliJ's built-in preview: the maintainer, "now I want the devboard to be terminal only, do the best you can". The
+pane takes that mockup's look as far as the terminal allows: round-bordered cards, tinted banners, columns when wide,
+true-colour Raster bars with a moving light while a step runs.
 
 - **One reader:** `progress.py --peek --json` gives every number the mod shows (it gains `--json`). The mod runs it
   with `$.process.run` and only draws: no file parsing in JavaScript. live.log is 1 MB and grows; progress.py reads

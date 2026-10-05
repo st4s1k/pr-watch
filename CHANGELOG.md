@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.73.0 · 2026-10-05
 
 ### The tests never show a notification on the Mac's screen
 - **Fixed** A suite run no longer puts "PR watch · Error · channels: api #199 …" on the Mac's screen (a click opened

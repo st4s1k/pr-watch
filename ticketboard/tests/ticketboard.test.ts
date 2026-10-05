@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
+import { accSummary, allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.js'
 import { addMsg, envelope, frame, noticeKey, noticeLine, peerKey } from '../hooks/peers.js'
 import BOARD from './fixture/board.js'
@@ -518,7 +518,11 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   const text = (r) => r.segs.map((s) => s.t || '').join('')
   const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-')).map(text)
   expect(acs.length).toBe(3)
-  expect(acs[0]).toMatch(/^ACCEPTANCE +0 of 6 met$/)
+  expect(acs[0]).toMatch(/^ACCEPTANCE +5 drafted · 1 waiting$/)
+  const g = (state, acs) => ({ state, acs, mark: '', tone: '', what: '', need: '' })
+  expect(accSummary({ total: 6, met: 0, groups: [g('review', 'AC 1–6')] })).toBe('6 in review')
+  expect(accSummary({ total: 7, met: 5, groups: [g('met', 'AC 1–4, 7'), g('loose', 'AC 5–6')] })).toBe('5 met · 2 untracked')
+  expect(accSummary({ total: 6, met: 6, groups: [g('met', 'AC 1–6')] })).toBe('6 of 6 met')
   expect(acs[1]).toBe('◐ AC 2–6   tests drafted in ABC-103')
   expect(acs[2]).toBe('○ AC 1     InvoiceIssued schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge

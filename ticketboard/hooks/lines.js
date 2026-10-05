@@ -279,7 +279,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   // Acceptance criteria, grouped by state
   const acc = data.acceptance
   if (acc.total) {
-    const rows = [{ key: 'acc-h', segs: spread([label('ACCEPTANCE', 10)], [T(`${acc.met} of ${acc.total} met`, { d: true })], w) }]
+    const rows = [{ key: 'acc-h', segs: spread([label('ACCEPTANCE', 10)], [T(accSummary(acc), { d: true })], w) }]
     const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2))
     const whatW = Math.max(...acc.groups.map((g) => g.what.length))
     for (const g of acc.groups) {
@@ -479,6 +479,21 @@ function channelRows(data, w, rejoining = [], auto = false) {
     rows.push(line(c, 'chan-' + c.name, status))
   }
   return rows
+}
+
+// The acceptance header: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in review")
+const AC_WORDS = { met: 'met', review: 'in review', drafted: 'drafted', open: 'open', waits: 'waiting', loose: 'untracked' }
+export function accSummary(acc) {
+  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met`
+  const count = {}
+  for (const g of acc.groups) {
+    const n = g.acs.replace(/^AC /, '').split(', ').reduce((sum, part) => {
+      const r = part.split('–').map(Number)
+      return sum + (r.length === 2 ? r[1] - r[0] + 1 : 1)
+    }, 0)
+    count[g.state] = (count[g.state] || 0) + n
+  }
+  return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ')
 }
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height

@@ -18,7 +18,7 @@ import { atom, read as readState, update } from 'claude-code'
 import { board, endQuestion, notes, statusLine } from './words.js'
 import { LISTS, clampTop } from './lists.js'
 import { boardRow, height, place, wheel } from './layout.js'
-import { dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
+import { BAR, dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
 import { MAX, MIN } from './gatebox.js'
 import { buttonsWidth, segsWidth, width } from './text.js'
 
@@ -47,6 +47,7 @@ let lastWheel = -Infinity          // when the wheel last moved a list: a row at
 let reducedMotion = false          // /config's reduced motion: nothing moves
 let laid = null         // the board as last drawn, and the pane's scroll then: where a wheel tick lands
 let paneOffset = 0
+const GLYPH = BAR === 'thin' ? '━' : '▄'   // a bar's glyph in text, as the Raster draws it
 let theme = 'dark'      // /config's theme: the Raster colours follow it
 let moving = []         // what the last drawing animates: { key, draw, columns }
 let surface = ''
@@ -59,7 +60,7 @@ const told = atom({ plugin: 'devboard', key: 'told' }, [])
 // The cells of one painted node at a frame, row after row: a bar as thick as its rows (paint.js thick())
 function cells(draw, columns, n) {
   const p = paletteFor(theme)
-  const bar = (c) => thick(c, (draw.rows || 1) > 1 ? 'two' : 'one').flat()
+  const bar = (c) => thick(c, (draw.rows || 1) > 1 ? 'two' : BAR).flat()   // BAR: paint.js, the style in use
   if (draw.kind === 'journey') return bar(journeyCells(draw.shape, p, n))
   if (draw.kind === 'usage') return bar(usageCells(draw.usage, columns, p))
   if (draw.kind === 'mini') return bar(miniCells(draw.fraction, columns, p))
@@ -73,12 +74,12 @@ const ROLE = { done: 'success', fill: 'permission', failed: 'error', track: unde
 function asText(draw, columns) {
   if (draw.kind === 'shimmer') return [{ t: draw.text, c: 'permission', b: true }]
   if (draw.kind === 'journey') {
-    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '▄', c: ROLE[c.role], d: c.role === 'track' }))
+    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : GLYPH, c: ROLE[c.role], d: c.role === 'track' }))
   }
   if (draw.kind === 'usage') return usageText(draw.usage, columns)
   const fraction = draw.fraction
   const used = Math.round(fraction * columns)
-  return [{ t: '▄'.repeat(used), c: 'permission' }, { t: '▄'.repeat(columns - used), d: true }]
+  return [{ t: GLYPH.repeat(used), c: 'permission' }, { t: GLYPH.repeat(columns - used), d: true }]
 }
 
 // Top-level, so validate can follow $ into them

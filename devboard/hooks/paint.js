@@ -176,8 +176,9 @@ export function usageCells(u, columns, p) {
 export function usageText(u, columns) {
   const ahead = /ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0
   const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
-  const look = { used: ['▄', { c: tone }], tip: ['▄', { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
-    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: ['▄', { d: true }] }
+  const g = BAR === 'thin' ? '━' : '▄'
+  const look = { used: [g, { c: tone }], tip: [g, { c: tone }], off: ['╌', { d: true }], offmark: ['┊', { c: 'inactive' }],
+    gatemark: ['┇', { c: 'warning' }], calendar: ['┃', { b: true }], track: [g, { d: true }] }
   const segs = []
   for (const c of usageShape(u, columns)) {
     const [t, style] = look[c.role]

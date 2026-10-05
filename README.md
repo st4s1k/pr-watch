@@ -14,8 +14,13 @@ name this Mac's paths), so they live outside the repo.
   `/usage`: `usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>`); `usage.py --since ISO` gives a
   build's cost.
 
-- `progress.py`: "how's the progress?" in a few plain lines (released since the last call, being tested with its
-  expected end, being built, waiting, inbox, usage, runner alive); `--peek` keeps the last-call time, `--since ISO`.
+- `progress.py`: "how's the progress?" in a few plain lines (released since the last call, cut to their titles, being
+  tested with its expected end, being built, waiting, inbox, usage, runner alive, and on what and why it stopped);
+  `--peek` keeps the last-call time, `--since ISO`; `--json` gives the dev board everything it draws.
+- `devboard/`: a Claude Code mod, `/devboard`: a pane with the runner, watchdog, build, test, sessions (End for the
+  runner's own, asks first), queue, releases, usage and log, every 5 s while open, and one status line every 30 s.
+  Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
+  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder. Spec: `specs/devboard.md`.
 - `queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
 - `mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and

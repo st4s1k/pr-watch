@@ -24,7 +24,8 @@ def rank(text):
     m = TAG.search(text)
     if not m:
         sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
-    return SIZES.index(m.group(1)), KINDS.index(m.group(2))
+    last = text.lstrip().startswith("**Move-out:")      # after every visible item (the maintainer, 2026-10-06:
+    return last, SIZES.index(m.group(1)), KINDS.index(m.group(2))   # "yes reorder the queue, move-outs last")
 
 
 def title(text):

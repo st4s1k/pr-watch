@@ -8,9 +8,11 @@
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, statusLine } from './lines.js'
+import { barCells, encode, paletteFor, spinCells } from './paint.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
+const FRAME_MS = 125
 const LOCAL_EVERY_TICKS = 10
 const CHECK_EVERY_MS = 30000
 const CLOSED_EVERY_MS = 60000
@@ -31,10 +33,21 @@ let nextCheck = 0       // clock time of the next GitHub check while the pane is
 let left = null         // seconds until then, drawn on the pane
 let checking = false    // a read that asks GitHub runs now
 let ticks = 0
+let theme = 'dark'      // /config's theme: the Raster colours follow it
+let surface = ''
+let moving = []         // the spinners the last drawing holds: { key, tone }
+let frame = 0
 
 // Top-level, so validate can follow $ into them
 async function read($, fresh) {
   checking = Boolean(fresh)
+  try {
+    const rows = await $.config.list()
+    const row = rows.find((r) => r.key === 'theme')
+    if (row) theme = String(row.value)
+  } catch (err) {
+    // the theme stays as it was
+  }
   try {
     const argv = ['/usr/bin/python3', reader, '--json', '--cwd', cwd]
     if (fresh) argv.push('--fresh')
@@ -79,6 +92,20 @@ async function tick($) {
   }
   left = Math.max(0, Math.ceil((nextCheck - now) / 1000))
   $.ui.invalidate('ui.render')
+}
+
+// One spinner frame: only the spinners are repainted, never the pane; nothing runs while nothing spins
+async function spinFrame($) {
+  if (!isOpen || surface !== 'terminal' || !moving.length) return
+  frame += 1
+  const p = paletteFor(theme)
+  for (const m of moving) {
+    try {
+      await $.ui.blit({ requestId: PANE, key: m.key, columns: 1, rows: 1, cells: encode(spinCells(p, frame, m.tone)) })
+    } catch (err) {
+      moving = moving.filter((x) => x.key !== m.key)           // not drawn any more: the next drawing says again
+    }
+  }
 }
 
 function pin(key) {
@@ -135,6 +162,7 @@ export function register(on) {
     known = Boolean(probe.key)
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(TICK_MS, () => tick($))
+    $.clock.every(FRAME_MS, () => spinFrame($))
     $.clock.every(CLOSED_EVERY_MS, async () => {
       if (!isOpen && known) await refresh($)
     })
@@ -218,8 +246,12 @@ export function register(on) {
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
     isOpen = true                              // drawn means open, also after a reload reset the variable
-    const { Box, Text, Button } = $.ui.resolve(e)
+    surface = e.surface
+    const { Box, Text, Button, Raster } = $.ui.resolve(e)
     const cols = Math.max(60, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
+    const terminal = surface === 'terminal'
+    const p = paletteFor(theme)
+    const spinning = []
     const text = (s, key) => Text({
       key,
       wrap: 'truncate-end',
@@ -228,16 +260,33 @@ export function register(on) {
       ...(s.d ? { dimColor: true } : {}),
       children: [s.t],
     })
-    const seg = (s, i) => (s.btn
-      ? Button({ key: s.btn.key, label: s.btn.label, ...(s.btn.plain ? { plain: true } : {}), onPress: () => press($, s.btn.press) })
-      : text(s, 's' + i))
-    return Box({
+    const paint = (s, i) => {
+      const k = s.paint.kind
+      if (!terminal) return Box({ key: 'p' + i, flexDirection: 'row', children: s.alt.map((a, j) => text(a, 'a' + j)) })
+      if (k === 'spin') spinning.push({ key: s.paint.key, tone: s.paint.tone })
+      const cells = k === 'bar' ? barCells(s.paint.parts, s.paint.total, s.paint.columns, p) : spinCells(p, frame, s.paint.tone)
+      return Raster({ key: s.paint.key, columns: s.paint.columns, rows: 1, cells: encode(cells) })
+    }
+    const seg = (s, i) => {
+      if (s.paint) return paint(s, i)
+      if (s.btn) {
+        return Button({
+          key: s.btn.key, label: s.btn.label, ...(s.btn.plain ? { plain: true } : {}),
+          ...(s.btn.hotkey ? { hotkey: s.btn.hotkey } : {}), onPress: () => press($, s.btn.press),
+        })
+      }
+      return text(s, 's' + i)
+    }
+    const tree = Box({
       flexDirection: 'column',
       children: board(data, cols, opened, problem, { left, checking }).map((row) => Box({
         key: row.key,
         flexDirection: 'row',
+        ...(row.hover ? { hover: { backgroundColor: 'subtle' } } : {}),
         children: row.segs.length ? row.segs.map(seg) : [Text({ key: 'blank', children: [' '] })],
       })),
     })
+    moving = spinning
+    return tree
   })
 }

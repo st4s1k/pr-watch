@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.0 · 2026-10-06
 
 ### pr-watch tells the Claude session on your PR's branch each new finding
 - **Added** With **Auto-fix** on, pr-watch finds the Claude session open on this Mac on your PR's branch and tells it

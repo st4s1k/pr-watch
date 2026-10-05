@@ -23,8 +23,11 @@ HEAD = '// Written by tests/test_read.py --update: read.py --json on the ABC-100
 CWD = '/work/acme-invoices'
 
 
-def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None):
-    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head)
+CHANNEL = os.path.join(TICKETS, 'acme-invoices', 'ABC-100', 'CHANNEL-INVOICES-PLATFORM.md')
+
+
+def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None, joined=(), regs=()):
+    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head, list(joined), list(regs))
 
 
 def portable(data):
@@ -211,7 +214,8 @@ class Story(unittest.TestCase):
 
     def test_board_json_is_current(self):
         with open(BOARD) as f:
-            self.assertEqual(json.loads(f.read()[len(HEAD):]), portable(self.b), 'run: python3 tests/test_read.py --update')
+            self.assertEqual(json.loads(f.read()[len(HEAD):]), portable(board(joined=[{'file': CHANNEL}])),
+                             'run: python3 tests/test_read.py --update')
 
 
 NEW_TICKET = facts_with(head='main', local=['main'], refs={'acme-invoices': ['main']}, prs={}, runs={})
@@ -267,6 +271,46 @@ class Finding(unittest.TestCase):
             'Publish revision from invoices.revision',
             'Tests: revision reporting and non-ordering'])
         self.assertEqual(b['next'], 'planning: Brief')
+
+
+class Joined(unittest.TestCase):
+    """The channels this session joined: by file or by registry name, its side, what is new for it."""
+
+    def chat(self, lines):
+        path = os.path.join(tempfile.mkdtemp(), 'CHANNEL-A-B.md')
+        with open(path, 'w') as f:
+            f.write('# Chat log `a-b`: a ⇄ b · ABC-1 · test\n\n> - **a**: `/work/acme-invoices`\n> - **b**: `/work/other`\n\n'
+                    + '\n\n'.join(lines) + '\n')
+        return path
+
+    def test_the_story_channel_by_file_as_this_repo_s_side(self):
+        j = board(joined=[{'file': CHANNEL}])['joined']
+        self.assertEqual([(c['name'], c['sides'], c['me'], c['last'], c['new'], c['state']) for c in j],
+                         [('abc-101-schema', 'invoices ⇄ platform', 'invoices', '12:21', [], 'open')])
+
+    def test_a_name_is_found_in_the_registry(self):
+        state = tempfile.mkdtemp()
+        os.makedirs(os.path.join(state, 'channels'))
+        with open(os.path.join(state, 'channels', 'REGISTRY.md'), 'w') as f:
+            f.write('| name | file |\n|---|---|\n| abc-101-schema | %s |\n' % CHANNEL)
+        regs = read.registries(TICKETS, state)
+        j = board(joined=[{'name': 'abc-101-schema'}, {'name': 'not-there'}], regs=regs)['joined']
+        self.assertEqual([c['file'] for c in j], [CHANNEL])
+
+    def test_new_messages_since_this_side_last_wrote(self):
+        path = self.chat(['### [2026-10-05 10:00] b → a: first', '### [2026-10-05 10:05] a → b: answer',
+                          '### [2026-10-05 10:10] b → a: second', '### [2026-10-05 10:11] b → all: third',
+                          '### [2026-10-05 10:12] b → a: ack'])
+        c = board(joined=[{'file': path}])['joined'][0]
+        self.assertEqual((c['me'], [(n['from'], n['time'], n['what']) for n in c['new']], c['state']),
+                         ('a', [('b', '10:10', 'second'), ('b', '10:11', 'third')], 'open'))
+        self.assertEqual(board(joined=[{'file': path, 'alias': 'b'}])['joined'][0]['me'], 'b')
+
+    def test_left_closed_and_gone(self):
+        left = self.chat(['### [2026-10-05 10:00] a → all: leave'])
+        closed = self.chat(['### [2026-10-05 10:00] b → all: close'])
+        j = board(joined=[{'file': left}, {'file': closed}, {'file': '/nowhere/CHANNEL-X.md'}])['joined']
+        self.assertEqual([c['state'] for c in j], ['left', 'closed', 'gone'])
 
 
 class Older(unittest.TestCase):
@@ -352,7 +396,7 @@ class Older(unittest.TestCase):
 if __name__ == '__main__':
     if '--update' in sys.argv:
         with open(BOARD, 'w') as f:
-            f.write(HEAD + json.dumps(portable(board()), ensure_ascii=False, indent=1) + '\n')
+            f.write(HEAD + json.dumps(portable(board(joined=[{'file': CHANNEL}])), ensure_ascii=False, indent=1) + '\n')
         print('wrote', BOARD)
     else:
         unittest.main()

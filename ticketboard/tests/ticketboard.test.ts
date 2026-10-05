@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
+import { add, fromToolCall, fromUserText, scan } from '../hooks/joins.js'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture
@@ -134,7 +135,7 @@ test('the buttons open WORK.md and the channel; there is no story-wide PR button
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
-  for (const key of ['work', 'channel']) await ui.press({ key })
+  for (const key of ['work', 'chan-abc-101-schema-open']) await ui.press({ key })
   const opens = calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
   expect(opens.length).toBe(2)
   expect(opens[0]).toMatch(/ABC-100\/WORK\.md$/)
@@ -268,6 +269,52 @@ test('PR numbers carry a dot in their colour; Needs you lists the PRs to act on,
   expect(text(rows.find((r) => r.key === 'ABC-102-pr-152'))).toMatch(/^ {3}├─ #152 +Publish revision[^ ]* .* +2 comments · CI running · 1 optional failed$/)
 })
 
+test('a join is spotted in a typed command, the Skill tool, a Monitor and a write', () => {
+  expect(fromUserText('/open-channel join abc-1 web')).toEqual({ name: 'abc-1', alias: 'web' })
+  expect(fromUserText('<command-name>/open-channel</command-name>\n<command-args>join abc-1</command-args>')).toEqual({ name: 'abc-1' })
+  expect(fromUserText('open a channel to web')).toBeNull()
+  expect(fromToolCall('Skill', { skill: 'open-channel', args: 'join abc-1' })).toEqual({ name: 'abc-1' })
+  expect(fromToolCall('Monitor', { command: "F='/t/ABC-1/CHANNEL-API-WEB.md'; last=$(stat -f %m \"$F\")" })).toEqual({ file: '/t/ABC-1/CHANNEL-API-WEB.md' })
+  expect(fromToolCall('Write', { file_path: '/t/ABC-1/CHANNEL-API-WEB.md' })).toEqual({ file: '/t/ABC-1/CHANNEL-API-WEB.md' })
+  expect(fromToolCall('Bash', { command: "cat >> '/t/CHANNEL-API-WEB.md' <<'X'" })).toEqual({ file: '/t/CHANNEL-API-WEB.md' })
+  expect(fromToolCall('Bash', { command: "cat '/t/CHANNEL-API-WEB.md'" })).toBeNull()
+  expect(fromToolCall('Read', { file_path: '/t/CHANNEL-API-WEB.md' })).toBeNull()
+  const refs = scan([
+    { role: 'user', text: '/open-channel join abc-1', toolUses: [] },
+    { role: 'assistant', text: '', toolUses: [{ tool: 'Monitor', input: { command: "F='/t/CHANNEL-A.md'" } }] },
+  ])
+  expect(refs).toEqual([{ name: 'abc-1' }, { file: '/t/CHANNEL-A.md' }])
+  expect(add(refs, { name: 'abc-1' }).changed).toBe(false)
+  expect(add(refs, { name: 'abc-1', alias: 'web' }).refs[0]).toEqual({ name: 'abc-1', alias: 'web' })
+})
+
+test('channels joined before the module loaded, and joined since, go to the reader', async ($, on) => {
+  const { calls } = stubs(on)
+  on('session.messages', () => ({ value: [{ role: 'user', text: '/open-channel join abc-1', toolUses: [] }] }))
+  on('tool.call', () => ({ result: 'ok' }))
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const joinedArg = () => JSON.parse(calls.runs.filter((r) => r.includes('--json')).at(-1).slice(-1)[0])
+  expect(joinedArg()).toEqual([{ name: 'abc-1' }])
+  await $.tool.call({ tool: 'Monitor', command: "F='/t/CHANNEL-API-WEB.md'; while true; do sleep 5; done" })
+  await $.command.run({ command: 'ticketboard', args: '' })     // the read the call started, or a new one
+  expect(joinedArg()).toEqual([{ name: 'abc-1' }, { file: '/t/CHANNEL-API-WEB.md' }])
+})
+
+test('the channels card: each joined channel with its side, last message and what is new', () => {
+  const chan = BOARD.joined[0]
+  const data = { ...BOARD, joined: [chan, { ...chan, name: 'abc-7', file: '/t/CHANNEL-X.md', new: [{ from: 'web', time: '13:02', what: 'done' }, { from: 'web', time: '13:05', what: 'and this' }] }] }
+  const rows = board(data, 95, []).find((n) => n.key === 'channels').rows
+  const text = (r) => r.segs.map((x) => (x.btn ? x.btn.label : x.t)).join('').replace(/ {2,}/g, '  ').trimEnd()
+  const sides = rows[1].segs.filter((x) => x.t === 'invoices' || x.t === 'platform')
+  expect(sides).toEqual([{ t: 'invoices' }, { t: 'platform', d: true }])    // this session's side in full colour
+  expect(rows.map(text)).toEqual([
+    'CHANNELS  joined in this session',
+    'abc-101-schema  invoices ⇄ platform · last 12:21  nothing new',
+    'abc-7  invoices ⇄ platform · last 12:21  2 new for you  web 13:05',
+  ])
+})
+
 test('every line fits its card at 80 and 95 columns, collapsed and opened', () => {
   for (const columns of [80, 95]) {
     for (const opened of [[], ['ABC-101', 'ABC-102', 'ABC-103']]) {
@@ -281,7 +328,7 @@ test('every line fits its card at 80 and 95 columns, collapsed and opened', () =
 
 test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'row:buttons'])
+    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:channels', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

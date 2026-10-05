@@ -100,4 +100,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   required is noted as "optional failed". A PR's word, worst first: CI failed, changes asked, N comments (unresolved,
   last word not the author's), CI running, approved, waits review. Each PR number carries a dot in that colour; the
   Next card has "Needs you" and "Approved" lines with clickable numbers.
+- **0.6.0 channels** (the maintainer: "ticket board should list joined channels in current session"): a Channels card
+  lists the channels this session joined, opened or wrote to, spotted in its transcript at load and in its tool calls
+  and prompts since (`/open-channel join <name> [alias]`, the Skill tool, a Monitor on a channel file, a write to
+  one); names resolve through the open-channel registry. Each row: the name (opens the file), the sides with this
+  session's own in full colour, the last message, and "N new for you" since this side last wrote (or nothing new,
+  you left, closed). The story folder's channels not joined follow, dim.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

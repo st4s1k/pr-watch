@@ -408,6 +408,17 @@ export default {
    "unanswered": []
   }
  ],
+ "joined": [
+  {
+   "name": "abc-101-schema",
+   "file": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
+   "sides": "invoices ⇄ platform",
+   "me": "invoices",
+   "last": "12:21",
+   "new": [],
+   "state": "open"
+  }
+ ],
  "buttons": {
   "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",
   "channel": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"

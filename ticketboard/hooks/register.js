@@ -9,6 +9,7 @@
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
+import { add, fromToolCall, fromUserText, scan } from './joins.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -29,6 +30,7 @@ let data = null         // read.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let opened = []         // subtasks whose steps are shown
+let joined = []         // the channels this session joined, opened or wrote to: { file } or { name, alias? }
 let nextCheck = 0       // clock time of the next GitHub check while the pane is open
 let left = null         // seconds until then, drawn on the pane
 let checking = false    // a read that asks GitHub runs now
@@ -51,6 +53,7 @@ async function read($, fresh) {
   try {
     const argv = ['/usr/bin/python3', reader, '--json', '--cwd', cwd]
     if (fresh) argv.push('--fresh')
+    if (joined.length) argv.push('--joined', JSON.stringify(joined))
     if (pinned) argv.push('--key', pinned)
     if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
     const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
@@ -160,6 +163,12 @@ export function register(on) {
     reader = script
     cwd = e.cwd
     known = Boolean(probe.key)
+    // The channels joined before this module loaded (a reload, /reload-plugins): from the transcript
+    try {
+      for (const ref of scan(await $.session.messages())) joined = add(joined, ref).refs
+    } catch (err) {
+      // no transcript to read: the joins from now on still count
+    }
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
@@ -236,6 +245,29 @@ export function register(on) {
         '. Tell the user to type /ticketboard to see it. Board: ' + data.status }
     }
     return { result: 'Ticket board open for ' + data.story.key + ': ' + data.status }
+  })
+
+  // A join, an open or a write to a channel file in this session: note it, and read again once the call is done
+  on('tool.call', async ($, e, next) => {
+    if (!reader) return next(e)
+    const ref = fromToolCall(e.tool, e)
+    const change = ref ? add(joined, ref) : { changed: false }
+    if (change.changed) joined = change.refs
+    const result = await next(e)
+    if (change.changed && known) refresh($)
+    return result
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (reader) {
+      const ref = fromUserText(e.text)
+      const change = ref ? add(joined, ref) : { changed: false }
+      if (change.changed) {
+        joined = change.refs
+        if (known) refresh($)
+      }
+    }
+    return next(e)
   })
 
   on('ui.close', async ($, e, next) => {

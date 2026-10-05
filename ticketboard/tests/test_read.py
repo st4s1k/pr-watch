@@ -1,0 +1,275 @@
+#!/usr/bin/python3
+"""read.py on the API-8020 fixture, git and gh answered from tests/fixture/facts.json.
+
+  python3 tests/test_read.py            run the tests
+  python3 tests/test_read.py --update   write tests/fixture/board.js again (the mod's tests draw it)
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+import read  # noqa: E402
+
+TICKETS = os.path.join(HERE, 'fixture', 'tickets')
+FACTS = os.path.join(HERE, 'fixture', 'facts.json')
+BOARD = os.path.join(HERE, 'fixture', 'board.js')
+HEAD = '// Written by tests/test_read.py --update: read.py --json on the API-8020 fixture.\nexport default '
+CWD = '/work/acme-orders'
+
+
+def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None):
+    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head)
+
+
+def portable(data):
+    """The board with the fixture's absolute folder written as FIXTURE, so board.js is the same on any machine."""
+    return json.loads(json.dumps(data, ensure_ascii=False).replace(HERE, 'FIXTURE'))
+
+
+def facts_with(**changes):
+    with open(FACTS) as f:
+        facts = json.load(f)
+    facts.update(changes)
+    path = os.path.join(tempfile.mkdtemp(), 'facts.json')
+    with open(path, 'w') as f:
+        json.dump(facts, f)
+    return path
+
+
+class Story(unittest.TestCase):
+    def setUp(self):
+        self.b = board()
+        self.subs = {s['key']: s for s in self.b['subtasks']}
+
+    def steps(self, key):
+        return [s['state'] for s in self.subs[key]['steps']]
+
+    def test_the_story_comes_from_the_checked_out_branch(self):
+        self.assertTrue(self.b['ok'])
+        self.assertEqual(self.b['story']['key'], 'API-8020')
+        self.assertEqual(self.b['story']['code'], 'ORD-722')
+        self.assertEqual(self.b['branch'], 'feature/API-8045')
+        self.assertEqual(list(self.subs), ['API-8044', 'API-8045', 'API-8046'])
+
+    def test_planning_collapses_once_work_md_has_its_sections(self):
+        self.assertTrue(self.b['planning']['done'])
+
+    def test_a_delegated_subtask_is_read_in_its_own_repo(self):
+        s = self.subs['API-8044']
+        self.assertEqual(s['repo'], '/Users/dev/Workspace/acme-platform')
+        self.assertEqual(self.steps('API-8044'), ['done'] * 5 + ['todo'])
+        self.assertEqual(s['state'], 'waits merge · PR #353')
+        self.assertEqual(s['tone'], 'amber')
+
+    def test_an_open_pr_with_ci_running_is_handing_over(self):
+        s = self.subs['API-8045']
+        self.assertEqual(self.steps('API-8045'), ['done', 'done', 'done', 'done', 'now', 'todo'])
+        self.assertEqual(s['steps'][4]['fact'], 'PR #152 into feature/API-8043 · CI 507112: 3 passed, 1 running')
+        self.assertEqual(s['steps'][5]['fact'], 'after #150 merges')
+        self.assertEqual(s['state'], 'CI running · PR #152')
+        self.assertEqual(s['tone'], 'blue')
+
+    def test_an_open_pr_with_ci_green_has_hand_over_done(self):
+        b = board(facts=facts_with(runs={}))
+        s = next(x for x in b['subtasks'] if x['key'] == 'API-8045')
+        self.assertEqual(s['steps'][4]['state'], 'done')
+        self.assertEqual(s['state'], 'waits merge · PR #152')
+
+    def test_failed_ci_and_a_merged_pr(self):
+        failed = {'feature/API-8045': [{'databaseId': 1, 'status': 'completed', 'conclusion': 'failure',
+                                        'workflowName': 'pack-deploy', 'headSha': '3a85a208',
+                                        'event': 'workflow_dispatch'}]}
+        s = next(x for x in board(facts=facts_with(runs=failed))['subtasks'] if x['key'] == 'API-8045')
+        self.assertEqual(s['steps'][4]['state'], 'failed')
+        self.assertEqual((s['state'], s['tone']), ('CI failed · PR #152', 'red'))
+        with open(FACTS) as f:
+            prs = json.load(f)['prs']
+        prs['feature/API-8044'] = dict(prs['feature/API-8044'], state='MERGED', mergedAt='2026-10-05T14:00:00Z')
+        s = next(x for x in board(facts=facts_with(prs=prs))['subtasks'] if x['key'] == 'API-8044')
+        self.assertEqual(s['done'], 6)
+        self.assertEqual(s['state'], 'merged · PR #353')
+
+    def test_a_drafted_subtask_without_a_branch_waits(self):
+        s = self.subs['API-8046']
+        self.assertEqual(self.steps('API-8046'), ['todo', 'done', 'done', 'todo', 'todo', 'todo'])
+        self.assertEqual(s['steps'][0]['fact'], 'not cut yet, draft in draft-API-8046/')
+        self.assertEqual(s['state'], 'drafted · waits #353')
+        self.assertEqual(s['waits'], '#353 merge, then 0.4.20 release')
+        self.assertEqual(s['tone'], 'amber')
+
+    def test_active_is_the_checked_out_branch_and_in_progress(self):
+        self.assertEqual([k for k, s in self.subs.items() if s['active']], ['API-8044', 'API-8045'])
+        self.assertEqual([k for k, s in self.subs.items() if s['current']], ['API-8045'])
+
+    def test_blocked_only_when_the_blocker_section_names_it(self):
+        self.assertFalse(any(s['group'] == 'blocked' for s in self.b['subtasks']))
+        folder = copy_story()
+        work = os.path.join(folder, 'acme-orders', 'API-8020', 'WORK.md')
+        with open(work) as f:
+            text = f.read().replace('## Blocker: none for the code', '## Blocker: API-8046 needs the 0.4.20 release')
+        with open(work, 'w') as f:
+            f.write(text)
+        s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'API-8046')
+        self.assertEqual(s['group'], 'blocked')
+        self.assertEqual(s['state'], 'blocked · API-8046 needs the 0.4.20 release')
+
+    def test_acceptance_is_grouped_by_state(self):
+        a = self.b['acceptance']
+        self.assertEqual((a['met'], a['total']), (0, 6))
+        self.assertEqual([(g['mark'], g['acs'], g['what'], g['need']) for g in a['groups']], [
+            ('◐', 'AC 2–6', 'tests drafted in API-8046', ''),
+            ('○', 'AC 1', 'InvoiceMailed letter carries an optional footer', 'needs 0.4.20'),
+        ])
+
+    def test_bar_legend_next_waits_status(self):
+        self.assertEqual(self.b['bar'], {'done': 11, 'now': 1, 'total': 18,
+                                         'segments': [{'tone': 'blue', 'steps': 4}, {'tone': 'amber', 'steps': 7}]})
+        self.assertEqual([(l['label'], l['count']) for l in self.b['legend']], [('running', 1), ('waiting', 2)])
+        self.assertEqual(self.b['next'], 'CI on PR #152 finishes, then review (API-8045)')
+        self.assertEqual(self.b['waits'], 'API-8046 waits #353 merge, then 0.4.20 release')
+        self.assertEqual(self.b['status'], 'API-8020 · 11/18 · 7395 waits merge · 7409 CI running · 7412 waits #353')
+
+    def test_channel_sides_last_message_and_nothing_unanswered(self):
+        c = self.b['channels'][0]
+        self.assertEqual((c['name'], c['sides'], c['last'], c['unanswered']),
+                         ('api-8044-schema', 'orders ⇄ platform', '12:21', []))
+
+    def test_buttons(self):
+        bt = self.b['buttons']
+        self.assertTrue(bt['work'].endswith('API-8020/WORK.md'))
+        self.assertEqual(bt['pr_label'], 'PR #152')
+        self.assertTrue(bt['channel'].endswith('CHANNEL-ORDERS-PLATFORM.md'))
+
+    def test_board_json_is_current(self):
+        with open(BOARD) as f:
+            self.assertEqual(json.loads(f.read()[len(HEAD):]), portable(self.b), 'run: python3 tests/test_read.py --update')
+
+
+NEW_TICKET = facts_with(head='main', local=['main'], refs={'acme-orders': ['main']}, prs={}, runs={})
+
+
+def copy_story():
+    folder = tempfile.mkdtemp()
+    shutil.copytree(TICKETS, folder, dirs_exist_ok=True)
+    return folder
+
+
+class Finding(unittest.TestCase):
+    def test_probe_a_service_repo_and_anything_else(self):
+        facts = read.FakeFacts(FACTS)
+        self.assertEqual(read.probe(CWD, TICKETS, facts),
+                         {'service': 'acme-orders', 'key': 'API-8045', 'branch': 'feature/API-8045'})
+        self.assertEqual(read.probe('/work/pr-watch', TICKETS, facts), {'service': None, 'key': None})
+
+    def test_a_key_finds_its_story_from_a_subtask_or_the_story(self):
+        self.assertEqual(board('API-8046')['story']['key'], 'API-8020')
+        self.assertEqual(board('API-8020')['story']['key'], 'API-8020')
+        self.assertFalse(board('API-9999')['ok'])
+
+    def test_on_main_the_newest_branch_with_a_story_is_used(self):
+        b = board(facts=facts_with(head='main'))
+        self.assertEqual(b['story']['key'], 'API-8020')
+        self.assertFalse(any(s['current'] for s in b['subtasks']))
+
+    def test_a_pin_ends_when_another_storys_branch_is_checked_out(self):
+        self.assertTrue(board('API-8020', pin_head='feature/API-8045')['pinned'])
+        b = board('API-8020', pin_head='main')
+        self.assertFalse(b['pinned'])
+        self.assertEqual(b['story']['key'], 'API-8020')
+
+    def test_nested_folders_are_found(self):
+        folder = tempfile.mkdtemp()
+        shutil.copytree(os.path.join(TICKETS, 'acme-orders', 'API-8020'),
+                        os.path.join(folder, 'acme-orders', 'API-8202', 'API-8020'))
+        self.assertEqual(board('API-8045', tickets=folder)['story']['key'], 'API-8020')
+
+    def test_before_work_md_the_board_shows_planning(self):
+        folder = copy_story()
+        story = os.path.join(folder, 'acme-orders', 'API-8020')
+        for f in ('WORK.md', 'BRIEFING.md', 'CHANNEL-ORDERS-PLATFORM.md'):
+            os.remove(os.path.join(story, f))
+        b = board('API-8020', tickets=folder, facts=NEW_TICKET)
+        self.assertTrue(b['ok'])
+        self.assertFalse(b['planning']['done'])
+        self.assertEqual([s['state'] for s in b['planning']['steps']], ['done'] + ['todo'] * 5)
+        self.assertEqual(b['story']['title'], 'InvoiceMailed Shows The Language It Is Sent In')
+        self.assertEqual([s['title'] for s in b['subtasks']], [
+            'Letter preview and optional language in InvoiceMailed',
+            'Display language from orders.letter_language',
+            'Tests: language fallback and odd alphabets'])
+        self.assertEqual(b['next'], 'planning: Brief')
+
+
+class Older(unittest.TestCase):
+    """WORK.md files written before the skill's current shape, and follow-up work: API-8016 on 2026-10-05."""
+
+    def edited(self, old, new):
+        folder = copy_story()
+        work = os.path.join(folder, 'acme-orders', 'API-8020', 'WORK.md')
+        with open(work) as f:
+            text = f.read()
+        self.assertIn(old, text)
+        with open(work, 'w') as f:
+            f.write(text.replace(old, new))
+        return folder
+
+    def test_the_build_order_may_sit_under_another_heading(self):
+        folder = self.edited('## Build order', '## Subtasks (build order top to bottom)')
+        order = board(tickets=folder, facts=NEW_TICKET, key='API-8020')['planning']['steps'][4]
+        self.assertEqual((order['name'], order['state']), ('Order', 'done'))
+
+    def test_a_started_subtask_puts_planning_behind_it(self):
+        folder = self.edited('## Build order', '## Order of work')
+        b = board(tickets=folder)
+        self.assertTrue(b['planning']['done'])
+        self.assertEqual(b['next'], 'CI on PR #152 finishes, then review (API-8045)')
+
+    def test_an_open_follow_up_pr_is_the_live_one(self):
+        with open(FACTS) as f:
+            facts = json.load(f)
+        facts['prs']['feature/API-8044'] = dict(facts['prs']['feature/API-8044'], state='MERGED',
+                                                mergedAt='2026-10-05T14:00:00Z')
+        facts['prs']['feature/API-8044-fix'] = {'number': 360, 'state': 'OPEN', 'baseRefName': 'main',
+                                                'headRefOid': 'aa', 'url': 'https://x/pull/360'}
+        facts['refs']['acme-platform'].append('feature/API-8044-fix')
+        s = next(x for x in board(facts=facts_with(**facts))['subtasks'] if x['key'] == 'API-8044')
+        self.assertEqual(s['done'], 6)
+        self.assertEqual(s['state'], 'waits merge · PR #360')
+        self.assertTrue(s['active'])
+        self.assertEqual(s['steps'][5]['fact'], '#353 merged 2026-10-05, follow-up #360 open')
+        self.assertEqual(s['next'], 'review and merge PR #360')
+
+    def test_a_merged_subtask_still_named_in_progress_is_not_active(self):
+        with open(FACTS) as f:
+            prs = json.load(f)['prs']
+        prs['feature/API-8044'] = dict(prs['feature/API-8044'], state='MERGED')
+        s = next(x for x in board(facts=facts_with(prs=prs))['subtasks'] if x['key'] == 'API-8044')
+        self.assertFalse(s['active'])
+
+    def test_one_item_may_cover_several_acs_and_the_rest_get_a_line(self):
+        self.assertEqual(read.ac_numbers('AC 1 raise, AC 2 cut (one element), AC 3 fields, AC 7 BIN tag'), [1, 2, 3, 7])
+        self.assertEqual(read.ac_numbers('AC 2: same as AC 1, at g1'), [2])
+        folder = self.edited('- [ ] AC 2: first settle', '- [x] AC 2 and AC 3 first settle')
+        a = board(tickets=folder)['acceptance']
+        self.assertEqual(a['met'], 2)
+        self.assertEqual(a['groups'][0]['acs'], 'AC 2–3')
+
+    def test_a_title_loses_any_tag_in_brackets(self):
+        folder = self.edited('| API-8045 | Publish', '| API-8045 | [BE/Infra] Display')
+        s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'API-8045')
+        self.assertEqual(s['title'], 'Display language from orders.letter_language')
+
+
+if __name__ == '__main__':
+    if '--update' in sys.argv:
+        with open(BOARD, 'w') as f:
+            f.write(HEAD + json.dumps(portable(board()), ensure_ascii=False, indent=1) + '\n')
+        print('wrote', BOARD)
+    else:
+        unittest.main()

@@ -491,16 +491,52 @@ def sessions(table, tree):
     return own, other, ours, len(rest) - len(other)
 
 
+ITEM = re.compile(r"^(?:\d+\. )?\*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", re.M)
+
+
+def lane_list(head, folder, inbox, building):
+    """A runner's list as it works it (the maintainer: the item being built "not highlighted" while Next up read main,
+    which lags behind both runners): the item it builds first, marked, then its build folder's WORK.md list (the
+    base it builds on) without that item, with its inbox's removals and items applied in place. Main's when there is
+    no build folder; WORK.md given by --work: that file's, as before."""
+    texts = [open(WORK).read()] if WORK else [run("git", "-C", folder, "show", "HEAD:WORK.md"),
+                                               run("git", "-C", REPO, "show", "origin/main:WORK.md")]
+    text = next((t for t in texts if f"\n## {head}" in t), texts[0])
+    body = text.split(f"\n## {head}", 1)[1].split("\n## ", 1)[0] if f"\n## {head}" in text else ""
+    same = lambda a, b: bool(a and b) and a.rstrip(".") == b.rstrip(".")
+    found = [{"title": t.rstrip("."), "size": z, "kind": k} for t, z, k in re.findall(r"^\d+\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", body, re.M)]
+    if not WORK:
+        for f in sorted(glob.glob(os.path.join(inbox, "remove-*.txt"))):
+            start = (open(f).read().splitlines() or [""])[0].strip().rstrip(".")
+            found = [i for i in found if not (start and i["title"].startswith(start))]
+        for f in sorted(glob.glob(os.path.join(inbox, "*.item"))):
+            m = ITEM.search(open(f).read())
+            if m:
+                pos = int(os.path.basename(f).split("-", 1)[0])
+                found.insert(pos - 1, {"title": m.group(1).rstrip("."), "size": m.group(2), "kind": m.group(3)})
+    now = None
+    if building:
+        tag = next((i for i in found if same(i["title"], building)), None)
+        if not tag:                                       # taken out of the list by its own build: its tag from elsewhere
+            for t in texts + [run("git", "-C", folder, "show", "HEAD~1:WORK.md")]:
+                m = re.search(r"\*\*" + re.escape(building.rstrip(".")) + r"\.?\*\* \*\((\w+) · (\w+)\)\*", t)
+                if m:
+                    tag = {"size": m.group(1), "kind": m.group(2)}
+                    break
+        now = {"title": building.rstrip("."), "size": (tag or {}).get("size", ""), "kind": (tag or {}).get("kind", "")}
+        found = [i for i in found if not same(i["title"], building)]
+    out = ([now] if now else []) + found
+    return [dict(i, n=n, building=bool(now) and n == 1) for n, i in enumerate(out, 1)]
+
+
 def queue(building_item, building_bug=None):
-    """WORK.md's Queue (the feature runner's) and Bugs (the bug runner's) lists on main, the item each builds now
-    marked; what waits for the maintainer; the last flaky tests."""
+    """The feature runner's Queue and the bug runner's Bugs, each as its runner works it (lane_list), the item each
+    builds first and marked; what waits for the maintainer (main's); the last flaky tests."""
+    W = os.path.expanduser("~/Workspace")
+    items = lane_list("Queue", os.path.join(W, "pr-watch-dev"), os.path.join(T, "inbox"), building_item)
+    bugs = lane_list("Bugs", os.path.join(W, "pr-watch-bugs"), os.path.join(T, "inbox", "bugs"), building_bug)
     text = open(WORK).read() if WORK else run("git", "-C", REPO, "show", "origin/main:WORK.md")
     section = lambda head: text.split(f"\n## {head}", 1)[1].split("\n## ", 1)[0] if f"\n## {head}" in text else ""
-    same = lambda a, b: bool(a and b) and a.rstrip(".") == b.rstrip(".")
-    listed = lambda head, now: [{"n": int(n), "title": t.rstrip("."), "size": s, "kind": k, "building": same(t, now)}
-                                for n, t, s, k in re.findall(r"^(\d+)\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", section(head), re.M)]
-    items = listed("Queue", building_item)
-    bugs = listed("Bugs", building_bug)
     waiting = section("Waiting for the maintainer").split("\n", 1)[-1]
     parked = [re.sub(r"\*\*(.+?)\*\*.*", r"\1", l.split(" ", 1)[1]) for l in waiting.splitlines()
               if re.match(r"(- |\d+\. )\*\*", l)]

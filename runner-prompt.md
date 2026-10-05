@@ -14,7 +14,9 @@ and never start anything with run_in_background.
    keeping its "Why"; commit it on its own ("Skills: edits from other sessions"), then `touch
    ~/Workspace/pr-watch-tools/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
-1. Read WORK.md (Resume here, In progress, Waiting for the maintainer, the Queue) and DECISIONS.md. Your item is the
+1. Read WORK.md's Resume here, In progress, Waiting for the maintainer and Rules for building, and your item's own
+   text; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches
+   (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is the
    first item of the Queue. `git fetch`; in ../pr-watch-dev create a branch named after the item from origin/main
    (`git -C ../pr-watch-dev checkout -B <branch> origin/main`). If ../pr-watch-dev has uncommitted changes, stop with
    FAILED and say so.

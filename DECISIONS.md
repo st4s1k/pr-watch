@@ -503,6 +503,15 @@ shipped is in `CHANGELOG.md`.
   The check command is set only on the Mac, never from the phone.
   Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
   approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
+- **A rebase by pr-watch moves the PRs of yours built on the rebased one.** When Auto-rebase or Rebase now pushes a
+  PR of yours from head O to N, each open PR of yours whose base is its branch and that still holds O gets its own
+  commits moved onto N (`git rebase --onto N O`) and pushed with lease, then the PRs built on that one, base first;
+  the same skips, comment ("Rebased on feature/x 472b1ff after #149 was rebased on main") and carried-over review.
+  Only pr-watch's own pushes count (kept with the base PR's result, its last five): a PR whose base someone else
+  rebased is left alone; one passed over (its private review ran) moves at a later check while Auto-rebase is on, or
+  by Rebase now on its own card. Rebase now's question names the PRs that follow.
+  Why: the maintainer, on a PR red "Conflicts with feature/…" after Auto-rebase rebased its base PR on main:
+  "why is this not rebased yet?", then "yes queue it as bug"; `git rebase --onto` applied clean.
 - **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
   and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the
   changes moved ("The changes are the same; only the base moved." or the files whose patches changed: "worth a second
@@ -962,6 +971,9 @@ shipped is in `CHANGELOG.md`.
   gone when nothing is left to send): the words of every My PRs finding.
   And by about 0.4 KB for an update whose jobs all ended (`ui/updatejobs/`: the hover's "Nothing it waited for runs
   now" and Update installing at once): the Update button and its dialog must say it at once.
+  And by about 1 KB for the PRs that follow a rebase (`ui/rebase/`: the question's Follows row and Base label, Rebase
+  now on the card of a PR left behind, their gallery states): the question must name them before the push, and the
+  card must offer the move at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

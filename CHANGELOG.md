@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A rebase by pr-watch moves the PRs of yours built on the rebased one
+
+- **Fixed** When Auto-rebase or Rebase now pushed a PR of yours, a PR of yours built on its branch stayed on the old
+  commits and showed red "Conflicts with feature/…". Now it follows in the same run: only its own commits move onto
+  the new head (`git rebase --onto`), pushed with lease, then the PRs built on that one, base first. Same skips,
+  one comment ("Rebased on feature/x 472b1ff after #149 was rebased on main"), and its private review carried over
+  when its patches did not change.
+- **Added** A PR left behind earlier (its private review ran, or it was rebased before this version) is moved at a
+  later check while Auto-rebase is on, or by Rebase now on its own card ("Move its own commits onto #199's rebased
+  head"). A PR whose base someone else rebased is left alone.
+- **Added** Rebase now's question names the PRs that follow ("Follows: api #200 feature/x-part-2"); a run that passed
+  one over says why.
+
 ## v1.75.1 · 2026-10-05
 
 ### The rebase comment says only what the PR's readers need

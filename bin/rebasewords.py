@@ -31,11 +31,16 @@ def changes(result):
     return f"The rebase changed the patches in {named}{more}: worth a second look."
 
 
+def after_rebase(number, base):
+    """Why a PR built on another of yours moved: that one was rebased."""
+    return f"#{number} was rebased on {base}"
+
+
 def body(result, check):
     """The PR comment after a push: only what the PR's readers need (what it is on and why, the heads, whether the
     changes moved, the check when one ran); nothing about pr-watch or its settings."""
     lines = [f"Rebased on {result['base']} {result['main'][:7]}"
-             + (f" after {result['after']} merged" if result.get("after") else "")
+             + (f" after {result['after']}" if result.get("after") else "")
              + f": new head {result['newHead'][:7]} (was {result['head'][:7]}).",
              changes(result)]
     if check and result.get("check"):

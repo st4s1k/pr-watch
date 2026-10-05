@@ -410,8 +410,8 @@ class RebaseNow(unittest.TestCase):
             {"author": {"login": "lena"}, "state": "APPROVED"}, {"author": {"login": "james"}, "state": "COMMENTED"}])))
         asked = self.press({"prs": ["api#199", "nope#1"], "ask": True})
         self.assertEqual(asked["prs"], [{"key": "api#199", "repo": "api", "number": 199, "branch": "feature",
-                                         "head": self.head[:7], "base": "main", "main": main[:7], "behind": 1,
-                                         "approvals": ["lena"], "check": "true"}])
+                                         "head": self.head[:7], "base": "main", "main": main[:7], "behind": 1, "builtOn": None,
+                                         "approvals": ["lena"], "check": "true", "follow": []}])
         self.assertEqual(asked["refused"], [], "a repo not watched is not asked about")
         self.assertEqual(self.remote_head(), self.head, "asking pushes nothing")
         result = box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "rebasenow.py"), "api#199"])

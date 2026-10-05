@@ -188,6 +188,12 @@ Settings → Repos & rules (on unless you turn it off there).
 - Your own branch follows: when the repo has a **Local folder** and your branch there sits at the head that was
   rebased, with nothing uncommitted in its checkout, it moves to the new head (fetched from GitHub, as a fetch of
   yours would). Anywhere else it is left alone.
+- The PRs of yours built on it follow it, so none is left in conflict with the rebased commits. A PR whose base is
+  the rebased PR's branch and that still holds its old head gets only its own commits moved onto the new head
+  (`git rebase --onto`), then the PRs built on that one, in order: the same skips, push with lease, one comment
+  (*"Rebased on feature/x 472b1ff after #149 was rebased on main"*), its review carried over when its patches did not
+  change. One that waited (its private review ran) is moved at a later check, or now by **Rebase now** on its own
+  card. A PR whose base someone else rebased is left alone.
 
 ## Rebase now
 
@@ -200,7 +206,12 @@ Pushes   feature/x 4f1a2b3 → (new head) with --force-with-lease
 Main     302518f (3 commits ahead of the branch)
 Then     CI reruns · approvals by lena may be dismissed
 Check    make test before the push
+Follows  api #200 feature/x-part-2: built on it, moved onto the new head
 ```
+
+**Follows** names the PRs of yours built on it: they are moved after it, in the same run. One whose private review
+runs is passed over and named in the run's line; once that review is done, its own card has **Rebase now** (*"Move
+its own commits onto #199's rebased head"*), whose question says **Base** in place of **Main**.
 
 **Rebase all behind (3)**, next to the title (and in the panel's my PRs caption), shows while two or more of your PRs
 are behind main: one question lists them all, then they are rebased one after another. The card says **Rebasing…**

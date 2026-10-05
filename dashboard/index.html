@@ -1009,43 +1009,16 @@ const allPrs = () => (state && state.repos || []).flatMap(r => (r.prs || []).map
 const limits = () => (state && state.limits) || {stale: 120, lockSlow: 300, lockStuck: 600, ageOld: 10800};
 
 // ---------- header: one health chip (dot, countdown ring and last check in one) ----------
-function dataStale() {
-  if (serverDown) return true;
-  if (!state || !state.fetchedAt) return false;
-  return secondsSince(state.fetchedAt) > limits().stale;
-}
+let shownAt = Date.now();                              // the page last showed: its cards stay sharp while it catches up
+const pageFacts = () => ({now: Date.now(), shownAt, stale: limits().stale, down: serverDown, downSince, lastOk,
+                          inApp: !!appHandler(), when, ago});
+const freshness = () => state ? cover.freshness(state, pageFacts()) : "current";
+function dataStale() { return serverDown || ["old", "stuck"].includes(freshness()); }   // the chip: "data from"
 
-// ---------- the cover: why the data is grey, over both columns, blurred ----------
-function coverFacts() {                                // {line, sub, spin, retry, log}, or null: the cards are current
-  if (!state || PANEL) return null;
-  if (serverDown) {                                    // the page lost its server: an update restarts it in seconds
-    return Date.now() - downSince < 30000
-      ? {line: "The dashboard is restarting…", sub: "page not updated since " + when(lastOk), spin: true}
-      : {line: "The dashboard stopped", sub: "Open the app again: this page reconnects by itself.", log: !!appHandler()};
-  }
-  const busy = (state.update || {}).installing;         // the app is swapped, then it restarts by itself
-  if (busy && busy.app) return {line: `Updating to ${busy.version}`, sub: "the app restarts by itself to finish", spin: true};
-  if (state.loading) return null;                      // no cards yet: the empty band says it (renderPrs)
-  const repos = state.repos || [], g = state.github;
-  const failed = !!state.error || (repos.length > 0 && repos.every(r => r.error));   // every card greyed "as of"
-  if (!failed && !dataStale()) return null;
-  const last = failed && g ? g.asOf : state.fetchedAt;  // the last read that brought cards
-  const lastRead = last ? `last read ${when(last)} (${ago(last)})` : "no cards read yet";
-  const reading = state.reading && state.reading.since;
-  if (failed) {
-    const hosts = (g && g.hosts || []).join(", ") || "GitHub", kind = g ? g.kind : "error";
-    const line = kind === "offline" ? `Can't reach ${hosts} · VPN or network?` : kind === "auth" ? `gh is not logged in for ${hosts}`
-      : kind === "down" ? `${hosts} is down` : kind === "rate" ? `GitHub's rate limit used up · goes on once it resets`
-      : kind === "repo" ? "Repo not found or no access" : "Reading GitHub failed";
-    if (reading) return {line, sub: "trying again now · " + lastRead, spin: true};
-    const next = state.readAt ? Math.round((Date.parse(state.readAt) + (state.readEvery || 20) * 1000 - Date.now()) / 1000) : 0;
-    return {line, sub: (next > 0 ? `trying again in ${next} s` : "trying again in a moment") + " · " + lastRead, retry: true};
-  }
-  if (!reading) return {line: "Waiting for the next read of GitHub", sub: lastRead, retry: true};   // e.g. a clock ahead
-  const slow = secondsSince(reading) > 60;             // a read runs a minute past its usual ~15 s
-  return {line: slow ? "Reading GitHub… GitHub is slow to answer" : "Reading GitHub…", sub: lastRead, spin: true};
-}
+// ---------- the cover: why the data is grey, over both columns, blurred (ui/cover/) ----------
+function coverFacts() { return state && !PANEL ? cover.facts(state, pageFacts()) : null; }
 function renderCover() {
+  document.body.classList.toggle("stale", serverDown || freshness() === "stuck");   // grey only with its reason
   if (pageFailed()) return; const f = coverFacts();     // the start guard's line stays until the page starts
   $("cover").hidden = !f;
   document.body.classList.toggle("covered", !!f);       // the cards under it are blurred, not each greyed
@@ -1095,6 +1068,8 @@ function renderChip() {
   else if (dataStale()) {                                     // stop the countdown; the state stays, how old the page is next to it
     level = "stale";
     old = serverDown ? "page not updated since " + when(lastOk) : "data from " + when(state.fetchedAt || state.now);
+  } else if (!manual && !w.off && freshness() === "checking") {   // shown again with old cards: sharp until its read brings them
+    ringClass = "ring checking"; offset = full * 0.75; old = PANEL ? "" : "Checking…";
   } else if (w.running && manual) {
     checking = w.checking || pressed;                    // nothing counts down: the ring gives way to a still hand
     if (checking) { ringClass = "ring checking"; offset = full * 0.75; }
@@ -1129,7 +1104,7 @@ function renderChip() {
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
     + (manual ? "\nManual: PRs are checked only when you press Check now" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
-  if (PANEL) panelChip(h, w, checking, manual, updating);
+  if (PANEL) panelChip(h, w, ringClass === "ring checking", manual, updating);   // a check, or the page catching up
 }
 function panelChip(h, w, checking, manual, updating) {   // the panel's state, short: "Checking", "2 min ago", "Manual · press Check now"
   const since = (word, iso) => `<b>${word}</b> <span class="ssince">since ${esc(when(iso))}</span>`;
@@ -2096,7 +2071,7 @@ function renderPager(view) {
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  document.body.classList.toggle("stale", dataStale()); renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, !!(state.autoRebase || {}).on)); renderTimeline(); rebaseUi.switches();
+  renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, !!(state.autoRebase || {}).on)); renderTimeline(); rebaseUi.switches();
   renderCover(); if (tourShown()) tourExample();
   if (termNow) termNewer();
   keepFocus(saved); pageStarted();                     // drawn once: the start guard is done
@@ -2113,7 +2088,7 @@ async function load() {
     if (seen !== acted || busy || nth < drawnRead) return;
     state = data; drawnRead = nth; if (patchedAt >= asked) readSoon();   // a card the stream moved meanwhile: this answer may be older
     // the panel just opened: an answer from the old cache keeps "Updating…", asked again
-    if (panelUpdating() && dataStale()) setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
+    if (panelUpdating() && freshness() !== "current") setTimeout(() => { if (!asleep() && !busy && !dialogBusy && !runBusy) load(); }, 1000);
     else panelOpened = 0;
     if (state.configured === false && PANEL) { renderPanel(); pageStarted(); return; }   // the panel says so, and links the setup
     if (state.configured === false) { location.href = "/setup" + Q; return; }
@@ -2930,7 +2905,6 @@ if (location.hash === "#activity") openActivity();
 whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
   if (!state || asleep()) return;
   renderChip();
-  document.body.classList.toggle("stale", dataStale());
   renderCover();
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
   document.querySelectorAll(".why [data-age]").forEach(el => {
@@ -2970,9 +2944,9 @@ function readSoon() {                                   // events in a row: one 
   }, 100);
 }
 const listening = api.listen(event => { if (state && !asleep()) (busy || dialogBusy ? readSoon : HEARD[event.kind] || readSoon)(event); },
-           function streamOpened() { if (opens++ && !asleep()) load(); });
+           function streamOpened() { shownAt = Date.now(); if (opens++ && !asleep()) load(); });   // a wake, a server back
 whileShown(() => { if (!busy && !dialogBusy && !runBusy && !asleep()) load(); }, 60000);   // the safety read
-function wake() { asleep() ? (opens = 1, listening.stop()) : listening.start(); }   // hidden: no stream; shown: one read
+function wake() { asleep() ? (opens = 1, listening.stop()) : (shownAt = Date.now(), listening.start()); }   // hidden: no stream; shown: one read
 document.addEventListener("visibilitychange", wake);
 
 // ---------- /panel: the menu-bar icon's panel. The same state, controls and actions as the page, compact ----------
@@ -2990,7 +2964,7 @@ function bridge(message) {                              // the desktop app's pan
 }
 window.panelShown = on => {                             // the app, as it opens or closes the panel
   panelHidden = !on;
-  on ? listening.start() : listening.stop();
+  on ? (shownAt = Date.now(), listening.start()) : listening.stop();
   if (!on && !dialogBusy && $("dialog").classList.contains("open")) closeDialog();   // a question is not left for the next open
   if (!on || busy || dialogBusy || runBusy) { panelOpened = 0; return; }
   panelOpened = Date.now();                            // never an old "data from" while its read runs
@@ -4361,7 +4335,7 @@ $("checkUpd").onclick = checkForUpdates;
 // The page dims and one element stays lit, with a small card next to it. The essentials first, then an optional
 // More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
-  {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check."},
+  {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago and the list below is current; the ring counts down to the next check. Back at the window it adds \"Checking…\" while the page reads GitHub again; the cards stay sharp."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
   {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},

@@ -1737,9 +1737,11 @@ class Pages(unittest.TestCase):
         """Finding: in Manual the chip said "data from 09:53" (when the page last read GitHub) while the last check was
         two days old. Manual and Off always say their state with its real time ("Manual · press Check now · last
         check Sat 14:41", "Off since Sat 09:11"); a page whose data is old adds "data from …" next to it, and one that lost its
-        server "page not updated since …", grey, with no countdown."""
+        server "page not updated since …", grey, with no countdown. A page just shown again says Checking… there, its
+        state kept."""
         page = self.page()
         page.local("Asia/Tokyo")
+        page.js("shownAt -= 600000; 0")                   # shown 10 min ago: old data is no read for 2 min
         now = datetime.now(timezone.utc).replace(microsecond=0)
         at = {"checked": now - timedelta(days=2), "paused": now - timedelta(days=2, hours=5),
               "read": now - timedelta(days=3), "until": now + timedelta(days=3)}   # weekdays: no midnight in between
@@ -1765,6 +1767,11 @@ class Pages(unittest.TestCase):
         text = "Off since " + day["paused"]
         self.assertEqual(chip(*off), [text, "", "chip grey manual"])
         self.assertEqual(chip(*off, down=True), [text, "page not updated since " + day["read"], "chip stale manual"])
+        page.js("window.keptShown = shownAt; shownAt = Date.now(); 0")   # just shown again: its read brings the cards
+        self.assertEqual(chip(ok, manual, read=iso["read"]), [checked, "", "chip green manual"],
+                         "Manual: the state alone while the page catches up, no check said")
+        self.assertEqual(chip(*off, read=iso["read"]), [text, "", "chip grey manual"], "nor while off")
+        page.js("shownAt = keptShown; 0")
         self.assertEqual(page.errors(), [])
 
     WN_OPEN = "$('dialog').classList.contains('open') && $('dlgTitle').textContent === \"What's new\""
@@ -2009,9 +2016,10 @@ class Pages(unittest.TestCase):
 
     def test_a_grey_page_says_why_over_the_cards(self):
         """Item: every card grey, the chip "OK · 2 min ago · data from 17:39", and nothing said why (a read of GitHub
-        ran past the 2 min limit). Over both columns, blurred, a line says why: a read that runs (slow after a minute), a read
-        that failed (with Retry), a server that restarts or stopped; it goes the moment fresh data comes. The server's
-        answers are crafted in the page (its fetch), the rest of each answer is the server's own."""
+        ran past the 2 min limit). Over both columns, blurred, a line says why: no read for 2 min while the page shows
+        (with Retry; a read that runs before that keeps the cards sharp), a read that failed (with Retry), a server that
+        restarts or stopped; it goes the moment fresh data comes. The server's answers are crafted in the page (its
+        fetch), the rest of each answer is the server's own."""
         page = self.page()
         page.local("Asia/Tokyo")
         page.js("window.craft = null; window.asked = []; const real = window.fetch; window.fetch = async (url, opts) => {"
@@ -2030,14 +2038,13 @@ class Pages(unittest.TestCase):
                            " spin: !$('coverSpin').hidden, retry: !$('coverRetry').hidden, log: !$('coverLog').hidden,"
                            " grey: document.body.classList.contains('stale')})")
         self.assertFalse(page.js("!$('cover').hidden"), "fresh data: no cover")
-        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: {{since: '{iso(now - timedelta(seconds=20))}'}}}})")
-        self.assertEqual(shown, {"shown": True, "line": "Reading GitHub…", "sub": f"last read {hhmm} (3 min ago)",
-                                 "spin": True, "retry": False, "log": False, "grey": True})
-        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: {{since: '{iso(read)}'}}}})")
-        self.assertEqual(shown["line"], "Reading GitHub… GitHub is slow to answer", "a minute past its usual time")
-        shown = cover(f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: null}})")   # e.g. a clock ahead
-        self.assertEqual((shown["line"], shown["spin"], shown["retry"]), ("Waiting for the next read of GitHub", False, True),
-                         "no spinner when no read runs")
+        reading = f"d => Object.assign(d, {{fetchedAt: '{iso(read)}', reading: {{since: '{iso(now - timedelta(seconds=20))}'}}}})"
+        shown = cover(reading)                            # the page showed under 2 min ago: sharp while its read runs
+        self.assertEqual((shown["shown"], shown["grey"]), (False, False))
+        page.js("shownAt -= 180000; 0")                   # no read for 2 min while it shows: stuck
+        shown = cover(reading)
+        self.assertEqual(shown, {"shown": True, "line": "Waiting for GitHub", "sub": f"last read {hhmm} (3 min ago)",
+                                 "spin": False, "retry": True, "log": False, "grey": True})
         offline = (f"d => Object.assign(d, {{reading: null, readAt: new Date(Date.now() - 5000).toISOString(), readEvery: 20,"
                    " repos: d.repos.map(r => Object.assign(r, {error: 'dial tcp: i/o timeout', errorKind: 'offline', stale: true})),"
                    f" github: {{kind: 'offline', hosts: ['github.example.com'], repos: [], every: true, detail: '', asOf: '{iso(read)}'}}}})")
@@ -2079,6 +2086,38 @@ class Pages(unittest.TestCase):
         shown = cover("d => d")                           # fresh data: the cover goes at once
         self.assertEqual((shown["shown"], shown["grey"]), (False, False))
         self.assertEqual(page.js("[document.body.classList.contains('covered'), $('prs').closest('[inert]') !== null]"), [False, False])
+        page.js("window.craft = null; 0")
+        self.assertEqual(page.errors(), [])
+
+    def test_coming_back_to_the_window_never_blurs_the_cards(self):
+        """Item: "everytime I open the app it's blurring my UI": back after a minute away, the cards counted as stale and
+        the grey cover sat over them for the ~15 s of the read the return started. Now they stay sharp while that read
+        runs, the chip says Checking…, and they redraw when it comes back. The page is hidden and shown as the app's
+        window is; its answers are crafted in the page (its fetch): cards 5 min old and a read that runs."""
+        page = self.page()
+        page.wait("document.querySelectorAll('.card').length > 0 && $('cover').hidden")
+        old = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        page.js("window.craft = null; const real = window.fetch; window.fetch = async (url, opts) => {"
+                " if (!String(url).startsWith('/api/status') || !window.craft) return real(url, opts);"
+                " const data = window.craft(await (await real(url, opts)).json());"
+                " return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}}); };"
+                " HEARD.read = () => {};"                  # the server's own reads do not end the crafted one
+                " window.away = false; Object.defineProperty(document, 'hidden', {configurable: true, get: () => window.away});"
+                " window.blurred = 0; new MutationObserver(() => { if (!$('cover').hidden || document.body.classList.contains('stale'))"
+                " blurred++; }).observe(document.body, {attributes: true, subtree: true, attributeFilter: ['hidden', 'class']}); 0")
+        page.js("away = true; document.dispatchEvent(new Event('visibilitychange')); 0")   # away: nothing runs
+        page.js(f"window.craft = d => Object.assign(d, {{fetchedAt: '{old}', reading: {{since: new Date().toISOString()}},"
+                " watcher: Object.assign(d.watcher, {interval: 60, off: null})}); 0")   # checks every minute (Manual says nothing)
+        page.js("away = false; document.dispatchEvent(new Event('visibilitychange')); 0")   # back: its stream, one read
+        page.wait(f"state.fetchedAt === '{old}' && ($('chipText').textContent + ' ' + $('chipNext').textContent).includes('Checking…')")
+        self.assertEqual(page.js("[!$('cover').hidden, document.body.classList.contains('stale'),"
+                                 " ($('chipText').textContent + ' ' + $('chipNext').textContent).includes('Checking…'), blurred]"),
+                         [False, False, True, 0], "sharp while the read runs; the chip says Checking…")
+        page.js("window.craft = d => Object.assign(d, {reading: null}); load()")   # the read comes back: fresh cards
+        page.wait("state.fetchedAt !== " + json.dumps(old))
+        self.assertEqual(page.js("[!$('cover').hidden, document.body.classList.contains('stale'),"
+                                 " ($('chipText').textContent + ' ' + $('chipNext').textContent).includes('Checking…'), blurred]"),
+                         [False, False, False, 0])
         page.js("window.craft = null; 0")
         self.assertEqual(page.errors(), [])
 
@@ -7133,7 +7172,7 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)
         for case, setup in self.STATES:
             page.js("(() => { state = JSON.parse(window.__base); const S = state, W = S.watcher, N = Date.now(), M = 60000, H = 3600000;"
-                    " serverDown = false; panelOpened = 0; S.fetchedAt = iso(N); W.running = true; W.paused = null; W.off = null;"
+                    " serverDown = false; panelOpened = 0; shownAt = N - 10 * M; S.fetchedAt = iso(N); W.running = true; W.paused = null; W.off = null;"
                     " W.checking = false; W.asked = false; W.afterHours = null; W.interval = 60; W.lastFinished = W.lastEnd = iso(N - 20000);"
                     f" {setup}; renderHeader(); renderPanel(); }})(); 0")
             line = page.js(self.LINES)
@@ -7164,7 +7203,7 @@ class Pages(unittest.TestCase):
         """Opening the panel: "Updating…" with the spinner until the read it starts comes back, never an old "data
         from"; then the fresh state. No answer within 3 s: the stale note as before."""
         page = self.panel()
-        page.js(f"state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); renderChip(); 0")
+        page.js(f"shownAt -= 600000; state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); renderChip(); 0")
         self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"), "closed: its last data")
         # every read of the status waits for the test; reads counts them (the page's own timer may ask too)
         page.js("window.held = []; window.reads = 0; (real => { fetch = (...args) => String(args[0]).startsWith('/api/status')"
@@ -7185,7 +7224,12 @@ class Pages(unittest.TestCase):
         page.js(f"panelShown(false); state.fetchedAt = new Date(Date.now() - 3 * 86400000).toISOString(); panelShown(true); {self.PANEL_HELD}")
         page.wait("held.length >= 1")
         self.assertEqual(page.js("$('chipText').textContent"), "Updating…")
-        page.js("panelOpened = Date.now() - 3001; renderChip(); 0")   # 3 s and no answer: the stale note, as before
+        page.js("panelOpened = Date.now() - 3001; state.health = {level: 'green', kind: 'ok', text: 'OK'};"
+                " Object.assign(state.watcher, {interval: 60, off: null, checking: false, asked: false});"
+                " state.reading = {since: new Date().toISOString()}; renderChip(); 0")
+        self.assertEqual(page.js("[$('chipText').textContent, $('chipNext').textContent, $('ring').getAttribute('class')]"),
+                         ["Checking", "", "ring checking"], "3 s and no answer: its read runs, never the old data")
+        page.js("shownAt -= 31000; state.reading = null; renderChip(); 0")   # 30 s and no read runs: the stale note
         self.assertTrue(page.js("$('chipNext').textContent.startsWith('data from')"))
         self.assertNotEqual(page.js("$('chipText').textContent"), "Updating…")
         page.js("held.forEach(go => go()); 0")

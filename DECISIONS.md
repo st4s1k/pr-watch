@@ -190,13 +190,19 @@ shipped is in `CHANGELOG.md`.
   checkout without the app is unchanged.
   Why: the maintainer: "quit is dangerous, it should shut down everything on quit"; the watcher went on checking,
   reviewing and updating with no icon left to show it.
-- **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it: a read that runs
-  (and since when), a read that failed (with Retry), a server that restarts or stopped. The header, the controls and
-  the tabs row stay usable; the line goes the moment fresh data comes.
+- **Grey cards always say why, in a line over both columns** (PRs, Repos, Recent), blurred under it: a read that
+  failed (with Retry), no read for 2 min while the page shows ("Waiting for GitHub", with Retry), a server that
+  restarts or stopped, an update that installs. The header, the controls and the tabs row stay usable; the line goes
+  the moment fresh data comes. And they go grey only when something is wrong, never for a read that runs: a page
+  shown again keeps its cards sharp, its chip saying Checking… while its read runs and for its first 30 s, then
+  "data from …" (the panel and the phone alike).
   Why: the maintainer: "why is the app grayed out sometimes ... nothing says anything is wrong", "want some kind of
   overlay spinner with something written for clarity".
   Then: "it is only in the column with PRs, other elements are affected as well, maybe it could cover them all,
   blurring background instead of card".
+  Never for a read that runs: "github sync is getting so fucking annoying, everytime I open the app it's blurring my
+  UI, shouldn't it have been one call with check?" (2026-10-06: the cover sat over the cards for the ~15 s of the read
+  each return to the window started).
 - **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.
@@ -207,7 +213,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, on "CI red · 126 d": "more than 24h 1d, 7d - 1w, max in weeks, months are variable, don't want
   to mess with calendars".
 - **The chip never hides its state.** Manual and Off always say it with its real time ("Manual · press Check now ·
-  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it, one that lost its server
+  last check Sat 14:41", "Off since Sat 03:11"); a page with old data adds "data from …" next to it (Checking… while a
+  page shown again catches up, never in Manual or Off: "Grey cards always say why"), one that lost its server
   "page not updated since …".
   Why: in Manual the chip said "data from 09:53" (the page's own last read) while the last check was two days old.
 - **The working hours are the whole checker's, and optional: off (a new install's default) means always working.**
@@ -1053,6 +1060,9 @@ shipped is in `CHANGELOG.md`.
   card must offer the move at once.
   And by about 5 KB for telling your session (`ui/channel/`: who pr-watch tells, the picker of the sessions on the
   branch, Stop telling and Tell again, their gallery states): every channel box shows them as they change.
+  And by about 1.3 KB for cards that stay sharp when the page shows again (`ui/cover/`: the cover's facts as plain
+  functions of the state and the clock, the moment the page showed, the chip's Checking…): the cover's facts moved out
+  of index.html with them, and the chip must say it the moment the page shows.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

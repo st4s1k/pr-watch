@@ -419,6 +419,7 @@ export default {
    "state": "open"
   }
  ],
+ "joined_ended": 0,
  "buttons": {
   "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",
   "channel": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"

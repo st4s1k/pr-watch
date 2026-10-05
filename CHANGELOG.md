@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.75.0 · 2026-10-05
 
 ### The test suite sets up once per class: one install copied, one Chrome with a private window per test
 - **Changed** `box.install()` runs install.sh once per starting state for the whole run; every other sandbox that

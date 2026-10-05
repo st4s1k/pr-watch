@@ -30,7 +30,7 @@ def main():
         json.dump(state, open(STATE, "w"))
         note = (f"This session's transcript is {size_mb:.0f} MB (the limit is {FIRST_MB} MB, then every {STEP_MB} MB more): "
                 "every reply rereads it. Before answering, save progress so nothing is lost: what is in flight and what "
-                "waits for the maintainer into ~/Workspace/pr-watch-tools/resume-here.md (and WORK.md's In progress when "
+                "waits for the maintainer into ~/Workspace/pr-watch-tools/notes/resume-here.md (and WORK.md's In progress when "
                 "no build runs), and memory for anything settled. Then, at the end of this reply, suggest /clear in one "
                 "line and say where the notes are.")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}}))

@@ -14,7 +14,7 @@ import os
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = os.path.join(HERE, "live.log")
 KIND = {"Read": "read", "Edit": "edit", "Write": "write", "MultiEdit": "edit", "Bash": "run", "Grep": "search",
         "Glob": "find", "Agent": "agent", "Task": "agent", "TodoWrite": "plan", "WebFetch": "fetch"}

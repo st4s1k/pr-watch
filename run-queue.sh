@@ -24,7 +24,7 @@ T=$(cd "$(dirname "$0")" && pwd)
 W="$HOME/Workspace"
 REPO="$W/pr-watch"; DEV="$W/pr-watch-dev"; TEST="$W/pr-watch-test"; REL="$W/pr-watch-release"
 LOG="$T/queue.log"; STOP="$T/STOP"
-CL=(-c "core.attributesFile=$T/changelog.attributes" -c "merge.changelog.driver=$T/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true)  # replays keep CHANGELOG.md whole
+CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true)  # replays keep CHANGELOG.md whole
 say() { echo "$(date '+%Y-%m-%d %H:%M') $*" | tee -a "$LOG"; }
 quiet_git() {                       # git, without the SSH warnings; git's own exit status
   local out rc; out=$(git "$@" 2>&1); rc=$?
@@ -42,7 +42,7 @@ session() {                         # session <prompt file or text> <label>: run
   local start out; start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   mkdir -p "$T/sessions"; out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
   (cd "$REPO" && claude -p "$1" --permission-mode auto --effort xhigh --output-format stream-json --verbose \
-     2>>"$out.err" | /usr/bin/python3 "$T/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
+     2>>"$out.err" | /usr/bin/python3 "$T/runner/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
   RESULT=$(grep -E '^(READY|WAITING|FAILED) ' "$out" | tail -1); LAST_OUT=$out
   say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage.py" --since "$start")"
 }
@@ -52,7 +52,7 @@ limited() {                         # the last session stopped on the account's 
 }
 
 named() {                           # named <suite log>: each failed test and its first error line, in queue.log
-  /usr/bin/python3 "$T/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
+  /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
 }
 
 suite() {                           # suite <sha>: 0 when the full suite passes (failed modules rerun alone once)
@@ -69,7 +69,7 @@ suite() {                           # suite <sha>: 0 when the full suite passes 
   local failed; failed=$(grep -E '^== failed: ' "$log" | sed -E 's/^== failed: ([^ ]+).*/\1/' | sed -E 's/ [0-9]+\/[0-9]+$//' | sort -u | tr '\n' ' ')
   [ -z "$failed" ] && { say "  suite ${sha:0:7}: $(tail -1 "$log") (see $log)"; SUITE_LOG=$log; return 1; }
   local names k rerun=$failed      # only the tests that failed, not their whole class (2026-10-04: test_pages alone took 25 min
-  names=$(/usr/bin/python3 "$T/failed-tests.py" "$log" | awk '{print $2}' | sed 's/:$//')   # for 4 failed tests); the class
+  names=$(/usr/bin/python3 "$T/runner/failed-tests.py" "$log" | awk '{print $2}' | sed 's/:$//')   # for 4 failed tests); the class
   if [ -n "$names" ] && ! printf '%s\n' "$names" | grep -vqE '\.test_[A-Za-z0-9_]+$'; then   # when a setUpClass broke, or a
     rerun=$(echo $names)            # failed class has no named test (a part that hung)
     for k in $failed; do printf '%s\n' "$names" | grep -q "^$k\." || rerun=$failed; done
@@ -90,7 +90,7 @@ push_and_release() {                # push <sha> to main (main must not have mov
     others=$(git -C "$REPO" log --format=%s "$fork..origin/main" | grep -v '^Release v')
     [ -z "$others" ] && ! git -C "$REPO" diff --name-only "$fork" origin/main | grep -v -E '^(CHANGELOG\.md|docs/)' | grep -q . \
       && git -C "$TEST" checkout -q --detach "$sha" && git -C "$TEST" "${CL[@]}" rebase -q origin/main \
-      || "$T/rebase-resolve.sh" "$TEST" || { git -C "$TEST" rebase --abort 2>/dev/null
+      || "$T/runner/rebase-resolve.sh" "$TEST" || { git -C "$TEST" rebase --abort 2>/dev/null
            rebase_fix "$sha" origin/main "$fork" && git -C "$TEST" checkout -q --detach "$REBASED" \
              || { say "  main moved under ${sha:0:7}: stopping (rebase by hand)"; return 1; }; }
     say "  ${sha:0:7} replayed over the release: $(git -C "$TEST" rev-parse --short HEAD)"; sha=$(git -C "$TEST" rev-parse HEAD)
@@ -125,7 +125,7 @@ fix_tree() {                        # a clean worktree at <sha> for a fix sessio
 rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<sha> onto <onto> in ../pr-watch-fix; a clash that
   local F="$W/pr-watch-fix"         # is not only docs pictures gets one short session; REBASED=<new sha>, 1 when it fails
   fix_tree "$1"
-  { git -C "$F" "${CL[@]}" rebase -q --onto "$2" "$3" >/dev/null 2>&1 || "$T/rebase-resolve.sh" "$F"; } \
+  { git -C "$F" "${CL[@]}" rebase -q --onto "$2" "$3" >/dev/null 2>&1 || "$T/runner/rebase-resolve.sh" "$F"; } \
     && { REBASED=$(git -C "$F" rev-parse HEAD); return 0; }
   say "  ${1:0:7} clashes with main ($(git -C "$F" diff --name-only --diff-filter=U | tr '\n' ' ')): a short session settles it"
   session "A rebase stopped with conflicts in ../pr-watch-fix: the queue item $1 (commits $3..$1) is being moved onto $2 (main, or the item before it after a fix). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. In ../pr-watch-fix only: resolve each conflict keeping both sides' intent; where both sides changed the same words for the same reason, keep $2's. CHANGELOG.md: the item's '### ' section under '## Unreleased', released sections untouched. Then GIT_EDITOR=true git rebase --continue until it is done, run the test modules of the files you resolved (TEST_JOBS=4 tests/run.sh <modules>, foreground) and fix what fails there (amend). Do not touch ../pr-watch-dev or ../pr-watch-test. Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of the rebased item> rebase, or FAILED rebase · <why>." rebase
@@ -138,7 +138,7 @@ rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<s
 
 queue_flakes() {                    # queue_flakes <sha> <log>: each test that failed in <log> but passed alone is a bug,
   local line t err m title seen before item   # queued at once (DECISIONS "A flaky test is a bug", 2026-10-04: the
-  /usr/bin/python3 "$T/failed-tests.py" "$2" | while IFS= read -r line; do   # maintainer's "gotta fix the flakiness")
+  /usr/bin/python3 "$T/runner/failed-tests.py" "$2" | while IFS= read -r line; do   # maintainer's "gotta fix the flakiness")
     t=$(echo "$line" | awk '{print $2}' | sed 's/:$//'); err=${line#*: }
     echo "$t" | grep -qE '\.test_[A-Za-z0-9_]+$' || continue          # a setUpClass or a hung part: no test to name
     m=${t##*.}; title="$m passes every time."
@@ -150,13 +150,13 @@ queue_flakes() {                    # queue_flakes <sha> <log>: each test that f
     printf '%s' "**$title** *(S · bug)* Flaky: it failed in the full run of ${1:0:7} on $(date '+%Y-%m-%d %H:%M') and passed alone. First error: $err. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: \`tests/run.sh $t\`." > "$item"
     [ -n "$before" ] && printf '%s' " Flaky before (${before% }): rewrite it or delete it, never retry around it." >> "$item"
     echo >> "$item"
-    say "  flaky $m: $("$T/queue-add.py" "flaky-$m" "$item" 2>&1 | head -1)"
+    say "  flaky $m: $("$T/runner/queue-add.py" "flaky-$m" "$item" 2>&1 | head -1)"
   done
 }
 
 flaky() {                           # flaky <sha>: 0 when each test that still fails (1 to 3 of them) passes 3 of 3 alone
   local names n t i                 # (2026-10-04: a flaky test stopped the night twice; the maintainer: "I want to be sure
-  names=$(/usr/bin/python3 "$T/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//')   # that work is done")
+  names=$(/usr/bin/python3 "$T/runner/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//')   # that work is done")
   n=$(printf '%s\n' "$names" | grep -c .); [ "$n" -ge 1 ] && [ "$n" -le 3 ] || return 1
   git -C "$TEST" checkout -q --detach "$1" || return 1
   for t in $names; do
@@ -185,7 +185,7 @@ park() {                            # park <sha|-> <why> [title]: the item leave
       esac
     done
   fi
-  out=$(/usr/bin/python3 "$T/park.py" "$P/WORK.md" "$subj" "$why" "${sha:0:7}" "$T/parked") \
+  out=$(/usr/bin/python3 "$T/runner/park.py" "$P/WORK.md" "$subj" "$why" "${sha:0:7}" "$T/parked") \
     || { say "  park: no queue item matches \"$(echo "$subj" | cut -c1-70)\""; return 1; }
   name=${out%%$'\t'*}; slug=${out#*$'\t'}
   [ "$sha" != "-" ] && git -C "$REPO" update-ref "refs/parked/$slug" "$sha"
@@ -200,7 +200,7 @@ ship() {                            # ship <sha>: suite, one fix session on a re
   while ! suite "$sha"; do
     if [ $fixes -ge 1 ]; then
       flaky "$sha" && break
-      park "$sha" "its tests still fail after a fix session ($(/usr/bin/python3 "$T/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//' | head -3 | tr '\n' ' ' | sed 's/ $//'); log $SUITE_LOG)" && return 2
+      park "$sha" "its tests still fail after a fix session ($(/usr/bin/python3 "$T/runner/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//' | head -3 | tr '\n' ' ' | sed 's/ $//'); log $SUITE_LOG)" && return 2
       say "  still failing after a fix session: stopping"; return 1
     fi
     fixes=$((fixes + 1)); fix_tree "$sha"
@@ -217,13 +217,13 @@ apply_inbox() {                     # apply_inbox <commit>: queue items from inb
   [ -d "$q" ] || git -C "$REPO" worktree add -q --detach "$q" "$1" >/dev/null 2>&1 || { echo "$1"; return; }
   git -C "$q" checkout -q --detach "$1" && git -C "$q" reset -q --hard "$1" || { echo "$1"; return; }
   for f in $(ls "$T/inbox/"remove-*.txt 2>/dev/null); do          # remove-<name>.txt: the title of an item to drop
-    if "$T/queue-remove.py" "$q/WORK.md" "$(head -1 "$f")" 2>>"$LOG"; then
+    if "$T/runner/queue-remove.py" "$q/WORK.md" "$(head -1 "$f")" 2>>"$LOG"; then
       titles="$titles; dropped $(head -1 "$f")"; mv "$f" "$T/inbox/done/"
     else mv "$f" "$T/inbox/done/$(basename "$f").failed"; fi
   done
   for f in $(ls "$T/inbox/"*.item 2>/dev/null | sort); do
     pos=$(basename "$f"); pos=${pos%%-*}
-    if "$T/queue-insert.py" "$q/WORK.md" "$pos" "$f" >/dev/null 2>>"$LOG"; then
+    if "$T/runner/queue-insert.py" "$q/WORK.md" "$pos" "$f" >/dev/null 2>>"$LOG"; then
       titles="$titles; $(sed -n '1s/^\*\*\([^*]*\)\*\*.*/\1/p' "$f")"; mv "$f" "$T/inbox/done/"
     else mv "$f" "$T/inbox/done/$(basename "$f").failed"; fi
   done
@@ -284,7 +284,7 @@ RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/mai
         finish
         if [ -n "$base" ] && [ "$(cat "$T/.shipped" 2>/dev/null)" != "$base" ]; then      # the item before got a fix, or was replayed over a release
           if git -C "$DEV" checkout -q --detach "$sha" && git -C "$DEV" "${CL[@]}" rebase -q --onto "$(cat "$T/.shipped")" "$base" \
-            || "$T/rebase-resolve.sh" "$DEV" || { git -C "$DEV" rebase --abort 2>/dev/null
+            || "$T/runner/rebase-resolve.sh" "$DEV" || { git -C "$DEV" rebase --abort 2>/dev/null
                  rebase_fix "$sha" "$(cat "$T/.shipped")" "$base" && git -C "$DEV" checkout -q --detach "$REBASED"; }; then
             sha=$(git -C "$DEV" rev-parse HEAD)
           else

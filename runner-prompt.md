@@ -24,7 +24,7 @@ and never start anything with run_in_background.
 3. Build it yourself, with tests that fail without the change. Test narrowly while building: only the test classes or
    single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); run the touched modules ONCE at
    the end (foreground, long timeout); never rerun a module that passed. The runner runs the full suite after you. UI: one screenshot run with
-   ~/Workspace/pr-watch-tools/shoot.py, look, fix.
+   ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
@@ -32,7 +32,7 @@ and never start anything with run_in_background.
    words; the tour's page test passes. Then README. Then write the CHANGELOG section to a file: a "### <title>"
    line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
    wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
-   Run `~/Workspace/pr-watch-tools/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
+   Run `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
    "<one line: the next item>"`; it refuses a section that breaks the rule and says which lines: fix the file and
    run it again. Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message
    plain, no attribution) on your branch. Do not push.

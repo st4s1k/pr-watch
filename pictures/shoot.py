@@ -150,7 +150,7 @@ def main():
     ap.add_argument("--width", type=int, default=1240)
     ap.add_argument("--height", type=int, default=900)
     ap.add_argument("--state", action="append", default=[], help=" ".join(ALL) + " or all (repeatable)")
-    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "shots"))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "shots"))
     ap.add_argument("--prefix", default="")
     ap.add_argument("--scan", action="store_true", help="print text below the contrast limit, as JSON")
     ap.add_argument("--no-cycle", action="store_true", help="skip the one watcher cycle before the dashboard starts")

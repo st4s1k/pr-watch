@@ -139,7 +139,7 @@ def testing(table, durations):
     try:
         with open(os.path.join(T, "sessions", f"suite-{sha[:7]}.log"), errors="replace") as log:
             failed = [{"test": f"{k.replace('tests.', '')}.{t}", "error": e[:200]}
-                      for _, t, k, e in load(os.path.join(T, "failed-tests.py")).failures(log.read().splitlines())]
+                      for _, t, k, e in load(os.path.join(T, "runner", "failed-tests.py")).failures(log.read().splitlines())]
     except OSError:
         pass
     return {"commit": sha, "title": title(run("git", "-C", TEST, "log", "-1", "--format=%s")), "minutes": took // 60,

@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 
-T = os.path.dirname(os.path.abspath(__file__))
+T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
 TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")

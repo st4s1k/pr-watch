@@ -1,19 +1,21 @@
-// devboard: /devboard opens a pane with everything the pr-watch development flow runs (the runner and its watchdog,
-// the week's usage, the build and the suite with their bars, what shipped, what comes next, sessions and the log
-// behind buttons), read again every 5 s while it is open; one line under the prompt, read every 30 s while it is
-// closed. Every number comes from `progress.py --peek --json`: words.js lays the rows out, this file draws them.
+// devboard: /devboard opens a pane with everything the pr-watch development flow runs: the runner and its watchdog,
+// the item in flight with its journey (build, tests, push, release), the week's usage, what comes next, what
+// shipped, what waits on the side, and the sessions and the log behind buttons. Read again every 5 s while it is
+// open; one line under the prompt, read every 30 s while it is closed. Every number comes from
+// `progress.py --peek --json`: words.js and lists.js lay it out, paint.js paints the bars, this file draws.
+// Motion (the light along the running stage, spinners, a busy session's dot) is repainted with $.ui.blit at about
+// 8 frames a second, only while something runs and the pane is open; the pane itself redraws only on a new read.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, endQuestion, statusLine } from './words.js'
+import { dotCells, encode, journeyCells, miniCells, paletteFor, spinCells, usageCells } from './paint.js'
 
 const PANE = 'devboard'
 const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
-const SPIN_EVERY_MS = 100
-const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-const DEFAULT_COLOR = 0x01000000                // a Raster takes RGB or the terminal's own colour: never a fixed RGB
+const FRAME_MS = 125
 const KEEP = 'Keep it running'
 const END = 'End it'
 
@@ -23,21 +25,41 @@ let data = null         // progress.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
 let folds = { sessions: false, log: false }
-let spinners = []       // the spinner Rasters the last drawing holds, repainted by blit between drawings
+let theme = 'dark'      // /config's theme: the Raster colours follow it
+let moving = []         // what the last drawing animates: { key, draw, columns }
 let surface = ''
 let frame = 0
 
-// One spinner cell: a braille character in the terminal's own colour, as a Raster's base64 cells
-function spinCells(n) {
-  const bytes = new Uint8Array(Uint32Array.of(SPIN.charCodeAt(n % SPIN.length), DEFAULT_COLOR, DEFAULT_COLOR).buffer)
-  if (typeof bytes.toBase64 === 'function') return bytes.toBase64()
-  let text = ''
-  for (const b of bytes) text += String.fromCharCode(b)
-  return btoa(text)
+// The cells of one painted node at a frame
+function cells(draw, columns, n) {
+  const p = paletteFor(theme)
+  if (draw.kind === 'journey') return journeyCells(draw.shape, p, n)
+  if (draw.kind === 'usage') return usageCells(draw.usage, columns, p)
+  if (draw.kind === 'mini') return miniCells(draw.fraction, columns, p)
+  if (draw.kind === 'spin') return spinCells(p, n)
+  return dotCells(p, n, draw.color || 'success')
+}
+
+// The Desktop app has no Raster: the same bars in text, in the theme's own colours
+const ROLE = { done: 'success', fill: 'permission', failed: 'error', track: undefined, now: undefined, gap: undefined }
+function asText(draw, columns) {
+  if (draw.kind === 'journey') {
+    return draw.shape.map((c) => ({ t: c.role === 'gap' ? ' ' : c.role === 'now' ? '┃' : '━', c: ROLE[c.role], d: c.role === 'track' }))
+  }
+  const fraction = draw.kind === 'usage' ? draw.usage.week / 100 : draw.fraction
+  const used = Math.round(fraction * columns)
+  return [{ t: '━'.repeat(used), c: draw.kind === 'usage' ? 'success' : 'permission' }, { t: '━'.repeat(columns - used), d: true }]
 }
 
 // Top-level, so validate can follow $ into them
 async function read($) {
+  try {
+    const rows = await $.config.list()
+    const row = rows.find((r) => r.key === 'theme')
+    if (row) theme = String(row.value)
+  } catch (err) {
+    // the theme stays as it was
+  }
   try {
     const r = await $.process.run(['/usr/bin/python3', tools + '/progress.py', '--peek', '--json'],
       { cwd: tools, timeoutMs: 60000 })
@@ -56,14 +78,16 @@ function refresh($) {
   return inflight
 }
 
-async function spin($) {
-  if (!isOpen || surface !== 'terminal' || !spinners.length) return
+// One frame: only what moves is repainted, never the pane
+async function tick($) {
+  if (!isOpen || surface !== 'terminal' || !moving.length) return
   frame += 1
-  for (const key of spinners) {
+  for (const m of moving) {
+    if (m.draw.kind === 'dot' && frame % 4) continue           // a busy dot changes twice a second
     try {
-      await $.ui.blit({ requestId: PANE, key, columns: 1, rows: 1, cells: spinCells(frame) })
+      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: 1, cells: encode(cells(m.draw, m.columns, frame)) })
     } catch (err) {
-      spinners = spinners.filter((k) => k !== key)      // not mounted any more: the next drawing says again
+      moving = moving.filter((x) => x.key !== m.key)           // not mounted any more: the next drawing says again
     }
   }
 }
@@ -106,11 +130,11 @@ export function register(on) {
     $.clock.every(CLOSED_EVERY_MS, async () => {
       if (!isOpen) await refresh($)
     })
-    $.clock.every(SPIN_EVERY_MS, () => spin($))  // repaints only the spinner cells, never the pane
+    $.clock.every(FRAME_MS, () => tick($))
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up
     // Last: register throws on a taken name, and a throw skips the rest of this hook
     try {
-      await $.command.register({ name: 'devboard', description: 'Open the dev board: runner, build, suite, releases, queue, usage', immediate: true })
+      await $.command.register({ name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions', immediate: true })
     } catch (err) {
       $.ui.log('devboard: /devboard not added: ' + err.message)
     }
@@ -121,7 +145,7 @@ export function register(on) {
     if (!tools) return { text: 'devboard runs only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools.' }
     isOpen = true
     await refresh($)
-    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 30 })
+    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
@@ -137,6 +161,8 @@ export function register(on) {
     surface = e.surface
     const { Box, Text, Button, Raster } = $.ui.resolve(e)
     const cols = Math.max(40, (e.props && e.props.bodyColumns) || (e.viewport && e.viewport.columns) || 80)
+    const terminal = surface === 'terminal'
+    const animated = []
     const press = {
       close: () => {
         isOpen = false                         // our own close does not come back through our ui.close hook
@@ -151,41 +177,60 @@ export function register(on) {
         $.ui.invalidate('ui.render')
       },
     }
-    const shown = []
-    const seg = (s, i) => {
-      if (s.spin) {
-        const key = 'spin-' + s.spin
-        if (surface !== 'terminal') return Text({ key: 'p' + i, ...(s.c ? { color: s.c } : {}), children: ['●'] })
-        shown.push(key)
-        return Raster({ key, columns: 1, rows: 1, cells: spinCells(frame) })
-      }
-      return Text({
-        key: 'p' + i,
-        wrap: 'truncate-end',
-        ...(s.c ? { color: s.c } : {}),
-        ...(s.b ? { bold: true } : {}),
-        ...(s.d ? { dimColor: true } : {}),
-        children: [s.t],
-      })
-    }
-    const children = board(data, cols, folds, problem).map((r) => {
-      if (!r.segs.length && !r.buttons) return Box({ key: r.key, height: 1 })
-      const buttons = (r.buttons || []).map((b) => Button({
-        key: b.key,
-        label: b.label,
-        onPress: b.end ? () => endSession($, b.end) : press[b.key],
-      }))
-      return Box({
-        key: r.key,
-        flexDirection: 'row',
-        columnGap: buttons.length ? 1 : 0,
-        children: [
-          Box({ key: 'text', flexDirection: 'row', flexGrow: 1, flexShrink: 1, children: r.segs.map(seg) }),
-          ...buttons,
-        ],
-      })
+    const text = (s, key) => Text({
+      key,
+      wrap: 'truncate-end',
+      ...(s.c ? { color: s.c } : {}),
+      ...(s.bg ? { backgroundColor: s.bg } : {}),
+      ...(s.b ? { bold: true } : {}),
+      ...(s.d ? { dimColor: true } : {}),
+      children: [s.t],
     })
-    spinners = shown
-    return Box({ flexDirection: 'column', children })
+    const paint = (key, draw, columns) => {
+      if (!terminal) return null
+      if (draw.kind === 'spin' || draw.kind === 'dot' || draw.live) animated.push({ key, draw, columns })
+      return Raster({ key, columns, rows: 1, cells: encode(cells(draw, columns, frame)) })
+    }
+    const seg = (s, i) => {
+      if (!s.paint) return text(s, 'p' + i)
+      return paint(s.key, { kind: s.paint, color: s.color }, 1) ||
+        text({ t: s.paint === 'spin' ? '◐' : '●', c: s.color === 'blue' ? 'permission' : s.color }, 'p' + i)
+    }
+    const draw = (n) => {
+      switch (n.k) {
+        case 'col':
+          return Box({ key: n.key, flexDirection: 'column', ...(n.width ? { width: n.width } : {}), children: n.children.map(draw) })
+        case 'row':
+          return Box({ key: n.key, flexDirection: 'row', columnGap: n.gap || 0, children: n.children.map(draw) })
+        case 'card':
+          return Box({
+            key: n.key, flexDirection: 'column', width: n.width, borderStyle: 'round', paddingX: 1,
+            ...(n.edge === 'dim' ? { borderDimColor: true } : { borderColor: n.edge }),
+            ...(n.bg ? { backgroundColor: n.bg } : {}),
+            children: n.children.map(draw),
+          })
+        case 'gap':
+          return Box({ key: n.key, height: 1 })
+        case 'paint':
+          return paint(n.key, n.draw, n.columns) ||
+            Box({ key: n.key, flexDirection: 'row', children: asText(n.draw, n.columns).map((s, i) => text(s, 'p' + i)) })
+        default: {
+          const buttons = (n.buttons || []).map((b) => Button({
+            key: b.key,
+            label: b.label,
+            onPress: b.end ? () => endSession($, b.end) : press[b.key],
+          }))
+          return Box({
+            key: n.key,
+            flexDirection: 'row',
+            columnGap: buttons.length ? 1 : 0,
+            children: [Box({ key: 't', flexDirection: 'row', flexGrow: 1, flexShrink: 1, children: n.segs.map(seg) }), ...buttons],
+          })
+        }
+      }
+    }
+    const tree = draw(board(data, cols, folds, problem))
+    moving = animated
+    return tree
   })
 }

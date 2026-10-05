@@ -17,12 +17,15 @@ name this Mac's paths), so they live outside the repo.
 - `progress.py`: "how's the progress?" in a few plain lines (released since the last call, cut to their titles, being
   tested with its expected end, being built, waiting, inbox, usage, runner alive, and on what and why it stopped);
   `--peek` keeps the last-call time, `--since ISO`; `--json` gives the dev board everything it draws.
-- `devboard/`: a Claude Code mod, `/devboard`: a pane with the runner (stopped, stopping, paused on top), the week
-  against the calendar, the build and the suite with bars and their ship marks, releases, the next items, inbox,
-  parked and flaky; sessions (End for the runner's own, asks first) and the log behind buttons; every 5 s while
-  open, and one status line every 30 s. `preview.txt` shows it as text.
-  Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
-  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder. Spec: `specs/devboard.md`.
+- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
+  banner (red stopped, amber stopping or paused), In flight (the item's journey bar across build, tests, push and
+  release, four stage boxes, the next build), Usage (the week against the calendar and the gate, the 5-hour window),
+  Next up · Released · Waiting on the side, Sessions in three groups (End for the runner's own, asks first) and the
+  log behind buttons; two columns from 110 columns. Bars are true-colour Raster cells in the theme's palette; the
+  moving light, spinners and busy dots are blits, only while something runs. Reads progress.py every 5 s while open,
+  one status line every 30 s. Only in interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it:
+  `claude --plugin-dir ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` in that folder;
+  `preview.txt` shows it as text. Spec: `specs/devboard.md`.
 - `queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
 - `mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and

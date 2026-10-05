@@ -181,13 +181,14 @@ def build_minutes(log):
     return round(statistics.median(took[-10:])) if took else None
 
 
-def size_kind(item):
-    """The item's size and kind, from the WORK.md it is built on (the build's own folder), else main's."""
+def size_kind(item, sha=""):
+    """The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's."""
     try:
         built_on = open(f"{W}/pr-watch-dev/WORK.md").read()
     except OSError:
         built_on = ""
-    for text in (built_on, run("git", "-C", REPO, "show", "origin/main:WORK.md")):
+    for text in (run("git", "-C", REPO, "show", f"{sha}~1:WORK.md") if sha else "", built_on,   # the build takes it out
+                 run("git", "-C", REPO, "show", "origin/main:WORK.md")):
         m = re.search(r"\*\*" + re.escape(item.rstrip(".")) + r"\.?\*\* \*\((\w+) · (\w+)\)\*", text)
         if m:
             return m.group(1), m.group(2)
@@ -371,6 +372,125 @@ def queue(building_item):
             "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}
 
 
+def medians(log):
+    """The middle length, in minutes, of the last 10 pushes (suite passed to pushed) and releases (pushed to
+    released); the tests run in the last suite."""
+    push, release, passed, pushed = [], [], None, None
+    for l in log:
+        if not stamp(l):
+            continue
+        if re.search(r"  (suite \w+: ALL CHECKS PASSED|quick checks \w+|flaky: )", l):
+            passed = stamp(l)
+        elif re.search(r"  pushed (?!the queue)\w+ to main", l):
+            if passed:
+                push.append((stamp(l) - passed).total_seconds() / 60)
+            passed, pushed = None, stamp(l)
+        elif "  released v" in l and pushed:
+            release.append((stamp(l) - pushed).total_seconds() / 60)
+            pushed = None
+    middle = lambda xs, least: max(least, round(statistics.median(xs[-10:]))) if xs else least
+    tests = re.findall(r"Ran (\d+) tests", "\n".join(log))
+    return middle(push, 1), middle(release, 3), int(tests[-1]) if tests else None
+
+
+def next_version(sha):
+    """The release the runner cuts after pushing <sha>: minor when its CHANGELOG's Unreleased has an Added, else patch."""
+    last = next((t for t in run("git", "-C", REPO, "tag", "--sort=-v:refname").splitlines()
+                 if re.match(r"^v\d+\.\d+\.\d+$", t)), "")
+    if not last:
+        return "", ""
+    major, minor, patch = (int(x) for x in last[1:].split("."))
+    log = run("git", "-C", REPO, "show", f"{sha}:CHANGELOG.md")
+    unreleased = log.split("## Unreleased", 1)[1].split("\n## ", 1)[0] if "## Unreleased" in log else ""
+    if "**Added**" in unreleased:
+        return "minor", f"v{major}.{minor + 1}.0"
+    return "patch", f"v{major}.{minor}.{patch + 1}"
+
+
+def flight(log, d):
+    """The item furthest along, as four stages (build, tests, push, release), each waits, running, done or failed,
+    with its number, its words and its weight on the journey bar; and the build after it (running, built or held)."""
+    t, b, s, rerun = d["testing"], d["building"], d.get("ship"), d["rerunning"]
+    push_min, release_min, tests = medians(log)
+    suite_min = d.get("suite_minutes") or 35
+    shipping = bool(t or rerun or (s and not s.get("parked") and not all(s[k] == "done" for k in ("test", "push", "release"))))
+    if not (shipping or b):
+        return None
+    hm = lambda at: f"{at:%H:%M}"
+    if shipping:
+        sha = (t or s)["commit"][:7]
+        first = next((i for i, l in enumerate(log) if sha in l), len(log) - 1)
+        ready = max((i for i in range(first + 1) if "build session: READY" in log[i]), default=None)
+        began = max((i for i in range(ready or 0) if " start: " in log[i]), default=None) if ready is not None else None
+        item = log[began].split("start: ", 1)[1].split(" (while")[0] if began is not None else (s or t)["title"]
+        cost = re.search(r"· ([\d.]+) M units since \S+ \((\d+) replies\)", log[ready]) if ready is not None else None
+        built = round((stamp(log[ready]) - stamp(log[began])).total_seconds() / 60) if began is not None else None
+        stages = [{"name": "Build", "state": "done", "value": str(built) if built is not None else "✓", "unit": "min" if built is not None else "",
+                   "detail": f"{hm(stamp(log[began]))} – {hm(stamp(log[ready]))} · ready" if began is not None else "ready",
+                   "weight": built or d.get("build_minutes") or 30}]
+        test_state = s["test"] if s and not t else "running"
+        failed = (t or {}).get("failed") or []
+        suite_line = next((l for l in reversed(log) if re.search(rf"  suite {sha}: ALL CHECKS PASSED", l)), "")
+        took = re.search(r"· (\d+) min$", suite_line)
+        if t:
+            exp = round((t["expected"] or suite_min * 60) / 60)
+            stages.append({"name": "Tests", "state": "running", "value": str(t["minutes"]), "unit": f"of ~{exp} min",
+                           "fraction": min(0.95, t["seconds"] / (exp * 60)) if exp else 0,
+                           "detail": (f"ends {t['ends']} · " if t["ends"] else "") + (f"{len(failed)} failed" if failed else "none failed")
+                           + (f" · ~{tests} tests" if tests else ""),
+                           "failed": len(failed), "weight": max(exp, t["minutes"])})
+        elif rerun:
+            stages.append({"name": "Tests", "state": "running", "value": str(rerun["minutes"]), "unit": "min",
+                           "fraction": 0.5, "detail": f"rerunning {rerun['what']} alone", "weight": suite_min})
+        elif test_state == "done":
+            stages.append({"name": "Tests", "state": "done", "value": took.group(1) if took else "✓",
+                           "unit": "min" if took else "", "detail": f"passed {suite_line[11:16]}" if suite_line else "passed",
+                           "weight": int(took.group(1)) if took else suite_min})
+        else:
+            fixing = any(r["label"] == "fix" for r in (d.get("sessions") or {}).get("runner", []))
+            stages.append({"name": "Tests", "state": "failed", "value": "✕", "unit": "",
+                           "detail": "failed · a fix session works on it" if fixing else "failed", "weight": suite_min})
+        kind, version = next_version(sha)
+        p, r = (s or {}).get("push", "waits"), (s or {}).get("release", "waits")
+        pushed = next((l for l in reversed(log) if re.search(r"  pushed (?!the queue)\w+ to main", l)), "") if p == "done" else ""
+        stages.append({"name": "Push", "state": p, "value": pushed[11:16] if pushed else "–", "unit": "",
+                       "detail": {"waits": "after the tests pass", "running": "GitHub not reachable · retrying",
+                                  "done": "to main", "failed": "main moved: by hand"}[p], "weight": push_min})
+        stages.append({"name": "Release", "state": r, "value": (s or {}).get("version") or "–", "unit": "",
+                       "detail": {"waits": f"next {kind}, {version}" if version else "after the push", "running": "",
+                                  "done": "released", "failed": "see the release log"}[r], "weight": release_min})
+        ends = t["ends"] if t and t["ends"] else ""
+        eta = ""
+        if ends:
+            at = datetime.datetime.combine(now.date(), datetime.time(*map(int, ends.split(":"))))
+            eta = f"{at + datetime.timedelta(minutes=push_min + release_min):%H:%M}"
+        subject = {"item": item.rstrip("."), "commit": sha, "units": float(cost.group(1)) if cost else None,
+                   "replies": int(cost.group(2)) if cost else None, "release_eta": eta}
+    else:
+        exp = b.get("expected") or 30
+        stages = [{"name": "Build", "state": "running", "value": str(b["minutes"]), "unit": f"of ~{exp} min",
+                   "fraction": min(0.95, b["seconds"] / (exp * 60)),
+                   "detail": f"ready ~{now + datetime.timedelta(minutes=max(0, exp - b['minutes'])):%H:%M}",
+                   "weight": max(exp, b["minutes"])},
+                  {"name": "Tests", "state": "waits", "value": "–", "unit": "", "detail": f"~{suite_min} min after the build",
+                   "weight": suite_min},
+                  {"name": "Push", "state": "waits", "value": "–", "unit": "", "detail": "after the tests pass", "weight": push_min},
+                  {"name": "Release", "state": "waits", "value": "–", "unit": "", "detail": "after the push", "weight": release_min}]
+        eta = f"{now + datetime.timedelta(minutes=max(0, exp - b['minutes']) + suite_min + push_min + release_min):%H:%M}"
+        subject = {"item": b["item"].rstrip("."), "commit": "", "units": b.get("cost"), "replies": None, "release_eta": eta}
+    size, kind_ = size_kind(subject["item"], subject["commit"])
+    after = None
+    if shipping and b:
+        after = {"state": "building", "item": b["item"].rstrip("."), "minutes": b["minutes"], "expected": b.get("expected")}
+    elif shipping and d.get("waiting"):
+        after = {"state": "built", "item": d["waiting"].rstrip(".")}
+    elif d["runner"].get("stopping") or not d["runner"]["running"]:
+        queued = (d.get("queue") or {}).get("next") or []
+        if queued:
+            after = {"state": "held", "item": queued[0]["title"]}
+    return {**subject, "size": size, "kind": kind_, "stages": stages, "next": after}
+
+
 def main():
     start = since()
     log = open(os.path.join(T, "queue.log")).read().splitlines()
@@ -418,6 +538,7 @@ def main():
             data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])
         data["suite_minutes"] = round((sum(durations) / len(durations) + 90) / 60) if durations else None
         data["ship"] = shipping(log, data["testing"]["commit"] if data["testing"] else "")
+        data["flight"] = flight(log, data)
         print(json.dumps(data))
     else:
         print("\n".join(text(data, start)))

@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Adds /devboard: a pane with everything the pr-watch development flow runs (runner, watchdog, build, test, sessions, queue, releases, usage, log), and one status line. Only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools.",
   "author": { "name": "pr-watch maintainer" }
 }

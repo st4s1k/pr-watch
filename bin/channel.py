@@ -10,7 +10,7 @@ close message, then the file and its row once every participant acked it, ACK_WA
 of it) by Close on the card, when the PR is merged or closed, when no finding is left open (bin/channeltalk.py), or
 after auto_review.channel_hours with no new message. Each side shows busy, idle or gone from
 Claude Code's own session list (bin/presence.py): the review by its session id, the repo by the sessions open in its
-folder.
+folder. Nobody watches the file: pr-watch carries each message to the side it is for (bin/channelcarry.py).
 
     channel.py watch <file>    prints a line each time the file changes, "closed: channel file deleted" when it is
                                gone (the skill's watch, as one command a review session's list allows)
@@ -145,9 +145,10 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
 >
 > **Rules.** Read the whole log first. Append your message at the end; never edit another participant's
 > message. Address every message `<from> → <to>`, or `<from> → all` for everyone. Work only in your own repo.
-> **Watch** this file: start a Monitor that prints a line on every change (open-channel skill, step 6), and answer
-> each new message addressed to you. **Leaving or closing** is a `leave` or `close` message to all; answer another's
-> with one line `<you> → <them>: ack`.
+> **No watch:** pr-watch carries this channel. It types each new message to {ALIAS} into the review's window, and
+> brings each one to {other} to the Claude session on the PR's branch (Claude Code's messaging); answer each by
+> appending here. A session pr-watch's line tells to watch (its Claude Code takes no messages) watches. **Leaving or closing** is a `leave` or `close` message to all; answer another's with one line
+> `<you> → <them>: ack`.
 
 ---
 
@@ -194,7 +195,7 @@ def open_channel(config, repo, number, title, review, review_folder, now=None, s
         record = {"name": name, "file": path, "repo": repo["name"], "pr": int(number), "openedAt": stamp(now),
                   "lastAt": stamp(now), "mtime": os.path.getmtime(path), "head": review.get("head"),
                   "line": join_line(name, repo["name"]), "sent": sent_marks(channelwords.open_findings(review), now, 1),
-                  **(more or {})}
+                  "carried": True, "carry": 0, **(more or {})}   # pr-watch carries its messages (bin/channelcarry.py)
         data[key] = record
         save(config, data)
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: channel {name} opened with the private "
@@ -276,8 +277,9 @@ def close(config, repo_name, number, why, now=None):
 
 def due(config, now=None, gone=()):
     """The timer's turn: a channel quiet for channel_hours, or whose PR is gone (gone: keys of PRs merged or
-    closed), gets its close message; one closing loses its file and its row once every participant acked it (ACK_WAIT
-    s at most), its record kept as the card's note for channel_hours. Returns the records closed (their sessions
+    closed), gets its close message; one closing loses its file and its row once every participant acked it (one
+    pr-watch carries: once pr-watch carried the close; ACK_WAIT s at most), its record kept as the card's note for
+    channel_hours. Returns the records closed (their sessions
     close: channeljoin.settle_channels())."""
     now = now or prwatch.clock()
     hours = int((config.get("auto_review") or {}).get("channel_hours") or prwatch.AUTO_DEFAULTS["channel_hours"])
@@ -316,8 +318,10 @@ def due(config, now=None, gone=()):
         for key, record in list(data.items()):
             if not record.get("closing") or record.get("closed"):
                 continue
-            silent = channelfile.unacked(record["file"])
-            if silent and now < prwatch.parse_stamp(record["closing"]) + timedelta(seconds=ACK_WAIT):
+            # carried (bin/channelcarry.py): nobody listens to ack; the file stays until pr-watch carried the close
+            silent = [] if record.get("carried") else channelfile.unacked(record["file"])
+            waits = record.get("carry", 0) < len(channelfile.sent(record["file"])) if record.get("carried") else silent
+            if waits and now < prwatch.parse_stamp(record["closing"]) + timedelta(seconds=ACK_WAIT):
                 continue
             try:
                 os.remove(record["file"])
@@ -344,7 +348,7 @@ def holds(config, tmux, session):
 
 
 def state_of(config, repo_name, number):
-    """The card's channel: {name, line, joined, joinWhy, closing, last, tmux, session}, or None."""
+    """The card's channel: {name, line, carried, joined, joinWhy, closing, last, tmux, session}, or None."""
     record = opened(config, repo_name, number)
     if not record:
         return None
@@ -353,6 +357,7 @@ def state_of(config, repo_name, number):
                 "noAck": record.get("noAck") or [], "tmux": None, "session": None}
     last = channelfile.last_message(record["file"])
     return {"name": record["name"], "line": record.get("line") or join_line(record["name"]),
+            "carried": bool(record.get("carried")),
             "joined": record.get("joined"), "joinWhy": record.get("joinWhy"), "openedAt": record.get("openedAt"),
             "closing": record.get("closing"), "last": last, "tmux": record.get("tmux"), "left": record.get("left"),
             "session": record.get("session"), "noAnswer": bool(last and last["text"].startswith(f"{CLOSER} → ")

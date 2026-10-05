@@ -5,12 +5,14 @@ session writes (2.1.28x on). A file whose pid is dead, or now another process (i
 ended. No such folder (another Claude Code version): sessions() is None and nobody shows a presence.
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. watched(): the
-channel files a review's watch (channel.py watch <file>, run by its Monitor) looks at now, from ps.
+channel files a review's watch (channel.py watch <file>, run by its Monitor) looks at now, from ps. transcript(): the
+log Claude Code keeps of a session.
 """
+import glob
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -88,9 +90,19 @@ def read(path):
     return data if isinstance(data, dict) and isinstance(data.get("pid"), int) else None
 
 
+def since(millis):
+    """A session file's time (ms since 1970) as a stamp, or None."""
+    try:
+        return datetime.fromtimestamp(float(millis) / 1000, timezone.utc).strftime(prwatch.STAMP)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
 def sessions(folder=None):
-    """[{pid, session, name, cwd, busy, tmux, pr_watch}] of the sessions that run now (busy: anything but idle; tmux:
-    its tmux session's name; pr_watch: one pr-watch started), or None with no list on this Mac."""
+    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, since}] of the sessions that run now
+    (busy: anything but idle; tmux: its tmux session's name; pr_watch: one pr-watch started; headless: a `claude -p`
+    run, the queue runner's builds and pr-watch's own messenger; messaging: it takes Claude Code's session messages;
+    since: when it last went busy or idle), or None with no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
@@ -106,11 +118,36 @@ def sessions(folder=None):
         tmux = str(data.get("tmux") or "").split(":")[0]
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),
                       "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle", "tmux": tmux,
-                      "pr_watch": tmux.startswith(TMUX_PREFIX)})
+                      "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
+                      "messaging": takes_messages(data),
+                      "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
     return found
+
+
+def messaging(session, folder=None):
+    """True when the session with this id takes Claude Code's session messages (its file says so; no ps call)."""
+    path = os.path.expanduser(folder or FOLDER)
+    try:
+        entries = [name for name in os.listdir(path) if name.endswith(".json")]
+    except OSError:
+        return False
+    return any(data and data.get("sessionId") == session and takes_messages(data)
+               for data in (read(os.path.join(path, name)) for name in entries))
+
+
+def takes_messages(data):
+    """True for a session file of a Claude Code with session messaging (its protocol and its socket)."""
+    return bool(data.get("peerProtocol") and data.get("messagingSocketPath"))
 
 
 def inside(cwd, folder):
     """True when a session's folder is this folder or one under it."""
     cwd, folder = os.path.realpath(cwd), os.path.realpath(folder)
     return cwd == folder or cwd.startswith(folder.rstrip("/") + "/")
+
+
+def transcript(session):
+    """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    found = glob.glob(os.path.join(glob.escape(base), "projects", "*", glob.escape(f"{session}.jsonl")))
+    return found[0] if found else None

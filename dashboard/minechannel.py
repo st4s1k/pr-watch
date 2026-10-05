@@ -1,16 +1,25 @@
-"""Open channel and Send to channel on a My PRs card, on the server: which PR of yours, its private review, and what
-the press may do (bin/channel.py opens a channel, bin/channelsend.py sends findings into it). The review joins after
-the answer when "join" says so (server.py's join_channel)."""
+"""The channel presses on a My PRs card, on the server (action()): Open channel, Send to channel, Close, and the
+channel box's Stop telling, Tell again and a session picked (bin/devtell.py). Which PR of yours, its private review,
+and what the press may do (bin/channel.py opens a channel, bin/channelsend.py sends findings into it,
+bin/channelcarry.py brings them to the session on the PR's branch). The review joins after the answer when "join"
+says so (server.py's join_channel)."""
 import os
 import sys
+import threading
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import background  # noqa: E402
 import channel  # noqa: E402
+import channelcarry  # noqa: E402
 import channelsend  # noqa: E402
 import channelwords  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
+import presence  # noqa: E402
 import selfreview  # noqa: E402
+
+ACTIONS = ("channel-open", "channel-send", "channel-close", "channel-tell")
 
 
 class Refused(Exception):
@@ -62,3 +71,70 @@ def send(config, repos, request):
     ids = None if request.get("id") is None else [str(request["id"])]
     ok, message, record, opened = channelsend.send(config, repo, number, pr.get("title"), review, folder, ids)
     return ok, message, record and dict(record, opened=opened, join=opened or bool(record.get("left")))
+
+
+def carry(config, name, number):
+    """What a press changed goes to the sessions now, in a thread of its own (a send takes up to a minute or two)."""
+    threading.Thread(target=channelcarry.pressed, args=(config, name, number), daemon=True).start()
+
+
+def told_too(config, name, request, record):
+    """A Send press goes to the Claude session on the PR's branch as well: with Auto-fix on, as the channel's message
+    (nothing to add); off, as findings owed to it (they may be in the channel already). What the toast adds."""
+    number = request["pr"]
+    if channelwords.auto_fix(config):
+        return ""
+    ids = [request["id"]] if request.get("id") is not None else \
+        [item["id"] for item in channelwords.open_findings(selfreview.read(config, name, number)) if item.get("id")]
+    devtell.owe(config, name, number, ids)
+    branch, tell = (selfreview.read(config, name, number) or {}).get("branch"), devtell.of(config, name, number)
+    there = devsession.ordered(devsession.on_branch(config, name, branch, presence.sessions(), {record.get("session")}),
+                               tell.get("pick"), (tell.get("told") or {}).get("session"))
+    if not there:
+        return f"; no Claude session on {branch or 'its branch'} to tell"
+    who = there[0]["name"] or "its Claude session"
+    return f"; telling {who}" if there[0]["messaging"] else f"; {who} takes no session messages: Copy as prompt"
+
+
+def mac_only(body, remote):
+    """An answer as the page gets it: the phone's status (alone, or with an action's answer) has no picker of your
+    sessions, whose rows show what you typed in them."""
+    if not remote or not isinstance(body, dict):
+        return body
+    if isinstance(body.get("status"), dict):
+        return dict(body, status=mac_only(body["status"], remote))
+    if not any((pr.get("channel") or {}).get("tell") for pr in body.get("myPrs") or []):
+        return body
+    strip = lambda tell: {key: value for key, value in tell.items() if key != "sessions"}   # noqa: E731
+    return dict(body, myPrs=[dict(pr, channel=dict(pr["channel"], tell=strip(pr["channel"]["tell"])))
+                             if (pr.get("channel") or {}).get("tell") else pr for pr in body["myPrs"]])
+
+
+def action(config, repos, request, remote):
+    """One channel press (ACTIONS) on a PR of the last read (repos): (HTTP code, its answer, whether the review joins
+    now). It starts and types into sessions: on the Mac only. A Send goes to the session on the PR's branch at once
+    (a press is yours: also with Auto-fix off)."""
+    if remote:
+        return 400, {"ok": False, "message": "Channels open and close only on the Mac itself."}, False
+    act, name = request.get("action"), str(request.get("repo") or "")
+    if act in ("channel-open", "channel-send"):
+        ok, message, record = (open_channel if act == "channel-open" else send)(config, repos, request)
+        if ok and act == "channel-send":
+            message += told_too(config, name, request, record)
+            carry(config, name, request["pr"])
+        return 200 if ok else 400, {"ok": ok, "message": message, **({
+            "name": record["name"], "line": record["line"], "opened": record.get("opened", False)} if record else {})}, \
+            bool(ok and record.get("join"))
+    try:
+        number = int(request.get("pr"))
+    except (TypeError, ValueError):
+        return 400, {"ok": False, "message": "which PR?"}, False
+    if act == "channel-tell":
+        ok, message = devtell.press(config, name, number, request.get("do"), request.get("session"),
+                                    request.get("name"))
+        if ok:
+            carry(config, name, number)
+    else:
+        ok = channel.close(config, name, number, "closed on its card")
+        message = f"{name} #{number}: channel closed" if ok else f"{name} #{number}: no channel open"
+    return 200 if ok else 400, {"ok": ok, "message": message}, False

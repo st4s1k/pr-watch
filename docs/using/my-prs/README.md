@@ -63,19 +63,33 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 ## Findings reach your session by themselves
 
 A private review that leaves open findings opens the PR's channel by itself (below: as **Open channel** does), and
-the review that found them joins it once its pass has ended. Nothing to copy:
+the review that found them joins it once its pass has ended. Nothing to copy, and nobody watches the channel's file:
+pr-watch carries each message to the side it is for.
 
-- A Claude session you open in a clone of that repo, on that PR's branch, is told at its start or at its next prompt,
-  once: *"api #199: 2 open findings of the private review in channel api-199; join it with /open-channel join
-  api-199 api · auto-fix off: ask before changing anything"*. The open-channel skill has it join. A session on
-  another branch hears nothing; two on the branch both hear it, and the first to join fixes.
-- pr-watch finds that session with nothing to set: its folder's git origin is the repo, its branch the PR. It needs
-  **Show waiting PRs when you start Claude** (Settings → Claude Code: one hook in `~/.claude/settings.json`, at a
-  session's start and at each prompt). Off: the card's join line, as with **Open channel**.
-- **Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), says what that session does. Off:
-  it lists the findings in its own window and asks you before it changes anything. On: it fixes them in your
-  checkout, runs the repo's tests, stages the change (`git add`) and says so in the channel with the staged diff. It
-  never commits or pushes: both stay yours.
+- **Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), is the switch. Off: pr-watch tells
+  your sessions nothing by itself (the channel box says *"Auto-fix off: nothing is sent by itself"*); **Send to
+  channel** is yours and still tells the session on the branch, which lists the findings and asks you before it
+  changes anything. On: pr-watch tells the session on the PR's branch, which fixes them in your checkout, runs the
+  repo's tests, stages the change (`git add`) and says so in the channel with the staged diff. It never commits or
+  pushes: both stay yours.
+- **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
+  the repo (its git origin) on the PR's branch, never one pr-watch started. One: it is told the open findings with no
+  press, then each new review's result, a mark you set on the card, and each message the review writes to it,
+  through Claude Code's own session messaging. The box says *"Telling API-12 (idle) · told 12:41 (f1, f2)"*, with
+  **Stop telling API-12** (it is told so; **Tell API-12 again** sends the open findings once more). Several on the
+  branch: the one with the most recent discussion is told, and the box lists only those, each with its latest
+  request, to pick another. None: *"No Claude session on feature/retry: the next one you open there is told at its
+  first prompt"*.
+- A message Claude Code holds for your approval (the two sessions run in different permission modes) says
+  *"waiting for your approval in API-12"* on the box, with one info in Errors; the next one still goes. One its
+  session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.
+- Your session answers in the channel's file (the message says where); pr-watch types each answer to the review
+  into the review's window, and a review that left joins again to read it.
+- At a prompt, with **Show waiting PRs when you start Claude** on (Settings → Claude Code: one hook in
+  `~/.claude/settings.json`), a session on that branch not told yet hears it once: *"api #199: 2 open findings of the
+  private review in channel api-199; join it with /open-channel join api-199 api · auto-fix on: fix, test, stage;
+  never commit or push; no watch: pr-watch brings each new message"*. A Claude Code without session messaging is
+  told only this way. A session on another branch hears nothing.
 - The debate settles in the channel. A finding the session calls irrelevant, with a reason: the review agrees (Not
   relevant, the reason under it) or answers once with its case; if the session still says no, the author's word wins:
   Not relevant, *"author's call: <reason>"*, never raised again. A finding it fixed is Done once the review sees the
@@ -113,10 +127,11 @@ without the button.
   input line is empty again (or its log has it) within 10 s; if not, Enter once more. Still not sent: the card says
   *"the review was not told to join: Open terminal and press Enter"*, never joined, and Errors has one warning. Once
   you press Enter in that terminal, the card says joined within a minute.
-- Under it, each side as Claude Code's own session list shows it: *"review: idle, listening · api: busy"*, or
+- Under it, each side as Claude Code's own session list shows it: *"review: idle · api: busy"*, or
   *"api: gone since 18:40"* once no Claude session is open in the repo's folder any more (*"api: no session open
-  there"* when none was). The review listens only while its watch of the channel's file runs; idle without it, the
-  card says *"review: idle, not watching"*. The review's side is its own session; the repo's side is every Claude session open in the
+  there"* when none was). pr-watch brings the review each message, so it needs no watch; on a channel opened before
+  that, it listens only while its watch of the channel's file runs, and idle without it the card says *"review:
+  idle, not watching"*. The review's side is its own session; the repo's side is every Claude session open in the
   repo's folder that pr-watch did not start (the hover names them). Without that list (an older Claude Code) the card
   shows no sides.
 - That session stays open while the channel is, and closes with it. Its window is `pr-watch-<repo>-<PR>-channel`, so

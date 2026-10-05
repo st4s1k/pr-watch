@@ -2,7 +2,9 @@
 // Its name and who joined, each side busy, idle or gone (Claude Code's own session list, bin/presence.py), the latest
 // message, the join line with Copy and Close; once closed, why. The card leaves an empty .chan box with data-chan.
 // Open channel, Send to channel on a finding and Send all to channel at the card's foot (bin/channelsend.py): a press
-// that opens a channel copies its join line at once. The page's esc, when, state, acted, render, toast and copyText.
+// that opens a channel copies its join line at once. Which Claude session on the PR's branch pr-watch tells
+// (bin/devtell.py): a picker when several are there, Stop telling and Tell again. The page's esc, when, span,
+// secondsSince, state, acted, act, render, toast and copyText.
 const channelUi = (() => {
   const {html, render: paint} = htmPreact;   // render(): the page's, after a press
   const JOINED = {"open session": () => "joined by review", "reopened": () => "joined by review, reopened with its memory",
@@ -21,7 +23,24 @@ const channelUi = (() => {
     ? `Claude sessions open in ${s.alias}: ${s.sessions.map(one => `${one.name || "unnamed"} (${one.busy ? "busy" : "idle"})`).join(", ")}`
     : s.sessions.length ? `Claude session ${s.sessions[0].name || "unnamed"}` : "";
 
-  function ChannelBox({channel: c, when, local, onCopy, onClose}) {
+  const TOLD = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
+    failed: t => ` · not sent: ${t.told.notice}`};      // what came of the last message (bin/devtell.py)
+  const told = (t, when) => `told ${when(t.told.at)} (${t.told.what})` + (TOLD[t.told.status] || (() => ""))(t);
+  const TELL = {                                       // who pr-watch tells, in words
+    off: (t, when) => "Auto-fix off: nothing is sent by itself" + (t.told ? ` · ${t.name}, by Send: ${told(t, when)}` : ""),
+    none: t => `No Claude session on ${t.branch}: the next one you open there is told at its first prompt`,
+    telling: (t, when) => `Telling ${t.name} (${t.busy ? "busy" : "idle"})` + (t.told ? " · " + told(t, when) : ""),
+    stopped: t => `Not telling ${t.name}: stopped on this card`,
+    "no messaging": t => `${t.name} on ${t.branch} has no session messaging (an older Claude Code): it is told at its next prompt`,
+  };
+  const again = t => t.state === "stopped" || t.state === "telling" && t.told && /failed|not delivered/.test(t.told.status);
+  const picker = (t, group, since, onTell) => html`<div class="cpick" role="radiogroup" aria-label=${`Claude sessions on ${t.branch}`}>
+    ${t.sessions.map(one => html`<label class=${"cpickrow" + (one.session === t.session ? " on" : "")}><input type="radio"
+      name=${group} checked=${one.session === t.session} onChange=${() => onTell("pick", one)}/><span><b>${one.name}</b>
+      <span class="cpickstate">${one.busy ? "busy" : "idle"}${one.since ? " " + since(one.since) : ""}</span>
+      ${one.asked && html`<i>"${one.asked}"</i>`}</span></label>`)}</div>`;
+
+  function ChannelBox({channel: c, when, since = () => "", local, onCopy, onClose, onTell = () => {}}) {
     if (c.closed) return html`<div class="chead">Channel <b>${c.name}</b> closed: ${c.closeWhy}${c.noAck.length
       ? ` · no ack from ${c.noAck.join(", ")}` : ""}</div>`;
     if (c.closing) return html`<div class="chead">Channel <b>${c.name}</b> closing… waiting for acks</div>`;
@@ -29,25 +48,32 @@ const channelUi = (() => {
     return html`<div class="chead">Channel <b>${c.name}</b> open · ${who(c)}${ended}</div>
       ${c.sides && c.sides.length > 0 && html`<div class="csides">${c.sides.map((s, i) => html`${i ? " · " : ""}<span
         class=${"cside " + s.state} title=${sessionsTitle(s)}>${s.alias}: ${SIDE[s.state](s, when)}</span>`)}</div>`}
+      ${c.tell && html`<div class=${"ctell " + c.tell.state}>${TELL[c.tell.state](c.tell, when)}</div>`}
+      ${local && c.tell && c.tell.sessions && picker(c.tell, "tell-" + c.name, since, onTell)}
       ${c.last && html`<div class=${"clast" + (c.noAnswer ? " cwait" : "")}>${c.last.text} · ${when(c.last.at)}</div>`}
-      <div class="crow"><code>${c.line}</code>${local && html`<button class="linkbtn" data-chan-copy onClick=${onCopy}
+      <div class="crow"><code>${c.line}</code>${local && c.tell && c.tell.state === "telling" && !again(c.tell) && html`<button
+        class="linkbtn" data-chan-tell="stop" onClick=${() => onTell("stop", c.tell)} title="pr-watch tells this session nothing more about this PR, and says so to it">Stop telling ${c.tell.name}</button><span class="dot" aria-hidden="true">·</span>`}${local && c.tell && again(c.tell) && html`<button
+        class="linkbtn" data-chan-tell="again" onClick=${() => onTell("again", c.tell)} title="pr-watch tells this session the open findings again, then each new message">Tell ${c.tell.name} again</button><span class="dot" aria-hidden="true">·</span>`}${local && html`<button class="linkbtn" data-chan-copy onClick=${onCopy}
         title="Paste it in a Claude session open in this repo: it joins the channel">Copy</button><span class="dot" aria-hidden="true">·</span><button
         class="linkbtn" data-chan-close onClick=${e => onClose(e.currentTarget)} title="Close the channel: a close message, then its file goes, and the review's session closes. It also closes by itself after hours with no message, or when the PR is merged or closed">Close</button>`}</div>`;
   }
 
   const draw = (el, props) => paint(html`<${ChannelBox} ...${props}/>`, el);
 
+  const since = at => span(secondsSince(at));          // the page's: "25 min"
+  const tell = (pr, what, one) => act("channel-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name});
   function mount(root, prs, {when, local, copy, close}) {   // each card's box, after the cards are drawn
     root.querySelectorAll(".chan[data-chan]").forEach(el => {
       const pr = prs.find(p => `${p.repo}#${p.number}` === el.dataset.chan);
-      if (pr && pr.channel) draw(el, {channel: pr.channel, when, local, onCopy: () => copy(pr.channel.line),
-                                      onClose: button => close(pr, button)});
+      if (pr && pr.channel) draw(el, {channel: pr.channel, when, since, local, onCopy: () => copy(pr.channel.line),
+                                      onClose: button => close(pr, button), onTell: (what, one) => tell(pr, what, one)});
     });
   }
 
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opens = c => !c || !!c.closing || !!c.closed;   // a press opens a channel: its join line is copied
-  const inChannel = (pr, f) => !opens(pr.channel) && (pr.channel.sent || {})[f.id];   // and not answered
+  const inChannel = (pr, f) => !!(state.autoFix && state.autoFix.on)   // Auto-fix off: nobody is told by itself, so
+    && !opens(pr.channel) && (pr.channel.sent || {})[f.id];   // Send stays (it tells your session); else: not answered
   function sendButton(pr, finding, local) {             // "in api-199 since 20:58" until the channel answers it
     if (!local || finding.mark) return "";
     const c = pr.channel, at = inChannel(pr, finding);
@@ -96,6 +122,7 @@ const channelUi = (() => {
     line: "/open-channel join api-199 api", joined: "open session", answering: true,
     last: {text: "review → api: the open findings of the private review of #199", at: "2026-10-03T15:40:00Z"}}, more)});
   const side = (alias, state, more = {}) => Object.assign({alias, state, since: null, sessions: []}, more);
+  const telling = (state, more = {}) => Object.assign({state, branch: "feature/retry", name: "API-12", session: "s1", busy: false, told: null}, more);
   return Object.assign(part("channel", {draw, frame: "panel chan", states: {
     "both there": open({sides: [side("review", "idle", {watching: true, sessions: [{name: "private review api #199", busy: false}]}),
       side("api", "busy", {sessions: [{name: "API-12", busy: true}, {name: "API-7", busy: false}]})]}),
@@ -109,5 +136,15 @@ const channelUi = (() => {
     "review left": open({joined: null, left: 1, joinWhy: "its session ended"}),
     "no answer": open({noAnswer: true, last: {text: "pr-watch → api: no answer from review since 16:23", at: "2026-10-03T15:40:00Z"}}),
     "closed": open({closed: 1, closeWhy: "all fixed at 6bc7a0c", noAck: ["api"]}),
+    "telling your session": open({tell: telling("telling", {told: {at: "2026-10-03T15:41:00Z", what: "f1, f2", status: "delivered"}})}),
+    "several on the branch": Object.assign(open({tell: telling("telling", {busy: true, sessions: [
+      {session: "s1", name: "API-12", busy: true, since: null, asked: "fix the retry loop and rerun the tests"},
+      {session: "s2", name: "API-7", busy: false, since: "2026-10-03T15:15:00Z", asked: "amend the upload limit"}]})}),
+      {since: () => "25 min"}),
+    "no session on the branch": open({tell: {state: "none", branch: "feature/retry"}}),
+    "auto-fix off": open({tell: {state: "off", branch: "feature/retry"}}),
+    "held for approval": open({tell: telling("telling", {told: {at: "2026-10-03T15:41:00Z", what: "f1", status: "held"}})}),
+    "not delivered": open({tell: telling("telling", {told: {at: "2026-10-03T15:41:00Z", what: "f1", status: "not delivered"}})}),
+    "stopped": open({tell: telling("stopped")}),
   }}), {mount, bind, sendButton, sendAllButton});
 })();

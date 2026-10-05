@@ -17,6 +17,8 @@ import channel  # noqa: E402
 import channelsend  # noqa: E402
 import channelsides  # noqa: E402
 import channeltalk  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
 import conflicts  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
@@ -102,7 +104,8 @@ def cards(config, repos, sessions, past):
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
-                              channel=channel_of(config, repo["name"], pr["number"], listed, watched)))
+                              channel=channel_of(config, repo["name"], pr["number"], listed, watched,
+                                                 (record or {}).get("branch"))))
     return found
 
 
@@ -113,14 +116,18 @@ def follows(stack, number, rebased):
     return push["number"] if push else None
 
 
-def channel_of(config, repo_name, number, listed, watched=None):
+def channel_of(config, repo_name, number, listed, watched=None, branch=None):
     """The card's channel (bin/channel.py), the findings sent to it that wait for an answer (bin/channelsend.py),
     with each side busy, idle or gone (bin/channelsides.py; listed: Claude Code's session list, watched: the channel
     files watched now, each read once for all cards), else whether the review's session that joined still runs (a new
-    pass in its tmux name is another session)."""
+    pass in its tmux name is another session); for a channel pr-watch carries, which session on the PR's branch it
+    tells (bin/devtell.py; branch: the one its private review read)."""
     found = channel.state_of(config, repo_name, number)
     if found and not found.get("closed"):                # a closed one is a note: why, and who did not ack
         tmux, session = found.pop("tmux"), found.pop("session")
+        if found.pop("carried") and not found.get("closing"):
+            found["tell"] = devtell.card(config, repo_name, number, branch,
+                                         devsession.on_branch(config, repo_name, branch, listed, {session}))
         found["sides"] = channelsides.of(config, repo_name, number, listed, watched)
         found["sent"] = channelsend.waiting(config, repo_name, number)   # Send to channel: not answered yet
         if found.get("joined") and not found["sides"]:

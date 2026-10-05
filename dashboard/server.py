@@ -73,12 +73,10 @@ keeps it up while someone looks at it.
                            answers {"ask": {title, sub, most, quietUntil}} and saves nothing until it comes again
                            with "ack" (the page's warning, OK), unless an OK before keeps it quiet (1 d, 1 w, then
                            4 w); a Settings save that raises one asks the same way, or
-                           {"action": "channel-open", "repo": "<short name>", "pr": <number>}: Open channel on a My
-                           PRs card with open findings: the channel written (bin/channel.py: its file, its registry
-                           row, the findings as its first message), {name, line} in the answer (the join line the page
-                           copies), then the review joins (channeljoin.join_channel(); again when it left), or
-                           {"action": "channel-close", "repo": "<short name>", "pr": <number>}: its Close: the close
-                           message, then the file, its row and the review's session (both only on the Mac), or
+                           {"action": "channel-open"|"channel-send"|"channel-close"|"channel-tell", "repo": "<short
+                           name>", "pr": <number>, …}: a channel press on a My PRs card (dashboard/minechannel.py:
+                           Open channel, Send to channel, Close, the box's Stop telling, Tell again, a session
+                           picked), only on the Mac, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -264,9 +262,10 @@ sys.path.insert(0, BIN)
 import background  # noqa: E402
 import channel  # noqa: E402
 import channeljoin  # noqa: E402
-import channelhint  # noqa: E402
+import channelwords  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
@@ -1360,7 +1359,7 @@ def status(fresh=False):
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
-    data["autoFix"] = {"on": channelhint.auto_fix(config)}   # what a session that joins a channel does (bin/channelhint.py)
+    data["autoFix"] = {"on": channelwords.auto_fix(config)}   # whether your session on a PR's branch is told (bin/devtell.py)
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
@@ -1402,13 +1401,6 @@ def gone_channels(config, repos):
             if not repo.get("error") and not repo.get("stale") and "mine" in repo}
     return {key for key, record in channel.records(config).items()
             if record.get("repo") in read and record.get("pr") not in read[record["repo"]]}
-
-
-def channel_press(request, press):
-    """Open channel or Send to channel (dashboard/minechannel.py) on a PR of the last read: (ok, message, record)."""
-    with cache_lock:
-        data = cache["data"] or {"repos": []}
-    return press(settings_now(), data["repos"], request)
 
 
 def join_channel(config, name, number):
@@ -3158,7 +3150,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def send(self, code, body, kind="application/json", headers=None):
-        payload = body if isinstance(body, bytes) else json.dumps(body).encode()
+        payload = body if isinstance(body, bytes) else json.dumps(minechannel.mac_only(body, self.remote)).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
@@ -3235,7 +3227,7 @@ class Handler(BaseHTTPRequestHandler):
         kept = background.load(background.home(config, "past.json"), {}).get(f"{repo}#{number}") or []
         record = next((one for one in reversed(kept) if isinstance(one, dict)
                        and (not request.get("session") or one.get("session") == request.get("session"))), None)
-        log = background.transcript(record["session"]) if record and record.get("session") else None
+        log = presence.transcript(record["session"]) if record and record.get("session") else None
         if not log:
             self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to export: "
                             + ("Claude Code no longer has its session" if record else "no review session was recorded")})
@@ -3600,25 +3592,13 @@ class Handler(BaseHTTPRequestHandler):
             cache["at"] = 0.0
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
-        if action in ("channel-open", "channel-send", "channel-close"):   # it starts and types into sessions: on the Mac only
-            if self.remote:
-                self.send(400, {"ok": False, "message": "Channels open and close only on the Mac itself."})
-                return
-            if action != "channel-close":
-                ok, message, record = channel_press(request, minechannel.open_channel if action == "channel-open"
-                                                    else minechannel.send)
-                self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status(), **(
-                    {"name": record["name"], "line": record["line"], "opened": record.get("opened", False)} if record else {})})
-                if ok and record.get("join"):            # a new channel, or one the review left: it joins
-                    threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
-                return
-            try:
-                number = int(request.get("pr"))
-                ok = channel.close(settings_now(), str(repo or ""), number, "closed on its card")
-                message = f"{repo} #{number}: channel closed" if ok else f"{repo} #{number}: no channel open"
-            except (TypeError, ValueError):
-                ok, message = False, "which PR?"
-            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+        if action in minechannel.ACTIONS:                # the channel's presses (dashboard/minechannel.py)
+            with cache_lock:
+                data = cache["data"] or {"repos": []}
+            code, body, join = minechannel.action(settings_now(), data["repos"], request, self.remote)
+            self.send(code, dict(body, status=status()))
+            if join:                                     # a new channel, or one the review left: it joins
+                threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
             return
         if action in ("review-stop", "review-close"):
             try:

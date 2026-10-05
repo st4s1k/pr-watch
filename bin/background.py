@@ -155,6 +155,7 @@ from filelock import locked  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
@@ -1396,7 +1397,7 @@ def refused(config, record):
     """The steps Claude Code refused in this session (its don't-ask mode), each in errors.log once: a warning with the
     command, so a gap in allowed_tools() is seen. Read from the session's own log at the end of its pass and when its
     window closes, never while it runs; record["refused"] keeps what was said."""
-    path = transcript(record["session"])
+    path = presence.transcript(record["session"])
     said = record.get("refused") or []
     steps = refused_steps(path) if path else []
     new = [what for what in steps if what not in said]
@@ -1412,13 +1413,6 @@ def refused(config, record):
                        f"{prwatch.one_line(what, 120)}", detail=what, fix_hint=REFUSED_HINT,
                        link=prwatch.pr_url(repo, int(record["pr"])) if repo else None, state_dir=config["state_dir"],
                        repo=record["repo"])
-
-
-def transcript(session):
-    """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None."""
-    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    found = glob.glob(os.path.join(glob.escape(base), "projects", "*", glob.escape(f"{session}.jsonl")))
-    return found[0] if found else None
 
 
 def refused_steps(path):
@@ -1627,7 +1621,7 @@ def reopenable(config, record):
     """Why `record` (latest()) cannot be opened again, "" when it can."""
     if not record or not record.get("session"):
         return "no review session of this PR was recorded"
-    if not transcript(record["session"]):
+    if not presence.transcript(record["session"]):
         return "Claude Code no longer has its session"
     if record.get("copy"):
         if not os.path.isdir(record["copy"]) \

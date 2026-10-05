@@ -111,7 +111,8 @@ def no_answer_why(record):
         return record["joinWhy"]
     if not record.get("joined"):
         return f"nobody joined: {record['joinWhy']}" if record.get("joinWhy") else "it is still joining"
-    return "its session runs but did not answer (busy, or its watch stopped): Open terminal shows it"
+    return f"its session runs but did not answer ({'busy' if record.get('carried') else 'busy, or its watch stopped'}" \
+        "): Open terminal shows it"
 
 
 def turn(config, now, answering, review_of, pending):

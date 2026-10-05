@@ -133,8 +133,14 @@ class Sides(unittest.TestCase):
 
     def test_the_review_listens_only_while_its_watch_of_the_channel_file_runs(self):
         """Seen 2026-10-05: the card said "review: idle, listening" while the review's join line sat in its window,
-        never sent, and nothing watched the channel: the author's message got no answer."""
+        never sent, and nothing watched the channel: the author's message got no answer. A channel pr-watch carries
+        (bin/channelcarry.py) needs no watch: the card says nothing of one; this is a channel from before."""
         self.session(os.getpid(), "private review api #199", "idle", "/r", REVIEW, "pr-watch-api-199:@1.%1")
+        self.assertNotIn("watching", self.sides()["review"], "carried: no watch to speak of")
+        with channel.locked(self.config):
+            data = channel.records(self.config)
+            data["api#199"].pop("carried")
+            channel.save(self.config, data)
         self.assertIs(self.sides()["review"]["watching"], False)
         path = channel.records(self.config)["api#199"]["file"]
         watch = lambda file: subprocess.Popen([sys.executable, os.path.join(REPO, "bin", "channel.py"), "watch", file],

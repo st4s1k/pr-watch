@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### pr-watch tells the Claude session on your PR's branch each new finding
+- **Added** With **Auto-fix** on, pr-watch finds the Claude session open on this Mac on your PR's branch and tells it
+  the open findings, then each new review's result, a mark you set on the card and each message the review writes to
+  it, through Claude Code's own session messaging. Nothing to press, and nothing to watch.
+- **Added** The channel box on a My PRs card says who is told ("Telling API-12 (idle) · told 12:41 (f1, f2)"), with
+  **Stop telling** and **Tell again**. Several sessions on the branch: a picker of only those, the most recent
+  discussion first. A message held for your approval in that session, or one it did not take, is said on the box.
+- **Changed** pr-watch carries each channel's messages: what your session writes to the review is typed into the
+  review's window, so no side watches the channel's file (Claude Code ends every watch after 30 min). A channel
+  pr-watch carries closes without waiting for acks.
+- **Changed** Auto-fix is the switch for all of it: off, pr-watch tells your sessions nothing by itself (no message,
+  no line at a prompt); **Send to channel** on a finding still tells the session on the branch, also for a finding
+  already in the channel.
+
 ## v1.76.3 · 2026-10-06
 
 ### A finished pass's head is in past.json the moment its end shows

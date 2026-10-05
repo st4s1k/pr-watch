@@ -18,6 +18,7 @@ import background  # noqa: E402
 import channel  # noqa: E402
 import jobwait  # noqa: E402
 import mine  # noqa: E402
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
@@ -45,7 +46,7 @@ class Finished(unittest.TestCase):
                                         side_effect=lambda name, *_: background.SERVER if name in self.windows else None),
                       mock.patch.object(background, "dead", return_value=None),
                       mock.patch.object(background, "kill", side_effect=self.windows.discard),
-                      mock.patch.object(background, "transcript", return_value=None),   # no Claude Code log to read
+                      mock.patch.object(presence, "transcript", return_value=None),     # no Claude Code log to read
                       mock.patch.object(jobwait, "ended"),                               # no update waits
                       mock.patch.dict(os.environ, {"PR_WATCH_NOW": NEXT_TURN})):
             patch.start()

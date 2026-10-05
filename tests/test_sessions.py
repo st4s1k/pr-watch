@@ -1800,7 +1800,7 @@ class Background(unittest.TestCase):
         self.box.git(clone, "remote", "add", "origin", "git@github.com:acme/api.git")
         self.box.git(clone, "checkout", "-q", "-b", "feature/retry")
         self.box.git(clone, "commit", "-q", "--allow-empty", "-m", "work")
-        self.box.edit_config(lambda c: c.update(session_list=True))
+        self.box.edit_config(lambda c: c.update(session_list=True, auto_fix={"on": True}))   # off: no line at all
         os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump({"repo": "api", "pr": 199, "head": "a" * 40, "branch": "feature/retry", "findings": [
@@ -1813,8 +1813,8 @@ class Background(unittest.TestCase):
             return self.box.run(START + ["--watched-only"], env=env, cwd=self.box.home, stdin=json.dumps(
                 {"session_id": session, "cwd": clone, "hook_event_name": event})).stdout
         line = ("api #199: 1 open finding of the private review in channel api-199; join it with /open-channel join "
-                "api-199 api · auto-fix off: ask before changing anything (from pr-watch; the open-channel skill says "
-                "what to do)\n")
+                "api-199 api · auto-fix on: fix, test, stage; never commit or push (from pr-watch; the open-channel "
+                "skill says what to do)\n")
         self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the channel's line")
         self.assertEqual(hook("s1", "UserPromptSubmit"), "", "once per channel per session")
         started = hook("s2", "SessionStart")
@@ -4411,7 +4411,8 @@ class OpenChannel(unittest.TestCase):
         sent = self.sent()
         self.assertEqual(len(sent), 1)
         self.assertTrue(sent[0].startswith("/open-channel join api-199 review · You are the review of api #199"))
-        self.assertIn(f"channel.py watch {record['file']}", sent[0])
+        self.assertIn("No watch: pr-watch types each new message to you into this window", sent[0])
+        self.assertNotIn("channel.py watch", sent[0], "pr-watch carries the channel: nothing to watch")
         self.assertEqual(self.channel()["joined"], "open session")
         held = ("import background, channel, prwatch\nconfig = prwatch.load()\nprint(channel.holds(config, "
                 "'pr-watch-api-199-channel', background.session_at(config, 'pr-watch-api-199-channel')), "
@@ -4422,11 +4423,13 @@ class OpenChannel(unittest.TestCase):
         self.cycle()
         self.assertIn("pr-watch-api-199-channel", self.reopened())
         self.assertTrue(self.alive("pr-watch-api-199-channel"))
+        self.py("import channel, prwatch\nconfig = prwatch.load()\nwith channel.locked(config):\n"   # one from before
+                "    data = channel.records(config)\n    data['api#199'].pop('carried')\n    channel.save(config, data)")
         closed = self.py("import channel, prwatch\nprint(channel.close(prwatch.load(), 'api', 199, 'closed on its card'))")
         self.assertEqual(closed.stdout.strip(), "True", closed.stderr)
         self.assertIn("pr-watch → all: close\n\nThe channel is closed: closed on its card. Each listener: one line "
                       "`<you> → pr-watch: ack`", self.text(record))
-        self.set_clock(minutes=45, seconds=20)            # no ack yet: it waits for them, 30 s at most
+        self.set_clock(minutes=45, seconds=20)            # no ack yet: a channel pr-watch does not carry waits, 30 s at most
         self.cycle()
         self.assertTrue(os.path.exists(record["file"]))
         with open(record["file"], "a") as out:            # each listener acks: it goes at once
@@ -4473,16 +4476,21 @@ class OpenChannel(unittest.TestCase):
         self.assertIn("pr-watch-api-199-channel", self.reopened())
         with open(record["file"], "a") as out:            # a message: the quiet time counts from here
             out.write("\n### [2026-09-28 12:00] api → review: fixed both\n")
-        self.cycle()
+        self.cycle()                                      # pr-watch types it into the review's window (no watch)
+        self.assertTrue(self.box.wait_for(lambda: not self.channel().get("carrying"), timeout=30, step=0.2))
+        self.assertTrue([args for args in self.box.tmux() if "paste-buffer" in args
+                         and "=pr-watch-api-199-channel:" in args], "typed into the review's window")
+        self.assertIn("message(s) of channel api-199 typed into the review's window (tmux pr-watch-api-199-channel): "
+                      "sent", self.box.state_file("actions.log"))
         self.set_clock(minutes=120 + 24 * 60 - 1)
         self.cycle()
         self.assertFalse(self.channel().get("closing"), "24 h since the last message, not since the open")
         self.set_clock(minutes=120 + 24 * 60 + 1)
         self.cycle()
         self.assertIn("The channel is closed: no new message for 24 h.", self.text(record))
-        self.set_clock(minutes=120 + 24 * 60 + 2)         # 30 s with no ack from either side: it goes anyway
+        self.set_clock(minutes=120 + 24 * 60 + 2)         # carried: nobody acks; it goes once pr-watch carried the close
         self.cycle()
-        self.assertEqual(self.channel()["noAck"], ["review", "api"])
+        self.assertEqual(self.channel()["noAck"], [])
         self.assertEqual(self.reopened(), {}, "its session closed with it")
 
     def test_nothing_to_reopen_a_new_session_joins_with_the_record_and_a_merge_closes_it(self):
@@ -4557,18 +4565,17 @@ class OpenChannel(unittest.TestCase):
                         "print(channel.local_time(prwatch.clock())[11:])")
         self.assertEqual(asked.returncode, 0, asked.stderr)
         self.set_clock(minutes=5)
-        self.cycle()
+        self.cycle()                                      # pr-watch carries it: the review joins again to read it
+        self.assertTrue(self.box.wait_for(lambda: self.state()["joined"] == "fresh", timeout=30, step=0.2))
+        self.assertIsNone(self.state()["left"], "the message brought it back")
         self.assertNotIn("no answer", self.text(record), "4 min: not yet")
         self.set_clock(minutes=6)
         self.cycle()
-        self.assertIn(f"] pr-watch → api: no answer from review since {asked.stdout.strip()}: its session ended\n",
-                      self.text(record))
+        self.assertIn(f"] pr-watch → api: no answer from review since {asked.stdout.strip()}: its session runs but "
+                      "did not answer (busy): Open terminal shows it\n", self.text(record))
         self.assertTrue(self.state()["noAnswer"], "the card shows it")
         self.cycle()
         self.assertEqual(self.text(record).count("no answer from review"), 1, "once per message")
-        again = self.py("import channeljoin, prwatch, json\nprint(json.dumps(channeljoin.join_channel(prwatch.load(), 'api', 199)))")
-        self.assertEqual(json.loads(again.stdout)[:2], ["fresh", "pr-watch-api-199-channel"], again.stderr)
-        self.assertIsNone(self.state()["left"], "Open channel brought it back")
 
     def test_a_channel_with_no_open_finding_left_closes_itself_and_the_card_says_why(self):
         """The maintainer: "when I fix stuff or say that it's irrelevant I expect the session to resolve/dismiss/do
@@ -4579,15 +4586,13 @@ class OpenChannel(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual([(item["mark"], item["why"]) for item in self.record()["findings"]],
                          [("done", "fixed at 6bc7a0c"), ("not relevant", "IDE formatting wins")])
-        self.cycle()
-        self.assertIn("pr-watch → all: close\n\nThe channel is closed: every finding is marked done or not relevant "
-                      "at 1990000.", self.text(record))
-        self.set_clock(seconds=31)
-        self.cycle()
+        self.cycle()                                      # carried: nobody acks; it goes once pr-watch carried it
         self.assertFalse(os.path.exists(record["file"]))
-        self.assertEqual(self.state(), {"name": "api-199", "closed": at(seconds=31)["PR_WATCH_NOW"],
-                                        "closeWhy": "every finding is marked done or not relevant at 1990000",
-                                        "noAck": ["review", "api"], "tmux": None, "session": None})
+        self.assertIn("api PR 199: channel api-199 closed: every finding is marked done or not relevant at 1990000",
+                      self.box.state_file("actions.log"))
+        self.assertEqual({key: value for key, value in self.state().items() if key != "closed"},
+                         {"name": "api-199", "closeWhy": "every finding is marked done or not relevant at 1990000",
+                          "noAck": [], "tmux": None, "session": None})
         self.assertNotIn("pr-watch-api-199-channel", self.reopened(), "its session closed with it")
 
     def test_a_review_queued_or_running_keeps_a_channel_with_nothing_left_open(self):

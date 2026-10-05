@@ -173,18 +173,22 @@ class TheHookSaysIt(Base):
                       "-m", "x"]):
             subprocess.run(["git", *args], check=True, capture_output=True)
         self.review(FINDINGS)
+        self.config["auto_fix"] = {"on": True}            # off, pr-watch tells your sessions nothing by itself
 
     def test_the_line_comes_once_to_a_session_on_that_branch(self):
+        self.config["auto_fix"] = {"on": False}
+        self.assertEqual(channelhint.line(self.config, "s-1", self.clone, T0), "", "Auto-fix off: no line")
+        self.config["auto_fix"] = {"on": True}
         line = channelhint.line(self.config, "s-1", self.clone, T0)
         self.assertEqual(line, "api #199: 2 open findings of the private review in channel api-199; join it with "
-                               "/open-channel join api-199 api · auto-fix off: ask before changing anything (from "
-                               "pr-watch; the open-channel skill says what to do)")
+                               "/open-channel join api-199 api · auto-fix on: fix, test, stage; never commit or push; "
+                               "watch it: this Claude Code takes no session messages, so pr-watch cannot bring them "
+                               "(from pr-watch; the open-channel skill says what to do)", "no session list here: it watches")
         self.assertEqual(channelhint.line(self.config, "s-1", os.path.join(self.clone, ".git"), T0), "",
                          "once per channel per session, from any folder of the clone")
-        self.config["auto_fix"] = {"on": True}
         self.assertTrue(channelhint.line(self.config, "s-2", self.clone, T0).endswith(
-            "· auto-fix on: fix, test, stage; never commit or push (from pr-watch; the open-channel skill says what "
-            "to do)"), "a second session on the branch hears it too: the first to join fixes")
+            "pr-watch cannot bring them (from pr-watch; the open-channel skill says what to do)"),
+            "a second session on the branch hears it too: the first to join fixes")
 
     def test_never_to_a_session_on_another_branch_or_with_the_hook_off(self):
         subprocess.run(["git", "-C", self.clone, "checkout", "-q", "-b", "other"], check=True)

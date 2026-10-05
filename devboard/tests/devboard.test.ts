@@ -755,14 +755,14 @@ test('the bug runner: its own In flight, a stage a line, and its state in words'
   expect(statusLine({ ...RUNNING, bugs: BUGS_STOPPED })).toMatch(/· ✕ bug runner stopped ·/)
 })
 
-test('Bugs beside Next up: its items, the one being built in the running blue with a light along it, the inbox under them', async ($, on) => {
+test('Bugs beside Next up: its items, the one being built in the running blue with a light along it, no inbox line of its own', async ($, on) => {
   const list = find(board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140), 'bugs')
   expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1–4 of 6')
   expect(list.list).toBe(true)
   const row = find(list, 'bugs1')
   expect(row.segs[0]).toMatchObject({ t: ' 2  ', c: 'permission', b: true })
   expect(row.segs[1]).toMatchObject({ paint: 'shimmer', key: 'shine-bugs', columns: 12, draw: { kind: 'shimmer', text: 'Bug number 2', live: true } })
-  expect(find(list, 'bugs-m0').segs.map((x) => x.t).join('')).toBe('+ 1 in inbox/bugs: A bug from the tests job.')
+  expect(find(list, 'bugs-m0')).toBeFalsy()                                     // its inbox items are in the list (progress.py)
   expect(find(board(queueBuilding(RUNNING), 140), 'next0').segs[1]).toMatchObject({ paint: 'shimmer', key: 'shine-next' })   // Next up's too
   const p = PALETTES.dark
   expect(shimmerCells('Bug', p, 0).map((c) => hex(c[1]))).toEqual([hex(p.blue), hex(p.blue), hex(p.blue)])   // still: plain blue

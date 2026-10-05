@@ -114,9 +114,10 @@ export function sessions(d, w, ui, wide) {
       d.testing ? 'The suite runs without a Claude session.' : 'No runner session now.'),
     group('g-reviews', gw, 'PR Watch', s.reviews.filter((r) => r.kind !== 'timer').length,
       s.reviews.flatMap((r, i) => session('rv' + i, gw, r)), 'No PR Watch sessions.'),
-    group('g-yours', gw, 'Your Claude sessions', s.other.length, [
+    group('g-yours', gw, 'Your pr-watch sessions', s.other.length, [
       ...shownOthers.flatMap((o) => session('s-' + (o.pid || o.name), gw, o)),
       ...(others.length > shownOthers.length ? [line('more', gw, [{ t: (others.length - shownOthers.length) + ' more', d: true }])] : []),
+      ...(s.elsewhere ? [line('elsewhere', gw, [{ t: '+ ' + s.elsewhere + ' other Claude session' + (s.elsewhere > 1 ? 's' : '') + ' on this Mac', d: true }])] : []),
     ], 'None open.'),
   ]
   return card('sessions', w, [head, { k: cols > 1 ? 'row' : 'col', key: 'groups', gap: 2, children: groups }])

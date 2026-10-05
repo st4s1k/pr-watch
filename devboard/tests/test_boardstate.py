@@ -133,6 +133,16 @@ class Sessions(unittest.TestCase):
         self.assertEqual([(r["tone"], r["minutes"]) for r in rows], [("warning", 30)])
         self.assertTrue(rows[0]["what"].startswith("private review billing #72: input typed, not sent: [Pasted text #1]"))
 
+    def test_only_sessions_in_pr_watchs_folders_are_listed(self):
+        work = os.path.join(bs.HOME, "Workspace")
+        sd = os.path.join(work, "tickets", ".pr-watch")
+        for folder in ["pr-watch", "pr-watch/bin", "pr-watch-dev", "pr-watch-tools/devboard", "tickets/.pr-watch/checkouts"]:
+            self.assertTrue(bs.related(os.path.join(work, folder), sd), folder)
+        for folder in ["acme-orders", "tickets", "tickets/acme-auth", "pr-watcher", "other/pr-watch"]:
+            self.assertFalse(bs.related(os.path.join(work, folder), sd), folder)
+        self.assertFalse(bs.related("", sd))
+        self.assertFalse(bs.related(os.path.join(work, "tickets", ".pr-watch"), ""))
+
     def test_the_input_line_reads_empty_when_nothing_is_typed(self):
         self.assertEqual(bs.unsent(EMPTY), "")
         self.assertEqual(bs.unsent("no box here\n"), "")

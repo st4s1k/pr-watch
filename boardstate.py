@@ -49,6 +49,16 @@ def short(path):
     return (path or "").replace(HOME, "~")
 
 
+def related(cwd, sd):
+    """A session's folder is pr-watch's: the repo, a worktree or tools folder next to it (pr-watch-*), or PR Watch's
+    state folder. Other folders (service repos, the ticket board) are only counted."""
+    cwd = os.path.realpath(cwd or "/")
+    work = os.path.realpath(os.path.join(HOME, "Workspace"))
+    first = os.path.relpath(cwd, work).split(os.sep)[0] if cwd.startswith(work + os.sep) else ""
+    inside = lambda root: cwd == root or cwd.startswith(root + os.sep)
+    return first == "pr-watch" or first.startswith("pr-watch-") or bool(sd and inside(os.path.realpath(sd)))
+
+
 # ---------- channels: a message to someone that nobody answered ----------
 
 HEADER = re.compile(r"^### \[(\d{4}-\d\d-\d\d \d\d:\d\d)\] (.+?) → (.+?): ?(.*)$")

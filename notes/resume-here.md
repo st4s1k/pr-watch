@@ -38,6 +38,37 @@ Done today (pr-watch-tools, now its own local git repo):
   one-line stages at 95 columns, readable PR Watch sessions, cost per item, toasts. Not yet seen by the maintainer
   after 0.4.0. progress.py is 601 lines, past the 400-line rule: split it.
 
+Answered 2026-10-05 13:20 (the three questions from 10-04 01:05):
+- Auto approve: keep it (the live config: on, off for auth's dotnet rule). Nothing went wrong; it came from the
+  10-03 list of where AI acts in the maintainer's name.
+- Stacked PR: grey "Base moved", red only on a conflict: inbox `15-base-moved` (S · feature).
+- Slow read's blur: dropped; queued item "One reader" rewrites that cover; look again after it ships.
+
+Also 2026-10-05 13:20–13:45:
+- Queued `05-stacked-follow` (S · bug): a rebase by pr-watch moves the PRs stacked on it (`rebase --onto`). Seen on
+  orders #150: Auto-rebase rebased #149 at 12:40, #150 left in conflict (its own fix is that PR's session's).
+- create-mod slimmed (the maintainer: "yes, slim it"): loads the built-in plugin-authoring first; kept docs, gate,
+  types script moved to `~/.claude/skill-backups/create-mod-2026-10-05/`. create-skill kept (no built-in covers
+  Claude Code's skill rules); its Verify step 5 points at `/anthropic-skills:skill-creator` for evals.
+
+Hand-over 2026-10-05 17:30 (session fab092c0, cleared after this):
+- Inbox, applied by the runner before its next build: `01-inplace` (S · bug: tests never write a file the app reads
+  in place, a guard holds it; carries the DECISIONS change below), `02-suiteonce` (the suite item moved up),
+  `remove-suiteonce`, `remove-flaky-colour` (the 15:41 flaky item dropped; it stays in flaky.log).
+- Flaky tests are parked: runner/queue-add.py does not queue a `flaky-*` item while `01-inplace` or the suite item is
+  not on main (commit 562f540). DECISIONS "A flaky test is a bug" gets that in `01-inplace`'s commit.
+- Usage gate 15 % ahead (gate.json); every usage number says % (usage.py, progress.py, the board).
+- Dev board 0.4.4 (7a79789): Sessions only pr-watch folders + a count; Stuck only for waits on `review` or
+  `pr-watch`; padding; Next up scrolls the whole queue (wheel over the card, ▲ ▼).
+- Queued today besides: approval-not-news, a description finding never holds the approval, a queued review starts
+  at once with a free worker (Go first only when all busy); "One reader of GitHub" moved to first after the bugs.
+- Offered, no answer yet: the board shows a session stuck exiting or with no process as "gone".
+- The maintainer's, not ours: billing #56 (dev's settled bets before the deploy; ticket WORK.md todo), the
+  API-4158 background job to dismiss in `claude agents`, ORD-20 and pr-watch-8f processes stuck exiting until
+  IntelliJ restarts (their records moved to ~/.claude/backups/stale-sessions-2026-10-05/).
+- The orders session checks main for 931d9f2 and the 15:40 simple-message edits itself after the release (channel
+  skill-upstream closed).
+
 Not here any more: the ticket board (the ticket-workflow skill as a mod) lives in `~/Workspace/ticket-board`
 (SPEC.md), built from a session opened there; this session is for PR Watch only.
 

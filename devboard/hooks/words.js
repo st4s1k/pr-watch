@@ -1,10 +1,11 @@
 // devboard's board: what the pane draws, as a tree of plain nodes (col, row, card, line, paint, gap), and the status
 // line, from progress.py --json. Pure functions, no $: register.js turns the nodes into elements and paints the
-// bars. Every line fits the width it is given (cut with …, never wrapped). At 110 columns and more: In flight beside
-// the Tests job over Usage, then Next up · Released · Waiting on the side, then Sessions; narrower, one column in the
-// same order.
-import { card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, units, waiting } from './lists.js'
+// bars. Every line fits the width it is given (cut with …, never wrapped). At 110 columns and more: In flight over
+// the bug runner's In flight, beside the Tests job over Usage; then Next up · Bugs, then Released · Waiting on the
+// side, then Sessions; narrower, one column in the same order.
+import { bugList, card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, units, waiting } from './lists.js'
 import { journeyShape, nowAt } from './paint.js'
+import { WIDTH } from './gatebox.js'
 import { cut, line, pack, pad, plainBar, segsWidth, span } from './text.js'
 
 export const WIDE = 110
@@ -25,7 +26,10 @@ function states(d) {
   const w = d.watchdog
   const runner = !r.running ? { c: 'error', t: ' runner: stopped' } : r.paused ? { c: 'warning', t: ' runner: paused' }
     : r.stopping ? { c: 'warning', t: ' runner: stopping' } : { c: 'success', t: ' runner: running' }
-  return [{ t: '●', c: runner.c }, { t: runner.t, c: 'inactive' }, { t: '   ' }, { t: '●', c: w.running ? 'success' : 'warning' },
+  const b = d.bugs && d.bugs.runner
+  const bug = !b ? [] : [{ t: '●', c: BUG_STATE[b.state] ? BUG_STATE[b.state][1] || 'success' : 'success' },
+    { t: ' bug runner: ' + (BUG_STATE[b.state] ? BUG_STATE[b.state][0] : b.state), c: 'inactive' }, { t: '   ' }]
+  return [{ t: '●', c: runner.c }, { t: runner.t, c: 'inactive' }, { t: '   ' }, ...bug, { t: '●', c: w.running ? 'success' : 'warning' },
     { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]
 }
 
@@ -132,7 +136,7 @@ function testsJob(d, w) {
 
 const MARK = {
   done: (name) => [{ t: '✓', c: 'success', b: true }, { t: ' ' + name, c: 'success', b: true }],
-  running: (name) => [{ paint: 'spin', key: 'spin-' + name.toLowerCase(), color: 'blue' }, { t: ' ' + name, b: true }],
+  running: (name, lane = '') => [{ paint: 'spin', key: 'spin-' + lane + name.toLowerCase(), color: 'blue' }, { t: ' ' + name, b: true }],
   waits: (name) => [{ t: '◌', d: true }, { t: ' ' + name, d: true }],
   failed: (name) => [{ t: '✕', c: 'error', b: true }, { t: ' ' + name, c: 'error', b: true }],
 }
@@ -148,12 +152,12 @@ function stage(x, w) {
   ], { edge: x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim' })
 }
 
-// A stage on one line, for a narrow pane: mark and name, its number, what it does
-function stageLine(x, w) {
+// A stage on one line, for a narrow pane (and the bug runner's): mark and name, its number, what it does
+function stageLine(x, w, lane = '') {
   const tone = x.failed || x.state === 'failed' ? { c: 'error' } : { d: true }
-  const name = MARK[x.state](x.name)
+  const name = MARK[x.state](x.name, lane)
   const value = [{ t: x.value, ...(x.state === 'waits' ? { d: true } : { b: true }) }, ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' }] : [])]
-  return line('st-' + x.name, w, [...name, { t: ' '.repeat(Math.max(1, 10 - segsWidth(name))) }, ...value,
+  return line('st-' + lane + x.name, w, [...name, { t: ' '.repeat(Math.max(1, 10 - segsWidth(name))) }, ...value,
     { t: ' '.repeat(Math.max(2, 26 - segsWidth(name) - Math.max(1, 10 - segsWidth(name)) - segsWidth(value))) }, { t: x.detail, ...tone }])
 }
 
@@ -165,6 +169,63 @@ function cost(f, usual) {
   if (building) return [{ t: f.units.toFixed(2) + ' M' + (usual ? ' of a usual ' + usual.toFixed(1) + ' M' : ' units so far'), ...big }, { t: '   ' }]
   return [{ t: units(f.units) + (f.replies ? ' · ' + f.replies + ' replies' : ''), ...big },
     ...(usual && f.units >= 2 * usual ? [{ t: ' (usual ' + usual.toFixed(1) + ' M)', c: 'warning' }] : []), { t: '   ' }]
+}
+
+// What comes after the item in flight: the next build running, built and waiting to ship, or held
+function afterLine(n, iw, key, noun) {
+  if (!n) return []
+  if (n.state === 'held') return [line(key, iw, [chip('‖', 'warning'), { t: ' Next ' + noun + ' held: ', c: 'warning' }, { t: n.item }])]
+  if (n.state === 'building') {
+    return [line(key, iw, [{ t: '◐', c: 'permission' }, { t: ' Next ' + noun + ': ', c: 'permission' }, { t: n.item }],
+      { right: [{ t: n.expected ? n.minutes + ' of ~' + n.expected + ' min' : span(n.minutes) + ' in', c: 'inactive' }] })]
+  }
+  return [line(key, iw, [{ t: '●', c: 'success' }, { t: ' Built, next to ship: ', c: 'success' }, { t: n.item }])]
+}
+
+// The bug runner (tmux pr-watch-bugs): its state, then its item as In flight shows one, a stage a line
+export const BUG_STATE = {
+  building: ['building'], shipping: ['shipping'], running: ['running'], waiting: ['waiting for a bug'],
+  paused: ['paused by the usage gate', 'warning'], stopping: ['stops after this bug', 'warning'],
+  stopped: ['stopped', 'error'], off: ['not running', 'warning'],
+}
+function bugFlight(d, w) {
+  const iw = inside(w)
+  const b = d.bugs
+  if (!b) return card('bug-flight', w, [eyebrow('bf-h', iw, 'Bugs in flight'), line('bf-none', iw, [{ t: 'progress.py says nothing of it yet', d: true }])])
+  const r = b.runner
+  const [word, tone] = BUG_STATE[r.state] || [r.state]
+  const s = r.stopped || {}
+  const say = (key, name, segs) => line(key, iw, [{ t: pad(name, 6), c: 'inactive' }, ...segs])
+  const body = []
+  if (r.state === 'stopped') {
+    body.push(...(s.why ? [say('bf-why', 'why', [{ t: s.why, c: 'error' }])] : []), ...(s.item ? [say('bf-on', 'on', [{ t: s.item }])] : []),
+      ...(s.said ? [say('bf-said', 'said', [{ t: s.said, d: true }])] : []))
+  }
+  if (r.state === 'stopped' || r.state === 'off') {
+    body.push(line('bf-start', iw, [{ t: 'run-queue.sh start' }, { t: ' starts it' + (r.state === 'stopped' ? ' again.' : '.'), c: 'inactive' }]))
+  }
+  if (r.state === 'paused' && r.paused) body.push(line('bf-pause', iw, [{ t: 'Looks again ' + r.paused.next_look + '.', c: 'inactive' }]))
+  const f = b.flight
+  if (f) {
+    const shape = journeyShape(f.stages, iw)
+    const meta = [
+      ...(f.size && f.kind ? [kindSeg(f.size, f.kind), { t: '   ' }] : []),
+      ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' }, { t: '   ' }] : []),
+      ...cost(f, b.usual_build),
+      ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' }] : []),
+    ]
+    body.push(line('bf-title', iw, [{ t: f.item, b: true }]), line('bf-meta', iw, meta),
+      { k: 'paint', key: 'journey-bugs', columns: iw, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running') } },
+      ...f.stages.map((x) => stageLine(x, iw, 'bug-')), ...afterLine(f.next, iw, 'bf-next', 'bug'))
+  } else if (r.state === 'waiting') {
+    body.push(line('bf-wait', iw, [{ t: 'No bug in its list. It looks at main every 5 min.', d: true }]))
+  } else if (!body.length) {
+    body.push(line('bf-none', iw, [{ t: 'Nothing builds or ships now.', c: 'inactive' }]))
+  }
+  return card('bug-flight', w, [
+    line('bf-h', iw, [{ t: 'BUGS IN FLIGHT', d: true, b: true }, { t: '  ' + word + (r.state === 'stopped' && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }]),
+    ...body,
+  ], { edge: r.state === 'stopped' ? 'error' : r.state === 'off' ? 'warning' : 'dim' })
 }
 
 function inFlight(d, w, wide) {
@@ -187,13 +248,7 @@ function inFlight(d, w, wide) {
   const sw = Math.floor((iw - 3) / 4)
   const grid = wide ? [{ k: 'row', key: 'stages', gap: 1, children: f.stages.map((x) => stage(x, sw)) }]
     : f.stages.map((x) => stageLine(x, iw))
-  const n = f.next
-  const after = !n ? [] : n.state === 'held'
-    ? [line('next', iw, [chip('‖', 'warning'), { t: ' Next build held: ', c: 'warning' }, { t: n.item }])]
-    : n.state === 'building'
-      ? [line('next', iw, [{ t: '◐', c: 'permission' }, { t: ' Next build: ', c: 'permission' }, { t: n.item }],
-        { right: [{ t: n.expected ? n.minutes + ' of ~' + n.expected + ' min' : span(n.minutes) + ' in', c: 'inactive' }] })]
-      : [line('next', iw, [{ t: '●', c: 'success' }, { t: ' Built, next to ship: ', c: 'success' }, { t: n.item }])]
+  const after = afterLine(f.next, iw, 'next', 'build')
   return card('flight', w, [
     eyebrow('f-h', iw, 'In flight'),
     line('f-title', iw, [{ t: f.item, b: true }]),
@@ -217,14 +272,21 @@ function legend(entries, w) {
   return rows.map((segs, i) => line('u-legend' + i, w, segs))
 }
 
-// Usage in one line, for a narrow pane while the week is calm: its bar, %, pace, the calendar and the gate
+// The gate's box (gatebox.js, a Client: ▲ ▼, the arrow keys, typed digits) and what the gate does: builds pause that
+// far ahead of the calendar; off from 100 - points % of the week. Both follow the box at once (register.js)
+const gateBox = (u) => ({ client: 'gate', key: 'gate-box', columns: WIDTH, props: { points: u.gate_points } })
+const gateWords = (u) => '% ahead · off from ' + (100 - u.gate_points) + ' %'   // the box ends with a space
+
+// Usage in one line, for a narrow pane while the week is calm: its bar, %, pace, the calendar and the gate; the
+// gate's box on a line under it
 function usageLine(u, cols, tone, pace) {
   const gate = u.calendar != null ? u.calendar + u.gate_points : null
   const words = [{ t: '  ' + u.week + ' %', b: true }, { t: '  ' + pace, c: tone },
     { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (gate != null ? ' · pause at ' + gate + ' %' : ''), c: 'inactive' }]
   const bar = Math.max(8, Math.min(30, cols - 8 - segsWidth(words)))      // the words first; the bar takes the rest
   return [line('usage', cols, [{ t: pad('USAGE', 8), d: true, b: true },
-    { paint: 'bar', key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words])]
+    { paint: 'bar', key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]),
+  line('u-gate', cols, [{ t: pad('GATE', 8), d: true, b: true }, gateBox(u), { t: gateWords(u), c: 'inactive' }])]
 }
 
 function usage(d, w, wide) {
@@ -246,10 +308,11 @@ function usage(d, w, wide) {
     { k: 'paint', key: 'week', columns: iw, draw: { kind: 'usage', usage: u } },
     ...legend([[{ t: '━', c: tone }, { t: ' used', c: 'inactive' }],
       ...(u.calendar != null ? [[{ t: '┃', b: true }, { t: ' calendar ' + u.calendar + ' %', c: 'inactive' }]] : []),
-      ...(gate != null && gate <= 100 ? [[{ t: '┇', c: 'warning' }, { t: ' builds pause at ' + gate + ' %', c: 'warning' }]] : [])], iw),
+      ...(gate != null && gate <= 100 ? [[{ t: '┇', c: 'warning' }, { t: ' builds pause at ' + gate + ' %', c: 'warning' }]] : []),
+      [{ t: '┊', c: 'inactive' }, { t: ' off from ' + (100 - u.gate_points) + ' %', c: 'inactive' }]], iw),
     { k: 'gap', key: 'u-gap' },
     kv('u-resets', 'Resets', [{ t: u.week_resets || '–' }]),
-    kv('u-gate', 'Gate', [{ t: u.gate_points + ' % ahead' + (u.gate_open_from_used != null ? ' · off from ' + u.gate_open_from_used + ' %' : '') }]),
+    kv('u-gate', 'Gate', [gateBox(u), { t: gateWords(u) }]),
     { k: 'gap', key: 'u-gap2' },
     kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }]),
     { k: 'paint', key: 'window', columns: iw, draw: { kind: 'mini', fraction: u.window / 100 } },
@@ -262,16 +325,21 @@ export function board(d, cols, ui = {}, problem = '') {
   if (!d) return { k: 'col', key: 'board', children: top }
   const wide = cols >= WIDE
   const left = Math.floor(((cols - 1) * 2) / 3)
-  const third = Math.floor((cols - 2) / 3)
   const children = [...top, ...banner(d, cols), ...stuck(d, cols)]
+  const tops = { next: ui.queueTop || 0, bugs: 0, ...(ui.tops || {}) }
   if (wide) {
     const right = cols - 1 - left
-    const side = [testsJob(d, right), ...usage(d, right, true)]
-    side[side.length - 1] = { ...side[side.length - 1], grow: true }      // the column ends with In flight
-    children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left, true), { k: 'col', key: 'side', width: right, children: side }] })
-    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [nextUp(d, third, ui.queueTop), released(d, third), waiting(d, cols - 2 - 2 * third)] })
+    const half = Math.floor((cols - 1) / 2)
+    const grow = (cards) => cards.map((c, i) => (i === cards.length - 1 ? { ...c, grow: true } : c))   // both columns end level
+    const main = grow([inFlight(d, left, true), bugFlight(d, left)])
+    const side = grow([testsJob(d, right), ...usage(d, right, true)])
+    children.push({ k: 'row', key: 'row-top', gap: 1, children: [{ k: 'col', key: 'main', width: left, children: main },
+      { k: 'col', key: 'side', width: right, children: side }] })
+    children.push({ k: 'row', key: 'row-queues', gap: 1, children: [nextUp(d, half, tops.next), bugList(d, cols - 1 - half, tops.bugs)] })
+    children.push({ k: 'row', key: 'row-lists', gap: 1, children: [released(d, half), waiting(d, cols - 1 - half)] })
   } else {
-    children.push(inFlight(d, cols, false), testsJob(d, cols), ...usage(d, cols, false), nextUp(d, cols, ui.queueTop), released(d, cols), waiting(d, cols))
+    children.push(inFlight(d, cols, false), bugFlight(d, cols), testsJob(d, cols), ...usage(d, cols, false),
+      nextUp(d, cols, tops.next), bugList(d, cols, tops.bugs), released(d, cols), waiting(d, cols))
   }
   children.push(sessions(d, cols, ui, wide))
   if (ui.log) children.push(log(d, cols))
@@ -299,6 +367,11 @@ export function statusLine(d) {
     const at = f.stages.find((x) => x.state !== 'done') || f.stages[f.stages.length - 1]
     parts.push(at.name.toLowerCase() + ' ' + (at.state === 'failed' ? '✕ ' : '') + at.detail)
   } else parts.push('idle')
+  const bf = d.bugs && d.bugs.flight
+  const brun = bf && bf.stages.find((x) => x.state === 'running')
+  const br = d.bugs && d.bugs.runner
+  if (br && br.state === 'stopped') parts.push('✕ bug runner stopped')
+  else if (brun) parts.push('bug ' + brun.name.toLowerCase() + ' ' + brun.value + (/^of /.test(brun.unit) ? '/' + brun.unit.slice(3) : brun.unit ? ' ' + brun.unit : ''))
   const j = d.tests_job
   if (j && j.state === 'running') parts.push('tests ' + j.tag + ' ' + (j.minutes != null ? j.minutes + (j.expected ? '/~' + j.expected : '') + ' min' : 'running'))
   else if (j && j.state === 'off') parts.push('tests job off')
@@ -315,6 +388,10 @@ export function notes(d) {
   if (!r.running && r.stopped) {
     out.push({ key: 'stopped:' + r.stopped.time + ':' + (r.stopped.item || ''), text: 'Runner stopped: ' + (r.stopped.why || 'see /devboard') })
   }
+  const b = d.bugs && d.bugs.runner
+  if (b && b.stopped) {
+    out.push({ key: 'bugs-stopped:' + b.stopped.time + ':' + (b.stopped.item || ''), text: 'Bug runner stopped: ' + (b.stopped.why || 'see /devboard') })
+  }
   for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {
     out.push({ key: 'failed:' + f.test, text: 'Test failed: ' + shortTest(f.test) + ': ' + cut(f.error, 80) })
   }
@@ -327,7 +404,7 @@ export function notes(d) {
     out.push({ key: 'tests-failed:' + j.tag,
       text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' → ' + plural(inQueue, 'bug item') + ' queued' : '') })
   }
-  for (const x of d.stuck || []) if (!/^(stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
+  for (const x of d.stuck || []) if (!/^(stopped|bugs-stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   return out
 }
 
@@ -338,8 +415,14 @@ const AFTER_END = {
   doctor: 'The watchdog leaves the runner stopped for you.',
 }
 
+const AFTER_END_BUGS = {
+  build: 'The bug runner stops; the watchdog does not start it again.',
+  fix: 'The bug runner parks the bug it was fixing.',
+}
+
 // The End question: which session, and what happens next
 export function endQuestion(s) {
-  return 'End the runner\'s ' + s.label + ' session (pid ' + s.pid + ', ' + span(s.minutes) + ' in)? ' +
-    (AFTER_END[s.label] || 'The runner treats it as a session that did not finish.')
+  const bugs = s.lane === 'bugs'
+  return 'End the ' + (bugs ? 'bug runner' : 'runner') + '\'s ' + s.label + ' session (pid ' + s.pid + ', ' + span(s.minutes) + ' in)? ' +
+    ((bugs ? AFTER_END_BUGS : AFTER_END)[s.label] || 'The runner treats it as a session that did not finish.')
 }

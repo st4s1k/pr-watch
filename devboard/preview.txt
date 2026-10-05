@@ -1,40 +1,47 @@
-devboard 0.5.0 preview, drawn as plain text by the same layout code the pane uses (node preview.mjs <json> <columns>).
+devboard 0.6.0 preview, drawn as plain text by the same layout code the pane uses (node preview.mjs <json> <columns>).
 
 What plain text can't show:
 - Colours. Text and borders use the theme's colour keys: green for done, running, a tests run that passed and
   "nothing stuck"; amber for stopping, paused, a week ahead, typed-but-not-sent input, a build costing twice the
-  usual or more, and the tests job not running (its card's edge too); red for stopped, failed, a tests run that
-  failed (its tests and bug items) and red Stuck rows; blue for the running stage. Muted and faint grey are the
-  second and third text levels.
+  usual or more, and the tests job or the bug runner not running (their cards' edges too); red for stopped (the bug
+  runner's card too), failed, a tests run that failed (its tests and bug items) and red Stuck rows; blue for the
+  running stage and for the item each runner builds now in its list (Next up, Bugs), its number bold. Muted and
+  faint grey are the second and third text levels.
 - Tints. The ‖ ✕ ◐ chips are small solid boxes. The commit sits on a grey chip. Waiting's counts sit in tinted
-  boxes. The stopped banner has the theme's red tint behind it.
-- The bars' colours. The journey, the tests job's bar and the week are true-colour Raster cells in the theme's
-  palette (dark or light, from /config).
-- Motion, about 8 frames a second, only while something runs and the pane is open: a light moves along the running
-  stage and the running tests job's bar, their spinners (⠋) turn, and a busy session's dot pulses.
-- Toasts: once per session for a stop, a failed test, a new release, a tests job run that failed or a new Stuck row,
-  read every 30 s.
+  boxes. The stopped banner has the theme's red tint behind it. The gate's box (" 15 ▲▼ ") is one grey tinted box.
+- The bars' colours. The journeys, the tests job's bar and the week are true-colour Raster cells in the theme's
+  palette (dark or light, from /config). On the week, the off stretch (╌, from 100 − points %) is a faint grey.
+- Motion, about 8 frames a second, only while something runs and the pane is open, and none with /config's reduced
+  motion: a light moves along each running stage, the running tests job's bar and the title of the item being built
+  in its list; their spinners (⠋) turn, and a busy session's dot pulses.
+- The gate's box takes a click: ▲ or ▼ changes it a point; clicked, the arrow keys do too and digits type a number
+  that Enter keeps (0 to 50). gate.json is written at once and the card follows.
+- The wheel over Next up or Bugs moves that list a row a step; at its top or bottom the pane does not scroll.
+- Toasts: once per session for a stop (either runner), a failed test, a new release, a tests job run that failed or
+  a new Stuck row, read every 30 s.
 
-The item in flight has four stages: Build, Check (its changed scripts parse, seconds), Push, Release. The full suite
-runs in the Tests job, on each release tag, beside the builds; what fails there is queued as S · bug items.
+Each runner's item in flight has four stages: Build, Check (its changed scripts parse, seconds), Push, Release. The
+feature runner works through the Queue, the bug runner (tmux pr-watch-bugs) through the Bugs list, side by side; the
+full suite runs in the Tests job, on each release tag, beside the builds, and what fails there is queued as a bug.
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs             ● live · 00:51 · every 5 s [ Close ]
-● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ STUCK  1 thing waits on nobody                                                              │
-│ ● review trading #189: input typed, not sent: yes, ask the billing…  since 00:43 · 8 min │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+◆ pr-watch dev  what the development flow runs             ● live · 01:17 · every 5 s [ Close ]
+● runner: running   ● bug runner: not running   ● watchdog on · doctors 0 of 3 in 12 h
+✓ nothing stuck
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ IN FLIGHT                                                                                   │
 │ pr-watch tells the Claude session on your PR's branch each new finding                      │
-│ L · behaviour   4.81 M of a usual 5.4 M   release ~01:06                                    │
-│                                                            now                              │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │
-│ ⠋ Build   32 of ~42 min   ready ~01:01                                                      │
+│ L · behaviour   7.46 M of a usual 5.4 M   release ~01:22                                    │
+│                                                                           now               │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━ ━━ ━━━━━ │
+│ ⠋ Build   59 of ~42 min   ready ~01:17                                                      │
 │ ◌ Check   –               seconds after the build                                           │
 │ ◌ Push    –               after the check                                                   │
 │ ◌ Release –               after the push                                                    │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  not running                                                                 │
+│ run-queue.sh start starts it.                                                               │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TESTS JOB  not running                                                                      │
@@ -43,14 +50,14 @@ runs in the Tests job, on each release tag, beside the builds; what fails there 
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ USAGE THIS WEEK                                                                             │
-│ 18 %  8 % ahead                                                                             │
-│ ━━━━━━━━━┃━━━━━━╸━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ ━ used   ┃ calendar 10 %   ┇ builds pause at 25 %                                           │
+│ 19 %  9 % ahead                                                                             │
+│ ━━━━━━━━━┃━━━━━━━╸━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┊╌╌╌╌╌╌╌╌╌╌╌╌╌ │
+│ ━ used   ┃ calendar 10 %   ┇ builds pause at 25 %   ┊ off from 85 %                         │
 │                                                                                             │
-│ Resets                                                                         Mon 12 08:00 │
-│ Gate                                                             15 % ahead · off from 95 % │
+│ Resets                                                                         Mon 12 07:59 │
+│ Gate                                                          15 ▲▼ % ahead · off from 85 % │
 │                                                                                             │
-│ 5-hour window                                                           27 % · resets 01:20 │
+│ 5-hour window                                                           32 % · resets 01:19 │
 │ ─────────────────────────────────────────────────────────────────────────────────────────── │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -59,6 +66,11 @@ runs in the Tests job, on each release tag, beside the builds; what fails there 
 │  2  One reader of GitHub: the page shows what the check read                  M · behaviour │
 │  3  The first private review goes through the ticket criterion by criterion…  S · behaviour │
 │  4  After the first private review, a pass on your PR is a recheck, as on o…  S · behaviour │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS  the bug runner's list                                                                 │
+│ No bugs queued.                                                                             │
+│ + 3 in inbox/bugs: Coming back to the window never blurs the cards. · Settings: a wrong fi… │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ RELEASED  13 new since you last looked                                                      │
@@ -71,20 +83,20 @@ runs in the Tests job, on each release tag, beside the builds; what fails there 
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                         │
-│ Inbox         5   Coming back to the window never blurs the cards. · One reader of GitHub:… │
+│ Inbox         5   One reader of GitHub: the page shows what the check read. · The full sui… │
 │ Flaky         5   last 10-05 23:19 · test_the_session_is_kept_closed_and_reopened_with_its… │
 │ Parked        0   nothing waits for you                                                     │
 │ Doctors   0 / 3   00:37 left for the maintainer: no result line                             │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 1                          [ Show ] [ Log ] │
+│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 0                          [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 95 columns, widest line 95
-status: build ███████▊── 32/~42 min · release ~01:06 · tests job off · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %
 
-=== 95 columns, example data: a release being cut while the next item builds, the tests job running, the week calm (one line), two Stuck rows ===
-◆ pr-watch dev  what the development flow runs             ● live · 00:51 · every 5 s [ Close ]
-● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
+=== 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate's box under it), two Stuck rows ===
+◆ pr-watch dev  what the development flow runs             ● live · 01:17 · every 5 s [ Close ]
+● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ STUCK  2 things wait on nobody                                                              │
 │ ● test_uninstall_from_settings failed: AssertionError: 1 != 0                               │
@@ -103,55 +115,86 @@ status: build ███████▊── 32/~42 min · release ~01:06 · tes
 │ ◐ Next build: Coming back to the window never blurs the cards                  1 of ~42 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  building                                                                    │
+│ test_the_setup_page_chooses_your_team fails on v1.76.3                                      │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:12                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
+│ ✓ Build   15 min          01:05 – 01:20 · ready                                             │
+│ ✓ Check   01:20           scripts parse                                                     │
+│ ✓ Push    01:21           to main                                                           │
+│ ⠋ Release 1 of ~3 min     v1.77.1 · being cut                                               │
+│ ◐ Next bug: The bug runner's second item has a rather long title so that it …  2 of ~15 min │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release                                                   │
 │ ⠋ v1.76.3  running                                                            12 of ~36 min │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ends ~01:09 · ~1179 tests                                                                   │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+USAGE   ━━━┃━━━┇━━━━━━━━━━━━━━━━┊╌╌╌  8 %  on pace · 2 % behind · calendar 10 % · pause at 25 %
+GATE     15 ▲▼ % ahead · off from 85 %
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ NEXT UP  1–4 of 53                                                              [ ▲ ] [ ▼ ] │
+│  1  pr-watch tells the Claude session on your PR's branch each new finding    L · behaviour │
+│  2  One reader of GitHub: the page shows what the check read                  M · behaviour │
+│  3  The first private review goes through the ticket criterion by criterion…  S · behaviour │
+│  4  After the first private review, a pass on your PR is a recheck, as on o…  S · behaviour │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS  1–4 of 6                                                                  [ ▲ ] [ ▼ ] │
+│  1  test_the_setup_page_chooses_your_team fails on v1.76.3                          S · bug │
+│  2  The bug runner's second item has a rather long title so that it gets cut in t…  S · bug │
+│  3  Third bug                                                                       S · bug │
+│  4  Fourth bug                                                                      S · bug │
+│ + 3 in inbox/bugs: Coming back to the window never blurs the cards. · Settings: a wrong fi… │
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                          ● live · 00:51 · every 5 s [ Close ]
-● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ STUCK  1 thing waits on nobody                                                                                                           │
-│ ● review trading #189: input typed, not sent: yes, ask the billing session                                        since 00:43 · 8 min │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+◆ pr-watch dev  what the development flow runs                                                          ● live · 01:17 · every 5 s [ Close ]
+● runner: running   ● bug runner: not running   ● watchdog on · doctors 0 of 3 in 12 h
+✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                                │ │ TESTS JOB  not running                      │
 │ pr-watch tells the Claude session on your PR's branch each new finding                   │ │ New releases go untested.                   │
-│ L · behaviour   4.81 M of a usual 5.4 M   release ~01:06                                 │ │ run-queue.sh start starts it.               │
-│                                                         now                              │ ╰─────────────────────────────────────────────╯
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │ ╭─────────────────────────────────────────────╮
+│ L · behaviour   7.46 M of a usual 5.4 M   release ~01:22                                 │ │ run-queue.sh start starts it.               │
+│                                                                        now               │ ╰─────────────────────────────────────────────╯
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━ ━━ ━━━━━ │ ╭─────────────────────────────────────────────╮
 │                                                                                          │ │ USAGE THIS WEEK                             │
-│ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ 18 %  8 % ahead                             │
-│ │ ⠋ Build           │ │ ◌ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ ━━━━┃━━╸━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ │ 32 of ~42 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━ used   ┃ calendar 10 %                    │
-│ │ ready ~01:01      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ┇ builds pause at 25 %                      │
+│ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ 19 %  9 % ahead                             │
+│ │ ⠋ Build           │ │ ◌ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ ━━━━┃━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━┊╌╌╌╌╌ │
+│ │ 59 of ~42 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━ used   ┃ calendar 10 %                    │
+│ │ ready ~01:17      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ┇ builds pause at 25 %   ┊ off from 85 %    │
 │ │                   │ │ build             │ │                   │ │                   │  │ │                                             │
-│ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ Resets                         Mon 12 08:00 │
-│                                                                                          │ │ Gate             15 % ahead · off from 95 % │
-│                                                                                          │ │                                             │
-│                                                                                          │ │ 5-hour window           27 % · resets 01:20 │
-│                                                                                          │ │ ─────────────────────────────────────────── │
+│ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │ Resets                         Mon 12 07:59 │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate          15 ▲▼ % ahead · off from 85 % │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
+│ BUGS IN FLIGHT  not running                                                              │ │ 5-hour window           32 % · resets 01:19 │
+│ run-queue.sh start starts it.                                                            │ │ ─────────────────────────────────────────── │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
-╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ NEXT UP  1–4 of 53             [ ▲ ] [ ▼ ] │ │ RELEASED  13 new since you last looked     │ │ WAITING ON THE SIDE                        │
-│  1  pr-watch tells the Cla…  L · behaviour │ │ ● v1.76.3  00:35              2.43 M units │ │ Inbox         5   Coming back to the wind… │
-│  2  One reader of GitHub: …  M · behaviour │ │ │ A finished pass's head is in past.json … │ │ Flaky         5   last 10-05 23:19 · test… │
-│  3  The first private revi…  S · behaviour │ │ ○ v1.76.2  00:03              4.08 M units │ │ Parked        0   nothing waits for you    │
-│  4  After the first privat…  S · behaviour │ │ │ A push the channel's review reads count… │ │ Doctors   0 / 3   00:37 left for the main… │
-│                                            │ │ ○ v1.76.1  yesterday 23:23    7.09 M units │ │                                            │
-│                                            │ │   Another reviewer's approval is not news… │ │                                            │
-╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ NEXT UP  1–4 of 53                                    [ ▲ ] [ ▼ ] │ │ BUGS  the bug runner's list                                        │
+│  1  pr-watch tells the Claude session on your PR'…  L · behaviour │ │ No bugs queued.                                                    │
+│  2  One reader of GitHub: the page shows what the…  M · behaviour │ │ + 3 in inbox/bugs: Coming back to the window never blurs the card… │
+│  3  The first private review goes through the tic…  S · behaviour │ │                                                                    │
+│  4  After the first private review, a pass on you…  S · behaviour │ │                                                                    │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ RELEASED  13 new since you last looked                            │ │ WAITING ON THE SIDE                                                │
+│ ● v1.76.3  00:35                                     2.43 M units │ │ Inbox         5   One reader of GitHub: the page shows what the c… │
+│ │ A finished pass's head is in past.json the moment its end shows │ │ Flaky         5   last 10-05 23:19 · test_the_session_is_kept_clo… │
+│ ○ v1.76.2  00:03                                     4.08 M units │ │ Parked        0   nothing waits for you                            │
+│ │ A push the channel's review reads counts as that head's review  │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
+│ ○ v1.76.1  yesterday 23:23                           7.09 M units │ │                                                                    │
+│   Another reviewer's approval is not news, and a pass that finds… │ │                                                                    │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 1                                                                       [ Show ] [ Log ] │
+│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 0                                                                       [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: build ███████▊── 32/~42 min · release ~01:06 · tests job off · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %
 
 === 140 columns, example data ===
-◆ pr-watch dev  what the development flow runs                                                          ● live · 00:51 · every 5 s [ Close ]
-● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
+◆ pr-watch dev  what the development flow runs                                                          ● live · 01:17 · every 5 s [ Close ]
+● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ STUCK  2 things wait on nobody                                                                                                           │
 │ ● test_uninstall_from_settings failed: AssertionError: 1 != 0                                                                            │
@@ -166,27 +209,88 @@ status: build ███████▊── 32/~42 min · release ~01:06 · tes
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
 │ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 8 %  on pace · 2 % behind                   │
-│ │ 40 min            │ │ 00:58             │ │ 00:59             │ │ 2 of ~4 min       │  │ │ ━━━╸┃━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ │ 40 min            │ │ 00:58             │ │ 00:59             │ │ 2 of ~4 min       │  │ │ ━━━╸┃━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━┊╌╌╌╌╌ │
 │ │ 00:18 – 00:58     │ │ scripts parse     │ │ to main           │ │ v1.77.0           │  │ │ ━ used   ┃ calendar 10 %                    │
-│ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ ┇ builds pause at 25 %                      │
+│ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ ┇ builds pause at 25 %   ┊ off from 85 %    │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
-│ ◐ Next build: Coming back to the window never blurs the cards               1 of ~42 min │ │ Resets                         Mon 12 08:00 │
-│                                                                                          │ │ Gate             15 % ahead · off from 95 % │
-│                                                                                          │ │                                             │
-│                                                                                          │ │ 5-hour window           27 % · resets 01:20 │
-│                                                                                          │ │ ─────────────────────────────────────────── │
+│ ◐ Next build: Coming back to the window never blurs the cards               1 of ~42 min │ │ Resets                         Mon 12 07:59 │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate          15 ▲▼ % ahead · off from 85 % │
+╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
+│ BUGS IN FLIGHT  building                                                                 │ │ 5-hour window           32 % · resets 01:19 │
+│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │ │ ─────────────────────────────────────────── │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:12                         │ │                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │                                             │
+│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │ │                                             │
+│ ✓ Check   01:20           scripts parse                                                  │ │                                             │
+│ ✓ Push    01:21           to main                                                        │ │                                             │
+│ ⠋ Release 1 of ~3 min     v1.77.1 · being cut                                            │ │                                             │
+│ ◐ Next bug: The bug runner's second item has a rather long title so that …  2 of ~15 min │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ NEXT UP  1–4 of 53                                    [ ▲ ] [ ▼ ] │ │ BUGS  1–4 of 6                                         [ ▲ ] [ ▼ ] │
+│  1  pr-watch tells the Claude session on your PR'…  L · behaviour │ │  1  test_the_setup_page_chooses_your_team fails on v1.76…  S · bug │
+│  2  One reader of GitHub: the page shows what the…  M · behaviour │ │  2  The bug runner's second item has a rather long title…  S · bug │
+│  3  The first private review goes through the tic…  S · behaviour │ │  3  Third bug                                              S · bug │
+│  4  After the first private review, a pass on you…  S · behaviour │ │  4  Fourth bug                                             S · bug │
+│                                                                   │ │ + 3 in inbox/bugs: Coming back to the window never blurs the card… │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ RELEASED  13 new since you last looked                            │ │ WAITING ON THE SIDE                                                │
+│ ● v1.76.3  00:35                                     2.43 M units │ │ Inbox         5   One reader of GitHub: the page shows what the c… │
+│ │ A finished pass's head is in past.json the moment its end shows │ │ Flaky         5   last 10-05 23:19 · test_the_session_is_kept_clo… │
 
 === 140 columns, Show pressed (Sessions open) ===
-│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 1                                                                       [ Hide ] [ Log ] │
-│ Runner  1                                     PR Watch  1                                   Your pr-watch sessions  1                    │
-│ ● build · pid 61713    busy · 32 min [ End ]  ● PR Watch's review timer            running  ● pr-watch-64                    busy · 14 h │
-│   4.81 M units so far                         ● review trading #189          idle · 18 min    ~/Workspace/pr-watch                       │
-│                                                 open for questions until 01:08              + 3 other Claude sessions on this Mac        │
-│                                                 ✎ typed, not sent: yes, ask the settlemen…                                               │
+│ SESSIONS  1 busy · 0 idle · runner 1 · PR Watch 0                                                                       [ Hide ] [ Log ] │
+│ Runners  1                                    PR Watch  0                                   Your pr-watch sessions  1                    │
+│ ● build · pid 61713    busy · 59 min [ End ]  No PR Watch sessions.                         ● pr-watch-64                    busy · 15 h │
+│   7.46 M units so far                                                                         ~/Workspace/pr-watch                       │
+│                                                                                             + 3 other Claude sessions on this Mac        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: build ███████▊── 32/~42 min · release ~01:06 · tests job off · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %
+
+=== The bug runner's card in each state, as in a 140-column pane, and the status line ===
+-- building+shipping
+╭──────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  building                                                                 │
+│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
+│ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:12                         │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
+│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
+│ ✓ Check   01:20           scripts parse                                                  │
+│ ✓ Push    01:21           to main                                                        │
+│ ⠋ Release 1 of ~3 min     v1.77.1 · being cut                                            │
+│ ◐ Next bug: The bug runner's second item has a rather long title so that …  2 of ~15 min │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+status: build █████████▌ 59/~42 min · release ~01:22 · bug release 1/~3 min · tests job off · week 19 %
+-- waiting
+╭──────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  waiting for a bug                                                        │
+│ No bug in its list. It looks at main every 5 min.                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %
+-- stopped
+╭──────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  stopped at 01:40                                                         │
+│ why   the build session did not finish                                                   │
+│ on    The bug runner's second item has a rather long title so that it gets cut in the l… │
+│ run-queue.sh start starts it again.                                                      │
+│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
+│  abcdef1    1.10 M units · 40 replies   release ~01:13                                   │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━━━━━━━━━ │
+│ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
+│ ✓ Check   01:20           scripts parse                                                  │
+│ ✓ Push    01:21           to main                                                        │
+│ ◌ Release –               next patch, v1.76.4                                            │
+│  ‖  Next bug held: test_the_setup_page_chooses_your_team fails on v1.76.3                │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+status: build █████████▌ 59/~42 min · release ~01:22 · ✕ bug runner stopped · tests job off · week 19 %
+-- off
+╭──────────────────────────────────────────────────────────────────────────────────────────╮
+│ BUGS IN FLIGHT  not running                                                              │
+│ run-queue.sh start starts it.                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %
 
 === The Tests job card in each state, 47 columns (its place in a 140-column pane), and the status line ===
 -- running
@@ -196,7 +300,7 @@ status: build ███████▊── 32/~42 min · release ~01:06 · tes
 │ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ends ~01:09 · ~1179 tests                   │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · tests v1.76.3 12/~36 min · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests v1.76.3 12/~36 min · week 19 %
 -- running-failing
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
@@ -204,14 +308,14 @@ status: build ███████▊── 32/~42 min · release ~01:06 · tes
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━ │
 │ 2 failed so far, rerun later  v1.76.4 waits │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · tests v1.76.3 30/~36 min · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests v1.76.3 30/~36 min · week 19 %
 -- passed
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
 │ ✓ v1.76.3 passed             38 min · 00:33 │
 │ 1179 tests                                  │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · week 19 %
 -- failed
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
@@ -220,14 +324,14 @@ status: build ███████▊── 32/~42 min · release ~01:06 · wee
 │   test_the_setup_page_chooses_your…  queued │
 │   test_the_session_is_kept…  already queued │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · v1.76.3 tests failed · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · v1.76.3 tests failed · week 19 %
 -- idle
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  waits for the next release       │
 │ ✓ v1.76.3 passed             38 min · 00:33 │
 │ 1179 tests                                  │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · week 19 %
 -- off
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  not running                      │
@@ -235,4 +339,4 @@ status: build ███████▊── 32/~42 min · release ~01:06 · wee
 │ run-queue.sh start starts it.               │
 │ It stopped during v1.76.3.                  │
 ╰─────────────────────────────────────────────╯
-status: build ███████▊── 32/~42 min · release ~01:06 · tests job off · week 18 %
+status: build █████████▌ 59/~42 min · release ~01:22 · tests job off · week 19 %

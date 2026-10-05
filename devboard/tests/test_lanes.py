@@ -1,0 +1,107 @@
+"""progress.py's two runners: the feature runner's lines and the bug runner's ("[bugs] ") read apart, and the bug
+runner's state from made-up log lines and process tables. Nothing real is read but WORK.md on main (via --work, a file
+made here).
+
+    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+"""
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+WORK.write("# Work\n\n## Bugs (in order)\n\n1. **A bug.** *(S · bug)* Text.\n2. **Another bug.** *(S · bug)* Text.\n\n"
+           "## Queue (in order)\n\n1. **A feature.** *(M · feature)* Text.\n\n## Later\n")
+WORK.close()
+argv, sys.argv = sys.argv, ["progress.py", "--work", WORK.name]
+spec = importlib.util.spec_from_file_location("progress", os.path.join(HERE, "..", "..", "progress.py"))
+P = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(P)
+sys.argv = argv
+
+LOG = [
+    "2026-10-06 01:00 start: A feature. (while the item before is tested)",
+    "2026-10-06 01:00 [bugs] start: A bug.",
+    "2026-10-06 01:00 tests v1.77.0: the full suite, beside the builds",
+    "2026-10-06 01:15 [bugs]   build session: READY abcdef1234 A bug. · 1.00 M units since 2026-10-05T22:00:00Z (40 replies)",
+    "2026-10-06 01:15 [bugs]   abcdef1 does not parse: bin/x.py",
+    "2026-10-06 01:18 [bugs]   fix session: READY 1234567890 fix · 0.20 M units since 2026-10-05T22:16:00Z (9 replies)",
+    "2026-10-06 01:18 [bugs]   1234567 parses (the tests job tests its release)",
+    "2026-10-06 01:19 [bugs]   pushed 1234567 to main",
+    "2026-10-06 01:23 [bugs]   released v1.77.1",
+    "2026-10-06 01:30   build session: READY fedcba9876 A feature. · 5.00 M units since 2026-10-05T22:00:00Z (200 replies)",
+    "2026-10-06 01:30   fedcba9 parses (the tests job tests its release)",
+    "2026-10-06 01:31   pushed fedcba9 to main",
+    "2026-10-06 01:35   released v1.78.0",
+    "2026-10-06 01:36 [bugs] no bugs queued: waiting for one",
+]
+LOOP = ("9001", "1", 900, "/bin/bash /x/run-queue.sh loop")
+FEATURE_LOOP = ("8001", "1", 900, "/bin/bash /x/run-queue.sh loop")
+BUILD = ("9002", "9001", 120, "claude -p You are a fresh pr-watch build session")
+
+
+class Lanes(unittest.TestCase):
+    def test_the_bug_runners_lines_are_its_own_with_the_tag_taken_off(self):
+        _, job = P.TJ.parse(LOG)
+        items, bugs = P.lanes(LOG, job)
+        self.assertFalse([l for l in items if "[bugs]" in l or "tests v" in l])
+        self.assertEqual(bugs[0], "2026-10-06 01:00 start: A bug.")
+        self.assertEqual(bugs[-2], "2026-10-06 01:23   released v1.77.1")
+        self.assertEqual(P.shipping(items, "", None)["commit"], "fedcba9")      # each runner's own item
+        self.assertEqual(P.shipping(bugs, "", None)["commit"], "1234567")
+        self.assertEqual(P.build_minutes(items), 30)
+        self.assertEqual(P.build_minutes(bugs), 15)
+
+    def test_the_bug_runner_waits_builds_stops_or_is_off(self):
+        _, job = P.TJ.parse(LOG)
+        items, bugs = P.lanes(LOG, job)
+        tree = {"9001", "9002"}
+        state = lambda table, lines: P.bug_runner(lines, table, tree, [], items)["runner"]["state"]
+        self.assertEqual(state([FEATURE_LOOP, LOOP], bugs), "waiting")
+        self.assertEqual(state([FEATURE_LOOP, LOOP, BUILD], bugs + ["2026-10-06 01:40 start: Another bug."]), "building")
+        self.assertEqual(state([FEATURE_LOOP], bugs + ["2026-10-06 01:50 stopping: the build session did not finish"]), "stopped")
+        self.assertEqual(state([FEATURE_LOOP], []), "off")
+        b = P.bug_runner(bugs + ["2026-10-06 01:40 start: Another bug."], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
+        self.assertEqual(b["building"]["item"], "Another bug.")
+        q = P.queue(None, b["building"]["item"])
+        self.assertEqual([(i["title"], i["building"]) for i in q["bugs"]], [("A bug", False), ("Another bug", True)])
+        self.assertEqual([(i["title"], i["building"]) for i in q["next"]], [("A feature", False)])
+
+    def test_a_fix_in_one_runner_never_takes_the_others_build(self):
+        _, job = P.TJ.parse(LOG)
+        items, bugs = P.lanes(LOG, job)
+        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "boardstate.py"))
+        bs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bs)
+        subjects = {"abcdef1": "A bug, first", "1234567": "A bug", "fedcba9": "A feature"}
+        real, bs.run = bs.run, lambda *c: "".join(f"{s[:7]}\t{s}\t{subjects[s[:7]]}\n" for s in c[6:] if s[:7] in subjects)
+        try:
+            self.assertEqual(bs.costs(bugs, "/repo")["by_subject"], {"A bug": 1.2})
+            self.assertEqual(bs.costs(items, "/repo")["by_subject"], {"A feature": 5.0})
+        finally:
+            bs.run = real
+
+    def test_a_stopped_bug_runner_is_stuck_and_an_off_one_only_with_bugs_waiting(self):
+        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "boardstate.py"))
+        bs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bs)
+        base = {"runner": {"running": True}, "watchdog": {"running": True, "doctors": 0, "doctors_max": 3}, "failing": [], "testing": None}
+        stop = {"item": "A bug.", "why": "the build session did not finish", "time": "01:40"}
+        rows = bs.stuck(dict(base, bugs={"runner": {"state": "stopped", "stopped": stop}, "queue": {"count": 1}}), "", [], None)
+        self.assertEqual([(r["key"], r["tone"], r["what"]) for r in rows],
+                         [("bugs-stopped:01:40:A bug.", "error", "bug runner stopped: the build session did not finish")])
+        off = lambda n: bs.stuck(dict(base, bugs={"runner": {"state": "off", "stopped": None}, "queue": {"count": n}}), "", [], None)
+        self.assertEqual([r["what"] for r in off(2)], ["2 bugs wait: the bug runner is not running"])
+        self.assertEqual(off(0), [])
+
+    def test_the_plain_line_says_the_bug_runners_state(self):
+        b = {"runner": {"state": "waiting"}, "flight": None, "building": None, "queue": {"count": 0}, "inbox": ["x"]}
+        self.assertEqual(P.bug_words(b), "Bug runner: waiting for a bug (it looks at main every 5 min); 1 in inbox/bugs.")
+        off = dict(b, runner={"state": "off"}, inbox=[], queue={"count": 2})
+        self.assertEqual(P.bug_words(off), "Bug runner: not running (run-queue.sh start starts it); 2 bugs in its list.")
+
+
+if __name__ == "__main__":
+    unittest.main()

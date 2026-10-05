@@ -13,28 +13,50 @@ export const kindSeg = (size, kind) => ({ t: size + ' · ' + kind, ...(KIND_COLO
 const shortTest = (test) => test.split('.').pop()
 export const units = (m) => (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + ' M units'
 
-export const QUEUE_ROWS = 4                       // Next up shows this many items; the rest scroll into them
+export const QUEUE_ROWS = 4                       // a list shows this many items; the rest scroll into them
 export const clampTop = (top, n) => Math.max(0, Math.min(top, n - QUEUE_ROWS))
 
-// The whole queue, QUEUE_ROWS at a time from `top`: the wheel over the card or its ▲ ▼ move the window (register.js)
-export function nextUp(d, w, top = 0) {
-  const q = d.queue || { next: [], count: 0 }
+// The lists that scroll, by card key: their items and their ▲ ▼ buttons (register.js moves them)
+export const LISTS = {
+  next: { items: (d) => ((d && d.queue) || {}).next || [], up: 'q-up', down: 'q-down' },
+  bugs: { items: (d) => ((d && d.bugs && d.bugs.queue) || {}).next || [], up: 'b-up', down: 'b-down' },
+}
+
+// One list, QUEUE_ROWS at a time from `top`: the wheel over the card or its ▲ ▼ move the window (register.js). The
+// item its runner builds now is in the running blue with a light that moves along it (a painted title)
+function listCard(key, w, title, items, count, top, empty, more = []) {
   const iw = inside(w)
-  const from = clampTop(top, q.next.length)
-  const shown = q.next.slice(from, from + QUEUE_ROWS)
-  const kindW = Math.max(0, ...q.next.map((i) => width(i.size + ' · ' + i.kind)))   // all of them: no jump as it scrolls
+  const from = clampTop(top, items.length)
+  const shown = items.slice(from, from + QUEUE_ROWS)
+  const kindW = Math.max(0, ...items.map((i) => width(i.size + ' · ' + i.kind)))   // all of them: no jump as it scrolls
   const rows = shown.map((i, k) => {
     const kind = kindSeg(i.size, i.kind)
-    return line('n' + k, iw, [{ t: padStart(String(i.n), 2) + '  ', d: true }, { t: i.title, ...(i.building ? { b: true } : {}) }],
-      { right: [{ ...kind, t: pad(kind.t, kindW) }] })
+    const n = { t: padStart(String(i.n), 2) + '  ', ...(i.building ? { c: 'permission', b: true } : { d: true }) }
+    const name = !i.building ? { t: i.title } : (() => {
+      const text = cut(i.title, Math.max(1, iw - kindW - 2 - width(n.t)))
+      return { paint: 'shimmer', key: 'shine-' + key, columns: width(text), draw: { kind: 'shimmer', text, live: true } }
+    })()
+    return line(key + k, iw, [n, name], { right: [{ ...kind, t: pad(kind.t, kindW) }] })
   })
-  const scrolls = q.next.length > QUEUE_ROWS
-  const extra = scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + q.count : q.count + ' in the queue'
-  return card('next', w, [
-    eyebrow('next-h', iw, 'Next up', extra,
-      scrolls ? { buttons: [{ key: 'q-up', label: '▲' }, { key: 'q-down', label: '▼' }] } : {}),
-    ...(rows.length ? rows : [line('n0', iw, [{ t: 'The queue is empty.', d: true }])]),
+  const scrolls = items.length > QUEUE_ROWS
+  const extra = scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + items.length : count
+  return card(key, w, [
+    eyebrow(key + '-h', iw, title, extra,
+      scrolls ? { buttons: [{ key: LISTS[key].up, label: '▲' }, { key: LISTS[key].down, label: '▼' }] } : {}),
+    ...(rows.length ? rows : [line(key + '0', iw, [{ t: empty, d: true }])]),
+    ...more.map((segs, i) => line(key + '-m' + i, iw, segs)),
   ])
+}
+
+export const nextUp = (d, w, top = 0) =>
+  listCard('next', w, 'Next up', LISTS.next.items(d), ((d.queue || {}).count || 0) + ' in the queue', top, 'The queue is empty.')
+
+// The bug runner's list (WORK.md's Bugs), and what waits in inbox/bugs for its next build
+export function bugList(d, w, top = 0) {
+  const inbox = (d.bugs && d.bugs.inbox) || []
+  const n = LISTS.bugs.items(d).length
+  return listCard('bugs', w, 'Bugs', LISTS.bugs.items(d), n ? n + ' queued for the bug runner' : 'the bug runner\'s list', top, 'No bugs queued.',
+    inbox.length ? [[{ t: '+ ' + inbox.length + ' in inbox/bugs: ', c: 'inactive' }, { t: inbox.join(' · '), d: true }]] : [])
 }
 
 export function released(d, w) {
@@ -116,8 +138,9 @@ export function sessions(d, w, ui, wide) {
   const others = [...s.other].sort((a, b) => (order[a.state] ?? 1) - (order[b.state] ?? 1) || a.minutes - b.minutes)
   const shownOthers = others.slice(0, 8)
   const groups = [
-    group('g-runner', gw, 'Runner', s.runner.length, s.runner.flatMap((r) => session('s-' + r.pid, gw,
-      { name: r.label + ' · pid ' + r.pid, state: 'busy', minutes: r.minutes, folder: r.cost != null ? r.cost.toFixed(2) + ' M units so far' : '' },
+    group('g-runner', gw, 'Runners', s.runner.length, s.runner.flatMap((r) => session('s-' + r.pid, gw,
+      { name: (r.lane === 'bugs' ? 'bug ' : '') + r.label + ' · pid ' + r.pid, state: 'busy', minutes: r.minutes,
+        folder: r.cost != null ? r.cost.toFixed(2) + ' M units so far' : '' },
       { bold: true, buttons: [{ key: 'end-' + r.pid, label: 'End', end: r }] })),
       d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
         ? 'The tests job runs without a Claude session.' : 'No runner session now.'),

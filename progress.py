@@ -32,6 +32,7 @@ run = lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip(
 now = datetime.datetime.now()
 JSON = "--json" in sys.argv
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
+BUGS = "[bugs] "                                     # the bug runner's lines in queue.log start with it (LANE=bugs)
 SETTLED = re.compile(r"ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
 
 
@@ -44,7 +45,11 @@ def load(path):
 
 BOARD = load(os.path.join(T, "boardstate.py")) if JSON else None   # the dev board's other readers (read only)
 TJ = load(os.path.join(T, "testsjob.py"))                           # the tests job: its state file and its log lines
-TESTS_JOB = sys.argv[sys.argv.index("--tests-job") + 1] if "--tests-job" in sys.argv else os.path.join(T, "tests-job.json")
+arg = lambda name, default: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+TESTS_JOB = arg("--tests-job", os.path.join(T, "tests-job.json"))
+LOG = arg("--log", os.path.join(T, "queue.log"))      # --log, --work: another queue.log and WORK.md (a check of states)
+WORK = arg("--work", "")
+GATE = arg("--gate", os.path.join(T, "gate.json"))   # --gate: another gate.json (the board's box writes the live one)
 
 
 def since():
@@ -112,6 +117,59 @@ def of_job(pid, table):
         if re.search(r"run-queue\.sh tests", parent.get(pid, (None, ""))[1]):
             return True
     return False
+
+
+def lanes(log, job):
+    """(the feature runner's lines, the bug runner's lines): the tests job's left out, the bug runner's "[bugs] " taken
+    off, so one reader serves both."""
+    items, bugs = [], []
+    for i, l in enumerate(log):
+        if i in job:
+            continue
+        if l[17:].startswith(BUGS) and stamp(l):
+            bugs.append(l[:17] + l[17 + len(BUGS):])
+        else:
+            items.append(l)
+    return items, bugs
+
+
+def bug_tree(table):
+    """The processes the bug runner started (its tmux session pr-watch-bugs and all under it): its loop, its build
+    and fix sessions, its push and release. Both runners run the same script with the same arguments."""
+    roots = set(run("tmux", "list-panes", "-t", "pr-watch-bugs", "-F", "#{pane_pid}").split())
+    children = {}
+    for pid, ppid, _, _ in table:
+        children.setdefault(ppid, []).append(pid)
+    found, todo = set(), list(roots)
+    while todo:
+        pid = todo.pop()
+        if pid not in found:
+            found.add(pid)
+            todo += children.get(pid, [])
+    return found
+
+
+def note_of(pid):
+    """A runner session's last words (its latest text), from its own transcript: both runners write live.log at once."""
+    try:
+        sid = json.load(open(os.path.expanduser(f"~/.claude/sessions/{pid}.json")))["sessionId"]
+        path = glob.glob(os.path.expanduser(f"~/.claude/projects/*/{sid}.jsonl"))[0]
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400000))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, ValueError, KeyError, IndexError):
+        return None
+    for raw in reversed(tail):
+        try:
+            event = json.loads(raw)
+        except ValueError:
+            continue
+        texts = [b["text"] for b in ((event.get("message") or {}).get("content") or []) if isinstance(b, dict)
+                 and b.get("type") == "text" and b.get("text", "").strip()] if event.get("type") == "assistant" else []
+        if texts:
+            return " ".join(texts[-1].split())
+    return ""
 
 
 def suites(table):
@@ -187,9 +245,9 @@ def rerunning(mine):
     return {"what": what, "minutes": rerun[0][0] // 60}
 
 
-def releasing(table):
-    """bin/release.sh cutting a release now: {version, minutes, seconds}."""
-    found = [p for p in procs(r"bin/release\.sh v\d", None, table)]
+def releasing(table, tree, bugs=False):
+    """bin/release.sh cutting a release now for that runner (the two take turns): {version, minutes, seconds}."""
+    found = [p for p in procs(r"bin/release\.sh v\d", None, table) if (p[2] in tree) == bugs]
     if not found:
         return None
     m = re.search(r"release\.sh (v\S+)", found[0][1])
@@ -215,16 +273,20 @@ def tests_job(log, table, jobs):
     return TJ.block(state, log, now, alive, live, latest)
 
 
-def building(log, table, sessions):
-    found = procs(r"claude -p You are a fresh pr-watch", table=table)
+def building(log, table, sessions, tree, bugs=False):
+    """The build session of that runner (the feature runner's, or with <bugs> the bug runner's) and its last note."""
+    every = procs(r"claude -p You are a fresh pr-watch", table=table)
+    found = [p for p in every if (p[2] in tree) == bugs]
     starts = [l for l in log if " start: " in l]
     if not (found and starts):
         return None
-    notes = [l for l in open(os.path.join(T, "live.log")).read().splitlines() if " note " in l[:12]]
+    note = note_of(found[0][2])
+    if note is None and len(every) == 1:              # no transcript: live.log, when only one session writes it
+        notes = [l for l in open(os.path.join(T, "live.log")).read().splitlines() if " note " in l[:12]]
+        note = notes[-1][12:].strip() if notes else ""
     own = next((s for s in sessions if s["pid"] == found[0][2]), {})
     return {"item": starts[-1].split("start: ", 1)[1].split(" (while")[0], "minutes": found[0][0] // 60,
-            "seconds": found[0][0], "note": notes[-1][12:].strip() if notes else "", "label": own.get("label", ""),
-            "cost": own.get("cost")}
+            "seconds": found[0][0], "note": note or "", "label": own.get("label", ""), "cost": own.get("cost")}
 
 
 def build_minutes(log):
@@ -240,10 +302,11 @@ def build_minutes(log):
     return round(statistics.median(took[-10:])) if took else None
 
 
-def size_kind(item, sha=""):
-    """The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's."""
+def size_kind(item, sha="", folder="pr-watch-dev"):
+    """The item's size and kind, from the WORK.md its commit was built on, else the build's own folder (read only),
+    else main's."""
     try:
-        built_on = open(f"{W}/pr-watch-dev/WORK.md").read()
+        built_on = open(f"{W}/{folder}/WORK.md").read()
     except OSError:
         built_on = ""
     for text in (run("git", "-C", REPO, "show", f"{sha}~1:WORK.md") if sha else "", built_on,   # the build takes it out
@@ -361,13 +424,15 @@ def usage():
         return None
     calendar = re.search(r"calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))", line)
     try:
-        gate = json.load(open(os.path.join(T, "gate.json")))
-    except (OSError, ValueError):
-        gate = {"points": 15}
+        with open(GATE) as f:
+            points = json.load(f)["points"]
+    except (OSError, ValueError, KeyError):
+        points = 15
     return {"window": int(m.group(1)), "window_resets": (m.group(2) or "").replace("resets ", ""), "week": int(m.group(3)),
             "week_resets": m.group(4) or "", "calendar": int(calendar.group(1)) if calendar else None,
-            "pace": calendar.group(2) if calendar else "", "gate_points": gate["points"],
-            "gate_open_from_used": gate.get("open_from_used"), "estimated": "≈" in line}
+            "pace": calendar.group(2) if calendar else "", "gate_points": points,
+            "gate_open_from_used": 100 - points,           # usage.py: the gate is off once the week reaches 100 - points
+            "estimated": "≈" in line}
 
 
 def cost(pid):
@@ -398,16 +463,16 @@ def cost(pid):
     return round(total / 1e6, 2)
 
 
-def sessions(table):
-    """The runner's own claude -p sessions (each next to its live.py, which names it), the other Claude Code sessions
-    in pr-watch's folders (claude agents --json; the rest only counted), and the installed PR Watch's review windows
-    (its own tmux server)."""
+def sessions(table, tree):
+    """The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug
+    runner's), the other Claude Code sessions in pr-watch's folders (claude agents --json; the rest only counted), and
+    the installed PR Watch's review windows (its own tmux server)."""
     labels = {}
     for pid, ppid, _, command in table:
         m = re.search(r"live\.py (\S+) (\S+)$", command)
         if m:
             labels[ppid] = m.group(2)
-    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid)}
+    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": "bugs" if pid in tree else ""}
            for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
     mine = {s["pid"] for s in own}
     try:
@@ -425,11 +490,16 @@ def sessions(table):
     return own, other, ours, len(rest) - len(other)
 
 
-def queue(building_item):
-    text = run("git", "-C", REPO, "show", "origin/main:WORK.md")
+def queue(building_item, building_bug=None):
+    """WORK.md's Queue (the feature runner's) and Bugs (the bug runner's) lists on main, the item each builds now
+    marked; what waits for the maintainer; the last flaky tests."""
+    text = open(WORK).read() if WORK else run("git", "-C", REPO, "show", "origin/main:WORK.md")
     section = lambda head: text.split(f"\n## {head}", 1)[1].split("\n## ", 1)[0] if f"\n## {head}" in text else ""
-    items = [{"n": int(n), "title": t.rstrip("."), "size": s, "kind": k, "building": t == building_item}
-             for n, t, s, k in re.findall(r"^(\d+)\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", section("Queue"), re.M)]
+    same = lambda a, b: bool(a and b) and a.rstrip(".") == b.rstrip(".")
+    listed = lambda head, now: [{"n": int(n), "title": t.rstrip("."), "size": s, "kind": k, "building": same(t, now)}
+                                for n, t, s, k in re.findall(r"^(\d+)\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", section(head), re.M)]
+    items = listed("Queue", building_item)
+    bugs = listed("Bugs", building_bug)
     waiting = section("Waiting for the maintainer").split("\n", 1)[-1]
     parked = [re.sub(r"\*\*(.+?)\*\*.*", r"\1", l.split(" ", 1)[1]) for l in waiting.splitlines()
               if re.match(r"(- |\d+\. )\*\*", l)]
@@ -437,7 +507,7 @@ def queue(building_item):
         flaky = [l.split(None, 3) for l in open(os.path.join(T, "flaky.log")).read().splitlines() if l.strip()][-5:]
     except OSError:
         flaky = []
-    return {"next": items, "count": len(items), "parked": parked,                # all of it: the board scrolls
+    return {"next": items, "count": len(items), "parked": parked, "bugs": bugs,  # all of it: the board scrolls
             "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}
 
 
@@ -525,7 +595,8 @@ def flight(log, d):
         stages = [{"name": "Build", "state": "done", "value": str(built) if built is not None else "✓", "unit": "min" if built is not None else "",
                    "detail": f"{hm(stamp(log[began]))} – {hm(stamp(log[ready]))} · ready" if began is not None else "ready",
                    "weight": built or d.get("build_minutes") or 30}]
-        fixing = any(r["label"] == "fix" for r in (d.get("sessions") or {}).get("runner", []))
+        fixing = any(r["label"] == "fix" and r.get("lane", "") == d.get("lane", "")
+                     for r in (d.get("sessions") or {}).get("runner", []))
         stages.append(check_stage(t, rerun, s, fixing))
         kind, version = next_version(sha)
         p, r = (s or {}).get("push", "waits"), (s or {}).get("release", "waits")
@@ -562,7 +633,7 @@ def flight(log, d):
                   {"name": "Release", "state": "waits", "value": "–", "unit": "", "detail": "after the push", "weight": release_min}]
         eta = f"{now + datetime.timedelta(minutes=max(0, exp - b['minutes']) + push_min + release_min):%H:%M}"
         subject = {"item": b["item"].rstrip("."), "commit": "", "units": b.get("cost"), "replies": None, "release_eta": eta}
-    size, kind_ = size_kind(subject["item"], subject["commit"])
+    size, kind_ = size_kind(subject["item"], subject["commit"], d.get("folder", "pr-watch-dev"))
     after = None
     if shipping and b:
         after = {"state": "building", "item": b["item"].rstrip("."), "minutes": b["minutes"], "expected": b.get("expected")}
@@ -575,12 +646,49 @@ def flight(log, d):
     return {**subject, "size": size, "kind": kind_, "stages": stages, "next": after}
 
 
+def built_waiting(lines, building_now, tested=""):
+    """The item built and not pushed yet (its READY after the last push), while nothing builds."""
+    last_push = max((i for i, l in enumerate(lines) if "pushed " in l), default=-1)
+    ready = [l for l in lines[last_push + 1:] if "build session: READY" in l and l.split("READY ")[1][:7] != tested]
+    return ready[-1].split("READY ")[1].split(" ", 1)[1].split(" · ")[0] if ready and not building_now else None
+
+
+def bug_runner(lines, table, tree, own, items):
+    """The bug runner (tmux pr-watch-bugs, LANE=bugs: WORK.md's Bugs list, beside the feature runner): its state
+    (building, shipping, waiting for a bug, paused, stopping, stopped, or off: never started), its build and what it
+    ships. <lines>: its own queue.log lines, "[bugs] " taken off."""
+    alive = bool([p for p in procs(r"run-queue\.sh loop", table=table) if p[2] in tree])
+    b = building(lines, table, own, tree, bugs=True)
+    if b:
+        b["expected"] = build_minutes(lines) or build_minutes(items)
+        b["size"], b["kind"] = size_kind(b["item"], "", "pr-watch-bugs")
+    rel = releasing(table, tree, bugs=True)
+    ship = shipping(lines, "", rel)
+    shipping_now = bool(ship and not ship.get("parked") and not all(ship[k] == "done" for k in ("check", "push", "release")))
+    last = lines[-1] if lines else ""
+    stop = None if alive else stopped(lines)
+    if not alive:
+        state = "stopped" if stop else "off"
+    elif os.path.exists(os.path.join(T, "STOP-bugs")):
+        state = "stopping"
+    elif paused(lines):
+        state = "paused"
+    else:
+        state = "building" if b else "shipping" if shipping_now else "waiting" if (
+            "no bugs queued" in last or os.path.exists(os.path.join(T, ".bugs-idle"))) else "running"
+    return {"runner": {"running": alive, "state": state, "last": last[11:], "stopped": stop, "paused": paused(lines),
+                       "stopping": state == "stopping"},
+            "building": b, "ship": ship, "releasing": rel, "waiting": built_waiting(lines, b),
+            "inbox": [open(f).read().split("**")[1] for f in sorted(glob.glob(os.path.join(T, "inbox", "bugs", "*.item")))]}
+
+
 def main():
     start = since()
-    log = open(os.path.join(T, "queue.log")).read().splitlines()
+    log = open(LOG).read().splitlines()
     _, job = TJ.parse(log)
-    items = [l for i, l in enumerate(log) if i not in job]   # the items' lines: the tests job's interleave with them
+    items, bug_lines = lanes(log, job)                # the feature runner's lines and the bug runner's, apart
     table = ps()
+    tree = bug_tree(table)
     fetch()
     data = {"now": f"{now:%H:%M}"}
     data["released"] = releases([l for l in log if " released v" in l and stamp(l) and stamp(l) > start])
@@ -589,17 +697,15 @@ def main():
     mine, jobs = suites(table)
     data["testing"] = testing(mine, durations)
     data["rerunning"] = rerunning(mine)
-    data["releasing"] = releasing(table)
-    own, other, reviews, elsewhere = sessions(table) if JSON else ([], [], [], 0)
-    data["building"] = building(items, table, own)
-    last_push = max((i for i, l in enumerate(items) if "pushed " in l), default=-1)
+    data["releasing"] = releasing(table, tree)
+    own, other, reviews, elsewhere = sessions(table, tree) if JSON else ([], [], [], 0)
+    data["building"] = building(items, table, own, tree)
     tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
-    waiting = [l for l in items[last_push + 1:] if "build session: READY" in l and l.split("READY ")[1][:7] != tested]
-    data["waiting"] = (waiting[-1].split("READY ")[1].split(" ", 1)[1].split(" · ")[0]
-                       if waiting and not data["building"] else None)
+    data["waiting"] = built_waiting(items, data["building"], tested)
     data["inbox"] = [open(f).read().split("**")[1] for f in sorted(glob.glob(os.path.join(T, "inbox", "*.item")))]
     last = items[-1] if items else ""
-    running = bool(procs(r"run-queue.sh (loop|push|ship|fix)", table=table))   # a hand restart (push or ship first, then start) runs too
+    running = bool([p for p in procs(r"run-queue.sh (loop|push|ship|fix)", table=table)   # a hand restart (push or ship
+                    if p[2] not in tree])                                                 # first, then start) runs too
     data["runner"] = {"running": running, "last": last[11:], "paused": paused(items),
                       "stopped": None if running else stopped(items)}
     data["failing"] = failing(items)
@@ -617,9 +723,13 @@ def main():
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
     data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
+    data["bugs"] = bug_runner(bug_lines, table, tree, own, items)
+    data["queue"] = queue(data["building"]["item"] if data["building"] else None,
+                          data["bugs"]["building"]["item"] if data["bugs"]["building"] else None)
+    data["bugs"]["queue"] = {"next": data["queue"].pop("bugs"), "count": 0}
+    data["bugs"]["queue"]["count"] = len(data["bugs"]["queue"]["next"])
     if JSON:
         data["sessions"] = {"runner": own, "other": other, "reviews": reviews, "elsewhere": elsewhere}
-        data["queue"] = queue(data["building"]["item"] if data["building"] else None)
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-5:])[::-1]
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
     if data["building"]:
@@ -628,12 +738,19 @@ def main():
     data["suite_minutes"] = TJ.suite_minutes(log)
     data["ship"] = shipping(items, data["testing"]["commit"] if data["testing"] else "", data["releasing"])
     data["flight"] = flight(items, data)
+    bugs = data["bugs"]
+    bugs["flight"] = flight(bug_lines, {**bugs, "testing": None, "rerunning": None, "queue": bugs["queue"],
+                                        "sessions": data.get("sessions"), "lane": "bugs", "folder": "pr-watch-bugs"})
+    bugs.pop("releasing")
     if JSON:
         paid = BOARD.costs(items, REPO)               # what builds cost: the usual one, and what each release shipped
+        paid_bugs = BOARD.costs(bug_lines, REPO)      # each runner's own: a fix session follows its own lane's check
         data["usual_build"] = paid["usual"]
+        bugs["usual_build"] = paid_bugs["usual"] or paid["usual"]
+        by_subject = {**paid["by_subject"], **paid_bugs["by_subject"]}
         for r in data["releases"]:
             prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{r['tag']}^")
-            spent = [paid["by_subject"].get(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{r['tag']}").splitlines()]
+            spent = [by_subject.get(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{r['tag']}").splitlines()]
             r["cost"] = round(sum(c for c in spent if c), 2) if any(spent) else None
         data["stuck"] = BOARD.stuck(data, BOARD.state_dir(), reviews, now)
         print(json.dumps(data))
@@ -655,6 +772,27 @@ def ship_words(x):
     return f"{name} {x['detail']}"
 
 
+def bug_words(b):
+    """The bug runner in one plain line."""
+    r, f, n = b["runner"], b["flight"], b["queue"]["count"]
+    listed = (f"{n} bug{'s' if n != 1 else ''} in its list" if n else "no bug in its list") \
+        + (f", {len(b['inbox'])} in inbox/bugs" if b["inbox"] else "")
+    if r["state"] == "off":
+        return f"Bug runner: not running (run-queue.sh start starts it); {listed}."
+    if r["state"] == "stopped":
+        s = r["stopped"]
+        return f"Bug runner: stopped at {s['time']}{' on ' + s['item'].rstrip('.') if s['item'] else ''}: {s['why']}; {listed}."
+    if r["state"] == "waiting":
+        return "Bug runner: waiting for a bug (it looks at main every 5 min)" + (f"; {len(b['inbox'])} in inbox/bugs" if b["inbox"] else "") + "."
+    doing = ""
+    if b["building"]:
+        doing = f"building {b['building']['item'].rstrip('.')} ({b['building']['minutes']} min in)"
+    if f and f["commit"]:
+        doing = (doing + "; " if doing else "") + f"shipping {f['item']} ({f['commit']}): " + ", ".join(ship_words(x) for x in f["stages"][1:])
+    state = {"paused": "paused by the usage gate", "stopping": "stops after this bug"}.get(r["state"], "")
+    return "Bug runner: " + "; ".join(x for x in (state, doing, listed) if x) + "."
+
+
 def text(d, start):
     lines = [f"Released {r['tag']} ({r['time']}): " + "; ".join(r["titles"]) for r in d["released"]]
     if not d["released"]:
@@ -672,6 +810,7 @@ def text(d, start):
         lines.append("Built, next to ship: " + d["waiting"])
     if d["tests_job"]:
         lines.append(TJ.words(d["tests_job"]))
+    lines.append(bug_words(d["bugs"]))
     if d["inbox"]:
         lines.append("Inbox (joins the queue at the next build): " + "; ".join(d["inbox"]))
     r = d["runner"]
@@ -689,8 +828,7 @@ def text(d, start):
         lines.append("The watchdog is not running (run-queue.sh start starts it).")
     u = d["usage"]
     if u:
-        rule = f"builds pause at {u['gate_points']:g} % ahead" + (f", never once {u['gate_open_from_used']:g}% of the week is used"
-                                                                if u["gate_open_from_used"] is not None else "")
+        rule = f"builds pause at {u['gate_points']:g} % ahead, off from {u['gate_open_from_used']:g} % of the week"
         against = (f", {u['pace']} of the calendar ({u['calendar']}%; {rule})"
                    if u["calendar"] is not None else "").replace("on pace of the calendar", "on pace with the calendar")
         lines.append(f"Usage: {u['week']}% of the week{against}.")   # the week only: the 5-hour windows never run out (2026-10-04)

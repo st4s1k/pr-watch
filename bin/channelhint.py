@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
+import channelwords  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -92,7 +93,7 @@ def line(config, session, folder, now=None):
     if not found:
         return ""
     record, review = found
-    count = sum(1 for item in review.get("findings") or [] if isinstance(item, dict) and not item.get("mark"))
+    count = len(channelwords.open_findings(review))
     if not count or not first_time(config, record, session, now or prwatch.clock()):
         return ""                                         # nothing left open: the channel's turn closes it
     channel.told(config, repo["name"], record["pr"], folder)   # where the review may read your fixes before a push

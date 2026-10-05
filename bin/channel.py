@@ -26,6 +26,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import channelfile  # noqa: E402
+import channelwords  # noqa: E402
 import filelock  # noqa: E402
 import jobwait  # noqa: E402
 
@@ -123,29 +124,6 @@ def join_line(name, alias=None):
 
 # ---------- the first message ----------
 
-def finding_text(finding):
-    """One finding as Copy as prompt gives it (the page's promptOf()), its fix in a code block: what is wrong and a
-    suggested fix, never a step (no fix, test, commit or push line)."""
-    where = finding.get("where")
-    place = f"The PR {where}" if where else (str(finding.get("file") or "The PR")
-                                             + (f":{finding['line']}" if finding.get("line") else ""))
-    text = f"{place}\n{str(finding.get('problem') or '').rstrip()}"
-    fix = str(finding.get("fix") or "").rstrip()
-    return text + (f"\n\nSuggested fix:\n```\n{fix}\n```" if fix.strip() else "")
-
-
-def findings_text(findings):
-    if len(findings) == 1:
-        return "Review finding\n\n" + finding_text(findings[0])
-    return f"Review findings ({len(findings)})\n\n" + "\n\n".join(
-        f"{index}. " + re.sub(r"\n(?!\n)", "\n   ", finding_text(finding)) for index, finding in enumerate(findings, 1))
-
-
-def by_id(findings):
-    """Findings each by its id, in the words of Copy as prompt: "f1 · src/app.py:3 …"."""
-    return "\n\n".join(f"{item['id']} · " + finding_text(item) for item in findings)
-
-
 def local_time(now):
     return now.astimezone().strftime("%Y-%m-%d %H:%M")
 
@@ -154,10 +132,10 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
     """The whole file: the skill's header (participants: review, then the repo's short name) and the first message,
     from review to the repo (said: its (what, body), else every open finding)."""
     other, url = repo["name"], prwatch.pr_url(repo, number)
-    findings = [finding for finding in review.get("findings") or [] if isinstance(finding, dict) and not finding.get("mark")]
+    findings = channelwords.open_findings(review)
     head = str(review.get("head") or "")[:7]
     what, body = said or (f"the open findings of the private review of #{number}",
-                          f"{findings_text(findings) if findings else 'No open findings.'}\n\n{ASK_LINE}")
+                          f"{channelwords.findings_text(findings) if findings else 'No open findings.'}\n\n{ASK_LINE}")
     you = f"`{repo_folder}`" if repo_folder else f"your checkout of {repo['repo']} (join with `{join_line(name, other)}`)"
     return f"""# Chat log `{name}`: {ALIAS} ⇄ {other} · {other} #{number} · findings of its private review
 
@@ -185,6 +163,12 @@ def first_text(config, repo, number, title, review, name, review_folder, repo_fo
 
 # ---------- open, close, the card ----------
 
+def sent_marks(findings, now, after):
+    """The record's "sent" for findings pr-watch put into the channel now, after its file's first `after` messages:
+    each waits for an answer from the other side (bin/channelsend.py)."""
+    return {str(item["id"]): {"at": stamp(now), "after": after} for item in findings if item.get("id")}
+
+
 def opened(config, repo_name, number):
     """The channel of this PR, open or closing, or the note of a closed one (closed), or None."""
     return records(config).get(key_of(repo_name, number))
@@ -192,8 +176,8 @@ def opened(config, repo_name, number):
 
 def open_channel(config, repo, number, title, review, review_folder, now=None, said=None, more=None):
     """Writes the channel of a PR's private review (its file, its registry row, its record) and returns the record;
-    one open already is returned as it is. said: the first message's (what, body), more: fields of the record
-    (bin/channelsend.py: what was sent), else every open finding."""
+    one open already is returned as it is. said: the first message's (what, body), else every open finding; more:
+    fields of the record. The review's open findings are in the first message: each counts as sent."""
     now = now or prwatch.clock()
     key = key_of(repo["name"], number)
     with locked(config):
@@ -206,10 +190,11 @@ def open_channel(config, repo, number, title, review, review_folder, now=None, s
         prwatch.write_text(path, first_text(config, repo, number, title, review, name, review_folder, known, now,
                                               said))
         add_row(config, name, path)
+        # the join line has the alias always: with your folder as the review's, the folder cannot tell the sides apart
         record = {"name": name, "file": path, "repo": repo["name"], "pr": int(number), "openedAt": stamp(now),
                   "lastAt": stamp(now), "mtime": os.path.getmtime(path), "head": review.get("head"),
-                  "line": join_line(name, repo["name"]), **(more or {})}   # the alias always: with your folder
-    #                                                       as the review's, the folder alone cannot tell the two sides apart
+                  "line": join_line(name, repo["name"]), "sent": sent_marks(channelwords.open_findings(review), now, 1),
+                  **(more or {})}
         data[key] = record
         save(config, data)
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: channel {name} opened with the private "

@@ -4,9 +4,11 @@ the PR's channel (bin/channel.py) as one message from the review side, each by i
 prompt (what is wrong and a suggested fix, never a step).
 
 With no channel open, the press opens one first, as Open channel does, with only what was sent as its first message
-(the page copies its join line). A finding sent waits for the channel's answer: until a message from another side
-names its id (not the review's, not pr-watch's, not an ack, leave or close), the card shows "sent 20:58" and a second
-press sends nothing ("Already in api-199 since 20:58"). Once answered, the review's session marks it (bin/selfmark.py).
+(the page copies its join line). Every finding pr-watch puts into the channel counts as sent at that moment: a press,
+the first message of a channel opened by itself or by Open channel (bin/channel.py), a later review's new findings
+(bin/channeltalk.py). A finding sent waits for the channel's answer: until a message from another side names its id
+(not the review's, not pr-watch's, not an ack, leave or close), the card shows "in api-199 since 20:58" and a press
+sends nothing ("Already in api-199 since 20:58"). Once answered, or once its channel closed, Send is back.
 """
 import os
 import re
@@ -18,6 +20,7 @@ sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import channelfile  # noqa: E402
 import channeltalk  # noqa: E402
+import channelwords  # noqa: E402
 import prwatch  # noqa: E402
 
 FROM_CARD = "(Sent from PR Watch's My PRs card.)"      # the review's session reads it was not its own message
@@ -58,12 +61,7 @@ def message(findings, number):
     ids = ", ".join(str(item["id"]) for item in findings)
     what = (f"finding {ids} of the private review of #{number}" if len(findings) == 1
             else f"{len(findings)} findings of the private review of #{number}: {ids}")
-    return what, f"{channel.by_id(findings)}\n\n{channel.ASK_LINE} {FROM_CARD}"
-
-
-def marks(findings, now, after):
-    """The record's "sent" for findings sent now, after the file's first `after` messages."""
-    return {str(item["id"]): {"at": channel.stamp(now), "after": after} for item in findings}
+    return what, f"{channelwords.by_id(findings)}\n\n{channel.ASK_LINE} {FROM_CARD}"
 
 
 def into_open(config, repo_name, number, picked, now):
@@ -80,7 +78,7 @@ def into_open(config, repo_name, number, picked, now):
             what, body = message(fresh, number)
             if not channeltalk.append(record["file"], now, channel.ALIAS, repo_name, what, body):
                 return None, [], {}
-            record.setdefault("sent", {}).update(marks(fresh, now, len(channelfile.sent(record["file"]))))
+            record.setdefault("sent", {}).update(channel.sent_marks(fresh, now, len(channelfile.sent(record["file"]))))
             channel.save(config, data)
         return record, fresh, there
 
@@ -90,7 +88,7 @@ def send(config, repo, number, title, review, review_folder, ids=None, now=None)
     (ok, message, record, opened)."""
     now = now or prwatch.clock()
     name = repo["name"]
-    open_ones = [item for item in (review or {}).get("findings") or [] if isinstance(item, dict) and not item.get("mark")]
+    open_ones = channelwords.open_findings(review)
     picked = open_ones if ids is None else [item for item in open_ones if str(item.get("id")) in ids]
     if not picked:
         return False, (f"{name} #{number}: no open finding {', '.join(ids)}" if ids
@@ -98,7 +96,7 @@ def send(config, repo, number, title, review, review_folder, ids=None, now=None)
     if not live(channel.opened(config, name, number)):
         what, body = message(picked, number)
         record = channel.open_channel(config, repo, number, title, dict(review, findings=picked), review_folder, now,
-                                      said=(what, body), more={"sent": marks(picked, now, 1)})
+                                      said=(what, body))
         if not record.get("already"):
             prwatch.log_action(config["state_dir"], f"{name} PR {number}: sent {what} to channel {record['name']}")
             return (True, f"Sent to {record['name']}, a new channel: copied {record['line']}, paste it in a session "

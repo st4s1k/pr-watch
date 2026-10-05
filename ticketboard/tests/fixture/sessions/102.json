@@ -1,0 +1,1 @@
+{"pid": 102, "sessionId": "s-platform", "cwd": "/work/acme-platform", "kind": "interactive", "entrypoint": "cli", "name": "platform-chat", "status": "idle", "statusUpdatedAt": 700000, "messagingSocketPath": "/tmp/s/102.sock"}

@@ -417,7 +417,6 @@ export default {
    "last": "12:21",
    "new": [],
    "state": "open",
-   "auto": true,
    "watching": false
   }
  ],

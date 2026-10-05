@@ -74,11 +74,25 @@ def flakes_parked():
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
+def unconfirmed(text):
+    """True for an item that changes what the maintainer sees or what runs by itself (not a bug, not a move-out) and
+    carries no Confirmed: line (the maintainer, 2026-10-06: "yes" to queue-add refusing it, after four builds were
+    stopped or redone in one evening on items queued before the look or behaviour was settled)."""
+    m = TAG.search(text)
+    if not m or m.group(2) == "bug" or text.lstrip().startswith("**Move-out:"):
+        return False
+    return "Confirmed:" not in text
+
+
 def main():
-    args = [a for a in sys.argv[1:] if a != "--dry-run"]
+    args = [a for a in sys.argv[1:] if a not in ("--dry-run", "--force")]
     if len(args) != 2:
         sys.exit(__doc__)
     name, text = args[0], open(args[1]).read().strip()
+    if unconfirmed(text) and "--force" not in sys.argv:
+        sys.exit("not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines "
+                 "of what they will see, then add a line Confirmed: \"<their words>\" (memory settle-before-queue; "
+                 "--force for a fix with no choice in it)")
     if name.startswith("flaky-") and flakes_parked():
         print("parked: named in flaky.log, not queued, until the in-place writes item and the suite's set-up item are on main")
         return

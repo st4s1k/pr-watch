@@ -43,7 +43,11 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The rebase comment says only what the PR's readers need.** *(S · bug)* The maintainer: "Auto-rebase by
+1. **Tests never write a file a running app reads in place: one way to change the clock, flaky.json and the fixtures, held by a guard.** *(S · bug)*
+   The maintainer, 2026-10-05: "are the flaky tests actually fixed or do they always spawn new bugs that starve the queue? ... if it is a perpetual loop of spawning bugs, what's the point", then "yes do all three" to: fix the causes by family, not one flaky test at a time. Since 2026-10-03, 28 different tests failed in full runs, most of them passing alone; each one fixed so far stayed fixed, but new ones kept coming, about 3 a day at about 8 M units each. Three of today's fixes had one cause: a test rewrote a file in place (truncate, then write) while the app's loop read it, and a read between the two found it empty or half (471b116: a fixture written without the fake gh's lock; 9673fa8: the clock file read empty). Those commits named the same flaw elsewhere: clock files written in place in test_pages.py (2057, 2086, 2192, 5234), test_server.py (428, 1841, 2695), test_watcher.py (867); fixtures/flaky.json in test_faults.py:121, test_errors.py:494, test_server.py:444, test_watcher.py:241 and 258; and any copy left in test_sessions.py. Now every such write goes through tests/sandbox.py's set_clock(), box.flaky() and change_fixture() (written whole, under the fake gh's lock where it reads them), and a guard test in tests/test_architecture.py fails on any other write of a clock file (PR_WATCH_NOW and the like), flaky.json or a fixture JSON in tests/ (open(..., "w"), write_text, json.dump to them), naming file and line. Every test keeps its assertions. DECISIONS, "A flaky test is a bug", gains: from 2026-10-05 until this item and "The test suite sets up once per class" are both on main, a new flaky test is only named in flaky.log and not queued (the runner's queue-add.py parks it); after that, it is queued as before; with the maintainer's words above. Tests: the guard (fails on a planted in-place write); the moved tests pass alone and in the full run. Also in WORK.md ("Resume here", Usage) and DECISIONS (the queue runner's usage gate): "15 points ahead" becomes "15 % ahead" (the maintainer, 2026-10-05: "6 ahead is unclear in what units, let it say 6% if it is percent").
+2. **The test suite sets up once per class, not once per three tests: one install copied, one Chrome with a private window per test.** *(M · polish)* No visible change. The maintainer: "why are the fixes and tests so slow", then "ok" to this, after "how it won't compromise the quality of the product". Seen 2026-10-04: a full run is 1034 tests in about 20 min on a quiet Mac (WORK.md says 2), 36 to 143 min next to a build; the last five full runs failed, mostly "Chrome did not answer in time" at load 50 to 70. Each part of a class (3 tests) runs install.sh in a fresh sandbox and starts a server (test_pages: 44 times), and each page test starts a Chrome of its own (about 140). Now: (1) install.sh runs once per class into a template; each part gets a copy of it (cp -c, an APFS clone) with every path in it moved to its own folder; a guard test fails when any file or link of a copy points outside its own folder; if that cannot be made clean, this step is dropped and the item ships (2) alone. test_install still installs from scratch. (2) tests/browser.py starts one Chrome per part, each test in a browser context of its own (CDP Target.createBrowserContext: its own cookies, storage and cache, as a new Chrome); a test shows that storage set in one context is not seen in the next. The rule stays: a test never relies on what an earlier test changed. Every test keeps its assertions; none is removed or skipped. WORK.md's "about 2 min" becomes the measured time. (3) The budget (DECISIONS "The suite has a budget, held by counts"): tests/run.sh counts a full run's installs, server starts and Chrome starts and prints them; a ratchet in tests/architecture.json lets them only go down (the first numbers are this item's). Tests: the guard and the context test above; the ratchet; the suite's time before and after, at TEST_JOBS=4, in the commit message. Ahead of the move-outs, ahead of its size (the maintainer's "ok"): every later item's tests run on it.
+   Moved to the top with the in-place writes item (the maintainer, 2026-10-05, on flaky tests that "spawn new bugs that starve the queue": "yes do all three"): with them both on main, new flaky tests are queued again.
+3. **The rebase comment says only what the PR's readers need.** *(S · bug)* The maintainer: "Auto-rebase by
    pr-watch, for the PR's author. is a redundant line, no need for it", then "just a message about the rebase and if
    anything else important as well, but not the apps status and stuff". bin/rebasewords.py comment() keeps: what
    the branch was rebased onto and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one,
@@ -52,7 +56,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    passed ("`mvn -q verify` passed after the rebase"). Out: the footer line, "No check command set for this repo.",
    tool names in brackets ("git range-diff"). The same for Rebase now. Moved up as a bug (2026-10-05): it posts on GitHub; the maintainer, seeing the footer again: "I thought we discussed not adding this kind of things". Docs and pictures that show the comment follow.
    Tests: the body has no footer, no line about pr-watch's settings, and names the files when the patches changed.
-2. **A rebase by pr-watch moves the PRs of yours built on the rebased one, so it never leaves them in conflict.** *(S · bug)*
+4. **A rebase by pr-watch moves the PRs of yours built on the rebased one, so it never leaves them in conflict.** *(S · bug)*
    The maintainer, on orders #150 red "Conflicts with feature/API-4268": "why is this not rebased yet?", then "yes
    queue it as bug". Seen 2026-10-05: Auto-rebase rebased #149 (feature/API-4268) on main at 12:40 after #151 merged,
    head c49c5d7 -> 472b1ff; #150 (feature/API-4270, base feature/API-4268, one commit of its own, 40cba4d) still sat on
@@ -70,7 +74,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    the PR still on it) is moved at the next check. Tests: a rebase of A moves B (stacked on A) onto A's new head and
    pushes once, B's review carried; a conflict in B skips B only, red, A stays pushed; a stack A -> B -> C moves both in
    order; a PR on a base someone else rebased is left alone; the record moves a PR left behind before this change.
-3. **Another reviewer's approval is not news, and a pass that finds nothing new still leaves Your turn.** *(S · bug)* Seen
+5. **Another reviewer's approval is not news, and a pass that finds nothing new still leaves Your turn.** *(S · bug)* Seen
    2026-10-05 on auth #215 (Comments only): the first pass marked head 8580264 clean at 14:12; at 14:17 riley-scott
    approved (no text); the watcher's reason_of() counted it as "new replies or reviews from riley-scott" and started a
    second pass at 14:18; that pass saw the same head and nothing new and ended with `end-pass --no-mark`, so the mark
@@ -82,8 +86,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    after a finished pass's steps. Tests (fake gh, injectable clock): a silent approval by another reviewer queues
    nothing and the card stays where it was; a pass at the same head with nothing new moves the mark and the card
    leaves Your turn.
-4. **test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds passes every time.** *(S · bug)* Flaky: it failed in the full run of dd7a34b on 2026-10-05 15:41 and passed alone. First error: AssertionError: Lists differ: ['My PRs 1Auto-rebaseAuto-…. DECISIONS "A flaky test is a bug": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: `tests/run.sh test_pages.Pages.test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds`.
-5. **A push the channel's review reads counts as that head's review.** *(S · behaviour)* Left out of "A channel never
+6. **A push the channel's review reads counts as that head's review.** *(S · behaviour)* Left out of "A channel never
    leaves a side waiting on nobody": the item asked that the session answering on a PR's channel record its reading
    of a pushed head as that head's private review (fixed, new and open findings, as a pass's end does), and that the
    queued pass for that head leave the queue ("already read in channel <name>"). Not built: the channel's session
@@ -91,7 +94,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    other's draft). Needs its own start file per session, and the queue to drop a pass whose head the channel's
    session recorded. Today the session reads the push (gh pr diff) and marks findings; the next private review posts
    its result into the channel.
-6. **One reader of GitHub: the page shows what the check read.** *(M · behaviour)* The maintainer: "what is reading
+7. **One reader of GitHub: the page shows what the check read.** *(M · behaviour)* The maintainer: "what is reading
    github and how it differs from check? isn't check reading github pr states?", then "ok" to one reader. Today two
    readers read the same PRs: the watcher's check (every interval, page open or not; it decides: notifications,
    queued reviews, Auto-rebase, conflicts) and the dashboard's own read (every 20 s while a page listens; it draws
@@ -108,7 +111,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    cards through the stream; the cover's words come from the check's state.
    Ahead of its size (the maintainer, 2026-10-05, on the grey "Reading GitHub…" cover each time the window comes
    back: "yes move 33 up"): first after the bugs.
-7. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
+8. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
    maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket would be
    caught in the first review run". Today private mode reads the ticket only when its files are already in
    tickets_dir (never fetched) and skips the skill's §8, so the "Ticket vs PR" table (each AC: met / partly / missed /
@@ -126,7 +129,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    card lists critical first and its word counts them ("2 findings · 1 critical"). Rechecks keep the table up to date for the ACs the change touches. Tests: the first pass's
    prompt asks for the table and severities; a findings file with the table shows it on the card; a missed AC is a
    critical finding.
-8. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
+9. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
    The maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr
    watch, but for my prs after I fix something it always finds something else to fix". Others' PRs: after the first
    pass, the pr-review skill rechecks (what changed since its last pass, and whether its comments were answered; a
@@ -144,21 +147,21 @@ item says its size and kind after its title; a new item goes in by the same rule
    findings checked against the ones settled: a Not relevant one stays settled), and by itself when the PR changed
    a lot since its last full review (40 % of its lines or more). The card says "recheck since 3b57126". Tests: a second pass's
    prompt names the range and the recheck rule; a first pass's does not; self-start prints the range.
-9. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
-   The maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
-   and mine PRs, on the PR card". Today Review now shows only when something is new since the last pass and refuses
-   otherwise ("Review now follows the rules of an event", DECISIONS). Now every PR card (each repo's tab, All, My PRs,
-   and the panel's rows) has Review now whenever no review of it runs or waits (then it shows Queued or Stop as
-   today), also on a PR reviewed at its head with nothing new. A press is a full review: the whole PR and the ticket,
-   as a first review (with the ticket-first item: the AC table again); automatic passes stay rechecks. On others' PRs
-   the full pass keeps the skill's rules for earlier comments (a resolved thread is never raised again, its old
-   comments kept honest); on yours, findings already marked Done or Not relevant stay settled. It goes ahead of what
-   only came in, as Review now does; the daily limit counts it, and a limit that stops it says so on the card at
-   once. DECISIONS: "Review now follows the rules of an event" becomes "Review now is always there and runs a full
-   review", with the maintainer's words; the tour and docs follow. Tests: a card reviewed at its head with nothing new
-   shows Review now; pressing it queues a pass marked full; the pass's prompt is the full one, not the recheck; My PRs
-   and others' cards both.
-10. **A queued review starts at once while its queue has a free worker; Go first shows only when every worker is busy.** *(S · behaviour)*
+10. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
+    The maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
+    and mine PRs, on the PR card". Today Review now shows only when something is new since the last pass and refuses
+    otherwise ("Review now follows the rules of an event", DECISIONS). Now every PR card (each repo's tab, All, My PRs,
+    and the panel's rows) has Review now whenever no review of it runs or waits (then it shows Queued or Stop as
+    today), also on a PR reviewed at its head with nothing new. A press is a full review: the whole PR and the ticket,
+    as a first review (with the ticket-first item: the AC table again); automatic passes stay rechecks. On others' PRs
+    the full pass keeps the skill's rules for earlier comments (a resolved thread is never raised again, its old
+    comments kept honest); on yours, findings already marked Done or Not relevant stay settled. It goes ahead of what
+    only came in, as Review now does; the daily limit counts it, and a limit that stops it says so on the card at
+    once. DECISIONS: "Review now follows the rules of an event" becomes "Review now is always there and runs a full
+    review", with the maintainer's words; the tour and docs follow. Tests: a card reviewed at its head with nothing new
+    shows Review now; pressing it queues a pass marked full; the pass's prompt is the full one, not the recheck; My PRs
+    and others' cards both.
+11. **A queued review starts at once while its queue has a free worker; Go first shows only when every worker is busy.** *(S · behaviour)*
     Seen 2026-10-05: with 4 My PRs workers free, a private review showed "Queued" with Go first until the check ended
     (billing #73: queued 16:35:45, started 16:35:51); on others' PRs the wait was longer (billing #57: seen
     16:13:08, started 16:13:48, while the check read the other repos). Today a pass the check queues starts only at
@@ -172,7 +175,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     shows only while every worker of that queue is busy; with a free one the row says "starting". Tests (fake gh,
     injectable clock): with a free worker a queued pass starts before the check's cycle ends; with every worker busy
     it waits and shows Go first; a pass held by the author's wait stays queued without Go first's start.
-11. **A finding about the PR description alone never holds the approval.** *(S · behaviour)* Seen 2026-10-05 on
+12. **A finding about the PR description alone never holds the approval.** *(S · behaviour)* Seen 2026-10-05 on
     billing #56: the pass at a99af51 found the code right (both earlier threads fixed and resolved); its one ask was
     the description (it did not mention the new migration V20261005_0000), and it ended with `end-pass --verdict
     request`: a change request on the PR for a description edit. The maintainer: "the reviewer session didn't approve
@@ -185,7 +188,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     section and "What to raise" say it; DECISIONS gets the rule with the maintainer's words. Tests: a record whose
     only open finding is on the description: end-pass refuses request, accepts approve (Approve by itself on) and
     comment (off); the triage note keeps the ask; a code finding next to it still allows request.
-12. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
+13. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
     maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then "yep" to
     the mockup (`~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`, right). Today the card has "Reviewing · 2/6
     Ticket", the six-segment bar and an action count; the steps table and "What the review did" exist only in the
@@ -199,7 +202,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     tour's reviewing-card stop names the list. Tests: a running pass's card shows six rows with the current one
     spinning and counts that match steps.json; a private review's card shows them too; the finished card folds to its
     one line; a skipped step shows its reason.
-13. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
+14. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
     newest on top, not by tab order". Today renderPrs() keeps the server's order (repo by repo, the tabs' order) in
     Reviewing now, Ready for your approval, Author's turn, Quiet and Not reviewed, and sorts Your turn smallest first.
     Now every band, on All and on each repo's tab, lists its cards by their last activity, newest on top: the latest
@@ -208,7 +211,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     (its colour groups) and orders each group the same way. The review queue keeps its own order (it is what starts
     next, not what changed). Tests: two repos' PRs in one band interleave by last activity; a push moves a card to the
     top of its band; My PRs' groups stay, newest first inside each.
-14. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
+15. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
     maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
     risks?", then "yes and I want it configurable in settings" to: Sonnet only where a miss is cheap and visible,
     Opus everywhere else, measured for a week. Today Settings → Reviews has one `auto_review.model` and one
@@ -223,7 +226,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Builds of pr-watch itself are not part of this (they stay Opus). Tests: a recheck of your PR starts with --model
     sonnet and the others with opus by default; changing a row changes the next session's flags; the old single key
     still applies where no row is set.
-15. **Sessions and channels: every session PR Watch starts and every open channel, live or ended, and any rogue one.** *(M · feature)* The
+16. **Sessions and channels: every session PR Watch starts and every open channel, live or ended, and any rogue one.** *(M · feature)* The
     maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and which ones
     have been closed and what was their job and so on". A Sessions sheet (a tab of the Logs sheet when that item
     ships, else beside Activity; the panel gets a count): one row per Claude session PR Watch started (a review pass,
@@ -245,7 +248,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     from the channel presence item), the last message and its time, unanswered messages in amber, and Close (as the
     card's). Closed channels of the last 4 weeks below, with why they closed. Moved up from its place by size: it is
     where the maintainer checks nothing runs that should not.
-16. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
+17. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
     2026-10-03 17:44: the maintainer's session rebased billing #73 onto #72's new head (03bd572), head 6bc7a0c ->
     b538b40, right after a clean review of 6bc7a0c; the push queued and started a full private review of the same
     patches (and its start ended the review session still open for questions). Today only Auto-rebase's own push
@@ -254,7 +257,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     the card), no pass, one actions.log line; changed patches -> a push as always. The maintainer's ask: "I wish to
     automate what can be automated". Tests: a hand rebase with unchanged patches queues nothing and the card says
     carried over; a rebase that also changes a patch queues a pass.
-17. **A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict.** *(S · feature)*
+18. **A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict.** *(S · feature)*
     Asked 2026-10-04: a PR stacked on another open PR, when its base PR moves: red "needs you", or quiet grey "base
     moved"? The maintainer, 2026-10-05: "ok" to grey, red only when the move makes a conflict (rebasing on every push
     of the base PR is churn; the rebase that counts comes when the base merges, and Auto-rebase does that one). Today
@@ -265,7 +268,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     that base: red "Conflicts" as today. Behind main: red as today. DECISIONS gets the rule with the maintainer's words;
     the My PRs doc and the gallery's states follow. Tests: behind its base PR with no conflict gives grey "Base moved"
     and a folded card; with a conflict red "Conflicts"; behind main still red "Behind main".
-18. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
+19. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
     toggle near auto rebase for my prs". A switch "Auto review" next to the My PRs title, beside Auto-rebase, and a row
     "Auto-review my PRs" in the menu-bar panel next to "Auto-rebase my PRs" (`auto_review.mine.on`, on unless off, so
     today's behaviour stays). Off: no private review starts by itself (a new PR, a push, an edit of the title or
@@ -275,7 +278,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Reviews shows it; DECISIONS: "Your own PRs get a private review" says "with automatic review on and My PRs' Auto
     review on"; the tour and docs (My PRs, the panel) follow. Tests: off, a new own PR and a push queue nothing and
     the queued one leaves; Review now still runs; on again, the next push is reviewed.
-19. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
+20. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
     maintainer: "also why is max workers 4?" (no reason was written down: the builder chose 1 to 4 in the spec on
     2026-10-02 as a cautious cap), then "want that" to: up to 8, and above 4 the raise question also says roughly what
     each extra worker costs. `auto_review.at_once.prs` and `.mine`: 1 to 8 (setup.RULES; the ring's ▲ greys at 8
@@ -289,8 +292,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     one arc per worker up to 8. The queue-preempt dialog's "Add a worker" follows the same cap. DECISIONS: "Each review
     queue ... 1 to 4" becomes 1 to 8, with the maintainer's words. Tests: 8 accepted, 9 refused with the rule; a raise
     from 4 to 5 asks even in the quiet time and shows the cost line; the ring draws 8 arcs.
-20. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
-21. **The test suite sets up once per class, not once per three tests: one install copied, one Chrome with a private window per test.** *(M · polish)* No visible change. The maintainer: "why are the fixes and tests so slow", then "ok" to this, after "how it won't compromise the quality of the product". Seen 2026-10-04: a full run is 1034 tests in about 20 min on a quiet Mac (WORK.md says 2), 36 to 143 min next to a build; the last five full runs failed, mostly "Chrome did not answer in time" at load 50 to 70. Each part of a class (3 tests) runs install.sh in a fresh sandbox and starts a server (test_pages: 44 times), and each page test starts a Chrome of its own (about 140). Now: (1) install.sh runs once per class into a template; each part gets a copy of it (cp -c, an APFS clone) with every path in it moved to its own folder; a guard test fails when any file or link of a copy points outside its own folder; if that cannot be made clean, this step is dropped and the item ships (2) alone. test_install still installs from scratch. (2) tests/browser.py starts one Chrome per part, each test in a browser context of its own (CDP Target.createBrowserContext: its own cookies, storage and cache, as a new Chrome); a test shows that storage set in one context is not seen in the next. The rule stays: a test never relies on what an earlier test changed. Every test keeps its assertions; none is removed or skipped. WORK.md's "about 2 min" becomes the measured time. (3) The budget (DECISIONS "The suite has a budget, held by counts"): tests/run.sh counts a full run's installs, server starts and Chrome starts and prints them; a ratchet in tests/architecture.json lets them only go down (the first numbers are this item's). Tests: the guard and the context test above; the ratchet; the suite's time before and after, at TEST_JOBS=4, in the commit message. Ahead of the move-outs, ahead of its size (the maintainer's "ok"): every later item's tests run on it.
+21. **Move-out: the health chip and the interval menu become a component.** *(S · polish)* No visible change. ui/chip/, out of index.html's "header" and "the interval". Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (2).
 22. **Move-out: Recent becomes a component.** *(S · polish)* No visible change. ui/recent/: the timeline and its pages. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (6).
 23. **Move-out: the grey cover becomes a component.** *(S · polish)* No visible change. ui/cover/: why the cards are grey. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (7).
 24. **Move-out: toasts and dialogs become components.** *(S · polish)* No visible change. ui/toast/ and ui/dialog/; ask() keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/moveout.md` (8).

@@ -1,6 +1,6 @@
 // The usage gate on the Usage card, a Client region register.js draws: a switch "[on]" / "[off]" (gate.json's "on";
-// off, every build goes), then the points (how far ahead of the calendar the week may run before builds pause) with
-// ▲ ▼ in one tinted box, 0 to 50; off, the box is grey and still changes. A click on the switch or Space flips it; a
+// off, every build goes), then the points (how far ahead of the calendar the week may run before builds pause), their
+// %, then ▲ ▼, no box, 0 to 50; off, the box is grey and still changes. A click on the switch or Space flips it; a
 // click on ▲ or ▼ changes the points a point; once clicked, up and down do too, and digits type a number that Enter
 // keeps (Backspace takes one back). The box's own value is the truth while it is pressed: each press shows at once
 // and posts the whole state ({ points, on }), the latest last; a redraw with older props (a read that started before
@@ -8,16 +8,16 @@
 export const MIN = 0
 export const MAX = 50
 export const SWITCH = 5                                // "[on] " or "[off]"
-export const WIDTH = SWITCH + 7                        // then " 15 ▲▼ ", one tinted box
-export const UP = SWITCH + 4
-export const DOWN = SWITCH + 5
+export const WIDTH = SWITCH + 9                        // then " 15 % ▲▼ ": the % next to its number (the maintainer: "the
+export const UP = SWITCH + 6                           // percentage should be near the numbers, not after the arrows"),
+export const DOWN = SWITCH + 7                         // no box behind it ("I don't like ... the background box")
 export const HOLD_MS = 1500                            // how long after a press the box keeps its own value
 const clamp = (n) => Math.max(MIN, Math.min(MAX, n))
 
 // What the box shows: the switch, the number (or what is being typed, a _ where the next digit goes) and its arrows
 export function face(points, typed, on = true) {
   const number = typed != null ? (typed + (typed.length < 2 ? '_' : '')).padStart(2) : String(points).padStart(2)
-  return { toggle: on ? '[on] ' : '[off]', box: ' ' + number + ' ', arrows: '▲▼ ' }
+  return { toggle: on ? '[on] ' : '[off]', box: ' ' + number + ' % ', arrows: '▲▼ ' }
 }
 
 export default function GateBox(props, surface) {
@@ -61,10 +61,10 @@ export default function GateBox(props, surface) {
     flexDirection: 'row',
     children: [
       Text({ color: now.on ? 'success' : 'inactive', bold: now.on, children: [toggle] }),
-      Text({ backgroundColor: 'subtle', bold: !grey, ...(state.typed != null ? { color: 'permission' } : grey ? { color: 'inactive' } : {}), children: [box] }),
-      Text({ backgroundColor: 'subtle', color: grey || now.points >= MAX ? 'inactive' : 'permission', children: ['▲'] }),
-      Text({ backgroundColor: 'subtle', color: grey || now.points <= MIN ? 'inactive' : 'permission', children: ['▼'] }),
-      Text({ backgroundColor: 'subtle', children: [' '] }),
+      Text({ bold: !grey, ...(state.typed != null ? { color: 'permission' } : grey ? { color: 'inactive' } : {}), children: [box] }),
+      Text({ color: grey || now.points >= MAX ? 'inactive' : 'permission', children: ['▲'] }),
+      Text({ color: grey || now.points <= MIN ? 'inactive' : 'permission', children: ['▼'] }),
+      Text({ children: [' '] }),
     ],
   })
 }

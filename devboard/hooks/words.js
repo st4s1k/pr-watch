@@ -279,11 +279,9 @@ function legend(entries, w) {
 const gateBox = (u) => ({ client: 'gate', key: 'gate-box', columns: WIDTH, props: { points: u.gate_points, on: u.gate_on !== false } })
 export function gateWords(u, room = 99) {
   const g = gateOf(u)
-  const ways = !g.on ? ['off · builds never pause (' + u.gate_points + ' when on)', 'builds never pause (' + u.gate_points + ' when on)',
-    'never pause (' + u.gate_points + ' on)', 'never pause']
-    : g.pauses ? ['% ahead · off from ' + g.off + ' %', '% · off from ' + g.off + ' %', '% · off ' + g.off + ' %', '%']
-      : ['% ahead · no pause (off from ' + g.off + ' %)', '% · no pause (off from ' + g.off + ' %)', '% · no pause, off ' + g.off + ' %',
-        '% · no pause', '%']
+  const ways = !g.on ? ['builds never pause', 'never pause', '']
+    : g.pauses ? ['ahead · off from ' + g.off + ' %', 'ahead · off ' + g.off + ' %', 'ahead', '']
+      : ['ahead · no pause (off from ' + g.off + ' %)', 'ahead · no pause, off ' + g.off + ' %', 'ahead · no pause', 'ahead', '']
   return ways.find((w) => width(w) <= room) || ''
 }
 
@@ -331,7 +329,7 @@ function usage(d, w, wide) {
     ...legend(gateLegend(u, tone, iw), iw),
     { k: 'gap', key: 'u-gap' },
     kv('u-resets', 'Resets', [{ t: u.week_resets || '–' }]),
-    kv('u-gate', 'Gate', [gateBox(u), { t: gateWords(u, iw - width('Gate') - 2 - WIDTH - 2) }]),   // fits the card, 2 to spare
+    line('u-gate', iw, [{ t: pad('Gate', 7), c: 'inactive' }, gateBox(u), { t: gateWords(u, iw - 7 - WIDTH - 2), c: u.gate_on === false ? 'inactive' : undefined }]),   // the switch by its label (the maintainer: "I don't like the placement of the on-off button"); fits the card, 2 to spare
     // (a terminal that draws ▲ ▼ two columns wide); the words give first, the numbers last
     { k: 'gap', key: 'u-gap2' },
     kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }]),

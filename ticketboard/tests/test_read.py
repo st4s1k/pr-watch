@@ -306,22 +306,10 @@ class Joined(unittest.TestCase):
                          ('a', [('b', '10:10', 'second'), ('b', '10:11', 'third')], 'open'))
         self.assertEqual(board(joined=[{'file': path, 'alias': 'b'}])['joined'][0]['me'], 'b')
 
-    def test_watching_is_this_session_s_live_watch_and_auto_is_the_checked_out_work(self):
-        c = board(joined=[{'file': CHANNEL}])['joined'][0]
-        self.assertEqual((c['watching'], c['auto']), (False, True))      # in the story folder: may rejoin by itself
+    def test_watching_is_this_session_s_live_watch(self):
+        self.assertFalse(board(joined=[{'file': CHANNEL}])['joined'][0]['watching'])
         c = board(joined=[{'file': CHANNEL}], facts=facts_with(watching=['CHANNEL-INVOICES-PLATFORM.md']))['joined'][0]
         self.assertTrue(c['watching'])
-        # PR Watch's review channel: auto only when that PR's branch is checked out
-        state = tempfile.mkdtemp()
-        os.makedirs(os.path.join(state, 'channels'))
-        review = self.chat(['### [2026-10-05 10:00] review → invoices: finding f1'])
-        with open(os.path.join(state, 'channels', 'pr-channels.json'), 'w') as f:
-            json.dump({'invoices#152': {'file': review, 'repo': 'invoices', 'pr': 152, 'name': 'invoices-152'}}, f)
-        b = read.build(CWD, '', TICKETS, read.FakeFacts(FACTS), '12:52', None, [{'file': review}], [], state)
-        self.assertTrue(b['joined'][0]['auto'])                           # #152 is feature/ABC-102, checked out
-        b = read.build(CWD, '', TICKETS, read.FakeFacts(facts_with(head='feature/ABC-99')), '12:52', None,
-                       [{'file': review}], [], state)
-        self.assertFalse(b['joined'][0]['auto'])
 
     def test_left_closed_and_gone(self):
         left = self.chat(['### [2026-10-05 10:00] a → all: leave'])

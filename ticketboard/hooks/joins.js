@@ -67,7 +67,7 @@ export const joinArgs = (c) => 'join ' + c.name + (c.me ? ' ' + c.me : '')
 export const joinPrompt = (c) => 'Rejoin channel ' + c.name + (c.me ? ' as ' + c.me : '') + ': use the open-channel skill to join it (' +
   'join ' + c.name + (c.me ? ' ' + c.me : '') + '): read the log, answer what waits for you, and watch it.'
 
-// The channels to join again by themselves now: still open, not watched, of the work checked out (`auto`), with a
-// message waiting for this session, and not asked for in the last `againMs`
+// The channels to join again by themselves now: joined in this session, still open, not watched, and not asked for in
+// the last `againMs`. Any branch: the session works a PR's findings in that PR's own checkout or worktree.
 export const due = (joined, asked, now, againMs) => (joined || []).filter((c) => c.state === 'open' && !c.watching &&
-  c.auto && c.new.length && !(c.file in asked && now - asked[c.file] < againMs))
+  !(c.file in asked && now - asked[c.file] < againMs))

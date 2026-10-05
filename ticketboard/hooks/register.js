@@ -149,14 +149,14 @@ async function submitJoin($, c) {
   $.ui.invalidate('ui.render')
 }
 
-// By itself only when a message waits for this session in a channel of the work checked out now and nothing
-// watches it; at most once per channel every REJOIN_AGAIN_MS. Anything else gets the row's rejoin button.
+// By itself, when the person turned it on: every channel joined in this session that is still open and that nothing
+// of this session watches; at most once per channel every REJOIN_AGAIN_MS.
 async function autoRejoin($) {
   if (!auto || !data || !data.ok) return
   const now = await $.clock.now()
   const watched = new Set((data.joined || []).filter((c) => c.watching).map((c) => c.file))
   rejoined = Object.fromEntries(Object.entries(rejoined).filter(([f]) => !watched.has(f)))   // joined again: done
-  for (const c of due(data.joined, rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, 'a message waits for you')
+  for (const c of due(data.joined, rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, c.new.length ? 'a message waits for you' : 'not watched')
 }
 
 function pin(key) {
@@ -185,7 +185,7 @@ async function press($, what) {
     } catch (err) {
       // kept for this session only
     }
-    $.ui.toast('Auto-rejoin ' + (auto ? 'on: a channel of the checked-out work that has a message for you is joined again' : 'off'))
+    $.ui.toast('Auto-rejoin ' + (auto ? 'on: a joined channel nothing watches is joined again' : 'off'))
     if (auto) await autoRejoin($)
     $.ui.invalidate('ui.render')
     return

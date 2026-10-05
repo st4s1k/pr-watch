@@ -109,8 +109,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.7.0 watching and rejoin** (the maintainer: "why does it show that I'm connected to the channel when I'm not",
   "can there be a button to rejoin? or even better automatically join?", "auto join toggle off by default"): a joined
   channel shows "watching" only while this session's own watch runs (a process under its Claude process whose command
-  names the file); else "not watching" and a rejoin button, which submits `/open-channel join <name> <side>`. The
-  "a: auto-rejoin" toggle, off by default and kept in `$.store` for every session, rejoins by itself only a channel of
-  the checked-out work (the story folder's, or PR Watch's review channel of the checked-out PR's branch, as auto-fix
-  edits this checkout) with a message waiting for this session, at most once per channel every 10 minutes.
+  names the file); else "not watching" and a rejoin button, which runs `/open-channel join <name> <side>` with
+  `$.command.run` (a plugin's prompt may not start with "/"). The "a: auto-rejoin" toggle, off by default and kept in
+  `$.store` for every session, rejoins by itself every channel joined in this session that is still open and not
+  watched, at most once per channel every 10 minutes (0.7.2: the earlier "checked-out work and a waiting message"
+  rule is gone; the maintainer: "autorejoin doesn't seem to work").
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

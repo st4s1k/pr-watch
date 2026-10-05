@@ -339,41 +339,46 @@ test('which channels rejoin by themselves, and with what prompt', () => {
   expect(joinPrompt(c).startsWith('/')).toBe(false)
   expect(joinArgs(c)).toBe('join abc-7 invoices')
   expect(due([c], {}, 0, 600000)).toEqual([c])
+  expect(due([{ ...c, new: [] }], {}, 0, 600000)).toEqual([{ ...c, new: [] }])   // nothing waits: still kept watched
   expect(due([{ ...c, watching: true }], {}, 0, 600000)).toEqual([])          // already watching
-  expect(due([{ ...c, auto: false }], {}, 0, 600000)).toEqual([])             // not the checked-out work: button only
-  expect(due([{ ...c, new: [] }], {}, 0, 600000)).toEqual([])                 // nothing waits: no turn spent
-  expect(due([{ ...c, state: 'left' }], {}, 0, 600000)).toEqual([])
+  expect(due([{ ...c, state: 'left' }], {}, 0, 600000)).toEqual([])           // left or closed: never
+  expect(due([{ ...c, state: 'closed' }], {}, 0, 600000)).toEqual([])
   expect(due([c], { '/t/CHANNEL-X.md': 0 }, 599999, 600000)).toEqual([])     // asked less than 10 minutes ago
   expect(due([c], { '/t/CHANNEL-X.md': 0 }, 600000, 600000)).toEqual([c])
 })
 
-test('the rejoin button; auto-rejoin is off until turned on, then only for the checked-out work', async ($, on) => {
-  const waiting = { ...BOARD.joined[0], new: [{ from: 'platform', time: '12:30', what: 'one more thing' }] }
-  const boards = [{ ...BOARD, joined: [{ ...waiting, auto: false }] }, { ...BOARD, joined: [waiting] }]
-  let which = 1
+test('the rejoin button; auto-rejoin is off until turned on, then rejoins what nothing watches, once', async ($, on) => {
+  const quiet = { ...BOARD.joined[0], new: [] }
+  const boards = [{ ...BOARD, joined: [quiet] }]
+  const which = 0
   const saved = new Map<string, unknown>()
   const { calls, clock } = stubs(on, { board: () => boards[which], store: saved })
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await clock.advance(30 * 1000)
-  expect(calls.toasts).toEqual([])                              // off by default: a waiting message changes nothing
+  expect(calls.commands).toEqual([])                            // off by default
   expect((await ui.find({ key: 'auto-rejoin' })).props.label).toBe('auto-rejoin off')
   await ui.press({ key: 'rejoin-abc-101-schema' })
-  expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
   expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
-  expect(calls.prompts).toEqual([])
-  which = 0
+  expect(calls.toasts).toEqual(['Rejoining abc-101-schema'])
   await ui.press({ key: 'auto-rejoin' })
   expect(saved.get('autoRejoin')).toBe(true)
-  await clock.advance(11 * 60 * 1000)
-  expect(calls.toasts.length).toBe(2)                           // on, but not the checked-out work: nothing
-  which = 1
   await clock.advance(30 * 1000)
-  expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: a message waits for you')
-  const n = calls.toasts.length
-  await clock.advance(60 * 1000)
-  expect(calls.toasts.length).toBe(n)                           // once, not every read
+  expect(calls.commands.length).toBe(1)                         // asked a moment ago: not again yet
+  await clock.advance(10 * 60 * 1000)
+  expect(calls.commands.length).toBe(2)                         // still not watched after 10 minutes: once more
+  expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: not watched')
+})
+
+test('auto-rejoin leaves a watched channel alone', async ($, on) => {
+  const saved = new Map<string, unknown>([['autoRejoin', true]])
+  const { calls, clock } = stubs(on, { board: { ...BOARD, joined: [{ ...BOARD.joined[0], watching: true }] }, store: saved })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await clock.advance(11 * 60 * 1000)
+  expect(calls.commands).toEqual([])
 })
 
 test('a long legend drops the step count, then planning, before it would overflow', () => {

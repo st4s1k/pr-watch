@@ -4083,6 +4083,30 @@ class SelfReviewRecord(unittest.TestCase):
                          "its findings, and the channel files Open channel writes")
 
 
+class PastKept(unittest.TestCase):
+    """save_sessions() keeps each record in past.json before sessions.json shows it: a reader that sees a pass's end
+    in sessions.json (Reopen's first test waits for it) finds the head it read in past.json too. No sandbox."""
+
+    def test_past_json_holds_a_record_before_sessions_json_shows_it(self):
+        config = {"state_dir": tempfile.mkdtemp()}
+        self.addCleanup(shutil.rmtree, config["state_dir"], True)
+        os.makedirs(background.home(config))
+        started = {"name": "pr-watch-api-215", "repo": "api", "pr": 215, "session": "s-1", "where": "/x", "copy": "/x",
+                   "startedAt": "2026-09-25T10:00:00Z"}
+        ended = dict(started, passEndedAt="2026-09-25T10:05:00Z", head=HEAD)
+        write, seen = prwatch.write_json, []
+
+        def written(path, data):
+            if path == background.home(config, "sessions.json"):
+                seen.append(background.latest(config, "api", 215))
+            write(path, data)
+
+        with mock.patch.object(prwatch, "write_json", side_effect=written):
+            for record in (started, ended):
+                background.save_sessions(config, {record["name"]: record})
+        self.assertEqual(seen, [started, ended], "past.json as each write of sessions.json found it")
+
+
 class Reopen(unittest.TestCase):
     """Open terminal on a PR whose pass's window closed: its latest session started again with `claude --resume`, in
     its own folder made again at the reviewed head; and the newer session wins: the hook refuses any change from an

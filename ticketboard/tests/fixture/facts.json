@@ -103,5 +103,29 @@
       "decision": "APPROVED",
       "approvals": 1
     }
+  },
+  "sessions_dir": "sessions",
+  "own_pid": 101,
+  "alive": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "now_ms": 1000000,
+  "git": {
+    "/work/acme-platform": [
+      "acme-platform",
+      "feature/ABC-101"
+    ],
+    "/work/tools": [
+      "tools",
+      "main"
+    ],
+    "/work/acme-invoices": [
+      "acme-invoices",
+      "feature/ABC-102"
+    ]
   }
 }

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.js'
+import { addMsg, envelope, frame, noticeKey, noticeLine, peerKey } from '../hooks/peers.js'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture
@@ -16,8 +17,8 @@ const pane = (columns: number) => ({
   props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset: 0, bodyRows: 45 }, view: {} },
 }) as const
 
-function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown> } = {}) {
-  const calls = { commands: [] as string[], prompts: [] as string[], blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
+function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown>, sendFails?: string } = {}) {
+  const calls = { sends: [] as { to: unknown, text: string }[], commands: [] as string[], prompts: [] as string[], blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
   const clock = mock.clock(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
@@ -52,6 +53,11 @@ function stubs(on, opts: { probe?: object, board?: object | (() => object), plac
     calls.commands.push('/' + e.command + ' ' + e.args)
     return {}
   })
+  on('session.send', ($, e) => {
+    calls.sends.push({ to: e.to, text: e.text })
+    return opts.sendFails ? { isDelivered: false, reason: opts.sendFails } : { isDelivered: true }
+  })
+  on('session.receive', ($, e) => ({ text: e.text }))
   const saved = opts.store || new Map<string, unknown>()
   on('store.get', ($, e) => ({ value: saved.get(e.key) }))
   on('store.set', ($, e) => {
@@ -381,6 +387,61 @@ test('auto-rejoin leaves a watched channel alone', async ($, on) => {
   expect(calls.commands).toEqual([])
 })
 
+test('peers: an envelope, whose it is, the framing, a notice', () => {
+  const sessions = BOARD.sessions
+  const env = envelope('<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat" from-mode="prompting">\non it\n</cross-session-message>')
+  expect(env).toEqual({ from: 'uds:/tmp/s/102.sock', fromName: 'platform-chat', body: 'on it' })
+  expect(peerKey(sessions, env.from)).toBe('s-platform')
+  expect(peerKey(sessions, 'tools')).toBe('s-tools')
+  expect(peerKey(sessions, 'uds:/tmp/s/999.sock', 'someone')).toBe('uds:/tmp/s/999.sock')
+  expect(frame('ABC-100', BOARD, ['line one', 'line two'])).toBe(
+    'Typed by the user in the ticket board of ABC-100 (acme-invoices feature/ABC-102), story ABC-100:\n\nline one\nline two')
+  const c = addMsg({}, 's-platform', 'platform-chat', { dir: 'out', at: '10:00', text: 'hi' })
+  expect(noticeKey(sessions, c, '[Cross-session delivery notice] held for approval')).toBe('s-platform')   // the last written to
+  expect(noticeKey(sessions, c, 'message to tools held')).toBe('s-tools')
+  expect(noticeLine('[Cross-session delivery notice] Your message to tools is held for approval. It may expire.')).toBe('Your message to tools is held for approval.')
+})
+
+test('connect: a box of lines sent as the person\'s own words; replies, notices and Claude\'s sends land in the conversation', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { calls } = stubs(on, { store: saved })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'connect-s-platform' })
+  await ui.input({ key: 'msg-s-platform', text: 'please add revision to the schema' })
+  await ui.input({ key: 'msg-s-platform', text: 'optional integer, minimum 0' })
+  await has(ui, 'please add revision to the schema')                      // the lines so far, above the box
+  await ui.input({ key: 'msg-s-platform', text: '' })                      // Enter on an empty line sends
+  expect(calls.sends).toEqual([{ to: 's-platform', text:
+    'Typed by the user in the ticket board of ABC-100 (acme-invoices feature/ABC-102), story ABC-100:\n\nplease add revision to the schema\noptional integer, minimum 0' }])
+  await has(ui, /please add revision to the schema ⏎ optional integer/)    // the last message, on the row
+  expect((saved.get('peers:s-own') as any)['s-platform'].msgs.length).toBe(1)
+  await $.session.receive({ origin: { kind: 'peer' }, text: '<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat">PR #360 open</cross-session-message>' })
+  await has(ui, 'PR #360 open')
+  await $.session.receive({ origin: { kind: 'unclassified' }, text: '[Cross-session delivery notice] Your message to platform-chat is held for approval. It may expire.' })
+  await has(ui, 'Your message to platform-chat is held for approval.')
+  const n = calls.sends.length
+  await $.session.send({ to: 'platform-chat', text: 'thanks, merging', origin: { kind: 'model' } } as any)
+  expect(calls.sends.length).toBe(n + 1)
+  await ui.press({ key: 'peer-s-platform' })                               // the whole conversation, opened
+  await has(ui, 'thanks, merging')
+  expect((saved.get('peers:s-own') as any)['s-platform'].msgs.map((m) => m.dir)).toEqual(['out', 'in', 'out'])
+})
+
+test('a send that fails says why and keeps the box and its lines', async ($, on) => {
+  const { calls } = stubs(on, { sendFails: 'tools is gone' })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'connect-s-tools' })
+  await ui.input({ key: 'msg-s-tools', text: 'hello' })
+  await ui.press({ key: 'send-s-tools' })
+  expect(calls.toasts).toEqual(['Not sent to tools: tools is gone'])
+  expect(await ui.find({ key: 'msg-s-tools' })).toBeDefined()
+  await has(ui, 'hello')
+})
+
 test('a long legend drops the step count, then planning, before it would overflow', () => {
   const legend = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged'].map((label) => ({ label, count: 1, tone: 'amber' }))
   for (const columns of [60, 80, 95]) {
@@ -408,7 +469,7 @@ test('every line fits its card at 80 and 95 columns, collapsed and opened', () =
 
 test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:channels', 'row:buttons'])
+    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:sessions', 'card:channels', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

@@ -420,6 +420,36 @@ export default {
    "watching": false
   }
  ],
+ "sessions": [
+  {
+   "name": "platform-chat",
+   "sessionId": "s-platform",
+   "pid": 102,
+   "cwd": "/work/acme-platform",
+   "repo": "acme-platform",
+   "branch": "feature/ABC-101",
+   "status": "idle",
+   "for_s": 300,
+   "socket": "/tmp/s/102.sock",
+   "story": true
+  },
+  {
+   "name": "tools",
+   "sessionId": "s-tools",
+   "pid": 103,
+   "cwd": "/work/tools",
+   "repo": "tools",
+   "branch": "main",
+   "status": "busy",
+   "for_s": 10,
+   "socket": "/tmp/s/103.sock",
+   "story": false
+  }
+ ],
+ "me": {
+  "name": "ABC-100",
+  "sessionId": "s-own"
+ },
  "joined_ended": 0,
  "buttons": {
   "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",

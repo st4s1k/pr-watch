@@ -363,7 +363,7 @@ export function ago(seconds) {
 function sessionRows(data, w, talk) {
   const convo = talk.convo || {}
   const live = data.sessions || []
-  const ended = Object.keys(convo).filter((k) => !live.some((x) => x.sessionId === k)).map((k) => ({ sessionId: k, name: convo[k].name || k, ended: true }))
+  const ended = Object.keys(convo).filter((k) => !convo[k].closed && !live.some((x) => x.sessionId === k)).map((k) => ({ sessionId: k, name: convo[k].name || k, ended: true }))
   const list = [...live, ...ended]
   if (!list.length) return []
   const rows = [{ key: 'sess-h', segs: spread([label('SESSIONS', 10)], [T('on this Mac', { d: true })], w) }]
@@ -376,11 +376,12 @@ function sessionRows(data, w, talk) {
   })
   for (const x of list) {
     const c = convo[x.sessionId]
-    const msgs = (c && c.msgs) || []
+    const msgs = (c && !c.closed && c.msgs) || []
     const busy = x.status === 'busy'
     const right = x.ended ? [T('ended', { d: true })]
       : [T(busy ? '● ' : '○ ', busy ? { c: 'blue' } : { d: true }), T(`${x.status || '?'} ${ago(x.for_s)}`.padEnd(10), { d: true }), T('  '),
-        { btn: { key: 'connect-' + x.sessionId, label: msgs.length ? 'message' : 'connect', press: 'connect:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } }]
+        { btn: { key: 'connect-' + x.sessionId, label: msgs.length ? 'message' : 'connect', press: 'connect:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } },
+        ...(msgs.length ? [T('  '), { btn: { key: 'disconnect-' + x.sessionId, label: 'disconnect', press: 'disconnect:' + x.sessionId, plain: true, dim: true } }] : [])]
     const rightW = right.reduce((n, y) => n + segWidth(y), 0)
     const name = msgs.length
       ? { btn: { key: 'peer-' + x.sessionId, label: fit(x.name, nameW - 2), press: 'peer:' + x.sessionId, plain: true } }

@@ -21,14 +21,23 @@ export function peerKey(sessions, address, name = '') {
   return s ? s.sessionId : a || name
 }
 
-// The conversations with one message added (the last KEEP kept), its notice cleared by a reply
+// The conversations with one message added (the last KEEP kept): a reply clears its notice, and any message reopens a
+// conversation that was disconnected
 export function addMsg(convo, key, name, msg) {
   const old = convo[key] || { name, msgs: [] }
   return {
     ...convo,
-    [key]: { ...old, name: name || old.name, msgs: [...old.msgs, msg].slice(-KEEP), notice: msg.dir === 'in' ? '' : old.notice || '' },
+    [key]: { ...old, name: name || old.name, msgs: [...old.msgs, msg].slice(-KEEP), notice: msg.dir === 'in' ? '' : old.notice || '',
+      closed: false },
   }
 }
+
+// Disconnected: put away, not deleted; the row offers connect again, and the next message either way reopens it
+export const disconnect = (convo, key) => (convo[key] ? { ...convo, [key]: { ...convo[key], closed: true, notice: '' } } : convo)
+
+// What the other side is told, so it is not left waiting on nobody
+export const disconnectNote = (me) => 'The user disconnected from you in the ticket board of ' + (me || 'a session') +
+  '. Nothing more is expected here; no reply needed.'
 
 export const setNotice = (convo, key, notice) => (convo[key] ? { ...convo, [key]: { ...convo[key], notice } } : convo)
 

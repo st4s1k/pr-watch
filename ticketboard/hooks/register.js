@@ -10,7 +10,7 @@
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
 import { barCells, encode, paletteFor, spinCells } from './paint.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
-import { addMsg, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
+import { addMsg, disconnect, disconnectNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000
@@ -248,6 +248,26 @@ async function press($, what) {
     const k = what.slice(5)
     talkOpen = talkOpen.includes(k) ? talkOpen.filter((x) => x !== k) : [...talkOpen, k]
     $.ui.invalidate('ui.render')
+    return
+  }
+  if (what.startsWith('disconnect:')) {
+    const sid = what.slice(11)
+    const peer = ((data && data.sessions) || []).find((x) => x.sessionId === sid)
+    if (peer) {
+      try {
+        const r = await $.session.send({ to: { sessionId: sid }, text: disconnectNote(data.me && data.me.name) })
+        if (!r || !r.isDelivered) $.ui.toast('Disconnected; ' + peer.name + ' was not told: ' + ((r && r.reason) || 'not delivered'))
+      } catch (err) {
+        $.ui.toast('Disconnected; ' + peer.name + ' was not told: ' + (err.message || String(err)))
+      }
+    }
+    convo = disconnect(convo, sid)
+    if (composing === sid) {
+      composing = ''
+      draft = []
+    }
+    talkOpen = talkOpen.filter((k) => k !== sid)
+    await saveConvo($)
     return
   }
   if (what === 'send-compose') {

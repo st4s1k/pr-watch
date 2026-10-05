@@ -3,8 +3,8 @@
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
     usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when the week is gate.json's points (15 %) ahead of the
-                            calendar, never once one more build reaches open_from_used (95 %) of the week, or the
-                            calendar reaches open_from_calendar (95 %); POINTS only without gate.json
+                            calendar, never once one more build reaches 100 - points % of the week used, or the
+                            calendar reaches 100 - points % (85 % at 15); POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
@@ -211,8 +211,8 @@ def main(argv):
         except (OSError, ValueError):
             rule = {}
         points = float(rule.get("points", argv[1] if len(argv) > 1 else 15))
-        open_from = float(rule.get("open_from_calendar", 101))
-        open_used = float(rule.get("open_from_used", 101))     # the last few % of the week: nothing left worth saving
+        open_from = open_used = 100 - points             # the last (gate) % of the week: nothing left worth saving
+        # (the maintainer, 2026-10-06: "off from 100% - gate, not 95% hardcoded")
         override = os.path.join(HERE, "gate-override")
         if os.path.exists(override) and open(override).read().strip() == now.astimezone().strftime("%Y-%m-%d"):
             return

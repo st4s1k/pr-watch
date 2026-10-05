@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { board, statusLine, WIDE } from '../hooks/words.js'
+import { board, notes, statusLine, WIDE } from '../hooks/words.js'
 import { journeyCells, journeyShape, nowAt, PALETTES, paletteFor, usageCells } from '../hooks/paint.js'
 import { buttonsWidth, segsWidth } from '../hooks/text.js'
 
@@ -55,7 +55,11 @@ const RUNNING = {
       { name: 'pr-watch-64', folder: '~/Workspace/pr-watch', kind: 'interactive', state: 'busy', pid: '5181', minutes: 3 },
       { name: 'API-4158', folder: '~/Workspace/acme-trading', kind: 'background', state: 'blocked', pid: '', minutes: 24009 },
     ],
-    reviews: ['pr-watch-api-209:review'],
+    reviews: [
+      { name: 'review accounts #159', kind: 'review', tmux: 'pr-watch-accounts-159', state: 'idle', detail: 'open for questions until 12:45',
+        folder: '~/w/accounts-159', minutes: 15, unsent: '', quiet: 3 },
+      { name: "PR Watch's review timer", kind: 'timer', tmux: 'pr-watch-timer', state: 'running', detail: '', folder: '', minutes: null, unsent: '', quiet: 1 },
+    ],
   },
   queue: {
     next: [
@@ -68,9 +72,11 @@ const RUNNING = {
     flaky: [{ time: '2026-10-04 22:25', commit: '6a23dd5', test: 'test_pages.Pages.test_my_prs_auto_rebase_switch' }],
   },
   releases: [
-    { tag: 'v1.72.3', time: '00:36', when: '00:36', titles: ['The Review now card test passes every time'] },
-    { tag: 'v1.72.2', time: '23:59', when: 'yesterday 23:59', titles: ['A late read no longer puts back older cards'] },
+    { tag: 'v1.72.3', time: '00:36', when: '00:36', titles: ['The Review now card test passes every time'], cost: 3.2 },
+    { tag: 'v1.72.2', time: '23:59', when: 'yesterday 23:59', titles: ['A late read no longer puts back older cards'], cost: 2.88 },
   ],
+  usual_build: 3.2,
+  stuck: [],
   ship: null,
   flight: BUILDING_FLIGHT,
   log: ['11:15 build session: READY 83201e2 The tests never show a notification', '00:37 watchdog: left for the maintainer: no result line'],
@@ -91,8 +97,13 @@ const STOPPING = {
   runner: { ...RUNNING.runner, stopping: true },
   flight: { ...TESTING_FLIGHT, next: { state: 'held', item: 'A push the channel\'s review reads counts as that head\'s review' } },
 }
+const STUCK = [
+  { key: 'stopped:00:37:x', tone: 'error', what: 'runner stopped: the build session did not finish', since: '00:37', minutes: null },
+  { key: 'channel:billing-72:1215:orders', tone: 'warning', what: 'channel billing-72: orders → review has no answer: fixed?', since: '12:15', minutes: 17 },
+]
 const STOPPED = {
   ...RUNNING,
+  stuck: STUCK,
   building: null,
   flight: null,
   sessions: { runner: [], other: [{ name: 'ORD-20', folder: '~/w', kind: 'interactive', state: 'idle', pid: '1', minutes: 5 }], reviews: [] },
@@ -199,18 +210,33 @@ test('wide: In flight beside Usage, then Next up, Released and Waiting in three 
   expect(WIDE).toBe(110)
 })
 
-test('narrow: one column, the same order, the stages two by two', () => {
-  const b = board(TESTING, 60)
+test('narrow: one column, the same order, a stage per line and the calm week in one line', () => {
+  const b = board(TESTING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(b.children.filter((c) => c.k === 'card').map((c) => [c.key, c.width]))
-    .toEqual([['flight', 60], ['usage', 60], ['next', 60], ['released', 60], ['waiting', 60], ['sessions', 60]])
-  expect(find(b, 'stages1').children.map((c) => c.key)).toEqual(['st-Build', 'st-Tests'])
+    .toEqual([['flight', 95], ['next', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
+  const flight = find(b, 'flight')
+  const stage = (name) => find(flight, 'st-' + name).segs.filter((x) => !x.paint).map((x) => x.t).join('')
+  expect(stage('Build')).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
+  expect(stage('Tests')).toBe(' Tests   10 of ~38 min   ends 11:53 · none failed · ~1094 tests')   // its spinner is a Raster
+  const week = find(b, 'usage')
+  expect(week.k).toBe('line')
+  expect(week.segs.find((x) => x.paint === 'bar').columns).toBe(95 - 8 - 59)
+  expect(week.segs.filter((x) => !x.paint).map((x) => x.t).join('')).toBe('USAGE     20 %  on pace · 20 behind · calendar 40 % · pause at 45 %')
+})
+
+test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {
+  const ahead = { ...TESTING, usage: { ...TESTING.usage, week: 43, calendar: 40, pace: '3 points ahead' } }
+  expect(find(board(ahead, 95), 'usage').k).toBe('card')
+  const near = { ...TESTING, usage: { ...TESTING.usage, week: 40, calendar: 40, pace: 'on pace', gate_points: 2 } }   // gate at 42 %
+  expect(find(board(near, 95), 'usage').k).toBe('card')
 })
 
 test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
-  for (const cols of [60, 80, 110, 140]) {
+  for (const cols of [60, 80, 95, 110, 140]) {
     for (const d of [RUNNING, TESTING, FAILING, STOPPING, STOPPED]) {
       for (const ui of [{}, { sessions: true, log: true }]) fits(board(d, cols, ui), cols)
+    fits(board({ ...d, stuck: STUCK }, cols), cols)
     }
   }
 })
@@ -292,13 +318,13 @@ test('banners: red when the runner stopped, amber when it stops after this item,
   expect([red.edge, red.bg]).toEqual(['error', 'diffRemoved'])
   expect(find(board(STOPPING, 80), 'banner').edge).toBe('warning')
   expect(find(board(TESTING, 80), 'banner')).toBeUndefined()
+  expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now
   expect(find(board(TESTING, 80), 'states')).toBeDefined()
   const { calls } = stubs(on, [STOPPED])
   const ui = await opened($)
   await has(ui, 'The runner stopped at 00:37.')
   await has(ui, 'the build session did not finish')
   await has(ui, "The tests never show a notification on the Mac's screen.")
-  await has(ui, /^✕ test_uninstall_from_settings: AssertionError/)
   await has(ui, "You've hit your weekly limit")
   await has(ui, 'Nothing builds or ships now.')
   expect(calls.status.at(-1)).toBe("✕ runner stopped: The tests never show a notification on the M…, test_uninstall_from_settings")
@@ -326,7 +352,10 @@ test('Show opens the sessions in three groups with End on the runner\'s own; Log
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
   await ui.press({ key: 'show' })
-  for (const t of ['Runner', 'PR Watch reviews', 'Your Claude sessions']) await has(ui, t)
+  for (const t of ['Runner', 'PR Watch', 'Your Claude sessions']) await has(ui, t)
+  await has(ui, ' review accounts #159')
+  await has(ui, '  open for questions until 12:45')
+  await has(ui, " PR Watch's review timer")
   expect(await ui.find({ key: 'end-99104' })).toBeDefined()
   await has(ui, ' pr-watch-64')
   await has(ui, '  ~/Workspace/pr-watch')
@@ -408,4 +437,64 @@ test('a progress.py that fails says why, in the pane and the status line', async
 test('the status line says a pause by the gate, and a build as the pane does', () => {
   const paused = { ...RUNNING, runner: { ...RUNNING.runner, paused: { until: 'Tue 14:00', next_look: '11:02' } } }
   expect(statusLine(paused)).toBe('◐ paused by the usage gate until about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
+})
+
+test('Stuck: one green line when calm; else a card, red first, each with its age', async ($, on) => {
+  expect(find(board(TESTING, 95), 'stuck').segs.map((x) => x.t).join('')).toBe('✓ nothing stuck')
+  const b = board({ ...TESTING, stuck: STUCK }, 95)
+  const card = find(b, 'stuck')
+  expect(card.edge).toBe('error')
+  expect(b.children.findIndex((c) => c.key === 'stuck')).toBeLessThan(b.children.findIndex((c) => c.key === 'flight'))
+  stubs(on, [{ ...TESTING, stuck: STUCK }])
+  const ui = await opened($, 95)
+  await has(ui, 'STUCK')
+  await has(ui, 'runner stopped: the build session did not finish')
+  await has(ui, 'channel billing-72: orders → review has no answer: fixed?')
+  await has(ui, 'since 12:15 · 17 min')
+})
+
+test('a PR Watch session with input typed and not sent shows it in amber', () => {
+  const typed = { ...RUNNING, sessions: { ...RUNNING.sessions, reviews: [{ ...RUNNING.sessions.reviews[0], unsent: '[Pasted text #1]' }] } }
+  const row = find(board(typed, 140, { sessions: true }), 'rv0-u')
+  expect(row.segs.map((x) => [x.t, x.c])).toEqual([['  ✎ typed, not sent: ', 'warning'], ['[Pasted text #1]', 'warning']])
+})
+
+test('cost: the build so far against the usual build, amber at twice it; each release its cost', () => {
+  const meta = (d) => find(board(d, 140), 'f-meta').segs
+  const usual = meta(RUNNING).find((x) => /usual/.test(x.t))
+  expect(usual).toEqual({ t: '1.03 M of a usual 3.2 M', c: 'inactive' })
+  const dear = { ...RUNNING, flight: { ...BUILDING_FLIGHT, units: 7.1 } }
+  expect(meta(dear).find((x) => /usual/.test(x.t))).toEqual({ t: '7.10 M of a usual 3.2 M', c: 'warning' })
+  const done = { ...TESTING, usual_build: 3.2 }
+  expect(meta(done).filter((x) => /usual/.test(x.t)).map((x) => x.c)).toEqual(['warning'])     // 8.60 M is more than twice
+  const rel = find(board(RUNNING, 140), 'r0').segs.at(-1)
+  expect(rel).toEqual({ t: '3.20 M units', c: 'inactive' })
+})
+
+test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
+  const later = { ...STOPPED, releases: [{ tag: 'v1.73.0', time: '11:58', when: '11:58', titles: ['The tests never show a notification'], cost: 8.6 }, ...STOPPED.releases] }
+  const { calls, clock } = stubs(on, [STOPPED, STOPPED, STOPPED, later])   // read at 1 s, then every 30 s
+  await start($)
+  await clock.advance(30000)
+  expect(calls.toasts).toEqual([
+    'Runner stopped: the build session did not finish',
+    'Test failed: test_uninstall_from_settings: AssertionError: 1 != 0 : its server stopped',
+    'Stuck: channel billing-72: orders → review has no answer: fixed?',
+  ])
+  await clock.advance(30000)
+  expect(calls.toasts.length).toBe(3)
+  await clock.advance(30000)
+  expect(calls.toasts.slice(3)).toEqual(['Released v1.73.0: The tests never show a notification'])
+  await clock.advance(30000)
+  expect(calls.toasts.length).toBe(4)
+})
+
+test('toasts come from the 30 s timer even while the pane is open, and say nothing new twice', async ($, on) => {
+  const { calls, clock } = stubs(on, [FAILING])
+  await opened($, 95)
+  await clock.advance(5000)
+  expect(calls.toasts).toEqual([])
+  await clock.advance(25000)
+  expect(calls.toasts).toEqual(['Test failed: test_a_hidden_page_runs_nothing: AssertionError: never true'])
+  expect(notes(FAILING).map((n) => n.key)).toEqual(['failed:test_native.Page.test_a_hidden_page_runs_nothing', 'release:v1.72.3'])
 })

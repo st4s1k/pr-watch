@@ -1,136 +1,150 @@
-devboard 0.3.0 preview: live data, rendered as plain text by the same layout code the pane uses.
+devboard 0.4.0 preview, drawn as plain text by the same layout code the pane uses.
 
-What text cannot show here:
-- Colours. Text and borders use the theme's own colour keys: green done/running/on pace, amber stopping/paused/ahead,
-  red stopped/failed, blue the running stage (its box edge and spinner), muted and faint grey for the second and
-  third text level. Card edges are the theme's dim line.
-- Tints. The ‖ ✕ ◐ chips are small solid boxes (amber, red); the sha sits on a grey chip; Waiting's counts sit in
-  tinted boxes (green, red, grey); the stopped banner has the theme's red tint behind it.
-- The bars' colour. The journey and usage bars are true-colour Raster cells from the theme's palette (dark or light,
-  read from /config): done stages in a green gradient, the running one in a blue gradient, waiting ones a dark
-  track, a bright now tick; usage in green (amber or red when ahead) with the calendar tick and the gate's dashed
-  tick in amber.
-- Motion, at about 8 frames a second, only while something runs and the pane is open: a light moves along the
-  running stage, its spinner (⠋) turns, a busy session's dot pulses. Nothing else redraws between reads (5 s).
-- Bold: titles, the key value in each card and stage, the eyebrows.
+What plain text can't show:
+- Colours. Text and borders use the theme's colour keys: green for done, running and "nothing stuck"; amber for
+  stopping, paused, a week ahead, typed-but-not-sent input, and a build costing twice the usual or more; red for
+  stopped, failed and red Stuck rows; blue for the running stage. Muted and faint grey are the second and third
+  text levels.
+- Tints. The ‖ ✕ ◐ chips are small solid boxes. The commit sits on a grey chip. Waiting's counts sit in tinted
+  boxes. The stopped banner has the theme's red tint behind it.
+- The bars' colours. The journey and the week are true-colour Raster cells in the theme's palette (dark or light,
+  from /config).
+- Motion, about 8 frames a second, only while something runs and the pane is open: a light moves along the running
+  stage, its spinner (⠋) turns, and a busy session's dot pulses.
+- Toasts: once per session for a stop, a failed test, a new release or a new Stuck row, read every 30 s.
 
-=== 80 columns ===
-◆ pr-watch dev  what the development flow…  ● live · 11:49 · every 5 s [ Close ]
-╭──────────────────────────────────────────────────────────────────────────────╮
-│  ‖  The runner stops after this item. Nothing new starts until run-queue.sh… │
-│ ● runner: stopping   ● watchdog on · doctors 1 of 3 in 12 h                  │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ IN FLIGHT                                                                    │
-│ The tests never show a notification on the Mac's screen                      │
-│ S · bug    83201e2    8.60 M units · 356 replies   release ~11:58            │
-│                                                                 now          │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━ ━━━ │
-│                                                                              │
-│ ╭────────────────╮ ╭────────────────╮ ╭────────────────╮ ╭────────────────╮  │
-│ │ ✓ Build        │ │ ⠋ Tests        │ │ ◌ Push         │ │ ◌ Release      │  │
-│ │ 43 min         │ │ 33 of ~38 min  │ │ –              │ │ –              │  │
-│ │ 10:32 – 11:15  │ │ ends 11:53     │ │ after the      │ │ next minor,    │  │
-│ │ ready          │ │ none failed ·… │ │ tests pass     │ │ v1.73.0        │  │
-│ ╰────────────────╯ ╰────────────────╯ ╰────────────────╯ ╰────────────────╯  │
-│  ‖  Next build held: test_my_prs_auto_rebase_switch_next_to_the_title_and_w… │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ USAGE THIS WEEK                                                              │
-│ 2 %  on pace                                                                 │
-│ ━╸┃━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ ━ used   ┃ calendar 2 %   ┇ builds pause at 7 %                              │
-│                                                                              │
-│ Resets                                                          Mon 12 07:59 │
-│ Gate                                          5 points ahead · off from 95 % │
-│                                                                              │
-│ 5-hour window                                             7 % · resets 15:19 │
-│ ──────────────────────────────────────────────────────────────────────────── │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ NEXT UP  52 in the queue                                                     │
-│  1  test_my_prs_auto_rebase_switch_next_to_the_title_and_wha…  S · bug       │
-│  2  A push the channel's review reads counts as that head's …  S · behaviour │
-│  3  The first private review goes through the ticket criteri…  S · behaviour │
-│  4  After the first private review, a pass on your PR is a r…  S · behaviour │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ RELEASED                                                                     │
-│ ● v1.72.3  00:36                                                             │
-│ │ The Review now card test passes every time                                 │
-│ ○ v1.72.2  yesterday 23:59                                                   │
-│ │ A late read no longer puts back older cards                                │
-│ ○ v1.72.1  yesterday 22:29                                                   │
-│   An edit of only the title or description gets a short pass on the descrip… │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ WAITING ON THE SIDE                                                          │
-│ Inbox         2   test_an_update_says_the_app_restarts_and_then_what_it_bro… │
-│ Flaky         3   last 10-04 22:25 · test_my_prs_auto_rebase_switch_next_to… │
-│ Parked        0   nothing waits for you                                      │
-│ Doctors   1 / 3   00:37 left for the maintainer: no result line              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 6 idle · 1 blocked · runner 0 · PR Watc… [ Show ] [ Log ] │
-╰──────────────────────────────────────────────────────────────────────────────╯
--- 80 columns, widest line 80
-status: ‖ stops after this item · tests ████████▉─ 33/~38 min · release ~11:58 · week 2 %
+=== 95 columns (live) ===
+◆ pr-watch dev  what the development flow runs             ● live · 12:50 · every 5 s [ Close ]
+● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
+✓ nothing stuck
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ IN FLIGHT                                                                                   │
+│ test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card passes every … │
+│ S · bug    77d627a    11.6 M units · 505 replies (usual 5.2 M)   release ~13:16             │
+│                                                            now                              │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ ━━ ━━━━━ │
+│ ✓ Build   34 min          11:59 – 12:33 · ready                                             │
+│ ⠋ Tests   17 of ~38 min   ends 13:11 · none failed · ~1094 tests                            │
+│ ◌ Push    –               after the tests pass                                              │
+│ ◌ Release –               next minor, v1.74.0                                               │
+│ ● Built, next to test: test_an_update_says_the_app_restarts_and_then_what_it_brought passe… │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ USAGE THIS WEEK                                                                             │
+│ 4 %  1 ahead                                                                                │
+│ ━━━┃━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ ━ used   ┃ calendar 3 %   ┇ builds pause at 8 %                                             │
+│                                                                                             │
+│ Resets                                                                         Mon 12 07:59 │
+│ Gate                                                         5 points ahead · off from 95 % │
+│                                                                                             │
+│ 5-hour window                                                           16 % · resets 15:19 │
+│ ─────────────────────────────────────────────────────────────────────────────────────────── │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ NEXT UP  52 in the queue                                                                    │
+│  1  test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the…  S · bug       │
+│  2  A push the channel's review reads counts as that head's review            S · behaviour │
+│  3  The first private review goes through the ticket criterion by criterion…  S · behaviour │
+│  4  After the first private review, a pass on your PR is a recheck, as on o…  S · behaviour │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ RELEASED  1 new since you last looked                                                       │
+│ ● v1.73.0  11:58                                                               8.60 M units │
+│ │ The tests never show a notification on the Mac's screen                                   │
+│ ○ v1.72.3  00:36                                                               3.20 M units │
+│ │ The Review now card test passes every time                                                │
+│ ○ v1.72.2  yesterday 23:59                                                     2.88 M units │
+│   A late read no longer puts back older cards                                               │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ WAITING ON THE SIDE                                                                         │
+│ Inbox         3   A finding already in the PR's channel says "in billing-72 since 11:56… │
+│ Flaky         5   last 10-05 11:54 · test_a_read_github_does_not_answer_never_ends_the_loo… │
+│ Parked        0   nothing waits for you                                                     │
+│ Doctors   0 / 3   00:37 left for the maintainer: no result line                             │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ SESSIONS  3 busy · 3 idle · 1 blocked · runner 0 · PR Watch 1              [ Show ] [ Log ] │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+-- 95 columns, widest line 95
+status: tests ████▊───── 17/~38 min · release ~13:16 · week 4 %
 
-=== 140 columns ===
-◆ pr-watch dev  what the development flow runs                                                          ● live · 11:49 · every 5 s [ Close ]
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ‖  The runner stops after this item. Nothing new starts until run-queue.sh start.                                                       │
-│ ● runner: stopping   ● watchdog on · doctors 1 of 3 in 12 h                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== 95 columns, example data: the week calm (one line), two Stuck rows ===
+◆ pr-watch dev  what the development flow runs             ● live · 12:50 · every 5 s [ Close ]
+● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ STUCK  2 things wait on nobody                                                              │
+│ ● test_uninstall_from_settings failed: AssertionError: 1 != 0                               │
+│ ● private review billing #72: input typed, not sent: [Pasted text…  since 12:10 · 30 min │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ IN FLIGHT                                                                                   │
+│ test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card passes every … │
+│ S · bug    77d627a    11.6 M units · 505 replies (usual 5.2 M)   release ~13:16             │
+│                                                            now                              │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ ━━ ━━━━━ │
+│ ✓ Build   34 min          11:59 – 12:33 · ready                                             │
+│ ⠋ Tests   17 of ~38 min   ends 13:11 · none failed · ~1094 tests                            │
+│ ◌ Push    –               after the tests pass                                              │
+│ ◌ Release –               next minor, v1.74.0                                               │
+│ ● Built, next to test: test_an_update_says_the_app_restarts_and_then_what_it_brought passe… │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+USAGE   ╸┃┇━━━━━━━━━━━━━━━━━━━━━━━━━━━  2 %  on pace · 1 behind · calendar 3 % · pause at 8 %
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ NEXT UP  52 in the queue                                                                    │
+
+=== 140 columns (live) ===
+◆ pr-watch dev  what the development flow runs                                                          ● live · 12:50 · every 5 s [ Close ]
+● runner: running   ● watchdog on · doctors 0 of 3 in 12 h
+✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                                │ │ USAGE THIS WEEK                             │
-│ The tests never show a notification on the Mac's screen                                  │ │ 2 %  on pace                                │
-│ S · bug    83201e2    8.60 M units · 356 replies   release ~11:58                        │ │ ╸┃━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│                                                                            now           │ │ ━ used   ┃ calendar 2 %                     │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━ ━━━━ │ │ ┇ builds pause at 7 %                       │
+│ test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card passes eve… │ │ 4 %  1 ahead                                │
+│ S · bug    77d627a    11.6 M units · 505 replies (usual 5.2 M)   release ~13:16          │ │ ━┃━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│                                                          now                             │ │ ━ used   ┃ calendar 3 %                     │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ ━━ ━━━━ │ │ ┇ builds pause at 8 %                       │
 │                                                                                          │ │                                             │
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ Resets                         Mon 12 07:59 │
 │ │ ✓ Build           │ │ ⠋ Tests           │ │ ◌ Push            │ │ ◌ Release         │  │ │ Gate         5 points ahead · off from 95 % │
-│ │ 43 min            │ │ 33 of ~38 min     │ │ –                 │ │ –                 │  │ │                                             │
-│ │ 10:32 – 11:15     │ │ ends 11:53        │ │ after the tests   │ │ next minor,       │  │ │ 5-hour window            7 % · resets 15:19 │
-│ │ ready             │ │ none failed · ~1… │ │ pass              │ │ v1.73.0           │  │ │ ─────────────────────────────────────────── │
+│ │ 34 min            │ │ 17 of ~38 min     │ │ –                 │ │ –                 │  │ │                                             │
+│ │ 11:59 – 12:33     │ │ ends 13:11        │ │ after the tests   │ │ next minor,       │  │ │ 5-hour window           16 % · resets 15:19 │
+│ │ ready             │ │ none failed · ~1… │ │ pass              │ │ v1.74.0           │  │ │ ─────────────────────────────────────────── │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
-│  ‖  Next build held: test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_o… │ │                                             │
+│ ● Built, next to test: test_an_update_says_the_app_restarts_and_then_what_it_brought pa… │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
 ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ NEXT UP  52 in the queue                   │ │ RELEASED                                   │ │ WAITING ON THE SIDE                        │
-│  1  test_my_prs_auto_rebas…  S · bug       │ │ ● v1.72.3  00:36                           │ │ Inbox         2   test_an_update_says_the… │
-│  2  A push the channel's r…  S · behaviour │ │ │ The Review now card test passes every t… │ │ Flaky         3   last 10-04 22:25 · test… │
-│  3  The first private revi…  S · behaviour │ │ ○ v1.72.2  yesterday 23:59                 │ │ Parked        0   nothing waits for you    │
-│  4  After the first privat…  S · behaviour │ │ │ A late read no longer puts back older c… │ │ Doctors   1 / 3   00:37 left for the main… │
-│                                            │ │ ○ v1.72.1  yesterday 22:29                 │ │                                            │
-│                                            │ │   An edit of only the title or descriptio… │ │                                            │
+│ NEXT UP  52 in the queue                   │ │ RELEASED  1 new since you last looked      │ │ WAITING ON THE SIDE                        │
+│  1  test_my_prs_auto_rebas…  S · bug       │ │ ● v1.73.0  11:58              8.60 M units │ │ Inbox         3   A finding already in th… │
+│  2  A push the channel's r…  S · behaviour │ │ │ The tests never show a notification on … │ │ Flaky         5   last 10-05 11:54 · test… │
+│  3  The first private revi…  S · behaviour │ │ ○ v1.72.3  00:36              3.20 M units │ │ Parked        0   nothing waits for you    │
+│  4  After the first privat…  S · behaviour │ │ │ The Review now card test passes every t… │ │ Doctors   0 / 3   00:37 left for the main… │
+│                                            │ │ ○ v1.72.2  yesterday 23:59    2.88 M units │ │                                            │
+│                                            │ │   A late read no longer puts back older c… │ │                                            │
 ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 6 idle · 1 blocked · runner 0 · PR Watch 2                                                           [ Show ] [ Log ] │
+│ SESSIONS  3 busy · 3 idle · 1 blocked · runner 0 · PR Watch 1                                                           [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: ‖ stops after this item · tests ████████▉─ 33/~38 min · release ~11:58 · week 2 %
+status: tests ████▊───── 17/~38 min · release ~13:16 · week 4 %
 
 === 140 columns, Show pressed (Sessions open) ===
-│ SESSIONS  1 busy · 6 idle · 1 blocked · runner 0 · PR Watch 2                                                           [ Hide ] [ Log ] │
-│ Runner  0                                     PR Watch reviews  2                           Your Claude sessions  8                      │
-│ The suite runs without a Claude session.      ● pr-watch-accounts-159:2.1.289               ● pr-watch-64                     busy · 1 h │
-│                                               ● pr-watch-timer:tmux                           ~/Workspace/pr-watch                       │
+│ SESSIONS  3 busy · 3 idle · 1 blocked · runner 0 · PR Watch 1                                                           [ Hide ] [ Log ] │
+│ Runner  0                                     PR Watch  1                                   Your Claude sessions  7                      │
+│ The suite runs without a Claude session.      ● review orders #151           idle · 23 min  ● acme-platform-85          busy · 51 min │
+│                                                 open for questions until 13:00                ~/Workspace/acme-platform               │
+│                                               ● PR Watch's review timer            running  ● ORD-022                      busy · 56 min │
+│                                                                                               ~/Workspace/acme-orders             │
+│                                                                                             ● pr-watch-64                     busy · 2 h │
+│                                                                                               ~/Workspace/pr-watch                       │
 │                                                                                             ● API-4158                     blocked · 2 w │
 │                                                                                               ~/Workspace/acme-trading            │
-│                                                                                             ● review accounts #159         idle · 12 min │
-│                                                                                               ~/Workspace/tickets/.pr-watch/checkouts/.… │
-│                                                                                             ● pr-watch-8f                  idle · 56 min │
+│                                                                                             ● pr-watch-8f                     idle · 2 h │
 │                                                                                               ~/Workspace/pr-watch                       │
-│                                                                                             ● acme-billing-20       idle · 1 h │
+│                                                                                             ● acme-billing-20       idle · 2 h │
 │                                                                                               ~/Workspace/acme-billing         │
-│                                                                                             ● pr-watch-tools-46               idle · 1 h │
-│                                                                                               ~/Workspace/pr-watch-tools                 │
-│                                                                                             ● acme-orders-37          idle · 12 h │
-│                                                                                               ~/Workspace/acme-orders             │
 │                                                                                             ● ORD-20                          idle · 4 d │
 │                                                                                               ~/Workspace/acme-orders             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: ‖ stops after this item · tests ████████▉─ 33/~38 min · release ~11:58 · week 2 %
+status: tests ████▊───── 17/~38 min · release ~13:16 · week 4 %

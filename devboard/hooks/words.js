@@ -2,7 +2,7 @@
 // line, from progress.py --json. Pure functions, no $: register.js turns the nodes into elements and paints the
 // bars. Every line fits the width it is given (cut with …, never wrapped). At 110 columns and more: In flight beside
 // Usage, then Next up · Released · Waiting on the side, then Sessions; narrower, one column in the same order.
-import { card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, waiting } from './lists.js'
+import { card, eyebrow, inside, kindSeg, log, nextUp, released, sessions, units, waiting } from './lists.js'
 import { journeyShape, nowAt } from './paint.js'
 import { cut, line, pack, pad, plainBar, segsWidth, span } from './text.js'
 
@@ -41,7 +41,6 @@ function banner(d, cols) {
         { t: ' Nothing builds until ', c: 'inactive' }, { t: 'run-queue.sh start' }, { t: '.', c: 'inactive' }]),
       ...(s.why ? [say('b-why', 'why', [{ t: s.why, b: true }])] : []),
       ...(s.item ? [say('b-on', 'on', [{ t: s.item }])] : []),
-      ...(d.failing || []).slice(0, 3).map((f, i) => say('b-f' + i, i ? '' : 'test', [{ t: '✕ ' + shortTest(f.test) + ': ' + f.error }])),
       ...(s.said ? [say('b-said', 'said', [{ t: s.said }])] : []),
       line('b-side', iw, side),
       ...(d.watchdog.last ? [line('b-wd', iw, [{ t: d.watchdog.last, c: 'inactive' }])] : []),
@@ -56,6 +55,19 @@ function banner(d, cols) {
   const one = segsWidth(amber) + segsWidth(side) + 2 <= iw
   return [card('banner', cols, one ? [line('b1', iw, amber, { right: side })] : [line('b1', iw, amber), line('b-side', iw, side)],
     { edge: 'warning' })]
+}
+
+// Stuck: what waits on nobody, each with its age; one green line when nothing does
+function stuck(d, cols) {
+  const rows = d.stuck || []
+  if (!rows.length) return [line('stuck', cols, [{ t: '✓ ', c: 'success', b: true }, { t: 'nothing stuck', c: 'success' }])]
+  const iw = inside(cols)
+  const red = rows.some((x) => x.tone === 'error')
+  return [card('stuck', cols, [
+    eyebrow('stuck-h', iw, 'Stuck', rows.length + (rows.length === 1 ? ' thing waits on nobody' : ' things wait on nobody')),
+    ...rows.map((x, i) => line('stuck' + i, iw, [{ t: '● ', c: x.tone }, { t: x.what, ...(x.tone === 'error' ? { c: 'error' } : {}) }],
+      { right: x.since || x.minutes != null ? [{ t: (x.since ? 'since ' + x.since : '') + (x.minutes != null ? ' · ' + span(x.minutes) : ''), c: 'inactive' }] : undefined })),
+  ], { edge: red ? 'error' : 'warning' })]
 }
 
 const MARK = {
@@ -76,7 +88,26 @@ function stage(x, w) {
   ], { edge: x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim' })
 }
 
-function inFlight(d, w) {
+// A stage on one line, for a narrow pane: mark and name, its number, what it does
+function stageLine(x, w) {
+  const tone = x.failed || x.state === 'failed' ? { c: 'error' } : { d: true }
+  const name = MARK[x.state](x.name)
+  const value = [{ t: x.value, ...(x.state === 'waits' ? { d: true } : { b: true }) }, ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' }] : [])]
+  return line('st-' + x.name, w, [...name, { t: ' '.repeat(Math.max(1, 10 - segsWidth(name))) }, ...value,
+    { t: ' '.repeat(Math.max(2, 26 - segsWidth(name) - Math.max(1, 10 - segsWidth(name)) - segsWidth(value))) }, { t: x.detail, ...tone }])
+}
+
+// What the item cost: a build so far against the usual build (amber at twice it or more), a done build's total
+function cost(f, usual) {
+  if (f.units == null) return []
+  const building = f.stages[0] && f.stages[0].state === 'running'
+  const big = usual && f.units >= 2 * usual ? { c: 'warning' } : { c: 'inactive' }
+  if (building) return [{ t: f.units.toFixed(2) + ' M' + (usual ? ' of a usual ' + usual.toFixed(1) + ' M' : ' units so far'), ...big }, { t: '   ' }]
+  return [{ t: units(f.units) + (f.replies ? ' · ' + f.replies + ' replies' : ''), ...big },
+    ...(usual && f.units >= 2 * usual ? [{ t: ' (usual ' + usual.toFixed(1) + ' M)', c: 'warning' }] : []), { t: '   ' }]
+}
+
+function inFlight(d, w, wide) {
   const iw = inside(w)
   const f = d.flight
   if (!f) {
@@ -90,14 +121,12 @@ function inFlight(d, w) {
   const meta = [
     ...(f.size && f.kind ? [kindSeg(f.size, f.kind), { t: '   ' }] : []),
     ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' }, { t: '   ' }] : []),
-    ...(f.units != null ? [{ t: f.units.toFixed(2) + ' M units' + (f.replies ? ' · ' + f.replies + ' replies' : ''), c: 'inactive' }, { t: '   ' }] : []),
+    ...cost(f, d.usual_build),
     ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' }] : []),
   ]
-  const four = iw >= 64
-  const sw = four ? Math.floor((iw - 3) / 4) : Math.floor((iw - 1) / 2)
-  const boxes = f.stages.map((x) => stage(x, sw))
-  const grid = four ? [{ k: 'row', key: 'stages', gap: 1, children: boxes }]
-    : [{ k: 'row', key: 'stages1', gap: 1, children: boxes.slice(0, 2) }, { k: 'row', key: 'stages2', gap: 1, children: boxes.slice(2) }]
+  const sw = Math.floor((iw - 3) / 4)
+  const grid = wide ? [{ k: 'row', key: 'stages', gap: 1, children: f.stages.map((x) => stage(x, sw)) }]
+    : f.stages.map((x) => stageLine(x, iw))
   const n = f.next
   const after = !n ? [] : n.state === 'held'
     ? [line('next', iw, [chip('‖', 'warning'), { t: ' Next build held: ', c: 'warning' }, { t: n.item }])]
@@ -111,7 +140,7 @@ function inFlight(d, w) {
     line('f-meta', iw, meta),
     now != null ? line('f-now', iw, [{ t: ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now', d: true }]) : { k: 'gap', key: 'f-gap' },
     { k: 'paint', key: 'journey', columns: iw, draw: { kind: 'journey', shape, live: f.stages.some((x) => x.state === 'running') } },
-    { k: 'gap', key: 'f-gap2' },
+    ...(wide ? [{ k: 'gap', key: 'f-gap2' }] : []),
     ...grid,
     ...after,
   ])
@@ -128,18 +157,30 @@ function legend(entries, w) {
   return rows.map((segs, i) => line('u-legend' + i, w, segs))
 }
 
-function usage(d, w) {
+// Usage in one line, for a narrow pane while the week is calm: its bar, %, pace, the calendar and the gate
+function usageLine(u, cols, tone, pace) {
+  const gate = u.calendar != null ? u.calendar + u.gate_points : null
+  const words = [{ t: '  ' + u.week + ' %', b: true }, { t: '  ' + pace, c: tone },
+    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (gate != null ? ' · pause at ' + gate + ' %' : ''), c: 'inactive' }]
+  const bar = Math.max(8, Math.min(30, cols - 8 - segsWidth(words)))      // the words first; the bar takes the rest
+  return [line('usage', cols, [{ t: pad('USAGE', 8), d: true, b: true },
+    { paint: 'bar', key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words])]
+}
+
+function usage(d, w, wide) {
   const iw = inside(w)
   const u = d.usage
-  if (!u) return card('usage', w, [eyebrow('u-h', iw, 'Usage this week'), line('u-none', iw, [{ t: 'usage.py gave nothing', c: 'warning' }])])
+  if (!u) return [card('usage', w, [eyebrow('u-h', iw, 'Usage this week'), line('u-none', iw, [{ t: 'usage.py gave nothing', c: 'warning' }])])]
   const ahead = /ahead/.test(u.pace) ? parseInt(u.pace, 10) : 0
+  const calm = ahead <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
   const tone = ahead >= u.gate_points ? 'error' : ahead > 0 ? 'warning' : 'success'
   const pace = ahead > 0 ? ahead + ' ahead' : 'on pace' + (/behind/.test(u.pace) ? ' · ' + parseInt(u.pace, 10) + ' behind' : '')
   const about = u.estimated ? '≈ ' : ''
+  if (!wide && calm) return usageLine(u, w, tone, pace)
   const kv = (key, k, v) => line(key, iw, [{ t: k, c: 'inactive' }], { right: v })
   const gate = u.calendar != null ? u.calendar + u.gate_points : null
   const resets = u.window_resets && u.window_resets !== 'none open' ? ' · resets ' + u.window_resets : ''
-  return card('usage', w, [
+  return [card('usage', w, [
     eyebrow('u-h', iw, 'Usage this week'),
     line('u-pct', iw, [{ t: about + u.week + ' %', b: true }, { t: '  ' }, { t: pace, c: tone, b: true }]),
     { k: 'paint', key: 'week', columns: iw, draw: { kind: 'usage', usage: u } },
@@ -152,7 +193,7 @@ function usage(d, w) {
     { k: 'gap', key: 'u-gap2' },
     kv('u-win', '5-hour window', [{ t: about + u.window + ' %', b: true }, { t: resets, c: 'inactive' }]),
     { k: 'paint', key: 'window', columns: iw, draw: { kind: 'mini', fraction: u.window / 100 } },
-  ])
+  ])]
 }
 
 // The board at `cols` columns; `ui` says which folds are open
@@ -162,12 +203,12 @@ export function board(d, cols, ui = {}, problem = '') {
   const wide = cols >= WIDE
   const left = Math.floor(((cols - 1) * 2) / 3)
   const third = Math.floor((cols - 2) / 3)
-  const children = [...top, ...banner(d, cols)]
+  const children = [...top, ...banner(d, cols), ...stuck(d, cols)]
   if (wide) {
-    children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left), usage(d, cols - 1 - left)] })
+    children.push({ k: 'row', key: 'row-top', gap: 1, children: [inFlight(d, left, true), ...usage(d, cols - 1 - left, true)] })
     children.push({ k: 'row', key: 'row-lists', gap: 1, children: [nextUp(d, third), released(d, third), waiting(d, cols - 2 - 2 * third)] })
   } else {
-    children.push(inFlight(d, cols), usage(d, cols), nextUp(d, cols), released(d, cols), waiting(d, cols))
+    children.push(inFlight(d, cols, false), ...usage(d, cols, false), nextUp(d, cols), released(d, cols), waiting(d, cols))
   }
   children.push(sessions(d, cols, ui, wide))
   if (ui.log) children.push(log(d, cols))
@@ -197,6 +238,22 @@ export function statusLine(d) {
   } else parts.push('idle')
   if (d.usage) parts.push('week ' + d.usage.week + ' %')
   return parts.join(' · ')
+}
+
+// What deserves a toast: a stop, a failed test, a release, a new Stuck row; each with the key it is told once by
+export function notes(d) {
+  const out = []
+  const r = d.runner
+  if (!r.running && r.stopped) {
+    out.push({ key: 'stopped:' + r.stopped.time + ':' + (r.stopped.item || ''), text: 'Runner stopped: ' + (r.stopped.why || 'see /devboard') })
+  }
+  for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {
+    out.push({ key: 'failed:' + f.test, text: 'Test failed: ' + shortTest(f.test) + ': ' + cut(f.error, 80) })
+  }
+  const rel = (d.releases || [])[0]
+  if (rel) out.push({ key: 'release:' + rel.tag, release: true, text: 'Released ' + rel.tag + ': ' + rel.titles.join('; ') })
+  for (const x of d.stuck || []) if (!/^(stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
+  return out
 }
 
 // What the runner does when one of its sessions ends with no answer (run-queue.sh: loop, ship, watch)

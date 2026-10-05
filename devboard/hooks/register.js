@@ -8,7 +8,8 @@
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
-import { board, endQuestion, statusLine } from './words.js'
+import { atom, read as readState, update } from 'claude-code'
+import { board, endQuestion, notes, statusLine } from './words.js'
 import { dotCells, encode, journeyCells, miniCells, paletteFor, spinCells, usageCells } from './paint.js'
 
 const PANE = 'devboard'
@@ -29,6 +30,10 @@ let theme = 'dark'      // /config's theme: the Raster colours follow it
 let moving = []         // what the last drawing animates: { key, draw, columns }
 let surface = ''
 let frame = 0
+// What a toast has already said in this session (a stop, a failed test, a release, a Stuck row): each once. It lives
+// in $.state, so a reload of the module does not say it again; the releases that shipped before the session are
+// noted without a toast.
+const told = atom({ plugin: 'devboard', key: 'told' }, [])
 
 // The cells of one painted node at a frame
 function cells(draw, columns, n) {
@@ -76,6 +81,17 @@ async function read($) {
 function refresh($) {
   if (!inflight) inflight = read($).finally(() => { inflight = null })
   return inflight
+}
+
+// The toasts: on the 30 s timer, from the last read; each event once per session
+async function tell($) {
+  if (!data) return
+  const said = await readState($, told)
+  const fresh = notes(data).filter((n) => !said.includes(n.key))
+  if (!fresh.length) return
+  const first = !said.includes('baseline')
+  for (const n of fresh) if (!(first && n.release)) $.ui.toast(n.text)
+  await update($, told, (old) => [...old, ...(first ? ['baseline'] : []), ...fresh.map((n) => n.key)])
 }
 
 // One frame: only what moves is repainted, never the pane
@@ -128,7 +144,8 @@ export function register(on) {
       if (isOpen) await refresh($)
     })
     $.clock.every(CLOSED_EVERY_MS, async () => {
-      if (!isOpen) await refresh($)
+      if (!isOpen) await refresh($)                 // open, the pane's own reads keep `data` fresh
+      await tell($)
     })
     $.clock.every(FRAME_MS, () => tick($))
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up
@@ -193,6 +210,10 @@ export function register(on) {
     }
     const seg = (s, i) => {
       if (!s.paint) return text(s, 'p' + i)
+      if (s.draw) {
+        return paint(s.key, s.draw, s.columns) ||
+          Box({ key: s.key, flexDirection: 'row', children: asText(s.draw, s.columns).map((x, j) => text(x, 'p' + j)) })
+      }
       return paint(s.key, { kind: s.paint, color: s.color }, 1) ||
         text({ t: s.paint === 'spin' ? '◐' : '●', c: s.color === 'blue' ? 'permission' : s.color }, 'p' + i)
     }

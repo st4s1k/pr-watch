@@ -12,8 +12,9 @@ export function cut(s, n) {
 
 export const pad = (s, n) => s + ' '.repeat(Math.max(0, n - width(s)))
 export const padStart = (s, n) => ' '.repeat(Math.max(0, n - width(s))) + s
-const one = (s) => s.spin || s.paint                       // a one-column Raster: a spinner or a dot
-export const segsWidth = (segs) => segs.reduce((n, s) => n + (one(s) ? 1 : width(s.t)), 0)
+const painted = (s) => s.spin || s.paint                   // a Raster in a line: a spinner, a dot, a small bar
+const segWidth = (s) => (painted(s) ? s.columns || 1 : width(s.t))
+export const segsWidth = (segs) => segs.reduce((n, s) => n + segWidth(s), 0)
 export const buttonsWidth = (buttons) => (buttons || []).reduce((n, b) => n + width(b.label) + 5, 0)   // "[ Show ]", a gap
 
 // Cuts a row's segments to n columns: the segment that does not fit ends with …, the rest go
@@ -21,13 +22,13 @@ export function fitSegs(segs, n) {
   const out = []
   let left = n
   for (const s of segs) {
-    const w = one(s) ? 1 : width(s.t)
+    const w = segWidth(s)
     if (w <= left) {
       out.push(s)
       left -= w
       continue
     }
-    if (!one(s) && left > 0) out.push({ ...s, t: cut(s.t, left) })
+    if (!painted(s) && left > 0) out.push({ ...s, t: cut(s.t, left) })
     break
   }
   return out

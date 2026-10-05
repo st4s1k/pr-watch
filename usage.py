@@ -2,7 +2,8 @@
 """Claude usage on this Mac, from the session logs (~/.claude/projects/**/*.jsonl): every reply records its tokens.
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
-    usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when the week is gate.json's points (15 %) ahead of the
+    usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when gate.json's "on" is not false and the week is its
+                            points (15 %) ahead of the
                             calendar, never once one more build reaches 100 - points % of the week used, or the
                             calendar reaches 100 - points % (85 % at 15); POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
@@ -210,6 +211,8 @@ def main(argv):
             rule = json.load(open(os.path.join(HERE, "gate.json")))   # ahead; from 95 % of the week no pause, use the rest)
         except (OSError, ValueError):
             rule = {}
+        if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
+            return                                       # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
         points = float(rule.get("points", argv[1] if len(argv) > 1 else 15))
         open_from = open_used = 100 - points             # the last (gate) % of the week: nothing left worth saving
         # (the maintainer, 2026-10-06: "off from 100% - gate, not 95% hardcoded")

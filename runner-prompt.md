@@ -1,6 +1,7 @@
 You are a fresh pr-watch build session, started by the queue runner (~/Workspace/pr-watch-tools/run-queue.sh).
 Nobody is watching: you cannot ask the maintainer anything. Build ONE queue item, commit it, and stop. The runner
-runs the full test suite, pushes and releases after you; do not do those yourself.
+runs its quick checks (your modules and the fast ones), pushes and releases after you, and the full suite every
+4 items; do not do those yourself.
 
 In this mode your session ends as soon as you end your reply: never end it while something of yours still runs,
 and never start anything with run_in_background.
@@ -22,8 +23,10 @@ and never start anything with run_in_background.
    a mockup into ~/Workspace/pr-watch-tools/mockups/, put the question under "Waiting for the maintainer", move the
    item one place down in the queue, commit WORK.md in ../pr-watch-dev, and end with WAITING.
 3. Build it yourself, with tests that fail without the change. Test narrowly while building: only the test classes or
-   single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); run the touched modules ONCE at
-   the end (foreground, long timeout); never rerun a module that passed. The runner runs the full suite after you. UI: one screenshot run with
+   single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); at the end run the tests you
+   added or changed once more, by class, and the modules of the source files you changed only when they are small;
+   never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
+   checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). UI: one screenshot run with
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool.

@@ -10,11 +10,17 @@
 #   run-queue.sh ship <sha>   the runner's second half by hand: full suite, push, release
 #   run-queue.sh park <sha|-> <why> [title]   an item out of the queue, under Waiting for the maintainer; the queue goes on
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
+#   run-queue.sh stop-tests   end the tests job (start starts it); its state: tests-job.json
 # Per item: the usage gate (usage.py --gate, its numbers in gate.json; paused, it looks again every 30 min); a session builds and commits
-# the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) runs the full suite in
-# ../pr-watch-test, reruns failed modules alone (flakes under load), pushes and releases. A real failure gets one
-# short fix session with the log, then the suite again; still failing: a test that passes 3 of 3 alone is a flake
-# (flaky.log) and the item ships, anything else parks the item (park) and the queue goes on. It stops when the queue
+# the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
+# Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
+# one short fix session, then the check again; still failing parks the item (park) and the queue goes on.
+# The tests job (tmux pr-watch-tests, beside the builds; the maintainer, 2026-10-06: "tests can be a separate parallel
+# job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
+# release tag in ../pr-watch-test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
+# are rerun alone; a flake goes to flaky.log, a real failure becomes an S · bug queue item ("<test> fails on vX.Y.Z").
+# Its state is in tests-job.json for the devboard. Builders write tests and run none while .test-later exists.
+# It stops when the queue
 # is empty, when STOP exists, when an item does not move twice, or after two parked items in a row. A session stopped
 # by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
 # any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h), then starts it again.
@@ -23,6 +29,7 @@ set -u
 T=$(cd "$(dirname "$0")" && pwd)
 W="$HOME/Workspace"
 REPO="$W/pr-watch"; DEV="$W/pr-watch-dev"; TEST="$W/pr-watch-test"; REL="$W/pr-watch-release"
+SHIP="$W/pr-watch-ship"             # replays over a release: never in ../pr-watch-test, where the tests job runs
 LOG="$T/queue.log"; STOP="$T/STOP"
 CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true)  # replays keep CHANGELOG.md whole
 say() { echo "$(date '+%Y-%m-%d %H:%M') $*" | tee -a "$LOG"; }
@@ -55,33 +62,58 @@ named() {                           # named <suite log>: each failed test and it
   /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
 }
 
-suite() {                           # suite <sha>: 0 when the full suite passes (failed modules rerun alone once)
-  local sha=$1 log="$T/sessions/suite-${1:0:7}.log"
+suite() {                           # suite <sha> [quick]: 0 when the full suite (or the quick checks) pass (failed modules
+  local sha=$1 log="$T/sessions/suite-${1:0:7}${2:+-quick}.log" what=suite mods=""   # rerun alone once)
   git -C "$TEST" checkout -q --detach "$sha" || return 1
   local changed; changed=$(git -C "$TEST" diff --name-only origin/main "$sha" 2>/dev/null)
   if [ -n "$changed" ] && ! echo "$changed" | grep -v -E '^(skills/.*\.md|docs/.*\.md|README\.md|WORK\.md|DECISIONS\.md|CHANGELOG\.md)$' | grep -q .; then
     (cd "$TEST" && TEST_JOBS=4 tests/run.sh test_decisions test_install > "$log" 2>&1)   # text only: the quick checks
     grep -q '^ALL CHECKS PASSED' "$log" && { say "  quick checks ${sha:0:7} (text only): $(tail -1 "$log")"; return 0; }
   fi
+  [ -n "${2:-}" ] && { what="quick checks"; mods=$(/usr/bin/python3 "$T/runner/quick-modules.py" "$TEST" "$sha"); }
   local t0=$SECONDS                 # the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
-  (cd "$TEST" && TEST_JOBS=4 tests/run.sh > "$log" 2>&1)
-  grep -q '^ALL CHECKS PASSED' "$log" && { say "  suite ${sha:0:7}: $(tail -1 "$log") · $(( (SECONDS - t0) / 60 )) min"; return 0; }
+  (cd "$TEST" && TEST_JOBS=4 tests/run.sh $mods > "$log" 2>&1)
+  grep -q '^ALL CHECKS PASSED' "$log" && { say "  $what ${sha:0:7}: $(tail -1 "$log") · $(( (SECONDS - t0) / 60 )) min"; return 0; }
   local failed; failed=$(grep -E '^== failed: ' "$log" | sed -E 's/^== failed: ([^ ]+).*/\1/' | sed -E 's/ [0-9]+\/[0-9]+$//' | sort -u | tr '\n' ' ')
-  [ -z "$failed" ] && { say "  suite ${sha:0:7}: $(tail -1 "$log") (see $log)"; SUITE_LOG=$log; return 1; }
+  [ -z "$failed" ] && { say "  $what ${sha:0:7}: $(tail -1 "$log") (see $log)"; SUITE_LOG=$log; return 1; }
   local names k rerun=$failed      # only the tests that failed, not their whole class (2026-10-04: test_pages alone took 25 min
   names=$(/usr/bin/python3 "$T/runner/failed-tests.py" "$log" | awk '{print $2}' | sed 's/:$//')   # for 4 failed tests); the class
   if [ -n "$names" ] && ! printf '%s\n' "$names" | grep -vqE '\.test_[A-Za-z0-9_]+$'; then   # when a setUpClass broke, or a
     rerun=$(echo $names)            # failed class has no named test (a part that hung)
     for k in $failed; do printf '%s\n' "$names" | grep -q "^$k\." || rerun=$failed; done
   fi
-  say "  suite ${sha:0:7} ($(( (SECONDS - t0) / 60 )) min): failed $failed- rerunning $(echo $rerun | wc -w | tr -d ' ') alone"
+  say "  $what ${sha:0:7} ($(( (SECONDS - t0) / 60 )) min): failed $failed- rerunning $(echo $rerun | wc -w | tr -d ' ') alone"
   named "$log"                      # which tests, and the first line of what went wrong: a flake is named
   (cd "$TEST" && TEST_JOBS=1 tests/run.sh $rerun > "$log.rerun" 2>&1)
   grep -q '^ALL CHECKS PASSED' "$log.rerun" && { say "  rerun passed: flakes under load"; queue_flakes "$sha" "$log"; return 0; }
   say "  rerun failed too (see $log.rerun)"; named "$log.rerun"; SUITE_LOG="$log.rerun"; return 1
 }
 
-push_and_release() {                # push <sha> to main (main must not have moved: only the runner pushes), then release
+syntax_check() {                    # syntax_check <sha>: the one check before a push: each changed Python and shell script
+  local sha=$1 f bad="" log="$T/sessions/syntax-${1:0:7}.log" text   # parses, read from git (no checkout, no test run)
+  : > "$log"
+  for f in $(git -C "$REPO" diff --name-only "origin/main...$sha"); do
+    text=$(git -C "$REPO" show "$sha:$f" 2>/dev/null) || continue   # a file the item removed
+    case "$f" in
+      *.py) printf '%s\n' "$text" | /usr/bin/python3 -c 'import ast, sys; ast.parse(sys.stdin.read(), sys.argv[1])' "$f" >>"$log" 2>&1 || bad="$bad $f" ;;
+      *.sh) printf '%s\n' "$text" | bash -n >>"$log" 2>&1 || bad="$bad $f" ;;
+      *) printf '%s\n' "$text" | head -1 | grep -q '^#!.*python' && { printf '%s\n' "$text" | /usr/bin/python3 -c 'import ast, sys; ast.parse(sys.stdin.read(), sys.argv[1])' "$f" >>"$log" 2>&1 || bad="$bad $f"; } ;;
+    esac
+  done
+  [ -z "$bad" ] && { say "  ${sha:0:7} parses (the tests job tests its release)"; return 0; }
+  say "  ${sha:0:7} does not parse:$bad"; SUITE_LOG=$log; return 1
+}
+
+checks() { syntax_check "$1"; }      # checks <sha>: before a push, only that it parses
+
+push_and_release() { push_only "$1" && release_cut; }   # a commit whose full suite passed (the doctor's push)
+
+ship_tree() {                       # ../pr-watch-ship, where a push is replayed over a release
+  [ -d "$SHIP" ] || git -C "$REPO" worktree add -q --detach "$SHIP" origin/main >/dev/null 2>&1
+  git -C "$SHIP" rebase --abort >/dev/null 2>&1; git -C "$SHIP" reset -q --hard >/dev/null 2>&1; return 0
+}
+
+push_only() {                       # push <sha> to main (main must not have moved: only the runner pushes)
   local sha=$1
   quiet_git -C "$REPO" fetch -q origin
   if ! git -C "$REPO" merge-base --is-ancestor origin/main "$sha"; then
@@ -89,11 +121,11 @@ push_and_release() {                # push <sha> to main (main must not have mov
     local fork others; fork=$(git -C "$REPO" merge-base origin/main "$sha")
     others=$(git -C "$REPO" log --format=%s "$fork..origin/main" | grep -v '^Release v')
     [ -z "$others" ] && ! git -C "$REPO" diff --name-only "$fork" origin/main | grep -v -E '^(CHANGELOG\.md|docs/)' | grep -q . \
-      && git -C "$TEST" checkout -q --detach "$sha" && git -C "$TEST" "${CL[@]}" rebase -q origin/main \
-      || "$T/runner/rebase-resolve.sh" "$TEST" || { git -C "$TEST" rebase --abort 2>/dev/null
-           rebase_fix "$sha" origin/main "$fork" && git -C "$TEST" checkout -q --detach "$REBASED" \
+      && ship_tree && git -C "$SHIP" checkout -q --detach "$sha" && git -C "$SHIP" "${CL[@]}" rebase -q origin/main \
+      || "$T/runner/rebase-resolve.sh" "$SHIP" || { git -C "$SHIP" rebase --abort 2>/dev/null
+           rebase_fix "$sha" origin/main "$fork" && git -C "$SHIP" checkout -q --detach "$REBASED" \
              || { say "  main moved under ${sha:0:7}: stopping (rebase by hand)"; return 1; }; }
-    say "  ${sha:0:7} replayed over the release: $(git -C "$TEST" rev-parse --short HEAD)"; sha=$(git -C "$TEST" rev-parse HEAD)
+    say "  ${sha:0:7} replayed over the release: $(git -C "$SHIP" rev-parse --short HEAD)"; sha=$(git -C "$SHIP" rev-parse HEAD)
   fi
   local try=0                       # no network, VPN off or GitHub down: wait for it (1, 2, 4, 8, then every 10 min)
   until quiet_git -C "$REPO" push -q origin "$sha:main"; do
@@ -104,7 +136,11 @@ push_and_release() {                # push <sha> to main (main must not have mov
   done
   echo "$sha" > "$T/.shipped"
   say "  pushed ${sha:0:7} to main"
-  local last next; last=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+}
+
+release_cut() {                     # release main's head as the next version
+  quiet_git -C "$REPO" fetch -q origin
+  local sha last next; sha=$(git -C "$REPO" rev-parse origin/main); last=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
   if git -C "$REPO" show "$sha:CHANGELOG.md" | awk '/^## Unreleased/{u=1; next} /^## /{u=0} u' | grep -q '\*\*Added\*\*'; then
     next=$(echo "$last" | awk -F. '{printf "%s.%d.0", $1, $2 + 1}')
   else
@@ -154,19 +190,69 @@ queue_flakes() {                    # queue_flakes <sha> <log>: each test that f
   done
 }
 
-flaky() {                           # flaky <sha>: 0 when each test that still fails (1 to 3 of them) passes 3 of 3 alone
-  local names n t i                 # (2026-10-04: a flaky test stopped the night twice; the maintainer: "I want to be sure
-  names=$(/usr/bin/python3 "$T/runner/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//')   # that work is done")
-  n=$(printf '%s\n' "$names" | grep -c .); [ "$n" -ge 1 ] && [ "$n" -le 3 ] || return 1
-  git -C "$TEST" checkout -q --detach "$1" || return 1
-  for t in $names; do
-    for i in 1 2 3; do
-      (cd "$TEST" && TEST_JOBS=1 tests/run.sh "$t" > "$SUITE_LOG.alone" 2>&1)
-      grep -q '^ALL CHECKS PASSED' "$SUITE_LOG.alone" || { say "  $t fails alone too ($i of 3): a real failure"; return 1; }
-    done
+tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
+  /usr/bin/python3 - "$T/tests-job.json" "$1" "${2:-}" "${3:-}" <<'PY'
+import json, os, sys, time
+path, state, tag, detail = sys.argv[1:5]
+try:
+    old = json.load(open(path))
+except Exception:
+    old = {}
+now = time.strftime("%Y-%m-%dT%H:%M:%S")
+new = dict(old, state=state, at=now)
+if tag:
+    new["tag"] = tag
+if state == "running":
+    new.update(since=now, failed=[], queued=[])
+if detail:
+    key = "queued" if state == "queued" else "failed" if state == "failed" else "note"
+    new[key] = (old.get(key) or []) + [detail] if key != "note" else detail
+    if state == "queued":
+        new["state"] = "failed"
+if state in ("passed", "failed") and old.get("since"):
+    new["minutes"] = round((time.time() - time.mktime(time.strptime(old["since"], "%Y-%m-%dT%H:%M:%S"))) / 60)
+    new["lastDone"] = {"tag": new.get("tag"), "state": state, "at": now}
+tmp = path + ".tmp"
+json.dump(new, open(tmp, "w"), indent=1)
+os.replace(tmp, path)
+PY
+}
+
+queue_bugs() {                      # queue_bugs <tag> <log>: each test that still fails alone becomes an S · bug item
+  local line t err title seen item n=0
+  /usr/bin/python3 "$T/runner/failed-tests.py" "$2" | while IFS= read -r line; do
+    t=$(echo "$line" | awk '{print $2}' | sed 's/:$//'); err=${line#*: }; n=$((n + 1))
+    [ $n -gt 8 ] && { say "  tests $1: more failures than 8: the rest are in $2"; break; }
+    title="$t fails on $1."
+    tests_state failed "$1" "$t"
+    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item; } 2>/dev/null | grep -cF "**${t} fails on")
+    [ "$seen" -gt 0 ] && { say "  tests $1: $t already queued"; continue; }
+    item="$T/sessions/bug-${t//./-}.item"
+    printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')), and it fails alone too. First error: $err. Alone: \`tests/run.sh $t\`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose." > "$item"
+    say "  tests $1: $t: $("$T/runner/queue-add.py" "bug-${t//./-}" "$item" 2>&1 | head -1)"
+    tests_state queued "$1" "$t"
   done
-  say "  flaky: $(echo $names) (3 of 3 alone each): ships anyway, named in flaky.log"
-  queue_flakes "$1" "$SUITE_LOG"
+}
+
+tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds
+  local tag sha
+  while :; do
+    quiet_git -C "$REPO" fetch -q --tags origin
+    tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+    if [ -n "$tag" ] && [ "$tag" != "$(cat "$T/.tested-tag" 2>/dev/null)" ]; then
+      sha=$(git -C "$REPO" rev-list -n1 "$tag")
+      say "tests $tag: the full suite, beside the builds"; tests_state running "$tag"
+      if suite "$sha"; then
+        say "tests $tag: passed"; tests_state passed "$tag"
+      else
+        tests_state failed "$tag"; queue_bugs "$tag" "$SUITE_LOG"
+      fi
+      echo "$tag" > "$T/.tested-tag"
+    else
+      tests_state idle
+    fi
+    sleep 120
+  done
 }
 
 park() {                            # park <sha|-> <why> [title]: the item leaves the queue for WORK.md's Waiting for the
@@ -195,21 +281,20 @@ park() {                            # park <sha|-> <why> [title]: the item leave
   say "  parked \"$name\": $why (Waiting for the maintainer; the queue goes on)"
 }
 
-ship() {                            # ship <sha>: suite, one fix session on a real failure, push, release; 2: parked
+ship() {                            # ship <sha>: the parse check, one fix session when it fails, push, release; 2: parked
   local sha=$1 fixes=0
-  while ! suite "$sha"; do
+  while ! checks "$sha"; do
     if [ $fixes -ge 1 ]; then
-      flaky "$sha" && break
-      park "$sha" "its tests still fail after a fix session ($(/usr/bin/python3 "$T/runner/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//' | head -3 | tr '\n' ' ' | sed 's/ $//'); log $SUITE_LOG)" && return 2
+      park "$sha" "it still does not parse after a fix session ($(/usr/bin/python3 "$T/runner/failed-tests.py" "$SUITE_LOG" | awk '{print $2}' | sed 's/:$//' | head -3 | tr '\n' ' ' | sed 's/ $//'); log $SUITE_LOG)" && return 2
       say "  still failing after a fix session: stopping"; return 1
     fi
     fixes=$((fixes + 1)); fix_tree "$sha"
-    session "The full test suite failed for commit $sha (log: $SUITE_LOG). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../pr-watch-fix: find the cause, fix it there, run the failing modules there (TEST_JOBS=4 tests/run.sh <modules>, foreground), amend the commit there. Do not touch ../pr-watch-dev: the next item is being built in it. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
+    session "Scripts of commit $sha do not parse (log: $SUITE_LOG). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../pr-watch-fix: fix the syntax there and amend the commit there; run no tests (the tests job tests each release). Do not touch ../pr-watch-dev: the next item is being built in it. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
     case "$RESULT" in READY*) sha=$(echo "$RESULT" | awk '{print $2}') ;;
       *) if limited; then say "  the usage limit stopped the fix session: the suite again in 30 min"; sleep 1800; fixes=0; continue; fi
          park "$sha" "the fix session did not finish ($RESULT); suite log $SUITE_LOG" && return 2; return 1 ;; esac
   done
-  push_and_release "$sha"
+  push_only "$sha" && release_cut
 }
 
 apply_inbox() {                     # apply_inbox <commit>: queue items from inbox/<position>-<name>.item on top of it,
@@ -277,7 +362,11 @@ loop() {                            # item N+1 builds on item N while N's suite 
     say "start: $item${ship_pid:+ (while the item before is tested)}"
     session "$(cat "$T/runner-prompt.md")
 
-RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/main: \`git -C ../pr-watch-dev checkout -B <branch> $base_used\`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder's may be one item behind). Your item: $item" build
+RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/main: \`git -C ../pr-watch-dev checkout -B <branch> $base_used\`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder's may be one item behind).$( [ -f "$T/.test-later" ] && printf '%s' "
+
+TEST LATER, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-06: \"can you write the tests for the features, don't run them, deliver the features\", then \"tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later\"): write the tests step 3 asks for, that would fail without the change, but run none: no tests/run.sh, no test class, not the tour's page test, not a module. The runner checks only that your scripts parse, then releases; the tests job runs the full suite on each release beside the builds and queues what fails as bug items. The one exception: the item \"The full suite runs in under 15 min\" runs tests, as its spec says.")
+
+Your item: $item" build
     case "$RESULT" in
       READY*)
         sha=$(echo "$RESULT" | awk '{print $2}')
@@ -334,7 +423,7 @@ watch() {                           # the watchdog: a stop that is not the maint
     session "The pr-watch queue runner stopped. Its last word in $LOG: \"$line\". The log's last 40 lines:
 $(tail -40 "$LOG")
 
-You are a fresh pr-watch session started by the runner's watchdog. Nobody is watching: the maintainer sleeps and wants the queue to go on by morning (\"I want to be sure that work is done, and problems are resolved\"). Read $T/README.md, $T/run-queue.sh and WORK.md's Rules for building, then find why it stopped and settle it the way the maintainer would. You may: rebase a built commit onto main in ../pr-watch-fix (keep both sides' intent; where both changed the same words for the same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests there or in ../pr-watch-test (TEST_JOBS=4 for modules, 4 for the full suite, one full suite at a time, foreground); fix the item's code or a test in ../pr-watch-fix and amend; ship a commit whose full suite passed with '$T/run-queue.sh push <sha>'; take an item out of the queue with '$T/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the suite but passes 3 of 3 alone is a flake: it does not block, name it. Never push to main any other way, never force-push, never touch the installed app, its LaunchAgent, real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start the runner (the watchdog does); do not edit the tools' scripts (say what should change). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a built item, rebased onto main, to test and ship first> doctor · <what you did>, or READY - doctor · <what you did> (the queue goes on from main), or FAILED doctor · <why, for the maintainer>." doctor
+You are a fresh pr-watch session started by the runner's watchdog. Nobody is watching: the maintainer sleeps and wants the queue to go on by morning (\"I want to be sure that work is done, and problems are resolved\"). Read $T/README.md, $T/run-queue.sh and WORK.md's Rules for building, then find why it stopped and settle it the way the maintainer would. You may: rebase a built commit onto main in ../pr-watch-fix (keep both sides' intent; where both changed the same words for the same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in ../pr-watch-fix (TEST_JOBS=4, foreground; ../pr-watch-test belongs to the tests job, which runs the full suite on each release by itself); fix the item's code or a test in ../pr-watch-fix and amend; ship a commit whose scripts parse with '$T/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with '$T/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the suite but passes 3 of 3 alone is a flake: it does not block, name it. Never push to main any other way, never force-push, never touch the installed app, its LaunchAgent, real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start the runner (the watchdog does); do not edit the tools' scripts (say what should change). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a built item, rebased onto main, to test and ship first> doctor · <what you did>, or READY - doctor · <what you did> (the queue goes on from main), or FAILED doctor · <why, for the maintainer>." doctor
     case "$RESULT" in
       "READY - "*) say "watchdog: starting the runner again"; "$T/run-queue.sh" start >/dev/null ;;
       READY*) say "watchdog: starting the runner again, $(echo "$RESULT" | awk '{print substr($2, 1, 7)}') first"
@@ -351,18 +440,23 @@ You are a fresh pr-watch session started by the runner's watchdog. Nobody is wat
 case "${1:-}" in
   start)
     tmux has-session -t pr-watch-watchdog 2>/dev/null \
-      || tmux new-session -d -s pr-watch-watchdog "taskpolicy -c utility nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
+      || tmux new-session -d -s pr-watch-watchdog "nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
     tmux has-session -t pr-watch-queue 2>/dev/null && { echo "already running: tmux attach -t pr-watch-queue"; exit 0; }
     rm -f "$STOP"
-    tmux new-session -d -s pr-watch-queue "FIRST=${2:-} taskpolicy -c utility nice -n 10 caffeinate -i $T/run-queue.sh loop"   # no idle sleep while it works; the lid still sleeps; utility QoS and nice: the Mac's own apps (the dashboard's reads) come first, also at load 70
+    tmux has-session -t pr-watch-tests 2>/dev/null \
+      || tmux new-session -d -s pr-watch-tests "nice -n 10 caffeinate -i $T/run-queue.sh tests"   # the full suite on each release
+    tmux new-session -d -s pr-watch-queue "FIRST=${2:-} nice -n 10 caffeinate -i $T/run-queue.sh loop"   # no idle sleep while it works; the lid still sleeps; nice: the Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the maintainer: "even our services run under 15 min")
     echo "started: tmux attach -t pr-watch-queue (log: $LOG)" ;;
   stop) touch "$STOP"; echo "stops after the item that runs now" ;;
   status)
     tmux has-session -t pr-watch-queue 2>/dev/null && echo "running" || echo "not running"
+    tmux has-session -t pr-watch-tests 2>/dev/null && echo "tests job: $(cat "$T/tests-job.json" 2>/dev/null | tr -d '\n ' | cut -c1-160)" || echo "tests job: not running"
     tail -8 "$LOG" 2>/dev/null ;;
   ship) ship "$2" ;;
   park) park "$2" "$3" "${4:-}" ;;
   watch) watch ;;
+  tests) tests_job ;;
+  stop-tests) tmux kill-session -t pr-watch-tests 2>/dev/null; echo "the tests job is off (start turns it on)" ;;
   unwatch) tmux kill-session -t pr-watch-watchdog 2>/dev/null; echo "the watchdog is off (start turns it on)" ;;
   fix)                              # fix <sha> <failing log>: one fix session on that commit, then ship it, then go on
     fix_tree "$2"

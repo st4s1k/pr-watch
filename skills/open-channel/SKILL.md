@@ -17,6 +17,12 @@ The file is a two-way channel, not a one-shot prompt. The other session reads it
 repo, and writes back into the same file. **Never edit the other repo from this session.** The other repo is
 often on someone else's branch with unpushed work; the other session cuts its own branch from its `origin/main`.
 
+**First, a message, not a channel.** For work in another repo, find that repo's open Claude session with
+`ListAgents` and send it the same self-contained request with `SendMessage`; its answers come back into this
+session as cross-session messages. Open a channel file only when the user asks for a file, when no session of that
+repo is open, or for a PR Watch line (`/open-channel join ...` from PR Watch's review: its PR channels stay until PR
+Watch retires them).
+
 ## Rules that hold on every edit
 
 0. **Know who you are.** Run `git rev-parse --show-toplevel` and match the path against the participants' repo

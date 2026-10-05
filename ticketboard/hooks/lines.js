@@ -6,7 +6,7 @@
 // segmented track per subtask, a dot and a word for its state, opened steps as a small tree, keycap buttons.
 
 const STEP_MARK = { done: ['✓', 'green'], now: ['◐', 'blue'], failed: ['✗', 'red'], todo: ['○', null] }
-const SEG = { done: ['━', 'green'], now: ['━', 'blue'], failed: ['━', 'red'], todo: ['─', null] }
+const SEG = { done: ['▆', 'green'], now: ['▆', 'blue'], failed: ['▆', 'red'], todo: ['▆', null] }   // one row of ▆, as devboard's inline bars
 
 export const fit = (s, n) => {
   s = String(s || '')
@@ -197,7 +197,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   const barW = Math.max(10, w - 2 - 4)
   story.push({
     key: 'bar',
-    segs: [{ paint: { key: 'bar', kind: 'bar', columns: barW, parts: b.segments || [], total: b.total }, alt: barAlt(b, barW) },
+    segs: [{ paint: { key: 'bar', kind: 'bar', columns: barW, rows: 2, parts: b.segments || [], total: b.total }, alt: barAlt(b, barW) },
       T('  '), T(pct.padStart(4), { b: true })],
   })
   // The legend; with no room left, the step count goes first (the percentage says it), then planning
@@ -511,10 +511,10 @@ function barAlt(b, width) {
   let used = 0
   for (const s of b.segments || []) {
     const n = Math.min(width - used, Math.round((s.steps / Math.max(1, b.total)) * width))
-    if (n > 0) segs.push(T('━'.repeat(n), { c: s.tone }))
+    if (n > 0) segs.push(T('▆'.repeat(n), { c: s.tone }))
     used += Math.max(0, n)
   }
-  if (width - used > 0) segs.push(T('━'.repeat(width - used), { d: true }))
+  if (width - used > 0) segs.push(T('▆'.repeat(width - used), { d: true }))
   return segs
 }
 

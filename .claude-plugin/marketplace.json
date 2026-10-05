@@ -1,0 +1,11 @@
+{
+  "name": "pr-watch-tools",
+  "owner": { "name": "pr-watch maintainer" },
+  "plugins": [
+    {
+      "name": "devboard",
+      "source": "./devboard",
+      "description": "/devboard: a pane with everything the pr-watch development flow runs, and one status line. Only in ~/Workspace/pr-watch and ~/Workspace/pr-watch-tools."
+    }
+  ]
+}

@@ -56,15 +56,16 @@ Usage:
                                               offers Approve); exit 4, nothing done, for a verdict the PR's settings
                                               forbid (approve or request on Comments only, approve with Approve by
                                               itself off); --note: the triage
-                                              note posted last and your older ones deleted; then mark <head> (not
-                                              with --no-mark: an early stop) and release. Each step is tried, the
-                                              release always; exit 1 when one failed, 3 when another session holds
-                                              the claim (then nothing is done). Each failed step is one record in
-                                              the Errors panel with the PR's link (a push since or a PR merged is
-                                              not one); a failed approval leaves the card under Ready for your
-                                              approval; a lock left on an open PR is critical and is tried once
-                                              more by a `check` of its repo 2 min later or more
-                                              (<state_dir>/locks-left.json).
+                                              note posted last and your older ones deleted; then mark <head> (also
+                                              when the pass found nothing new; --no-mark: an early stop only, exit 4
+                                              with a verdict, a note or the status at step 6) and release. Each
+                                              step is tried, the release always; exit 1 when one failed, 3 when
+                                              another session holds the claim (then nothing is done). Each
+                                              failed step is one record in the Errors panel with the PR's link (a
+                                              push since or a PR merged is not one); a failed approval leaves the
+                                              card under Ready for your approval; a lock left on an open PR is
+                                              critical and is tried once more by a `check` of its repo 2 min
+                                              later or more (<state_dir>/locks-left.json).
     watch-prs.py hide <repo> <pr> <review-id> fold one review away on GitHub (minimized as outdated, one click
                                               opens it): the finished lock, a duplicate pass's lock, a round's
                                               COMMENT review once its comments are gone. <review-id>: the REST id.
@@ -113,7 +114,8 @@ Usage:
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
   - its head moved (a push);
-  - someone other than the reviewer commented, replied or reviewed since the mark;
+  - someone other than the reviewer commented, replied or reviewed since the mark (an approval with no text is not
+    news: bin/passmark.py);
   - someone other than the reviewer resolved one of the reviewer's review threads since the mark
     ("lena resolved your comment on src/app.py"): the author overrules that finding.
 The default branch moving is not news: the repo's Stale main check makes the author update the branch, and that
@@ -127,9 +129,8 @@ bin/rebase.py), "# other <pr> <head> <lines> <base> <author> draft|ready" for ea
 (the conflict check: bin/conflicts.py), and "# listed <pr> ..." when the PR list came
 back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
-State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older mark may also hold
-"main", read by nothing), and
-"threads" {open: n, resolved: [thread ids]}, the reviewer's threads at the mark.
+State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older one may hold "main", read
+by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/passmark.py).
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
 import glob
@@ -146,6 +147,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
+import passmark  # noqa: E402
 import rangediff  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
@@ -172,20 +174,6 @@ def save(path, state):
 
 def pr_reviews(repo, number):
     return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
-
-
-def others_since(repo, number, since, reviews):
-    """Names of people other than the reviewer who commented, replied or reviewed after `since`."""
-    who = set()
-    for path in (f"repos/{repo['repo']}/issues/{number}/comments?since={since}&per_page=100",
-                 f"repos/{repo['repo']}/pulls/{number}/comments?since={since}&per_page=100"):
-        for comment in prwatch.gh(repo["host"], "api", path) or []:
-            if comment["user"]["login"] != repo["me"] and comment["created_at"] > since:
-                who.add(comment["user"]["login"])
-    for review in reviews:
-        if review["user"]["login"] != repo["me"] and (review.get("submitted_at") or "") > since:
-            who.add(review["user"]["login"])
-    return sorted(who)
 
 
 THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -303,7 +291,7 @@ def check_with_count(config, repo, only=None):
                 del fresh[number]
             if gone:
                 save(path, fresh)
-    baselines = {}
+    baselines, noted = {}, {}                         # threads (resolved_since), silent reviews (passmark)
 
     def reason_of(pr, seen):
         number = str(pr["number"])
@@ -312,7 +300,7 @@ def check_with_count(config, repo, only=None):
         if pr["headRefOid"] != seen["head"]:
             return f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
         reviews = pr_reviews(repo, number)
-        who = others_since(repo, number, seen["at"], reviews)
+        who = passmark.others_since(repo, number, seen, reviews, noted)
         resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
         if who:
             return f"new replies or reviews from {', '.join(who)}"
@@ -343,12 +331,13 @@ def check_with_count(config, repo, only=None):
     for number, (pr, reason) in found.items():
         size = pr["additions"] + pr["deletions"]
         lines.append((size, f"PR {number} ({size} lines): {reason}"))
-    if baselines:
+    if baselines or noted:
         with locked(path):
             fresh = load(path)
             for number, (at, threads) in baselines.items():
                 if (fresh.get(number) or {}).get("at") == at:   # not marked again meanwhile
                     fresh[number].setdefault("threads", threads)
+            passmark.keep_silent(fresh, noted)
             save(path, fresh)
     others = sum(1 for pr in prs if pr["author"]["login"] != repo["me"])
     mine = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"], pr.get("baseRefName") or "-",
@@ -377,11 +366,12 @@ def waiting(config):
     return lines
 
 
-def mark(config, repo, number, head, ready=False, held=None, clean=False):
+def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None):
     """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
     dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
     waits for the branch's update (why): the next pass compares the PR's own patches (start-pass). clean: nothing
-    outstanding: after a rebase by the author the next pass compares them too."""
+    outstanding: after a rebase by the author the next pass compares them too. verdict: end-pass's; "none" at the
+    earlier mark's head keeps what that pass found (passmark.carried)."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
@@ -390,7 +380,8 @@ def mark(config, repo, number, head, ready=False, held=None, clean=False):
         threads_not_read(repo, number, failure)
     with locked(path):
         state = load(path)
-        state[str(number)] = {"head": head, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        state[str(number)] = dict(passmark.carried(state.get(str(number)), head, verdict), head=head,
+                                  at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         if threads is not None:
             state[str(number)]["threads"] = threads
         if ready:
@@ -748,10 +739,11 @@ def start_pass(config, repo, number, session):
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
     print(ticketkey.ticket_line(ticket, steps=True))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
-    if (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
+    line = passmark.since_line(held, head)            # the head already reviewed: the pass reads what came since
+    if not line and (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
         line = after_update(repo, pr, held)
-        if line:
-            print(line)
+    if line:
+        print(line)
     for key in ("tickets_dir", "jira_site", "jira_team"):
         if config.get(key):
             print(f"{key}: {config[key]}")
@@ -1042,13 +1034,18 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     if held and not [found for found in held if found.get("session") == session]:
         print(f"refused: {what} is claimed by {held[0].get('session')}, not {session}: nothing done")
         return REFUSED
+    status = pass_status(config, repo, number)
+    saved = load(status + ".pass.json")
+    saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
     refused = verdict_refused(config, repo, number, verdict)
     if refused:
         print(f"refused: --verdict {verdict} on {what}: {refused}. Nothing done")
         return VERDICT_REFUSED
-    status = pass_status(config, repo, number)
-    saved = load(status + ".pass.json")
-    saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
+    refused = None if do_mark else passmark.no_mark_refused(verdict, note, status if saved else None)
+    if refused:
+        print(f"refused: --no-mark on {what}: {refused}. A pass that ran to its end records its mark, also when it "
+              "found nothing new; --no-mark is for an early stop only. Nothing done: run it again without --no-mark")
+        return VERDICT_REFUSED
     problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
     hold = None                                          # nothing outstanding, the approval waits for the update
     clean = verdict == "approve"                         # nothing outstanding (mark: a rebase after it is a short pass)
@@ -1179,7 +1176,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
             try:
-                mark(config, repo, number, head, ready=ready, held=hold, clean=clean)
+                mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h

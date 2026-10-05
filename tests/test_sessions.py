@@ -273,7 +273,7 @@ class PassCommands(unittest.TestCase):
         self.assertIn(f"| 2. Ticket | Reads the story and its acceptance criteria | $\\color{{gray}}{{\\textsf{{skipped: "
                       f"{none}}}}}$ |", first[0])
         self.assertNotIn("reading the ticket", first[0])
-        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--no-mark")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         [final] = [body for body in self.lock_bodies(kept["marker"]) if "reviewed:" in body]
         self.assertIn("| 2. Ticket | Reads the story and its acceptance criteria | $\\color{gray}{\\textsf{skipped: "
@@ -518,6 +518,47 @@ class PassCommands(unittest.TestCase):
         self.assertEqual(stopped.returncode, 0, stopped.stdout + stopped.stderr)
         self.assertEqual((self.claim_files(), self.box.state_file("review/api.json")), ([], ""))
         self.assertIn("released api PR 215", stopped.stdout)
+
+    def test_a_pass_that_finds_nothing_new_still_marks_and_the_pr_leaves_your_turn(self):
+        """Item: a second pass at the head the first had marked found nothing new and ended with --no-mark; the mark
+        stayed before the reply it read, and the card sat in Your turn with Review now, waiting on nothing. A pass
+        that ran to its end marks and keeps what the earlier pass found; --no-mark is refused after its steps."""
+        os.makedirs(os.path.join(self.box.state, "review"), exist_ok=True)
+        with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
+            json.dump({"215": {"head": HEAD, "at": "2026-09-25T09:00:00Z", "ready": True, "clean": True}}, out)
+        self.box.repo("acme/api", lambda data: data["issue_comments"].update({"215": [
+            {"id": 803, "user": {"login": "james"}, "created_at": "2026-09-25T09:05:00Z", "body": "Looks fine to me."}]}))
+        check = lambda: self.watch("check", "api", "215").stdout
+        self.assertEqual(check(), "PR 215 (2 lines): new replies or reviews from james\n", "Your turn")
+        out, kept = self.start()
+        self.assertIn("since: 2150000 was reviewed at 2026-09-25T09:00:00Z; this pass is for what came since (a reply, "
+                      "a review, a resolved thread), not a duplicate", out, "the record of the head is no reason to stop")
+        lock = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
+        posted = lambda: [m for m in self.posted() if m["path"] != lock]    # the loop's own updates of the lock aside
+        note = os.path.join(self.box.tmp, "note.md")
+        with open(note, "w") as out:
+            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        with open(self.status, "w") as out:
+            out.write("6 posting the verdict\n")
+        for extra, why in ((["--verdict", "approve"], "--verdict approve ends a pass that ran to its end"),
+                           (["--note", note], "a triage note ends a pass that ran to its end"),
+                           ([], "its status is at step 6, Verdict: its steps are done")):
+            with self.subTest(why=why):
+                before = posted()
+                refused = self.watch("end-pass", "api", "215", "session-a", HEAD, *extra, "--no-mark")
+                self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
+                self.assertIn(f"refused: --no-mark on api PR 215: {why}. A pass that ran to its end records its mark, "
+                              "also when it found nothing new; --no-mark is for an early stop only. Nothing done: run "
+                              "it again without --no-mark",
+                              refused.stdout)
+                self.assertEqual((self.claim_files(), posted()), (["api.215.2150000.json"], before), "nothing done")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD)
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        self.assertGreater(mark["at"], "2026-09-25T09:05:00Z", "the mark's time moves past the reply it read")
+        self.assertEqual((mark["head"], mark.get("ready"), mark.get("clean")), (HEAD, True, True),
+                         "nothing new: what the earlier pass found stands (still ready for your approval)")
+        self.assertEqual(check(), "", "the card leaves Your turn")
 
     def flaky(self, match, times, error="gh: Internal Server Error (HTTP 500)"):
         self.box.flaky({"match": match, "times": times, "error": error})

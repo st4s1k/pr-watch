@@ -10,7 +10,8 @@ without opening GitHub. Back to [Using the dashboard](../README.md) · the [READ
 From the top:
 
 - **Your turn**: the PRs that wait for you, smallest first. One colour per card; the line under the title says why,
-  and how long ago that happened (amber after 3 h).
+  and how long ago that happened (amber after 3 h). Another reviewer's approval with no text and no comments does
+  not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
 - **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. A PR whose

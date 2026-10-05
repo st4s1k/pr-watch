@@ -481,6 +481,41 @@ class Watcher(unittest.TestCase):
             self.assertTrue(events()[-1].endswith(" api PR 203 (8 lines): pushed 2030000 -> 3333333 · review: auto"),
                             events())
 
+    def test_another_reviewers_approval_with_no_text_is_not_news(self):
+        """Item: on a Comments-only PR another reviewer's bare approval started a second pass that found nothing new,
+        and the card sat in Your turn with "<them> replied" and Review now. Nor is one GitHub dismissed since. An
+        approval with text, or with inline comments (drafted before the mark, sent after it), still is news."""
+        ago = lambda minutes: (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        approval = lambda number, login, minutes, body, state="APPROVED": {
+            "id": number, "user": {"login": login}, "state": state, "submitted_at": ago(minutes), "body": body}
+        with Sandbox() as box:                                              # web #77 is marked 1 h ago at its head
+            events = lambda: [line for line in box.state_file("events.log").splitlines() if " web PR 77 " in line]
+            box.run(CYCLE)
+            before, noted = events(), len(box.notifications())
+            box.repo("acme/web", lambda r: r["reviews"].update({"77": [
+                approval(7710, "james", 30, ""), approval(7711, "mia", 20, " \n"),
+                approval(7713, "bo", 25, "", "DISMISSED")]}))
+            box.run(CYCLE)
+            self.assertEqual((events(), len(box.notifications())), (before, noted), "no event, no notification")
+            self.assertEqual(json.loads(box.state_file("review/web.json"))["77"]["silent"], [7710, 7711, 7713])
+            asked = lambda: [call for call in box.calls() if "/reviews/" in " ".join(call["args"])
+                             and "/comments" in " ".join(call["args"])]
+            calls = len(asked())
+            self.assertNotIn("PR 77 ", box.run(WATCH + ["check", "web"]).stdout, "the card's Your turn reads this")
+            self.assertEqual(len(asked()), calls, "each is asked about once, not at every check")
+            box.repo("acme/web", lambda r: (r["reviews"]["77"].append(approval(7714, "ana", 15, "")), r.setdefault(
+                "review_comments", {}).update({"77": [{"id": 7720, "user": {"login": "ana"}, "created_at": ago(90),
+                                                       "body": "One more case here.", "pull_request_review_id": 7714}]})))
+            self.assertEqual(box.run(WATCH + ["check", "web", "77"]).stdout,
+                             "PR 77 (320 lines): new replies or reviews from ana\n",
+                             "its inline comment is news, also one drafted before the mark")
+            box.repo("acme/web", lambda r: (r["review_comments"].pop("77"), r["reviews"]["77"].pop()))
+            box.repo("acme/web", lambda r: r["reviews"]["77"].append(
+                approval(7712, "james", 10, "Fine, but see the retry.")))
+            box.run(CYCLE)
+            self.assertTrue(events()[-1].endswith(" web PR 77 (320 lines): new replies or reviews from james"
+                                                  " · review: auto"), events())
+
     def test_a_failing_thread_query_hides_nothing_else(self):
         """Item: GraphQL has its own rate limit. When only it fails, the other PRs still report and the pass is
         still marked; the threads are read again at the next check."""

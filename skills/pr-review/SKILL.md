@@ -156,7 +156,8 @@ grep -n "PR $PR" "$TICKETS"/*/*/*/WORK.md "$TICKETS"/*/*/WORK.md 2>/dev/null | t
 ```
 
 A live `reviewing` lock of `$ME` on the current head means another session holds the pass; a record of
-the same head means it is done. Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
+the same head means it is done, unless `start-pass` prints `since:`: pr-watch started this pass for what came after
+that record (a reply, a review, a resolved thread), so read that and end as usual, also when it asks for nothing. Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
 If you find this only after claiming, stop your status loop first, then dismiss your own lock with
 `duplicate review pass withdrawn <UTC>`, fold it away (`"$PRW/bin/watch-prs.py" hide <repo> "$PR" <lock id>`),
 and check `reviewDecision` is unchanged.
@@ -298,7 +299,8 @@ file (`2 reading the ticket`) and its loop, started by itself. It prints what th
 the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, base and size, its `ticket:` (the
 key the branch, title or description names; `none`: there is no ticket to read, step 2 is skipped from the start
 and the status file says `3 reading the code`: never write `2`, and review the PR against its description), its reviews (your
-stale change requests among them, §7) and its threads. Exit 3: stop, nothing was posted; any other non-zero exit:
+stale change requests among them, §7), its threads, and `since:` when this head was reviewed already (the pass is
+for what came since, not a duplicate: §1). Exit 3: stop, nothing was posted; any other non-zero exit:
 stop and say why. The re-check before every post is a call of its own; post only after it printed `OPEN`. Then the
 reference repos and the ticket.
 <!-- one plain command per Bash call -->
@@ -339,8 +341,13 @@ dismisses the lock (kept shown: the record of what the review did), posts the ve
 wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
 nothing is outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the
 rest still happens); `request` when your findings stand; `comment` where the
-PR's settings keep the approval from the pass (below); `--no-mark` on an early stop. It prints each step; exit 1
-names what failed.
+PR's settings keep the approval from the pass (below); `--no-mark` only on an early stop (a gate, an error). A pass
+that ran to its end marks, also when it found nothing new since the last pass at the same head (a reply that asks
+nothing): end it as usual, with its verdict line and note; the mark moves, so what you read is no longer news.
+end-pass refuses `--no-mark` (exit 4, nothing done) with a verdict, a note, or the status at step 6; a PR merged or
+closed by then needs none: end-pass sees it. Why: a pass at a head already reviewed took the record for a duplicate
+and ended with `--no-mark`; its mark stayed before the reply it read, and the card sat in Your turn with Review now,
+waiting on nothing. It prints each step; exit 1 names what failed.
 
 **What a pass may post: its review level.** `start-pass` prints `review level:` and `verdict:` for this PR (rules
 in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
@@ -1055,7 +1062,8 @@ zero and does not re-chase a ghost.
 - [ ] One PR, the smallest open one unless a stack says otherwise
 - [ ] Author is not the reviewer (`$ME`); PR is OPEN — re-checked right before posting
 - [ ] `watch-prs.py start-pass` before reading the diff (claim, lock, status loop; exit 3: skip; other exit: stop
-      and say so); `end-pass` at the end of the pass, and on every early stop after it (`--no-mark`)
+      and say so); `end-pass` at the end of the pass (also when it found nothing new: no `--no-mark`), and on
+      every early stop after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
       `approve` while Approve by itself is off
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,

@@ -8,7 +8,7 @@
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
-import { barCells, encode, paletteFor, spinCells, thick } from './paint.js'
+import { barCells, encode, paletteFor, spinCells } from './paint.js'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
 import { addMsg, closeConvo, closeNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
 
@@ -509,9 +509,8 @@ export function register(on) {
       const k = s.paint.kind
       if (!terminal) return Box({ key: 'p' + i, flexDirection: 'row', children: s.alt.map((a, j) => text(a, 'a' + j)) })
       if (k === 'spin') spinning.push({ key: s.paint.key, tone: s.paint.tone })
-      const rows = s.paint.rows || 1
-      const cells = k === 'bar' ? thick(barCells(s.paint.parts, s.paint.total, s.paint.columns, p), rows) : spinCells(p, frame, s.paint.tone)
-      return Raster({ key: s.paint.key, columns: s.paint.columns, rows, cells: encode(cells) })
+      const cells = k === 'bar' ? barCells(s.paint.parts, s.paint.total, s.paint.columns, p) : spinCells(p, frame, s.paint.tone)
+      return Raster({ key: s.paint.key, columns: s.paint.columns, rows: 1, cells: encode(cells) })
     }
     const seg = (s, i) => {
       if (s.paint) return paint(s, i)

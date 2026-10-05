@@ -976,6 +976,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
     approved = [p for p in open_prs if p['status'] == 'approved']
     pick = lambda p: {'number': p['number'], 'url': p['url'], 'status': p['status'], 'key': p['key']}
 
+    joined_all = joined_channels(joined, regs, root)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])
@@ -995,7 +996,10 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=()):
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],
                       'last': (c['last'] or {}).get('time', ''), 'unanswered': c['unanswered']} for c in chans],
-        'joined': joined_channels(joined, regs, root),
+        # Only channels still joined: one this session left, or that was closed (its file is deleted on close), is
+        # counted, not listed
+        'joined': [c for c in joined_all if c['state'] == 'open'],
+        'joined_ended': sum(1 for c in joined_all if c['state'] != 'open'),
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},
         'status': status,
     }

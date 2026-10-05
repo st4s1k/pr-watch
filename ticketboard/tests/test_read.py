@@ -309,8 +309,10 @@ class Joined(unittest.TestCase):
     def test_left_closed_and_gone(self):
         left = self.chat(['### [2026-10-05 10:00] a → all: leave'])
         closed = self.chat(['### [2026-10-05 10:00] b → all: close'])
-        j = board(joined=[{'file': left}, {'file': closed}, {'file': '/nowhere/CHANNEL-X.md'}])['joined']
-        self.assertEqual([c['state'] for c in j], ['left', 'closed', 'gone'])
+        regs = [{'file': left}, {'file': closed}, {'file': '/nowhere/CHANNEL-X.md'}]
+        self.assertEqual([c['state'] for c in read.joined_channels(regs, [], CWD)], ['left', 'closed', 'gone'])
+        b = board(joined=regs + [{'file': CHANNEL}])
+        self.assertEqual(([c['name'] for c in b['joined']], b['joined_ended']), (['abc-101-schema'], 3))
 
 
 class Older(unittest.TestCase):

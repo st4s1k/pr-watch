@@ -59,8 +59,13 @@ export function add(refs, ref) {
   return { refs, changed: false }
 }
 
-// What the board submits to join a channel again: the open-channel skill's own join line, with this session's side
-export const joinPrompt = (c) => '/open-channel join ' + c.name + (c.me ? ' ' + c.me : '')
+// The open-channel skill's join, as /open-channel takes it: the channel's name and this session's side
+export const joinArgs = (c) => 'join ' + c.name + (c.me ? ' ' + c.me : '')
+
+// The same in words, the fallback when the command cannot run: a plugin's prompt may not start with "/" (2.1.289:
+// "a text beginning with / would run a command as the user; run one with $.command.run")
+export const joinPrompt = (c) => 'Rejoin channel ' + c.name + (c.me ? ' as ' + c.me : '') + ': use the open-channel skill to join it (' +
+  'join ' + c.name + (c.me ? ' ' + c.me : '') + '): read the log, answer what waits for you, and watch it.'
 
 // The channels to join again by themselves now: still open, not watched, of the work checked out (`auto`), with a
 // message waiting for this session, and not asked for in the last `againMs`

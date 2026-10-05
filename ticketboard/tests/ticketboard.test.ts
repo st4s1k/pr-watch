@@ -133,6 +133,15 @@ test('the buttons open WORK.md, the PR and the channel', async ($, on) => {
   expect(opens[2]).toMatch(/CHANNEL-ORDERS-PLATFORM\.md$/)
 })
 
+test('Refresh reads again at once, past the gh cache', async ($, on) => {
+  const { calls } = stubs(on)
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'refresh' })
+  expect(calls.runs.at(-1)).toContain('--fresh')
+})
+
 test('/ticketboard KEY pins the story', async ($, on) => {
   const { calls } = stubs(on)
   await start($)

@@ -176,7 +176,7 @@ export function register(on) {
           'the ticket\'s Jira export is in the tickets folder. Read only.',
         inputSchema: {
           type: 'object',
-          properties: { key: { type: 'string', description: 'The story or subtask key, e.g. API-3654' } },
+          properties: { key: { type: 'string', description: 'The story or subtask key, e.g. ABC-123' } },
           required: ['key'],
         },
       })
@@ -199,7 +199,7 @@ export function register(on) {
     if (!reader) return {}
     const key = String(e.args || '').trim().toUpperCase()
     if (key && !KEY.test(key)) {
-      $.ui.toast('/ticketboard takes a ticket key, such as API-3654')
+      $.ui.toast('/ticketboard takes a ticket key, such as ABC-123')
       return {}
     }
     if (key) pin(key)
@@ -216,7 +216,7 @@ export function register(on) {
   on('tool.call', { tool: 'mcp__ticketboard__open' }, async ($, e) => {
     if (!reader) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
     const key = String(e.key || '').trim().toUpperCase()
-    if (!KEY.test(key)) return { result: 'Give a ticket key, such as API-3654.' }
+    if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
     const before = { pinned, pinHead }
     pin(key)
     await refresh($)

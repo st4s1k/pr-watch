@@ -2,9 +2,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
 import BOARD from './fixture/board.js'
 
-// Nothing real runs: process.run answers read.py's --probe and --json from the API-3654 fixture
-const CWD = '/work/acme-orders'
-const PROBE = { service: 'acme-orders', key: 'API-4272', branch: 'feature/API-4272' }
+// Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture
+const CWD = '/work/acme-invoices'
+const PROBE = { service: 'acme-invoices', key: 'ABC-102', branch: 'feature/ABC-102' }
 const NOT_A_SERVICE = { service: null, key: null }
 
 const pane = (columns: number) => ({
@@ -73,7 +73,7 @@ test('in a service repo it adds the command and the tool, and a status line', as
   expect(calls.registered).toEqual(['ticketboard'])
   expect(calls.tools).toEqual(['open'])
   await clock.advance(1000)
-  expect(calls.status.at(-1)).toBe('API-3654 · 11/18 · 4271 waits merge · 4272 CI running · 4273 waits #353')
+  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353')
 })
 
 test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, on) => {
@@ -83,7 +83,7 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
   expect(calls.opened).toEqual(['ticketboard'])
   for (const columns of [80, 95]) {
     const ui = await $.ui.mount({ ...pane(columns), surface: 'terminal' })
-    await has(ui, 'API-3654')
+    await has(ui, 'ABC-100')
     await has(ui, '11 of 18 steps')
     await has(ui, '61%')
     await has(ui, /^waits merge\s*$/)
@@ -92,7 +92,7 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
     await has(ui, /^drafted\s*$/)
     await has(ui, /^waits #353\s*$/)
     await hasNot(ui, /^Hand over/)
-    await has(ui, 'CI on PR #152 finishes, then review (API-4272)')
+    await has(ui, 'CI on PR #152 finishes, then review (ABC-102)')
     await ui.unmount()
   }
 })
@@ -102,11 +102,11 @@ test('a press on a row opens its steps under it, and closes them again', async (
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
-  await ui.press({ key: 'row-API-4272' })
+  await ui.press({ key: 'row-ABC-102' })
   await has(ui, /^Hand over/)
-  await has(ui, 'PR #152 into feature/API-4270 · CI 402668: 3 passed, 1 running')
+  await has(ui, 'PR #152 into feature/ABC-99 · CI 402668: 3 passed, 1 running')
   await has(ui, 'after #150 merges')
-  await ui.press({ key: 'row-API-4272' })
+  await ui.press({ key: 'row-ABC-102' })
   await hasNot(ui, /^Hand over/)
 })
 
@@ -137,8 +137,8 @@ test('the buttons open WORK.md and the channel; there is no story-wide PR button
   for (const key of ['work', 'channel']) await ui.press({ key })
   const opens = calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
   expect(opens.length).toBe(2)
-  expect(opens[0]).toMatch(/API-3654\/WORK\.md$/)
-  expect(opens[1]).toMatch(/CHANNEL-ORDERS-PLATFORM\.md$/)
+  expect(opens[0]).toMatch(/ABC-100\/WORK\.md$/)
+  expect(opens[1]).toMatch(/CHANNEL-INVOICES-PLATFORM\.md$/)
   expect(await ui.find({ key: 'pr' })).toBeUndefined()
 })
 
@@ -148,14 +148,14 @@ test('each PR number opens its PR: in its row, in the opened steps, in the stack
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await ui.press({ key: 'pr-353' })
-  await ui.press({ key: 'row-API-4272' })
-  await ui.press({ key: 'pr-API-4272-152' })
+  await ui.press({ key: 'row-ABC-102' })
+  await ui.press({ key: 'pr-ABC-102-152' })
   await ui.press({ key: 'pr-stack-149' })
   const opens = calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
   expect(opens).toEqual([
     'https://github.example/acme/acme-platform/pull/353',
-    'https://github.example/acme/acme-orders/pull/152',
-    'https://github.example/acme/acme-orders/pull/149',
+    'https://github.example/acme/acme-invoices/pull/152',
+    'https://github.example/acme/acme-invoices/pull/149',
   ])
 })
 
@@ -163,9 +163,9 @@ test('the stack card draws the chain from main up, other stories dim', () => {
   const stack = board(BOARD, 95, []).find((n) => n.key === 'stack')
   const text = stack.rows.map((r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t)).join('').trimEnd())
   expect(text.slice(0, 2)).toEqual(['STACK', 'main'])
-  expect(stack.rows[2].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^╰─ #149  API-4268 +other story$/)
-  expect(stack.rows[3].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {3}╰─ #150  API-4270 +other story$/)
-  expect(stack.rows[4].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {6}╰─ #152  API-4272  Publish settleGeneration.* +● CI running$/)
+  expect(stack.rows[2].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^╰─ #149  ABC-98 +other story$/)
+  expect(stack.rows[3].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {3}╰─ #150  ABC-99 +other story$/)
+  expect(stack.rows[4].segs.map((s) => (s.btn ? s.btn.label : s.t)).join('')).toMatch(/^ {6}╰─ #152  ABC-102  Publish revision.* +● CI running$/)
 })
 
 test('Refresh reads again at once, past the gh cache', async ($, on) => {
@@ -196,17 +196,17 @@ test('the pane counts down to the next GitHub check, then asks GitHub', async ($
 test('/ticketboard KEY pins the story', async ($, on) => {
   const { calls } = stubs(on)
   await start($)
-  await $.command.run({ command: 'ticketboard', args: 'api-3654' })
+  await $.command.run({ command: 'ticketboard', args: 'abc-100' })
   const read = calls.runs.find((r) => r.includes('--json'))
-  expect(read.slice(-2)).toEqual(['--key', 'API-3654'])
+  expect(read.slice(-2)).toEqual(['--key', 'ABC-100'])
 })
 
 test('the tool opens the board for the key it is given', async ($, on) => {
   const { calls } = stubs(on)
   on('tool.call', () => ({ result: 'claude code answered' }))
   await start($)
-  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'API-3654' })
-  expect(out.result).toBe('Ticket board open for API-3654: API-3654 · 11/18 · 4271 waits merge · 4272 CI running · 4273 waits #353')
+  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'ABC-100' })
+  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 waits merge · 102 CI running · 103 waits #353')
   expect(calls.opened).toEqual(['ticketboard'])
 })
 
@@ -214,17 +214,17 @@ test('in a narrow terminal the tool says to type /ticketboard', async ($, on) =>
   const { calls } = stubs(on, { placed: false })
   on('tool.call', () => ({ result: 'claude code answered' }))
   await start($)
-  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'API-3654' })
+  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'ABC-100' })
   expect(out.result).toMatch(/Tell the user to type \/ticketboard/)
-  expect(calls.toasts).toEqual(['Ticket board for API-3654 is ready: type /ticketboard'])
+  expect(calls.toasts).toEqual(['Ticket board for ABC-100 is ready: type /ticketboard'])
 })
 
 test('the tool says what is missing when there is no story folder yet', async ($, on) => {
-  const { calls } = stubs(on, { board: { ok: false, service: 'acme-orders', why: 'no story folder for API-5000' } })
+  const { calls } = stubs(on, { board: { ok: false, service: 'acme-invoices', why: 'no story folder for ABC-500' } })
   on('tool.call', () => ({ result: 'claude code answered' }))
   await start($)
-  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'API-5000' })
-  expect(out.result).toMatch(/^No ticket board for API-5000: no story folder for API-5000\. It needs the story folder/)
+  const out = await $.tool.call({ tool: 'mcp__ticketboard__open', key: 'ABC-500' })
+  expect(out.result).toMatch(/^No ticket board for ABC-500: no story folder for ABC-500\. It needs the story folder/)
   expect(calls.opened).toEqual([])
 })
 
@@ -234,7 +234,7 @@ test('only what runs moves: the CI running dot spins, nothing else is repainted'
   await $.command.run({ command: 'ticketboard', args: '' })
   await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await clock.advance(250)
-  expect([...new Set(calls.blits)]).toEqual(['spin-API-4272'])
+  expect([...new Set(calls.blits)]).toEqual(['spin-ABC-102'])
 })
 
 test('nothing spins when nothing runs', async ($, on) => {
@@ -249,7 +249,7 @@ test('nothing spins when nothing runs', async ($, on) => {
 
 test('every line fits its card at 80 and 95 columns, collapsed and opened', () => {
   for (const columns of [80, 95]) {
-    for (const opened of [[], ['API-4271', 'API-4272', 'API-4273']]) {
+    for (const opened of [[], ['ABC-101', 'ABC-102', 'ABC-103']]) {
       for (const node of board(BOARD, columns, opened)) {
         if (node.k === 'card') for (const row of node.rows) expect(rowWidth(row)).toBeLessThan(innerWidth(columns) + 1)
         else expect(rowWidth(node)).toBeLessThan(cardWidth(columns) + 1)
@@ -264,14 +264,14 @@ test('the board is cards: story, subtasks, acceptance, next, then the buttons', 
 })
 
 test('two active subtasks carry the edge, the others none', () => {
-  const edges = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('sub-api')).map((r) => [r.key, r.segs[0].t])
-  expect(edges).toEqual([['sub-API-4271', '▎'], ['sub-API-4272', '▎'], ['sub-API-4273', ' ']])
+  const edges = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('sub-ABC')).map((r) => [r.key, r.segs[0].t])
+  expect(edges).toEqual([['sub-ABC-101', '▎'], ['sub-ABC-102', '▎'], ['sub-ABC-103', ' ']])
 })
 
 test('a long AC range keeps a gap before its text', () => {
-  const data = { ...BOARD, acceptance: { total: 7, met: 5, groups: [{ state: 'met', mark: '✓', tone: 'green', acs: 'AC 1–4, 7', what: 'met in API-3855', need: '' }] } }
+  const data = { ...BOARD, acceptance: { total: 7, met: 5, groups: [{ state: 'met', mark: '✓', tone: 'green', acs: 'AC 1–4, 7', what: 'met in ABC-105', need: '' }] } }
   const row = allRows(board(data, 95, [])).find((r) => r.key === 'acc-AC 1–4, 7')
-  expect(row.segs.map((s) => s.t || '').join('')).toBe('✓ AC 1–4, 7  met in API-3855')
+  expect(row.segs.map((s) => s.t || '').join('')).toBe('✓ AC 1–4, 7  met in ABC-105')
 })
 
 test('acceptance is grouped by state, not one mark per AC', () => {
@@ -279,8 +279,8 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-')).map(text)
   expect(acs.length).toBe(3)
   expect(acs[0]).toMatch(/^ACCEPTANCE +0 of 6 met$/)
-  expect(acs[1]).toBe('◐ AC 2–6   tests drafted in API-4273')
-  expect(acs[2]).toBe('○ AC 1     OrderSettled schema declares optional integer  ·  needs 0.1.60')
+  expect(acs[1]).toBe('◐ AC 2–6   tests drafted in ABC-103')
+  expect(acs[2]).toBe('○ AC 1     InvoiceIssued schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge
   const wide = allRows(board(BOARD, 95, [])).find((r) => r.key === 'acc-AC 1')
   expect(wide.segs.map((s) => s.t || '').join('')).toBe(acs[2])

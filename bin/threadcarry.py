@@ -10,10 +10,11 @@ branch, unless you pick another.
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on the branch to tell gets one run, claimed once.
 - reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
-  only with the PR's Auto-fix on.
+  only with the PR's Auto-fix on. picked(): your pick on the card for a finding the review and your session did not
+  agree on: also with it off (a press is yours, and your session asked: it debated).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
-- forget(): the threads, Auto-fix and telling of PRs merged or closed go.
+- forget(): the threads, debates, Auto-fix and telling of PRs merged or closed go.
 
     threadcarry.py run <repo> <pr>
 """
@@ -33,6 +34,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import threadreview  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -96,10 +98,11 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     telling it settles: "findings", "owed" or None, the finding ids it tells, True when it carries the messages for your
     side: they are given only then). In order: the findings a press owes (Send, or the PR's Auto-fix turned on), the
     line owed to one you stopped telling, then with the PR's Auto-fix on the open findings for a session told the first
-    time, else the new messages for your side (with Auto-fix off only the review's answers); the messages wait for the
-    next run behind the first three. sessions: devsession.on_branch()'s. Writes and sends nothing."""
+    time, else the new messages for your side (with Auto-fix off only the review's answers and a debate's end or your
+    pick: thread.ASKED); the messages wait for the next run behind the first three. A finding gone to you is never
+    told as work to do (bin/settle/). sessions: devsession.on_branch()'s. Writes and sends nothing."""
     auto, told = autofix.active(config, repo_name, number), (tell.get("told") or {}).get("session")
-    review = selfreview.read(config, repo_name, number) or {}
+    review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
     sessions = devsession.ordered(sessions, tell.get("pick"), told)
     target = sessions[0] if sessions and sessions[0]["messaging"] else None   # else the hook's way, at its next prompt
@@ -116,7 +119,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto), None, ids, False
-    items = [one for one in to_you if auto or one.get("kind") == thread.REPLY]
+    items = [one for one in to_you if auto or one.get("kind") in thread.ASKED]
     ids = sorted({one for item in items if item.get("kind") == thread.RESULT for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto), None, ids, True) if items else None
@@ -230,17 +233,32 @@ def marked(config, repo_name, number, finding, mark, now=None):
                now or prwatch.clock(), kind=thread.MARK)
 
 
+PICKED = ("{finding}: the person picked {whose}: {fix}. That is their say, also with Auto-fix off: build it in this "
+          "checkout, run the repo's tests, stage it (git add) and say so to the review with the staged diff (git diff "
+          "--cached); never commit, never push.")
+
+
+def picked(config, repo_name, number, finding, side, fix, now=None):
+    """Your pick on the card for a finding gone to you (bin/settle/): your side hears it and builds it, also with the
+    PR's Auto-fix off (a press is yours, as Send's)."""
+    text = PICKED.format(finding=finding, whose="the review's fix" if side == "review" else "your fix", fix=fix)
+    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [finding], text,
+               now or prwatch.clock(), kind=thread.SETTLE)
+
+
 def forget(config, repos):
-    """The threads, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read well
-    (repos: the last read's, each with "mine"). Returns what to log."""
+    """The threads, debates, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read
+    well (repos: the last read's, each with "mine"). Returns what to log."""
     read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
             if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
-    kept = set(thread.read(config["state_dir"])) | set(autofix.read(config)) | set(devtell.read(config))
+    kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) | set(autofix.read(config)) \
+        | set(devtell.read(config))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
     if not gone:
         return []
     thread.drop(config["state_dir"], gone)
+    settle.drop(config["state_dir"], gone)
     autofix.drop(config, gone)
     devtell.drop(config, gone)
     return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]

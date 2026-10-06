@@ -18,8 +18,10 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
                     "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
                     GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "severity":
-                    "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "mark":
-                    ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
+                    "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "fallback" and "stays" (a
+                    smaller fix beside the full one, and what it leaves open: bin/settle/bestfix.py), "mark":
+                    ""|"done"|"not relevant"|"fixed locally"|"left as is", "why" (a line under it), "markBy": "you"
+                    (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/threadhint.py finds the PR of a
                     session's branch), "baseHead" (the base branch's commit the code was read against; a carry-over's,
                     the one it moved onto: a rebase of yours is compared from there, bin/pushcarry.py), "noTicket"
@@ -60,10 +62,12 @@ import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 from filelock import locked  # noqa: E402
+from settle import api as settle  # noqa: E402
 
 FOLDER = "self-review"
 LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
-MARKS = ("", "done", "not relevant", LOCALLY)
+LEFT = settle.LEFT                                     # a fallback taken: settled, never fixed (bin/settle/)
+MARKS = ("", "done", "not relevant", LOCALLY, LEFT)
 WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
 PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
@@ -91,7 +95,7 @@ FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summa
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
-to put there.""" + selfcriteria.FILE_PART            # a pass's prompt, and the push reading (bin/threadread.py)
+to put there.""" + settle.FIX_RULE + selfcriteria.FILE_PART   # a pass's prompt, and the push reading (threadread.py)
 KINDS = {                                              # what a pass reads: the whole PR, what changed, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
@@ -217,6 +221,9 @@ def merge(repo, number, old, draft, now, text_only=False):
     for item in draft["findings"]:
         if not isinstance(item, dict) or not text(item.get("problem"), 10):
             raise ValueError("each finding needs a problem")
+        if settle.fix_problem(item):                      # the best fix, or a fallback beside it
+            raise ValueError(f"{text(item.get('file') or item.get('where'), 200) or 'a finding'}: "
+                             f"{settle.fix_problem(item)}")
         before = earlier.get(item.get("earlier")) if isinstance(item.get("earlier"), str) else None
         if before and before["id"] not in kept:
             key, mark, since = before["id"], before.get("mark") or "", "earlier"   # fixed locally, still there: open
@@ -232,7 +239,7 @@ def merge(repo, number, old, draft, now, text_only=False):
         path, line = ("", 0) if where else place(item)
         findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
-                         "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
+                         **settle.fix_fields(item), "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
                          **selfcriteria.finding_fields(item, before if since == "earlier" else None),
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
@@ -293,6 +300,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
+        settle.reviewed(config["state_dir"], repo["name"], number, old.get("findings"), record["findings"])
     drop(draft, started)
     import threadcarry                                    # here, not at the top: it imports this module
     threadcarry.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
@@ -351,10 +359,11 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
 
 def thread_tools(spelled):
     """What a review needs to answer your session (bin/threadreview.py): its answer (threadreply.py), the marks
-    (selfmark.py), the read of your fixes before the push (localreview.py) and the reading of a push recorded as that
-    head's review (threadread.py), as bin/threadreview.py spells them."""
+    (selfmark.py), each round's verdict (settlefinding.py), the read of your fixes before the push (localreview.py)
+    and the reading of a push recorded as that head's review (threadread.py), as bin/threadreview.py spells them."""
     here = os.path.dirname(os.path.abspath(__file__))
-    return [f"Bash({start} *)" for script in ("threadreply.py", "selfmark.py", "localreview.py", "threadread.py")
+    return [f"Bash({start} *)" for script in ("threadreply.py", "selfmark.py", "settlefinding.py", "localreview.py",
+                                              "threadread.py")
             for start in spelled(os.path.join(here, script))]
 
 

@@ -74,8 +74,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
   in place of a file and line.
-- Mark each **Open**, **Done** or **Not relevant**. **Fixed locally** shows when the review read your fix in your
-  checkout and you have not pushed it yet (below); the push makes it **Done**.
+- Mark each **Open**, **Done**, **Not relevant** or **Left as is** (a smaller fix taken, settled but not fixed).
+  **Fixed locally** shows when the review read your fix in your checkout and you have not pushed it yet (below); the
+  push makes it **Done**.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: the findings as text, to paste into a
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
@@ -107,9 +108,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   findings and mark what you do not want first; **Send to my session** is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
   marked Done, Not relevant, Left as is or fixed locally) go to the session on the PR's branch now (while its review
-  runs, or with nothing open, the next ones will), then each new review's result by itself; the session fixes them
-  in your checkout, runs the repo's tests, stages the change (`git add`) and says so to the review with the staged
-  diff. It never commits or pushes: both stay yours. Under the switch the card says *"sent to API-12 at 12:41"*. Each
+  runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
+  review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
+  tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes: both stay
+  yours. Under the switch the card says *"sent to API-12 at 12:41"*. Each
   flip is a line in Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as
   you left it.
 - **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
@@ -142,17 +144,27 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   its window but not sent: Open terminal and press Enter"*, and after 5 minutes *"the review's session runs but did not
   answer (busy): Open terminal shows it"*. *"noted, ready to push"* asks nothing: nobody waits. While a question waits,
   the review's window stays open, its time open for questions counting from your session's last message.
-- **The debate settles there.** A finding your session calls irrelevant, with a reason: the review agrees (Not
-  relevant, the reason under it) or answers once with its case; if the session still says no, the author's word wins:
-  Not relevant, *"author's call: <reason>"*, never raised again. A finding it fixed is Done once the review sees the
-  fix at a pushed head. The review marks findings as the card's box does; a mark you set there is final: the review
-  cannot change it, and your session is told.
+- **The review and your session settle each finding together; the better fix wins.** The review offers its best
+  fix, checked to close the problem (its other instances, transactions at the same moment, retries, ordering, the
+  ticket's promise); a fix that only narrows it is never offered as the fix, and a fallback (*"name it in the
+  CHANGELOG"*) only beside the full fix, saying what it leaves open. Your session takes the fix, or answers with a
+  better one or with evidence; it may read the code, run the tests, the ticket and the reference repos first. The
+  review checks that answer as it checked the code and gives in only to evidence. Each round must bring something
+  new: a repeated position, or 3 rounds without agreement, make the finding **your call**, with both positions under
+  it, one line each; pick **The review's fix** or your session's in its box (final: your session is told to build
+  it, also with the PR's Auto-fix off), or mark it yourself. A better fix both agree on replaces the review's on the
+  card. Under each finding: *"debating · round 2"*, *"agreed: <the fix> · your session builds it"*, then
+  *"agreed: <the fix> · fixed, checked by the review"* once the review read the staged change, *"agreed: not a problem
+  (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's first line says what is left for you:
+  *"all agreed · ready to push"*, or *"1 needs your call"*; a settled finding waits for nobody's answer. A finding
+  fixed is Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot
+  change it, and your session is told. The push stays yours.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
   Auto-fix had the fix staged), the review reads that work in your folder, against the head it reviewed, and answers
   per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in a clone of the
   repo on the PR's branch: the folder of a session pr-watch told, or the repo's folder from Settings. Each finding it
   sees fixed is marked **Fixed locally**; a new finding only on a line your work changed. Once nothing is left open
-  it says *"ready to push"*, and the card says **Ready to push**. A push of exactly that change needs no new review:
+  it says *"ready to push"*, and the card says **all agreed · ready to push**. A push of exactly that change needs no new review:
   the review moves to the new head (*"reviewed before the push"*) and the findings fixed locally are Done. A push
   with anything else in it (more changes, other spacing, a rebase) is reviewed again. New files count once they are
   `git add`ed.

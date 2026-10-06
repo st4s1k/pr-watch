@@ -9,8 +9,9 @@ writes it at its end, and what an older version kept reads on.
 
 A message: {"at", "from", "to", "ids", "text", "kind", "who"}. from: YOU (the Claude session on the PR's branch),
 REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW; ids: the findings it is about; kind: REPLY
-(said with the reply command: shown under each finding it names), RESULT (a private review's result) or MARK (a
-mark set on the card); who: the name the card shows for its sender."""
+(said with the reply command: shown under each finding it names), RESULT (a private review's result), MARK (a
+mark set on the card) or SETTLE (a debate gone to the person, or the person's pick: bin/settle/); who: the name the
+card shows for its sender."""
 import json
 import os
 import re
@@ -23,7 +24,8 @@ from core.clock import STAMP, parse_stamp  # noqa: E402
 
 FILE = "talk.json"                                     # in the state folder: its name before threads, kept
 YOU, REVIEW, PR_WATCH = "you", "review", "pr-watch"    # who says it
-REPLY, RESULT, MARK = "reply", "result", "mark"        # the kinds of message: only a reply shows under a finding
+REPLY, RESULT, MARK, SETTLE = "reply", "result", "mark", "settle"   # the kinds: only a reply shows under a finding
+ASKED = (REPLY, SETTLE)                                # what goes to your session also with its Auto-fix off
 FOLDERS = 5                                            # the folders kept where your session sits, newest first
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again
@@ -45,12 +47,7 @@ def pr_of(key):
 
 def read(state_dir):
     """{"<repo>#<PR>": its threads}; {} when there is none, or the file does not read."""
-    try:
-        with open(path(state_dir)) as source:
-            data = json.load(source)
-    except (OSError, ValueError):
-        return {}
-    return {key: value for key, value in data.items() if isinstance(value, dict)} if isinstance(data, dict) else {}
+    return files.read_tables(path(state_dir))
 
 
 def of(state_dir, repo_name, number):
@@ -185,11 +182,4 @@ def seen_in(state_dir, repo_name, number, folder):
 
 def drop(state_dir, keys):
     """The threads of these PRs ("<repo>#<PR>": merged or closed) go. Returns the keys dropped."""
-    if not keys or not os.path.exists(path(state_dir)):
-        return []
-    with files.locked(path(state_dir)):
-        data = read(state_dir)
-        dropped = sorted(set(keys) & set(data))
-        if dropped:
-            files.write_json(path(state_dir), {key: value for key, value in data.items() if key not in dropped})
-    return dropped
+    return files.drop_keys(path(state_dir), keys)

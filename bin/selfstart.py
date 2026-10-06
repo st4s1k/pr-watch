@@ -119,7 +119,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         print(f"{earlier}, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
               "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; "
               + (selfrecheck.SETTLED if kind == "recheck" or whole and not recheck   # a recheck, Review now's
-                 else "one marked not relevant was left as is on purpose: "
+                 else "one marked not relevant or left as is was left on purpose: "
                  "never raise it as a new finding"))
         for item in findings:
             print(finding_line(item))

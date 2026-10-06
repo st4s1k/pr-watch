@@ -78,8 +78,8 @@ keeps it up while someone looks at it.
                            a thread press on a My PRs card (dashboard/minethread.py: Send to my session, its Auto-fix,
                            the telling line's Stop telling, Tell again, a session picked), only on the Mac, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
-                            "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
-                           ("": open again), or
+                            "mark": "done"|"not relevant"|"left as is"|""|"pick:review"|"pick:session"}: a finding
+                           of a private review marked on that page ("": open again; a pick: bin/settle/), or
                            {"action": "end-rogue", "tmux": "<window>" | "pid": <process>}: End it on a red row of
                            the Sessions sheet (bin/rogue.py end_it()), or
                            {"action": "interval", "seconds": 0|60|…}: a header preset or the panel's duration (Settings'

@@ -22,23 +22,22 @@ import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
 import sessionhistory  # noqa: E402
+from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 RULES = ("You are the review of {repo} #{pr}: answer questions about your findings and what was done about them; "
          "change nothing in the repo. Answer each finding with one command: {reply} {repo} {pr} <id> \"<what you "
-         "say>\" (several: f1,f3); pr-watch brings it to that session. Mark each finding it answers: {mark} {repo} "
-         "{pr} <id> done|\"fixed locally\"|\"not relevant\"|open --why \"<one line>\" (done: a fix you see at a pushed "
-         "head, with its sha). A fix made in its checkout and not pushed (it says \"fixed locally\", or auto-fix "
+         "say>\" (several: f1,f3); pr-watch brings it to that session. {debate} Mark each finding it fixes: {mark} "
+         "{repo} {pr} <id> done|\"fixed locally\"|open --why \"<one line>\" (done: a fix you see at a pushed head, "
+         "with its sha). A fix made in its checkout and not pushed (it says \"fixed locally\", or auto-fix "
          "staged it): read it with {local} read {repo} {pr} (its work in the folder it sits in, against the head you "
          "reviewed; it only reads), answer per finding, mark each one it fixes \"fixed locally\" (done comes with the "
          "push), raise a new finding only on a line that work changed ({local} add {repo} {pr} <file> <line> "
          "\"<problem>\" \"<fix>\"), and once nothing is left open say \"ready to push\": a push of exactly that change "
-         "needs no new review. One it calls irrelevant or will not do, with a reason: agree (not relevant, its reason "
-         "as the why) or answer once with your case; if it still says no, the author's word wins: not relevant, why "
-         "\"author's call: <its reason>\", never raised again. A mark set by hand on the card is final: the command "
-         "refuses it. A push it announces: {reads} start {repo} {pr} (what to read, and the findings file to write as "
-         "a private review does), then {reads} end {repo} {pr}: your reading is that head's review, its result goes "
-         "to that session, and the private review queued for that head leaves the queue.")
+         "needs no new review. A mark set by hand on the card is final: the commands refuse it. A push it announces: "
+         "{reads} start {repo} {pr} (what to read, and the findings file to write as a private review does), then "
+         "{reads} end {repo} {pr}: your reading is that head's review, its result goes to that session, and the "
+         "private review queued for that head leaves the queue.")
 BRINGS = ("pr-watch brings {count} from {who}, the Claude session on the branch of {repo} #{pr}:\n\n{messages}\n\n"
           "{rules}")
 NOT_SENT = "typed into its window but not sent: Open terminal and press Enter"   # the card's words, as NOBODY's
@@ -55,7 +54,8 @@ def command(script):
 def text_of(config, repo_name, number, messages):
     """What the review gets: your session's messages, then how to answer them."""
     rules = RULES.format(repo=repo_name, pr=int(number), reply=command("threadreply.py"), mark=command("selfmark.py"),
-                         local=command("localreview.py"), reads=command("threadread.py"))
+                         local=command("localreview.py"), reads=command("threadread.py"),
+                         debate=settle.rules(command("settlefinding.py"), repo_name, number))
     return BRINGS.format(count=f"{len(messages)} message{'' if len(messages) == 1 else 's'}",
                          who=devtell.who(config, repo_name, number), repo=repo_name, pr=int(number),
                          messages="\n\n".join(devtell.message_text(one) for one in messages), rules=rules)

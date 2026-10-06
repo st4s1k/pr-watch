@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A review and your session settle each finding together; the card ends clean
+- **Added** On My PRs, the private review and the Claude session on your PR's branch settle each finding together.
+  The review offers its best fix, checked to close the problem; your session takes it, or answers with a better fix
+  or with evidence; the better fix wins. Each round must bring something new: a repeated position, or 3 rounds with
+  no agreement, make the finding "your call", with both positions under it.
+- **Added** Under each finding, where it stands: "debating · round 2", "agreed: <the fix> · fixed, checked by the
+  review", "agreed: not a problem (<why>)", "left as is: <what stays open>" or "your call". A finding that is your
+  call has "The review's fix" and your session's in its box; your pick goes to your session to build.
+- **Added** The mark Left as is: a smaller fix taken, settled but never fixed. A fix that only narrows the problem is
+  never offered as the fix; a fallback comes only beside the full fix, with what it leaves open.
+- **Changed** The card's first line says what is left for you: "all agreed · ready to push", or "1 needs your call".
+  A settled finding no longer says it waits for an answer.
+- **Changed** A second no from your session no longer makes a finding "author's call": the review gives in only to
+  evidence, and what you both cannot agree on is yours to pick.
+
 ## v1.91.6 · 2026-10-07
 
 ### An update never swaps the files under a running watcher check

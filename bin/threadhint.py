@@ -26,6 +26,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core import files  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session id: when}}
@@ -79,6 +80,7 @@ def line(config, session, folder, now=None):
     if not found:
         return ""
     number, review = found
+    review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you
     now = now or prwatch.clock()
     if not findingwords.open_findings(review) or devtell.told_it(config, repo["name"], number, session) \
             or not first_time(config, f"{thread.key_of(repo['name'], number)} {review.get('head')}", session, now):

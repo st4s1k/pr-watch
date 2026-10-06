@@ -17,6 +17,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 ACTIONS = ("thread-send", "thread-autofix", "thread-tell")
@@ -45,8 +46,8 @@ def open_ids(config, repos, request):
     findings, or its review runs now."""
     repo, number, _ = yours(config, repos, request)
     name = repo["name"]
-    review = selfreview.read(config, name, number) or {}
-    ids = [str(item["id"]) for item in findingwords.open_findings(review) if item.get("id")]
+    review = settle.work(selfreview.read(config, name, number), settle.of(config["state_dir"], name, number))
+    ids = [str(item["id"]) for item in findingwords.open_findings(review) if item.get("id")]   # none gone to you
     if not ids:
         raise Refused(f"{name} #{number}: no open findings to send")
     live = background.listing(config)["sessions"].get(f"{name}#{number}")

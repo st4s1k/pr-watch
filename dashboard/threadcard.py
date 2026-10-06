@@ -2,7 +2,8 @@
 findings whose last word is your session's question, waiting for the review's answer, and why when it is late; the
 findings told to your session that wait for its answer (with the PR's Auto-fix on: Send does not send them again);
 and which Claude session on the PR's branch pr-watch tells (bin/devtell.py), while the PR's Auto-fix is on or
-something was told, and while its last message failed (Tell again sends what waits)."""
+something was told, and while its last message failed (Tell again sends what waits). A finding marked, or gone to
+you (bin/settle/), waits for nobody's answer: the card says none."""
 import os
 import sys
 from datetime import timedelta
@@ -15,6 +16,7 @@ import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
 import threadreview  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 LATE = timedelta(minutes=5)                            # a question with no answer by then says why
@@ -34,9 +36,10 @@ def late_why(config, repo_name, number, entry, since, now):
         else "the review's session ended: your session's next message opens it again"
 
 
-def waiting(config, repo_name, number, entry, now):
-    """{finding id: {"since", "why"}} of the findings waiting for the review's answer (thread.waiting())."""
-    found = thread.waiting(entry)
+def waiting(config, repo_name, number, entry, now, quiet=()):
+    """{finding id: {"since", "why"}} of the findings waiting for the review's answer (thread.waiting()), but the
+    quiet ones (marked, or gone to you)."""
+    found = {key: since for key, since in thread.waiting(entry).items() if key not in quiet}
     if not found:
         return {}
     why = late_why(config, repo_name, number, entry, min(found.values()), now)
@@ -48,8 +51,10 @@ def of(config, repo_name, number, review, listed, now=None):
     {since, why}}, "told": {id: when}, "tell": the telling line}. listed(): Claude Code's session list, read once for
     all cards and only when a card needs it."""
     entry, auto = thread.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
-    shown = {"threads": thread.threads(entry), "told": thread.unanswered(entry) if auto else {},
-             "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock())}
+    quiet = settle.quiet((review or {}).get("findings"), settle.of(config["state_dir"], repo_name, number))
+    unanswered = {key: at for key, at in thread.unanswered(entry).items() if key not in quiet} if auto else {}
+    shown = {"threads": thread.threads(entry), "told": unanswered,
+             "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
         branch = (review or {}).get("branch")

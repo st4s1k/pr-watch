@@ -207,7 +207,7 @@ class Carry(unittest.TestCase):
         devtell.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
         self.run_once(T0 + timedelta(minutes=1))
         self.assertIn("sent from its My PRs card, 2 findings of the private review at 1111111.", self.sent[1][1])
-        self.assertIn("Auto-fix is on: fix each finding in this checkout", self.sent[1][1])
+        self.assertIn("Auto-fix is on: for each finding, take the review's fix", self.sent[1][1])
         threadcarry.marked(self.config, "api", 199, "f2", "not relevant", T0)
         self.run_once(T0 + timedelta(minutes=2))
         self.assertIn("f2 marked not relevant on the card by the person: final", self.sent[2][1], "then by itself")

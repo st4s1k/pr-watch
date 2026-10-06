@@ -524,15 +524,36 @@ shipped is in `CHANGELOG.md`.
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
   pr-watch might not have them, or not want them".
-- **A finding's debate settles in its thread; the author's word wins.** When the session that fixes says a finding
-  is irrelevant or will not be done, with a reason, the review agrees (not relevant, that reason under it) or answers
-  once with its case; a second no is the author's call: not relevant, "author's call: <reason>", never raised again
-  at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix
-  at a pushed head (fixed locally before that: below). A mark you set on the card is final
-  (`markBy`): the review's `selfmark.py` refuses to change it, and pr-watch tells your session (with the PR's Auto-fix on).
-  Why: the maintainer: "in github I can answer in comments why something is irrelevant ... I want to connect My PR
-  sessions to their development sessions where the debate can happen and settle, so that I won't have to do it
-  manually every time, only if I see it fit".
+- **A review and your session settle each finding together; the better fix wins, and the card ends clean.** The
+  review offers its best fix, checked to close the problem (its other instances, transactions at the same moment,
+  retries, ordering, the ticket's own promise): self-end refuses a fix marked as only narrowing it, and a fallback
+  ("name it in the CHANGELOG", "out of scope") goes only beside the full fix, with what it leaves open
+  (bin/settle/bestfix.py). Your session takes the fix, or answers with a better one or with evidence (it may read the
+  code, run the tests, the ticket and the reference repos first); the review checks that answer as it checked the code
+  and gives in only to evidence (its fix is wrong, or outside the ticket), and records each round with one command,
+  `settlefinding.py <repo> <pr> <id> agreed|"not a problem"|"left as is"|round|repeated …` (bin/settle/,
+  `<state_dir>/settle.json`). Each round must bring something new: a position repeated, or 3 rounds with no
+  agreement, make the finding "your call", both positions on the card, one line each; the review's commands then
+  refuse it and your session is told to leave it; you pick the review's fix or your session's in the finding's box
+  (final; your session told to build it, also with the PR's Auto-fix off: a press is yours) or mark it. A finding gone
+  to you is never told to a session as work to do. Agreed, your session builds it, runs the tests and stages it (never
+  a commit or a push), an agreed snippet replaces the review's fix on the card; the review marks it fixed locally only
+  after reading the staged change. A round after "not a problem" takes that mark off again. A new review keeps only
+  the debates of the findings it still has (one fixed locally and found again starts over). A fallback taken is the
+  mark Left as is, with what stays open: settled, never fixed, never raised again. Under each
+  finding: "debating · round 2", "agreed: <the fix> · your session builds it", "agreed: <the fix> · fixed, checked by
+  the review", "agreed: not a problem (<why>)", "left as is: <what stays open>", "your call", or "your mark: …". The
+  card's first line: "1 needs your call", or "all agreed · ready to push" once nothing is open and a fix waits for your
+  push; a finding marked or gone to you waits for nobody's answer (no "waiting for the review's answer", no "sent to").
+  A mark you set on the card is final (`markBy`): the review's commands refuse to change it, and pr-watch tells your
+  session (with the PR's Auto-fix on). The push stays yours.
+  Why: the maintainer (2026-10-06), on a critical finding "fixed" by one CHANGELOG line, the review's fallback, which
+  the review then accepted: "it is the reviewers job to present the best solution", "review and dev session can
+  debate btw", "they should compete for a better solution ... both have to agree in the end and there should be no
+  issue in UI in the end", then "yes". It replaces "the author's word wins" (a second no from your session made a
+  finding Not relevant, "author's call"). Before that: "in github I can answer in comments why something is
+  irrelevant ... I want to connect My PR sessions to their development sessions where the debate can happen and
+  settle, so that I won't have to do it manually every time, only if I see it fit".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
@@ -541,7 +562,7 @@ shipped is in `CHANGELOG.md`.
   `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the diff's patch
   id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding "fixed locally"
   (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
-  left open: the review says "ready to push", the card says Ready to push (amber: it needs your push). A push
+  left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push). A push
   whose change over the reviewed head has that patch id moves the review to the new head with no pass ("reviewed
   before the push"; seen by the watcher, the card's read or Review now, automatic review off too); any other push is
   a recheck, which opens a finding fixed locally again if it is still there; so does an Auto-rebase carry-over.
@@ -1337,6 +1358,9 @@ shipped is in `CHANGELOG.md`.
   and the tour is always served until it moves out.
   And by about 0.3 KB for the Stale main link (`ui/stalemain/`: the PR's page and the status's words, shared by
   others' pill and your cards' Behind main, and the tour's words): the run on main it opened said nothing of the PR.
+  And by about 2.4 KB for settling each finding (`ui/findings/`: its state line, both positions and the two picks of
+  "your call", Left as is in its box, a fallback beside the fix; the card's first line and the tour's words): the
+  words of every My PRs finding, always served until the card moves out (its own item).
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

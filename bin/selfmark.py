@@ -1,11 +1,13 @@
 #!/usr/bin/python3
-"""A finding of your own PR's private review marked done, not relevant or fixed locally, or open again, with one line
+"""A finding of your own PR's private review marked done, not relevant, fixed locally or left as is (a fallback taken:
+settled, never fixed), or open again, with one line
 saying why (bin/selfreview.py's record): the card's box on My PRs, and the command the review runs when your session
 answers it (bin/threadreview.py). The card shows the why under the finding. A mark you set on the card is final
 ("markBy": "you"): the review's command never changes it, and your session is told (bin/threadcarry.py).
-Fixed locally only once the review read your local work against the head it reviewed (bin/localreview.py).
+Fixed locally only once the review read your local work against the head it reviewed (bin/localreview.py). A finding
+the review and your session could not agree on is the person's call (bin/settle/): only the card marks it then.
 
-    selfmark.py <repo> <pr> <id> done|"not relevant"|"fixed locally"|open [--why "<one line>"]
+    selfmark.py <repo> <pr> <id> done|"not relevant"|"fixed locally"|"left as is"|open [--why "<one line>"]
 """
 import os
 import sys
@@ -17,8 +19,10 @@ import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
+from settle import api as settle  # noqa: E402
 
-WORDS = {"done": "done", "not relevant": "not relevant", selfreview.LOCALLY: selfreview.LOCALLY, "open": ""}
+WORDS = {"done": "done", "not relevant": "not relevant", selfreview.LOCALLY: selfreview.LOCALLY,
+         selfreview.LEFT: selfreview.LEFT, "open": ""}
 
 
 def mark(config, repo_name, number, finding, value, why="", by_hand=False):
@@ -34,6 +38,9 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False):
             return False, f"{repo_name} #{number}: no finding {finding}"
         if found.get("markBy") == "you" and not by_hand:
             return False, f"{repo_name} #{number}: {finding} was marked {found['mark']} on the card by the person: final"
+        yours = settle.calls([found], settle.of(config["state_dir"], repo_name, number))
+        if not by_hand and value and finding in yours:
+            return False, f"{repo_name} #{number}: {finding} went to the person (your call): they mark it on the card"
         if value == selfreview.LOCALLY and not localreview.current(record):
             return False, (f"{repo_name} #{number}: {finding}: fixed locally only after a read of the local work: "
                            f"localreview.py read {repo_name} {number}")

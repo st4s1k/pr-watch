@@ -139,10 +139,13 @@ def message_text(message):
 
 
 def carried(repo_name, number, branch, messages, auto):
-    """The threads' messages to your side: the review's answers, a review's result, a mark set on the card."""
+    """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
+    gone to the person or their pick (these alone, with Auto-fix off: no "change nothing" line, the pick is their
+    say)."""
+    alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
+    ask = "" if alone else f"{findingwords.ASK[auto]}\n\n"
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
-            "you.\n\n" + "\n\n".join(message_text(one) for one in messages)
-            + f"\n\n{findingwords.ASK[auto]}\n\n{answer(repo_name, number)}")
+            "you.\n\n" + "\n\n".join(message_text(one) for one in messages) + f"\n\n{ask}{answer(repo_name, number)}")
 
 
 def stopped(repo_name, number, branch):

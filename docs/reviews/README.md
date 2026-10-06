@@ -272,6 +272,11 @@ makes theirs wait, and theirs never make yours wait.
   others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves `fullHead` with the record.
   A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
   table in place of the old one.
+- Each finding's "fix" is the review's best fix, checked to close the problem (`bin/settle/bestfix.py`): self-end
+  refuses one marked `"closes": false` (it only narrows the problem) and a `"fallback"` with no full fix beside it or
+  no `"stays"` (what it leaves open). Your session and the review then settle each finding (`bin/settle/`): the review
+  records each round with `settlefinding.py` (agreed, not a problem, left as is, round, repeated); a repeated position
+  or a third round makes it the person's call, which only the card settles (`<state_dir>/settle.json`).
 
 ### Conflict passes: a suggested resolution
 

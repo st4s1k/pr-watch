@@ -1,4 +1,9 @@
-/* A My PRs card's findings (ui/findings/findings.js): "critical" beside "new" */
+/* A My PRs card's findings (ui/findings/findings.js): "critical" beside "new"; where each debate stands */
 @layer components {
   .finding .fcrit { font-size: 11px; font-weight: 700; color: var(--red); margin-right: 6px; }
+  .finding .fsettle, .finding .fpos { display: block; color: var(--muted); }
+  .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }
+  .finding .fsettle.fs-fixed { color: var(--green); }
+  .finding .fpos { padding-left: 10px; }
+  .finding .ffallback { font-size: 12.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
 }

@@ -80,6 +80,29 @@ def write_json(path, data):
     write_text(path, json.dumps(data, indent=1, sort_keys=True))
 
 
+def read_tables(path):
+    """A JSON file of objects by key (a feature's file of one entry per PR): {key: object}, a value that is no object
+    left out; {} when there is none, or it does not read."""
+    try:
+        with open(path) as source:
+            data = json.load(source)
+    except (OSError, ValueError):
+        return {}
+    return {key: value for key, value in data.items() if isinstance(value, dict)} if isinstance(data, dict) else {}
+
+
+def drop_keys(path, keys):
+    """The entries of these keys go from such a file, under its lock. Returns the keys dropped."""
+    if not keys or not os.path.exists(path):
+        return []
+    with locked(path):
+        data = read_tables(path)
+        dropped = sorted(set(keys) & set(data))
+        if dropped:
+            write_json(path, {key: value for key, value in data.items() if key not in dropped})
+    return dropped
+
+
 def sweep_temp(folder, older=3600, now=None):
     """Removes the temporary files write_text left in `folder` (".<name>.<random>.tmp") when its process was killed
     mid-write (a repo's read stopped at its time limit): those older than `older` seconds. Returns how many."""

@@ -178,6 +178,21 @@ the status, the comment id and the link; open the link so the user sees it. Why 
 so backticks show as literal characters. The token is read inside the script, never put on a command line.
 2026-10-05, the maintainer: "update the ticket with what we did".
 
+## 4c. Move a ticket's status (only when the user asks)
+
+```bash
+~/.claude/skills/jira-ticket/jira-transition.py <site> ABC-123        # status + allowed moves (id: name -> status)
+~/.claude/skills/jira-ticket/jira-transition.py <site> ABC-123 30     # apply one move, then print the new list
+```
+
+A ticket with open PRs sits in **Pending** (the move is called "Code Review"). Jira only offers one step at a time:
+Closed or Ready to Test -> `30` Reopened -> `16` In Progress -> `4` Code Review (status Pending). Print the list before
+each step; the ids are one team's project on 2026-10-06, another project's may differ.
+
+**Follow-up PRs on a closed subtask:** the subtask goes back to Pending, and the "what and why changed" comments go
+on the **story**, one comment per change, because they change the story's behaviour. **Why:** 2026-10-06, two
+follow-up PRs on a closed subtask: "open PRs is PENDING (code review), but the comments should be in main ticket".
+
 ## 5. WORK.md
 
 One `WORK.md` per ticket folder. It is the running record of *this* piece of work, not a copy of

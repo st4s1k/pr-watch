@@ -1,10 +1,11 @@
-// The board: every part in its place. Under the banner, Stuck, Notifications and Errors across it. At WIDE columns
+// The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck, Notifications and Errors across it. At WIDE columns
 // and more, In flight over the bug runner's In flight, beside the Tests job over Usage (both columns end level); then
 // Queue, Bugs and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions;
 // narrower, one column in the same order. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
+import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
 import { Beside, Stack } from '../ui/layers.tsx'
 import { Banner } from './Banner.tsx'
@@ -17,6 +18,7 @@ import { Log } from './Log.tsx'
 import { Notifications } from './Notifications.tsx'
 import { Queue } from './Queue.tsx'
 import { Released } from './Released.tsx'
+import { SessionSettings } from './SessionSettings.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
 import { TestsJob } from './TestsJob.tsx'
@@ -40,6 +42,7 @@ export type BoardActions = {
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
+  setting: (lane: Lane, part: Part) => void   // a runner's session setting moved on
 }
 
 export type BoardProps = { data: BoardData | null; width: number; view: BoardView; on: BoardActions; problem: string }
@@ -105,6 +108,7 @@ export function Board(p: BoardProps) {
   return (
     <Stack key="board">
       {top}
+      <SessionSettings data={d} width={cols} onSet={on.setting} />
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} open={view.folds.notify} onFold={() => on.toggle('notify')} onDismiss={on.dismiss} />

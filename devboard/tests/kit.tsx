@@ -23,7 +23,7 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
 }) as const
 
-type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; suite?: unknown }
+type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; suite?: unknown; models?: string[] }
 export type Calls = {
   runs: string[][]; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   writes: [string, string][]; opened: Record<string, unknown>[]
@@ -46,7 +46,8 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     calls.registered.push(e.name)
     return { value: { command: e.name } }
   })
-  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : [])] }) as never)
+  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : []),
+    ...(opts.models ? [{ key: 'model', kind: 'choice', value: 'default', options: opts.models }] : [])] }) as never)
   let n = 0
   on('process.run', ($, e) => {
     const argv = [...e.argv]
@@ -120,7 +121,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {},
-  suiteLog: () => {} }
+  suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes'>> & { tops?: Partial<BoardView['tops']> }
 export type Drawn = { tree: Node; moving: Moving[] }

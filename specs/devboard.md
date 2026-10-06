@@ -85,6 +85,13 @@ when the maintainer says so ("let's not rush with deleting stuff").
     (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
     line.
 
+The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
+and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
+Code's own list, /config's model row, never typed in; the effort low, medium, high, xhigh, max; workflows on, off),
+shown at once and written to `state/sessions.json` after the last of a run of presses. Buttons, not dropdowns: a
+Select's drawn width in the terminal cannot be known to fit the line. Watch's header says what the running session
+runs on.
+
 The In flight cards' edges (2026-10-07; the maintainer: "I want a greeen pulsating border on the in flights that are
 actually working"): the runner's, the bug runner's and the tools' pulse green while that runner works (a Claude
 session of its own, or a stage running; a build a pause cut off does not count), steady green with reduced motion

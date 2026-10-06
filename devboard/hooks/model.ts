@@ -118,7 +118,13 @@ export type RunnerSession = {
   cost?: number | null
   lane?: string
   steps?: string[]
+  how?: string                  // what it runs on: "opus · xhigh · workflows off"
 }
+
+// A runner's session settings (runner/settings.py, state/sessions.json): the model (Claude Code's own name; "default"),
+// the effort (low to max), workflows (on: the build's review as one workflow). "" the runner's, bugs the bug runner's
+export type SessionSetting = { model: string; effort: string; workflows: boolean }
+export type Settings = { '': SessionSetting; bugs: SessionSetting }
 
 export type OtherSession = {
   name: string
@@ -174,4 +180,5 @@ export type BoardData = {
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
+  settings?: Settings | null
 }

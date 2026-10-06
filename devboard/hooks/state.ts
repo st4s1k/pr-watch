@@ -18,6 +18,7 @@ export const paths = {
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
   suitelog: '/board/suitelog.py',
+  sessions: '/state/sessions.json',
   gate: '/state/gate.json',
 }
 
@@ -40,6 +41,7 @@ export const look = {
   frame: 0,
   moving: [] as Moving[],
   pulsing: false,                     // an In flight card's border pulses: tick draws the pane again
+  models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
 // What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls

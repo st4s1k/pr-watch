@@ -1,8 +1,8 @@
-// ---------- Repos: the side column's list of the watched repos, each with its own Auto review and Auto-rebase switches ----------
+// ---------- Repos: the side column's list of the watched repos, each with its own Auto review switch ----------
 const repoList = (() => {
   const {html, render} = htmPreact;
 
-  function Repos({list, onSwitch}) {                   // list: slice()'s rows; onSwitch("review"|"rebase", name, on, switchElement)
+  function Repos({list, onSwitch}) {                   // list: slice()'s rows; onSwitch(name, on, switchElement)
     if (!list.length) return html`<div class="repo-line meta">No repos</div>`;
     return list.map(r => html`<div class="repo-line" key=${r.name}>
       <a class="name" href=${r.url} target="_blank" rel="noopener">${r.name}</a>
@@ -11,21 +11,17 @@ const repoList = (() => {
       <span class="spacer"></span>
       <label class="switch small">
         <input type="checkbox" data-auto-repo=${r.name} aria-label=${"Auto review for " + r.name} checked=${r.autoReview}
-          onChange=${e => onSwitch("review", r.name, e.target.checked, e.target.closest(".switch"))}/><span
+          onChange=${e => onSwitch(r.name, e.target.checked, e.target.closest(".switch"))}/><span
           class="track"></span><span>Auto review<${switchHelp.Circle} id="repo_auto_review"/></span></label>
-      <label class=${"switch small" + (r.rebasing ? "" : " dim")}>
-        <input type="checkbox" data-rebase-repo=${r.name} aria-label=${"Auto-rebase for " + r.name} checked=${r.autoRebase}
-          onChange=${e => onSwitch("rebase", r.name, e.target.checked, e.target.closest(".switch"))}/><span
-          class="track"></span><span>Auto-rebase<${switchHelp.Circle} id="repo_auto_rebase"/></span></label>
     </div>`);
   }
 
   // The rows from the status's repos: one repo's (only: its name) or all, the ones with an error first; when(iso)
-  // says a time as the page does; rebasing: Auto-rebase is on (a repo's switch is dimmed while it is off)
-  const slice = (all, only, when, rebasing = false) => [...all].filter(r => !only || r.name === only)
+  // says a time as the page does. Auto-rebase has no switch here: the one next to My PRs is for every repo
+  const slice = (all, only, when) => [...all].filter(r => !only || r.name === only)
     .sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0))
     .map(r => ({name: r.name, url: r.url || "", error: r.error || "", open: (r.prs || []).length,
-      asOf: r.stale && r.asOf ? when(r.asOf) : "", autoReview: r.autoReview !== false, autoRebase: r.autoRebase !== false, rebasing}));
+      asOf: r.stale && r.asOf ? when(r.asOf) : "", autoReview: r.autoReview !== false}));
 
   const draw = (el, {list, onSwitch = () => {}}) => render(html`<${Repos} list=${list} onSwitch=${onSwitch}/>`, el);
 
@@ -33,11 +29,10 @@ const repoList = (() => {
     store.subscribe("repos", list => draw(el, {list, onSwitch}));
   }
 
-  const row = (name, more = {}) => Object.assign({name, url: "https://github.com/acme/" + name, error: "", open: 2, asOf: "", autoReview: true,
-    autoRebase: true, rebasing: true}, more);
+  const row = (name, more = {}) => Object.assign({name, url: "https://github.com/acme/" + name, error: "", open: 2, asOf: "", autoReview: true},
+    more);
   return Object.assign(part("repos", {draw, frame: "panel repos", states: {
-    "ok": {list: [row("api"), row("web", {open: 0, autoReview: false, autoRebase: false})]},
-    "auto-rebase off": {list: [row("api", {rebasing: false}), row("web", {rebasing: false, autoRebase: false})]},
+    "ok": {list: [row("api"), row("web", {open: 0, autoReview: false})]},
     "error": {list: [row("api", {error: "HTTP 502 from GitHub", asOf: "14:41"}), row("web")]},
     "long name": {list: [row("a-repository-with-a-very-long-name-that-wraps", {open: 12})]},
     "none": {list: []},

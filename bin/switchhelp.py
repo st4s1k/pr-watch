@@ -43,10 +43,6 @@ SWITCHES = (
     ("repo_auto_review", "Auto review for this repo", True,
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs only notify you; Review now still starts one."),
-    ("repo_auto_rebase", "Auto-rebase for this repo", True,
-     "Your PRs in this repo that fall behind main are rebased and pushed by themselves, while Auto-rebase next to "
-     "My PRs is on.",
-     "This repo's PRs are never rebased by themselves."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change, never a commit or a push.",

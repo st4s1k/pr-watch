@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-rebase has one switch, not one per repo
+- **Changed** Auto-rebase is one switch for every repo: the one next to the My PRs title (also in Settings → Reviews
+  and the menu-bar panel's "Auto-rebase my PRs"). Repos and Settings → Repos & rules no longer have an Auto-rebase
+  switch per repo; it only ever rebases your own PRs. A repo's Auto-rebase check stays in its ⋯.
+- **Changed** A repo's Auto-rebase switch an earlier version saved as off is ignored, so its PRs are rebased while
+  Auto-rebase is on, and it is dropped at the next Save. `pr-watch-ctl.sh auto-rebase-on|off <repo>` is refused.
+
 ## v1.87.3 · 2026-10-06
 
 ### A slow `claude auth status` is not "not logged in"

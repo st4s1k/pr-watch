@@ -14,7 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-rebase <true|false> [<name>]   Auto-rebase (bin/rebase.py) on/off: everywhere, or for one repo
+    prwatch.py set-auto-rebase <true|false>   Auto-rebase (bin/rebase.py) on/off, for every repo
     prwatch.py set-auto-fix <true|false>   Enable Auto-fix on/off: each My PRs card's own Auto-fix (bin/autofix.py)
     prwatch.py set-mine-review <true|false>   My PRs' Auto review on/off: private reviews by themselves (minereview.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
@@ -362,7 +362,7 @@ def expand(raw):
 def reread(config, repo=None):
     """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
     may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, the working hours,
-    the review level, Approve by itself, the groups and the rules, and each repo's Auto review and Auto-rebase (a repo no longer there is left out); the rest (the state folder, a repo's names)
+    the review level, Approve by itself, the groups and the rules, and each repo's Auto review and Auto-rebase check (a repo no longer there is left out); the rest (the state folder, a repo's names)
     stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
     (config, that repo's entry, by its name, or None when it is no longer watched)."""
     try:

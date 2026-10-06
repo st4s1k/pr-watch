@@ -51,7 +51,7 @@ keeps it up while someone looks at it.
                            panel's Logs folder; not from the phone), or
                            {"action": "support-bundle"}: a zip of the logs, errors, state files and config.json,
                            tokens blanked out (prwatch.support_bundle), in <state_dir>/support/, shown in Finder, or
-                           {"action": "repo-auto-review-on|-off|repo-auto-rebase-on|-off", "repo": "<short name>"}
+                           {"action": "repo-auto-review-on|-off", "repo": "<short name>"}
                            -> pr-watch-ctl.sh, or {"action": "rebase-now", "prs": ["api#199", …], "ask": true}:
                            Rebase now (bin/rebasenow.py; ask: what it would do, for its dialog), or
                            {"action": "review-stop|review-close", "repo": "<short name>", "pr": <number>}: a
@@ -307,7 +307,7 @@ LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with n
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
 ACTIONS = {action: action for action in ("run", "shutdown", "power-on", "notify-on", "notify-off") + tuple(
     f"{switch}-{way}" for switch in ("auto-review", "auto-rebase", "auto-fix", "mine-review") for way in ("on", "off"))}
-REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-review-off", "auto-rebase-on", "auto-rebase-off")}
+REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-review-off")}   # Auto-rebase: one switch
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
@@ -880,7 +880,7 @@ def status():
                             reason=reason_of(pr, turn), activeAt=recency.last(pr, events.get((repo["name"], pr["number"]))),
                             repo=repo["name"],
                             claim=claims.get((repo["name"], pr["number"]))))
-        repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True)), autoRebase=rebase.repo_on(entry)))
+        repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True))))
     data["repos"] = repos
     try:                                                 # a channel quiet too long, or its PR merged: closed
         channeljoin.settle_channels(config, prwatch.clock(), gone_channels(config, repos))

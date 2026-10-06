@@ -18,10 +18,10 @@ import prwatch  # noqa: E402
 import switchhelp  # noqa: E402
 
 IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "mine_review", "auto_fix", "repo_auto_review",
-       "repo_auto_rebase", "pr_auto_fix"]
+       "pr_auto_fix"]                                  # Auto-rebase has no switch per repo
 SWITCH = re.compile(r'<label class=(?:"|\$\{")switch\b')   # a switch's label, as the markup writes it
 CIRCLE = re.compile(r'\bCircle\}|switchHelp\.circle\(')     # the component, or its markup for a string-built part
-SETTINGS = ('data-key="${key}"', 'id="phoneOn"', 'data-r="auto_review"', 'data-r="auto_rebase_on"')   # Settings' own:
+SETTINGS = ('data-key="${key}"', 'id="phoneOn"', 'data-r="auto_review"')   # Settings' own:
 # a help line under each, no circle
 NAME_BEFORE = 200                                       # chars: a switch with no name of its own has it just before
 
@@ -68,7 +68,7 @@ class Words(unittest.TestCase):
         self.assertEqual(defaults, {"auto_review": "On by default.", "notifications": "On by default.",
                                     "working_hours": "Off by default.", "auto_rebase": "Off by default.",
                                     "mine_review": "On by default.", "auto_fix": "Off by default.", "repo_auto_review": "On by default.",
-                                    "repo_auto_rebase": "On by default.", "pr_auto_fix": "Off by default."})
+                                    "pr_auto_fix": "Off by default."})
 
     def test_a_changed_default_changes_the_words(self):
         with mock.patch.dict(prwatch.DEFAULTS, notifications=False), \
@@ -96,7 +96,7 @@ class Circles(unittest.TestCase):
         index = markup()["dashboard/index.html"]
         labels = [index[found.start():index.index("</label>", found.start())] for found in SWITCH.finditer(index)]
         settings = [label for label in labels if any(marker in label for marker in SETTINGS)]
-        self.assertEqual(len(settings), 5, "Settings' fields, its phone switch, a repo's two switches and a preset's repo")
+        self.assertEqual(len(settings), 4, "Settings' fields, its phone switch, a repo's Auto review and a preset's repo")
         self.assertFalse(any(CIRCLE.search(label) for label in settings))
 
     def test_every_circle_asks_for_a_switch_of_the_table_and_every_row_is_shown(self):

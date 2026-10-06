@@ -222,8 +222,8 @@ stays red. A base branch no open PR has is named in red: **Behind release** (a l
 The **Auto-rebase** switch next to the **My PRs** title (off by default; also in Settings → Reviews, and as
 **Auto-rebase my PRs** in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
-the repo dismisses approvals on push, it drops them. Each repo has its own **Auto-rebase** switch too, in Repos and in
-Settings → Repos & rules (on unless you turn it off there).
+the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
+ever rebases your own PRs.
 
 - Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
   inside the working hours, not while shut down.

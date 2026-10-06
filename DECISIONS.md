@@ -655,8 +655,7 @@ shipped is in `CHANGELOG.md`.
   Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged;
   the maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
-  press Rebase now, or Auto-rebase is on for that repo: then My PRs rebases and pushes a PR of yours that fell behind
-  main.** A branch behind main (its
+  press Rebase now, or Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
   Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that
   text states the branch's state only (main's sha, the branch's base, the files in conflict), no rebase or push step.
   Why: the maintainer chose "only prompts ... or at least a message visible in UI red" over an Update branch button;
@@ -688,11 +687,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "Auto-rebase by pr-watch, for the PR's author. is a redundant line, no need for it", "just a
   message about the rebase and if anything else important as well, but not the apps status and stuff", then, seeing
   the footer again: "I thought we discussed not adding this kind of things".
-- **Each repo has its own Auto-rebase switch, on unless turned off there; the switch next to My PRs turns all off.**
-  In Repos next to Auto review, in Settings → Repos & rules (`repos[].auto_rebase.on`, written only when false), and
-  the panel's "Auto-rebase my PRs" row is the global one. Every flip is a settings.log line.
-  Why: the maintainer asked for a per-repo switch next to Auto review; on by default as Auto review is, so the global
-  switch, on since part 1, keeps rebasing every repo it rebased.
+- **Auto-rebase is one switch for every repo, none per repo.** The switch next to the My PRs title (the same as
+  Settings → Reviews and the panel's "Auto-rebase my PRs" row) alone turns it on or off; Repos and Settings → Repos &
+  rules have no Auto-rebase switch, and `set-auto-rebase` with a repo is refused. A `repos[].auto_rebase.on` an
+  earlier version wrote is ignored and dropped on Save; `repos[].auto_rebase.check` stays. Rebase now and Rebase all
+  behind stay. Every flip is a settings.log line.
+  Why: the maintainer, after v1.64.0: "no need for autorebase per repo", "just my prs autorebase that's it, cause I
+  can rebase only my prs, at least I have the right only for that": it only ever touched their own PRs, and a switch
+  per repo read as if it might touch others'. It replaces "Each repo has its own Auto-rebase switch".
 - **Rebase now and Rebase all behind ask first; the automatic rebase never asks.** The question, in the Shut down
   dialog's technical layout, says what the push does (branch, head, --force-with-lease), main and how far behind, that
   CI reruns, the approvals that may drop, the check; Cancel has the focus, Rebase is red; the panel asks in its rows.

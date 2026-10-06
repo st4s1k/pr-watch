@@ -12,9 +12,9 @@
 #                   auto-review-on [repo] | auto-review-off [repo]   automatic review by a coding agent
 #                   auto-review-hours <from> <to>|on|off the working hours, local time, 24 h (08:00 19:00),
 #                                                        or their switch (off: always working)
-#                   auto-rebase-on [repo] | auto-rebase-off [repo]   Auto-rebase (bin/rebase.py): your PRs behind main rebased
-#                                        and pushed by the watcher's check; on starts a check at once (not while
-#                                        off, nor in Manual)
+#                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase.py): your PRs behind main rebased
+#                                        and pushed by the watcher's check, in every repo (a repo named is refused:
+#                                        no switch per repo); on starts a check at once (not while off, nor in Manual)
 #                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/autofix.py)
 #                                        fixes, tests and stages the findings; never commits or pushes
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private

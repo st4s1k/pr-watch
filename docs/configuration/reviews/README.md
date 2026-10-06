@@ -41,7 +41,7 @@ Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
 
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
-show in red on its My PRs card. The same switch sits next to the My PRs title; each repo has its own in Repos & rules. More in
+show in red on its My PRs card. The same switch sits next to the My PRs title; it is one for every repo. More in
 [My PRs](../../using/my-prs/README.md#auto-rebase).
 
 Key `auto_rebase.on`, default `false`.

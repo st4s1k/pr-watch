@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.1 · 2026-10-06
 
 ### After the first private review, a pass on your PR is a recheck: it converges
 - **Changed** After the first private review of your own PR, a push gets a recheck, as others' PRs do: it reads what

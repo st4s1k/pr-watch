@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.7 · 2026-10-06
 
 ### PR cards newest first, in every band
 - **Changed** Every band lists its cards newest first, the repos mixed, on All and on each repo's tab: the PR that

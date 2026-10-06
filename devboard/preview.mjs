@@ -4,7 +4,8 @@
 // folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
 // drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
 // board gives it; select= draws a list as clicked (next, bugs, released), its border heavy where the pane tints it.
-// Bars are drawn as one row of ▄ (bars=two: ▄ over ▀), the looks the pane tried before its ━ (paint.ts).
+// Bars are drawn as the pane draws them, one row of ━ with its marks (paint.ts); bars=two shows the look tried in 0.6.4,
+// ▄ over ▀.
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -52,13 +53,14 @@ const kids = (n) => (n.children || []).filter((c) => typeof c !== 'string')
 const absolute = (n) => kids(n).filter((c) => c.props?.position === 'absolute')
 const textOf = (n) => (n.children || []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('')
 
-// A Raster's characters, row by row. A bar (not a spinner, a dot or a title) in the preview's style: its body ▄, the
-// off stretch dashed, its marks kept; bars=two adds a row of ▀ under it where it stands on a line of its own
+// A Raster's characters, row by row, as the pane draws them; bars=two draws a bar (not a spinner, a dot or a title) the
+// 0.6.4 way: its body ▄ over a row of ▀ where it stands on a line of its own, the off stretch dashed, its marks kept
 function rasterRows(n, onItsOwn) {
   const bytes = Buffer.from(n.props.cells, 'base64')
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4)
   const chars = Array.from({ length: words.length / 3 }, (_, i) => String.fromCodePoint(words[i * 3]))
   if (/^(spin|dot|shine)-/.test(n.props.key)) return [chars.join('')]
+  if (STYLE !== 'two') return [chars.join('')]
   const glyph = (ch, i, row) => (ch === ' ' ? ' ' : '┃┊┇'.includes(ch) ? ch : ch === '╌' && i % 2 ? ' ' : row ? '▀' : '▄')
   return (STYLE === 'two' && onItsOwn ? [0, 1] : [0]).map((row) => chars.map((ch, i) => glyph(ch, i, row)).join(''))
 }

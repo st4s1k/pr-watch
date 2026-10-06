@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.78.4 · 2026-10-06
 
 ### Auto-fix on each My PRs card is a toggle that stays on for that PR
 - **Changed** A My PRs card shows its own **Auto-fix** switch when it has open findings, or while its Auto-fix is

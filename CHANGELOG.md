@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.77.6 · 2026-10-06
 
 ### The tests start the app's own dashboard on its setup page again
 - **Fixed** The test of the dashboard inside the app failed since "One reader of GitHub": the tests read the cards

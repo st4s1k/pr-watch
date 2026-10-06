@@ -215,7 +215,7 @@ WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why 
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
 OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "threadreply.py", "selfmark.py",
-             "localreview.py", "threadread.py")   # pr-watch's own: a description needs no why
+             "localreview.py", "threadread.py", "settlefinding.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too

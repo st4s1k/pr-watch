@@ -10,7 +10,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-from core import fakes, github, host  # noqa: E402
+from core import fakes, files, github, host  # noqa: E402
 from kit import Kit  # noqa: E402
 import prwatch  # noqa: E402
 
@@ -115,6 +115,17 @@ class TheKit(unittest.TestCase):
         self.assertEqual(kit.files(), ["errors.log", "review/web.json"])
         kit.close()
         self.assertFalse(os.path.exists(kit.folder))
+
+    def test_a_file_of_entries_by_key_reads_its_objects_and_drops_keys(self):
+        kit = Kit()
+        self.addCleanup(kit.close)
+        path = os.path.join(kit.state_dir, "talk.json")
+        self.assertEqual(files.read_tables(path), {}, "no file: nothing")
+        files.write_json(path, {"api#1": {"log": []}, "api#2": {"log": []}, "odd": 3})
+        self.assertEqual(set(files.read_tables(path)), {"api#1", "api#2"}, "a value that is no object is left out")
+        self.assertEqual(files.drop_keys(path, ["api#1", "web#9"]), ["api#1"])
+        self.assertEqual(set(files.read_tables(path)), {"api#2"})
+        self.assertEqual(files.drop_keys(os.path.join(kit.state_dir, "none.json"), ["api#2"]), [])
 
 
 class TheAppsHost(unittest.TestCase):

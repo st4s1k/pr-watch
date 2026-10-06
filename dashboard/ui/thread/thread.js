@@ -49,5 +49,5 @@ const threadUi = (() => {
       waiting: {f1: {since: "2026-10-06T22:27:00Z", why: ""}}}), id: "f1"},
     "waiting, late": {shown: sample({threads: {f1: [said("API-12", "2026-10-06T22:27:00Z", "fixed locally")]},
       waiting: {f1: {since: "2026-10-06T22:27:00Z", why: "the review's session runs but did not answer (busy): Open terminal shows it"}}}), id: "f1"},
-  }}), {thread, sendButton, sendAllButton, bind});
+  }}), {thread, sendButton, sendAllButton, bind, sessionName});
 })();

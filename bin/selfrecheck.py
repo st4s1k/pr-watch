@@ -22,7 +22,7 @@ import selfdescribe  # noqa: E402
 KEY = "pass"                                           # self-start's file: "full" or "recheck"; self-end reads it
 FLAG = "--recheck"                                     # self-start's: the prompt's own command says the kind
 SHARE = 40                                             # % of the PR's lines changed since its last full review
-SETTLED = "one marked done or not relevant is settled: never raise it again as a new finding"   # self-start's
+SETTLED = "one marked done, not relevant or left as is is settled: never raise it again as a new finding"   # self-start
 KIND = {                                               # its prompt's own parts (selfreview.PROMPT, selfreview.KINDS)
     "task": "Recheck your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass over what "
             "changed since its last private review at {since}, then stop.",

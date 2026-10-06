@@ -78,7 +78,7 @@ class Prompt(Base):
                       "(git diff 3b57126.., or git range-diff after a rebase) and the code those lines call and that "
                       "calls them, so a fix that breaks its neighbour is found.",
                       "Check each earlier finding at this head: fixed, still there, or no longer true; one marked "
-                      "done or not relevant is settled: never raise it again as a new finding.",
+                      "done, not relevant or left as is is settled: never raise it again as a new finding.",
                       "A new finding outside the changed lines only for a real defect (wrong behaviour, data loss, a "
                       "race, security), wherever it is; anything minor only in the changed lines.",
                       "When self-start's pass line says a full review, review the whole PR as a first review instead.",
@@ -120,7 +120,7 @@ class SelfStart(Base):
                       "3b57126)", said)
         self.assertIn(f"range: git diff {OLD}..{NEW} (what changed since the last review; git log {OLD}..{NEW} lists "
                       "its commits; a bad revision: git fetch origin first)", said)
-        self.assertIn("one marked done or not relevant is settled: never raise it again as a new finding", said)
+        self.assertIn("one marked done, not relevant or left as is is settled: never raise it again as a new finding", said)
         self.assertEqual(started["pass"], "recheck")
         self.assertEqual(len(self.asked), 2, "the PR and one compare: the last review was the full one")
 
@@ -143,7 +143,7 @@ class SelfStart(Base):
         self.assertIn("pass: a full review: 40 of the PR's 100 lines (40 %) changed since its last full review at "
                       "1110000 (40 % or more): review the whole PR as a first review", said)
         self.assertNotIn("range:", said)
-        self.assertIn("one marked not relevant was left as is on purpose: never raise it as a new finding", said)
+        self.assertIn("one marked not relevant or left as is was left on purpose: never raise it as a new finding", said)
         self.assertEqual(started["pass"], "full")
         self.compared[f"{FULL}...{NEW}"] = {"status": "ahead", "changes": [25, 14]}
         self.compared[f"{OLD}...{NEW}"] = {"status": "ahead", "changes": [14]}
@@ -192,8 +192,8 @@ class SelfStart(Base):
         self.reviewed()
         said, started = self.start(recheck=False)         # Review now: no --recheck in its prompt
         self.assertEqual(started["pass"], "full")
-        self.assertIn("one marked done or not relevant is settled: never raise it again as a new finding", said)
-        self.assertNotIn("left as is on purpose", said)
+        self.assertIn("one marked done, not relevant or left as is is settled: never raise it again as a new finding", said)
+        self.assertNotIn("left on purpose", said)
 
     def test_after_pr_watchs_rebase_its_own_line_says_what_to_read(self):
         rebase = {"from": OLD, "to": NEW, "main": "5" * 40, "base": "main", "oldBase": "6" * 40}

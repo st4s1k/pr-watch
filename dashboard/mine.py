@@ -25,6 +25,7 @@ import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
+from settle import api as settle  # noqa: E402
 
 
 def hands_over(config, active):
@@ -61,7 +62,8 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
-    and the threads of its findings (dashboard/threadcard.py). past(repo name, number): the card's closed session;
+    the threads of its findings (dashboard/threadcard.py) and where each finding's debate stands (bin/settle/: its
+    line, and the card's top line). past(repo name, number): the card's closed session;
     activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on GitHub."""
     found, hands, kept = [], hands_over(config, sessions["active"]), {}
 
@@ -92,6 +94,8 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
+                              settle=settle.card((record or {}).get("findings"),
+                                                 settle.of(config["state_dir"], repo["name"], pr["number"])),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
     return found
 
@@ -106,12 +110,24 @@ def follows(stack, number, rebased):
 def mark_finding(config, request):
     """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), your session told
     (threadcarry.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
-    open (sessionend.now()); (ok, message)."""
+    open (sessionend.now()); a pick for a finding gone to you: pick_fix(). (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
         return False, "which PR?"
+    if request.get("mark") in settle.PICKS:
+        return pick_fix(config, name, number, finding, settle.PICKS[request["mark"]])
     ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
     if ok:
         threadcarry.marked(config, name, number, finding, request.get("mark"))
         sessionend.now(config, name, number)              # its last open finding: the review's window ends now
     return ok, message
+
+
+def pick_fix(config, name, number, finding, side):
+    """Your pick for a finding the review and your session did not agree on: that side's fix is agreed (bin/settle/),
+    and your session told to build it (threadcarry.picked(), also with the PR's Auto-fix off). (ok, message)."""
+    ok, message = settle.pick(config["state_dir"], name, number, finding, side, prwatch.clock())
+    if ok:
+        threadcarry.picked(config, name, number, finding, side,
+                           (settle.of(config["state_dir"], name, number).get(finding) or {}).get("fix"))
+    return ok, f"{name} #{number}: {message}"

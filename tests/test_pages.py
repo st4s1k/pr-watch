@@ -508,7 +508,7 @@ class Pages(unittest.TestCase):
                  " d.innerHTML = mineCard(p); return [d.querySelector('.state').textContent,"
                  " d.querySelector('.byline').textContent, d.querySelector('.pushhint').textContent,"
                  " d.querySelector('.finding select').value]; })()")
-        self.assertEqual(page.js(local), ["Ready to push", "11 lines · reviewed at 1990000: 3 findings, 0 open, 2 fixed "
+        self.assertEqual(page.js(local), ["all agreed · ready to push", "11 lines · reviewed at 1990000: 3 findings, 0 open, 2 fixed "
                                           "locally · since 1111111: 1 fixed, 1 new · reviewed before the push",
                                           "A push of what the review read locally needs no new review.", "fixed locally"],
                          "read in your checkout before the push (bin/localreview.py), and a push that held it")
@@ -1119,7 +1119,7 @@ class Pages(unittest.TestCase):
         self.assertIn("f1 · src/retry.py:42\nThe retry never stops.", sent)
         self.assertIn("f3 · src/db.py:9\nThe connection leaks.", sent)
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
-        self.assertIn("Auto-fix is on: fix each finding in this checkout", sent)
+        self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
         self.assertIn("never commit, never push", sent)
         page.wait("/^sent to API-12 at \\d\\d:\\d\\d$/.test("
                   "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
@@ -1184,8 +1184,8 @@ class Pages(unittest.TestCase):
                          "who pr-watch tells: none is open on the PR's branch in this sandbox")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open], "
                                  ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
-                         ["left as is: IDE formatting wins"], "the why under a finding the review marked")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),
+                         ["agreed: not a problem (IDE formatting wins)"], "the why under a finding the review marked")
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):

@@ -51,10 +51,10 @@ The dashboard's My PRs page starts it ("Review your own PR ... in private mode")
 the findings are for them alone, so nothing goes to GitHub. Why: the maintainer, "otherwise it would look like the
 user is leaving themselves comments".
 
-- **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status, no triage note. The
+- **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
   session may run only `gh pr view`, `gh pr diff`, `gh pr checks`, git's reading commands (`git fetch` plain, no
-  `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; anything else is
-  refused.
+  `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
+  findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the
   base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write. After
@@ -62,6 +62,11 @@ user is leaving themselves comments".
   only what changed and keep each earlier finding the rebase did not touch. (Patches unchanged: no pass at all; the
   findings are carried over to the new head.) When the title or description changed since the last review, it says
   so: check each earlier finding about them against the new text (`gh pr view`).
+- **Steps:** self-start's `status file:` line names a file on this Mac for the card's steps (nothing of it goes to
+  GitHub). Rewrite it with the Write tool at each step, line 1 `<step> <what is happening>`: `2 reading the ticket`,
+  `3 reading the code`, `4 looking for problems` (Lock, Comments and Verdict are skipped in private mode; no ticket
+  named: it starts at 3). `self-end` keeps the finished steps. Why: the maintainer, "it's also weird that I don't see
+  the review steps in the UI"; a private review has no status on GitHub, so its card had none.
 - **Recheck:** after the first private review, a pass's prompt starts it with `--recheck`, as a recheck of others'
   PRs: self-start's `pass:` line says a recheck since the reviewed head, and its `range:` line what changed since
   (`git diff <old>..<new>`, or `git range-diff origin/<base> <old> <new>` after a rebase). Read the range and the code

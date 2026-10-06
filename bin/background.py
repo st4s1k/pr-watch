@@ -156,11 +156,12 @@ import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
+import passcard  # noqa: E402
+import passloop  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
-import reviewsteps  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
@@ -764,7 +765,8 @@ def start(config, repo, entry, where, now, session=None):
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
     tools = conflicts.allowed_tools(own, spelled, here) if conflict \
-        else selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
+        else selfreview.allowed_tools(config, repo["name"], spelled, here, number) if private \
+        else allowed_tools(config, own, here)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
@@ -850,20 +852,19 @@ def drop_lock(repo, number, why):
 def end_pass(config, record, why):
     """After a pass was stopped or its session died: its claim released, its lock dismissed and folded away (as the
     skill's own end would). Not the lock when another session has claimed the PR since (e.g. one you opened after
-    this one died): that session's lock is the one on it. A private review has none of these: nothing to do.
+    this one died): that session's lock is the one on it. A private review has none of these: its steps stop.
     Returns a note for the log ("" when all worked). A conflict pass holds none either."""
-    if record.get("private") or record.get("conflict"):
+    if record.get("conflict"):
+        return ""
+    if record.get("private"):                             # the loop of its steps only (self-start's)
+        passloop.stop(home(config, record["name"], "status"))
         return ""
     release_claims(config, record["session"])
     other = prwatch.live_claims(config).get((record["repo"], int(record["pr"])))
     if other:
         return f" (lock kept: session {str(other.get('session'))[:8]} reviews it)"
-    status = home(config, record["name"], "status")      # the same file for every pass on the PR: not before this
-    prwatch.stop_status_loops(status)                     # start-pass's loop is detached: tmux going does not stop it
-    try:
-        os.remove(status)
-    except OSError:
-        pass
+    passloop.stop(home(config, record["name"], "status"))   # the same file for every pass on the PR: not before this;
+                                                          # start-pass's loop is detached: tmux going does not stop it
     repo = repo_of(config, record)
     if repo is None:
         return ""
@@ -2274,40 +2275,26 @@ def start_now(config):
 # ---------- what the dashboard shows ----------
 
 def progress(config, name):
-    """What a running pass's lock says, read from the files it is made of: reviewsteps.card() with actions (the running
-    step's count the lock shows, or None) and changedAt (when the status file or the lock last changed here); None
-    before the pass wrote its status file, or while it is half written."""
-    status = home(config, name, "status")
-    try:                                                  # written while read, or gone at a new pass: nothing shown
-        said = reviewsteps.card(status)
-        changed = os.path.getmtime(status)
-        shown = load(status + ".steps.json", {}).get("shown")
-        if isinstance(shown, dict):
-            changed = max(changed, os.path.getmtime(status + ".steps.json"))
-    except (OSError, ValueError):
-        return None
-    if not said:
-        return None
-    count = shown.get("actions") if isinstance(shown, dict) and shown.get("step") == said["step"] else None
-    return dict(said, actions=count if isinstance(count, int) and said["step"] is not None else None,
-                changedAt=stamp(datetime.fromtimestamp(changed, timezone.utc)))
+    """passcard.progress() of the pass `name` runs."""
+    return passcard.progress(home(config, name, "status"))
 
 
 def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None, "sessions":
-    {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt, closesAt, asking
-    (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), begun (a running
-    private review's self-start: only then)}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
-    after its time limit: only then), asked (Review now: only then), front (Go first sent it to the front from its place
-    in line: only then), placed (you put it in your own order: only then), order (its index in the queue's order,
-    waiting ones too: only while you placed any), place (1 = next to start in its own queue, PR reviews or My PRs, among
-    the ones that may start now: only for those), quietUntil, unanswered, open (while it waits for its author: when it
-    starts at the latest, and the reviewer's comments unanswered and open; only then), pushes (a private review that
-    waits until your pushes stop: only then), folderBusy ("web#77": the pass that works in its repo's own folder,
-    repos[].folder, which takes one at a time: only then)}}, "running": ["web#77"] (the passes that run), "runs":
-    {"prs": [...], "mine": [...]} (the same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by
-    side)}: the files as the last turn (a cycle, the time keeper) left them; never an entry for the head a running pass
-    reads, or one reviewed already (shown())."""
+    {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
+    asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
+    (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":
+    {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review
+    now: only then), front (Go first sent it to the front from its place in line: only then), placed (you put it in
+    your own order: only then), order (its index in the queue's order, waiting ones too: only while you placed any),
+    place (1 = next to start in its own queue, PR reviews or My PRs, among the ones that may start now: only for
+    those), quietUntil, unanswered, open (while it waits for its author: when it starts at the latest, and the
+    reviewer's comments unanswered and open; only then), pushes (a private review that waits until your pushes stop:
+    only then), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
+    at a time: only then)}}, "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
+    same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by side)}: the files as the last
+    turn (a cycle, the time keeper) left them; never an entry for the head a running pass reads, or one reviewed
+    already (shown())."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -2319,6 +2306,8 @@ def listing(config):
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "session": record.get("session"),
                 "progress": None if done else progress(config, name),
+                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status")))
+                   else {}),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
                 **({"private": True} if record.get("private") else {}),
                 **({"conflict": True} if record.get("conflict") else {})}

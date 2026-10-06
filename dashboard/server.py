@@ -582,9 +582,9 @@ def my_open_threads(name):
 # ---------- what each card says ----------
 
 def with_progress(pr):
-    """A pass this Mac runs: the card reads its step, detail, waiting and action count from the files its lock is made
-    of (background.progress), so it moves as soon as the pass does and says what the lock says; the lock's link and
-    its time on GitHub stay. A pass run by hand elsewhere (no session of the watcher) keeps the lock GitHub shows."""
+    """A pass this Mac runs: its card says what the lock says (step, detail, waiting, actions, steps, what it did), read
+    from the lock's own files (background.progress), so it moves as soon as the pass does; the lock's link and time on
+    GitHub stay. A pass run by hand elsewhere (no session of the watcher) keeps the lock GitHub shows."""
     session = pr.get("background") or {}
     progress = session.get("progress") if session.get("phase") == "reviewing" else None
     if not progress:
@@ -592,8 +592,8 @@ def with_progress(pr):
     lock = dict(pr.get("lock") or {})                    # "of" comes with the progress
     changed = max(moment for moment in (lock.get("changedAt"), progress["changedAt"]) if moment)
     age = max(0, int((datetime.now(timezone.utc) - utc(changed)).total_seconds()))
-    lock.update({key: progress[key] for key in ("step", "of", "name", "detail", "waiting", "actions")},
-                changedAt=changed, age=age, state=lock_state(age), local=True)
+    lock.update({key: progress.get(key) for key in ("step", "of", "name", "detail", "waiting", "actions", "steps",
+                                                    "did")}, changedAt=changed, age=age, state=lock_state(age), local=True)
     return dict(pr, lock=lock)
 
 

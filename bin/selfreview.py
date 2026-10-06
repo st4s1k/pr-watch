@@ -50,6 +50,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import channelauto  # noqa: E402
 import prwatch  # noqa: E402
+import passloop  # noqa: E402
 import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -60,16 +61,19 @@ LOCALLY = "fixed locally"                              # read in your checkout, 
 MARKS = ("", "done", "not relevant", LOCALLY)
 WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
 PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
-Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status: the person \
-reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr view, gh \
-pr diff, gh pr checks), git, and reading files.
+Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
+the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
+view, gh pr diff, gh pr checks), git, and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...) or VAR=value.
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
 "Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
 is refused. pr-watch's scripts need none.
 Start the pass in one call: {watch} self-start {repo} {pr} {session}{flag} (it prints {prints}). {read}
-Write the findings to {draft}, and nothing else anywhere: {findings_file}{rule}
+Its "status file:" line names the file of your card's steps (it stays on this Mac): rewrite it with the Write tool \
+at each step, line 1 "<step> <what is happening>" ("2 reading the ticket", "3 reading the code", "4 looking for \
+problems").
+Write the findings to {draft}, and nothing else anywhere but that status file: {findings_file}{rule}
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
@@ -358,12 +362,13 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
                          **{part: words.format(**values) for part, words in KINDS[kind].items()})
 
 
-def allowed_tools(config, repo_name, spelled, here):
+def allowed_tools(config, repo_name, spelled, here, number=None):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
     commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
     (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
-    folder, and its channel's tools (channel_tools()); pr-watch's scripts in `here`."""
+    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), and its
+    channel's tools (channel_tools()); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks")]
@@ -376,6 +381,7 @@ def allowed_tools(config, repo_name, spelled, here):
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
             + [f"Bash({start} *)" for start in selfcriteria.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
+            + ([f"Edit(/{passloop.status_path(config, repo_name, number)})"] if number is not None else [])
             + channel_tools(config, spelled))
 
 

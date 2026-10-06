@@ -248,6 +248,10 @@ class PassCommands(unittest.TestCase):
                      "approved api PR 215 at 2150000", "; 1 older note deleted", "marked api PR 215 at 2150000",
                      "released api PR 215"):
             self.assertIn(said, ended.stdout)
+        finished = json.loads(self.box.state_file("background/pr-watch-api-215/status.steps.json"))["finished"]
+        self.assertEqual((finished["title"], [step["name"] for step in finished["steps"]]),   # the card's, folded
+                         (final["fields"]["body"].split("reviewed: ", 1)[1].split(" · ", 1)[0],
+                          ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"]), "the card says what the lock says")
 
     def lock_bodies(self, marker):
         return [m["fields"]["body"] for m in self.posted()
@@ -868,6 +872,9 @@ class ReviewLevels(unittest.TestCase):
                           if m["method"] == "POST"], [("COMMENT", "Reviewed: nothing to add.")])
         self.assertFalse([m for m in self.posted() if m["path"].endswith("/dismissals")])
         self.assertIn("released api PR 215", ended.stdout)
+        self.assertIn("no lock to update", ended.stdout, "no lock to push: the card's finished steps all the same")
+        steps = json.loads(self.box.state_file("background/pr-watch-api-215/status.steps.json"))["finished"]["steps"]
+        self.assertEqual(len(steps), 6)
 
     def test_approve_by_itself_is_off_by_default_the_pass_leaves_the_approval_to_you(self):
         started = self.watch("start-pass", "api", "215", "session-a")
@@ -3143,6 +3150,46 @@ class PrivateReview(unittest.TestCase):
         folder = os.path.join(self.box.state, "claims")
         return [name for name in os.listdir(folder) if name.startswith("api.199.")] if os.path.isdir(folder) else []
 
+    def test_a_private_review_shows_its_steps_on_its_card_and_keeps_them_when_it_ends(self):
+        """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does", your
+        private reviews too, which have no status on GitHub: self-start begins its steps here (Lock, Comments and
+        Verdict skipped, each saying why) and the session may write its own status file; the card shows the step it
+        wrote (the fake: 4); self-end keeps the finished steps, which the card folds to one line."""
+        status = os.path.join(self.box.state, "background", "pr-watch-api-199", "status")
+
+        def said():
+            try:
+                with open(status) as source:
+                    return source.read()
+            except OSError:
+                return None
+        self.review_mine(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: said() == "4 looking for problems\n", timeout=20, step=0.1), said())
+        args = self.claude_args()[-1]
+        self.assertIn(f"Edit(/{status})", args[args.index("--allowedTools") + 1:], "it may write its own steps")
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import passcard;"
+                f" print(json.dumps(passcard.progress({status!r})['steps']))")
+        out = self.box.run(["/usr/bin/python3", "-c", code])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        steps = {step["name"]: (step["state"], step["why"]) for step in json.loads(out.stdout)}
+        self.assertEqual((steps["Lock"], steps["Code"], steps["Find"], steps["Comments"], steps["Verdict"]), (
+            ("skipped", "a private review: no lock on GitHub"), ("done", None), ("working", None),
+            ("skipped", "a private review: its findings show on My PRs"),
+            ("skipped", "a private review: no verdict on GitHub")))
+        session = self.sessions()["pr-watch-api-199"]["session"]
+        ended = self.box.run(WATCH + ["self-end", "api", "199", session, "--none"], env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIsNone(said(), "its status file goes with its end")
+        self.assertEqual(self.box.mutations(), [], "nothing goes to GitHub")
+        code = ("import json, sys; sys.path.insert(0, 'bin'); import background, prwatch;"
+                " print(json.dumps(background.listing(prwatch.load())['sessions']['api#199']['reviewed']))")
+        out = self.box.run(["/usr/bin/python3", "-c", code], env={"PR_WATCH_NOW": self.clock})   # what its card reads
+        self.assertEqual(out.returncode, 0, out.stderr)
+        done = json.loads(out.stdout)
+        self.assertRegex(done["title"], r"^\d steps done, \d skipped$")
+        self.assertEqual([step["state"] for step in done["steps"]][3:], ["done", "skipped", "skipped"],
+                         "Find done, Comments and Verdict skipped")
+
     def test_review_mine_refuses_another_s_pr_and_runs_a_full_review_at_a_head_already_reviewed(self):
         """Item: Review now on every card, a full review also of a head reviewed with nothing new since."""
         theirs = self.review_mine(209)
@@ -3969,7 +4016,11 @@ class NoSecondEntry(unittest.TestCase):
     def test_a_running_private_review_says_it_has_begun(self):
         self.running_private()
         session = self.python("background.listing(config)['sessions']['api#199']")
-        self.assertEqual((session["phase"], session["progress"], bool(session.get("begun"))), ("reviewing", None, True))
+        self.assertEqual((session["phase"], bool(session.get("begun"))), ("reviewing", True))
+        steps = session["progress"]["steps"]                # its steps from its self-start on (bin/passloop.py)
+        self.assertEqual([(step["state"], step["why"]) for step in steps if step["name"] in ("Lock", "Verdict")],
+                         [("skipped", "a private review: no lock on GitHub"),
+                          ("skipped", "a private review: no verdict on GitHub")])
 
     def test_a_push_to_the_head_someone_else_s_pass_reads_is_not_shown(self):
         self.cycle(FAKE_CLAUDE="hang")                  # api #215's pass claims HEAD and waits

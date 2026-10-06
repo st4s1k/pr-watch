@@ -3,7 +3,8 @@
 A pass's status file says the step it is on: line 1 "<step number> <what is happening>", line 2, optional, what it
 waits for. <status>.skipped.json names the steps the pass skips from its start, each with why, in a few words and in
 full: {"2": {"short": "no ticket", "why": "no ticket named in the branch, title or description"}} (begin(), by
-start-pass: bin/ticketkey.py). review-status.py makes the lock of them, background.progress() the card."""
+start-pass: bin/ticketkey.py; a private review skips Lock, Comments and Verdict: PRIVATE). review-status.py makes the
+lock of them, bin/passcard.py the reviewing card (card_steps(), finished_card())."""
 import json
 import os
 import sys
@@ -26,6 +27,9 @@ SKIP_WORDS = {"Ticket": "no ticket read", "Comments": "nothing posted"}   # ... 
 DONE, WORKING, WAITING = "\U0001F7E2", "\U0001F7E1", "\u26AA"          # green, yellow, white circles
 BAR_DONE, BAR_WORKING, BAR_WAITING = "\U0001F7E9", "\U0001F7E8", "\u2B1C"  # green, yellow, white squares
 HEAD = ["| | Step | What it does | State |", "|---|---|---|---|"]
+PRIVATE = {name: {"short": "private", "why": why} for name, why in (       # nothing of a private review goes to GitHub
+    ("Lock", "a private review: no lock on GitHub"), ("Comments", "a private review: its findings show on My PRs"),
+    ("Verdict", "a private review: no verdict on GitHub"))}
 WORK = {"Lock": "locking", "Ticket": "reading the ticket", "Code": "reading the code", "Find": "looking for problems",
         "Comments": "posting comments", "Verdict": "posting the verdict"}   # what a step does, as its status says it
 
@@ -130,19 +134,55 @@ def headline(current, detail, waiting, skips):
     return f"### {WORKING} reviewing: step {current} of {len(REVIEW_STEPS)}, {name}\n\n{bar} {detail}{wait_line}"
 
 
+def final_skips(steps, began, skips, words="short"):
+    """{step: why} of the steps a finished pass skipped: the pass's own reason from its start (`skips`, in a few words,
+    or with `words` "why" in full), else what a step never entered means (SKIP_WORDS). `steps`: the steps with actions;
+    `began`: {step: where it began in the log}; a step before the first of them ran before the loop started."""
+    first_seen = min(began, default=len(REVIEW_STEPS) + 1)
+    return {number: skips[number][words] if number in skips else SKIP_WORDS.get(name, NOT_ENTERED)
+            for number, (name, _) in enumerate(REVIEW_STEPS, start=1)
+            if number in skips or not (number in steps or number < first_seen or number in began)}
+
+
+def done_words(skipped):
+    """"all 6 steps done", "4 steps done, 2 skipped": the finished lock's and the finished card's one line."""
+    done = len(REVIEW_STEPS) - skipped
+    return f"all {done} steps done" if not skipped else f"{plural(done, 'step')} done, {skipped} skipped"
+
+
 def final_table(steps, began, skips):
     """The finished steps table and how many steps it skipped. A step is done (with its count when known), or skipped
-    with why, never a bare "skipped": the pass's own reason from its start (`skips`, in a few words), else what a step
-    never entered means (SKIP_WORDS). `began`: {step: where it began in the log}; a step before the first of them ran
-    before the loop started."""
-    first_seen = min(began, default=len(REVIEW_STEPS) + 1)
-    lines, count = list(HEAD), 0
+    with why, never a bare "skipped" (final_skips())."""
+    lines, gone = list(HEAD), final_skips(steps, began, skips)
     for number, (name, what) in enumerate(REVIEW_STEPS, start=1):
-        if number in skips or not (number in steps or number < first_seen or number in began):
-            lines.append(skipped_row(number, skips[number]["short"] if number in skips
-                                     else SKIP_WORDS.get(name, NOT_ENTERED)))
-            count += 1
+        if number in gone:
+            lines.append(skipped_row(number, gone[number]))
         else:
             state = step_state(number, steps, None) if number in steps else "done"
             lines.append(f"| {DONE} | {number}. {name} | {what} | {coloured(state, 'green')} |")
-    return "\n".join(lines), count
+    return "\n".join(lines), len(gone)
+
+
+def card_step(number, state, counts, why=None):
+    """One step of the reviewing card: {name, what (in a few words), state, why (a skipped step's), actions (a done or
+    working step's count, None when not known)}."""
+    name, what = REVIEW_STEPS[number - 1]
+    return {"name": name, "what": what[:1].lower() + what[1:], "state": state, "why": why,
+            "actions": counts.get(number) if state in ("done", "working") else None}
+
+
+def card_steps(current, counts, skips):
+    """The six steps while a pass runs, as the lock's table says them: "done", "working" (the current one), "waiting",
+    or "skipped" with why in full (`skips`: skipped()); `counts`: {step: actions} the lock shows."""
+    return [card_step(number, "skipped" if number in skips else "working" if number == current
+                      else "done" if current and number < current else "waiting", counts,
+                      skips[number]["why"] if number in skips else None)
+            for number in range(1, len(REVIEW_STEPS) + 1)]
+
+
+def finished_card(counts, began, skips):
+    """The six steps of a finished pass for its card, each done (with its count) or skipped with why in full, and the
+    one line it folds to: {"steps", "title": done_words()}. `counts`: {step: actions}, the steps the log saw."""
+    gone = final_skips(counts, began, skips, words="why")
+    return {"steps": [card_step(number, "skipped" if number in gone else "done", counts, gone.get(number))
+                      for number in range(1, len(REVIEW_STEPS) + 1)], "title": done_words(len(gone))}

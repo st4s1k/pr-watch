@@ -133,11 +133,9 @@ State: <state_dir>/review/<name>.json: per PR the head and the time of the mark 
 by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/passmark.py).
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
 """
-import glob
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -148,6 +146,7 @@ import background  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
+import passloop  # noqa: E402
 import passmark  # noqa: E402
 import rangediff  # noqa: E402
 import rebase  # noqa: E402
@@ -157,6 +156,7 @@ import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
 import ticketkey  # noqa: E402
 import triagenote  # noqa: E402
+from passloop import NO_LOCK, remove  # noqa: E402
 
 
 def load(path):
@@ -594,33 +594,8 @@ def release_pass(config, repo, number, session):
 
 # ---------- a review pass's bookkeeping, one call at each end: start-pass and end-pass ----------
 # Each action of a pass is a model turn (tokens and time); about 20 of one pass's were pr-watch's own steps.
-STATUS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review-status.py")
 LOCK_OFF = "Lock off: this review no longer holds the merge."
-SIDECARS = (".pass.json", ".steps.json", reviewsteps.SKIPPED, ".workflows", ".agents.json", ".interval", ".log")
 PR_FIELDS = "number,title,body,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
-
-
-def pass_status(config, repo, number):
-    """A pass's status file: the one a background session's prompt names, also for a pass a person runs."""
-    return background.home(config, background.session_name(repo["name"], number), "status")
-
-
-def session_folder(session):
-    """~/.claude/projects/<project>/<session>: its .jsonl log gives the lock its action counts. None when not found."""
-    found = sorted(glob.glob(os.path.join(os.path.expanduser("~"), ".claude", "projects", "*", f"{session}.jsonl")))
-    return found[-1][:-len(".jsonl")] if found else None
-
-
-def status_args(repo, number, marker, status, folder):
-    return [f"{repo['host']}/{repo['repo']}", str(number), str(marker), status] + ([folder] if folder else [])
-
-
-def remove(*paths):
-    for path in paths:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
 
 
 def after_update(repo, pr, mark, where=None):
@@ -713,26 +688,13 @@ def start_pass(config, repo, number, session, whole=False):
         release(config, repo, number, session)
         print(f"not started: {prwatch.one_line(failure)}; claim released{left}")
         return 1
-    status, ticket = pass_status(config, repo, number), ticketkey.in_pr(config, pr)
-    prwatch.stop_status_loops(status)                    # an older pass's loop on this file, if one was left
-    remove(status, *(status + suffix for suffix in SIDECARS))
-    reviewsteps.begin(status, ticketkey.skips(ticket))   # "2 reading the ticket"; no ticket named: Ticket skipped
-    folder = session_folder(session)
-    try:
-        with open(status + ".log", "a") as log:
-            loop = subprocess.Popen([sys.executable, STATUS_SCRIPT] + status_args(repo, number, marker, status, folder),
-                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                    start_new_session=True)
-        running, pid = f"running (pid {loop.pid})" + ("" if folder else ", without action counts: no log of this "
-                                                                       "session in ~/.claude/projects"), loop.pid
-    except OSError as failure:
-        running, pid = f"not started: {prwatch.one_line(failure)}", None
-    prwatch.write_json(status + ".pass.json", {"session": session, "repo": repo["name"], "pr": number, "head": head,
-                                               "marker": marker, "pid": pid, "sessionDir": folder})
+    ticket = ticketkey.in_pr(config, pr)
+    status, running = passloop.begin(config, repo, number, session, marker, ticketkey.skips(ticket), {
+        "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
     print("verdict: " + verdict_line(settings))
-    print(f"status file: {status} (line 1 \"<step> <what is happening>\", rewritten at every change)")
+    print(passloop.status_line(status))
     print(f"status loop: {running}")
     print(f"PR {number}: {pr.get('title')} by {(pr.get('author') or {}).get('login')} · {pr.get('url')}")
     print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
@@ -764,7 +726,6 @@ def start_pass(config, repo, number, session, whole=False):
     return 0
 
 
-NO_LOCK = "-"                                         # no lock: a Comments-only pass an older version started
 
 
 def verdict_line(settings):
@@ -1024,7 +985,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     if held and not [found for found in held if found.get("session") == session]:
         print(f"refused: {what} is claimed by {held[0].get('session')}, not {session}: nothing done")
         return REFUSED
-    status = pass_status(config, repo, number)
+    status = passloop.status_path(config, repo["name"], number)
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
     refused = verdict_refused(config, repo, number, verdict, note)
@@ -1069,19 +1030,14 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     taken, marker = marker, None
             except Exception:
                 pass                                      # the steps below say what fails
-        if marker:
-            try:
-                final = subprocess.run([sys.executable, STATUS_SCRIPT, "--final"] + status_args(
-                    repo, number, marker, status, saved.get("sessionDir") or session_folder(session)),
-                    capture_output=True, text=True, timeout=180)
-                said = (final.stdout.strip() or final.stderr.strip()).splitlines()
-                if final.returncode or not said:
-                    failed("final status not pushed: " + (said[-1] if said else "the PR is not open"), "status",
-                           STATUS_HINT, "warning")
-                else:
-                    print(said[-1])
-            except Exception as failure:
-                failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
+        session_dir = saved.get("sessionDir") or passloop.session_folder(session)
+        if not marker and os.path.exists(status):         # no lock left (one already off): the card's steps only
+            print(passloop.keep_steps(repo, number, status, session_dir))
+        try:
+            if marker:
+                print(passloop.finish(repo, number, marker, status, session_dir))
+        except Exception as failure:
+            failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
         remove(status, status + reviewsteps.SKIPPED)
         if marker:
             try:
@@ -1239,13 +1195,15 @@ def self_main(config, action, args):
         sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session> [{'|'.join(flags)}]")
     (repo, number), session = pr_args(config, args), session_arg(args[2])
     if action == "self-start":
-        code = selfstart.start_info(config, repo, number, args[3:] == ["--text"], recheck=args[3:] == ["--recheck"])
+        code = selfstart.start_info(config, repo, number, args[3:] == ["--text"], recheck=args[3:] == ["--recheck"],
+                                    session=session)
         if code == 0:
             background.begun(config, session)
         sys.exit(code)
     code, message = selfreview.end(config, repo, number, none=len(args) == 4)
     print(message)
     if code == 0:
+        passloop.end_private(config, repo, number)       # its steps kept for the card, its loop stopped
         background.ended(config, session)
     sys.exit(code)
 

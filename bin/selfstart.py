@@ -12,6 +12,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import localreview  # noqa: E402
+import passloop  # noqa: E402
+import reviewsteps  # noqa: E402
 import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -34,13 +36,14 @@ def after_rebase(old, head):
     return f"{moved}; git range-diff could not compare them: a full review", False
 
 
-def start_info(config, repo, number, text_only=False, who="", more=None, recheck=False):
+def start_info(config, repo, number, text_only=False, who="", more=None, recheck=False, session=None):
     """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours, or (a pass
     on the title and description alone: text_only) not at the head reviewed, the review of its code queued in its place.
     recheck: a pass after the first review, a recheck unless the PR changed a lot (bin/selfrecheck.py).
     who: a session's own start and findings files (bin/channelread.py), more: fields of its start file; such a reading
     records only a head (and title and description) not reviewed yet (exit 3 for one that is), and only over the
-    review it began on ("over", self-end)."""
+    review it began on ("over", self-end). session: the pass's own (self-start): its steps begin, for its card
+    (bin/passloop.py, with no lock; Lock, Comments and Verdict skipped: reviewsteps.PRIVATE)."""
     what = f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
@@ -92,6 +95,12 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
             print(f"{key}: {config[key]} (read only)")
     print("reference_repos: " + (", ".join(config.get("reference_repos") or []) or "none"))
     print(f"findings file: {draft}")
+    if session and not who:                               # the steps its card shows; nothing goes to GitHub
+        status, _ = passloop.begin(config, repo, number, session, passloop.NO_LOCK,
+                                   dict(ticketkey.skips(ticket), **reviewsteps.PRIVATE),
+                                   {"repo": repo["name"], "pr": number, "head": pr["headRefOid"], "private": True})
+        print(passloop.status_line(status) + ": your card on My PRs shows the steps (2 the ticket, 3 the code, 4 the "
+              "problems); nothing of it goes to GitHub")
     findings, earlier = old.get("findings") or [], "earlier findings"
     if text_only:                                         # the new text and the code's findings, kept as they are
         print("\n".join(selfdescribe.start_lines(old, pr, finding_line)))

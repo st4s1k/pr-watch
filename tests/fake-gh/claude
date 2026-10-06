@@ -14,8 +14,9 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
                     session that dies, or a pass that ends, between two checks (the check starts a pass right after
                     its repo's look: bin/startsoon.py)
 A private review (My PRs: "Review your own PR ...", "Recheck your own PR ..." after the first, or "Check the title and
-description of your own PR ..." for a pass on its text alone): self-start, then (pass) the findings file written from
-$FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
+description of your own PR ..." for a pass on its text alone): self-start (its status file then says step 4), then
+(pass) the findings file written from $FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end;
+hang: self-start, then it waits.
 A conflict pass ("Suggest how to resolve the conflicts ..."): conflict-start, then (pass) a suggestions file with one
 section per conflicting file and conflict-end; hang: conflict-start, then it waits.
 `claude --resume <id> ...` (a closed session opened again, its prompt first or none) and a session whose prompt is
@@ -114,7 +115,12 @@ def private(prompt, mode):
     """A private review of your own PR: nothing on GitHub, the findings file and self-end."""
     watch, _, name, number, session, *kind = shlex.split(found(r"Start the pass in one call: (.+?) \(it prints", prompt)[0])
     started = run("self-start", ["/usr/bin/python3", watch, "self-start", name, number, session, *kind])
-    if started.returncode != 0 or mode == "hang":
+    if started.returncode != 0:
+        return wait()
+    for status in re.findall(r"status file: (.+?) \(line 1", started.stdout):   # its card's step, as asked
+        with open(status, "w") as out:
+            out.write("4 looking for problems\n")
+    if mode == "hang":
         return wait()
     [head] = found(r"head: ([0-9a-f]{40}) ", started.stdout)
     [draft] = found(r"findings file: (.+)", started.stdout)

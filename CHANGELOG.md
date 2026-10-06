@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A reviewing card shows the review's steps and what it did, live
+- **Added** Under "Reviewing · 3/6 Code" a card lists the review's six steps, live, as its status on GitHub does:
+  each one done, working (a spinner), waiting or skipped (with why, e.g. "no ticket named in the branch, title or
+  description"), what it does, and its action count ("done · 3 actions"). Under them, folded, "What the review did ·
+  7 actions": the same rows as GitHub's table (step, what, why, ×). Read from the pass's own files, never GitHub.
+- **Added** When the review ends, the list folds to one line, "Reviewed · 4 steps done, 2 skipped"; a click opens
+  it. It stays until the PR's next pass.
+- **Added** Your own PRs' private reviews show their steps too: Lock, Comments and Verdict are skipped (nothing goes
+  to GitHub), the others live. The session writes its steps into a file on this Mac; nothing of it is posted.
+- **Changed** In the step bar a skipped step is grey, not green.
+- **Fixed** The finished lock said "1 steps done" when only one step ran; it says "1 step done".
+
 ## v1.81.14 · 2026-10-06
 
 ### The test that a refused step is in the Errors panel once passes again

@@ -454,6 +454,64 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertNotIn("{skipped}", final, "never a bare skipped")
         self.assertIn("$\\color{green}{\\textsf{done, 4 actions}}$", final, "the lock step, before the loop began")
 
+    def test_the_reviewing_card_lists_the_six_steps_with_the_counts_and_rows_the_lock_shows(self):
+        """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does". The loop
+        saves each step's count and the rows of "What the review did"; the card lists the six steps (done, the current
+        one working, waiting) with the lock's counts, and the same rows, which add up to them."""
+        import background
+        state, name = self.folder, "pr-watch-api-7"
+        self.folder = os.path.join(state, "background", name)
+        os.makedirs(self.folder)
+        calls, starts = self.calls()
+        session, status = self.pass_log(calls[:14], {k: v for k, v in starts.items() if k <= 5})
+        with open(status, "w") as out:
+            out.write("5 posting comments, 1 of 2\n")
+        body = status_body(status, session)
+        card = background.progress({"state_dir": state}, name)
+        self.assertEqual([(step["name"], step["state"]) for step in card["steps"]],
+                         [("Lock", "done"), ("Ticket", "done"), ("Code", "done"), ("Find", "done"),
+                          ("Comments", "working"), ("Verdict", "waiting")])
+        lock = {title.split(". ")[1]: sum(count for _, _, count in rows) for title, rows in self.tables(body).items()}
+        self.assertEqual(lock, {"Lock": 4, "Ticket": 2, "Code": 5, "Find": 2, "Comments": 1})
+        self.assertEqual({step["name"]: step["actions"] for step in card["steps"] if step["actions"] is not None}, lock,
+                         "each step's count is the lock's")
+        self.assertEqual(card["steps"][4]["actions"], card["actions"], "the running step's count is the line's")
+        self.assertIsNone(card["steps"][5]["actions"], "a waiting step has no count")
+        self.assertEqual(card["steps"][1]["what"], "reads the story and its acceptance criteria")
+        added = {}
+        for step, _, _, count in card["did"]:
+            added[step] = added.get(step, 0) + count
+        self.assertEqual(added, lock, "the rows add up to each step's count")
+        self.assertIn(["Ticket", "read the ticket ABC-12", TICKET_WHY, 1], card["did"])
+
+    def test_the_finished_card_folds_to_one_line_and_each_skipped_step_says_why(self):
+        """Item: when the review ends the list folds to one line, "Reviewed · 4 steps done, 2 skipped"; a skipped step
+        says why (the pass's own reason in full, else what a step never entered means). --final keeps it for the card
+        also with no lock to update ("-": a private review, a lock already off); a dry run keeps nothing."""
+        import passcard
+        import reviewsteps
+        import ticketkey
+        calls, _ = self.calls()
+        session, status = self.pass_log(calls[:4] + calls[6:13] + calls[15:], {3: 4, 4: 9, 6: 11})
+        reviewsteps.begin(status, ticketkey.skips(None))
+        with open(status, "w") as out:
+            out.write("6 posting the verdict\n")
+        status_body(status, session, final=True)
+        self.assertIsNone(passcard.reviewed(status), "a dry run keeps nothing")
+        ended = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "--final",
+                                "github.com/acme/api", "7", "-", status, session], capture_output=True, text=True)
+        self.assertEqual(ended.returncode, 0, ended.stderr)
+        self.assertIn("no lock to update", ended.stdout)
+        done = passcard.reviewed(status)
+        self.assertEqual(done["title"], "4 steps done, 2 skipped")
+        self.assertEqual([(step["name"], step["state"], step["why"]) for step in done["steps"]], [
+            ("Lock", "done", None), ("Ticket", "skipped", "no ticket named in the branch, title or description"),
+            ("Code", "done", None), ("Find", "done", None), ("Comments", "skipped", "nothing posted"),
+            ("Verdict", "done", None)])
+        self.assertEqual([step["actions"] for step in done["steps"]], [4, None, 5, 2, None, 4],
+                         "the lock step's count too, from before the loop began")
+        self.assertEqual(sum(row[3] for row in done["did"]), 15, "the rows add up to the pass's actions")
+
     def test_an_earlier_pass_in_the_same_session_is_not_counted(self):
         """A session a person opened may review one PR after another: step 1 begins after the last pass's end."""
         before = [("Read", {"file_path": os.path.join(self.checkout, "before.java")}),

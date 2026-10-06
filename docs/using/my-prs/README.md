@@ -37,8 +37,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - **Review now**, on every other card no review runs on or waits for, runs one now: a full review, the whole PR and the
   ticket's criteria again, also at a head reviewed before; findings you marked Done or Not relevant stay settled.
   **Go first** moves one ahead of your others. **Stop** ends one that runs.
-- Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
-  comment, no approval, no status.
+- Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings, and its steps
+  into a status file on this Mac. No lock, no comment, no approval, no status on GitHub. Its card shows the steps as
+  a reviewing card of others' PRs does: Lock, Comments and Verdict are skipped (*"a private review: no lock on
+  GitHub"*), the others live with their action counts; when it ends, **Reviewed · 3 steps done, 3 skipped**.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
   parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
   acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one

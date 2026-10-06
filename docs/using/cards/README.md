@@ -15,7 +15,12 @@ From the top:
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
 - **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. A PR whose
-  branch, title and description name no ticket says **no ticket**: its review skips the Ticket step.
+  branch, title and description name no ticket says **no ticket**: its review skips the Ticket step. Under that line
+  a pass run on this Mac lists the six steps, live, as its status on GitHub does: each one ✓ done, working (a
+  spinner), · waiting or – skipped (with why: *"no ticket named in the branch, title or description"*), what it does
+  and its action count (*"done · 3 actions"*). Under them, folded, **What the review did · 7 actions**: the same rows
+  as GitHub's table (step, what, why, ×). In the bar a skipped step is grey. When the review ends the list folds to
+  one line, **Reviewed · 4 steps done, 2 skipped**; a click opens it. It stays until the PR's next pass.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
 - **Quiet**, folded: approved by you, or drafts.

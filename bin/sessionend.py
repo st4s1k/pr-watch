@@ -23,6 +23,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import channeltalk  # noqa: E402
+import passcard  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
@@ -120,8 +121,8 @@ def forget(config, repo_name, number):
 def past(config, reopened, repo_name, number, sessions):
     """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
     its start), head, session, open (reopened now), why (nothing to reopen: why, else None), ended ("session ended:
-    nothing to answer" when it ended so, else None)}; None while its pass's window is open, or when it never had a
-    session."""
+    nothing to answer" when it ended so, else None), reviewed (its finished steps: passcard.reviewed())}; None while its
+    pass's window is open, or when it never had a session."""
     import background                                     # here, not at the top: background imports this module
     if sessions["sessions"].get(f"{repo_name}#{number}"):
         return None
@@ -132,7 +133,9 @@ def past(config, reopened, repo_name, number, sessions):
     ended = isinstance(note, dict) and bool(record.get("session")) and note.get("session") == record["session"]
     return {"at": record.get("passEndedAt") or record.get("startedAt"), "head": (record.get("head") or "")[:7] or None,
             "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
-            "why": background.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None}
+            "why": background.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None,
+            "reviewed": passcard.reviewed(background.home(config, background.session_name(repo_name, number),
+                                                          "status"))}
 
 
 def now(config, repo_name, number):

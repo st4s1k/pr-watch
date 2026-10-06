@@ -1789,8 +1789,8 @@ class Background(unittest.TestCase):
 
     def test_a_session_that_fails_is_cleaned_up_and_the_next_pr_starts(self):
         self.new_pr(220, 5)
-        self.cycle(FAKE_CLAUDE="fail")
-        self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1), "Claude Code exited")
+        self.cycle(FAKE_CLAUDE="fail-later")
+        self.fail_now()                                                     # it dies between the two checks
         self.set_clock(minutes=1)
         self.cycle()
         self.assertEqual(self.said()[1:], ["api PR 215: background review failed: the session ended before its pass did "

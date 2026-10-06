@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.4 · 2026-10-06
 
 ### Auto-rebase has one switch, not one per repo
 - **Changed** Auto-rebase is one switch for every repo: the one next to the My PRs title (also in Settings → Reviews

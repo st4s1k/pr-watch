@@ -1,7 +1,7 @@
 // The board: every part in its place. Under the banner, Stuck, Notifications and Errors across it. At WIDE columns
 // and more, In flight over the bug runner's In flight, beside the Tests job over Usage (both columns end level); then
-// Next up beside Bugs, then Released beside Waiting on the side, then Sessions; narrower, one column in the same
-// order. Every line fits its width (cut with …, never wrapped).
+// Next up, Bugs and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions;
+// narrower, one column in the same order. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -20,6 +20,8 @@ import { Released } from './Released.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
 import { TestsJob } from './TestsJob.tsx'
+import { Tools } from './Tools.tsx'
+import { ToolsFlight } from './ToolsFlight.tsx'
 import { calm, GateLine, Usage, UsageLine } from './Usage.tsx'
 import { Waiting } from './Waiting.tsx'
 
@@ -50,6 +52,7 @@ function wideRows(p: Parts) {
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
   const half = Math.floor((cols - 1) / 2)
+  const third = Math.floor((cols - 2) / 3)
   return [
     <Beside key="row-top" gap={1}>
       <Stack key="main" width={left}>
@@ -62,8 +65,9 @@ function wideRows(p: Parts) {
       </Stack>
     </Beside>,
     <Beside key="row-queues" gap={1}>
-      <NextUp data={d} width={half} {...list('next', p)} />
-      <Bugs data={d} width={cols - 1 - half} {...list('bugs', p)} />
+      <NextUp data={d} width={third} {...list('next', p)} />
+      <Bugs data={d} width={third} {...list('bugs', p)} />
+      <Tools data={d} width={cols - 2 - 2 * third} {...list('tools', p)} />
     </Beside>,
     <Beside key="row-lists" gap={1}>
       <Released data={d} width={half} {...list('released', p)} />
@@ -82,6 +86,7 @@ function narrowColumn(p: Parts) {
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
     <NextUp data={d} width={cols} {...list('next', p)} />,
     <Bugs data={d} width={cols} {...list('bugs', p)} />,
+    <Tools data={d} width={cols} {...list('tools', p)} />,
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,
   ]
@@ -103,6 +108,7 @@ export function Board(p: BoardProps) {
       <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} open={view.folds.errors} onFold={() => on.toggle('errors')}
         onClear={on.clearError} />
       {wide ? wideRows(parts) : narrowColumn(parts)}
+      <ToolsFlight data={d} width={cols} />
       <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}

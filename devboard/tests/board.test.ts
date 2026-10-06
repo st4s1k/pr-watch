@@ -10,12 +10,12 @@ import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, op
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
 
-test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Next up beside Bugs; Released beside Waiting', () => {
+test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Next up, Bugs and Tools; Released beside Waiting', () => {
   const b = board(SHIPPING, 140)
   expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
   expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['bug-flight', 92, true]])
   expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, true]])
-  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['next', 69], ['bugs', 70]])
+  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['next', 46], ['bugs', 46], ['tools', 46]])
   expect(shape(must(b, 'row-lists')).map(([k, w]) => [k, w])).toEqual([['released', 69], ['waiting', 70]])
   expect(blocks(must(b, 'stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
@@ -25,7 +25,8 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['next', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
+    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['next', 95], ['bugs', 95], ['tools', 95], ['released', 95], ['waiting', 95],
+      ['sessions', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')

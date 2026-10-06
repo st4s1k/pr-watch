@@ -1,7 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
-import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob } from '../hooks/model.ts'
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -143,9 +143,29 @@ export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '
 export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
   steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
 
+// The tools' own queue (work.md) and its item in flight (progress.py's tools): one being built, and one that waits to
+// be merged into the live folder
+const TOOL_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 2, title: 'Tools item ' + (i + 2), size: 'S', kind: 'polish', building: false }))
+const toolStages = (build: Partial<Stage>, check: Partial<Stage>, merge: Partial<Stage>): Stage[] => [
+  { ...WAITS(''), weight: 6, ...build, name: 'Build' }, { ...WAITS('tests and the type check'), weight: 2, ...check, name: 'Check' },
+  { ...WAITS('into the live folder'), ...merge, name: 'Merge' }, { ...WAITS("after /reload-plugins or the runner's restart"), name: 'Live' }]
+export const TOOLS_BUILDING: Tools = {
+  queue: { next: [{ n: 1, title: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', building: true }, ...TOOL_ITEMS], count: 7 },
+  flight: { item: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', commit: '', next: null, stage: 'build',
+    since: '00:14 · 12 min', note: 'the reader and the cards', branch: 'tools-batch1',
+    stages: toolStages({ state: 'running', value: '12', unit: 'min', detail: 'the reader and the cards', fraction: 0.5 }, {}, {}) },
+}
+export const TOOLS_HELD: Tools = {
+  queue: { next: TOOL_ITEMS.map((i, k) => ({ ...i, n: k + 1 })), count: 6 },
+  flight: { ...TOOLS_BUILDING.flight!, stage: 'merge', since: '01:02 · 3 min', note: 'waits for the layout switch',
+    stages: toolStages({ state: 'done', value: '40', unit: 'min', detail: 'built' }, { state: 'done', value: '8', unit: 'min', detail: 'passed' },
+      { state: 'held', value: '–', detail: 'waits for the layout switch', fraction: 0 }) },
+}
+
 // Every state the board draws, for the checks that run over all of them
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
+  { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
 

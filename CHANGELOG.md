@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.9 · 2026-10-06
 
 ### The test that a queued Review now outlasts a check with nothing new: already fixed
 - **Fixed** The tests job showed this test failing again on v1.81.4. That release came out before the test's

@@ -1331,7 +1331,7 @@ function renderVersion() {                             // short, so the header k
   const up = $("updBtn");
   if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
     up.innerHTML = `${ICON.update}Update`;
-    up.title = `A new version is available: ${u.newVersion}` + (updateJobs.waitLine(u, when) ? `\n${updateJobs.waitLine(u, when)}` : "");
+    up.title = `A new version is available: ${whatsNew.named(u.newVersion, u.betas)}` + (updateJobs.waitLine(u, when) ? `\n${updateJobs.waitLine(u, when)}` : "");
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
 }
@@ -3210,6 +3210,7 @@ const FIELDS = [
   ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you; on the branch of a PR of yours whose review opened a channel, it is told once, at its start or its next prompt, and joins it. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address and the PR by the branch.", "claude"],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe, also in Manual (Manual stops the PR checks only); you get a notification with what changed. One that cannot install yet (a review runs) says why on Update and is tried again at the next check, within 5 min.", "updates"],
+  ["update_beta", "Beta updates", "checkbox", "Get each new version as soon as it is built, before its full tests have run. You may meet a bug first; it is fixed in a later version. Off: only versions whose full tests passed. Update and What's new say beta next to such a version.", "updates"],
   ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
   ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
   ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
@@ -4202,15 +4203,15 @@ async function showWhatsNew({auto, at} = {}) {
   const checked = (u.checkedAt ? `Last looked for updates ${ago(u.checkedAt)}` : "Not checked for updates yet") + (u.autoUpdate ? " · auto-update on" : "");
   const autoFailed = u.autoResult && !u.autoResult.ok ? `<div class="warnbox">${esc(u.autoResult.message)}</div>` : "";
   const failed = u.error ? `<div class="warnbox">The last look for updates failed: ${esc(u.error)}${setupLink(u.error)}</div>` : "";
-  const sub = auto ? `Updated to <span class="sha">${esc(u.version || "?")}</span> from <span class="sha">${esc(auto.before)}</span> · ${esc(versionDate(u.localDate))}`
-    : at ? `Release <span class="sha">${esc(at)}</span> · running <span class="sha">${esc(u.version || "?")}</span>`
-    : `Version <span class="sha">${esc(u.version || "?")}</span> · ${esc(versionDate(u.localDate))}`;
+  const running = esc(whatsNew.named(u.version || "?", u.betas)), mono = version => `<span class="sha">${version}</span>`;
+  const sub = auto ? `Updated to ${mono(running)} from ${mono(esc(auto.before))} · ${esc(versionDate(u.localDate))}`
+    : at ? `Release ${mono(esc(whatsNew.named(at, u.betas)))} · running ${mono(running)}` : `Version ${mono(running)} · ${esc(versionDate(u.localDate))}`;
   const left = auto ? `<span class="left wnoff"><label><input type="checkbox" id="wnOff"> Don't show this after updates</label>
       <button type="button" class="qhelp" id="wnHelp" aria-label="${esc(WN_BACK)}">?<span class="qtip" role="tooltip">${esc(WN_BACK)}</span></button></span>`
     : `<span class="left">${esc(checked)}</span>`;
   const shown = ask({title: "What's new", sub, body: failed + autoFailed + '<div id="wnList"></div>',
     buttons: [{html: left}, {label: "Close", value: "close", primary: true}], focus: "close"});
-  whatsNew.draw($("wnList"), {entries: list.entries || [], more: !!list.more,
+  whatsNew.draw($("wnList"), {entries: list.entries || [], more: !!list.more, betas: u.betas,
     empty: !list.ok ? `What's new could not be read: ${list.message}` : at ? `No changelog entry for ${at} in this version.` : "No changelog entry for this version."});
   if (auto) {
     $("wnOff").onchange = e => auto.off(e.target.checked);
@@ -4234,12 +4235,10 @@ function showUpdate() {
   if (u.autoResult && !u.autoResult.ok) body = `<div class="warnbox">${esc(u.autoResult.message)}</div>` + body;
   if (updateJobs.waitLine(u, when)) body = `<div class="warnbox">${esc(updateJobs.waitLine(u, when))}</div>` + body;
   ask({title: "Update available", sub: updateSub(u), body, buttons: [{label: "Cancel", value: "cancel"}, {label: "Update now", primary: true, onclick: runUpdate}], focus: "cancel"});
-  if (entries.length) whatsNew.draw($("updEntries"), {entries, more: false, empty: ""});
+  if (entries.length) whatsNew.draw($("updEntries"), {entries, more: false, empty: "", betas: u.betas});
 }
 
-function updateSub(u) {
-  return `<span class="sha">${esc(u.version)}</span> → <span class="sha">${esc(u.newVersion)}</span> · the newest release on ${esc(u.ref)}`;
-}
+const updateSub = u => `<span class="sha">${esc(whatsNew.named(u.version, u.betas))}</span> → <span class="sha">${esc(whatsNew.named(u.newVersion, u.betas))}</span> · the newest release on ${esc(u.ref)}`;
 
 function installFound(why = "") {                       // Update now, at once: Check for updates found it, or no job left
   ask({title: `Installing ${state.update.newVersion}…`, sub: why + updateSub(state.update), buttons: []});
@@ -4316,7 +4315,7 @@ async function checkForUpdates() {
     notNow = u.dirty && u.dirty.length || u.ahead > 0 ? null : body.notNow || null;   // those the dialog says itself
     if (state && body.ok && body.install && u.behind > 0) { $("toast").className = "toast"; installFound(); return; }
     toast(body.ok ? (u.behind > 0 ? (notNow ? body.message : `Update available: ${u.newVersion}`)
-                                  : u.newVersion ? "You have the latest version" : `No release on ${u.ref} yet`)
+                                  : u.newVersion || u.betasOnly ? "You have the latest version" : `No release on ${u.ref} yet`)
                   : body.message || "Check failed", !body.ok);
   } catch (failure) {
     toast("Check failed", true);
@@ -4358,7 +4357,7 @@ const TOUR = [[
   {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, with which model, and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, unless you turn that off."},
   {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed."},
   {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
-  {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Also how often it looks, and What's new after an update."},
+  {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Beta updates, off unless you turn it on, brings each new version before its full tests have run. Also how often it looks, and What's new after an update."},
   {settings: "claude", at: ".field:has(#f_session_list)", title: "Claude Code.", text: "What a Claude session you open yourself gets from pr-watch: the PRs waiting for you, and the permission rules its review steps need."},
   {settings: "phone", at: "#phoneField", title: "Phone.", text: "Your PRs and their buttons on your phone, on the same Wi-Fi as this Mac. Off until you turn it on; it stops by itself on another network."},
   {settings: "advanced", at: ".field:has(#f_state_dir)", title: "Advanced.", text: "The state folder, the watcher's name in macOS and the update branch. Nobody needs these day to day."},

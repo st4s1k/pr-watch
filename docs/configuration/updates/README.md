@@ -21,6 +21,19 @@ Off: the header offers **Update**.
 
 Key `auto_update`, default `false`.
 
+### Beta updates
+
+Get each new version as soon as it is built, before its full tests have run. You may meet a bug first; it is fixed
+in a later version. Each version is published first as a beta (a pre-release on GitHub) and becomes a full release
+once its full tests pass. Off: only full releases. On: the betas too; **Update**, its dialog and **What's new** say
+"beta" next to such a version ("v1.79.0 beta"). Turning it on offers the newest beta at once, from the last look; with
+auto-update on it installs at the next look, or press **Check for updates**. Nothing goes back to an older version:
+on a beta with it turned off, the next full release newer than yours is your next update. A beta that becomes a full
+release brings nothing new to an install already on it. A git checkout follows the same rule for its release tags:
+with it off, it takes only a tag whose full release is out on GitHub.
+
+Key `update_beta`, default `false`.
+
 ### Show What's new after an update
 
 Opens the list of changes once after each update, with every release since you last saw it. Off: a short note

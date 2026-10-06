@@ -839,6 +839,21 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "I didn't know manual repo check stops the autoupdates" (v1.56.1 was announced in Manual,
   then skipped by the automatic update without a word). Then, after closing both channels: "closed channels, still
   get this message" (the dialog named them until the next look, 5 min later).
+- **Beta updates: each version is a beta until its full tests pass, and an install takes betas only when it opts
+  in.** ⚙ Settings → Updates → Beta updates (`update_beta`), off by default. Off: an update takes only full releases,
+  in the app (its release list) and in a git checkout alike: a checkout takes only a tag the list shows as a
+  published full release, so one whose release is a pre-release, a draft or not made yet (bin/release.sh pushes the
+  tag first) waits; a list that cannot be read now keeps the last look's marks, and with none ever read (a remote
+  that is no GitHub repo, a list with no release) every tag counts, as before. When the list's newest 30 are all
+  betas, GitHub's Latest (which --promote sets) is read too; betas only is "up to date", never "No release to update
+  to yet". On: the pre-releases too, named "beta" next to their version in Update, its dialog and What's new ("v1.79.0
+  beta"). Nothing goes back to an older version, and a beta promoted after it was installed brings nothing new.
+  `bin/release.sh --prerelease` publishes a beta; `--promote vX.Y.Z` makes it a full release (and GitHub's latest)
+  in one call, never sent twice. The runner publishes each version as a beta and the tests job promotes it when its
+  full suite passes (the tools, after this shipped).
+  Why: the maintainer (2026-10-06), on releases reaching every install untested since the runner ships without
+  waiting for the tests: "Many apps have Dev build or Nightly, or Beta, like steam, firefox, some playstore apps,
+  something in that manner yes would be nice, off by default, but allowed to opt in".
 - **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
   review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
   whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's
@@ -1104,6 +1119,9 @@ shipped is in `CHANGELOG.md`.
   name must show in every rule as it is typed.
   And by about 2.7 KB for each PR's own Auto-fix (`ui/autofix/`: the card's switch and what it sent, its gallery
   states): the switch sits on every My PRs card and must flip at once.
+  And by about 0.8 KB for Beta updates (Settings → Updates' switch and its help, the tour's words, "beta" next to a
+  pre-release's version in Update, its dialog and What's new, the component's gallery state): Settings is always
+  served, and the word must show wherever the version does.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

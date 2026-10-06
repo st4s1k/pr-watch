@@ -35,7 +35,7 @@ statusCheckRollup contexts (checks, below), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
 SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases
-(with -i: the head too, its Etag the list's hash; -H "If-None-Match: <that Etag>": 304, gh's exit 1); repo
+(and /releases/latest: the first published full release there, else a 404; with -i: the head too, its Etag the list's hash; -H "If-None-Match: <that Etag>": 304, gh's exit 1); repo
 clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
 Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
@@ -281,6 +281,11 @@ def api():
         return
     if rest == "/releases":
         return emit(releases(full), expr)
+    if rest == "/releases/latest":                     # GitHub's Latest: the newest published full release
+        latest = next((entry for entry in releases(full) if not entry.get("draft") and not entry.get("prerelease")), None)
+        if latest is None:
+            die("gh: Not Found (HTTP 404)")
+        return emit(latest, expr)
     data = repo(full)
     if rest == "":
         return emit({"full_name": full, "default_branch": data.get("default_branch", "main"),
@@ -544,9 +549,9 @@ def releases(full):
 
 
 def release():
-    """gh release create <tag> [--title T] [--notes-file F] [--verify-tag] [--draft], gh release upload <tag>
-    <file>... and gh release edit <tag> --draft=false, as bin/release.sh runs them; gh release download <tag> -R
-    [host/]owner/name -p <name> -D <folder>, as bin/update.py runs it."""
+    """gh release create <tag> [--title T] [--notes-file F] [--verify-tag] [--draft] [--prerelease], gh release upload
+    <tag> <file>... and gh release edit <tag> --draft=false (or --prerelease=false --latest), as bin/release.sh runs
+    them; gh release download <tag> -R [host/]owner/name -p <name> -D <folder>, as bin/update.py runs it."""
     kind = ARGS[1] if len(ARGS) > 2 else ""
     if kind not in ("create", "upload", "edit", "download"):
         die(f"fake gh: unsupported release call: {' '.join(ARGS)}", kind="release")

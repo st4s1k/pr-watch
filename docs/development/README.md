@@ -166,3 +166,7 @@ If the build or the push fails, it takes the commit and the tag back: nothing is
   build too, and changes nothing.
 - `--no-dmg` releases without the app (published at once; the workflow attaches the DMG).
 - `--no-pictures` keeps the pictures as they are.
+- `--prerelease` publishes it as a beta (a pre-release on GitHub): only installs with ⚙ Settings → Updates → Beta
+  updates on take it.
+- `bin/release.sh --promote vX.Y.Z` makes that beta a full release (and GitHub's Latest) once its full tests
+  passed, in one GitHub call that is never sent twice; it runs no other check.

@@ -22,6 +22,9 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
   automatically**. Off by default. On, a new release installs by itself, also in Manual. It waits only while a
   running review uses what it changes (below).
+- **Beta updates**: ⚙ Settings → [Updates](../../configuration/updates/README.md#beta-updates) → **Beta updates**.
+  Off by default: only versions whose full tests passed. On, each new version comes as soon as it is built, and
+  **Update**, its dialog and **What's new** say "beta" next to it ("v1.79.0 beta").
 
 ## While a review runs
 

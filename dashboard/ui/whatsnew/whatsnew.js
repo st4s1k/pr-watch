@@ -1,6 +1,7 @@
 // ---------- What's new: release notes, and Earlier releases a page at a time ----------
 // GET /api/whatsnew (dashboard/whatsnew.py): {entries, more}, CHANGELOG.md's sections newest first: a release (its
 // changes as parts), "Unreleased", or a dated section from before releases. The update dialog shows entries too.
+// betas: the versions that are pre-releases (the status's update.betas), each named "v1.79.0 beta" (named()).
 const whatsNew = (() => {
   const {html, render, useState, useRef, useEffect} = htmPreact;
   const TAG = /^\*\*(Added|Changed|Fixed|Removed|Security)\*\*\s*(.*)$/i;
@@ -11,14 +12,15 @@ const whatsNew = (() => {
     return tag ? html`<li><span class=${"tag " + tag[1].toLowerCase()}>${tag[1]}</span><span>${inline(tag[2])}</span></li>`
       : html`<li><span>${inline(bullet)}</span></li>`;
   })}</ul>` : null;
-  const entry = e => html`<div class="entry" key=${e.title} tabindex="-1">
-    <div class="etitle">${e.title}</div>
+  const named = (version, betas) => (betas || []).includes(version) ? `${version} beta` : version;
+  const entry = (e, betas) => html`<div class="entry" key=${e.title} tabindex="-1">
+    <div class="etitle">${named(e.title, betas)}</div>
     <div class="emeta">${e.date || (e.version ? "" : "not in a release yet")} ${e.sha ? html`<span class="sha">${e.sha.slice(0, 7)}</span>` : ""}</div>
     ${bullets(e.lines || [])}${(e.parts || []).map(part => html`<div class="ptitle">${part.title}</div>${bullets(part.lines)}`)}
   </div>`;
 
   // entries: shown first; more: Earlier releases has something after them; each press reads the next page
-  function Releases({entries, more, empty}) {
+  function Releases({entries, more, empty, betas}) {
     const [older, setOlder] = useState([]), [left, setLeft] = useState(more), [busy, setBusy] = useState(false);
     const [said, setSaid] = useState(""), [came, setCame] = useState(-1), box = useRef(null);
     const all = entries.concat(older);
@@ -34,7 +36,7 @@ const whatsNew = (() => {
       setOlder(older.concat(got.entries)); setLeft(got.more);
     }
     if (!all.length) return html`<p class="meta">${empty}</p>`;
-    return html`<div class="releases" ref=${box}>${all.map(entry)}
+    return html`<div class="releases" ref=${box}>${all.map(e => entry(e, betas))}
       ${said ? html`<p class="meta" tabindex="-1">${said}</p>` : ""}
       ${left ? html`<button type="button" class="linkbtn earlier" onClick=${earlier} aria-busy=${busy}>${busy ? "Reading…" : "Earlier releases"}</button>` : ""}
     </div>`;
@@ -50,8 +52,9 @@ const whatsNew = (() => {
   const two = [note("v1.64.0", ["- **Added** Rebase now, after a question."]), note("v1.63.0", ["- **Changed** `bin/`: **job files**.", "- **Fixed** A long line that wraps over the width of the dialog and goes on."])];
   return Object.assign(part("whatsnew", {draw, frame: "panel wn-frame", states: {
     "since the last one seen": {entries: two, more: true},
+    "a beta": {entries: two, more: false, betas: ["v1.64.0"]},
     "a checkout": {entries: [note("Unreleased", ["- **Added** Not released yet."], {version: null, date: null}),
       note("Before releases", [], {version: null, sha: "eba7107", parts: []})], more: false},
     "none": {entries: [], more: false, empty: "No changelog entry for this version."},
-  }}), {releases, releaseOf});
+  }}), {releases, releaseOf, named});
 })();

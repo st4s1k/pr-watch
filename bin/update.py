@@ -2,7 +2,9 @@
 """Updates for this repo: find a new release on its upstream branch, fast-forward to it, re-apply.
 
 A release is a tag vX.Y.Z on the upstream branch (bin/release.sh cuts one). An update is offered only for a
-release newer than the one this copy runs, and installs exactly that release, never the branch head.
+release newer than the one this copy runs, and installs exactly that release, never the branch head. A release
+GitHub marks as a pre-release is a beta: an update takes one only with Beta updates on (config update_beta,
+bin/ghreleases.py).
 
 The desktop app (this copy sits in PR Watch.app/Contents/Resources/pr-watch, with no git) follows the same
 releases on GitHub instead: its VERSION file is its version, its UPSTREAM file (host/owner/repo) where they
@@ -78,13 +80,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import ghreleases  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
@@ -96,6 +97,7 @@ APP = prwatch.APP                                      # the desktop app this co
 MAX_TITLES = 10
 RETRY = 1800                                           # a look that failed is tried again after this long at most
 NOT_READY = "its download is not on the release yet"   # listed at the look, its DMG gone by the install
+MARKS = ("betas", "fullReleases")                      # a checkout's marks of its release tags (ghreleases.marks)
 ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
@@ -133,12 +135,18 @@ def upstream(config):
 
 
 def fetch(config):
-    """Fetches the upstream branch and the release tags (a release tag moved upstream moves here too). An https
-    remote falls back to gh as the credential helper. One fetch at a time: two at once (the dashboard's look at
-    its start and a click on Check for updates) fail to lock the ref, so a second one waits for the first.
-    The desktop app has no git: it reads the releases instead, and returns them."""
+    """A look's network part. A checkout: fetch_tags, then the marks of its release tags (ghreleases.tag_marks;
+    None: not known now). The desktop app has no git: it reads the releases instead, and returns them."""
     if APP:
         return app_releases()
+    fetch_tags(config)
+    return ghreleases.tag_marks(release_place(config))
+
+
+def fetch_tags(config):
+    """Fetches the upstream branch and the release tags (a release tag moved upstream moves here too). An https
+    remote falls back to gh as the credential helper. One fetch at a time: two at once (the dashboard's look at
+    its start and a click on Check for updates) fail to lock the ref, so a second one waits for the first."""
     remote, branch, _ = upstream(config)
     if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
         url = git("remote", "get-url", remote, check=False)
@@ -196,9 +204,6 @@ def new_entries(release, since):
 
 # ---------- the desktop app: releases on GitHub instead of git ----------
 
-LOGIN = "gh is not logged in to {host}, where the app's updates are: press Log in next to it on the setup page"
-
-
 def read_file(path):
     try:
         with open(path) as source:
@@ -229,42 +234,18 @@ def app_upstream():
     return (host, repo) if host and repo.count("/") == 1 else None
 
 
-def read_url(url, target=None):
-    """What an https (or file://, in the tests) address answers; saved to `target` when given."""
-    if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1" and not url.startswith("file://"):
-        raise RuntimeError(f"not read: {url} is not a local file (test sandbox)")
-    with urllib.request.urlopen(url, timeout=120) as answer:
-        if not target:
-            return answer.read()
-        with open(target, "wb") as out:
-            shutil.copyfileobj(answer, out)
-    return None
-
-
 def app_releases():
-    """The app's releases (vX.Y.Z; no draft or pre-release) that have their DMG and its .sha256 attached, newest
-    first: [{version, date, notes, url, dmg, sha}], dmg and sha those assets {name, url}. A release without both
-    is no update yet: released with bin/release.sh --no-dmg until the workflow attaches them, or while it replaces
-    them. gh reads them when it is logged in to the host; github.com also answers without a login (a public repo),
-    an Enterprise host does not."""
+    """The app's releases (vX.Y.Z; no draft) that have their DMG and its .sha256 attached, newest first: [{version,
+    date, notes, url, dmg, sha, beta}], dmg and sha those assets {name, url}, beta a pre-release (an update takes it
+    only with Beta updates on: ghreleases.py). A release without both is no update yet: released with
+    bin/release.sh --no-dmg until the workflow attaches them, or while it replaces them."""
     found = app_upstream()
     if not found:
         raise RuntimeError("this app does not say where its releases are (no UPSTREAM file in it)")
-    host, repo = found
-    path = f"repos/{repo}/releases?per_page=30"
-    try:
-        listed = prwatch.gh(host, "api", path, timeout=60)
-    except Exception as failure:
-        if host != "github.com":
-            if isinstance(failure, OSError) or prwatch.failure_kind(failure) == "auth":
-                raise RuntimeError(LOGIN.format(host=host)) from None
-            raise RuntimeError(f"could not read the releases of {host}/{repo}: {prwatch.one_line(failure, 200)}") \
-                from None
-        listed = json.loads(read_url(os.environ.get("PR_WATCH_RELEASES_API") or f"https://api.github.com/{path}"))
     releases = []
-    for entry in listed or []:
+    for entry in ghreleases.listed(*found):
         tag = entry.get("tag_name") or ""
-        if entry.get("draft") or entry.get("prerelease") or not RELEASE.match(tag):
+        if entry.get("draft") or not RELEASE.match(tag):
             continue
         assets = {asset["name"]: {"name": asset["name"], "url": asset.get("browser_download_url")}
                   for asset in entry.get("assets") or []}
@@ -273,24 +254,30 @@ def app_releases():
         if not sha:
             continue
         releases.append({"version": tag, "date": (entry.get("published_at") or "")[:10], "notes": entry.get("body") or "",
-                         "url": entry.get("html_url"), "dmg": dmg, "sha": sha})
+                         "url": entry.get("html_url"), "dmg": dmg, "sha": sha, "beta": bool(entry.get("prerelease"))})
     return sorted(releases, key=lambda release: release_key(release["version"]), reverse=True)
 
 
 def app_state(config, found=None):
     """local_state of the desktop app: its version is the VERSION file, the releases are this look's (`found`) or
-    the last look's. `behind` counts the releases newer than this one; `changes` are their notes."""
+    the last look's, all of them kept; `betas` those that are pre-releases. `behind` counts the releases newer than
+    this one that an update may take (ghreleases.wanted); `changes` are their notes. `betasOnly`: releases there, but
+    none an update may take."""
     here = app_version()
     release = here if RELEASE.match(here) else None
     entries = sections(read_file(os.path.join(REPO_DIR, "CHANGELOG.md")))
     current = next((entry for entry in entries if entry["version"] == here), entries[0] if entries else None)
     listed = found if found is not None else read_state(config).get("releases") or []
-    newer = [entry for entry in listed if not release or release_key(entry["version"]) > release_key(release)]
+    betas = [entry["version"] for entry in listed if entry.get("beta")]
+    offered = [entry["version"] for entry in listed if ghreleases.wanted(entry["version"], config, betas)]
+    newer = [entry for entry in listed if entry["version"] in offered
+             and (not release or release_key(entry["version"]) > release_key(release))]
     place = app_upstream()
     return {"app": True, "local": here, "localShort": here, "version": here, "release": release,
             "localDate": current and current["date"], "dirty": [], "current": current,
-            "ref": "/".join(place) if place else None, "releases": listed,
-            "newVersion": listed[0]["version"] if listed else None, "remote": listed[0]["version"] if listed else None,
+            "ref": "/".join(place) if place else None, "releases": listed, "betas": betas,
+            "betasOnly": bool(listed) and not offered,
+            "newVersion": offered[0] if offered else None, "remote": offered[0] if offered else None,
             "behind": len(newer), "ahead": 0, "commits": [],
             "changes": [sections(f"## {entry['version']} · {entry['date'] or '0000-00-00'}\n{entry['notes']}")[0]
                         for entry in newer],
@@ -308,7 +295,7 @@ def download(asset, release, folder):
     except (OSError, RuntimeError, subprocess.SubprocessError) as failure:
         if not asset.get("url"):
             raise RuntimeError(f"could not download {asset['name']}: {failure}") from None
-        read_url(asset["url"], target)
+        ghreleases.read_url(asset["url"], target)
     if not os.path.isfile(target):
         raise RuntimeError(f"could not download {asset['name']}")
     return target
@@ -442,11 +429,15 @@ def running():
 
 def local_state(config, found=None):
     """Everything that needs no network: the version here, the newest release on the upstream ref (as last
-    fetched), the commits and release sections between them, local changes. `behind` counts the commits up to
-    the newest release, and only when it is newer than the release here. The desktop app: app_state."""
+    fetched) that an update may take (ghreleases.wanted, by the marks of this look's `found` or the last look's:
+    `betas`, `fullReleases`), the commits and release sections between them, local changes. `behind` counts the
+    commits up to that release, and only when it is newer than the release here. The desktop app: app_state."""
     if APP:
         return app_state(config, found)
-    info = {"local": git("rev-parse", "HEAD"), "localDate": git("log", "-1", "--format=%cI", "HEAD")}
+    marks = found if found is not None else read_state(config)
+    betas, full = marks.get("betas") or [], marks.get("fullReleases")
+    info = {"local": git("rev-parse", "HEAD"), "localDate": git("log", "-1", "--format=%cI", "HEAD"), "betas": betas,
+            "fullReleases": full, "listRead": found is not None}
     info["localShort"] = info["local"][:7]
     info["version"], info["release"] = version("HEAD")
     info["dirty"] = [path for path in changed_files() if not path.startswith("skills/")]  # skills: kept, not refused
@@ -460,8 +451,9 @@ def local_state(config, found=None):
         info.update({"ref": None, "newVersion": None, "remote": None, "behind": 0, "ahead": 0, "commits": [],
                      "changes": [], "error": str(failure)})
         return info
-    newest = releases(ref)
-    info["newVersion"] = newest[0] if newest else None
+    tags = releases(ref)
+    newest = [tag for tag in tags if ghreleases.wanted(tag, config, betas, full)]
+    info["newVersion"], info["betasOnly"] = (newest[0] if newest else None), bool(tags) and not newest
     info["remote"] = git("rev-parse", f"{newest[0]}^{{commit}}") if newest else None
     newer = bool(newest) and (not info["release"] or release_key(newest[0]) > release_key(info["release"]))
     info["behind"] = int(git("rev-list", "--count", f"HEAD..{info['remote']}")) if newer else 0
@@ -526,41 +518,6 @@ def release_place(config):
     return None
 
 
-def ask_releases(host, repo, etag):
-    """One conditional request for the release list (If-None-Match): (status, ETag). 304: unchanged since `etag`;
-    a tiny answer that does not count against the API limit (with a login; without, github.com counts it). gh when
-    it answers; on github.com without a login the address (a file:// one in the tests has no ETag: the list's hash
-    stands in). (None, None) when neither answers:
-    no tries again, the next quick look is minutes away."""
-    path = f"repos/{repo}/releases?per_page=30"
-    try:
-        result = subprocess.run(["gh", "api", "-i", path, *(["-H", f"If-None-Match: {etag}"] if etag else [])],
-                                capture_output=True, text=True, env=prwatch.gh_env(host), timeout=30)
-        head = result.stdout.replace("\r\n", "\n").partition("\n\n")[0]
-        status = re.match(r"^HTTP/\S+ (200|304)\b", head)           # gh exits 1 on a 304, its head printed
-        if status:
-            found = re.search(r"(?im)^etag:\s*(.+?)\s*$", head)
-            return int(status.group(1)), found.group(1) if found else etag
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    if host != "github.com":
-        return None, None
-    url = os.environ.get("PR_WATCH_RELEASES_API") or f"https://api.github.com/{path}"
-    try:
-        if url.startswith("file://"):
-            found = "sha256:" + hashlib.sha256(read_url(url)).hexdigest()
-            return (304 if found == etag else 200), found
-        if os.environ.get("PR_WATCH_LOCAL_REMOTES_ONLY") == "1":
-            return None, None
-        request = urllib.request.Request(url, headers={"If-None-Match": etag} if etag else {})
-        with urllib.request.urlopen(request, timeout=30) as answer:
-            return answer.status, answer.headers.get("ETag")
-    except urllib.error.HTTPError as answer:
-        return (304, etag) if answer.code == 304 else (None, None)
-    except Exception:
-        return None, None
-
-
 def quick_check(config, write=True):
     """The quick look for a new release, every few minutes (the watcher, prwatch.release_look_due): one conditional
     request for the release list. Unchanged (304): None, nothing else. Changed, or the first look: the full look
@@ -570,11 +527,12 @@ def quick_check(config, write=True):
     if not found:
         return None
     path = os.path.join(config["state_dir"], ETAG_FILE)
-    status, etag = ask_releases(*found, read_file(path) or None)
+    status, etag = ghreleases.ask(*found, read_file(path) or None)
     if status != 200:
         return None
     info = check(config, write=write)
-    if write and etag:
+    unread = info.get("listRead") is False and not info.get("error")   # a checkout's marks: asked again next time
+    if write and etag and not unread:
         with open(path + ".tmp", "w") as out:
             out.write(etag + "\n")
         os.replace(path + ".tmp", path)
@@ -645,11 +603,12 @@ def report_look(config, info, previous, detail=None):
         prwatch.recovered("updates", f"Update check failed: {previous['error']}", state_dir=state)
     if host:
         prwatch.network_recovered(host, state_dir=state)
-    if not info.get("newVersion") and info.get("app"):  # the desktop app follows releases with a DMG, no branch
+    none = not info.get("newVersion") and not info.get("betasOnly")    # betas Beta updates skips are releases too
+    if none and info.get("app"):                       # the desktop app follows releases with a DMG, no branch
         prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release with its DMG yet.",
                        fix_hint="Nothing to do: Update offers the first release once its DMG is attached.",
                        state_dir=state, recovers=True)
-    elif not info.get("newVersion"):
+    elif none:
         prwatch.report("updates", "info", NO_RELEASE, detail=f"{info.get('ref')} has no release tag (vX.Y.Z) yet.",
                        fix_hint="Nothing to do: Update offers the first release once it is out. If this copy should "
                                 "follow another branch, set Update from branch in ⚙ Settings.",
@@ -716,12 +675,13 @@ def apply(config, how="updated", jobs="ask"):
             return {"ok": False, "retry": True, "message": f"could not fetch the update: {failure}"}
         if info.get("error"):
             return {"ok": False, "message": info["error"]}
-        if APP and not dry:                        # this look's releases: one whose DMG went is no update now
-            remember(config, **info)
+        if not dry:                                # the app: this look's releases (one whose DMG went is no update
+            remember(config, **(info if APP else {key: info[key] for key in MARKS}))   # now); a checkout: its marks
         release = info["newVersion"]
         if not release:
-            return {"ok": True, "message": f"no release on {info['ref']} yet", "steps": [], "old": info["local"],
-                    "new": info["local"], "updated": False}
+            none = f"already up to date at {info['version']}: newer versions are betas" if info.get("betasOnly") \
+                else f"no release on {info['ref']} yet"
+            return {"ok": True, "message": none, "steps": [], "old": info["local"], "new": info["local"], "updated": False}
         if info["dirty"]:
             shown = ", ".join(info["dirty"][:5]) + (" …" if len(info["dirty"]) > 5 else "")
             return {"ok": False, "message": f"not updated: local changes to tracked files ({shown}). "
@@ -793,7 +753,8 @@ def look_now(config, broken, write=True):
     info = check(config, write=write, seen=True)
     ok, release, later, install = not info.get("error"), info.get("newVersion"), None, False
     message = info.get("error") or (f"{release} is available" if info.get("behind")
-                                    else "up to date" if release else f"no release on {info.get('ref')} yet")
+                                    else "up to date" if release or info.get("betasOnly")
+                                    else f"no release on {info.get('ref')} yet")
     if ok and info.get("behind") and config.get("auto_update"):
         running = [] if broken else in_the_way(config, info)
         later = f"{broken}: Undo last save first" if broken else jobfiles.why(running) if running else not_now(config, info)
@@ -1203,7 +1164,7 @@ def main():
         line = f"Version: {info['version']}"
         if info.get("behind"):
             line += f", update available: {info['newVersion']} (update on the dashboard)"
-        elif info.get("checkedAt") and info.get("ref") and not info.get("newVersion"):
+        elif info.get("checkedAt") and info.get("ref") and not info.get("newVersion") and not info.get("betasOnly"):
             line += f", no release on {info['ref']} yet (last looked {info['checkedAt']})"
         elif info.get("checkedAt"):
             line += f", up to date (last looked {info['checkedAt']})"

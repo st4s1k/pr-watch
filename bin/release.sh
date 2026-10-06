@@ -5,6 +5,11 @@
 #                                         it would do; changes nothing
 #   bin/release.sh vX.Y.Z --no-dmg        no desktop app: the release gets no DMG from this Mac
 #   bin/release.sh vX.Y.Z --no-pictures   the README pictures stay as they are
+#   bin/release.sh vX.Y.Z --prerelease    a beta: published as a pre-release, which only installs with Beta updates
+#                                         on take (bin/ghreleases.py)
+#   bin/release.sh --promote vX.Y.Z       makes that pre-release a full release (and GitHub's latest), once its full
+#                                         tests passed: one GitHub call, never tried again once it reached GitHub;
+#                                         no other check (the tests job runs it at the tag it tested)
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
@@ -27,23 +32,43 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=/usr/bin/python3
-VERSION=""; DRY=0; DMG=1; PICS=1
+VERSION=""; DRY=0; DMG=1; PICS=1; PRE=0; PROMOTE=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --no-dmg) DMG=0 ;;
     --no-pictures) PICS=0 ;;
+    --prerelease) PRE=1 ;;
+    --promote) PROMOTE=1 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     -*) echo "unknown option $arg (see bin/release.sh --help)"; exit 2 ;;
     *) VERSION=$arg ;;
   esac
 done
-[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--no-pictures]"; exit 2; }
+[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--no-pictures] [--prerelease]
+       bin/release.sh --promote vX.Y.Z [--dry-run]"; exit 2; }
+[ $PRE = 0 ] || [ $PROMOTE = 0 ] || { echo "--prerelease and --promote: one or the other"; exit 2; }
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 report() {   # a release or DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
   "$PY" -B bin/prwatch.py report release error "Release $VERSION: $1" "$2" ${3:+"$3"} > /dev/null 2>&1 || true
 }
+
+if [ $PROMOTE = 1 ]; then                    # a beta whose full tests passed: a full release, for every install
+  [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$VERSION: a release is named like v1.2.0"
+  promote=(gh release edit "$VERSION" --prerelease=false --latest)
+  if [ $DRY = 1 ]; then
+    say "dry run: would make $VERSION a full release: ${promote[*]}"
+    exit 0
+  fi
+  "${promote[@]}" > /dev/null || {           # once: an edit that reached GitHub is never sent twice
+    report "it is still a pre-release" "Only installs with Beta updates on take it. Make it a full release by hand: \
+${promote[*]}"
+    fail "$VERSION is still a pre-release; make it a full release by hand: ${promote[*]}"
+  }
+  say "$VERSION is a full release now: every install takes it"
+  exit 0
+fi
 
 changes=$(git status --porcelain)
 [ -z "$changes" ] || fail "the working tree has changes; commit or remove them first:
@@ -143,7 +168,7 @@ if [ $DRY = 1 ]; then
   echo "  turn \"## Unreleased\" in CHANGELOG.md into \"## $VERSION · $(date +%Y-%m-%d)\""
   [ ${#changed[@]} = 0 ] || echo "  put in the README pictures that changed: ${changed[*]}"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
-  echo "  run gh release create $VERSION$([ $DMG = 1 ] && echo " as a draft") with these notes:"
+  echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
   [ $DMG = 0 ] || echo "  attach the DMG and its .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
@@ -168,14 +193,16 @@ git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSIO
 say "pushed $VERSION to $upstream"
 create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
 [ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached
+[ $PRE = 0 ] || create+=(--prerelease)             # a beta: only installs with Beta updates on take it
 gh release create "$VERSION" "${create[@]}" || {
-  attach=""                                        # app installs see it only with its DMG
+  attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
   gh release upload $VERSION $dmg $dmg.sha256"
-  report "gh release create failed" "The tag is pushed, so git checkouts update to $VERSION; app installs wait for \
-the release$([ $DMG = 1 ] && echo " and its DMG"). Make it by hand with the commands bin/release.sh printed."
-  fail "gh release create failed. The tag is pushed, so git checkouts update to $VERSION; publish its notes by hand:
-  gh release create $VERSION --notes-file <its section of CHANGELOG.md>$attach"
+  [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
+  report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
+its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
+  fail "gh release create failed. The tag is pushed; publish its notes by hand:
+  gh release create $VERSION --notes-file <its section of CHANGELOG.md>$beta$attach"
 }
 if [ $DMG = 1 ]; then
   gh release upload "$VERSION" "$dmg" "$dmg.sha256" || {
@@ -191,4 +218,4 @@ bin/release.sh printed."
     fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"
   }
 fi
-say "released $VERSION"
+say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"

@@ -74,7 +74,7 @@ in seconds.
 | `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
 | `repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `jira_site`, `jira_team`, `tickets_dir`, `reference_repos` | [Jira & references](jira-and-references/README.md) |
-| `auto_update`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
+| `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
 | `session_list` | [Claude Code](claude-code/README.md) |
 | `phone_access` | [Phone](phone/README.md) |
 | `state_dir`, `label`, `update_branch` | [Advanced](advanced/README.md) |

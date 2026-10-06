@@ -32,6 +32,10 @@ Every part of today's channel box and the channel words elsewhere on the card, a
 - "pr-watch → <repo>: no answer from review since 22:27 …" goes: the review is no side any more. When your session's
   reply waits for the review's answer, that finding's own thread says "waiting for the review's answer since 22:27"
   (and "the review's session runs but did not answer (busy): Open terminal shows it" when that is why).
+- Waiting means a question: only a message that asks something (a question, a request) waits for an answer.
+  "noted, ready to push" asks nothing, so nobody waits on the review after it (2026-10-06 22:32, platform #358:
+  pr-watch told the platform session "no answer from review since 22:27" after exactly such a message, a false
+  alarm the maintainer read as "session gave no answer and ignored the message?").
 - Each finding: "Send to channel" becomes "Send to my session"; its talk shows under it, like a GitHub thread.
 - The card's foot: "Send all to channel" becomes "Send all to my session"; "Copy all as prompt" stays.
 - The Auto-fix line: "sent to <session> at 22:32", without the channel's words in brackets.

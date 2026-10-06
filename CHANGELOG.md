@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.7 · 2026-10-06
 
 ### A check asks GitHub for each thing once, and reads a repo's PRs side by side
 - **Changed** A check reads each PR's reviews once: the cards take the ones its look read instead of asking GitHub

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.92.1 · 2026-10-07
 
 ### The review answers your session itself, never asks for a go-ahead in its window.
 - **Fixed** A review answering your session ran no reply and no mark when it ended its turn with a question in its

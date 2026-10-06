@@ -1604,17 +1604,18 @@ class Background(unittest.TestCase):
         """The refused steps in the Errors panel."""
         return sorted(message.rsplit(": ", 1)[1] for message in self.errors() if "a step was refused" in message)
 
-    def web_read(self, peeked):
-        """What `peeked` (FAKE_GH_PEEK) held when the check first listed web's PRs: after api's look."""
-        return next((call.get("peek") for call in self.box.calls()
-                     if "list" in call["args"] and "acme/web" in call["args"]), "web not read")
+    def web_read(self):
+        """What FAKE_GH_PEEK's file held when the check that ran with it first listed web's PRs: after api's look.
+        calls.log keeps every check's calls; the ones run without FAKE_GH_PEEK have no peek."""
+        return next((call["peek"] for call in self.box.calls()
+                     if "peek" in call and "list" in call["args"] and "acme/web" in call["args"]), "web not read")
 
     def test_a_queued_pass_starts_right_after_its_repo_s_look_while_a_worker_is_free(self):
         """The maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
         though there were free workers". A pass the check queues starts right after its repo's look, through the start
         step (bin/startsoon.py), not at the end of the whole check: web is read with it running already."""
         self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "sessions.json"))
-        self.assertIn("pr-watch-api-215", self.web_read("sessions.json") or {}, "started before the check read web")
+        self.assertIn("pr-watch-api-215", self.web_read() or {}, "started before the check read web")
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "once")
 
     def test_with_every_worker_busy_a_queued_pass_waits_for_one(self):
@@ -1622,7 +1623,7 @@ class Background(unittest.TestCase):
         self.new_pr(220, 5)
         self.set_clock(minutes=1)
         self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
-        self.assertEqual([entry["pr"] for entry in self.web_read("queue.json") or []], [220], "queued at api's look")
+        self.assertEqual([entry["pr"] for entry in self.web_read() or []], [220], "queued at api's look")
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]), "its one worker busy")
         self.assertEqual(AtOnce.line(self)["api#220"]["place"], 1, "first in its queue: the card's Go first")
 
@@ -2787,7 +2788,7 @@ class Background(unittest.TestCase):
         self.quiet(5)
         self.working()
         self.cycle(FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
-        read = self.web_read("queue.json") or []
+        read = self.web_read() or []
         self.assertEqual([(entry["pr"], bool(entry.get("wait"))) for entry in read], [(215, True)],
                          "queued at api's look, waiting for its author")
         self.assertEqual((self.started(), self.queued()), ([], [215]))

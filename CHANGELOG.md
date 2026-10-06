@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a queued review waits while every worker is busy passes again
+- **Fixed** The test that a new PR waits in the queue while its one worker is busy read the wrong moment: the test
+  log keeps the calls of every check it ran, and the test looked at the first check's, which recorded nothing about
+  the queue. It now reads the check it ran for that purpose. The app is unchanged.
+
 ## v1.82.0 · 2026-10-06
 
 ### A reviewing card shows the review's steps and what it did, live

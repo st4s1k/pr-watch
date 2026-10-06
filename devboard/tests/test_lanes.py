@@ -60,6 +60,25 @@ class Lanes(unittest.TestCase):
         self.assertEqual(P.build_minutes(items), 30)
         self.assertEqual(P.build_minutes(bugs), 15)
 
+    def test_the_tools_runners_lines_are_neither_runners(self):
+        log = LOG + ["2026-10-06 01:40 [tools] start: A tools item.", "2026-10-06 01:41 [tools] stopping: no worktree"]
+        _, job = P.TJ.parse(log)
+        self.assertEqual(P.lanes(log, job), P.lanes(LOG, P.TJ.parse(LOG)[1]))
+        self.assertEqual(progressrunner.tagged(log, progressrunner.TOOLS), ["2026-10-06 01:40 start: A tools item.",
+                                                                           "2026-10-06 01:41 stopping: no worktree"])
+
+    def test_a_planned_restart_is_each_runners_own_mark(self):
+        self.assertFalse(progressrunner.planned("pr-watch-bugs"))
+        open(os.path.join(STATE, ".restart-pr-watch-bugs"), "w").close()
+        try:
+            self.assertTrue(progressrunner.planned("pr-watch-bugs"))
+            self.assertFalse(progressrunner.planned("pr-watch-queue"))
+            _, job = P.TJ.parse(LOG)
+            items, bugs = P.lanes(LOG, job)
+            self.assertEqual(P.bug_runner(bugs, [FEATURE_LOOP], {"9001"}, [], items)["runner"]["state"], "restarting")
+        finally:
+            os.remove(os.path.join(STATE, ".restart-pr-watch-bugs"))
+
     def test_the_errors_loops_lines_are_neither_runners(self):
         log = LOG + ["2026-10-06 01:40 errors: 1 new: a step was stopping the watch",
                      "2026-10-06 01:41 errors:   triage session: no result line (see x) · 0.10 M units since 2026-10-05T22:40:00Z (3 replies)",

@@ -149,7 +149,7 @@ export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: '
 const TOOL_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 2, title: 'Tools item ' + (i + 2), size: 'S', kind: 'polish', building: false }))
 const toolStages = (build: Partial<Stage>, check: Partial<Stage>, merge: Partial<Stage>): Stage[] => [
   { ...WAITS(''), weight: 6, ...build, name: 'Build' }, { ...WAITS('tests and the type check'), weight: 2, ...check, name: 'Check' },
-  { ...WAITS('into the live folder'), ...merge, name: 'Merge' }, { ...WAITS("after /reload-plugins or the runner's restart"), name: 'Live' }]
+  { ...WAITS('into the live folder'), ...merge, name: 'Merge' }, { ...WAITS("after the runners' restart"), name: 'Live' }]
 export const TOOLS_BUILDING: Tools = {
   queue: { next: [{ n: 1, title: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', building: true }, ...TOOL_ITEMS], count: 7 },
   flight: { item: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', commit: '', next: null, stage: 'build',
@@ -163,10 +163,16 @@ export const TOOLS_HELD: Tools = {
       { state: 'held', value: '–', detail: 'waits for the layout switch', fraction: 0 }) },
 }
 
+// The tools runner (progress.py's tools.runner): building the item in flight; stopped with its reason, two items parked
+export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true, state: 'building', last: '00:14 start: Tools card', item: TOOLS_BUILDING.flight!.item } }
+export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
+  runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
+
 // Every state the board draws, for the checks that run over all of them
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
-  { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD },
+  { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },
+  { ...STOPPED, tools: TOOLS_STOPPED },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
 

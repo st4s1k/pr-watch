@@ -51,20 +51,21 @@ class Sources(unittest.TestCase):
         answer(self.sessions, "20261007-030000", "opus[1m] · max · workflows off", "runner", "claude-opus-5-5[1m]")  # --model
         answer(self.sessions, "20261007-040000", "default · low · workflows off", "bugs", "claude-fable-5-1")
         answer(self.sessions, "20261007-050000", "default · low · workflows off", "bugs")                  # no init seen yet
-        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Opus 5.5", "bugs": "Fable 5.1"})
+        answer(self.sessions, "20261007-060000", "default · low · workflows off", "tools", "claude-sonnet-5-5")   # the tools runner's
+        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Opus 5.5", "bugs": "Fable 5.1", "tools": "Sonnet 5.5"})
 
     def test_before_any_such_session_claude_codes_own_setting(self):
         write(os.path.join(self.claude, "settings.json"), json.dumps({"model": "claude-sonnet-5-5"}))
-        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Sonnet 5.5", "bugs": "Sonnet 5.5"})
+        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Sonnet 5.5", "bugs": "Sonnet 5.5", "tools": "Sonnet 5.5"})
         self.assertEqual(D.words(self.sessions, self.claude, {"ANTHROPIC_MODEL": "claude-haiku-4-5"})[""], "Haiku 4.5")
         write(os.path.join(self.claude, "settings.json"),
               json.dumps({"model": "claude-sonnet-5-5", "env": {"ANTHROPIC_MODEL": "claude-opus-5-5"}}))
         self.assertEqual(D.words(self.sessions, self.claude, {"ANTHROPIC_MODEL": "claude-haiku-4-5"})["bugs"], "Opus 5.5")
         answer(self.sessions, "20261007-010000", "default · xhigh · workflows off", "bugs", "claude-fable-5-1")
-        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Opus 5.5", "bugs": "Fable 5.1"})   # a session first
+        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "Opus 5.5", "bugs": "Fable 5.1", "tools": "Opus 5.5"})   # a session first
 
     def test_neither_not_known_yet(self):
-        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "", "bugs": ""})
+        self.assertEqual(D.words(self.sessions, self.claude, {}), {"": "", "bugs": "", "tools": ""})
         write(os.path.join(self.claude, "settings.json"), "not json")
         self.assertEqual(D.words(self.sessions, self.claude, {})[""], "")
 
@@ -84,19 +85,19 @@ class Efforts(unittest.TestCase):
         answer(self.sessions, "20261007-020000", "default · default · workflows off", "runner", "claude-opus-5-5", "xhigh")
         answer(self.sessions, "20261007-030000", "default · max · workflows off", "runner", "claude-opus-5-5", "max")  # --effort
         answer(self.sessions, "20261007-040000", "opus · default · workflows off", "bugs", "claude-opus-5-5", "low")
-        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "xhigh", "bugs": ""})
+        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "xhigh", "bugs": "", "tools": ""})
         self.assertEqual(D.efforts(self.sessions, {"bugs": {"model": "opus"}}, self.claude, {})["bugs"], "low")
 
     def test_before_any_claude_codes_own_setting_for_that_model(self):
         write(os.path.join(self.claude, "settings.json"), json.dumps(
             {"model": "claude-opus-5-5", "effortLevel": "high", "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}}))
-        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "xhigh", "bugs": "xhigh"})
+        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "xhigh", "bugs": "xhigh", "tools": "xhigh"})
         answer(self.sessions, "20261007-010000", "default · xhigh · workflows off", "runner", "claude-fable-5-1")
         self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {})[""], "high")   # no entry for it: effortLevel
 
     def test_no_model_known_no_effort_known(self):
         write(os.path.join(self.claude, "settings.json"), json.dumps({"effortLevel": "high"}))   # for which model?
-        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "", "bugs": ""})
+        self.assertEqual(D.efforts(self.sessions, DEFAULTS, self.claude, {}), {"": "", "bugs": "", "tools": ""})
         self.assertEqual(D.efforts(self.sessions, {"": {"model": "sonnet"}}, self.claude, {})[""], "")
 
 

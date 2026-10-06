@@ -23,7 +23,8 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
 }) as const
 
-type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; suite?: unknown; models?: string[] }
+type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; suite?: unknown; models?: string[]
+  version?: string }   // plugin.json's version on disk (no fs.read answered without it)
 export type Calls = {
   runs: string[][]; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   writes: [string, string][]; opened: Record<string, unknown>[]
@@ -39,6 +40,12 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     calls.writes.push([e.path, String(e.text)])
     return { value: undefined }
   })
+  if (opts.version) {
+    on('fs.read', ($, e) => {
+      if (!e.path.endsWith('/.claude-plugin/plugin.json')) throw new Error('no such file: ' + e.path)
+      return { value: JSON.stringify({ name: 'devboard', version: opts.version }) } as never
+    })
+  }
   const clock = mock.clock(on)
   mock.env(on, { HOME })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -123,7 +130,7 @@ const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'L
 const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {},
   suiteLog: () => {}, setting: () => {} }
 
-export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models'>> & { tops?: Partial<BoardView['tops']> }
+export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
 export type Drawn = { tree: Node; moving: Moving[] }
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
@@ -132,7 +139,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
       tools: !!ui.tools },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
-    models: ui.models || [],
+    models: ui.models || [], updated: ui.updated,
   }
   const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)

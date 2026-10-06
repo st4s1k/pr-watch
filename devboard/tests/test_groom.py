@@ -123,6 +123,20 @@ class Sort(unittest.TestCase):
             bugs = open(path).read().split("## Bugs (in order)")[1].split("## Queue")[0]
             self.assertIn("1. **A bug with a title so long", bugs)
 
+    def test_a_bold_title_that_runs_onto_the_next_line_is_read_whole_and_queued(self):
+        text = "**A push of locally read work is carried over only when the read settled every open finding; else it is read\n   again.** *(S · bug)* Text.\n"
+        with tempfile.TemporaryDirectory() as d:
+            path, f = os.path.join(d, "WORK.md"), os.path.join(d, "x.item")
+            open(path, "w").write(WORK)
+            open(f, "w").write(text)
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "runner", "queue-insert.py"), path, "1", f],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            bugs = open(path).read().split("## Bugs (in order)")[1].split("## Queue")[0]
+            self.assertIn("1. **A push of locally read work", bugs)
+            head, intro, items, tail = queuefile.read(open(path).read(), "bugs")
+            self.assertTrue(queuefile.title(items[0]).endswith("else it is read again."))
+
     def test_queue_remove_drops_a_waiting_item_too(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "WORK.md")

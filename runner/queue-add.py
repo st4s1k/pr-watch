@@ -24,7 +24,7 @@ TAG = queuefile.TAG
 
 
 def title(text):
-    return re.match(r"\*\*(.+?)\*\*", text.strip()).group(1)
+    return re.match(r"\*\*(.+?)\*\*", " ".join(text.split())).group(1)      # one that runs onto its next lines too
 
 
 def lane_paths(lane):

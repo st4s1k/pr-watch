@@ -17,16 +17,12 @@ path, subject, why, build, parked = sys.argv[1:6]
 text = open(path).read()
 
 
-def title(block):
-    return re.match(r"\d+\. \*\*(.+?)\*\*", block[0]).group(1)
-
-
 block = lane = None
 for lane in ("queue", "bugs"):                         # the item, in the Queue or the Bugs
     if queuefile.MARK[lane] not in text:
         continue
     head, intro, items, tail = queuefile.read(text, lane)
-    found = [b for b in items if subject.startswith(title(b)) or title(b).startswith(subject)]
+    found = [b for b in items if subject.startswith(queuefile.title(b)) or queuefile.title(b).startswith(subject)]
     if found:
         block = found[0]
         break

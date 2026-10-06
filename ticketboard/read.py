@@ -1052,25 +1052,26 @@ def stack(subs, facts):
     return out
 
 
-def unlisted(root, story_key, subs, facts):
-    """Branches with a key of this story in a repo beside this one that no row reads: the Where cell does not name
-    that repo for that key. [{repo, branches}], so WORK.md can be told."""
-    keys = [story_key] + [k for k in dict.fromkeys(s['key'] for s in subs) if k != story_key]
-    read_in = {}
-    for s in subs:
-        read_in.setdefault(s['key'], set()).add(s['repo'])
-    story_repos = {s['repo'] for s in subs}
-    out = []
+def found_in(root, keys, facts):
+    """The repos beside this one with a branch carrying one of `keys`, by key: {key: [repo path]}. Read from each repo's
+    .git folder (Facts.key_branches), so the whole workspace costs about 50 ms."""
+    out = {}
     for repo in facts.siblings(root):
         if repo == root:
             continue
-        # a branch named after the story counts where no subtask is read; a subtask's, where that subtask is not
-        names = [n for n in facts.key_branches(repo, keys)
-                 if repo not in (story_repos if key_of(n, keys) == story_key and story_key not in read_in
-                                 else read_in.get(key_of(n, keys), set()))]
-        if names:
-            out.append({'repo': os.path.basename(repo), 'branches': names})
+        for k in dict.fromkeys(key_of(n, keys) for n in facts.key_branches(repo, keys)):
+            out.setdefault(k, []).append(repo)
     return out
+
+
+def repo_alias(service, name):
+    """A repo's short name beside this one: what its name adds to the part both share (acme-platform beside
+    acme-billing: platform)."""
+    a, b = service.split('-'), name.split('-')
+    i = 0
+    while i < min(len(a), len(b)) - 1 and a[i] == b[i]:
+        i += 1
+    return '-'.join(b[i:]) or name
 
 
 def stack_pr(work, branch):
@@ -1643,6 +1644,9 @@ def build(cwd, key, tickets, facts, now, joined=(), regs=(), state='', jira_seen
     in_progress = set((work or {}).get('progress', {}))
     mine = service.split('-')[-1]
 
+    # Every repo beside this one with a branch carrying a subtask's key is read for it, named in Where or not (the
+    # maintainer, 2026-10-07: API-3853's open PRs in architecture and platform hid behind a 100% bar)
+    elsewhere = found_in(root, subs_keys, facts)
     jobs = []
     for k in subs_keys:
         r = by_key.get(k, {})
@@ -1661,6 +1665,10 @@ def build(cwd, key, tickets, facts, now, joined=(), regs=(), state='', jira_seen
                     continue
             if all(repo != q[1] for q in parts):
                 parts.append((other or mine, repo, other))
+        for repo in elsewhere.get(k, []):
+            alias = repo_alias(service, os.path.basename(repo))
+            if all(repo != q[1] for q in parts):
+                parts.append((alias, repo, alias))
         blocks = (work or {}).get('todo_blocks', {}).get(k, [])
         names = [q[0] for q in parts]
         here = next((i for i, q in enumerate(parts) if q[1] == root), 0)     # the row the checked-out branch is on
@@ -1735,7 +1743,6 @@ def build(cwd, key, tickets, facts, now, joined=(), regs=(), state='', jira_seen
         'acceptance': acceptance_from_table(work['acceptance'], subs, facts) if work and work.get('acceptance')
         else acceptance(subs, (work or {}).get('ac_total', 0), (work or {}).get('covers')),
         'stack': stack(subs, facts),
-        'unlisted': unlisted(root, story_key, subs, facts),
         'next': next_line, 'waits': waits,
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],

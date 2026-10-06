@@ -1,5 +1,5 @@
 // The acceptance card (the ACs grouped by state, never one mark per AC) and the next card (what needs you, what is
-// next, what is approved, what waits, branches no Where names). Pure.
+// next, what is approved, what waits). Pure.
 import type { Acceptance, BoardData, PrRef, Tone } from '../model.ts'
 import { prBtn } from './prs.ts'
 import { card, fit, label, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
@@ -61,10 +61,5 @@ export function nextCard(data: BoardData, w: number): CardNode | null {
   if (data.next) next.push({ key: 'next', segs: [T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
   if ((data.approved || []).length) next.push(prLine('approved', 'Approved', 'green', data.approved, false))
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
-  // A branch of this story in a repo WORK.md's Where does not name: the board does not read it
-  for (const u of data.unlisted || []) {
-    next.push({ key: 'unlisted-' + u.repo, segs: [T(pad('Not listed', LW), { b: true, c: 'amber' }),
-      T(fit(u.repo + ': ' + u.branches.join(', ') + ' · add the repo to Where in WORK.md', room))] })
-  }
   return next.length ? card('next', next) : null
 }

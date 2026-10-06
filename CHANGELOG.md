@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A run by test name works again
+- **Fixed** `tests/run.sh <names>` lists its tests again. Since v1.90.0 the listing died with a NameError before any
+  test ran, so every rerun of failed tests, module run and `run.sh --changed` ran nothing (the cause was fixed in
+  v1.91.0). A new guard test lists one test by name in the test's own process.
+
 ## v1.91.0 · 2026-10-07
 
 ### Channels retire: pr-watch carries each finding's talk itself, shown under the finding

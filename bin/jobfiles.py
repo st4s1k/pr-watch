@@ -25,9 +25,9 @@ sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 
 JOB_PATHS = ("bin/", "skills/", "launchd/")
-APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "CHANGELOG.md",
-             "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command", "config.example.json",
-             "install.sh", "uninstall.sh", "support.json",
+APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
+             "CHANGELOG.md", "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command",
+             "config.example.json", "install.sh", "uninstall.sh", "support.json",
              "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh
 WORDS = {"jobs": "review machinery (bin/, skills/)", "app": "app"}   # what a release changes, as the dialog says it
 JOBS, KEPT = "jobs", "app-old"                         # in the state folder: the sessions' links, the kept versions

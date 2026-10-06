@@ -34,6 +34,7 @@ class Groups(unittest.TestCase):
         self.assertEqual([jobfiles.group(path) for path in ("bin/watch-prs.py", "skills/pr-review/SKILL.md",
                                                              "launchd/pr-watch.plist.template", "dashboard/index.html")],
                          ["jobs", "jobs", "jobs", "app"])
+        self.assertEqual(jobfiles.group("ARCHITECTURE.md"), "app", "a doc: no job reads it")
         self.assertEqual(jobfiles.groups(["dashboard/index.html", "CHANGELOG.md"]), ["app"])
         self.assertEqual(jobfiles.groups(["CHANGELOG.md", "bin/prwatch.py"]), ["jobs", "app"])
         self.assertEqual(jobfiles.groups(["somewhere/new.py"]), ["jobs"], "a path no list names: a job's, to be safe")

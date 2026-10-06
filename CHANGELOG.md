@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Every tracked file is in a job group again
+- **Fixed** ARCHITECTURE.md is one of the app's files, as the other docs are: an update that changes only it
+  installs also while reviews run, and the test that holds every tracked file to one group passes again.
+
 ## v1.91.2 · 2026-10-07
 
 ### end-pass approves again when dismissing the lock dropped the earlier approval

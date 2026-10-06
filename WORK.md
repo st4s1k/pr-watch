@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Every tracked file is in a job group again (test_jobfiles.Groups).
+The Stale main pill opens the PR, where Update branch is, not the run on main.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,12 +43,7 @@ Every tracked file is in a job group again (test_jobfiles.Groups).
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Every tracked file is in a job group again (test_jobfiles.Groups).** *(S · bug)* Fails on v1.90.2 and v1.90.3 in the
-   full run (the rerun could not run: see "A run by test name works again"): "None not found in ('jobs', 'app') : add
-   it to JOB_PATHS or APP_PATHS" for a file the plugin foundation (8cb5cb3) added. Fix: put each new file in its group
-   (bin/jobfiles.py JOB_PATHS or APP_PATHS) as the test asks. Alone: `tests/run.sh test_jobfiles.Groups`.
-
-2. **The Stale main pill opens the PR, where Update branch is, not the run on main.** *(S · bug)* The maintainer
+1. **The Stale main pill opens the PR, where Update branch is, not the run on main.** *(S · bug)* The maintainer
    (2026-10-07), on a PR card's red "Stale main" pill: clicking it opened the repo's Stale Main Check run on main
    (a green run of main's push, nothing about this PR). The status's own link points there (the workflow on main
    posts it), so pr-watch must not use it: the pill opens the PR's page (GitHub's Update branch button), on every
@@ -56,7 +51,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    update this branch so the checks run on it"). A green Stale main keeps no link. Tests: a red Stale main's pill
    links to the PR's URL with the status's words as its title; the run's URL appears nowhere on the card.
 
-3. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
+2. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
    v1.91.0 replaced bin/ while a watcher check ran on the old code; that check then imported channeljoin, which the
    release had removed: "background failed: No module named 'channeljoin'" (an error record, health's background
    red for a cycle); the next checks ran on the new code. Any release that removes or renames a module can do it.
@@ -65,7 +60,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    (its version file moved) ends quietly and the next one runs. Tests: an update while a check holds the lock waits
    for it; a check started on an older version that sees the version change mid-run reports nothing.
 
-4. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
+3. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
    private review on PR #74: your session reported f1 fixed locally; the review checked the staged change, agreed
    ("The local fix closes f1 ... Ready to push") and then ended its turn with "Send it to API-018 and mark f1?" in its
    own window, which nobody reads: no reply, no mark, and the card said "waiting for the review's answer · the
@@ -77,7 +72,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    says "the review asks: <its question>" with Open terminal, not "did not answer". Tests: a review that agrees runs the
    reply and the mark; an idle review whose last words are a question shows "the review asks: …".
 
-5. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
+4. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
    card: your session's reply on f1 pasted its whole staged diff, and the card showed it as one paragraph, newlines and
    code fences lost, several screens long (the maintainer: "this doesn't even fit in my screen"). Fix: a reply on a
    finding (the review's or your session's) keeps its lines and renders its markdown as the card renders a finding

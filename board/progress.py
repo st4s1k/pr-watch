@@ -9,11 +9,11 @@ Keeps the time of the last call in state/.progress-seen; --peek leaves it as it 
 with its output. --tests-job reads another tests-job.json (a check of each state).
 
 --json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, flight, tests job,
-sessions, queue, releases, usage and the log's last lines. The mod only draws it; it fetches main at most once a
-minute.
+sessions, queue, releases, usage, PR Watch's error records the runner triaged (errors) and the log's last lines. The
+mod only draws it; it fetches main at most once a minute.
 
 This file puts the read together and says it in words; the readers are its parts beside it: progressrunner.py,
-progressflight.py and progresslists.py, on what they share in progressbase.py."""
+progressflight.py, progresslists.py and progresserrors.py, on what they share in progressbase.py."""
 import datetime
 import glob
 import json
@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # its parts, one copy shared: one clock, one cache
 from progressbase import BOARD, JSON, LOG, REPO, S, T, TEST, TJ, now, paths, procs, ps, run, stamp, when  # noqa: E402
+from progresserrors import errors  # noqa: E402
 from progressflight import build_minutes, built_waiting, flight, shipping, size_kind  # noqa: E402
 from progresslists import held, queue, release_subjects, releases, sessions, usage  # noqa: E402
 from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, releasing, rerunning,  # noqa: E402
@@ -113,6 +114,7 @@ def main():
         data["sessions"] = {"runner": own, "other": other, "elsewhere": elsewhere}
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-10:])[::-1]   # the board scrolls them
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
+        data["errors"], data["errors_counts"] = errors(log)   # the Errors card: what the runner's triage made of each
     if data["building"]:
         data["building"]["expected"] = build_minutes(items)
         data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])

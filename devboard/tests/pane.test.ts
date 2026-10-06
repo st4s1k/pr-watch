@@ -1,9 +1,9 @@
 // The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, End),
-// a read that fails, and PR Watch's errors handed to the session.
+// and a read that fails.
 import { expect, test } from 'claude-code/testing'
 import { PALETTES, paletteFor } from '../hooks/palette.ts'
 import { usageCells } from '../hooks/usagebar.ts'
-import { BUGS_BUILDING, BY_YOU, ERR, RUNNING, SHIPPING, STOPPED, queueBuilding } from './fixtures.ts'
+import { BUGS_BUILDING, BY_YOU, RUNNING, SHIPPING, STOPPED, queueBuilding } from './fixtures.ts'
 import { colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
@@ -164,31 +164,4 @@ test('End it on a session that ended meanwhile kills nothing', async ($, on) => 
   await ui.press({ key: 'end-99104' })
   expect(calls.runs.some((argv) => argv[0] === '/bin/kill')).toBe(false)
   expect(calls.toasts).toEqual(['The build session (pid 99104) had already ended.'])
-})
-
-test('new PR Watch errors go to this session as a prompt of their own, then are acknowledged, only while the board is open', async ($, on) => {
-  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR] })
-  await start($)
-  await clock.advance(30000)
-  expect(calls.runs.some((a) => String(a[1]).endsWith('/errorwatch.py'))).toBe(false)     // closed: nothing taken
-  await $.command.run({ command: 'devboard', args: '' } as never)
-  await $.ui.mount({ ...pane(80), surface: 'terminal' } as never)
-  await clock.advance(30000)
-  expect(calls.prompts.length).toBe(1)
-  expect(calls.prompts[0]).toMatch(/^The dev board: PR Watch wrote 1 new error record\. For each/)
-  expect(calls.prompts[0]).toMatch(/- \[warning\] background reviews: Background review of x #1: a step was refused: git log \(since 17:52 UTC, 1×\)\n  detail: git -C \/w log --oneline -3\n  fix hint: The session went on without it\.\n  link: https:\/\/example\.test\/pull\/1/)
-  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--ack', 'abc123']])
-  expect(calls.toasts).toContain('Dev board: 1 new PR Watch error handed to this session, acknowledged in PR Watch.')
-  await clock.advance(30000)
-  expect(calls.prompts.length).toBe(1)                                                     // nothing new: nothing sent
-})
-
-test('a hand-over that fails acknowledges nothing and makes them new again', async ($, on) => {
-  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR], submit: 'the session is closing' })
-  await start($)
-  await $.command.run({ command: 'devboard', args: '' } as never)
-  await $.ui.mount({ ...pane(80), surface: 'terminal' } as never)
-  await clock.advance(30000)
-  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([])
-  expect(calls.runs.filter((a) => a[2] === '--untake')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--untake', 'abc123']])
 })

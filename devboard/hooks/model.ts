@@ -127,6 +127,17 @@ export type Release = { tag: string; when: string; titles: string[]; cost?: numb
 
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 
+// One of PR Watch's error records the runner's errors loop took (runner/errorstore.py), what its triage decided
+// (kind: bug, already, network, known, other, or gone: closed in PR Watch first; for bug and already, text is the
+// item's title) and where it is now: being looked at, again in the next batch, done, or for a bug queued, building,
+// shipping, pushed, fixed in vX.Y.Z or parked. `done`: finished, × may clear it
+export type ErrorOutcome = { kind: string; text: string; title?: string | null; at: string }
+export type ErrorRow = {
+  id: string; time: string; severity: string; source: string; message: string; link?: string | null
+  outcome: ErrorOutcome | null; status: string; done: boolean
+}
+export type ErrorCounts = { handled_today: number; in_progress: number; done: number }
+
 export type BoardData = {
   now: string
   runner: Runner
@@ -146,4 +157,6 @@ export type BoardData = {
   stuck?: StuckRow[]
   flight?: Flight | null
   tests_job?: TestsJob | null
+  errors?: ErrorRow[]           // newest first
+  errors_counts?: ErrorCounts | null
 }

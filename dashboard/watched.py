@@ -34,6 +34,7 @@ STATE = (                                                 # in the state folder:
     ("self-review", "pr"),
     ("rebase", "pr"),
     ("conflicts", "pr"),
+    ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
     ("background/sessions.json", "pr"),                   # a pass started or ended
     ("background/queue.json", "pr"),
     ("background/failing.json", "pr"),

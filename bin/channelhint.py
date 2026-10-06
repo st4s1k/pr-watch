@@ -4,9 +4,9 @@ pr-watch's one hook in ~/.claude/settings.json (bin/session-start.sh) runs this 
 prompt. Nothing to set: the session's folder gives the repo (its git origin, a watched repo, with "Show waiting PRs
 when you start Claude" on) and its branch the PR (the head branch its private review read). Once per channel per
 session (heard.json in the channels folder); a session on another branch, or in another folder, hears nothing; nor
-one pr-watch told already through Claude Code's messaging (bin/devtell.py). The auto_fix switch says what a session
-that joins does with the findings (skills/open-channel); off, nobody hears anything (pr-watch tells your sessions
-nothing by itself).
+one pr-watch told already through Claude Code's messaging (bin/devtell.py). Only for a PR whose own Auto-fix is on
+(bin/autofix.py), with Enable Auto-fix on: off, nobody hears anything (pr-watch tells your sessions nothing by
+itself).
 
     channelhint.py <session id> <folder>    prints the line, or nothing
 """
@@ -18,6 +18,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import autofix  # noqa: E402
 import channel  # noqa: E402
 import channelwords  # noqa: E402
 import devsession  # noqa: E402
@@ -82,6 +83,8 @@ def line(config, session, folder, now=None):
     if not found:
         return ""
     record, review = found
+    if not autofix.active(config, repo["name"], record["pr"]):
+        return ""                                         # its Auto-fix off: nothing by itself
     count = len(channelwords.open_findings(review))
     if not count or devtell.told_it(config, repo["name"], record["pr"], session) \
             or not first_time(config, record, session, now or prwatch.clock()):

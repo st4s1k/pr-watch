@@ -21,8 +21,8 @@ def repo_rebase(entry, on):                            # repos[].auto_rebase als
 SWITCHES = {"set-auto-review": ("auto_review", "enabled", "Automatic review", repo_review, ""),
             "set-auto-rebase": ("auto_rebase", "on", "Auto-rebase", repo_rebase,
                                 ": your PRs behind main are rebased at the next check"),
-            "set-auto-fix": ("auto_fix", "on", "Auto-fix", None,
-                             ": a session that joins its PR's channel fixes the findings, tests and stages them")}
+            "set-auto-fix": ("auto_fix", "on", "Enable Auto-fix", None,
+                             ": each of your PRs gets its own Auto-fix switch, off until you turn it on")}
 
 
 def flip(raw, action, on, name=None):

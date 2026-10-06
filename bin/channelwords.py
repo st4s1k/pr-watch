@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """What pr-watch writes about the findings of a private review into its PR's channel (bin/channel.py): each by its
 id, in the words of Copy as prompt (what is wrong and a suggested fix, never a step). The id lets the other side
-answer one finding, and pr-watch see the answer (bin/channelsend.py). The auto_fix switch says what the session that
-fixes does with them (skills/open-channel), and whether pr-watch tells it by itself (bin/devtell.py): the hook's line
-(bin/channelhint.py) and pr-watch's messages to it say it."""
+answer one finding, and pr-watch see the answer (bin/channelsend.py). The PR's own Auto-fix (bin/autofix.py) says
+what the session that fixes does with them (skills/open-channel), and whether pr-watch tells it by itself
+(bin/devtell.py): the hook's line (bin/channelhint.py) and pr-watch's messages to it say it."""
 
 AUTO_FIX = {False: "auto-fix off: ask before changing anything",
             True: "auto-fix on: fix, test, stage; never commit or push"}

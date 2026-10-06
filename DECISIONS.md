@@ -413,39 +413,49 @@ shipped is in `CHANGELOG.md`.
   The automatic way: a private review that leaves open findings opens the channel by itself (as the press does, one
   per PR, `auto_review.open_channel`, on by default: Settings → Reviews "Open a channel for findings by itself"), and
   the review joins it once its pass has ended. pr-watch's one hook in `~/.claude/settings.json` also runs at each
-  prompt (UserPromptSubmit): a Claude session in a clone of that repo (its git origin) on that PR's branch (the head
-  branch the review read) gets one line, once per channel per session, at its start or its next prompt, and the
-  open-channel skill has it join; a session on another branch hears nothing; two on the branch both hear it, the
-  first to join fixes and the other is told it joined. Nothing depends on this Mac: any Claude Code front-end, any
-  folder of the clone. Hook off ("Show waiting PRs when you start Claude"): the card's join line as before. Open
-  channel on the card stays.
+  prompt (UserPromptSubmit): with that PR's own Auto-fix on (below), a Claude session in a clone of that repo (its
+  git origin) on that PR's branch (the head branch the review read) gets one line, once per channel per session, at
+  its start or its next prompt, and the open-channel skill has it join; a session on another branch hears nothing;
+  two on the branch both hear it, the first to join fixes and the other is told it joined. Nothing depends on this
+  Mac: any Claude Code front-end, any folder of the clone. Hook off ("Show waiting PRs when you start Claude"): the
+  card's join line as before. Open channel on the card stays.
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
   and pr watch UI", "how will PR Watch know to what session to connect? will this work on other people's Macs as
   well?".
-- **Auto-fix, next to Auto-rebase on the My PRs title, is the switch for telling your session the findings; off by
-  default.** `auto_fix.on`, each flip a settings.log line; no other switch. Off: pr-watch tells your sessions nothing
-  by itself, no message and no hook line about the findings or the channel ("Auto-fix off: nothing is sent by
-  itself" in the channel box); Send to channel on the card is yours and still tells the session on the branch, which
-  lists the findings and asks you before it changes anything. On: pr-watch tells the session on the PR's branch
-  (below), which fixes them in your checkout, runs the repo's tests, stages the change (git add), says so in the
-  channel with the staged diff, and stops: no commit, no push. The hook's line and pr-watch's messages say it.
+- **Auto-fix is per PR: a switch on each My PRs card, shown while Enable Auto-fix (next to Auto-rebase on the My PRs
+  title) is on; both off by default.** `auto_fix.on` is Enable Auto-fix: it sends nothing itself. A PR's own Auto-fix
+  (`<state_dir>/autofix.json`, bin/autofix.py; each flip a settings.log line) turned on sends that PR's open findings
+  (none marked Done, Not relevant, Left as is or fixed locally) to the session on the PR's branch at once (below), in
+  its channel (opened when none is; while its review runs, or with nothing open, only the switch moves), then each
+  new wave of that PR by itself, its channel opened for it also with "Open a channel for findings by itself" off; the
+  card says "Auto-fix on · sent to API-12 at 12:41 (f1, f3)". Enable Auto-fix off hides the switches and stops what
+  they send; on again, each is as it was left. The session fixes them in your checkout, runs the repo's tests, stages
+  the change (git add), says so in the channel with the staged diff, and stops: no commit, no push. Off (the
+  default): pr-watch tells that PR's sessions nothing by itself, no message and no hook line ("Auto-fix off for this
+  PR: nothing is sent by itself" in the channel box), so you read a wave and mark what you do not want first; Send to
+  channel on the card is yours and still tells the session on the branch, which lists the findings and asks you
+  before it changes anything. Not in the menu-bar panel, not on the phone.
   Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
-  just staged" (both stay yours, as with any change in your repo); then, asked "will there be a new toggle?": "just
-  making sure Auto-fix coveres the messaging part, if it's off no messaging, if it's on, fixing found issues
-  automatically".
+  just staged" (both stay yours, as with any change in your repo); "just making sure Auto-fix coveres the messaging
+  part, if it's off no messaging, if it's on, fixing found issues automatically"; then, after every new wave went to
+  the session at once: "autofix should be per PR, a button maybe, and the toggle should Enable Auto-fix, so that I
+  would have some time to review the findings, maybe make some decisions on some of them, dismiss some of them", "I
+  think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
+  issues", "can be a toggle".
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** It finds the session itself in Claude Code's own list (bin/devsession.py): one that
   runs now in a clone of the PR's repo (its git origin) on the PR's head branch, never one pr-watch started (its
-  reviews, its messenger, the runner's builds) nor the channel's review. One: it is told with no press (the open
-  findings first, then each new review's result, a mark you set on the card, and each message the review writes to
-  it), and the box says "Telling API-12 (idle) · told 12:41 (f1, f2)". Several: the one whose log was written last
-  is told, and the box lists only those, it first, to pick another (kept for that PR while it is on the branch).
-  None: nothing is sent, the box says so, and the hook tells the next one at its first prompt. A Claude Code without
-  session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell <name> again" sends
-  the open findings once more (also after a message held or not delivered). Each message is built from fixed
-  templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and ListAgents, in the
-  state folder, within 2 min; a message Claude Code holds for an approval is said on the box with one info in Errors
-  and the next one still goes; one its session's log did not take in 2 min is "not delivered". Only on the Mac.
+  reviews, its messenger, the runner's builds) nor the channel's review. One: with the PR's own Auto-fix on, it is
+  told with no press (the open findings first, then each new review's result, a mark you set on the card, and each
+  message the review writes to it), and the box says "Telling API-12 (idle) · told 12:41 (f1, f2)". Several: the one
+  whose log was written last is told, and the box lists only those, it first, to pick another (kept for that PR while
+  it is on the branch). None: nothing is sent, the box says so, and the hook tells the next one at its first prompt.
+  A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
+  <name> again" sends the open findings once more (also after a message held or not delivered). Each message is built
+  from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
+  ListAgents, in the state folder, within 2 min; a message Claude Code holds for an approval is said on the box with
+  one info in Errors and the next one still goes; one its session's log did not take in 2 min is "not delivered".
+  Only on the Mac.
   Why: the maintainer: "we gotta signal a dev session from another session that a channel needs listening to", "if
   it can be done with code it's even better, with hardcoded prompts with variables like channel name and so on",
   then "actually I don't see a point for a picker for a session, we know the PRs branch, just find the session with
@@ -494,9 +504,9 @@ shipped is in `CHANGELOG.md`.
   opened by itself or by Open channel, a later review's new findings. The finding shows "in api-199 since 20:58",
   muted, until a message from another side (not the review, not pr-watch, not an ack, leave or close) names its id or
   the channel closes; a press meanwhile sends nothing. Send all sends only the others, and is gone while every open
-  finding is in the channel unanswered. Open channel stays. With Auto-fix off, nothing in the channel reaches your
-  session by itself, so a finding in it is not "sent" to you: Send stays on every open finding, and a press tells
-  the session on the PR's branch those findings (the channel gets only the ones not in it yet).
+  finding is in the channel unanswered. Open channel stays. With the PR's own Auto-fix off, nothing in the channel
+  reaches your session by itself, so a finding in it is not "sent" to you: Send stays on every open finding, and a
+  press tells the session on the PR's branch those findings (the channel gets only the ones not in it yet).
   Why: the maintainer: "queue first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I
   have to always press send all to channel with autofix on?", "should we gray out send (all) to channel if autofix is
   on?" (by what the channel holds, not by the switch): a channel opened by itself held f1, the card still offered
@@ -1092,6 +1102,8 @@ shipped is in `CHANGELOG.md`.
   And by about 4.5 KB for a rule's repo that follows a rename (`ui/rulerepo/`: the dropdown keeps the repo the rule
   means, a repo no longer watched in red, each rule's repo kept when the form is drawn again unsaved): a new short
   name must show in every rule as it is typed.
+  And by about 2.7 KB for each PR's own Auto-fix (`ui/autofix/`: the card's switch and what it sent, its gallery
+  states): the switch sits on every My PRs card and must flip at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

@@ -74,10 +74,10 @@ keeps it up while someone looks at it.
                            answers {"ask": {title, sub, most, quietUntil}} and saves nothing until it comes again
                            with "ack" (the page's warning, OK), unless an OK before keeps it quiet (1 d, 1 w, then
                            4 w); a Settings save that raises one asks the same way, or
-                           {"action": "channel-open"|"channel-send"|"channel-close"|"channel-tell", "repo": "<short
+                           {"action": "channel-open"|"-send"|"-autofix"|"-close"|"-tell", "repo": "<short
                            name>", "pr": <number>, …}: a channel press on a My PRs card (dashboard/minechannel.py:
-                           Open channel, Send to channel, Close, the box's Stop telling, Tell again, a session
-                           picked), only on the Mac, or
+                           Open channel, Send to channel, its Auto-fix, Close, the box's Stop telling, Tell again,
+                           a session picked), only on the Mac, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -914,7 +914,7 @@ def status():
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
-    data["autoFix"] = {"on": channelwords.auto_fix(config)}   # whether your session on a PR's branch is told (bin/devtell.py)
+    data["autoFix"] = {"on": channelwords.auto_fix(config)}   # Enable Auto-fix: each card's own (bin/autofix.py)
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}

@@ -27,7 +27,7 @@ const channelUi = (() => {
     failed: t => ` · not sent: ${t.told.notice}`};      // what came of the last message (bin/devtell.py)
   const told = (t, when) => `told ${when(t.told.at)} (${t.told.what})` + (TOLD[t.told.status] || (() => ""))(t);
   const TELL = {                                       // who pr-watch tells, in words
-    off: (t, when) => "Auto-fix off: nothing is sent by itself" + (t.told ? ` · ${t.name}, by Send: ${told(t, when)}` : ""),
+    off: (t, when) => "Auto-fix off for this PR: nothing is sent by itself" + (t.told ? ` · ${t.name}, by Send: ${told(t, when)}` : ""),
     none: t => `No Claude session on ${t.branch}: the next one you open there is told at its first prompt`,
     telling: (t, when) => `Telling ${t.name} (${t.busy ? "busy" : "idle"})` + (t.told ? " · " + told(t, when) : ""),
     stopped: t => `Not telling ${t.name}: stopped on this card`,
@@ -72,7 +72,7 @@ const channelUi = (() => {
 
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opens = c => !c || !!c.closing || !!c.closed;   // a press opens a channel: its join line is copied
-  const inChannel = (pr, f) => !!(state.autoFix && state.autoFix.on)   // Auto-fix off: nobody is told by itself, so
+  const inChannel = (pr, f) => !!(pr.autoFix && pr.autoFix.on)   // its Auto-fix off: nobody is told by itself, so
     && !opens(pr.channel) && (pr.channel.sent || {})[f.id];   // Send stays (it tells your session); else: not answered
   function sendButton(pr, finding, local) {             // "in api-199 since 20:58" until the channel answers it
     if (!local || finding.mark) return "";

@@ -15,7 +15,7 @@ As a command (used by the shell scripts):
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-rebase <true|false> [<name>]   Auto-rebase (bin/rebase.py) on/off: everywhere, or for one repo
-    prwatch.py set-auto-fix <true|false>   Auto-fix on/off: a session that joins its PR's channel fixes and stages
+    prwatch.py set-auto-fix <true|false>   Enable Auto-fix on/off: each My PRs card's own Auto-fix (bin/autofix.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count

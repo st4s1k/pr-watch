@@ -41,7 +41,7 @@ order, from least: Everyone < a repo < a group < a login < a repo + a group < a 
   rule"): off, only PRs a more specific rule turns on are reviewed by themselves. To stop every review: Shut down (or
   Manual, which stops the checks). Auto-rebase and Enable Auto-fix stay switches
   on My PRs (they concern your own PRs, not who a review is for).
-- **Drag** by the grip within a group (the order matters only there: the lower wins); a drag into another group is
+- **Drag** by the grip within a group (the order matters only there: the higher wins); a drag into another group is
   refused: the dashed drop line in red, "can't drop here", and the reason under the lifted rule ("An author's rule
   always wins over a repo's, wherever it sits: it stays in Authors or Repo + author.").
 
@@ -49,8 +49,8 @@ order, from least: Everyone < a repo < a group < a login < a repo + a group < a 
 
 Computed exactly from the watched repos and the groups' members (finite), shown in amber under the rule, never
 blocking Save:
-- **Never applies** (shadowed): more specific or lower rules cover every PR it matches, for every setting it sets.
-- **Disagrees with … for <login>: the lower wins** (overlap at the same level with different values).
+- **Never applies** (shadowed): more specific or higher rules cover every PR it matches, for every setting it sets.
+- **Disagrees with … for <login>: the higher wins** (overlap at the same level with different values).
 - **Changes nothing** (redundant): it sets what would apply anyway.
 - And, plain grey, "wins over <rule> for <who>" where it overrides another.
 (Theory: the anomalies of firewall rule tables, Al-Shaer & Hamed 2004: shadowing, correlation, redundancy.)

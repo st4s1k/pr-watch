@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a failed session is cleaned up and the next PR starts passes again
+- **Fixed** The test that a failed review session is cleaned up and the next PR's review starts never saw the failed
+  session's window: since "A queued review starts at once while its queue has a free worker" the pass starts in the
+  middle of the check, its test Claude Code failed at once, and the end of that same check cleaned it up before the
+  test could look. The test's Claude Code now fails when the test says, between two checks, as the test means. The
+  app is unchanged.
+
 ## v1.82.1 · 2026-10-06
 
 ### The test that a queued review waits while every worker is busy passes again

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.2 · 2026-10-06
 
 ### The install-copy test passes every time
 - **Fixed** test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder failed now and then in full runs.

@@ -25,7 +25,7 @@ const pickMenu = (() => {
       ${hours.on ? html`<span class="pm-times">
           ${timeField("pmFrom", "Working hours from (24 h)", hours.from, from => save({from}))}<span aria-hidden="true">–</span>
           ${timeField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>`
-        : html`<span class="pm-off">off: the same at any hour</span>`}
+        : html`<span class="pm-off">off: same at any hour</span>`}
     </div>`;
   };
 

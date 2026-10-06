@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings' Model per review and the panel's Working hours row fit their boxes again
+- **Fixed** Settings → Reviews, Model per review: its rows take one column, the captions hidden, by the width they
+  have, not the window's. In windows of about 700 to 870 px the two lists wrapped and the Model and Effort captions
+  stacked over the first list; in the component gallery's narrow frame the rows were cut.
+- **Fixed** The menu-bar panel's check menu with Working hours off: the row ran past the menu's right edge since the
+  "?" after Working hours took its room. It fits on one line again: the switch gives back the empty sides around its
+  smaller track, and the note says "off: same at any hour" (the dashboard's menu keeps "off: the same at any hour").
+
 ## v1.85.0 · 2026-10-06
 
 ### A question circle next to each switch says what it does

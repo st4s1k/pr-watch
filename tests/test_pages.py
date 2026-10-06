@@ -7052,7 +7052,7 @@ class Pages(unittest.TestCase):
                 " && (e.getBoundingClientRect().right > o.right - 11 || e.getBoundingClientRect().left < o.left + 11)).map(e => e.className || e.tagName); })($('everyMenu'))")
         line = "manual 1m 5m 15m 30m 1h duration"
         for hours, want, lit in (
-                ("{on: false, from: '08:00', to: '19:00'}", ["Working hours?off: the same at any hour", "pm-sep", "Check every", line], ["manual"]),
+                ("{on: false, from: '08:00', to: '19:00'}", ["Working hours?off: same at any hour", "pm-sep", "Check every", line], ["manual"]),
                 ("{on: true, from: '08:00', to: '19:00', window: '08:00–19:00', active: true, afterEvery: 3600}",
                  ["Working hours?–", "pm-sep", "During hours", line, "After hours", line], ["manual", "1h"])):
             with self.subTest(hours=hours):

@@ -91,6 +91,18 @@ class Components(unittest.TestCase):
             urllib.request.urlopen(f"{self.base}/gallery?t=wrong", timeout=30)
         self.assertEqual(refused.exception.code, 403, "the token, as every page")
 
+    def test_the_model_rows_follow_their_own_width_not_the_window(self):
+        """Settings' "Model per review" in a narrow box of a wide window (the gallery's frame, a sheet in a window of
+        620 to 800 px): one column, no captions, as on a phone; with room, the label left and the lists in a row under
+        their captions."""
+        page = self.page("/gallery?only=reviewmodels", "document.querySelectorAll('.gstate').length > 0")
+        layout = ("(f => [getComputedStyle(f.querySelector('.mrow')).gridTemplateColumns.split(' ').length,"
+                  " getComputedStyle(f.querySelector('.mhead')).display])(document.querySelector('.gstate .field.models'))")
+        self.assertGreater(page.js("innerWidth"), 620)
+        self.assertEqual(page.js(layout), [1, "none"], "the gallery's 340 px: one column")
+        page.js("document.querySelectorAll('.gstate').forEach(f => f.style.width = '720px'); 0")
+        self.assertEqual(page.js(layout), [2, "flex"], "with room: two columns, the captions")
+
     def test_the_repos_list_renders_only_its_own_changes_and_a_refused_switch_goes_back(self):
         """The Repos list is the first component: the page's read puts its slice in the store; an unchanged slice
         renders nothing, a changed one only the list; a switch the server refuses shows the server's state again."""

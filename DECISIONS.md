@@ -1269,6 +1269,8 @@ shipped is in `CHANGELOG.md`.
   And by about 7 KB for the "?" after each switch's name (`ui/switchhelp/`, its gallery states, and every switch's
   words from `bin/switchhelp.py` in the page): the switches are always shown and their words must show at once; the
   switches' old hover titles, which said the same in other words, went.
+  And by about 0.15 KB for two cuts the gallery found: Model per review's rows take one column by their own width
+  (a container query), not the window's; the panel's Working hours row gets back its switch's empty sides.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

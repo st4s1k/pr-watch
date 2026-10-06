@@ -25,7 +25,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
+    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95], ['tools-all', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')

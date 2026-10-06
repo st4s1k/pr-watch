@@ -717,11 +717,19 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
   "how about running it but only if there are conflicts, it may comment suggestions and solutions".
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
-  or conflicts, blue reviewing, grey queued or not reviewed, green clean, on the card's edge and in a word on its
-  first line. The ones that need you come first and open; the rest are one line. A click on the first line opens or
-  folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
+  or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
+  word on its first line. The ones that need you come first and open; the rest are one line. A click on the first
+  line opens or folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
   mockup: "I want all of them to be collapsible".
+- **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
+  conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
+  "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
+  this branch", Copy as prompt kept. A conflict with that PR: red **Conflicts**; a rebase of it that skipped, behind
+  main, or behind a base branch no open PR has: red, as before.
+  Why: asked "red 'needs you', or quiet grey 'base moved'?", the maintainer, 2026-10-05: "ok" to grey, red only when
+  the move makes a conflict; rebasing on every push of the base PR is churn, the rebase that counts comes when the
+  base merges, and Auto-rebase does that one.
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
   repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it
@@ -1274,6 +1282,9 @@ shipped is in `CHANGELOG.md`.
   switches' old hover titles, which said the same in other words, went.
   And by about 0.15 KB for two cuts the gallery found: Model per review's rows take one column by their own width
   (a container query), not the window's; the panel's Working hours row gets back its switch's empty sides.
+  And by about 0.7 KB for Base moved on a My PRs card built on another open PR (`ui/rebase/`: its grey word and
+  muted line, red again on a skipped rebase, the band's count, the tour's words): the words of every card behind
+  its base.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

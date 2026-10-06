@@ -2445,10 +2445,10 @@ def activity(text):
 
 def config_changes(old, new, values=False):
     """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
-    change; a repo by its own keys): "check_interval", "working_hours.from", "repos.web.auto_review",
+    change; a repo by its own keys; a kind of review by the model and effort it runs with): "check_interval",
     "repos.web added". values: (key, old value, new value) each instead (None, None for a repo added or removed)."""
-    before, after = expand(old), expand(new)
-    changes = []
+    import reviewmodels                                 # it imports this module back: here, not at the top
+    (before, after), changes = (reviewmodels.as_read(expand(one)) for one in (old, new)), []
 
     def walk(one, two, path):
         for key in sorted(set(one) | set(two)):

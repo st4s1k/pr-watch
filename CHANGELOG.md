@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.0 · 2026-10-06
 
 ### Up to 8 workers per review queue; past 4 the question says what each one takes
 - **Changed** Each review queue (PR reviews, My PRs) takes 1 to 8 workers, up from 4: ▲ greys at 8 ("8 at most"),

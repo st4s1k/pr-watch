@@ -46,5 +46,8 @@ def read(path=FILE):
 
 
 if __name__ == "__main__":
-    s = read()[sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] == "bugs" else ""]
-    print(s["model"], s["effort"], "on" if s["workflows"] else "off")
+    s = read()["bugs" if "bugs" in sys.argv[1:] else ""]
+    effort = s["effort"]
+    if effort == "default" and "--says-default" not in sys.argv:   # a runner loop started before 2026-10-07 passes
+        effort = "xhigh"                                            # what it reads as --effort, and claude takes no
+    print(s["model"], effort, "on" if s["workflows"] else "off")    # "default": its old default, till its restart

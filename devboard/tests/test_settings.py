@@ -31,6 +31,19 @@ def write(path, text):
         f.write(text)
 
 
+class Line(unittest.TestCase):
+    def test_default_effort_said_only_to_a_caller_that_passes_no_effort_for_it(self):
+        with tempfile.TemporaryDirectory() as d:                    # a copy: never the live state/sessions.json
+            os.makedirs(os.path.join(d, "runner"))
+            for name in ("settings.py", "paths.py"):
+                shutil.copy(os.path.join(TOOLS, "runner", name), os.path.join(d, "runner", name))
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(d, "runner", "settings.py"), *a],
+                                            capture_output=True, text=True).stdout
+            self.assertEqual(run("", "--says-default"), "default default off\n")
+            self.assertEqual(run("bugs", "--says-default"), "default default off\n")
+            self.assertEqual(run(""), "default xhigh off\n")       # a loop from before: claude takes no --effort default
+
+
 class Read(unittest.TestCase):
     def test_what_the_board_wrote_each_part_checked_the_defaults_otherwise(self):
         with tempfile.TemporaryDirectory() as d:

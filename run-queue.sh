@@ -84,7 +84,7 @@ first_item() {                      # the first queue item's bold title, from WO
 session() {                         # session <prompt file or text> <label>: runs one headless session, prints its last line.
   local start out prompt=$1 sid="" cuts=0 model effort flows   # It starts once ready; one the network or a Pause cut
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ); mkdir -p "$T/sessions"   # off goes on in the same session when it is green again
-  read -r model effort flows <<<"$(/usr/bin/python3 "$T/runner/settings.py" "$LANE")"   # (at most 6 times). Its model,
+  read -r model effort flows <<<"$(/usr/bin/python3 "$T/runner/settings.py" "$LANE" --says-default)"   # (at most 6 times). Its model,
   [ "$model" = default ] && model=""  # effort and workflows: the dev board's for this lane (state/sessions.json), read
   [ "$effort" = default ] && effort=""   # ("default": no --model, no --effort, Claude Code's own)
   if [ "$flows" = on ] && [ "$2" = build ]; then   # once: a session keeps them to its end

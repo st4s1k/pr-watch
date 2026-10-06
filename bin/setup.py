@@ -52,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background  # noqa: E402
+import claudelogin  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
@@ -362,11 +363,7 @@ def optional_checks(raw, brew):
     if claude:
         _, version = run([claude, "--version"], timeout=15)
         version = version.strip().splitlines()[0] if version.strip() else ""
-        if run([claude, "auth", "status"], timeout=30)[0] == 0:
-            items.append(item("optional", "ok", f"Claude Code {version}, logged in", key="claude"))
-        else:                                             # a background review would wait at its login screen
-            items.append(item("optional", "missing", f"Claude Code {version} is not logged in (automatic reviews)",
-                              "claude auth login", key="claude"))
+        items.append(item("optional", *claudelogin.setup_line(claude, version), key="claude"))
     else:
         items.append(item("optional", "optional", "Claude Code (automatic reviews)",
                           "brew install --cask claude-code" if brew else CLAUDE_DOWNLOAD,

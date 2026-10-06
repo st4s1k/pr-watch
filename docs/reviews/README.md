@@ -219,6 +219,9 @@ When a pass cannot start:
 - Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in the queue
   and are tried again at each check, one notification says why, and the header says **Background reviews not
   starting** until one starts.
+- A login check that does not answer in 30 s (`claude auth status` takes about 24 s on a busy Mac) is not "not logged
+  in": it says **did not answer its login check**, with no login fix, and the PRs are tried again at each check. A
+  good answer is kept 10 min, so the starts after it do not wait for the check again.
 - A repo whose folder, clone or fetch fails holds back only its own PRs.
 - The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
   says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `tmux

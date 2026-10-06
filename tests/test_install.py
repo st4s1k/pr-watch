@@ -70,6 +70,11 @@ class Installer(unittest.TestCase):
             out = box.run(["./install.sh", "--check"], env={"FAKE_CLAUDE": "logged-out"}).stdout
             self.assertIn("MISSING   Claude Code 2.9.0 (Claude Code, fake) is not logged in (automatic reviews)\n"
                           "            fix: claude auth login\n", out)
+            out = box.run(["./install.sh", "--check"], env={"FAKE_CLAUDE": "slow-login",   # a busy Mac: not logged out
+                                                            "PR_WATCH_LOGIN_SECONDS": "0.5"}).stdout
+            self.assertIn("SKIPPED   Claude Code 2.9.0 (Claude Code, fake) did not answer its login check in 0.5 s "
+                          "(automatic reviews)\n", out)
+            self.assertNotIn("claude auth login", out)
             out = box.run(["./install.sh", "--check"], env={"PR_WATCH_TMUX": os.path.join(box.home, "no-tmux")}).stdout
             self.assertIn("OPTIONAL  tmux (automatic reviews run in the background, in a session you can open)\n"
                           "            to enable: brew install tmux\n", out)

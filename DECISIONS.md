@@ -1330,3 +1330,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
   Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").
   4 jobs, not 6, since 2026-10-04 (the maintainer: "yes"): at 6 the load reached 70 and Chrome timed out.
+- **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
+  with no answer in it, is "not logged in" and its fix; a check that does not answer in 30 s is "did not answer its
+  login check", with no login fix, and the PRs wait for the next check. A good answer is kept 10 min
+  (bin/claudelogin.py).
+  Why: on the maintainer's Mac the check takes about 24 s even when logged in, more while builds run; reviews said
+  "not logged in" twice in a day (2026-10-06) while Claude Code was logged in all day.

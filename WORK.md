@@ -41,18 +41,6 @@ Auto-rebase has one switch, not one per repo.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A slow `claude auth status` is not "not logged in".** *(S · bug)* Seen 2026-10-06 (the maintainer's screenshot of
-   Errors → Health): "Background reviews: none started since 16:10: Claude Code is not logged in (claude auth login)",
-   twice today (14:16 billing #78, 16:10 trading #190), while Claude Code was logged in all day. Cause:
-   background.start runs `claude auth status` with a 30 s timeout and counts a timeout as logged out; on this Mac it
-   takes about 24 s when logged in (measured 16:12: exit 0, `"loggedIn": true`, 24.2 s), more while builds and the
-   tests job run. Fix: logged in only on `"loggedIn": false` in its JSON or a non-zero exit with no JSON; a timeout or
-   no answer is "Claude Code did not answer its login check in <n> s" (not the login Fix), the PR waits and is tried
-   at the next check as now; a good answer is kept 10 min so each start does not wait for the check again.
-   Background reviews' health line and the Errors entry say the right one. Tests: a status that times out does not
-   say "not logged in" and starts nothing; `"loggedIn": false` still says log in; a good answer within 10 min skips
-   the next run of the command.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

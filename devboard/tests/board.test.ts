@@ -2,10 +2,10 @@
 // Sessions and Log, Watch.
 import { expect, test } from 'claude-code/testing'
 import { WIDE } from '../hooks/components/Board.tsx'
+import type { Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
 import { BY_YOU, EVERY, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPING, STUCK, WATCHED } from './fixtures.ts'
 import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, said, stubs } from './kit.tsx'
-import type { Node } from '../hooks/layout.ts'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])

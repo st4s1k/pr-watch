@@ -1,11 +1,11 @@
 // Toasts and the notifications they leave: each event once per session, from the 30 s timer, kept until dismissed.
 import { expect, test } from 'claude-code/testing'
+import { inFlow } from '../hooks/layout.ts'
+import type { BoardData } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
 import { noteTone, toasts } from '../hooks/toasts.ts'
-import type { BoardData } from '../hooks/model.ts'
 import { BUGS_STOPPED, FAILING, RUNNING, STOPPED } from './fixtures.ts'
 import { board, find, has, labels, must, opened, runs, start, stubs, texts } from './kit.tsx'
-import { inFlow } from '../hooks/layout.ts'
 
 test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
   const later = { ...STOPPED, releases: [{ tag: 'v1.73.0', when: '11:58', titles: ['The tests never show a notification'], cost: 8.6 }, ...STOPPED.releases!] }

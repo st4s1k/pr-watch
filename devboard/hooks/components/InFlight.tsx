@@ -7,7 +7,7 @@ import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { drawing } from '../ui/context.ts'
-import { After, Journey, meta, StageCard, StageLine } from './flight.tsx'
+import { After, Journey, meta, StageCard, StageLine } from './Flight.tsx'
 import { watchLines } from './Watch.tsx'
 
 type InFlightProps = { data: BoardData; width: number; wide: boolean; watching: boolean; onWatch: () => void; grow?: boolean }

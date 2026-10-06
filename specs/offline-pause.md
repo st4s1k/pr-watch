@@ -41,6 +41,11 @@ Claude Code is not logged in" (severity error: the CLI says "not logged in" when
   "not logged in" during a pause) goes back to the queue's top and goes on in the same session (`claude --resume`,
   or its tmux window gets "continue") when green; its time limit does not count the pause. On others' PRs its
   "reviewing" lock stays with "paused: no network", so nothing merges half-reviewed.
+- **Sleep** (the maintainer, 2026-10-06: "what if mac goes to sleep"): time the Mac sleeps does not count toward a
+  review's time limit (bin/background.py checks `startedAt + limit` by the wall clock, so a review the lid closed
+  on is stopped "over its 30 min limit" at wake and tried again; count only awake, unpaused time, e.g. from the
+  clock that does not run in sleep, CLOCK_UPTIME_RAW, or by subtracting the gaps the timer's beat sees). At wake the
+  network may take seconds to come back: the first failures are the pause, not errors.
 - **Goes on**: while paused, the health check runs every 30 s (not more: it costs one gh call). Green: paused is
   cleared, a check starts at once (as Check now), the queue goes on. Work that needs neither GitHub nor Claude never
   waits (the dashboard, reading local files, the phone page on the same Wi-Fi).
@@ -67,3 +72,4 @@ Claude Code is not logged in" (severity error: the CLI says "not logged in" when
 - A review session cut off by the drop goes back to the top and goes on in the same session; its time limit counts
   without the pause; its lock on others' PRs says "paused: no network" and stays.
 - With the network up, a 404 and a GraphQL error are reported as today.
+- A review whose Mac slept 2 h mid-pass is not stopped for its time limit at wake; its awake minutes count.

@@ -108,6 +108,10 @@ offline() {                         # the last session died on the network, the 
     | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network\\|not logged in"
 }                                   # outage; "Not logged in" after the VPN dropped, 2026-10-06: the maintainer "retry on it too")
 
+slept() {                           # seconds this Mac has slept since boot: the clock that counts sleep minus the one that
+  /usr/bin/python3 -c 'import time; print(int(time.clock_gettime(time.CLOCK_MONOTONIC) - time.clock_gettime(time.CLOCK_UPTIME_RAW)))'
+}                                   # does not (a lid closed mid-run: its timeouts fail tests that are fine)
+
 named() {                           # named <suite log>: each failed test and its first error line, in queue.log
   /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
 }
@@ -121,9 +125,10 @@ suite() {                           # suite <sha> [quick]: 0 when the full suite
     grep -q '^ALL CHECKS PASSED' "$log" && { say "  quick checks ${sha:0:7} (text only): $(tail -1 "$log")"; return 0; }
   fi
   [ -n "${2:-}" ] && { what="quick checks"; mods=$(/usr/bin/python3 "$T/runner/quick-modules.py" "$TEST" "$sha"); }
-  local t0=$SECONDS                 # the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
+  local t0=$SECONDS z0; z0=$(slept)   # the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
   (cd "$TEST" && TEST_JOBS=4 tests/run.sh $mods > "$log" 2>&1)
   grep -q '^ALL CHECKS PASSED' "$log" && { say "  $what ${sha:0:7}: $(tail -1 "$log") · $(( (SECONDS - t0) / 60 )) min"; return 0; }
+  [ $(( $(slept) - z0 )) -gt 60 ] && { say "  $what ${sha:0:7}: the Mac slept during the run: it does not count, run again"; return 3; }
   local failed; failed=$(grep -E '^== failed: ' "$log" | sed -E 's/^== failed: ([^ ]+).*/\1/' | sed -E 's/ [0-9]+\/[0-9]+$//' | sort -u | tr '\n' ' ')
   [ -z "$failed" ] && { say "  $what ${sha:0:7}: $(tail -1 "$log") (see $log)"; SUITE_LOG=$log; return 1; }
   local names k rerun=$failed      # only the tests that failed, not their whole class (2026-10-04: test_pages alone took 25 min
@@ -299,7 +304,7 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
 }
 
 tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds
-  local tag sha
+  local tag sha rc
   while :; do
     quiet_git -C "$REPO" fetch -q --tags origin
     tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
@@ -308,7 +313,10 @@ tests_job() {                       # the tests job: the full suite on each new 
     elif [ -n "$tag" ] && [ "$tag" != "$(cat "$T/.tested-tag" 2>/dev/null)" ]; then
       sha=$(git -C "$REPO" rev-list -n1 "$tag")
       say "tests $tag: the full suite, beside the builds"; tests_state running "$tag"
-      if suite "$sha"; then
+      suite "$sha"; rc=$?
+      if [ $rc = 3 ]; then          # the Mac slept through it: no bugs from that run, the same tag again
+        continue
+      elif [ $rc = 0 ]; then
         say "tests $tag: passed"; tests_state passed "$tag"
       else
         tests_state failed "$tag"; queue_bugs "$tag" "$SUITE_LOG"

@@ -600,15 +600,18 @@ def clone():
 
 
 def slow():
-    """FAKE_GH_SLOW: the tests' clock file moves on, written whole (the watcher reads it meanwhile)."""
+    """FAKE_GH_SLOW: the tests' clock file moves on, written whole (the watcher reads it meanwhile), under the lock:
+    the cards' read runs gh calls side by side, and each moves it on once (outside the lock, two that read the same
+    time moved it on once, and one wrote over the other's .tmp)."""
     step, clock = os.environ.get("FAKE_GH_SLOW"), os.environ.get("PR_WATCH_NOW")
     if not (step and clock and os.path.isfile(clock)):
         return
-    with open(clock) as source:
-        moment = datetime.strptime(source.read().strip(), "%Y-%m-%dT%H:%M:%SZ") + timedelta(seconds=float(step))
-    with open(clock + ".tmp", "w") as out:
-        out.write(moment.strftime("%Y-%m-%dT%H:%M:%SZ"))
-    os.replace(clock + ".tmp", clock)
+    with Locked():
+        with open(clock) as source:
+            moment = datetime.strptime(source.read().strip(), "%Y-%m-%dT%H:%M:%SZ") + timedelta(seconds=float(step))
+        with open(clock + ".tmp", "w") as out:
+            out.write(moment.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        os.replace(clock + ".tmp", clock)
 
 
 def gate():

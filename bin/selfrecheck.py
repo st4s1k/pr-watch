@@ -103,9 +103,14 @@ def decide(repo, pr, old, rebase=None):
                                "a bad revision: git fetch origin first)"]
 
 
+def full(begun):
+    """True for a full pass: its start file's KEY says so (self-end copies it into the findings file it reads)."""
+    return begun.get(KEY) == "full"
+
+
 def fields(old, begun, head):
     """The record's "fullHead" and "recheck" after a pass (begun: its start file's KEY): a full pass is the new full
     review; any other (a recheck, a pass on the text, the channel's reading of a push) keeps the earlier one, and a
     record from before them was a full review at its head."""
-    full = head if begun.get(KEY) == "full" else old.get("fullHead") or old.get("head")
-    return {**({"fullHead": full} if full else {}), **({"recheck": True} if begun.get(KEY) == "recheck" else {})}
+    last = head if full(begun) else old.get("fullHead") or old.get("head")
+    return {**({"fullHead": last} if last else {}), **({"recheck": True} if begun.get(KEY) == "recheck" else {})}

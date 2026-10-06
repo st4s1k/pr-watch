@@ -1,3 +1,4 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 // ticketboard's layout: read.py's JSON laid out as rows for a given width. Pure, no $.
 // A row is { key, segs, hover }; a seg is text { t, c, b, d }, a button { btn }, or a painted strip { paint, alt }:
 // register.js draws `paint` as a Raster in the terminal and its `alt` text elsewhere. c is a tone (green, blue,

@@ -228,10 +228,10 @@ class ReviewFacts(unittest.TestCase):
     def test_a_lock_text_one_check_saw_change_is_as_old_as_that_check_also_for_the_next_one(self):
         """The check is a new process each time: when it saw a lock's text change is kept in the cards it wrote
         (bodySum, seenAt), as the server kept it in its memory before."""
-        rev = review(9, "CHANGES_REQUESTED", "### reviewing: step 2 of 6, Ticket", minutes_ago=30)
-        first = cardread.review_facts(ME, 1, [rev], "https://x/pull/1")["lock"]
+        rev = review(9, "CHANGES_REQUESTED", "### \U0001F7E1 reviewing: step 2 of 6, Ticket", minutes_ago=30)
+        first = cardread.review_facts(ME, 1, [rev], "https://x/pull/1")["lock"]   # a lock by its exact format
         self.assertIsNone(first["seenAt"])
-        moved = dict(rev, body="### reviewing: step 3 of 6, Code")
+        moved = dict(rev, body="### \U0001F7E1 reviewing: step 3 of 6, Code")
         at = datetime.now(timezone.utc).replace(microsecond=0)
         second = cardread.review_facts(ME, 1, [moved], "https://x/pull/1", before=first, now=at)["lock"]
         said = at.strftime("%Y-%m-%dT%H:%M:%SZ")

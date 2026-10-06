@@ -64,8 +64,9 @@ test('errors: every status in words', () => {
     .toBe("End the errors loop's triage session (pid 9100, 1 min in)? Its error records come again in the next batch.")
 })
 
-test('errors: every line fits, folded and open, 60 to 140 columns', () => {
+test('errors: every line fits, folded and open, 60 to 140 columns; a long title is cut, never where it is', () => {
   for (const cols of [60, 80, 110, 140]) for (const errors of [false, true]) fits(board(WITH_ERRORS, cols, { errors }), cols)
+  expect(said(must(board(WITH_ERRORS, 60, { errors: true }), 'e-o-3'))).toBe('  → bug queued: A failed watc… · fixed in v1.88.1 · done')
 })
 
 test('× clears that error and Clear done every finished one: gone at once, errorwatch.py told, then read again', async ($, on) => {

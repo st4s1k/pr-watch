@@ -4,6 +4,7 @@
 // first, each its time, severity and message, under it what the triage decided and where it is now; × on each
 // finished one and Clear done
 import type { ErrorCounts, ErrorRow, Tone } from '../model.ts'
+import { cut, width } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
@@ -29,10 +30,17 @@ function decided(e: ErrorRow) {
   }
 }
 
-// The line under an error: "→ bug queued: <title> · building", "→ network drop, nothing queued · done"
-export function afterWords(e: ErrorRow) {
-  if (!e.outcome) return '→ ' + e.status
-  return '→ ' + decided(e) + ' · ' + e.status + (e.done && e.status !== 'done' ? ' · done' : '')
+// The line under an error, what was decided and where it is: "→ bug queued: <title>", " · building"
+function after(e: ErrorRow): [string, string] {
+  if (!e.outcome) return ['→ ' + e.status, '']
+  return ['→ ' + decided(e), ' · ' + e.status + (e.done && e.status !== 'done' ? ' · done' : '')]
+}
+export const afterWords = (e: ErrorRow) => after(e).join('')
+
+// Cut in what was decided (a long title), never in where it is
+function afterLine(e: ErrorRow, w: number) {
+  const [what, where] = after(e)
+  return cut('  ' + what, w - width(where)) + where
 }
 
 const afterTone = (e: ErrorRow): Tone =>
@@ -51,7 +59,7 @@ export function Errors({ rows, counts, width, open, onFold, onClear }: ErrorsPro
       {open ? rows.flatMap((e, i) => [
         <Line key={'e-' + i} width={iw} buttons={e.done ? [{ key: 'e-x-' + i, label: '×', onPress: () => onClear(e.id) }] : []}
           segs={[{ t: e.time + '  ', c: 'inactive' }, { t: e.severity + '  ', c: SEVERITY[e.severity] || 'inactive' }, { t: e.message }]} />,
-        <Line key={'e-o-' + i} width={iw} segs={[{ t: '  ' + afterWords(e), c: afterTone(e) }]} />,
+        <Line key={'e-o-' + i} width={iw} segs={[{ t: afterLine(e, iw), c: afterTone(e) }]} />,
       ]) : null}
     </BoardCard>
   )

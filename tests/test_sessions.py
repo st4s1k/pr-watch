@@ -3062,6 +3062,7 @@ class PrivateReview(unittest.TestCase):
         self.review_mine()
         self.assertTrue(self.reviewed(MINE))
         self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
+        first = self.sessions()["pr-watch-api-199"]["session"]
         again = self.review_mine()
         self.assertEqual((again.returncode, again.stdout), (0, "api #199: review starting in the background\n"),
                          again.stderr)
@@ -3069,6 +3070,9 @@ class PrivateReview(unittest.TestCase):
         prompt = self.claude_args()[-1][0]
         self.assertTrue(prompt.startswith("Review your own PR 199 "), "a full review, not a recheck: " + prompt[:60])
         self.assertNotIn("--recheck", prompt)
+        second = lambda: self.sessions()["pr-watch-api-199"]
+        self.assertTrue(self.box.wait_for(lambda: second()["session"] != first and second().get("passEndedAt"),
+                                          step=0.1), "the full pass ends (until then: its review runs already)")
         public = self.box.run([CTL, "review-now", "api", "199"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(public.stderr, "api #199 is your own PR: no review\n", "the public pass stays refused")
 

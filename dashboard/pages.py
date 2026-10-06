@@ -13,7 +13,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/shell/shell.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js", "ui/rebase/rebase.js",
          "ui/whatsnew/whatsnew.js", "ui/duration/duration.js", "ui/pickmenu/pickmenu.js", "ui/channel/channel.js",
          "ui/autofix/autofix.js", "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
-         "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js")
+         "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/queuestart/queuestart.js")
 UI_CSS = ("ui/shell/shell.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css", "ui/rebase/rebase.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/channel/channel.css",
           "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",

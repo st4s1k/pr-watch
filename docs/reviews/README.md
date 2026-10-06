@@ -76,7 +76,8 @@ inside tmux, so it survives a dashboard restart and you can open it.
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
   of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 4, default 1; ▲ ▼ on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
-  hours; the next starts when a pass ends. A higher number asks first, as more workers use more usage; a lower one stops nothing that runs.
+  hours, at once: the check starts it right after it read that PR's repo, not at the end of the check; the next
+  starts when a pass ends (between two checks the next 10 s tick starts it). A higher number asks first, as more workers use more usage; a lower one stops nothing that runs.
 - Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`). A repo
   with its own local folder takes one pass at a time there; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes

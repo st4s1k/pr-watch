@@ -288,8 +288,9 @@ shipped is in `CHANGELOG.md`.
   and mine PRs, on the PR card". It replaces "Review now follows the rules of an event" (only a PR with something new
   since its last pass), whose limits stay: they keep automatic review within a usage plan, and the button is not a
   way around them.
-- **A card in line has Go first: it sends that PR to the front, as Review now would.** Several go in press order;
-  the pass that runs is never stopped; `review-now` / `review-mine` on a PR in line do the same ("moved to the
+- **A card in line has Go first: it sends that PR to the front, as Review now would.** Only while every worker of its
+  queue is busy (and in Manual or after Shut down, where nothing starts it by itself): a PR a free worker takes has
+  none, and the panel's row says "starting". Several go in press order; the pass that runs is never stopped; `review-now` / `review-mine` on a PR in line do the same ("moved to the
   front"). A retry after its time limit still waits last, unless Go first sends it.
   Why: the maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?" (none, and the
   command answered "in line already").
@@ -591,6 +592,19 @@ shipped is in `CHANGELOG.md`.
   up/down like OpenShift pod number configuration near the title of the queue (up/down) N workers" (picked A of
   `specs/workers-accepted.png`), "just the symbol bigger no need for the shape in the background". It replaces "your PRs only after every
   pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn").
+- **A queued review starts at once while its queue has a free worker.** The check queues each repo's events right
+  after it read that repo and runs the start step there (`bin/startsoon.py`: the same start step, start.lock and
+  checks as Review now: the switches, the working hours, the limits, the wait for an author, a head already
+  reviewed), not at the end of the whole check; one that must wait stays queued. Your own PRs are queued as before,
+  right after the cards are written, and start there. So within a queue the order holds among what is queued at that
+  moment: a PR of a repo read later in the check comes after one that started already. Between two checks the tick
+  (every 10 s) starts the next when a worker comes free (a pass ends, its time limit, your Stop), not at the next
+  check; a session that died does not count (a Claude Code that fails at its start would take the queue one PR a
+  tick), nor an Update's or Shut down's Stop. While a start fails (failing.json) only the end of the check tries it
+  again: that repo's PRs (a folder, clone or fetch) or every PR (not logged in, tmux).
+  Why: the maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
+  though there were free workers", then "what's the point of go first if it automatically picked up and there's
+  little time it is visible".
 - **A private review after a push waits until you stop pushing**: `quiet_minutes` with no new push, at most
   3 × `quiet_minutes` after the first; a running one goes on; Review now does not wait; 0: no wait.
   Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews of
@@ -1170,6 +1184,8 @@ shipped is in `CHANGELOG.md`.
   ends; the findings list moved out of index.html with them.
   And by about 0.17 KB for the recheck of your own PRs: "recheck since 3b57126" on a My PRs card and the tour's words
   for it, always served until the card moves out (its own item).
+  And by about 0.55 KB for a queued PR a free worker takes (`ui/queuestart/`: no Go first, the panel's "starting",
+  the tour's words): every card and the panel's queued row must say it the moment the queue changes.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

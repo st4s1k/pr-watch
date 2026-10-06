@@ -1528,6 +1528,28 @@ class Background(unittest.TestCase):
         """The refused steps in the Errors panel."""
         return sorted(message.rsplit(": ", 1)[1] for message in self.errors() if "a step was refused" in message)
 
+    def web_read(self, peeked):
+        """What `peeked` (FAKE_GH_PEEK) held when the check first listed web's PRs: after api's look."""
+        return next((call.get("peek") for call in self.box.calls()
+                     if "list" in call["args"] and "acme/web" in call["args"]), "web not read")
+
+    def test_a_queued_pass_starts_right_after_its_repo_s_look_while_a_worker_is_free(self):
+        """The maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
+        though there were free workers". A pass the check queues starts right after its repo's look, through the start
+        step (bin/startsoon.py), not at the end of the whole check: web is read with it running already."""
+        self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "sessions.json"))
+        self.assertIn("pr-watch-api-215", self.web_read("sessions.json") or {}, "started before the check read web")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "once")
+
+    def test_with_every_worker_busy_a_queued_pass_waits_for_one(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.new_pr(220, 5)
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
+        self.assertEqual([entry["pr"] for entry in self.web_read("queue.json") or []], [220], "queued at api's look")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]), "its one worker busy")
+        self.assertEqual(AtOnce.line(self)["api#220"]["place"], 1, "first in its queue: the card's Go first")
+
     def test_one_pass_at_a_time_smallest_first_then_open_for_questions_then_closed(self):
         self.new_pr(221, 50)
         self.new_pr(220, 5)
@@ -2045,6 +2067,16 @@ class Background(unittest.TestCase):
         refused = self.box.run(WATCH + ["release", "api", "215", mine], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
         self.assertTrue(self.sessions()["pr-watch-api-215"].get("passEndedAt"))
+
+    def test_a_session_that_dies_frees_no_worker_for_the_tick(self):
+        """A Claude Code that fails at its start must not take the queue one PR a tick (bin/startsoon.py): a death
+        leaves no mark of a free worker, as a pass that ended or a Stop does; the next check starts the next."""
+        self.cycle(FAKE_CLAUDE="hang")
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-215"])
+        self.set_clock(minutes=1)
+        self.cycle()
+        self.assertEqual(self.sessions(), {}, "its death was seen")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "background", "freed")))
 
     def test_a_session_that_dies_mid_pass_leaves_no_claim_or_lock(self):
         self.cycle(FAKE_CLAUDE="hang")
@@ -2654,6 +2686,17 @@ class Background(unittest.TestCase):
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "all answered: it starts")
         self.assertEqual(self.waits()[1:], ["api PR 215: background review waits no more: all answered"])
 
+    def test_a_pass_held_by_the_author_s_wait_stays_queued_through_its_repo_s_start(self):
+        """The start right after a repo's look (bin/startsoon.py) keeps the wait for the author: a worker is free,
+        and still nothing starts; the queue keeps it, waiting."""
+        self.quiet(5)
+        self.working()
+        self.cycle(FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
+        read = self.web_read("queue.json") or []
+        self.assertEqual([(entry["pr"], bool(entry.get("wait"))) for entry in read], [(215, True)],
+                         "queued at api's look, waiting for its author")
+        self.assertEqual((self.started(), self.queued()), ([], [215]))
+
     def test_a_wait_reads_the_threads_once_per_check_and_not_between(self):
         self.quiet(5)
         self.box.edit_config(lambda c: c.update(check_interval=3600))
@@ -2780,6 +2823,51 @@ class Background(unittest.TestCase):
         self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"],
                          "no check ran: the start step alone")
         self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=5, seconds=10)["PR_WATCH_NOW"])
+
+    def test_a_pass_that_ends_between_checks_frees_its_worker_for_the_next_at_the_next_tick(self):
+        """With an hour between checks the next PR must not wait an hour for a worker a pass freed: the tick (every
+        10 s) starts it alone, once (bin/startsoon.py), with no check."""
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]))
+        tick = {"PR_WATCH_TICK": "1", "FAKE_CLAUDE": "hang"}
+        self.set_clock(minutes=1)
+        self.cycle(**tick)
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "its worker busy: the tick starts nothing")
+        self.assertTrue(self.box.wait_for(lambda: self.claims(), step=0.1))
+        self.set_clock(minutes=2)
+        ended = self.box.run(WATCH + ["release", "api", "215", self.sessions()["pr-watch-api-215"]["session"]],
+                             env={"PR_WATCH_NOW": self.clock})
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.set_clock(minutes=2, seconds=10)
+        self.cycle(**tick)
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-220"], []),
+                         "the pass ended: its worker takes the next")
+        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"], "no check ran")
+        self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=2, seconds=10)["PR_WATCH_NOW"])
+
+    def test_a_stop_between_checks_frees_its_worker_for_the_next_at_the_next_tick(self):
+        """A Stop (as a time limit or a session gone) frees its worker too: the next tick starts the next queued PR,
+        which the page shows as starting (no Go first)."""
+        self.box.edit_config(lambda c: c.update(check_interval=3600))
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.set_clock(minutes=1)
+        self.stop(215)
+        self.assertEqual(self.queued(), [220], "nothing started it at the Stop")
+        self.set_clock(minutes=1, seconds=10)
+        self.cycle(PR_WATCH_TICK="1", FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-220"], []))
+
+    def test_a_pr_its_repo_s_failing_start_holds_back_has_no_place(self):
+        """The page says "starting" where a free worker takes a place (ui/queuestart/): a PR the start step holds
+        back has none, here one whose repo's start fails (failing.json), until a PR of that repo starts."""
+        self.box.put_state("background/queue.json", [{"repo": "api", "pr": 220, "lines": 5, "why": "auto",
+                                                      "at": at()["PR_WATCH_NOW"]}])
+        self.assertEqual(AtOnce.line(self)["api#220"].get("place"), 1)
+        self.box.put_state("background/failing.json", {"api": {"why": "git fetch failed", "since": at()["PR_WATCH_NOW"]}})
+        self.assertNotIn("place", AtOnce.line(self)["api#220"])
 
     def test_in_manual_the_end_of_the_wait_starts_nothing_by_itself(self):
         self.quiet(5)

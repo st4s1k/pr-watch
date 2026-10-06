@@ -2169,10 +2169,10 @@ class Background(unittest.TestCase):
         """Item: a pass ended 28 s after its start and nothing said why (tmux kept nothing). Its window stays after
         Claude Code ends (remain-on-exit, set in the call that starts it); the next turn reads its exit status and
         last lines into the error's details and last-screen.txt, then closes it."""
-        self.cycle(FAKE_CLAUDE="fail")
+        self.cycle(FAKE_CLAUDE="fail-later")
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
         self.assertEqual(start[-7:], [";", "set-option", "-w", "-t", "=pr-watch-api-215:", "remain-on-exit", "on"])
-        self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1))
+        self.fail_now()
         self.set_clock(minutes=1)
         self.cycle()
         self.assertEqual((self.sessions(), self.closed()), ({}, ["pr-watch-api-215"]), "its window closed then")
@@ -2191,9 +2191,17 @@ class Background(unittest.TestCase):
         shown = self.box.run(["tmux", "-L", "pr-watch", "display-message", "-p", "-t", f"={name}:", "#{pane_dead}"])
         return shown.stdout.strip() == "1"
 
+    def fail_now(self):
+        """The fake Claude Code of a cycle run with FAKE_CLAUDE="fail-later" exits now, as "fail" does, and its pane is
+        dead: a session that died between two checks. With "fail" it would die during the check that started it
+        (right after its repo's look: bin/startsoon.py), and that check's end would clean it up."""
+        with open(os.path.join(self.box.fake, "claude.fail"), "w"):
+            pass
+        self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1), "Claude Code exited")
+
     def test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since(self):
-        self.cycle(FAKE_CLAUDE="fail")                                      # it dies before its claim
-        self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1))
+        self.cycle(FAKE_CLAUDE="fail-later")
+        self.fail_now()                                                     # it dies before its claim
         hand = self.box.run(["bash", "-c", ON_EVENT, "on-event", "hand-session"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual((hand.returncode, len(self.locks())), (0, 1), hand.stderr)
         self.set_clock(minutes=1)

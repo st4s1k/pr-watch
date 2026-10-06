@@ -1,5 +1,5 @@
 // The bug runner's In flight (tmux pr-watch-bugs): its state in words, then its item as In flight shows one, a stage
-// a line; Watch opens its session's steps under it. Its edge pulses green while the bug runner works (working.ts)
+// a line; Watch opens its session's own card. Its edge pulses green while the bug runner works (working.ts)
 import type { BoardData, Tone } from '../model.ts'
 import { pad, type Seg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
@@ -7,7 +7,6 @@ import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { After, Journey, meta, StageLine } from './Flight.tsx'
 import { bugEdge } from '../working.ts'
-import { watchLines } from './Watch.tsx'
 
 const BUG_STATE: Record<string, [string, Tone?]> = {
   building: ['building'], shipping: ['shipping'], running: ['running'], waiting: ['waiting for a bug'],
@@ -20,16 +19,16 @@ export const bugState = (state: string) => {
   return { word, tone }
 }
 
-type BugFlightProps = { data: BoardData; width: number; watching: boolean; onWatch: () => void; grow?: boolean }
+type BugFlightProps = { data: BoardData; width: number; watching: boolean; onWatch: () => void }
 
-export function BugFlight({ data: d, width, watching, onWatch, grow }: BugFlightProps) {
+export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps) {
   const iw = inside(width)
   const b = d.bugs
   const title = (extra: Seg[], buttons = true) => <Line key="bf-h" width={iw} segs={[{ t: 'BUGS IN FLIGHT', d: true, b: true }, ...extra]}
     buttons={buttons ? [{ key: 'watch-bugs', label: watching ? 'Hide' : 'Watch', onPress: onWatch }] : undefined} />
   if (!b) {
     return (
-      <BoardCard key="bug-flight" width={width} grow={grow}>
+      <BoardCard key="bug-flight" width={width}>
         {title([], false)}
         <Line key="bf-none" width={iw} segs={[{ t: 'progress.py says nothing of it yet', d: true }]} />
       </BoardCard>
@@ -42,7 +41,7 @@ export function BugFlight({ data: d, width, watching, onWatch, grow }: BugFlight
   const stopped = r.state === 'stopped'
   const f = b.flight
   return (
-    <BoardCard key="bug-flight" width={width} grow={grow} edge={bugEdge(d)}>
+    <BoardCard key="bug-flight" width={width} edge={bugEdge(d)}>
       {title([{ t: '  ' + word + (stopped && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }])}
       {stopped && s.why ? say('bf-why', 'why', [{ t: s.why, c: 'error' }]) : null}
       {stopped && s.item ? say('bf-on', 'on', [{ t: s.item }]) : null}
@@ -59,7 +58,6 @@ export function BugFlight({ data: d, width, watching, onWatch, grow }: BugFlight
       ] : r.state === 'waiting' ? <Line key="bf-wait" width={iw} segs={[{ t: 'No bug in its list. It looks at main every 5 min.', d: true }]} />
         : stopped || r.state === 'off' || (r.state === 'paused' && r.paused) ? null
           : <Line key="bf-none" width={iw} segs={[{ t: 'Nothing builds or ships now.', c: 'inactive' }]} />}
-      {watching ? watchLines(d.sessions?.runner || [], 'bugs', iw) : null}
     </BoardCard>
   )
 }

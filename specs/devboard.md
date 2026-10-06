@@ -77,17 +77,26 @@ when the maintainer says so ("let's not rush with deleting stuff").
     in vX.Y.Z, parked; else done). × on each finished one (`errorwatch.py --clear <id>`), Clear done
     (`--clear-done`).
 
-11. **Tools** and **Tools in flight** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an
-    in flight at the bottom"): work.md's queue, the tools' own (built by hand, never through PR Watch's queue), as a
-    list beside Queue and Bugs, its first row the item being built; at the bottom, that item and its stages, a line
-    each: Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
-    /reload-plugins, the runner after its next restart). Whoever builds writes `state/tools-flight.json` at each stage
-    (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
-    line.
+11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
+    bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool
+    stuff ... into a spoiler", "tools should be at the bottom, below sessions"): one fold at the very bottom, below
+    Sessions and the log, folded by default to one line, "DEV TOOLS  building: <item> · 3 waiting [ Show ]". Open:
+    their **In flight**, work.md's item being built (its title, size and kind, its stage; never a branch) and its
+    stages a line each, Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
+    /reload-plugins, the runner after its next restart); beside it their **Queue**, work.md's queue (built by hand,
+    never through PR Watch's queue), its first row the item being built. Whoever builds writes
+    `state/tools-flight.json` at each stage (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for
+    the maintainer. Nothing in flight: one line. No Watch: the tools are built by hand, by no runner session.
+
+Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
+"ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
+steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
+card. The two top columns end at their own height: no card stretches to match the other column.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
 and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
-Code's own list, /config's model row, never typed in; the effort low, medium, high, xhigh, max; workflows on, off),
+Code's own list, /config's model row, never typed in, "default" saying which model it is: "default (Opus 5.5)",
+board/defaultmodel.py; the effort low, medium, high, xhigh, max; workflows on, off),
 shown at once and written to `state/sessions.json` after the last of a run of presses. Buttons, not dropdowns: a
 Select's drawn width in the terminal cannot be known to fit the line. Watch's header says what the running session
 runs on.

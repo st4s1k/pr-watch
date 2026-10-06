@@ -74,6 +74,14 @@ class Order(unittest.TestCase):
                   ["5. **No tag.** Text."], item(6, "M feature", "M · feature")]
         self.assertEqual(titles(G.groomed(blocks)[0]), ["Pinned L", "S bug", "Here", "S polish", "No tag", "M feature"])
 
+    def test_an_item_pinned_after_another_goes_right_after_it_and_keeps_its_place_when_that_one_is_gone(self):
+        blocks = [item(1, "M feature", "M · feature"), item(2, "Follower", "L · behaviour", 'Pinned: right after "M feature".'),
+                  item(3, "S bug", "S · bug"), item(4, "Second", "XL · docs", 'Pinned: after "M feature"'),
+                  item(5, "Orphan", "XL · feature", 'Pinned: right after "Not in the list"'), item(6, "S polish", "S · polish")]
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["S bug", "S polish", "Orphan", "M feature", "Follower", "Second"])
+        items = ["**M feature.** *(M · feature)* x", "**S bug.** *(S · bug)* x", "**L feature.** *(L · feature)* x"]
+        self.assertEqual(G.place(items, '**New.** *(XL · polish)* x\nPinned: right after "M feature."')[0], 3)   # not at the end
+
     def test_each_move_is_the_fewest_items_that_moved_and_a_sorted_list_moves_nothing(self):
         blocks = [item(1, "A", "M · feature"), item(2, "B", "M · feature"), item(3, "C", "M · feature"), item(4, "D", "S · bug")]
         ordered, moves = G.groomed(blocks)
@@ -102,6 +110,18 @@ class Sort(unittest.TestCase):
             self.assertIn("- **A question.** Should it?\n  More words.\n", text)
             self.assertEqual(G.sort(path, ["queue", "bugs"]), [])
             self.assertEqual(open(path).read(), text)
+
+    def test_a_bug_whose_long_title_puts_its_tag_on_the_second_line_goes_to_the_bugs(self):
+        text = "**A bug with a title so long that it wraps onto the next line of its item.**\n*(S · bug)* Text.\n"
+        self.assertEqual(queuefile.lane_of(text), "bugs")
+        with tempfile.TemporaryDirectory() as d:
+            path, f = os.path.join(d, "WORK.md"), os.path.join(d, "x.item")
+            open(path, "w").write(WORK)
+            open(f, "w").write(text)
+            subprocess.run([sys.executable, os.path.join(TOOLS, "runner", "queue-insert.py"), path, "1", f], check=True,
+                           capture_output=True)
+            bugs = open(path).read().split("## Bugs (in order)")[1].split("## Queue")[0]
+            self.assertIn("1. **A bug with a title so long", bugs)
 
     def test_queue_remove_drops_a_waiting_item_too(self):
         with tempfile.TemporaryDirectory() as d:

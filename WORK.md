@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.
+Bug: test_pages.Pages.test_activity_lists_what_was_done_under_your_name_filters_and_pages fails on v1.84.0.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -39,13 +39,11 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_components.Components.test_the_gallery_shows_every_state_of_every_component_in_every_theme fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: ['reviewmodels · the defaul…. Alone: `tests/run.sh test_components.Components.test_the_gallery_shows_every_state_of_every_component_in_every_theme`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_pages.Pages.test_activity_lists_what_was_done_under_your_name_filters_and_pages fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: ['Settings changed: auto_review.models…. Alone: `tests/run.sh test_pages.Pages.test_activity_lists_what_was_done_under_your_name_filters_and_pages`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
-2. **test_pages.Pages.test_activity_lists_what_was_done_under_your_name_filters_and_pages fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: ['Settings changed: auto_review.models…. Alone: `tests/run.sh test_pages.Pages.test_activity_lists_what_was_done_under_your_name_filters_and_pages`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+2. **test_pages.Pages.test_settings_are_in_sections_with_a_sidebar fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: '0,52,38' != '0,40,40'. Alone: `tests/run.sh test_pages.Pages.test_settings_are_in_sections_with_a_sidebar`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
-3. **test_pages.Pages.test_settings_are_in_sections_with_a_sidebar fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: '0,52,38' != '0,40,40'. Alone: `tests/run.sh test_pages.Pages.test_settings_are_in_sections_with_a_sidebar`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-4. **test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: [('Settings changed: auto_review.…. Alone: `tests/run.sh test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+3. **test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: [('Settings changed: auto_review.…. Alone: `tests/run.sh test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

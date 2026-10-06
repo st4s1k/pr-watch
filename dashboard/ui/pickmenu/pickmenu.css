@@ -7,6 +7,7 @@
   .pm-list .dur { margin-left: 4px; }
   .pm-hours { display: flex; align-items: center; gap: var(--space-s); min-height: 22px; font-size: 11.5px; font-weight: 650;
     color: var(--muted); white-space: nowrap; }
+  .pm-hours .switch { margin: 0 -3px; }   /* the track at .8 leaves 3 px each side */
   .pm-hours .switch .track { transform: scale(.8); }
   .pm-times { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--text); font-weight: 500; }
   .pm-off { margin-left: auto; font-size: 10px; font-weight: 500; }

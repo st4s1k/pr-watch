@@ -1,11 +1,12 @@
 // The branches card: every open PR of the story as a tree per repo and default branch, chains that share their start
-// sharing their lines; the root is the default branch by its real name (the repo named too when it is not this one).
-// Pure.
+// sharing their lines; the root is the default branch by its real name, in blue (the repo named too when it is not
+// this one), and a blank line parts one tree from the next (the maintainer, 2026-10-07: "would be nice to have a
+// separation between branches, or coloring, blue for main"). Pure.
 import type { Chain, StackNode, Subtask } from '../model.ts'
 import { prBtn, rowId, stateParts } from './prs.ts'
 import { card, fit, label, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'
 
-type Tree = { label?: string; node?: StackNode; repo?: string; children: Map<string, Tree> }
+type Tree = { root?: { repo: string; base: string }; node?: StackNode; repo?: string; children: Map<string, Tree> }
 
 export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string): CardNode {
   const rows: Row[] = [{ key: 'stack-h', segs: spread([label('BRANCHES', 10)], [T('open PRs, from the default branch up', { d: true })], w) }]
@@ -19,7 +20,7 @@ function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string
   const root: Tree = { children: new Map() }
   for (const c of chains) {
     const rootKey = 'base:' + (c.repo || '') + ':' + c.base
-    const base = root.children.get(rootKey) || { label: (c.repo && c.repo !== service ? c.repo + ' · ' : '') + c.base, children: new Map() }
+    const base = root.children.get(rootKey) || { root: { repo: c.repo && c.repo !== service ? c.repo : '', base: c.base }, children: new Map() }
     root.children.set(rootKey, base)
     let at = base
     for (const n of c.nodes) {
@@ -31,7 +32,11 @@ function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string
   const rows: Row[] = []
   const walk = (t: Tree, lead: string, isLast: boolean) => {
     const kids = [...t.children.values()]
-    if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T('⎇ ', { d: true }), T(t.label, { b: true })] })
+    if (t.root) {
+      const { repo, base } = t.root
+      rows.push({ key: 'stack-' + (repo ? repo + ' · ' : '') + base,
+        segs: [T('⎇ ', { d: true }), ...(repo ? [T(repo, { b: true }), T(' · ', { d: true })] : []), T(base, { b: true, c: 'blue' })] })
+    }
     if (t.node) {
       const n = t.node
       const sub = (n.id && byId[n.id]) || byKey[n.key]
@@ -45,6 +50,9 @@ function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string
     const nextLead = t.node ? lead + (isLast ? '   ' : '│  ') : lead
     kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1))
   }
-  for (const t of root.children.values()) walk(t, '', true)
+  ;[...root.children.values()].forEach((t, i) => {
+    if (i) rows.push({ key: 'stack-gap-' + i, segs: [] })
+    walk(t, '', true)
+  })
   return rows
 }

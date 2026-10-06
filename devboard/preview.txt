@@ -62,7 +62,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs   ● live · 00:49 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs   ● live · 00:54 · every 5 s [ Pause ] [ Close ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -71,42 +71,41 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ IN FLIGHT                                                                         [ Watch ] │
 │ Thread, not talk: a finding's replies are its thread                                        │
-│ S · polish    b33d6ee    20.2 M units · 704 replies (usual 9.4 M)   release ~00:53          │
-│                                                                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━━━━━ │
+│ S · polish    b33d6ee    20.2 M units · 704 replies (usual 9.4 M)   release ~00:56          │
+│                                                                                       now   │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━┃━━━ │
 │ ✓ Build   27 min          00:20 – 00:47 · ready                                             │
 │ ✓ Check   00:47           scripts parse                                                     │
-│ ◌ Push    –               after the check                                                   │
-│ ◌ Release –               next minor, v1.92.0                                               │
-│ ◐ Next build: A review and your session settle each finding together; the ca…  1 of ~26 min │
+│ ✓ Push    00:53           to main                                                           │
+│ ⠋ Release 1 of ~3 min     v1.91.4 · being cut                                               │
+│ ◐ Next build: A review and your session settle each finding together; the ca…  6 of ~26 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  building                                                          [ Watch ] │
-│ Every tracked file is in a job group again (test_jobfiles.Groups)                           │
-│ S · bug    2983d38    1.39 M units · 62 replies   release ~00:50                            │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━ ━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━ │
-│ ✓ Build   3 min           00:42 – 00:45 · ready                                             │
-│ ✓ Check   00:45           scripts parse                                                     │
-│ ✓ Push    00:45           to main                                                           │
-│ ⠋ Release 3 of ~4 min     v1.91.3 · being cut                                               │
-│ ◐ Next bug: The Stale main pill opens the PR, where Update branch is, not the…  2 of ~6 min │
+│ The Stale main pill opens the PR, where Update branch is, not the run on main               │
+│ S · bug   1.09 M of a usual 2.8 M   release ~00:59                                          │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━ ━━━━━━ ━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ ⠋ Build   8 of ~6 min     ready ~00:54                                                      │
+│ ◌ Check   –               seconds after the build                                           │
+│ ◌ Push    –               after the check                                                   │
+│ ◌ Release –               after the push                                                    │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TESTS JOB  the full suite on each release                                                   │
-│ ⠋ v1.91.1  running                                                            11 of ~15 min │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ │
-│ ends ~00:52 · ~1495 tests                                                     v1.91.2 waits │
+│ TESTS JOB  the full suite on each release                                           [ Log ] │
+│ ✕ v1.91.1 failed                                                             16 min · 00:53 │
+│ nothing named · see the suite log                                                           │
+│ v1.91.3 waits                                                                               │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ USAGE THIS WEEK                                                                             │
-│ 62 %  38 % ahead                                                                            │
-│ ━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ 63 %  39 % ahead                                                                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ━ used   ┃ calendar 24 %   gate off: builds never pause                                     │
 │                                                                                             │
 │ Resets                                                                         Mon 12 08:00 │
 │ Gate   [off] 22 % ▲▼ builds never pause                                                     │
 │                                                                                             │
-│ 5-hour window                                                           48 % · resets 02:20 │
+│ 5-hour window                                                           50 % · resets 02:20 │
 │ ─────────────────────────────────────────────────────────────────────────────────────────── │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -124,20 +123,20 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │  3  The review answers your session itself, never asks for a go-ahead in its win…  S · bug  │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS  1 building · 5 waiting                                                   [ ▲ ] [ ▼ ] │
-│  ⠋  Queue grooming by itself                                                 building       │
-│  1  The suite log in its own pane                                            M · feature    │
-│  2  The runners' session settings: model, effort, workflows                  M · feature    │
-│  3  Watch as its own card across the full width; columns end at their own …  M · polish     │
+│ TOOLS  1 building · 4 waiting                                                   [ ▲ ] [ ▼ ] │
+│  ⠋  The suite log in its own pane                                            building       │
+│  1  The runners' session settings: model, effort, workflows                  M · feature    │
+│  2  Watch as its own card across the full width; columns end at their own …  M · polish     │
+│  3  The board reads the runner's state in TypeScript; /progress becomes a …  L · feature    │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ RELEASED  3 new since you last looked · 1–3 of 10                               [ ▲ ] [ ▼ ] │
-│ ● v1.91.2  00:45                                                               11.3 M units │
+│ RELEASED  4 new since you last looked · 1–3 of 10                               [ ▲ ] [ ▼ ] │
+│ ● v1.91.3  00:50                                                               1.39 M units │
+│ │ Every tracked file is in a job group again: ARCHITECTURE.md, added by the plugin foundat… │
+│ ○ v1.91.2  00:45                                                               11.3 M units │
 │ │ end-pass approves again when dismissing the lock dropped the earlier approval             │
 │ ○ v1.91.1  00:30                                                               5.49 M units │
 │ │ A run by test name works again: tests/parallel.py listing() no longer calls suite() befo… │
-│ ○ v1.91.0  00:20                                                               37.7 M units │
-│ │ Channels retire: pr-watch carries each finding's talk itself, shown under the finding     │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                         │
@@ -149,11 +148,11 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TOOLS IN FLIGHT  work.md, built by hand                                                     │
-│ Queue grooming by itself                                                                    │
-│ M · behaviour    tools-batch1    this stage since 00:49 · 0 min                             │
+│ The suite log in its own pane                                                               │
+│ M · feature    tools-batch1    this stage since 00:54 · 0 min                               │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━┃━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
-│ ✓ Build   11 min          built                                                             │
-│ ⠋ Check   0 min           tests, the type check, the plugin check, bash -n                  │
+│ ✓ Build   4 min           built                                                             │
+│ ⠋ Check   0 min           tests, the type check, the plugin check                           │
 │ ◌ Merge   –               into the live folder                                              │
 │ ◌ Live    –               after /reload-plugins or the runner's restart                     │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -161,7 +160,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │ SESSIONS  1 busy · 0 idle · runner 2                                       [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 95 columns, widest line 95
-status: push after the check · bug release 3/~4 min · tests v1.91.1 11/~15 min · week 62 %
+status: release ████▊───── 1/~3 min · bug build 8/~6 min · v1.91.1 tests failed · week 63 %
 
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
 ◆ pr-watch dev  what the development flow runs   ● live · 10:41 · every 5 s [ Pause ] [ Close ]
@@ -254,61 +253,60 @@ GATE    [on]   5 % ▲▼ ahead · off from 95 %
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 00:49 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs                                                ● live · 00:54 · every 5 s [ Pause ] [ Close ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ERRORS  0 handled today · 1 in progress                                                                                         [ Show ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
-│ IN FLIGHT                                                                      [ Watch ] │ │ TESTS JOB  the full suite on each release   │
-│ Thread, not talk: a finding's replies are its thread                                     │ │ ⠋ v1.91.1  running            11 of ~15 min │
-│ S · polish    b33d6ee    20.2 M units · 704 replies (usual 9.4 M)   release ~00:53       │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━ │
-│                                                                                          │ │ ends ~00:52 · ~1495 tests     v1.91.2 waits │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ IN FLIGHT                                                                      [ Watch ] │ │ TESTS JOB  the full suite on each … [ Log ] │
+│ Thread, not talk: a finding's replies are its thread                                     │ │ ✕ v1.91.1 failed             16 min · 00:53 │
+│ S · polish    b33d6ee    20.2 M units · 704 replies (usual 9.4 M)   release ~00:56       │ │ nothing named · see the suite log           │
+│                                                                                    now   │ │ v1.91.3 waits                               │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━┃━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
-│ │ ✓ Build           │ │ ✓ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 62 %  38 % ahead                            │
-│ │ 27 min            │ │ 00:47             │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━┃━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━━ │
-│ │ 00:20 – 00:47     │ │ scripts parse     │ │ after the check   │ │ next minor,       │  │ │ ━ used   ┃ calendar 24 %                    │
-│ │ ready             │ │                   │ │                   │ │ v1.92.0           │  │ │ gate off: builds never pause                │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 63 %  39 % ahead                            │
+│ │ 27 min            │ │ 00:47             │ │ 00:53             │ │ 1 of ~3 min       │  │ │ ━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ │ 00:20 – 00:47     │ │ scripts parse     │ │ to main           │ │ v1.91.4           │  │ │ ━ used   ┃ calendar 24 %                    │
+│ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ gate off: builds never pause                │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
-│ ◐ Next build: A review and your session settle each finding together; the…  1 of ~26 min │ │ Resets                         Mon 12 08:00 │
+│ ◐ Next build: A review and your session settle each finding together; the…  6 of ~26 min │ │ Resets                         Mon 12 08:00 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate   [off] 22 % ▲▼ builds never pause     │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
-│ BUGS IN FLIGHT  building                                                       [ Watch ] │ │ 5-hour window           48 % · resets 02:20 │
-│ Every tracked file is in a job group again (test_jobfiles.Groups)                        │ │ ─────────────────────────────────────────── │
-│ S · bug    2983d38    1.39 M units · 62 replies   release ~00:50                         │ │                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━ │ │                                             │
-│ ✓ Build   3 min           00:42 – 00:45 · ready                                          │ │                                             │
-│ ✓ Check   00:45           scripts parse                                                  │ │                                             │
-│ ✓ Push    00:45           to main                                                        │ │                                             │
-│ ⠋ Release 3 of ~4 min     v1.91.3 · being cut                                            │ │                                             │
-│ ◐ Next bug: The Stale main pill opens the PR, where Update branch is, not …  2 of ~6 min │ │                                             │
+│ BUGS IN FLIGHT  building                                                       [ Watch ] │ │ 5-hour window           50 % · resets 02:20 │
+│ The Stale main pill opens the PR, where Update branch is, not the run on main            │ │ ─────────────────────────────────────────── │
+│ S · bug   1.09 M of a usual 2.8 M   release ~00:59                                       │ │                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━ ━━━━━━ ━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━ │ │                                             │
+│ ⠋ Build   8 of ~6 min     ready ~00:54                                                   │ │                                             │
+│ ◌ Check   –               seconds after the build                                        │ │                                             │
+│ ◌ Push    –               after the check                                                │ │                                             │
+│ ◌ Release –               after the push                                                 │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
 ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ QUEUE  1 building · 31 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 5 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  1 building · 5 waiting  [ ▲ ] [ ▼ ] │
-│  ⠋  A review and your sess…  building      │ │  ⠋  The Stale main pill opens t…  building │ │  ⠋  Queue grooming by its…  building       │
-│  1  Auto-fix pushes once e…  M · behaviour │ │  1  An update never swaps the f…  S · bug  │ │  1  The suite log in its …  M · feature    │
-│  2  Auto-fix pushes once e…  M · behaviour │ │  2  The review answers your ses…  S · bug  │ │  2  The runners' session …  M · feature    │
-│  3  Plugin architecture, n…  S · docs      │ │  3  The review answers your ses…  S · bug  │ │  3  Watch as its own card…  M · polish     │
+│ QUEUE  1 building · 31 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 5 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  1 building · 4 waiting  [ ▲ ] [ ▼ ] │
+│  ⠋  A review and your sess…  building      │ │  ⠋  The Stale main pill opens t…  building │ │  ⠋  The suite log in its …  building       │
+│  1  Auto-fix pushes once e…  M · behaviour │ │  1  An update never swaps the f…  S · bug  │ │  1  The runners' session …  M · feature    │
+│  2  Auto-fix pushes once e…  M · behaviour │ │  2  The review answers your ses…  S · bug  │ │  2  Watch as its own card…  M · polish     │
+│  3  Plugin architecture, n…  S · docs      │ │  3  The review answers your ses…  S · bug  │ │  3  The board reads the r…  L · feature    │
 ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ RELEASED  3 new since you last looked · 1–3 of 10     [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
-│ ● v1.91.2  00:45                                     11.3 M units │ │ Inbox         2   Auto-fix pushes once everything is settled; wha… │
-│ │ end-pass approves again when dismissing the lock dropped the e… │ │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_a… │
-│ ○ v1.91.1  00:30                                     5.49 M units │ │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in … │
-│ │ A run by test name works again: tests/parallel.py listing() no… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
-│ ○ v1.91.0  00:20                                     37.7 M units │ │ Groom         0   no weekly look yet                               │
-│ │ Channels retire: pr-watch carries each finding's talk itself, … │ │                                                                    │
+│ RELEASED  4 new since you last looked · 1–3 of 10     [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
+│ ● v1.91.3  00:50                                     1.39 M units │ │ Inbox         2   Auto-fix pushes once everything is settled; wha… │
+│ │ Every tracked file is in a job group again: ARCHITECTURE.md, a… │ │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_a… │
+│ ○ v1.91.2  00:45                                     11.3 M units │ │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in … │
+│ │ end-pass approves again when dismissing the lock dropped the e… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
+│ ○ v1.91.1  00:30                                     5.49 M units │ │ Groom         0   no weekly look yet                               │
+│ │ A run by test name works again: tests/parallel.py listing() no… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Queue grooming by itself                                                                                                                 │
-│ M · behaviour    tools-batch1    this stage since 00:49 · 0 min                                                                          │
+│ The suite log in its own pane                                                                                                            │
+│ M · feature    tools-batch1    this stage since 00:54 · 0 min                                                                            │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ✓ Build   11 min          built                                                                                                          │
-│ ⠋ Check   0 min           tests, the type check, the plugin check, bash -n                                                               │
+│ ✓ Build   4 min           built                                                                                                          │
+│ ⠋ Check   0 min           tests, the type check, the plugin check                                                                        │
 │ ◌ Merge   –               into the live folder                                                                                           │
 │ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -316,7 +314,7 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 │ SESSIONS  1 busy · 0 idle · runner 2                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: push after the check · bug release 3/~4 min · tests v1.91.1 11/~15 min · week 62 %
+status: release ████▊───── 1/~3 min · bug build 8/~6 min · v1.91.1 tests failed · week 63 %
 
 === 140 columns, example data, Queue selected (clicked) ===
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
@@ -472,47 +470,100 @@ status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 -- running
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
-│ ⠋ v1.76.3  running            12 of ~36 min │
-│ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ ends ~01:09 · ~1179 tests                   │
+│ ⠋ v1.72.3  running            10 of ~38 min │
+│ ━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ ends ~11:43 · ~1094 tests                   │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · tests v1.76.3 12/~36 min · week 22 %
+status: release █████───── 2/~4 min · tests v1.72.3 10/~38 min · week 20 %
 -- running-failing
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
-│ ⠋ v1.76.3  running            30 of ~36 min │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━ │
-│ 2 failed so far, rerun later  v1.76.4 waits │
+│ ⠋ v1.72.3  running            30 of ~38 min │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━ │
+│ 2 failed so far, rerun later  v1.72.4 waits │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · tests v1.76.3 30/~36 min · week 22 %
+status: release █████───── 2/~4 min · tests v1.72.3 30/~38 min · week 20 %
 -- passed
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
-│ ✓ v1.76.3 passed             38 min · 00:33 │
-│ 1179 tests                                  │
+│ ✓ v1.72.2 passed   38 min · yesterday 23:59 │
+│ 1094 tests                                  │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · week 22 %
+status: release █████───── 2/~4 min · week 20 %
 -- failed
 ╭─────────────────────────────────────────────╮
-│ TESTS JOB  the full suite on each release   │
-│ ✕ v1.76.3 failed             45 min · 00:40 │
-│ 2 tests → 2 bug items queued                │
-│   test_the_setup_page_chooses_your…  queued │
-│   test_the_session_is_kept…  already queued │
+│ TESTS JOB  the full suite on each … [ Log ] │
+│ ✕ v1.72.3 failed             41 min · 11:46 │
+│ 2 failed → 2 bug items queued               │
+│   test_a_hidden_page_runs_nothing    queued │
+│   test_the_session_is_kept   already queued │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · v1.76.3 tests failed · week 22 %
+status: release █████───── 2/~4 min · v1.72.3 tests failed · week 20 %
 -- idle
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  waits for the next release       │
-│ ✓ v1.76.3 passed             38 min · 00:33 │
-│ 1179 tests                                  │
+│ ✓ v1.72.2 passed   38 min · yesterday 23:59 │
+│ 1094 tests                                  │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · week 22 %
+status: release █████───── 2/~4 min · week 20 %
 -- off
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  not running                      │
 │ New releases go untested.                   │
 │ run-queue.sh start starts it.               │
-│ It stopped during v1.76.3.                  │
+│ It stopped during v1.72.3.                  │
+│ ✓ v1.72.3 passed   38 min · yesterday 23:59 │
+│ 1094 tests                                  │
 ╰─────────────────────────────────────────────╯
-status: push after the check · bug build 18/~22 min · tests job off · week 22 %
+status: release █████───── 2/~4 min · tests job off · week 20 %
+
+=== The suite log's own pane (Log on a failed Tests job card), v1.90.3's real log, 100 columns ===
+SUITE LOG  v1.90.3                                              sessions/suite-63c2836.log [ Close ]
+
+WHAT FAILED FIRST  7
+✕ test_changed.FeatureTests.test_a_features_own_tests_are_found_by_their_full_name
+      File "tests/test_changed.py", line 65, in listed
+        self.assertEqual(done.returncode, 0, done.stderr)
+    AssertionError: 1 != 0 : Traceback (most recent call last):
+      File "tests/parallel.py", line 251, in <module>
+        listing(sys.argv[2:])
+      File "tests/parallel.py", line 64, in listing
+✕ test_harness.Parallel.test_a_class_with_a_shared_fixture_gets_larger_parts
+      File "tests/test_harness.py", line 142, in test_a_class_with_a_shared_fixture_gets_larger_par…
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+    AssertionError: 1 != 0 : Traceback (most recent call last):
+      File "tests/parallel.py", line 251, in <module>
+        listing(sys.argv[2:])
+      File "tests/parallel.py", line 64, in listing
+✕ test_harness.Parallel.test_a_test_that_would_show_a_notification_on_the_screen_fails_its_job
+      File "tests/test_harness.py", line 238, in test_a_test_that_would_show_a_notification_on_the_…
+        self.assertIn("-- test_harness.Parallel.Notifies · 1 test · ", run.stdout)
+    AssertionError: '-- test_harness.Parallel.Notifies · 1 test · ' not found in 'Traceback (most r…
+✕ test_harness.Parallel.test_a_file_a_job_leaves_fails_the_run_and_the_last_line_keeps_its_form
+      File "tests/test_harness.py", line 224, in test_a_file_a_job_leaves_fails_the_run_and_the_las…
+        self.assertRegex(run.stdout, r"\nFAIL the tests left temp folders behind: "
+    AssertionError: Regex didn't match: '\\nFAIL the tests left temp folders behind: 01-test_harnes…
+✕ test_harness.Parallel.test_a_run_shows_each_job_whole_in_order_and_a_failed_one_at_the_end
+      File "tests/test_harness.py", line 182, in test_a_run_shows_each_job_whole_in_order_and_a_fai…
+        self.assertRegex(run.stdout, r"^\d+ jobs, 2 at a time\n")
+    AssertionError: Regex didn't match: '^\\d+ jobs, 2 at a time\\n' not found in 'Traceback (most …
+✕ test_harness.Slowest.test_a_job_writes_down_each_test_s_seconds_and_the_run_names_the_slowest_fir…
+      File "tests/test_harness.py", line 313, in test_a_job_writes_down_each_test_s_seconds_and_the…
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+    AssertionError: 1 != 0 : Traceback (most recent call last):
+      File "tests/parallel.py", line 251, in <module>
+        listing(sys.argv[2:])
+      File "tests/parallel.py", line 64, in listing
+✕ test_jobfiles.Groups.test_every_tracked_file_is_in_exactly_one_group
+      File "tests/test_jobfiles.py", line 29, in test_every_tracked_file_is_in_exactly_one_group
+        self.assertIn(jobfiles.group(path), ("jobs", "app"), "add it to JOB_PATHS or APP_PATHS")
+    AssertionError: None not found in ('jobs', 'app') : add it to JOB_PATHS or APP_PATHS
+
+THE WHOLE LOG  2658 lines
+== safety
+ok   the sandbox PATH finds the fake gh and the fake launchctl first
+== syntax
+ok   dashboard/index.html script
+ok   dashboard/setup.html script
+ok   dashboard/logs.html script
+… (2,600 more lines of the log)

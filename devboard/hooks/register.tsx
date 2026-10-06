@@ -17,12 +17,13 @@ import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
+import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
 import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, paths, select, statusText, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, PANE, paths, select, statusText, SUITE, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -127,6 +128,23 @@ async function clearErrors($: EngineInterface, id: string) {
   await refresh($)
 }
 
+// Log on a failed Tests job card: its suite log in a pane of its own (suitepane.tsx draws it), open at once, the log
+// read into it (board/suitelog.py)
+async function openSuiteLog($: EngineInterface, tag: string) {
+  board.suite = null
+  board.suiteTag = tag
+  const placed = await $.ui.open({ id: SUITE, title: 'Suite log · ' + tag, focus: true, closeOnEscape: true, rows: 40 })
+  if (placed && placed.isPlaced === false) $.ui.toast('The suite log waits: ' + placed.reason)
+  try {
+    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.suitelog, tag], { cwd: board.tools, timeoutMs: 30000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode)
+    board.suite = JSON.parse(r.stdout)
+  } catch (err) {
+    board.suite = { tag, path: '', failed: [], log: [], cut: 0, missing: 'Could not read the suite log: ' + message(err) }
+  }
+  $.ui.invalidate('ui.render')
+}
+
 // The toasts: on the 30 s timer, from the last read; each event once per session, kept as a notification
 async function tell($: EngineInterface) {
   if (!board.data) return
@@ -192,6 +210,10 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
     },
+    suiteLog: (tag) => {
+      if (letGo()) $.ui.invalidate('ui.render')
+      return openSuiteLog($, tag)
+    },
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
       moveList(list, dir * LISTS[list].rows)
@@ -235,6 +257,7 @@ export function register(on: On) {
   })
 
   registerInput(on)
+  registerSuitePane(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)

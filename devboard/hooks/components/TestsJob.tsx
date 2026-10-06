@@ -1,6 +1,6 @@
 // The tests job: the full suite on each release tag, beside the builds (run-queue.sh tests). Running: the tag, its
 // minutes against the last full suite's, a bar; done: passed, or failed with the tests it queued as bug items.
-// Idle, its last result; not running, amber
+// Idle, its last result; not running, amber. A run that failed has Log: its suite log in a pane of its own
 import type { TestsJob as Job } from '../model.ts'
 import { plural, shortTest, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -9,7 +9,10 @@ import { BoardCard } from '../ui/layers.tsx'
 import { spinner } from '../ui/segs.ts'
 import { Journey } from './Flight.tsx'
 
-type TestsJobProps = { job?: Job | null; width: number; grow?: boolean }
+type TestsJobProps = { job?: Job | null; width: number; grow?: boolean; onLog?: () => void }
+
+// Log, on a card whose last run failed
+const logButton = (j: Job, onLog?: () => void) => (j.result === 'failed' && onLog ? [{ key: 't-log', label: 'Log', onPress: onLog }] : undefined)
 
 // The last run's result: passed with its tests and flaky ones; failed with what it queued as bug items
 function result(j: Job, iw: number) {
@@ -48,7 +51,7 @@ function Running({ job: j, width, grow }: TestsJobProps & { job: Job }) {
   )
 }
 
-export function TestsJob({ job: j, width, grow }: TestsJobProps) {
+export function TestsJob({ job: j, width, grow, onLog }: TestsJobProps) {
   const iw = inside(width)
   if (!j) {
     return (
@@ -63,7 +66,7 @@ export function TestsJob({ job: j, width, grow }: TestsJobProps) {
   if (j.state === 'off') {
     return (
       <BoardCard key="tests" width={width} grow={grow} edge="warning">
-        <Eyebrow key="t-h" width={iw} title="Tests job" extra="not running" tone="warning" />
+        <Eyebrow key="t-h" width={iw} title="Tests job" extra="not running" tone="warning" buttons={logButton(j, onLog)} />
         <Line key="t-off" width={iw} segs={[{ t: 'New releases go untested.', c: 'warning' }]} />
         <Line key="t-start" width={iw} segs={[{ t: 'run-queue.sh start' }, { t: ' starts it.', c: 'inactive' }]} />
         {j.stopped ? <Line key="t-stop" width={iw} segs={[{ t: 'It stopped during ' + j.tag + '.', d: true }]} /> : null}
@@ -74,7 +77,7 @@ export function TestsJob({ job: j, width, grow }: TestsJobProps) {
   const paused = j.state === 'paused'
   return (
     <BoardCard key="tests" width={width} grow={grow}>
-      <Eyebrow key="t-h" width={iw} title="Tests job" tone={paused ? 'warning' : 'inactive'}
+      <Eyebrow key="t-h" width={iw} title="Tests job" tone={paused ? 'warning' : 'inactive'} buttons={logButton(j, onLog)}
         extra={j.state === 'idle' ? 'waits for the next release' : paused ? 'paused: ' + j.tag + ' waits for Resume' : 'the full suite on each release'} />
       {done.length ? done : <Line key="t-none" width={iw} segs={[{ t: 'Nothing tested yet.', d: true }]} />}
       {j.next ? <Line key="t-next" width={iw} segs={[{ t: j.next + ' waits', c: 'inactive' }]} /> : null}

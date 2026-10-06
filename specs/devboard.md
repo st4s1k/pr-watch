@@ -48,7 +48,12 @@ when the maintainer says so ("let's not rush with deleting stuff").
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
-4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails.
+4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
+   failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported
+   maybe?"; the API has no popup, a second pane that takes the keyboard is the closest) opens "Suite log · vX.Y.Z":
+   what failed first (each failed test or check, the last frame of its traceback and its first error lines; the
+   rerun's when it ran and failed, else the full run's), then the whole log, scrollable; Escape or Close closes it.
+   `board/suitelog.py <tag>` reads it from `sessions/suite-<sha7>.log`.
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
    in pr-watch's folders (`~/Workspace/pr-watch`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`

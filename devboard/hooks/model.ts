@@ -107,6 +107,10 @@ export type TestsJob = {
   next: string
 }
 
+// The tests job's suite log of a release (board/suitelog.py), for its own pane: what failed first (each failed test or
+// check, its first error lines), then the whole log, its first `cut` lines left out; `missing` says why there is none
+export type SuiteLog = { tag: string; path: string; failed: { name: string; lines: string[] }[]; log: string[]; cut: number; missing: string }
+
 export type RunnerSession = {
   label: string
   pid: string

@@ -21,7 +21,8 @@ Layout:
   `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card),
   `progresstools.py` (work.md's queue and the tools item in flight, `state/tools-flight.json`), on
   `progressbase.py` (what they share), and
-  `boardstate.py` (Stuck, the development folders, costs; read only).
+  `boardstate.py` (Stuck, the development folders, costs; read only); `suitelog.py <tag>` (a release's suite log, for
+  the board's Suite log pane).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
@@ -38,7 +39,9 @@ Layout:
   restarts, red only when it stopped; the bug runner's and the tools' In flight the same), Bugs in flight under it (the bug
   runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
-  queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
+  queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
+  "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
+  with its first error lines, then the whole log, scrollable; `board/suitelog.py` reads it), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
   latest last), Queue · Bugs · Tools (each list as its runner works it, its counts in its title, "1 building · 29
@@ -59,7 +62,7 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.3): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.3.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir

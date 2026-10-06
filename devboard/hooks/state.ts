@@ -1,6 +1,6 @@
 // The pane's state, in module variables: a reload (each save under --plugin-dir) resets them and session.start sets
 // them again. Pure, no $: register.tsx and input.ts change it, then ask for a redraw.
-import type { BoardData } from './model.ts'
+import type { BoardData, SuiteLog } from './model.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
@@ -8,6 +8,7 @@ import { clampTop, lengths, type ListKey } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
+export const SUITE = 'suitelog'                      // the suite log's own pane
 
 export type Fold = 'sessions' | 'log' | 'notify' | 'errors' | 'watch' | 'watchBugs'
 
@@ -16,6 +17,7 @@ export const paths = {
   progress: '/board/progress.py',
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
+  suitelog: '/board/suitelog.py',
   gate: '/state/gate.json',
 }
 
@@ -26,6 +28,8 @@ export const board = {
   data: null as BoardData | null,
   problem: '',
   notes: [] as Note[],                // the notifications kept ($.state), as last read
+  suite: null as SuiteLog | null,     // the suite log its pane shows, read when it opened (null while it is read)
+  suiteTag: '',                       // the release it is of
 }
 
 // How it draws: /config's theme and reduced motion, the surface, and what moves at which frame

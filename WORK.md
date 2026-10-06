@@ -64,6 +64,15 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    thread stays readable. Tests: a reply with a code fence shows a code block; a long one is folded with Show all; a
    diff becomes its one folded line with the file count and the line counts.
 
+3. **After an update the dashboard server runs the new code, never a mix.** *(S · bug)* 2026-10-07: the dashboard
+   server restarted at 21:58:58Z, nine seconds before the v1.91.4 files were in place (21:59:07Z): it kept the old
+   background.py, whose lazy `import talkcarry` (renamed threadcarry in v1.91.4) failed two minutes later: "background
+   failed: No module named 'talkcarry'", a red toast on the page. The queued "An update never swaps the files under a
+   running watcher check" covers the watcher's check only. Fix: bin/update.py restarts the dashboard server (and any
+   other long-running PR Watch process: the review timer) after the swap is complete, never before; a process that
+   finds the installed version newer than the one it started with restarts itself at its next request. Tests: a
+   restart begun before the swap waits for it; a server started on an older version restarts on its next request.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

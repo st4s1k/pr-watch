@@ -525,33 +525,75 @@ test('the jira card says why when Jira cannot be read', () => {
   expect(rows.find((r) => r.key === 'jira-h').segs.map((x) => x.t).join('')).toMatch(/^JIRA +no Jira credentials$/)
 })
 
-test('the worktrees view: a button switches to the repo\'s worktrees and back; copy cd copies the start command', async ($, on) => {
-  const copied: string[] = []
-  stubs(on)
-  on('ui.copy', ($, e) => {
-    copied.push(e.text)
-    return { value: { isCopied: true } }
-  })
+test('the stories view: s lists the repo\'s stories; a press shows that story\'s board; closed ones fold', async ($, on) => {
+  const { calls } = stubs(on)
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
-  await ui.press({ key: 'view-worktrees' })
-  await has(ui, /^acme-invoices-ABC-103/)
-  await has(ui, /^ABC-103 tests/)
-  await has(ui, '2 changed')
+  await ui.press({ key: 'view-stories' })
+  await has(ui, /^STORIES/)
+  await has(ui, /^this branch · ABC-103 tests/)
+  await has(ui, /^Blocked/)
+  expect((await ui.find({ key: 'pick-ABC-110' })).props.label).toMatch(/^ABC-110  INV-8: Credit Notes Name/)
+  expect(await ui.find({ key: 'pick-ABC-130' })).toBeUndefined()
   await hasNot(ui, /^SUBTASK/)
-  await ui.press({ key: 'copy-acme-invoices-ABC-103' })
-  expect(copied).toEqual(['cd /work/acme-invoices-ABC-103 && claude'])
-  await ui.press({ key: 'view-board' })
+  await ui.press({ key: 'stories-closed' })
+  expect(await ui.find({ key: 'pick-ABC-130' })).toBeDefined()
+  await ui.press({ key: 'pick-ABC-110' })
+  expect(calls.runs.filter((r) => r.includes('--json')).at(-1).slice(-2)).toEqual(['--key', 'ABC-110'])
   await has(ui, /^SUBTASK/)
 })
 
-test('two sessions in one worktree are flagged', () => {
-  const trees = [{ path: '/w/a', folder: 'a', branch: 'feature/ABC-1', key: 'ABC-1', story: 'ABC-1', sessions: ['one', 'two'], this: true, dirty: 0 }]
-  const card = board({ ...BOARD, worktrees: trees }, 95, [], '', { view: 'worktrees' })[0]
-  const row = card.rows.find((r) => r.key === 'wt-a-on')
-  expect(row.segs.find((x) => x.t && x.t.startsWith('one, two')).c).toBe('amber')
-  for (const r of card.rows) expect(rowWidth(r)).toBeLessThan(innerWidth(95) + 1)
+test('picking the checked-out branch\'s own story follows the branch: no key is pinned', async ($, on) => {
+  const { calls } = stubs(on, { board: () => ({ ...BOARD, pinned: true }) })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: 'ABC-110' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-100' })
+  expect(calls.runs.filter((r) => r.includes('--json')).at(-1)).not.toContain('--key')
+})
+
+test('a story with no board keeps the pick and says why', async ($, on) => {
+  let answer: object = BOARD
+  const { calls } = stubs(on, { board: () => answer })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'view-stories' })
+  answer = { ok: false, service: 'acme-invoices', why: 'no story folder for ABC-120', stories: BOARD.stories }
+  await ui.press({ key: 'pick-ABC-120' })
+  expect(calls.toasts.at(-1)).toBe('No board for ABC-120: no story folder for ABC-120')
+  expect(calls.runs.filter((r) => r.includes('--json')).at(-1)).not.toContain('--key')    // read again as before
+  await has(ui, /^STORIES/)
+})
+
+test('with no story on the branch, /ticketboard opens the stories to pick one', async ($, on) => {
+  const { calls } = stubs(on, { board: { ok: false, service: 'acme-invoices', why: 'no ticket key on this branch', stories: BOARD.stories } })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  expect(calls.opened).toEqual(['ticketboard'])
+  expect(calls.toasts).toEqual(['No ticket board: no ticket key on this branch'])
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await has(ui, /^STORIES/)
+  await ui.press({ key: 'view-board' })
+  await has(ui, 'no ticket key on this branch')
+  expect(await ui.find({ key: 'view-stories' })).toBeDefined()
+})
+
+test('every stories row fits, the title keeps room, and back to branch shows only on a pick', () => {
+  const stories = [...BOARD.stories, { key: 'ABC-1234', title: 'A very long title '.repeat(8), status: 'Ready to Test for a long time', kind: 'story',
+    subtasks: 9, branches: 3, sessions: ['one session with a long name', 'two'], this: false, shown: false, closed: false }]
+  for (const columns of [60, 80, 95, 140]) {
+    const nodes = board({ ...BOARD, stories }, columns, [], '', { view: 'stories', showClosed: true })
+    for (const r of nodes[0].rows) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
+    expect(rowWidth(nodes[1])).toBeLessThan(cardWidth(columns) + 1)
+    const pick = nodes[0].rows.find((r) => r.key === 'st-ABC-1234').segs.find((x) => x.btn)
+    expect(pick.btn.label.length).toBeGreaterThan(10 + 19)
+  }
+  const keys = (b) => board(b, 95, [], '', { view: 'stories' }).at(-1).segs.filter((x) => x.btn).map((x) => x.btn.key)
+  expect(keys(BOARD)).toEqual(['view-board', 'refresh'])
+  expect(keys({ ...BOARD, pinned: true })).toEqual(['view-board', 'follow-branch', 'refresh'])
 })
 
 test('a long legend drops the step count, then planning, before it would overflow', () => {

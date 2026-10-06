@@ -435,31 +435,39 @@ class Slack(unittest.TestCase):
         self.assertEqual(links[0]['what'], 'Asked the architect')
 
 
-class Worktrees(unittest.TestCase):
-    def test_each_worktree_with_its_branch_story_session_and_changes(self):
-        trees = board()['worktrees']
-        self.assertEqual([(w['folder'], w['branch'], w['story'], w['sessions'], w['this'], w['dirty']) for w in trees], [
-            ('acme-invoices', 'feature/ABC-102', 'ABC-100', [], True, 0),
-            ('acme-invoices-ABC-103', 'feature/ABC-103', 'ABC-100', ['ABC-103 tests'], False, 2),
-            ('acme-invoices-ABC-99', 'feature/ABC-99', '', [], False, 0),             # another story, no folder here
-            ('acme-invoices-old', '(detached)', '', [], False, None),
-        ])
+class Stories(unittest.TestCase):
+    """The repo's stories, to pick one: every story folder under tickets/<service>, not epics, not no-ticket notes."""
 
-    def test_git_worktree_list_is_read_from_a_real_repository(self):
-        import subprocess
-        repo = tempfile.mkdtemp()
-        git = lambda *a, cwd=repo: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com'] + list(a),
-                                                  cwd=cwd, capture_output=True, check=True)
-        git('init', '-q', '-b', 'main')
-        git('commit', '-q', '--allow-empty', '-m', 'start')
-        git('worktree', 'add', '-q', '-b', 'feature/ABC-7', os.path.join(repo + '-wt'))
-        with open(os.path.join(repo + '-wt', 'new.txt'), 'w') as f:
-            f.write('x')
-        facts = read.Facts()
-        trees = facts.worktrees(repo)
-        self.assertEqual([(os.path.realpath(t['path']), t['branch']) for t in trees],
-                         [(os.path.realpath(repo), 'main'), (os.path.realpath(repo + '-wt'), 'feature/ABC-7')])
-        self.assertEqual(facts.dirty(repo + '-wt'), 1)
+    def rows(self, b):
+        return [(s['key'], s['status'], s['branches'], s['sessions'], s['this'], s['shown'], s['closed']) for s in b['stories']]
+
+    def test_the_branchs_story_first_then_the_latest_worked_then_the_newest_closed_last(self):
+        b = board()
+        self.assertEqual(self.rows(b), [
+            ('ABC-100', 'In Progress', 1, ['ABC-103 tests'], True, True, False),   # its subtask's session counts
+            ('ABC-110', 'Blocked', 1, [], False, False, False),                    # under its epic; a subtask's branch
+            ('ABC-120', '', 0, [], False, False, False),                           # only a WORK.md
+            ('ABC-130', 'Closed', 0, [], False, False, True),
+        ])
+        titles = {s['key']: s['title'] for s in b['stories']}
+        self.assertEqual(titles['ABC-100'], 'INV-7: InvoiceIssued Reports the Revision It Reflects')
+        self.assertEqual(titles['ABC-120'], 'Archive invoices older than seven years')
+        self.assertEqual({s['key']: s['subtasks'] for s in b['stories']}['ABC-110'], 2)
+
+    def test_a_picked_story_is_shown_and_the_branchs_stays_marked(self):
+        b = board('ABC-110', pin_head='feature/ABC-102')
+        self.assertEqual(b['story']['key'], 'ABC-110')
+        self.assertTrue(b['pinned'])
+        self.assertEqual([s['key'] for s in b['stories'] if s['shown']], ['ABC-110'])
+        self.assertEqual([s['key'] for s in b['stories'] if s['this']], ['ABC-100'])
+
+    def test_with_no_story_on_the_branch_the_stories_are_still_listed(self):
+        b = board(facts=NEW_TICKET)
+        self.assertFalse(b['ok'])
+        self.assertEqual(b['why'], 'no ticket key on this branch')
+        self.assertEqual([s['key'] for s in b['stories']], ['ABC-120', 'ABC-110', 'ABC-100', 'ABC-130'])   # newest key first
+        self.assertFalse(any(s['this'] or s['shown'] for s in b['stories']))
+        self.assertNotIn('root', b)
 
 
 class Older(unittest.TestCase):

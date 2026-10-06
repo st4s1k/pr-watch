@@ -20,8 +20,8 @@
     "dashboard/setup.html": 781
   },
   "suite": {
-    "chrome_starts": 58,
+    "chrome_starts": 20,
     "installs": 49,
-    "server_starts": 311
+    "server_starts": 281
   }
 }

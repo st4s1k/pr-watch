@@ -92,7 +92,7 @@ Measured on 2026-10-03:
 | Memory with the window open | about 140 MB: the app 77, its page 45, the dashboard server 18 | the server 60 MB, the page's code 20 MB |
 | First paint of the page | under 300 ms | 300 ms |
 | A hidden window | nothing runs: no timers, no stream, no reads of GitHub for it | nothing |
-| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit | — |
+| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit; the CI checks of up to 10 PRs in one GraphQL query | — |
 
 An Electron app downloads about 100 MB and carries its own Chromium.
 

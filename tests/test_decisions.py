@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -35,6 +36,7 @@ import recency  # noqa: E402
 import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
+import sidebyside  # noqa: E402
 from sandbox import local_zone  # noqa: E402
 
 ME = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "octo"}
@@ -1113,7 +1115,9 @@ class GitHubRead(unittest.TestCase):
     """The check's read of the cards (bin/cardread.py). Item: a read of 5 repos took ~40 s, one call after another in
     each repo; a repo's calls go side by side."""
 
-    def test_a_repos_calls_are_read_side_by_side(self):
+    def read(self, by_look=None):
+        """One repo's cards, two PRs of james, read from a GitHub that answers each call after 0.4 s: (the cards, the
+        calls, the seconds it took). by_look: what the look read (cardread.looked)."""
         folder, calls = temp_folder(self), []
         repo = {"name": "r0", "repo": "acme/r0", "host": "github.com", "me": "me"}
         pr = {"title": "Fix", "author": {"login": "james"}, "url": "https://github.com/acme/r/pull/1", "additions": 1,
@@ -1121,7 +1125,7 @@ class GitHubRead(unittest.TestCase):
               "reviewDecision": None, "baseRefName": "main",
               "statusCheckRollup": [{"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE"}]}
 
-        def gh(host, *args):                             # every call answers after 0.4 s, as a slow GitHub
+        def gh(host, *args, timeout=None):               # every call answers after 0.4 s, as a slow GitHub
             calls.append(args)
             time.sleep(0.4)
             if args[0] == "pr":
@@ -1133,21 +1137,60 @@ class GitHubRead(unittest.TestCase):
                 cardread.authors, name=lambda state_dir, host, author: author["login"],
                 remember=lambda state_dir, name, prs: None):
             began = time.time()
-            data = cardread.read_one(repo, {"1": "pushed a -> b"}, None, folder)
-            took = time.time() - began
+            data = cardread.read_one(repo, {"1": "pushed a -> b"}, None, folder, by_look)
+            return data, calls, time.time() - began
+
+    def test_a_repos_calls_are_read_side_by_side(self):
+        data, calls, took = self.read()
         self.assertEqual([p["number"] for p in data["prs"]], [1, 2])
         self.assertEqual([p["waitingForReview"] for p in data["prs"]], ["pushed a -> b", None], "the look's reasons")
         self.assertIn("statusCheckRollup", calls[[a[0] for a in calls].index("pr")][-1], "read with the list: no call more")
         self.assertEqual(data["prs"][0]["staleMain"]["state"], "red")
-        self.assertEqual(len(calls), 3 + 2 * 2, "branch, main, the list; each PR's reviews and checks")
+        self.assertEqual(len(calls), 3 + 2 + 1, "branch, main, the list; each PR's reviews; their checks in one query")
         # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and checks meanwhile): 0.8 s.
-        # One call after another: 2.8 s
+        # One call after another: 2.4 s
         self.assertLess(took, 1.4, f"the read took {took:.1f} s")
+
+    def test_the_reviews_the_look_read_are_not_read_again_and_the_read_counts_from_the_look(self):
+        """The full suite: three tests job runs under 15 min. A check read a PR's reviews in its look and again in the
+        cards' read; the cards take the look's. Read from the look's start: a pass of this Mac that ended after it
+        wins over these cards (readFrom)."""
+        finding = {"id": 9, "user": {"login": "me"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-01-01T09:00:00Z",
+                   "body": "Rename this."}
+        data, calls, _ = self.read(by_look=("2026-01-01T10:00:00Z", {1: [finding]}))
+        self.assertEqual([args[1] for args in calls if "/reviews" in args[1]], ["repos/acme/r0/pulls/2/reviews?per_page=100"])
+        self.assertEqual([p["changesBy"] for p in data["prs"]], [["me"], []], "PR 1's reviews: the look's")
+        self.assertEqual(data["readFrom"], "2026-01-01T10:00:00Z")
+
+    def test_the_looks_reviews_come_in_its_lines(self):
+        reviews = [{"id": 9, "body": "Two notes.\nOne more."}]
+        lines = ["PR 12 (40 lines): pushed abc -> def", "# open 3", f"# reviews 12 {json.dumps(reviews)}", "# reviews 7 []"]
+        self.assertEqual(cardread.looked("2026-01-01T10:00:00Z", lines), ("2026-01-01T10:00:00Z", {12: reviews, 7: []}))
 
     def test_the_looks_lines_give_each_pr_its_reason(self):
         self.assertEqual(cardread.reasons(["PR 12 (40 lines): pushed abc -> def", "# open 3", "",
                                            "PR 7 (3 lines): new PR by lena: Fix: the footer"]),
                          {"12": "pushed abc -> def", "7": "new PR by lena: Fix: the footer"})
+
+
+class SideBySide(unittest.TestCase):
+    """The full suite: three tests job runs under 15 min. A look read its PRs one after another (each: reviews,
+    comments, threads); now side by side (bin/sidebyside.py), and still as one after another would end."""
+
+    def test_the_answers_come_in_order_and_the_first_failure_stops_what_has_not_started(self):
+        ran, release = [], threading.Event()
+
+        def work(item):
+            ran.append(item)
+            if item == 1:
+                raise RuntimeError("gh: API rate limit exceeded (HTTP 403)")
+            release.wait()                                # PR 0 is still read when PR 1 fails, and so is the next
+            return item * 10
+        threading.Timer(1.5, release.set).start()
+        self.assertEqual(sidebyside.answers(lambda item: item * 10, [3, 1, 2], 2), [30, 10, 20])
+        with self.assertRaisesRegex(RuntimeError, "rate limit"):
+            sidebyside.answers(work, list(range(10)), 2)
+        self.assertIn(sorted(ran), ([0, 1], [0, 1, 2]), "PR 2 may take PR 1's worker first; none after the failure")
 
 
 class ResolvedThreads(unittest.TestCase):

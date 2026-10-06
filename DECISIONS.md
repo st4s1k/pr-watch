@@ -216,11 +216,15 @@ shipped is in `CHANGELOG.md`.
   the file changes (the event stream's "pr"). The dashboard never reads GitHub for the cards: only for what a press
   needs at once (Approve's head, Review now's PR, Rebase now's facts). Check now refreshes everything; "data from" is
   the check's time; in Manual the cards are as of the last Check now. The check is the one place that decides: the
-  dashboard queues no review by itself.
+  dashboard queues no review by itself. It asks GitHub for each thing once: the cards take the reviews the look read
+  (counted from the look's start), the CI checks of up to 10 PRs come in one GraphQL query, and the look reads its
+  PRs side by side (8 at once), stopping at the first failure as one after another would.
   Why: the maintainer: "what is reading github and how it differs from check? isn't check reading github pr
   states?", then "ok" to one reader: two readers doubled the GitHub calls, gave two moments of truth (the page saw a
   new PR of yours 2.5 min before the check; "Review now" showed for a review already on its way) and two words
-  ("check" on the chip, "Reading GitHub…" on the grey cover).
+  ("check" on the chip, "Reading GitHub…" on the grey cover). Then the full-suite item (2026-10-06): a check read
+  each PR's reviews twice and sent one GraphQL query per PR (each counted against GitHub's limit), and a look read
+  its PRs one after another: 108 calls and 4.4 s for a watcher cycle in the tests, now 83 and 3.0 s.
 - **Every time on the pages reads the same way: "14:41" today, "yesterday 14:41", "Sat 14:41" within a week, then
   "26 Sept 14:41".** 24 h, whatever the Mac's language. The dashboard's `when()` and `prwatch.when()` (the setup page,
   the Health lines, notifications) keep the same rule.
@@ -1088,7 +1092,8 @@ shipped is in `CHANGELOG.md`.
 - **A test run compiles Python once: every process of the run reads one bytecode cache.** tests/run.sh compiles the
   standard library and bin/, dashboard/ and tests/ into a folder of the run (`tests/bytecode.py`,
   PYTHONPYCACHEPREFIX); the sandboxes and the fake launchd pass it on, and nothing writes into it afterwards. The fake
-  gh's code is a module (tests/fake-gh/fakegh.py) that its command starts with -S, importing only what a call uses.
+  gh's and the fake tmux's code are modules (tests/fake-gh/fakegh.py, faketmux.py) that their commands start with -S,
+  importing only what a call uses.
   A part holds 6 tests, 12 for a class with its own setUpClass (it runs once per part); a part's Chrome is killed at
   its end. "== budget" says the tests' minutes, never held.
   Why: the maintainer: "man tests take long...", then "yeah but 44 min for the full suite? even our services run

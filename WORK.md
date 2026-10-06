@@ -50,19 +50,22 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* Two cuts shipped. The first
-   (one bytecode cache per run, parts of 6) left the tests job's runs at 18 to 23 min (v1.85.0 to v1.87.1, about
-   5,400 s of work for 1,449 tests). The second (the release whose notes say "the fake gh a third cheaper"): a fake gh
-   call 53 → 36 ms of CPU (a module read compiled, started with -S, lazy imports; a watcher cycle 27 % faster);
-   Chrome killed at a part's end instead of a 10 s wait for it to quit after a page (34 per run); parts of 12 for the
-   six classes with a setUpClass. Measured at 4 jobs, load 75 to 83: test_pages.Pages 1,405 → 497 s of work,
-   test_components.Components 82 → 15 s, test_native.Page 65 → 11 s. The tests job's runs from that release on are
-   the measure (queue.log). Three in a row under 15 min: done; write the minutes into tests/run.sh,
-   docs/development/README.md and WORK.md's rules. Else cut next (also with fewer than three runs since: the goal in
-   DECISIONS is 10 min): a watcher cycle reads each PR's reviews 4 times (108 fake gh calls per cycle: a change to
-   the watcher, good for GitHub's limits too), the cards' read each dashboard start makes (42 calls; a copy per
-   starting state would carry another sandbox's times into the cards unless they are moved), the longest jobs
-   (test_pages.Pictures 186 s in one test, test_app.Built 220 s). Every assertion stays.
+1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* Three cuts shipped. The first
+   two (one bytecode cache per run; the fake gh a module, Chrome killed at a part's end, parts of 12 for shared setups)
+   took the tests job's runs from 18–23 min to about 17: v1.87.5 took 92 min on the clock, of which about 75 the Mac
+   slept with its lid closed (pmset: Clamshell Sleep 17:45–19:01), about 4,040 s of work. The third (the release whose
+   notes say "a check asks GitHub for each thing once"): the cards take the reviews the look read and ask for the CI
+   checks of up to 10 PRs in one GraphQL query; the look reads its PRs side by side (bin/sidebyside.py); the fake tmux
+   is a module like the fake gh. A watcher cycle: 108 → 83 fake gh calls, 4.4 → 3.0 s; test_sessions 1,017 → 830 s of
+   work at 4 jobs. v1.87.6 (the first two cuts) took 17.0 min, all passed, its first 10 min beside this build's own
+   test runs. The tests job's runs from the third cut's release on are the measure (queue.log). Three in a row under 15
+   min: done; write the minutes into tests/run.sh, docs/development/README.md and WORK.md's rules. Else cut next (also
+   with fewer than three runs since: the goal in DECISIONS is 10 min): test_update's Copies (7 classes, about 90 tests)
+   copies the repo, commits it and clones it twice for every test (1.1 s of CPU each): once per process, then copied;
+   the fake claude and launchctl as modules like gh and tmux; the fake gh started without /usr/bin/python3's stub (6 of
+   its 33 ms; needs a launcher per Mac); test_pages.Pages (about 500 s). Not this way: a copy of the cards' read per
+   starting state (tried; not exact: the fixture lock's "Updated HH:MM" feeds its changedAt and its text's sum). Every
+   assertion stays.
    Confirmed: "yeah but 44 min for the full suite? even our services run under 15 min" (the item this finishes).
    Spec: `~/Workspace/pr-watch-tools/specs/suite-15min.md`.
 2. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I

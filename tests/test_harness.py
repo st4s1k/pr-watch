@@ -826,18 +826,26 @@ class Bytecode(unittest.TestCase):
     HOME of its own, so each of its processes compiled again every module it imported (a third of a fake gh call).
     tests/run.sh compiles them once into a folder of the run (tests/bytecode.py), and every process reads them."""
 
-    def test_a_sandbox_process_reads_the_run_s_compiled_modules_and_compiles_none(self):
-        folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
-        self.addCleanup(shutil.rmtree, folder, True)
-        made = subprocess.run([sys.executable, os.path.join(TESTS, "bytecode.py"), folder], capture_output=True,
+    @classmethod
+    def setUpClass(cls):
+        """The modules compiled once for the class, as tests/run.sh does for a run (the standard library: seconds)."""
+        cls.folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
+        cls.addClassCleanup(shutil.rmtree, cls.folder, True)
+        made = subprocess.run([sys.executable, os.path.join(TESTS, "bytecode.py"), cls.folder], capture_output=True,
                               text=True)
-        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
-        with mock.patch.dict(os.environ, {bytecode.PREFIX: folder}):
+        assert made.returncode == 0, made.stdout + made.stderr
+
+    def compiled_box(self):
+        """A sandbox of a run whose modules are compiled into the class's folder."""
+        with mock.patch.dict(os.environ, {bytecode.PREFIX: self.folder}):
             box = Sandbox()
         self.addCleanup(box.close)
-        probe = box.run(["/usr/bin/python3", "-c", COMPILES, os.path.join(REPO, "bin")])
+        return box
+
+    def test_a_sandbox_process_reads_the_run_s_compiled_modules_and_compiles_none(self):
+        probe = self.compiled_box().run(["/usr/bin/python3", "-c", COMPILES, os.path.join(REPO, "bin")])
         self.assertEqual(probe.returncode, 0, probe.stderr)
-        self.assertEqual(probe.stdout.split(), [folder, "0"], "every module read from the run's folder, none compiled")
+        self.assertEqual(probe.stdout.split(), [self.folder, "0"], "every module read from the run's folder")
 
     def test_a_job_the_fake_launchd_starts_reads_the_run_s_folder_too(self):
         """The watcher a test's install loads runs with the plist's environment, and the sandbox's switches on top."""
@@ -856,28 +864,39 @@ class Bytecode(unittest.TestCase):
         self.assertEqual(loaded.returncode, 0, loaded.stderr)
         self.assertEqual(box.wait_for(lambda: os.path.exists(said) and box.read("prefix.txt")), folder)
 
+    def fake_call(self, *args):
+        """A call of a fake (tests/fake-gh) in a compiled_box(), each module's import said on stderr: (the call, the
+        modules it imported)."""
+        call = self.compiled_box().run([os.path.join(sandbox.FAKE_BIN, args[0]), *args[1:]],
+                                       env={"PYTHONPROFILEIMPORTTIME": "1", "PYTHONVERBOSE": "1"})
+        imported = {line.rsplit("|", 1)[-1].strip() for line in call.stderr.splitlines()
+                    if line.startswith("import time:")}
+        return call, imported
+
+    def assert_read_compiled(self, call, module):
+        """The call read `module` from the class's compiled folder (PYTHONVERBOSE says where it read each one)."""
+        self.assertRegex(call.stderr, r"code object from '" + re.escape(self.folder) + r"/.*" + module
+                         + r"\.cpython-\d+\.pyc'", "read from the run's folder")
+
     def test_a_fake_gh_call_reads_its_code_compiled_and_imports_only_what_it_uses(self):
         """The full suite: three tests job runs under 15 min. The cards' read makes about forty fake gh calls; each
         compiled the whole fake again (a script is never read from a cache) and imported subprocess, shutil, hashlib,
         datetime and site for the few calls that use them. tests/fake-gh/gh only starts fakegh.py, a module, with -S."""
-        folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
-        self.addCleanup(shutil.rmtree, folder, True)
-        made = subprocess.run([sys.executable, os.path.join(TESTS, "bytecode.py"), folder], capture_output=True,
-                              text=True)
-        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
-        with mock.patch.dict(os.environ, {bytecode.PREFIX: folder}):
-            box = Sandbox()
-        self.addCleanup(box.close)
-        call = box.run([os.path.join(sandbox.FAKE_BIN, "gh"), "pr", "list", "-R", "acme/api", "--json", "number"],
-                       env={"PYTHONPROFILEIMPORTTIME": "1", "PYTHONVERBOSE": "1"})
+        call, imported = self.fake_call("gh", "pr", "list", "-R", "acme/api", "--json", "number")
         self.assertEqual(call.returncode, 0, call.stderr)
         self.assertIn(215, [pr["number"] for pr in json.loads(call.stdout)])
-        self.assertRegex(call.stderr, r"code object from '" + re.escape(folder) + r"/.*fakegh\.cpython-\d+\.pyc'",
-                         "read from the run's folder")
-        imported = {line.rsplit("|", 1)[-1].strip() for line in call.stderr.splitlines()
-                    if line.startswith("import time:")}
+        self.assert_read_compiled(call, "fakegh")
         self.assertIn("fakegh", imported)
         self.assertEqual(imported & {"site", "subprocess", "shutil", "hashlib", "datetime"}, set())
+
+    def test_a_fake_tmux_call_reads_its_code_compiled_and_imports_only_what_it_uses(self):
+        """The same item: a watcher cycle that starts a pass makes about twenty fake tmux calls, each 38 ms of CPU
+        with the whole fake compiled again. tests/fake-gh/tmux only starts faketmux.py, a module, with -S: 28 ms."""
+        call, imported = self.fake_call("tmux", "-L", "pr-watch", "has-session", "-t", "=nothing")
+        self.assertEqual((call.returncode, call.stdout), (1, ""), "no such session")
+        self.assert_read_compiled(call, "faketmux")
+        self.assertIn("faketmux", imported)
+        self.assertEqual(imported & {"site", "subprocess", "signal", "select"}, set())
 
     def test_outside_a_run_a_sandbox_names_no_cache_folder(self):
         with mock.patch.dict(os.environ):

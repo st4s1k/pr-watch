@@ -25,13 +25,16 @@ import prwatch  # noqa: E402
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
                "headRefName,statusCheckRollup,isCrossRepository,updatedAt")
-CHECKS = """query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) { commits(last: 1) { nodes { commit {
-    statusCheckRollup { contexts(first: 100) { nodes { __typename
-      ... on CheckRun { name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: $number)
-                        checkSuite { workflowRun { workflow { name } } } }
-      ... on StatusContext { context state description targetUrl createdAt isRequired(pullRequestNumber: $number) }
-    } } } } } } } } }"""
+CHECKS = "query($owner: String!, $name: String!) {\n  repository(owner: $owner, name: $name) {\n%s  }\n}"
+PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ nodes {{ commit {{
+      statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename
+        ... on CheckRun {{ name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: {n})
+                          checkSuite {{ workflowRun {{ workflow {{ name }} }} }} }}
+        ... on StatusContext {{ context state description targetUrl createdAt isRequired(pullRequestNumber: {n}) }}
+      }} }} }} }} }} }} }}
+"""                                                     # one PR's part of CHECKS, under the alias pr<number>
+CHECKS_AT_ONCE = 10                                    # PRs per CHECKS query, not one each; GitHub stops one at ~10 s
+REVIEWS_LINE = "# reviews "                            # a look's line with a PR's reviews (bin/watch-prs.py)
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
 LOCK_UPDATED = re.compile(r"Updated (\d{1,2}):(\d{2}) UTC")
 LOCK_WAITING = re.compile(r"\*\*Waiting for:\*\*\s*(.+)")
@@ -43,8 +46,8 @@ def stamp(moment=None):
     return (moment or prwatch.clock()).strftime(prwatch.STAMP)
 
 
-def gh(host, *args):
-    return prwatch.gh(host, *args, timeout=60)
+def gh(host, *args, timeout=60):
+    return prwatch.gh(host, *args, timeout=timeout)
 
 
 def path(config):
@@ -89,13 +92,27 @@ def write(config, data):
         os.umask(old)
 
 
-def checks_of(repo, number):
-    """The checks on a PR's head, as GitHub lists them under the PR (check runs and commit statuses), each with
-    whether GitHub requires it for this PR's merge: one GraphQL query. The first 100 only: no PR has more."""
+def reviews_of(repo, number, timeout=120):
+    """A PR's reviews, as the look, a pass and the cards read them: one call, so its kept answer (bin/ghreads.py) and
+    the look's reading of it (looked()) serve them all."""
+    return gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100", timeout=timeout) or []
+
+
+def checks_of(repo, numbers):
+    """{number: the checks on its head} for some PRs of a repo, as GitHub lists them under each PR (check runs and
+    commit statuses), each with whether GitHub requires it for that PR's merge: one GraphQL query for all of them
+    (CHECKS_AT_ONCE at most), not one per PR, which GitHub counts against its limit one by one. The first 100 checks of
+    a PR only: no PR has more."""
     owner, name = repo["repo"].split("/")
-    found = gh(repo["host"], "api", "graphql", "-f", f"query={CHECKS}", "-f", f"owner={owner}", "-f", f"name={name}",
-               "-F", f"number={number}") or {}
-    nodes = (((found.get("data") or {}).get("repository") or {}).get("pullRequest") or {}).get("commits", {}).get("nodes")
+    query = CHECKS % "".join(PR_CHECKS.format(n=number) for number in numbers)
+    found = gh(repo["host"], "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
+    prs = ((found or {}).get("data") or {}).get("repository") or {}
+    return {number: contexts(prs.get(f"pr{number}")) for number in numbers}
+
+
+def contexts(pr):
+    """The checks of a PR as one part of CHECKS answers them: its head commit's statusCheckRollup contexts."""
+    nodes = ((pr or {}).get("commits") or {}).get("nodes")
     rollup = (nodes or [{}])[0].get("commit", {}).get("statusCheckRollup") or {}
     return (rollup.get("contexts") or {}).get("nodes") or []
 
@@ -110,10 +127,10 @@ def check_state(item):
 
 
 def ci_of(contexts):
-    """The checks of a PR head (checks_of): "failing", one entry per failing check {name, required, url (its Details
-    on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it), running,
-    amber (only checks it does not require fail), green or none; "running": how many still run. The repo's Stale main
-    check is left out: it shows on its own (prwatch.stale_main_of)."""
+    """The checks of a PR head (its part of checks_of): "failing", one entry per failing check {name, required, url
+    (its Details on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it),
+    running, amber (only checks it does not require fail), green or none; "running": how many still run. The repo's
+    Stale main check is left out: it shows on its own (prwatch.stale_main_of)."""
     newest = {}                                           # a run again (a new event, a re-run) leaves the old one
     for item in contexts or []:                           # listed: the newest per workflow and name counts
         name = str(item.get("context") or item.get("name") or "").strip()
@@ -207,13 +224,27 @@ def reasons(lines):
     return {line.split()[1]: line.split("): ", 1)[1] for line in lines if line.startswith("PR ") and "): " in line}
 
 
-def read_repo(repo, pool, why, before, state_dir):
+def looked(began, lines):
+    """(when the look began, {PR number: its reviews} it read) from a look's lines with PR_WATCH_COUNT=1 ("# reviews
+    12 [...]"): the cards' read of the same check takes them instead of asking GitHub again, and counts as read from
+    the look's start."""
+    found = {}
+    for line in lines:
+        if line.startswith(REVIEWS_LINE):
+            number, reviews = line[len(REVIEWS_LINE):].split(" ", 1)
+            found[int(number)] = json.loads(reviews)
+    return began, found
+
+
+def read_repo(repo, pool, why, before, state_dir, by_look=None):
     """One repo's cards; its GitHub calls go to the shared pool, side by side, so a read takes about its longest
     chain of calls: the PR list while the default branch is read, then each PR's reviews and checks while main's head
-    is (a pool task never waits for another). why: the look's reasons (reasons()); before: the repo's cards as the
-    last check wrote them (a lock's text seen to change). readFrom: when the read began (a pass of this Mac that ended
-    since wins over these cards)."""
-    host, read_from = repo["host"], stamp()
+    is (a pool task never waits for another). why: the look's reasons (reasons()); by_look: when the look began and
+    the reviews it read (looked()), not asked again; before: the repo's cards as the last check wrote them (a lock's
+    text seen to change). readFrom: when the read began, the look's start when it takes the look's reviews (a pass of
+    this Mac that ended since wins over these cards)."""
+    host = repo["host"]
+    read_from, reviewed = by_look or (stamp(), {})
     listing = pool.submit(prwatch.open_prs, host, repo["repo"], LIST_FIELDS, repo["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")
@@ -224,8 +255,11 @@ def read_repo(repo, pool, why, before, state_dir):
              "mergeable": pr.get("mergeable"), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
              "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt")}
             for pr in listed if pr["author"]["login"] == repo["me"]]
-    reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100"),
-                            pool.submit(checks_of, repo, pr["number"])) for pr in others}
+    asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
+             for pr in others if pr["number"] not in reviewed}
+    numbers = [pr["number"] for pr in others]
+    checks = [pool.submit(checks_of, repo, numbers[at:at + CHECKS_AT_ONCE])
+              for at in range(0, len(numbers), CHECKS_AT_ONCE)]
     names = {login: pool.submit(authors.name, state_dir, host, author)
              for login, author in {pr["author"]["login"]: pr["author"] for pr in others}.items()}
     main = head.result()["sha"]
@@ -236,16 +270,18 @@ def read_repo(repo, pool, why, before, state_dir):
              for pr in mine if behind.wanted(pr)}
     authors.remember(state_dir, repo["name"], others)
     locks = {pr.get("number"): pr.get("lock") for pr in (before or {}).get("prs") or []}
+    ci = {number: nodes for part in checks for number, nodes in part.result().items()}
     prs = []
     for pr in others:
         url = pr["url"]
-        facts = review_facts(repo, pr["number"], reads[pr["number"]][0].result() or [], url, locks.get(pr["number"]))
+        reviews = reviewed[pr["number"]] if pr["number"] in reviewed else asked[pr["number"]].result()
+        facts = review_facts(repo, pr["number"], reviews or [], url, locks.get(pr["number"]))
         prs.append(dict(facts, **{
             "number": pr["number"], "title": pr["title"], "author": pr["author"]["login"], "url": url,
             "authorName": names[pr["author"]["login"]].result(),
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
-            "ci": ci_of(reads[pr["number"]][1].result()), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
+            "ci": ci_of(ci[pr["number"]]), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
             "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch, "updatedAt": pr.get("updatedAt")}))
     for pr in mine:
         lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
@@ -273,11 +309,11 @@ def kept(old, repo, text, now):
     return dict(empty(repo), asOf=None, **facts)
 
 
-def read_one(repo, why, before, state_dir):
+def read_one(repo, why, before, state_dir, by_look=None):
     """One repo's cards (read_repo), its calls side by side: the check reads them right after its look at the repo,
     before a later repo's look may give up on the host."""
     with ThreadPoolExecutor(max_workers=12) as pool:
-        return read_repo(repo, pool, why, before, state_dir)
+        return read_repo(repo, pool, why, before, state_dir, by_look)
 
 
 def save(config, read, errors):
@@ -296,9 +332,9 @@ def save(config, read, errors):
 
 
 def look(repo):
-    """The look's lines for one repo, as the check gets them (watch-prs.py check)."""
+    """The look's lines for one repo, as the check gets them (watch-prs.py check, with the reviews it read)."""
     run = prwatch.outside([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch-prs.py"),
-                           "check", repo["name"]], timeout=300)
+                           "check", repo["name"]], timeout=300, env=dict(os.environ, PR_WATCH_COUNT="1"))
     if run.returncode:
         raise RuntimeError(look_failure(run.stderr))
     return run.stdout.splitlines()
@@ -314,7 +350,9 @@ def main():
     before, read, errors = load(config)["repos"], {}, {}
     for repo in config["repos"]:
         try:
-            read[repo["name"]] = read_one(repo, reasons(look(repo)), before.get(repo["name"]), config["state_dir"])
+            began, lines = stamp(), look(repo)
+            read[repo["name"]] = read_one(repo, reasons(lines), before.get(repo["name"]), config["state_dir"],
+                                          looked(began, lines))
         except Exception as failure:
             errors[repo["name"]] = prwatch.one_line(failure, 200)
             print(f"{repo['name']}: {errors[repo['name']]}", file=sys.stderr)

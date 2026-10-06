@@ -128,19 +128,38 @@ def cost(pid):
     return round(total / 1e6, 2)
 
 
-def steps(pid, n=12):
-    """A runner session's last <n> steps, as live.py writes them beside its answer (<answer>.live): run-queue.sh keeps
-    the session's pid in <answer>.pid while it runs. The dev board's Watch."""
+def answer_of(pid):
+    """The answer file of the runner session <pid>: run-queue.sh keeps the session's pid in <answer>.pid while it runs."""
     for f in glob.glob(os.path.join(T, "sessions", "*.pid")):
         try:
-            if open(f).read().strip() != str(pid):
-                continue
-            path = f[:-4] + ".live" if os.path.exists(f[:-4] + ".live") else paths.LIVE_LOG   # a session
-            with open(path, errors="replace") as live:                                     # live.py began without it
-                return [l.rstrip("\n") for l in live.readlines()[-n:]]
+            if open(f).read().strip() == str(pid):
+                return f[:-4]
         except OSError:
             continue
-    return []
+    return None
+
+
+def steps(answer, n=12):
+    """A runner session's last <n> steps, as live.py writes them beside its answer (<answer>.live). The dev board's
+    Watch."""
+    if not answer:
+        return []
+    path = answer + ".live" if os.path.exists(answer + ".live") else paths.LIVE_LOG   # a session live.py began without it
+    try:
+        with open(path, errors="replace") as live:
+            return [l.rstrip("\n") for l in live.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def how(answer):
+    """What a runner session runs on, as run-queue.sh wrote it beside its answer (<answer>.how): "opus · xhigh ·
+    workflows off"; empty for a session started before it did."""
+    try:
+        with open(answer + ".how") as f:
+            return f.read().strip()
+    except (OSError, TypeError):
+        return ""
 
 
 def sessions(table, tree):
@@ -154,7 +173,9 @@ def sessions(table, tree):
             labels[ppid] = m.group(2)
     lane = lambda pid, label: "bugs" if pid in tree else "errors" if label == "triage" else ""
     own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": lane(pid, labels[ppid]),
-            "steps": steps(pid)} for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
+            "steps": steps(answer), "how": how(answer)}
+           for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels
+           for answer in [answer_of(pid)]]
     mine = {s["pid"] for s in own}
     try:
         agents = json.loads(run("claude", "agents", "--json") or "[]")

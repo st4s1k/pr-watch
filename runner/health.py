@@ -78,7 +78,7 @@ def check():
     old, now = load(), datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     new = {"green": not failing, "at": now, "failing": failing,
            "red_since": None if not failing else (old.get("red_since") or now)}
-    tmp = STATE + ".tmp"
+    tmp = f"{STATE}.{os.getpid()}.tmp"                  # the health loop and a runner's own check may write at once
     with open(tmp, "w") as f:
         json.dump(new, f)
     os.replace(tmp, STATE)

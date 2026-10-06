@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.79.0 · 2026-10-06
 
 ### Beta updates: each version at once, for who opts in
 - **Added** ⚙ Settings → Updates → **Beta updates**, off by default. On, you get each new version as soon as it is

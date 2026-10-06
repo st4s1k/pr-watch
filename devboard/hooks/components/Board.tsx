@@ -39,6 +39,7 @@ export type BoardActions = {
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
+  suiteLog: (tag: string) => void         // a release's suite log, in its own pane
 }
 
 export type BoardProps = { data: BoardData | null; width: number; view: BoardView; on: BoardActions; problem: string }
@@ -46,6 +47,8 @@ type Parts = BoardProps & { data: BoardData }
 
 const list = (key: ListKey, { view, on }: Parts) =>
   ({ top: view.tops[key], selected: view.selected === key, onScroll: (dir: -1 | 1) => on.scroll(key, dir) })
+
+const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
 function wideRows(p: Parts) {
   const { data: d, width: cols, view, on } = p
@@ -60,7 +63,7 @@ function wideRows(p: Parts) {
         <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} grow />
       </Stack>
       <Stack key="side" width={right}>
-        <TestsJob job={d.tests_job} width={right} />
+        <TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />
         <Usage usage={d.usage} width={right} grow />
       </Stack>
     </Beside>,
@@ -82,7 +85,7 @@ function narrowColumn(p: Parts) {
   return [
     <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} />,
     <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />,
-    <TestsJob job={d.tests_job} width={cols} />,
+    <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
     <Queue data={d} width={cols} {...list('queue', p)} />,
     <Bugs data={d} width={cols} {...list('bugs', p)} />,

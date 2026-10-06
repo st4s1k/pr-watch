@@ -1,9 +1,11 @@
 // devboard's board as plain text, borders and all, as the pane draws it (preview.txt is made with it):
 //   node preview.mjs <progress.py --json file> <columns> [sessions] [log] [errors] [only=<card key>] [select=<list>] [bars=one|two]
+//     [suite=<suitelog.py --json file>]
 // Node cannot run the board's components (they are TSX), so the plugin draws the pane itself: a copy of it in a temp
 // folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
 // drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
-// board gives it; select= draws a list as clicked (next, bugs, released), its border heavy where the pane tints it.
+// board gives it; select= draws a list as clicked (queue, bugs, tools, released), its border heavy where the pane tints
+// it; suite= presses Log on the Tests job card and draws the suite log's own pane, from that suitelog.py answer.
 // Bars are drawn as the pane draws them, one row of ━ with its marks (paint.ts); bars=two shows the look tried in 0.6.4,
 // ▄ over ▀.
 import { spawnSync } from 'node:child_process'
@@ -18,6 +20,7 @@ const [file, cols, ...flags] = process.argv.slice(2)
 const W = Number(cols)
 const flag = (name) => (flags.find((f) => f.startsWith(name + '=')) || '').slice(name.length + 1)
 const STYLE = flag('bars') === 'two' ? 'two' : 'one'
+const suite = flag('suite')
 
 // The pane as the plugin draws it, through `claude plugin test` on a copy of the plugin
 function drawPane(data) {
@@ -28,13 +31,19 @@ function drawPane(data) {
     for (const part of ['.claude-plugin/plugin.json', 'hooks', 'types', 'tests/kit.tsx']) cpSync(join(here, part), join(copy, part), { recursive: true })
     mkdirSync(join(copy, 'tests'), { recursive: true })
     writeFileSync(join(copy, 'tests', 'preview.test.ts'), `import { test } from 'claude-code/testing'
-import { click, opened, stubs } from './kit.tsx'
+import { click, opened, pane, stubs } from './kit.tsx'
 test('preview', async ($, on) => {
-  const { calls } = stubs(on, [${JSON.stringify(data)}] as never)
+  const { calls } = stubs(on, [${JSON.stringify(data)}] as never, { suite: ${suite ? readFileSync(suite, 'utf8') : 'undefined'} })
   const ui = await opened($, ${W + 4})
   for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
   const gate = (await ui.find({ key: 'gate-box' })) ? await ui.drawn({ in: 'gate-box' }) : null
+  if (${JSON.stringify(!!suite)}) {
+    await ui.press({ key: 't-log' })
+    const log = await $.ui.mount({ ...pane(${W + 4}), requestId: 'suitelog', surface: 'terminal' } as never)
+    console.log('PREVIEW ' + JSON.stringify({ tree: await log.drawn(), gate: null, status: calls.status.at(-1) }))
+    return
+  }
   console.log('PREVIEW ' + JSON.stringify({ tree: await ui.drawn(), gate, status: calls.status.at(-1) }))
 })
 `)
@@ -95,6 +104,7 @@ function unlift(n, gate) {
 function render(n, w, h = 0, onItsOwn = true) {
   if (n.type === 'Text') return [padTo(textOf(n), w)]
   if (n.type === 'Raster') return rasterRows(n, onItsOwn).map((l) => padTo(l, w))
+  if (n.type === 'Button') return [padTo('[ ' + n.props.label + ' ]', w)]       // one in its line (none lifted over a hit layer)
   if (n.type !== 'Box') return [padTo('', w)]
   const own = typeof n.props?.width === 'number' ? n.props.width : w
   const x = frame(n).x
@@ -127,7 +137,7 @@ const find = (n, key) => (n.props?.key === key ? n : kids(n).map((c) => find(c, 
 const { tree, gate, status } = drawPane(JSON.parse(readFileSync(file, 'utf8')))
 unlift(tree, gate)
 const only = flag('only')
-const node = only ? find(tree, 'w-' + only) || find(tree, only) : find(tree, 'board')
+const node = only ? find(tree, 'w-' + only) || find(tree, only) : find(tree, suite ? 'suite' : 'board')
 const lines = render(node, node.props?.width || W).map((l) => l.replace(/\s+$/, ''))
 const widest = Math.max(...lines.map(len))
 console.log(lines.join('\n'))

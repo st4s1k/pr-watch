@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that background reviews run one at a time, smallest first, passes again
+- **Fixed** The test that background reviews run one at a time, smallest PR first, then stay open for questions
+  and close saw two reviews start in its first check: since "A queued review starts at once while its queue has a
+  free worker" the first PR's pass ends in the middle of the check, and the next PR starts in that same check. The
+  test's passes now end when the test says, between two checks, so each check starts one PR, as the test means. The
+  app is unchanged.
+
 ## v1.82.3 · 2026-10-06
 
 ### The test that a recheck in an open window ends with the window passes again

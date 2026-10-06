@@ -1630,7 +1630,7 @@ class Background(unittest.TestCase):
     def test_one_pass_at_a_time_smallest_first_then_open_for_questions_then_closed(self):
         self.new_pr(221, 50)
         self.new_pr(220, 5)
-        self.cycle()
+        self.cycle(FAKE_CLAUDE="pass-later")
         self.assertEqual(self.started(), ["pr-watch-api-215"], "the smallest first, one at a time")
         [start] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER not in args]
         [timer] = [args for args in self.box.tmux() if args[0] == "new-session" and TIMER in args]
@@ -1686,12 +1686,12 @@ class Background(unittest.TestCase):
             with open(mine) as source:
                 self.assertNotIn("background.py", source.read(), "the hook is the session's, never in your settings")
 
-        self.assertTrue(self.pass_over("pr-watch-api-215"), self.box.lines("claude.log"))   # claim, lock, mark, release
+        self.pass_now()                                     # claim, lock, mark, release, between two checks: 220 waits
         self.assertEqual(self.claims(), [])
         self.assertEqual([m["method"] for m in self.box.mutations() if "/pulls/215/" in m["path"]], ["POST", "PUT"])
         main = self.box.push_to("acme/api", {"other.txt": "someone else's change on main"})
         self.set_clock(minutes=1)
-        self.cycle()
+        self.cycle(FAKE_CLAUDE="pass-later")
         self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-220"], "the next one once the pass is over")
         self.assertEqual(self.box.git(os.path.join(self.box.state, "checkouts", "api"), "rev-parse", "origin/main"), main,
                          "fetched before the start: the pass compares with today's main")
@@ -1699,7 +1699,7 @@ class Background(unittest.TestCase):
         self.assertEqual(self.said(), ["api PR 215: background review started (tmux pr-watch-api-215)",
                                        "api PR 215: background review finished; tmux pr-watch-api-215 stays open 30 min for questions",
                                        "api PR 220: background review started (tmux pr-watch-api-220)"])
-        self.assertTrue(self.pass_over("pr-watch-api-220"))
+        self.pass_now("pr-watch-api-220")                                   # it ends between two checks: 221 waits
         self.set_clock(minutes=30)                                          # 30 min after 215's release
         self.cycle()
         self.assertEqual(self.closed(), ["pr-watch-api-215"])
@@ -2211,13 +2211,15 @@ class Background(unittest.TestCase):
         self.go_on("fail")
         self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1), "Claude Code exited")
 
-    def pass_now(self):
-        """The fake Claude Code of a cycle run with FAKE_CLAUDE="pass-later" does its pass now, and the pass is over: a
-        pass that ended between two checks. With "pass" it would end during the check that started it (right after its
-        repo's look: bin/startsoon.py), and that check's end may read the session's log before the test wrote it, or
-        start the next PR in line on the worker it freed."""
+    def pass_now(self, name="pr-watch-api-215"):
+        """The fake Claude Code of a cycle run with FAKE_CLAUDE="pass-later" does its pass now, and the pass of session
+        `name` is over: a pass that ended between two checks. With "pass" it would end during the check that started it
+        (right after its repo's look: bin/startsoon.py), and that check's end may read the session's log before the test
+        wrote it, or start the next PR in line on the worker it freed. The cue is taken back then, so the session a
+        later cycle starts with "pass-later" waits for its own."""
         self.go_on("pass")
-        self.assertTrue(self.pass_over("pr-watch-api-215"), "its pass ended")
+        self.assertTrue(self.pass_over(name), self.box.lines("claude.log"))   # its pass ended
+        os.remove(os.path.join(self.box.fake, "claude.pass"))
 
     def test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since(self):
         self.cycle(FAKE_CLAUDE="fail-later")

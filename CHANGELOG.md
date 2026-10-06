@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.4 · 2026-10-06
 
 ### The test that background reviews run one at a time, smallest first, passes again
 - **Fixed** The test that background reviews run one at a time, smallest PR first, then stay open for questions

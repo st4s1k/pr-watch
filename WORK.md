@@ -41,6 +41,8 @@ Lego foundation: a small host with hook points, features as plugins, a test kit,
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **test_rebase_now_asks_first_and_the_one_switch_in_the_panel passes every time.** *(S · bug)* Flaky: it failed in the full run of 1047faf on 2026-10-06 21:47 and passed alone. First error: AssertionError: 'auto_rebase.on: false → true (panel: Auto-rebase switch)' no…. DECISIONS "A flaky test is a bug": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: `tests/run.sh test_pages.Pages.test_rebase_now_asks_first_and_the_one_switch_in_the_panel`.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

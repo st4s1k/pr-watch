@@ -19,7 +19,7 @@
   .csfold[open] > .csteps { margin-top: 6px; }
   .csdid { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
   .csdid th { text-align: left; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  .csdid th, .csdid td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
-  .csdid th:first-child, .csdid td:first-child, .csdid th:last-child, .csdid td:last-child { white-space: nowrap; overflow-wrap: normal; }   /* the step and × never wrap: only what and why do */
+  .csdid th, .csdid td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+  .csdid tr > :not(:first-child, :last-child) { white-space: normal; overflow-wrap: anywhere; }   /* only what and why wrap */
   .csdid th:last-child, .csdid td:last-child { text-align: right; }
 }

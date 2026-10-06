@@ -227,7 +227,6 @@ function timeLight(box) {                               // the dropdown on the v
   const pick = box.querySelector(".tpick"), match = [...pick.options].find(op => op.value !== "" && op.value !== "other" && Number(op.value) === lit);
   pick.value = match ? match.value : lit == null ? "" : "other";
 }
-function timeChanged(box) { timeLight(box); box.dispatchEvent(new Event("input", {bubbles: true})); }   // the page's own input handler
 try {
   document.addEventListener("input", e => {             // a preset, the number or its unit; captured, so the page reads the new seconds
     const box = e.target.closest && e.target.closest(".timefield");

@@ -109,15 +109,18 @@ class Session(unittest.TestCase):
         self.assertEqual(args[args.index("--effort") + 1], "low")
         self.assertTrue(line.endswith("· default · low · workflows off"))
         os.remove(os.path.join(self.tools, "state", "sessions.json"))
-        _, args, _ = self.session(None)                                   # nothing written: the defaults
-        self.assertEqual((("--model" in args), args[args.index("--effort") + 1]), (False, "xhigh"))
+        _, args, line = self.session(None)                                # nothing written: the defaults, Claude Code's own
+        self.assertEqual((("--model" in args), ("--effort" in args)), (False, False))
+        self.assertTrue(line.endswith("· default · default · workflows off"))
+        _, args, _ = self.session({"": {"effort": "default"}})                # default picked: no --effort either
+        self.assertNotIn("--effort", args)
 
     def test_workflows_on_a_build_prompt_allows_one_workflow_for_its_review_and_no_other_session_gets_it(self):
         _, args, line = self.session({"": {"workflows": True}})
         prompt = "\n".join(args[1:args.index("--permission-mode")])
         self.assertIn("Do the task.\n\nWORKFLOWS ON, overrides step 4", prompt)
         self.assertIn("then one more that checks their findings", prompt)
-        self.assertTrue(line.endswith("· default · xhigh · workflows on"))
+        self.assertTrue(line.endswith("· default · default · workflows on"))
         _, args, _ = self.session({"": {"workflows": True}}, label="fix")
         self.assertNotIn("WORKFLOWS ON", "\n".join(args))
 

@@ -121,6 +121,7 @@ def main():
     data["tools"] = progresstools.tools()                 # the tools' own queue (work.md) and its item in flight
     data["settings"] = settings.read()                    # each runner's sessions: model, effort, workflows
     data["default_model"] = defaultmodel.words(os.path.join(T, "sessions"))   # and which model "default" is
+    data["default_effort"] = defaultmodel.efforts(os.path.join(T, "sessions"), data["settings"])   # and which effort
     if data["building"]:
         data["building"]["expected"] = build_minutes(items)
         data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])

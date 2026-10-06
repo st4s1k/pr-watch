@@ -15,7 +15,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll } from './hooks/layout.ts'
+import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll, selectFace } from './hooks/layout.ts'
 import { hex, PALETTES } from './hooks/palette.ts'
 
 const [file, cols, ...flags] = process.argv.slice(2)
@@ -107,6 +107,7 @@ function render(n, w, h = 0, onItsOwn = true) {
   if (n.type === 'Text') return [padTo(textOf(n), w)]
   if (n.type === 'Raster') return rasterRows(n, onItsOwn).map((l) => padTo(l, w))
   if (n.type === 'Button') return [padTo('[ ' + n.props.label + ' ]', w)]       // one in its line (none lifted over a hit layer)
+  if (n.type === 'Select') return [padTo(selectFace(n), w)]                      // shut, as the terminal draws it
   if (n.type !== 'Box') return [padTo('', w)]
   const own = typeof n.props?.width === 'number' ? n.props.width : w
   const x = frame(n).x

@@ -6,10 +6,10 @@ starts (a session already running keeps its own). The lane: "" (the feature runn
 watchdog's doctors and the errors loop's triage) or bugs (the bug runner).
 
   model      Claude Code's own name for it, from its /config list ("default": Claude Code's default, no --model)
-  effort     low, medium, high, xhigh or max (claude --effort)
+  effort     default, low, medium, high, xhigh or max (claude --effort; "default": none, Claude Code's own)
   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 
-Missing, unreadable or not one of those: the default, default xhigh off. state/sessions.json:
+Missing, unreadable or not one of those: the default, default default off. state/sessions.json:
 {"": {"model", "effort", "workflows": true|false}, "bugs": {...}}."""
 import json
 import os
@@ -20,8 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 
 FILE = paths.state("sessions.json")
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
-DEFAULT = {"model": "default", "effort": "xhigh", "workflows": False}
+EFFORTS = ("default", "low", "medium", "high", "xhigh", "max")
+DEFAULT = {"model": "default", "effort": "default", "workflows": False}
 MODEL = re.compile(r"^[A-Za-z0-9._\[\]-]{1,40}$")      # a /config name: no space, nothing a shell would read
 
 

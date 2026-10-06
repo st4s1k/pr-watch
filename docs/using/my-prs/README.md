@@ -32,6 +32,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   with **Review now** (not with **Go first**), and by itself when the PR changed a lot since its last full review
   (40 % of its lines or more; measured when a push adds commits, not across a rebase) or a merge commit came since
   the last review (Update branch: it can hold any edit).
+- A rebase of yours that changes no patch needs no new review, as after **Auto-rebase**: when `git range-diff` finds
+  each commit the same (and no merge commit), the review moves to the new head, findings and marks kept, their lines
+  moved, and the card says *"carried over from 1a2b3c4 after a rebase on main a718468"*. A PR built on another one,
+  rebased onto that PR's new head, too. A rebase that also changes a patch is a push as always.
 - A new PR or a push is queued by the check that sees it: the same check that reads the cards, right after it.
   Until then the card says **Starts by itself**, with no Review now. In Manual only Check now finds it; while shut
   down nothing does.

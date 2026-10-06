@@ -13,7 +13,8 @@ checkout before you push them, so you push once. The maintainer: "fix locally un
   Review now, with automatic review off too). When its change over the head reviewed is the work the review last read
   (the same patch id), the record moves to the new head with no new pass (selfcarry.move(), "carried": {"from", "at",
   "local": true}: "reviewed before the push" on the card): its findings fixed locally are done, the others keep their
-  marks, their lines moved. Any other push drops the read and is reviewed again, as always.
+  marks, their lines moved. Any other push drops the read and is reviewed again, as always, unless it only rebased
+  the PR (bin/pushcarry.py: the review moves with it).
 
     localreview.py read <repo> <pr>
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
@@ -28,6 +29,7 @@ sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import devsession  # noqa: E402
 import prwatch  # noqa: E402
+import pushcarry  # noqa: E402
 import rebase  # noqa: E402
 import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
@@ -232,9 +234,11 @@ def record_at(config, repo, number, head, record):
 
 
 def news(config, repo, number, head, text=None):
-    """selfnews.news() for the watcher, after landed(): a push of the work the review read
-    before it is no news."""
-    return None if landed(config, repo, number, head) else selfnews.news(config, repo, number, head, text)
+    """selfnews.news() for the watcher, after landed() and pushcarry.carried(): a push of the work the review read
+    before it, or a rebase that changed no patch, is no news."""
+    if landed(config, repo, number, head) or pushcarry.carried(config, repo, number, head):
+        return None
+    return selfnews.news(config, repo, number, head, text)
 
 
 def main():

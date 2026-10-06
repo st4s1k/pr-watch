@@ -696,13 +696,16 @@ shipped is in `CHANGELOG.md`.
   the head that was rebased, in a clean checkout (or none), moves to the new head (fetched from origin; git reset
   --keep where checked out, else update-ref); anything else is left alone.
   Why: the spec's point 5; pr-watch writes nothing else into your repos.
-- **A rebase that changes no patch keeps its review.** Auto-rebase's own push with the patches unchanged (`git
-  range-diff`) moves the private review to the new head (findings and marks kept, lines moved with main's changes,
-  "carried over" on the card): no event, no pass. Changed patches: a push as always, whose pass reads only what
-  changed. Anyone else's push is an event as always; on others' PRs, an author's rebase after a pass with nothing
-  outstanding gets the short pass that checks only the rebase.
+- **A rebase that changes no patch keeps its review.** A push to a PR of yours with the patches unchanged (`git
+  range-diff`, no merge commit), Auto-rebase's own or a rebase of yours by hand, moves the private review to the new
+  head (findings and marks kept, lines moved with main's changes, "carried over" on the card): no event, no pass.
+  Changed patches: a push as always (after Auto-rebase, its pass reads only what changed). A PR built on another is
+  compared from the base commit its review read, kept with the review. On others' PRs, an author's rebase after a
+  pass with nothing outstanding gets the short pass that checks only the rebase.
   Why: right after Auto-rebase shipped, its pushes of two PRs started two full private reviews of identical code,
-  and every move of main would do it again: the token cost the maintainer keeps asking to cut.
+  and every move of main would do it again: the token cost the maintainer keeps asking to cut. 2026-10-03, a
+  session's rebase of a PR onto its base PR's new head did the same; the maintainer: "I wish to automate what can
+  be automated".
 - **A conflict with main gets a short pass that suggests the resolution; finding it is code.** When main moves, the
   check trial-merges each open PR on main in pr-watch's own clone (`git merge-tree`, no Claude, never your folder);
   only a conflict queues a short session, after the full reviews in its queue, once per (PR head, set of conflicting

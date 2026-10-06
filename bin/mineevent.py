@@ -22,9 +22,10 @@ EVENTS = {                                             # what selfnews.news() sa
 
 def seen(config, repo, number, head, lines, text=None):
     """The watcher saw `head` on a PR of yours (text None: no title and description read): one never reviewed here (new),
-    or reviewed at another head (a push, unless of the work its review read before it: bin/localreview.py) or with
-    another title or description (`text`: an edit) goes in line. Once per head; a new one whose review runs or was
-    asked for is left as it is, one in line takes the new head. Returns what to log."""
+    or reviewed at another head (a push, unless of the work its review read before it, bin/localreview.py, or a rebase
+    that changed no patch, bin/pushcarry.py) or with another title or description (`text`: an edit) goes in line.
+    Once per head; a new one whose review runs or was asked for is left as it is, one in line takes the new head.
+    Returns what to log."""
     if not background.active(config)[0]:
         return []
     what = localreview.news(config, repo, number, head, text)

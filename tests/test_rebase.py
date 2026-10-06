@@ -212,8 +212,8 @@ class Rebase(unittest.TestCase):
 
 class KeepsReview(unittest.TestCase):
     """A rebase that changes no patch keeps its review: Auto-rebase's push of api #199 with its patches unchanged
-    moves the private review to the new head; changed patches get one private review that reads only what changed;
-    someone else's push is a push as always. Automatic review on, #199 the only PR."""
+    moves the private review to the new head; changed patches get one private review that reads only what changed.
+    Your own rebase, pushed by hand, does the same (bin/pushcarry.py). Automatic review on, #199 the only PR."""
     pr = staticmethod(Rebase.pr)
     setUp_rebase, branch, remote_head, cycle, results, comments, actions = (
         Rebase.setUp, Rebase.branch, Rebase.remote_head, Rebase.cycle, Rebase.results, Rebase.comments,
@@ -224,12 +224,46 @@ class KeepsReview(unittest.TestCase):
         self.box.background_on()
         self.box.repo("acme/api", lambda d: d.update(prs=[p for p in d["prs"] if p["number"] == 199]))
 
-    def reviewed_at(self, head, findings):
+    def reviewed_at(self, head, findings, **more):
         folder = os.path.join(self.box.state, "self-review", "api")
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "199.json"), "w") as out:
-            json.dump({"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-10-02T09:00:00Z", "summary": "s",
-                       "findings": findings, "fixed": [], "previousHead": None, "pushSeen": None}, out)
+            json.dump(dict({"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-10-02T09:00:00Z",
+                            "summary": "s", "findings": findings, "fixed": [], "previousHead": None,
+                            "pushSeen": None}, **more), out)
+
+    def below(self, files, *how):
+        """The PR below #199: a commit on "below" (made from main the first time) in your folder that writes `files`
+        (`how`: --amend), pushed over the branch; returns its sha."""
+        work = self.work
+        known = self.box.git(work, "branch", "--list", "below")
+        self.box.git(work, "checkout", "-q", *(["below"] if known else ["-b", "below"]))
+        for path, text in files.items():
+            with open(os.path.join(work, path), "w") as out:
+                out.write(text)
+        self.box.git(work, "add", "-A")
+        self.box.git(work, "commit", "-q", *how, "-m", "the PR below")
+        self.box.git(work, "push", "-q", "-f", self.remote, "below")
+        sha = self.box.git(work, "rev-parse", "HEAD")
+        self.box.git(work, "checkout", "-q", "main")
+        return sha
+
+    def rebase_by_hand(self, *onto, change=None):
+        """Your own rebase of "feature" in your folder (git rebase <onto>), `change` ({path: text}) written into its
+        commit when given, pushed over the branch; the PR at the new head. Returns it."""
+        work = self.work
+        self.box.git(work, "checkout", "-q", "feature")
+        self.box.git(work, "rebase", "-q", *onto)
+        for path, text in (change or {}).items():
+            with open(os.path.join(work, path), "w") as out:
+                out.write(text)
+        if change:
+            self.box.git(work, "commit", "-q", "-a", "--amend", "--no-edit")
+        self.box.git(work, "push", "-q", "-f", self.remote, "feature")
+        new = self.box.git(work, "rev-parse", "HEAD")
+        self.box.git(work, "checkout", "-q", "main")
+        self.box.repo("acme/api", lambda d: self.pr(d).update(headRefOid=new))
+        return new
 
     def record(self):
         return json.loads(self.box.state_file(os.path.join("self-review", "api", "199.json")))
@@ -257,6 +291,7 @@ class KeepsReview(unittest.TestCase):
         self.assertEqual(record["findings"][0]["link"], f"https://github.com/acme/api/blob/{new}/app.txt#L5")
         self.assertEqual((record["carried"]["from"], record["carried"]["main"], record["carried"]["base"]),
                          (self.head, main, "main"))
+        self.assertEqual(record["baseHead"], main, "the next rebase is compared from the main it moved onto")
         self.assertIn(f"private review of {self.head[:7]} carried over to {new[:7]}", "\n".join(self.actions()))
         self.box.repo("acme/api", lambda d: self.pr(d).update(headRefOid=new))
         self.cycle()
@@ -290,13 +325,49 @@ class KeepsReview(unittest.TestCase):
         self.assertEqual(len(self.queued()), 1, self.actions())
         self.assertIn(f"pushed {new[:7]}: private review queued", self.queued()[0])
 
-    def test_someone_else_s_push_with_equal_patches_is_a_push(self):
+    def test_your_rebase_with_patches_unchanged_moves_the_review_and_queues_nothing(self):
+        """Seen 2026-10-03: a session rebased a PR of the maintainer's right after a clean review, and the push queued a
+        full private review of the same patches; only Auto-rebase's own push carried the review over."""
+        self.box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
+        self.reviewed_at(self.head, [
+            {"id": "f1", "file": "app.txt", "line": 3, "problem": "Three is wrong.", "fix": "x", "since": "new",
+             "mark": "done", "link": "old"}])
+        main = self.box.push_to("acme/api", {"app.txt": "zero\nzero again\none\ntwo\nthree\n"})
+        new = self.rebase_by_hand("main")
+        self.cycle()
+        self.assertEqual(self.queued(), [], self.actions())
+        self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [])
+        record = self.record()
+        self.assertEqual(record["head"], new)
+        self.assertEqual([(f["id"], f["line"], f["mark"]) for f in record["findings"]], [("f1", 5, "done")],
+                         "same finding and mark; its line moved with main's two new lines")
+        self.assertEqual((record["carried"]["from"], record["carried"]["main"], record["carried"]["base"]),
+                         (self.head, main, "main"), "the card says carried over")
+        self.assertIn(f"private review of {self.head[:7]} carried over to {new[:7]}", "\n".join(self.actions()))
+        self.cycle()
+        self.assertEqual(self.queued(), [], "the next check sees the head it expects")
+
+    def test_your_rebase_that_also_changes_a_patch_queues_a_pass(self):
         self.box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
         self.reviewed_at(self.head, [])
         self.box.push_to("acme/api", {"other.txt": "x\n"})
+        new = self.rebase_by_hand("main", change={"feature.txt": "my change, reworded\n"})
+        self.cycle()
+        self.assertEqual(len(self.queued()), 1, self.actions())
+        self.assertIn(f"pushed {new[:7]}: private review queued", self.queued()[0])
+        record = self.record()
+        self.assertEqual((record["head"], record.get("carried")), (self.head, None), "nothing carried")
+
+    def test_your_rebase_with_main_merged_in_after_it_queues_a_pass(self):
+        """A merge commit can hold any edit, and range-diff skips it: the patches look the same, never carried."""
+        self.box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
+        self.reviewed_at(self.head, [])
+        first = self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.box.push_to("acme/api", {"more.txt": "y\n"})
+        self.rebase_by_hand(first)
         work = self.work
         self.box.git(work, "checkout", "-q", "feature")
-        self.box.git(work, "rebase", "-q", "main")
+        self.box.git(work, "merge", "-q", "--no-edit", "main")
         self.box.git(work, "push", "-q", "-f", self.remote, "feature")
         new = self.box.git(work, "rev-parse", "HEAD")
         self.box.git(work, "checkout", "-q", "main")
@@ -304,6 +375,36 @@ class KeepsReview(unittest.TestCase):
         self.cycle()
         self.assertEqual(len(self.queued()), 1, self.actions())
         self.assertEqual(self.record()["head"], self.head, "nothing carried")
+
+    def test_a_pr_built_on_another_keeps_its_review_when_rebased_onto_that_pr_pushed_over(self):
+        """The case seen: a PR rebased by hand onto the new head of the PR it is built on. Its commits are counted
+        from the base commit the review read, so the PR below's old commit is not taken for one of its own."""
+        self.box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
+        below = self.below({"base.txt": "the PR below\n"})
+        old = self.rebase_by_hand("below")
+        self.box.repo("acme/api", lambda d: self.pr(d).update(baseRefName="below"))
+        self.reviewed_at(old, [], baseHead=below)
+        moved = self.below({"base.txt": "the PR below, fixed\n"}, "--amend")
+        new = self.rebase_by_hand("--onto", "below", below)
+        self.cycle()
+        self.assertEqual(self.queued(), [], self.actions())
+        record = self.record()
+        self.assertEqual((record["head"], record["carried"]["from"], record["carried"]["base"],
+                          record["carried"]["main"]), (new, old, "below", moved))
+
+    def test_self_start_keeps_the_base_commit_the_review_reads_against(self):
+        main = self.box.git(self.remote, "rev-parse", "main")
+        self.box.repo("acme/api", lambda d: self.pr(d).update(baseRefOid=main))
+        watch = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
+        started = self.box.run(watch + ["self-start", "api", "199", "session-a"])
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        start = json.loads(self.box.state_file(os.path.join("self-review", "api", "199.start.json")))
+        self.assertEqual(start["baseHead"], main)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.new.json"), "w") as out:
+            json.dump({"head": self.head, "summary": "s", "findings": [], "fixed": []}, out)
+        ended = self.box.run(watch + ["self-end", "api", "199", "session-a"])
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertEqual(self.record()["baseHead"], main)
 
 
 class RebaseNow(unittest.TestCase):

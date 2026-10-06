@@ -22,6 +22,7 @@ import channeltalk  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
+import pushcarry  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
@@ -44,6 +45,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        rebased = mock.patch.object(pushcarry, "carried", return_value=False)   # it asks GitHub: tests/test_rebase.py
+        rebased.start()
+        self.addCleanup(rebased.stop)
         self.clone = os.path.join(self.tmp, "api")
         os.makedirs(os.path.join(self.clone, "src"))
         git(self.tmp, "init", "-q", "-b", "main", self.clone)

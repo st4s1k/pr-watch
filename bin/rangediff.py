@@ -1,5 +1,6 @@
 """What git range-diff says about a rebase: whether the PR's own patches stayed the same, and in which files they
-changed. compare() runs it with the caller's git; read() only reads its output."""
+changed. compare() runs it with the caller's git, merges() asks it of a range it skips; read() only reads its
+output."""
 import re
 
 ROW = re.compile(r"^ {0,3}(\d+|-):\s+\S+\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
@@ -19,6 +20,13 @@ def compare(git, where, old_base, old_head, new_base, new_head):
         listed = git(where, "diff", "--name-only", "--no-renames", base, head)
         touched.update(listed[1].splitlines() if not listed[0] else ())
     return read(out, touched)
+
+
+def merges(git, where, base, head):
+    """True when base..head holds a merge commit (it can hold any edit, and range-diff skips it), None when git
+    cannot tell."""
+    code, out, _ = git(where, "rev-list", "--merges", f"{base}..{head}")
+    return None if code else bool(out.strip())
 
 
 def path(section, touched):

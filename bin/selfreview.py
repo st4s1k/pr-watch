@@ -5,7 +5,8 @@ reading files, and writing only its findings into <state_dir>/self-review/<repo>
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
-                    ({"head", "text": text_hash(), "branch", "title", "noTicket": no ticket named}: bin/selfstart.py):
+                    ({"head", "text": text_hash(), "branch", "title", "baseHead", "noTicket": no ticket named}:
+                    bin/selfstart.py):
                     self-end records them, the head whole
     <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
                     "title": a finding about the PR's description or title, no file or line), "problem", "fix",
@@ -19,14 +20,16 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "mark":
                     ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
-                    session's branch), "noTicket" (true: no ticket named, the card says so), "fixed": [the earlier
+                    session's branch), "baseHead" (the base branch's commit the code was read against; a carry-over's,
+                    the one it moved onto: a rebase of yours is compared from there, bin/pushcarry.py), "noTicket"
+                    (true: no ticket named, the card says so), "fixed": [the earlier
                     findings this head fixed: id, file, line, where, problem, link (at the last head that named it)],
                     "previousHead", "fullHead" and "recheck" (bin/selfrecheck.py), "pushSeen" (the newest head the
                     watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
                     it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
                     "ticket" (the key it read) and "acs" (the table of its criteria, each row with its "link"),
-                    "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
-                    unchanged, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
+                    "carried" ({"from", "main", "base", "at"}: a rebase moved the PR with its patches unchanged,
+                    pr-watch's Auto-rebase or yours, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
                     could not compare them: the next pass reads only what changed: selfcarry.rebased())}
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head:
@@ -237,7 +240,8 @@ def merge(repo, number, old, draft, now, text_only=False):
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
             "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}),
-            **({key: old[key] for key in ("local", "carried") if old.get(key)} if text_only else {}),   # the code's
+            **({key: old[key] for key in ("local", "carried", "baseHead") if old.get(key)} if text_only   # the code's
+               else {"baseHead": text(draft["baseHead"], 64)} if draft.get("baseHead") else {}),
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"), **selfrecheck.fields(old, draft, head),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title", "ticket") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
@@ -279,7 +283,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         try:
             record = dict(merge(repo, number, old,                # the head self-start read, whole
                                 dict(found, head=head, **{key: begun.get(key) for key in (
-                                    "text", "branch", "title", "noTicket", "ticket", selfrecheck.KEY)})
+                                    "text", "branch", "title", "baseHead", "noTicket", "ticket", selfrecheck.KEY)})
                                 if isinstance(found, dict) else found,
                                 prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:

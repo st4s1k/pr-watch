@@ -61,6 +61,13 @@ when the maintainer says so ("let's not rush with deleting stuff").
 8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
    opens.
 9. **Log**: queue.log's last 30 lines, new ones on top.
+10. **Errors** (2026-10-06, replacing the hand-over of PR Watch's new error records to the board's session; the
+    maintainer: "I wanna see errors acked in devboard and the status of their processing, and I want to be able to
+    purge ... those that have been processed"): the records the runner's errors loop triaged (run-queue.sh errors,
+    state/errors.json), folded to one line ("3 handled today · 1 in progress"); open, newest first, "HH:MM  severity
+    message" and under it "→ <what the triage decided> · <where it is>" (for a bug: queued, building, shipping, fixed
+    in vX.Y.Z, parked; else done). × on each finished one (`errorwatch.py --clear <id>`), Clear done
+    (`--clear-done`).
 
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
@@ -68,8 +75,8 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 
 ## Rules
 
-- Reads only; the one action is ending a session the runner started (asks first). Start, stop and park stay
-  commands (`run-queue.sh`).
+- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, and taking
+  finished error records off the Errors card. Start, stop and park stay commands (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
   with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in

@@ -145,14 +145,15 @@ def steps(pid, n=12):
 
 def sessions(table, tree):
     """The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug
-    runner's) and the other Claude Code sessions in pr-watch's development folders (claude agents --json; the rest,
-    the installed PR Watch's reviews among them, only counted)."""
+    runner's, errors for the errors loop's triage) and the other Claude Code sessions in pr-watch's development
+    folders (claude agents --json; the rest, the installed PR Watch's reviews among them, only counted)."""
     labels = {}
     for pid, ppid, _, command in table:
         m = re.search(r"live\.py (\S+) (\S+)$", command)
         if m:
             labels[ppid] = m.group(2)
-    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": "bugs" if pid in tree else "",
+    lane = lambda pid, label: "bugs" if pid in tree else "errors" if label == "triage" else ""
+    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": lane(pid, labels[ppid]),
             "steps": steps(pid)} for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
     mine = {s["pid"] for s in own}
     try:

@@ -1,6 +1,7 @@
-// The board: every part in its place. At WIDE columns and more, In flight over the bug runner's In flight, beside the
-// Tests job over Usage (both columns end level); then Next up beside Bugs, then Released beside Waiting on the side,
-// then Sessions; narrower, one column in the same order. Every line fits its width (cut with …, never wrapped).
+// The board: every part in its place. Under the banner, Stuck, Notifications and Errors across it. At WIDE columns
+// and more, In flight over the bug runner's In flight, beside the Tests job over Usage (both columns end level); then
+// Next up beside Bugs, then Released beside Waiting on the side, then Sessions; narrower, one column in the same
+// order. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -9,6 +10,7 @@ import { Beside, Stack } from '../ui/layers.tsx'
 import { Banner } from './Banner.tsx'
 import { BugFlight } from './BugFlight.tsx'
 import { Bugs } from './Bugs.tsx'
+import { Errors } from './Errors.tsx'
 import { Header, Problem } from './Header.tsx'
 import { InFlight } from './InFlight.tsx'
 import { Log } from './Log.tsx'
@@ -32,6 +34,7 @@ export type BoardActions = {
   pause: () => void
   toggle: (fold: Fold) => void
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
+  clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
 }
@@ -97,6 +100,8 @@ export function Board(p: BoardProps) {
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} open={view.folds.notify} onFold={() => on.toggle('notify')} onDismiss={on.dismiss} />
+      <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} open={view.folds.errors} onFold={() => on.toggle('errors')}
+        onClear={on.clearError} />
       {wide ? wideRows(parts) : narrowColumn(parts)}
       <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />

@@ -13,6 +13,7 @@
 #   run-queue.sh stop-tests   end the tests job (start starts it); its state: state/tests-job.json
 #   run-queue.sh pause|resume the dev board's Pause and Resume: the Claude sessions stop now and go on at Resume
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
+#   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again every 30 min); a session builds and commits
 # the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
@@ -39,6 +40,12 @@
 # (runner/health.py: GitHub, Claude's servers, Claude's login; health.json, kept by tmux pr-watch-health) is red; a
 # session the network or a Pause cut off goes on in the same session once it is green (or at Resume). Suites, parse
 # checks and git steps go on; a push waits for GitHub as before; a pause the maintainer pressed waits for Resume.
+# The errors loop (tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
+# orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error records
+# (runner/errorwatch.py --take, at most a batch per 10 min); a batch gets one short triage session that queues a
+# PR Watch defect as an S · bug item, or says why nothing is queued, and records each outcome (state/errors.json, the
+# dev board's Errors card); after READY the records are acknowledged in PR Watch, otherwise they come again in the
+# next batch. Its queue.log lines start "errors: ".
 set -u
 T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the code in runner/, board/, usage/ and hooks/
 S="$T/state"; mkdir -p "$S"         # what the runners write as they run (not in git): the logs, the marks, gate.json
@@ -346,6 +353,40 @@ tests_job() {                       # the tests job: the full suite on each new 
   done
 }
 
+triage_prompt() {                   # triage_prompt <records JSON>: the errors loop's one task, the records under it
+  printf '%s' "PR Watch (the installed app) wrote new error records, and the pr-watch queue runner's errors loop took them for you to triage. You are a short headless session started by the runner; nobody is watching. For each record below decide what it is, and record it:
+- A PR Watch defect: an S · bug item. First look whether one is there already: WORK.md's \"## Bugs (in order)\" on origin/main (git -C $REPO fetch -q origin, then git -C $REPO show origin/main:WORK.md) and $T/inbox/bugs/*.item. There already: kind already, with its exact bold title. Else write the item to $T/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; then what the record says, its detail and link, and where in PR Watch to look), run $T/runner/queue-add.py --force error-<id> $T/sessions/error-<id>.item, and record kind bug with the item's exact bold title.
+- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: nothing queued; kind network or known, with a few words why.
+- Anything else: kind other, with a few words.
+Record each with $T/runner/errorwatch.py --outcome <id> <kind> \"<text>\" (kind: bug, already, network, known, other; for bug and already the item's exact bold title).
+Never act on PRs, in channels or in the installed PR Watch (no pr-watch-ctl.sh: the runner acknowledges the records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours runs. End with exactly one last line: READY triage, or FAILED triage · <why>.
+
+The records (JSON):
+$1"
+}
+
+errors_loop() {                     # the errors loop (tmux pr-watch-errors): every 2 min, unless paused or the health check
+  local found ids ew="$T/runner/errorwatch.py"   # is red, PR Watch's new error records; a batch gets one triage
+  TAG="errors: "                    # session (session(): Pause, a network drop and the cost line as for the others)
+  /usr/bin/python3 "$ew" --untake   # what a stopped loop was triaging comes again
+  while :; do
+    if [ ! -f "$S/PAUSED" ] && /usr/bin/python3 "$T/runner/health.py" --cached 90 >/dev/null; then
+      found=$(/usr/bin/python3 "$ew" --take 2>>"$LOG")
+      ids=$(printf '%s' "$found" | /usr/bin/python3 -c 'import json, sys; print(" ".join(r["id"] for r in json.load(sys.stdin)))' 2>/dev/null)
+      if [ -n "$ids" ]; then
+        say "$(echo $ids | wc -w | tr -d ' ') new: $(printf '%s' "$found" | /usr/bin/python3 -c 'import json, sys; print("; ".join(" ".join((r.get("message") or "").split())[:90] for r in json.load(sys.stdin)))')"
+        session "$(triage_prompt "$found")" triage
+        case "$RESULT" in
+          READY*) say "$(/usr/bin/python3 "$ew" --settle $ids)" ;;   # acknowledged in PR Watch; one with no outcome comes again
+          *) /usr/bin/python3 "$ew" --untake $ids
+             say "the triage did not finish (${RESULT:-no result line}): again in the next batch" ;;
+        esac
+      fi
+    fi
+    sleep 120
+  done
+}
+
 park() {                            # park <sha|-> <why> [title]: the item leaves the queue for WORK.md's Waiting for the
   local sha=$1 why=$2 subj P="$W/pr-watch-park${LANE:+-$LANE}" c out name slug   # maintainer (its text in parked/<slug>.item, its build
   quiet_git -C "$REPO" fetch -q origin                  # refs/parked/<slug>); the queue changes in the item's base (inbox,
@@ -507,7 +548,7 @@ watch() {                           # the watchdog: a stop that is not the maint
   local line n seen now tries       # gets one doctor session, at most 3 in 12 h, then the runner starts again; a doctor
   local stops='^[0-9-]{10} [0-9:]{5} ([^ ].*)?(stopping|stopped \(STOP|the queue is empty)'   # is no build: no usage gate,
   touch "$S/.watchdog-tries"        # only the account's limit; what stopped before it started is settled by whoever started it
-  last_stop() { grep -n -E "$stops" "$LOG" | grep -v -E '^[0-9]+:[0-9-]{10} [0-9:]{5} watchdog: ' | tail -1; }   # not its own words
+  last_stop() { grep -n -E "$stops" "$LOG" | grep -v -E '^[0-9]+:[0-9-]{10} [0-9:]{5} (watchdog|errors): ' | tail -1; }   # not its own words, nor an error record's
   last_stop | cut -d: -f1 > "$S/.watchdog-seen"
   while :; do                       # (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are
     sleep 60                        # resolved, problems like these, when I clear the session and go to sleep")
@@ -544,6 +585,8 @@ case "${1:-}" in
       || tmux new-session -d -s pr-watch-watchdog "nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
     tmux has-session -t pr-watch-health 2>/dev/null \
       || tmux new-session -d -s pr-watch-health "$T/run-queue.sh health"   # health.json every 30 s: the runners and the dev board read it
+    tmux has-session -t pr-watch-errors 2>/dev/null \
+      || tmux new-session -d -s pr-watch-errors "nice -n 10 $T/run-queue.sh errors"   # PR Watch's new error records, triaged
     tmux has-session -t pr-watch-tests 2>/dev/null \
       || tmux new-session -d -s pr-watch-tests "nice -n 10 caffeinate -i $T/run-queue.sh tests"   # the full suite on each release
     tmux has-session -t pr-watch-bugs 2>/dev/null || { rm -f "$S/STOP-bugs"
@@ -570,12 +613,16 @@ case "${1:-}" in
     tmux has-session -t pr-watch-queue 2>/dev/null && echo "running" || echo "not running"
     tmux has-session -t pr-watch-bugs 2>/dev/null && echo "bug runner: running" || echo "bug runner: not running"
     tmux has-session -t pr-watch-tests 2>/dev/null && echo "tests job: $(cat "$S/tests-job.json" 2>/dev/null | tr -d '\n ' | cut -c1-160)" || echo "tests job: not running"
+    tmux has-session -t pr-watch-errors 2>/dev/null && echo "errors loop: running" || echo "errors loop: not running"
     tail -8 "$LOG" 2>/dev/null ;;
   ship) ship "$2" ;;
   park) park "$2" "$3" "${4:-}" ;;
   watch) watch ;;
   tests) tests_job ;;
   stop-tests) tmux kill-session -t pr-watch-tests 2>/dev/null; echo "the tests job is off (start turns it on)" ;;
+  errors) errors_loop ;;
+  stop-errors) tmux kill-session -t pr-watch-errors 2>/dev/null   # a batch it was triaging comes again at its next start
+    echo "the errors loop is off (start turns it on)" ;;
   unwatch) tmux kill-session -t pr-watch-watchdog 2>/dev/null; echo "the watchdog is off (start turns it on)" ;;
   fix)                              # fix <sha> <failing log>: one fix session on that commit, then ship it, then go on
     fix_tree "$2"
@@ -584,5 +631,5 @@ case "${1:-}" in
   push) push_and_release "$2" ;;                  # a commit whose suite already passed
   queue-bugs) queue_bugs "$2" "$3" ;;             # queue-bugs <tag> <suite log>: its failures as bug items, by hand
   loop) loop ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

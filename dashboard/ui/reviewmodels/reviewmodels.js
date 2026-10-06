@@ -1,10 +1,9 @@
 // ---------- Settings → Reviews, "Model per review": a row per kind of session, its model and its effort ----------
 // The rows come from the rules GET /api/config sends (bin/reviewmodels.py rules(): auto_review.models.<kind>.model
-// carries the row's label, the trial's says "trial"), so the page keeps no list of its own. Each list of a row is a
-// field of the sheet as any other (data-key, its own red line under it), so Save, the checks as you type and the red
-// mark work unchanged, on the list at fault only; a value config.json has by hand that is none of the choices shows,
-// red. The trial's row (Sonnet by
-// default) says so under it while it is on Sonnet, with a link to Activity's numbers of the week. esc: common.js.
+// carries the row's label, the trial's says "trial"; "Default (Opus 5.5)" names Claude Code's own), so the page keeps
+// no list of its own. Each list is a field as any other (data-key, its red line), so Save, the checks as you type and
+// the red mark work unchanged, on the list at fault only; a value written by hand that is no choice shows, red. The
+// trial's row says so under it while on Sonnet, with a link to Activity's week. esc: common.js.
 const reviewModels = (() => {
   const PREFIX = "auto_review.models.";
   const id = key => "f_" + key.replace(/\./g, "_");
@@ -33,7 +32,7 @@ const reviewModels = (() => {
     const kinds = Object.keys(rules).filter(key => key.startsWith(PREFIX) && key.endsWith(".model")).map(key => key.split(".")[2]);
     if (!kinds.length) return "";
     return `<div class="field models" id="modelField"><span class="name">Model per review</span>`
-      + `<div class="help">${help("Which Claude model and effort each kind of session runs with. Opus finds more in large or tricky code; Sonnet uses less of your plan. Claude Code's default: what Claude Code uses when you open it. Lower effort: faster and uses less; higher: finds more and uses more. A recheck that self-start turns into a full review (most of the PR changed) keeps the recheck's model. Each session's model shows on its card and in Sessions; Activity has the numbers of the week per kind and model.")}</div>`
+      + `<div class="help">${help("Which Claude model and effort each kind of session runs with. Opus finds more in large or tricky code; Sonnet uses less of your plan. Default: what Claude Code uses when you open it. Lower effort: faster and uses less; higher: finds more and uses more. A recheck that self-start turns into a full review (most of the PR changed) keeps the recheck's model. Each session's model shows on its card and in Sessions; Activity has the numbers of the week per kind and model.")}</div>`
       + `<div class="mhead" aria-hidden="true"><span>Model</span><span>Effort</span></div>`
       + kinds.map(kind => row(kind, rules, value)).join("") + "</div>";
   }
@@ -47,10 +46,10 @@ const reviewModels = (() => {
   }
 
   const RULES = {                                       // the gallery's: two kinds, the trial's on Sonnet
-    "auto_review.models.full.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Claude Code's default"]], label: "Full review of others' PRs"},
-    "auto_review.models.full.effort": {choices: [["default", "Claude Code's default"], ["low", "Low"], ["high", "High"]]},
-    "auto_review.models.mine_recheck.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Claude Code's default"]], label: "Your private recheck", trial: true},
-    "auto_review.models.mine_recheck.effort": {choices: [["default", "Claude Code's default"], ["low", "Low"], ["high", "High"]]},
+    "auto_review.models.full.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]], label: "Full review of others' PRs"},
+    "auto_review.models.full.effort": {choices: [["default", "Default (high)"], ["low", "Low"], ["high", "High"]]},
+    "auto_review.models.mine_recheck.model": {choices: [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]], label: "Your private recheck", trial: true},
+    "auto_review.models.mine_recheck.effort": {choices: [["default", "Default (high)"], ["low", "Low"], ["high", "High"]]},
   };
   const IN_FORCE = {"auto_review.models.full.model": "opus", "auto_review.models.full.effort": "default",
     "auto_review.models.mine_recheck.model": "sonnet", "auto_review.models.mine_recheck.effort": "default"};

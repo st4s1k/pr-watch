@@ -3412,10 +3412,20 @@ class Pages(unittest.TestCase):
         """Settings → Reviews, Model per review: a row per kind, its model and effort lists with the value in force
         (Opus; Sonnet for your private recheck, whose trial line links Activity while it is on Sonnet); a value
         config.json has by hand that is none of the choices shows, red under its own row only, and Save refuses it; a
-        choice fixes it and Save keeps every kind's two values."""
+        choice fixes it and Save keeps every kind's two values. Each Default choice says what it is: Claude Code's
+        effort from its settings.json, its model from a session that ran on it (bin/claudedefaults.py)."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c["auto_review"].update(model="", effort="", models={"conflict": {"model": "gpt"}}))
+        claude = os.path.join(box.home, ".claude")
+        os.makedirs(os.path.join(claude, "projects", "-code"), exist_ok=True)
+        with open(os.path.join(claude, "settings.json"), "w") as out:   # the sandbox's own Claude Code
+            json.dump({"effortLevel": "high"}, out)
+        with open(os.path.join(claude, "projects", "-code", "s1.jsonl"), "w") as out:
+            out.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5"}}) + "\n")
+        with open(os.path.join(box.state, "sessions.log"), "a") as out:
+            out.write(json.dumps({"at": prwatch.clock().strftime(prwatch.STAMP), "event": "start", "tmux": "pr-watch-s1",
+                                  "session": "s1", "model": "default"}) + "\n")
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
@@ -3427,9 +3437,11 @@ class Pages(unittest.TestCase):
                                 ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
                                 ["Channel session", "opus", "default"]])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_model option')].map(o => o.value + '=' + o.textContent)"),
-                         ["opus=Opus", "sonnet=Sonnet", "default=Claude Code's default"])
+                         ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_effort option')].map(o => o.textContent)"),
-                         ["Claude Code's default", "Low", "Medium", "High", "Extra high", "Max"])
+                         ["Default (high)", "Low", "Medium", "High", "Extra high", "Max"])
+        self.assertEqual(page.js("document.querySelector('#f_review_level option').textContent"), "Default (Full review)",
+                         "a list of the sheet's own says its default too")
         self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
                                  " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),
                          [["Conflict pass · model"], "opus, sonnet or default"], "only the list at fault")

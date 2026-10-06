@@ -6,7 +6,7 @@ ended. No such folder (another Claude Code version): sessions() is None and nobo
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. watched(): the
 channel files a review's watch (channel.py watch <file>, run by its Monitor) looks at now, from ps. transcript(): the
-log Claude Code keeps of a session.
+log Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
 """
 import glob
 import json
@@ -146,8 +146,12 @@ def inside(cwd, folder):
     return cwd == folder or cwd.startswith(folder.rstrip("/") + "/")
 
 
+def claude_dir():
+    """Claude Code's config folder: CLAUDE_CONFIG_DIR, else ~/.claude."""
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+
 def transcript(session):
     """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None."""
-    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    found = glob.glob(os.path.join(glob.escape(base), "projects", "*", glob.escape(f"{session}.jsonl")))
+    found = glob.glob(os.path.join(glob.escape(claude_dir()), "projects", "*", glob.escape(f"{session}.jsonl")))
     return found[0] if found else None

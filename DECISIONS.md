@@ -799,6 +799,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
   risks?", then "yes and I want it configurable in settings": Sonnet only where a miss is cheap and visible, Opus
   everywhere else, measured for a week.
+- **A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".**
+  Claude Code's own model and effort are read, never written, as Claude Code picks them: the env first
+  (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, from settings.json's "env" or the process), then `model` and
+  `effortLevel` in its settings.json; the model else from a background session's transcript: one run on Claude
+  Code's own model, else one on Opus, never one on Sonnet (the trial's says nothing of the default). None known:
+  "Default (Claude Code's)" (bin/claudedefaults.py; GET /api/config reads it, dashboard/settingsread.py).
+  Why: the maintainer (2026-10-06): "I want to see next to default in parenthesis what is the default".
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

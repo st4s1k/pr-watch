@@ -97,11 +97,24 @@ class Settings(unittest.TestCase):
         trial = rules["auto_review.models.mine_recheck.model"]
         self.assertEqual((trial["label"], trial.get("trial"), trial["choices"], trial["rule"]),
                          ("Your private recheck", True, [["opus", "Opus"], ["sonnet", "Sonnet"],
-                                                         ["default", "Claude Code's default"]],
+                                                         ["default", "Default (Claude Code's)"]],
                           "opus, sonnet or default"))
         self.assertNotIn("trial", rules["auto_review.models.full.model"])
         self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
         self.assertFalse({"auto_review.model", "auto_review.effort"} & set(setup.RULES), "no field shows the old keys")
+
+    def test_each_default_choice_says_what_it_is_and_the_rules_stay(self):
+        named = reviewmodels.rules({"model": "Opus 5.5", "effort": "high"})
+        plain = reviewmodels.rules()
+        self.assertEqual(named["auto_review.models.full.model"]["choices"],
+                         [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]])
+        self.assertEqual(named["auto_review.models.conflict.effort"]["choices"][0], ["default", "Default (high)"])
+        self.assertEqual(plain["auto_review.models.full.effort"]["choices"][0], ["default", "Default (Claude Code's)"])
+        self.assertEqual(reviewmodels.rules({"model": "", "effort": "high"})["auto_review.models.full.model"]
+                         ["choices"][-1], ["default", "Default (Claude Code's)"], "none known: Claude Code's")
+        self.assertEqual({key: (rule["rule"], rule.get("label")) for key, rule in named.items()},
+                         {key: (rule["rule"], rule.get("label")) for key, rule in plain.items()},
+                         "only the words change: Save's rules and the rows' labels stay")
 
     def test_save_keeps_each_kind_filled_in_and_refuses_a_value_that_is_no_choice(self):
         base = {"me": "octo-reviewer", "repos": []}

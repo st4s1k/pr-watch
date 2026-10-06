@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a reviewing card's step count moves at once passes again
+- **Fixed** The test that the running step's count moves on the card at once, and on the lock at most every 20 s,
+  failed since "A reviewing card shows the review's steps": that item added the six steps' counts and "What the
+  review did" to what the status loop saves for the card, on purpose, and the test still compared the whole record.
+  It now reads the running step and its count, as the card does, with its checks unchanged, and also checks that the
+  six steps' counts say the same. Nothing changes in the app.
+
 ## v1.82.13 · 2026-10-06
 
 ### A finished review's fold on a card has the arrow, as every plain control

@@ -7,7 +7,7 @@ import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { spinner } from '../ui/segs.ts'
-import { Journey } from './flight.tsx'
+import { Journey } from './Flight.tsx'
 
 type TestsJobProps = { job?: Job | null; width: number; grow?: boolean }
 

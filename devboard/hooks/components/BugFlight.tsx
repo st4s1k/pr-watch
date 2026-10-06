@@ -5,7 +5,7 @@ import { pad, type Seg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
-import { After, Journey, meta, StageLine } from './flight.tsx'
+import { After, Journey, meta, StageLine } from './Flight.tsx'
 import { watchLines } from './Watch.tsx'
 
 const BUG_STATE: Record<string, [string, Tone?]> = {

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict
+- **Changed** A My PRs card whose base is another open PR, behind it with nothing in conflict, is grey **Base moved**,
+  folded with the quiet ones, also while queued or reviewing. Its line is muted: "Base moved: 1 commit of feature/x
+  (#72) is not in this branch", with Copy as prompt. The band counts it ("1 base moved"); the panel's row says "base
+  moved" in grey.
+- **Changed** Still red: a conflict with that PR (**Conflicts**), a rebase of it that skipped, behind main, and behind
+  a base branch no open PR has. The tour and the My PRs page say so.
+
 ## v1.85.4 · 2026-10-06
 
 ### The test that Settings is in sections with a sidebar passes again

@@ -330,6 +330,50 @@ class Components(unittest.TestCase):
                          ["15", "14", "13", "12", "11"], "what needs you first, then not reviewed, then clean: newest first in each")
         self.assertEqual(page.errors(), [])
 
+    def test_a_pr_built_on_another_open_pr_is_grey_base_moved_when_it_moves_red_only_on_a_conflict(self):
+        """Item: "A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a
+        conflict". The maintainer: "ok" to grey; rebasing on every push of the base PR is churn. Behind its base PR
+        with no conflict: grey Base moved, folded, its line muted with Copy as prompt; a conflict with it: red
+        Conflicts; behind main: red Behind main; queued or reviewing behind its base PR: folded; a rebase of it that
+        skipped stays red."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        # set again before each look (a status read replaces them)
+        page.js("""window.setMine = () => { const one = state.myPrs[0];
+            const pr = (number, behindMain, extra) => Object.assign({}, one, {number, behindMain, current: true, queued: null,
+              background: null, startsByItself: false, conflict: null, rebase: null, follows: null, activeAt: '2026-10-06T10:00:00Z',
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, extra);
+            const moved = {branch: 'feature/x', main: null, forked: null, behind: 1, pr: 72, conflicts: false, url: null};
+            state.myPrs = [pr(1, moved), pr(2, Object.assign({}, moved, {conflicts: true})),
+              pr(3, {branch: 'main', main: 'a0a0a0a', forked: null, behind: 2, pr: null, conflicts: false, url: null}),
+              pr(4, moved, {queued: {why: 'auto', place: 2}})];
+            renderPrs(); return 0; }; 0""")
+        cards = ("tab = MINE_TAB, setMine(), [...document.querySelectorAll('.minecard')].map(c => [c.id.replace('mine-api-', ''),"
+                 " c.querySelector('.state').textContent, c.className.replace('card minecard ', '')])")
+        self.assertEqual(page.js(cards), [["2", "Conflicts", "s-red open"], ["3", "Behind main", "s-red open"],
+                                          ["1", "Base moved", "s-grey"], ["4", "Queued", "s-grey"]],
+                         "red needs you, open; Base moved folded with the quiet ones, and so is one queued behind its base PR")
+        self.assertEqual(page.js("setMine(), document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
+                         "2 need you · 1 queued · 1 base moved")
+        line = ("(n => { const d = document.createElement('div'); d.innerHTML = rebaseUi.line(state.myPrs.find(p => p.number === n));"
+                " const l = d.firstElementChild; return [l.className, l.querySelector('span').textContent, !!l.querySelector('[data-rebase]')]; })")
+        self.assertEqual(page.js(f"setMine(), {line}(1)"), ["behind moved", "Base moved: 1 commit of feature/x (#72) is not in this branch.", True],
+                         "its line names the PR it builds on; Copy as prompt kept")
+        self.assertEqual(page.js(f"setMine(), [{line}(2), {line}(3)].map(l => l.slice(0, 2))"),
+                         [["behind", "Conflicts with feature/x."], ["behind", "Behind main (a0a0a0a): 2 commits of main are not in this branch."]])
+        colours = """(() => { mineFold['api#1'] = {kind: 'basemoved Base moved', open: true}; setMine();
+            const c = n => getComputedStyle(document.querySelector('#mine-api-' + n + ' > .behind')).color;
+            const muted = (e => { e.style.color = 'var(--muted)'; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })(document.createElement('i'));
+            delete mineFold['api#1']; return [c(1) === muted, c(3) === muted, c(2) === c(3)]; })()"""
+        self.assertEqual(page.js(colours), [True, False, True], "opened, the Base moved line is muted; the others red")
+        reviewing = ("(b => [1, 3].map(n => mineState(Object.assign({}, state.myPrs.find(p => p.number === n), {background: b})).needs))"
+                     "({phase: 'reviewing', startedAt: '2026-10-06T10:00:00Z'})")
+        self.assertEqual(page.js(f"setMine(), {reviewing}"), [False, True], "reviewing: behind its base PR stays folded, behind main opens")
+        skipped = ("setMine(), (s => [s.word, s.colour, s.needs])(mineState(Object.assign({}, state.myPrs[0],"
+                   " {rebase: {state: 'skipped', text: 'not rebased: the check failed', at: '2026-10-06T10:00:00Z'}})))")
+        self.assertEqual(page.js(skipped), ["Behind feature/x", "red", True], "a rebase of it that skipped stays red, as every skip")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

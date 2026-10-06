@@ -11,8 +11,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 - One colour, on its left edge and in a word on its first line: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
-  base it lacks, by name: **Behind feature/x**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
-  itself** or **Not reviewed yet**, green **Nothing found**.
+  base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
+  itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
   changes.
@@ -196,9 +196,11 @@ without the button.
 
 A branch behind its base says so in red: *"Behind main (a718468): 3 commits of main are not in this branch."* (the
 repo's Stale main check is red, or the base's head is not in the branch), or *"Conflicts with main."* (with the files,
-once Auto-rebase or the conflict check has tried it). A PR on another PR's branch names that branch and that PR,
-never main: *"Behind feature/x: 1 commit of feature/x (#72) is not in this branch."*; its first line says **Behind
-feature/x** (a long name cut, whole in its hover).
+once Auto-rebase or the conflict check has tried it). A PR built on another open PR stays quiet when that PR moves
+and nothing conflicts: grey **Base moved**, folded with the others, its line muted: *"Base moved: 1 commit of
+feature/x (#72) is not in this branch."* Rebasing it on every push of that PR is churn; the rebase that counts comes
+when that PR merges, and Auto-rebase does it. A conflict with it is red **Conflicts**; a rebase of it that skipped
+stays red. A base branch no open PR has is named in red: **Behind release** (a long name cut, whole in its hover).
 
 - **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
   writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest

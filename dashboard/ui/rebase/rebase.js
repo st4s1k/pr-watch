@@ -87,20 +87,25 @@ const rebaseUi = (() => {
     if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
     return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
   }
-  function word(m) {                                    // {word, title}: Conflicts, or Behind and its base, cut to 24
-    const b = m.branch || "main", cut = b.length > 24 ? b.slice(0, 23) + "…" : b;
-    return m.conflicts ? {word: "Conflicts"} : {word: esc(`Behind ${cut}`), title: cut === b ? "" : `Behind ${b}`};
+  const moved = ({behindMain: m, rebase: x}) =>          // the open PR it builds on moved, no conflict, no skip: grey
+    !!(m && m.pr && !m.conflicts) && !(x && x.state === "skipped");
+  const urgent = pr => !!pr.behindMain && !moved(pr);
+  function cardState(pr) {                              // {kind, word, title, colour, rank, needs}: Behind its base, cut to 24
+    if (moved(pr)) return {kind: "basemoved", word: "Base moved", colour: "grey", rank: 3};
+    const m = pr.behindMain, b = m.branch || "main", cut = b.length > 24 ? b.slice(0, 23) + "…" : b;
+    return Object.assign({kind: "behind", colour: "red", rank: 1, needs: true},
+      m.conflicts ? {word: "Conflicts"} : {word: esc(`Behind ${cut}`), title: cut === b ? "" : `Behind ${b}`});
   }
   function lacking(m) {                                 // what behind means: "1 commit of feature/x (#72) is not in this branch"
     const of = `${m.branch || "main"}${m.pr ? ` (#${m.pr})` : ""}`;
     return m.behind > 0 ? `${m.behind} commit${m.behind === 1 ? ` of ${of} is` : `s of ${of} are`} not in this branch`
       : `${of} has commits that are not in this branch`;
   }
-  function line(pr) {                                   // the red line, Copy as prompt; nothing goes to GitHub
-    const m = pr.behindMain;
+  function line(pr) {                                   // the red line (grey: Base moved), Copy as prompt; nothing to GitHub
+    const m = pr.behindMain, quiet = moved(pr);
     if (!m) return "";
-    const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : `Behind ${b}`, files = conflictFiles(pr);
-    return `<div class="behind"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
+    const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : quiet ? "Base moved" : `Behind ${b}`, files = conflictFiles(pr);
+    return `<div class="behind${quiet ? " moved" : ""}"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
       ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
       + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
   }
@@ -135,5 +140,5 @@ const rebaseUi = (() => {
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "built on a rebased PR": {prs: [fact("api#200", {branch: "feature/x-part-2", base: "feature/x", main: "472b1ff", behind: 1, builtOn: 199})]},
     "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
-  }}), {press, word, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
+  }}), {press, urgent, cardState, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
 })();

@@ -825,9 +825,14 @@ class Pages(unittest.TestCase):
             {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "targetUrl": run}]))
         reread()
         word = "(s => [s.textContent, s.title])(document.querySelector('#mine-api-199 .state'))"
-        self.assertEqual(page.wait(f"(l => l && l[0].includes('feature/x-1') && l)({line})"),
-                         ["Behind feature/x-1: 1 commit of feature/x-1 (#212) is not in this branch.", run])
-        self.assertEqual(page.js(word), ["Behind feature/x-1", ""], "the first line names the base, never main")
+        self.assertEqual(page.wait(f"(w => w[0] === 'Base moved' && w)({word})"), ["Base moved", ""],
+                         "another open PR's branch moved: grey Base moved, never main")
+        self.assertEqual(page.js("document.getElementById('mine-api-199').className"), "card minecard s-grey",
+                         "quiet: folded, it does not need you")
+        page.click("#mine-api-199 .top .tag")
+        self.assertEqual(page.wait(f"(l => l && l)({line})"),
+                         ["Base moved: 1 commit of feature/x-1 (#212) is not in this branch.", run])
+        self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind').className"), "behind moved", "its line muted")
         self.assertNotIn("main", page.js("document.querySelector('#mine-api-199 .behind').textContent"))
         self.assertIn(f"/compare/{stacked}...{new_head}", " ".join(" ".join(c.get("args") or []) for c in compares()),
                       "compared with #212's head, read with the PR list")
@@ -835,7 +840,7 @@ class Pages(unittest.TestCase):
         box.repo("acme/api", lambda d: d.update(branches={long: "4" * 40}))
         own(lambda pr: pr.update(baseRefName=long))
         reread()
-        self.assertEqual(page.wait(f"(w => w[0] !== 'Behind feature/x-1' && w)({word})"),
+        self.assertEqual(page.wait(f"(w => w[0] !== 'Base moved' && w)({word})"),
                          ["Behind a-very-long-branch-name…", f"Behind {long}"], "cut to fit, whole in its hover")
         self.assertEqual(page.js(line)[0], f"Behind {long}: 1 commit of {long} is not in this branch.",
                          "no PR's branch: its head read from GitHub, and no number")

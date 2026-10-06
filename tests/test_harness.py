@@ -148,6 +148,16 @@ class Parallel(unittest.TestCase):
             ("test_a.Pages 1/2", 7), ("test_a.Pages 2/2", 6),
             ("test_a.Slow 1/3", 5), ("test_a.Slow 2/3", 4), ("test_a.Slow 3/3", 4)])
 
+    def test_a_name_lists_its_tests(self):
+        """Bug, v1.90.0 to v1.90.3: listing()'s loop bound "suite", so its names branch called that unset name in
+        place of suite(): every run by name (a rerun of failed tests, a module run, run.sh --changed) died before any
+        test. The name is this module's own class, so listing it here imports nothing new."""
+        with mock.patch.object(sys, "path", list(sys.path)), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            parallel.listing(["test_harness.Parallel.Fixture"])
+        self.assertEqual([json.loads(line) for line in out.getvalue().splitlines()],
+                         [{"id": "tests.test_harness.Parallel.Fixture.test_nothing",
+                           "class": "tests.test_harness.Parallel.Fixture", "shared": True}])
+
     def test_each_class_is_cut_into_parts_dealt_out_in_turn(self):
         listed = [{"id": f"tests.test_a.Slow.test_{n}", "class": "tests.test_a.Slow"} for n in range(7)]
         listed += [{"id": "tests.test_a.Fast.test_x", "class": "tests.test_a.Fast"},

@@ -66,8 +66,8 @@ def listing(names):
         suites = [(None, unittest.TestLoader().discover(folder, pattern="test_*.py", top_level_dir=top))
                   for folder, top in [(TESTS, REPO)] + [(os.path.dirname(path), BIN) for path in feature_tests()]]
 
-    def flat(suite):
-        for item in suite:
+    def flat(group):
+        for item in group:
             yield from flat(item) if isinstance(item, unittest.TestSuite) else [item]
     for name, tests in suites:
         for test in flat(tests):

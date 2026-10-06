@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next bug: test_pages.Pages.test_settings_are_in_sections_with_a_sidebar fails on v1.84.0.
+Next bug: test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces fails on v1.85.0.
 
 A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict.
 
@@ -41,9 +41,7 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_pages.Pages.test_settings_are_in_sections_with_a_sidebar fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: '0,52,38' != '0,40,40'. Alone: `tests/run.sh test_pages.Pages.test_settings_are_in_sections_with_a_sidebar`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-2. **test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces fails on v1.85.0.** *(S · bug)* Found by the tests job, the full suite on release v1.85.0 (2026-10-06 14:30), and it fails alone too. First error: AssertionError: Lists differ: ['pm-off'] != []. Alone: `tests/run.sh test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces fails on v1.85.0.** *(S · bug)* Found by the tests job, the full suite on release v1.85.0 (2026-10-06 14:30), and it fails alone too. First error: AssertionError: Lists differ: ['pm-off'] != []. Alone: `tests/run.sh test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

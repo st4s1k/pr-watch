@@ -28,17 +28,20 @@ Layout:
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to gate.json after a run of presses, the
   latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
   cost) · Waiting. Bars are one row of ▄ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.js, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
   or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
   Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), PR Watch's new error records handed to the session the board is open in as a prompt and then acknowledged in PR Watch through `pr-watch-ctl.sh errors --json` / `errors-ack` (`runner/errorwatch.py`: new or failing again, open, one message per 10 min, none while the health check is red; its panel keeps what the board did not catch), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
-  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there, and `python3 -m unittest discover -s
-  tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node preview.mjs <json> <columns>`). Spec:
-  `specs/devboard.md`.
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.0.0): `hooks/register.tsx`
+  the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
+  `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
+  layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
+  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there (`tests/*.test.ts`, `tests/kit.tsx`), and
+  `python3 -m unittest discover -s tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node
+  preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, the development folders, costs); read
   only.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the

@@ -1,0 +1,89 @@
+// devboard's text tools: widths, cuts, spans, and the segments a line is made of, fitted to its width. Pure, no $.
+import type { RenderElement } from 'claude-code'
+import type { Draw } from './paint.ts'
+import type { Tone } from './model.ts'
+
+// A run of text: its words, a theme colour, a tint behind it, bold, faint
+export type TextSeg = { t: string; c?: Tone; bg?: Tone; b?: boolean; d?: boolean }
+// Something painted in a line (a spinner, a dot, a small bar, a shining title), `columns` wide
+export type PaintSeg = { key: string; draw: Draw; columns: number }
+// An element of its own in a line (the gate's box), `columns` wide
+export type ElementSeg = { element: RenderElement; columns: number }
+export type Seg = TextSeg | PaintSeg | ElementSeg
+
+export const width = (s: string) => [...s].length         // every character the board uses is one column wide
+
+export function cut(s: string, n: number) {
+  if (n <= 0) return ''
+  const chars = [...s]
+  return chars.length <= n ? s : chars.slice(0, n - 1).join('') + '…'
+}
+
+export const pad = (s: string, n: number) => s + ' '.repeat(Math.max(0, n - width(s)))
+export const padStart = (s: string, n: number) => ' '.repeat(Math.max(0, n - width(s))) + s
+export const isText = (s: Seg): s is TextSeg => 't' in s
+const segWidth = (s: Seg) => (isText(s) ? width(s.t) : s.columns)
+export const segsWidth = (segs: Seg[]) => segs.reduce((n, s) => n + segWidth(s), 0)
+const buttonsWidth = (labels: string[]) => labels.reduce((n, label) => n + width(label) + 5, 0)   // "[ Show ]", a gap
+
+// Cuts segments to n columns: the text that does not fit ends with …, the rest go
+function fitSegs(segs: Seg[], n: number) {
+  const out: Seg[] = []
+  let left = n
+  for (const s of segs) {
+    const w = segWidth(s)
+    if (w <= left) {
+      out.push(s)
+      left -= w
+      continue
+    }
+    if (isText(s) && left > 0) out.push({ ...s, t: cut(s.t, left) })
+    break
+  }
+  return out
+}
+
+// A line's segments in `w` columns: cut to fit, the buttons' room kept, a right part pushed to the edge
+export function fitLine(segs: Seg[], w: number, right?: Seg[], buttons: string[] = []) {
+  const room = w - buttonsWidth(buttons)
+  if (!right) return fitSegs(segs, room)
+  const rightW = segsWidth(right)
+  const left = fitSegs(segs, Math.max(0, room - rightW - 2))
+  const gap = Math.max(1, room - segsWidth(left) - rightW)
+  return fitSegs([...left, { t: ' '.repeat(gap) }, ...right], room)
+}
+
+// Parts joined with " · " on up to `max` lines of `w`: whole parts per line, the last line cut with …
+// (a part longer than a line breaks between its words)
+export function pack(parts: string[], w: number, max = 2) {
+  const tokens = parts.flatMap((part, i) => (width(part) <= w ? [{ t: part, sep: ' · ' }]
+    : part.split(' ').map((word, j) => ({ t: word, sep: j ? ' ' : ' · ' }))).map((x, j) => (i || j ? x : { ...x, sep: '' })))
+  const lines = ['']
+  for (const { t, sep } of tokens) {
+    const at = lines.length - 1
+    const joined = lines[at] ? lines[at] + sep + t : t
+    if (width(joined) <= w || !lines[at] || lines.length >= max) lines[at] = joined
+    else lines.push(t)
+  }
+  return lines.map((l) => cut(l, w))
+}
+
+// Spans as pr-watch says them: min, h, d, then w (never months)
+export function span(minutes: number) {
+  if (minutes < 60) return minutes + ' min'
+  if (minutes < 1440) return Math.round(minutes / 60) + ' h'
+  if (minutes < 10080) return Math.round(minutes / 1440) + ' d'
+  return Math.round(minutes / 10080) + ' w'
+}
+
+export const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
+export const shortTest = (test: string) => test.split('.').pop() || test
+
+const EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']
+
+// A bar of `cells` columns in plain characters, for the status line: full blocks, one eighth block, then a track
+export function plainBar(fraction: number, cells: number) {
+  const eighths = Math.round(Math.max(0, Math.min(1, fraction)) * cells * 8)
+  const fill = '█'.repeat(Math.floor(eighths / 8)) + EIGHTHS[eighths % 8]
+  return fill + '─'.repeat(Math.max(0, cells - width(fill)))
+}

@@ -1,0 +1,149 @@
+// What `progress.py --peek --json` prints, as the board reads it. Written from a real read and the tests' fixtures;
+// fields the board never reads are left out. A field the board reads with a fallback is optional here.
+
+export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
+  | 'diffAdded' | 'diffRemoved'
+
+export type StageState = 'done' | 'running' | 'waits' | 'failed'
+
+// One stage of an item's journey: Build, Check, Push, Release
+export type Stage = {
+  name: string
+  state: StageState
+  value: string
+  unit: string
+  detail: string
+  weight?: number
+  fraction?: number
+  failed?: number               // tests failed so far, on a running check
+}
+
+// What comes after the item in flight: the next build running, built and waiting to ship, or held
+export type NextBuild = {
+  state: 'building' | 'built' | 'held'
+  item: string
+  minutes?: number
+  expected?: number | null
+}
+
+export type Flight = {
+  item: string
+  commit?: string
+  units?: number | null
+  replies?: number | null
+  release_eta?: string
+  size?: string
+  kind?: string
+  stages: Stage[]
+  next?: NextBuild | null
+}
+
+export type Stopped = { item?: string; why?: string; said?: string; time?: string }
+export type GatePause = { until?: string; next_look: string }
+
+export type Runner = {
+  running: boolean
+  last?: string
+  paused?: GatePause | null
+  stopped?: Stopped | null
+  stopping?: boolean
+  restarting?: boolean
+}
+
+// The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off
+export type BugRunner = Runner & { state: string }
+
+export type QueueItem = { n: number; title: string; size: string; kind: string; building: boolean }
+export type Flaky = { time: string; commit: string; test: string }
+
+export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[] }
+
+export type Bugs = {
+  runner: BugRunner
+  queue?: { next: QueueItem[]; count: number }
+  flight?: Flight | null
+  usual_build?: number | null
+}
+
+export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string }
+
+export type Usage = {
+  window: number
+  window_resets: string
+  week: number
+  week_resets: string
+  calendar: number | null
+  pace: string
+  gate_points: number
+  gate_on?: boolean
+  gate_open_from_used?: number
+  estimated?: boolean
+}
+
+// Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
+export type Pause = { by: string; since: string; waiting_for: string[] }
+
+export type FailedTest = { test: string; error: string; queued?: boolean; already?: boolean }
+
+export type TestsJob = {
+  state: string                 // running, idle, passed, failed, paused, off
+  tag: string
+  minutes: number | null
+  expected: number | null
+  fraction: number | null
+  ends: string
+  at: string
+  result: string | null         // passed, failed
+  failed: FailedTest[]
+  flaky: number
+  tests: number
+  rerunning: number | null
+  failing_now: number
+  stopped: boolean
+  next: string
+}
+
+export type RunnerSession = {
+  label: string
+  pid: string
+  minutes: number
+  cost?: number | null
+  lane?: string
+  steps?: string[]
+}
+
+export type OtherSession = {
+  name: string
+  folder: string
+  state: string                 // busy, idle, blocked
+  pid: string
+  minutes: number
+  detail?: string
+}
+
+export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number }
+
+export type Release = { tag: string; when: string; titles: string[]; cost?: number | null }
+
+export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
+
+export type BoardData = {
+  now: string
+  runner: Runner
+  watchdog: Watchdog
+  inbox: string[]
+  released?: Release[]          // new since you last looked
+  releases?: Release[]          // every release, newest first
+  testing?: { failed?: FailedTest[] } | null
+  failing?: FailedTest[]
+  usage?: Usage | null
+  pause?: Pause | null
+  bugs?: Bugs | null
+  queue?: Queue
+  sessions?: Sessions
+  log?: string[]
+  usual_build?: number | null
+  stuck?: StuckRow[]
+  flight?: Flight | null
+  tests_job?: TestsJob | null
+}

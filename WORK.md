@@ -69,6 +69,15 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    update this branch so the checks run on it"). A green Stale main keeps no link. Tests: a red Stale main's pill
    links to the PR's URL with the status's words as its title; the run's URL appears nowhere on the card.
 
+4. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
+   v1.91.0 replaced bin/ while a watcher check ran on the old code; that check then imported channeljoin, which the
+   release had removed: "background failed: No module named 'channeljoin'" (an error record, health's background
+   red for a cycle); the next checks ran on the new code. Any release that removes or renames a module can do it.
+   Fix: bin/update.py takes the watcher's own lock (.pr-watchd.lock, as a check holds it) around the swap, so the swap
+   waits for the running check (seconds) and no check starts mid-swap; a check that finds the code changed under it
+   (its version file moved) ends quietly and the next one runs. Tests: an update while a check holds the lock waits
+   for it; a check started on an older version that sees the version change mid-run reports nothing.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

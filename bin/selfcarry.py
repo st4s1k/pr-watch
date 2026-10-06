@@ -37,9 +37,9 @@ def carry(config, repo, number, old, new, main, base, moved):
 
 
 def move(repo, record, head, moved, carried):
-    """The record holds for `head` with no pass: each finding's line where moved(finding) puts it, its link at `head`;
-    the rebase note goes, and `carried` ({"from", …}) says how it came, with the time."""
-    for item in record.get("findings") or []:
+    """The record holds for `head` with no pass: each finding's line (and each criterion's, "acs") where moved(item)
+    puts it, its link at `head`; the rebase note goes, and `carried` ({"from", …}) says how it came, with the time."""
+    for item in (record.get("findings") or []) + (record.get("acs") or []):
         if not isinstance(item, dict) or not item.get("file"):
             continue
         if item.get("line"):

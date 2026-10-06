@@ -4058,9 +4058,13 @@ class SelfReviewRecord(unittest.TestCase):
                       "read; review the PR against its description", said)
         self.assertIs(record.get("noTicket"), True)
         box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 199).update(title="ABC-7: mine"))
+        self.assertNotIn("jira-fetch.sh", said, "no ticket, nothing to fetch")
         said, record = review()
         self.assertIn("ticket: ABC-7 (named in the title)", said)
+        self.assertIn("ticket's text: ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-7 prints it", said,
+                      "the first review fetches the ticket and its parent (bin/selfcriteria.py)")
         self.assertNotIn("noTicket", record)
+        self.assertEqual(record["ticket"], "ABC-7", "the key its table is of")
 
     def test_the_list_lets_it_read_github_and_write_only_its_findings(self):
         import selfreview
@@ -4075,7 +4079,7 @@ class SelfReviewRecord(unittest.TestCase):
                         "git push origin HEAD", "git commit -m x", "git reset --hard", "rm -rf /",
                         "git grep -Ogh x", "git fetch --upload-pack=gh .", "git fetch origin --upload-pack=gh"):
             self.assertFalse(allowed(command), command)
-        denied = [rule[5:-1] for rule in selfreview.denied_tools()]
+        denied = [rule[5:-1] for rule in selfreview.denied_tools(background.spelled)]
         for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
             self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
         self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)",

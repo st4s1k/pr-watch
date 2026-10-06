@@ -61,17 +61,33 @@ user is leaving themselves comments".
   only what changed and keep each earlier finding the rebase did not touch. (Patches unchanged: no pass at all; the
   findings are carried over to the new head.) When the title or description changed since the last review, it says
   so: check each earlier finding about them against the new text (`gh pr view`).
-- **Method:** §3 and §4 as in a normal pass: read the ticket (the files already in `tickets_dir`; nothing is
-  written there; self-start's `ticket: none` line: the PR names no ticket, so there is none to read: review it
-  against its description), then the whole files; find, disprove, check it is not a decision already taken. Skip §1 (the
-  gates are for others' PRs), §2, §5 to §8: no posting, no verdict, no record in `tickets_dir`.
+- **Method:** §3 and §4 as in a normal pass, critical first. The ticket: with no table yet, self-start's `ticket's
+  text:` line gives the jira-ticket skill's fetch (`jira-fetch.sh <KEY>`, one argument: it prints the XML; nothing is
+  written to `tickets_dir` or anywhere else), then the same for its parent; a fetch that fails: say so in the summary
+  and review against the description. Go through its acceptance criteria one by one, before any detail, and write
+  §8's "Ticket vs PR" table into the findings file as `acs`: each criterion met, partly, missed or out of scope, with
+  where in the code it is met and the test that shows it. On a recheck self-start prints the earlier table: write
+  again only the rows of the criteria the change touches. Self-start's `ticket: none` line: the PR names no ticket,
+  so there is none to read: review it against its description. Then the whole files; find, disprove, check it is
+  not a decision already taken. Skip §1 (the gates are for others' PRs), §2, §5 to §8 (of §8 only its table, in
+  the findings file): no posting, no verdict, no record in `tickets_dir`.
+- **Severity:** each finding is `critical` or `minor`. Critical: a criterion partly met or missed (the finding names
+  it as `ac`, a finding about the code; self-end refuses a table with such a criterion and none), wrong logic or flow, data
+  loss, races, security, and a log line's format or a metric's name, type and labels that differ from what the
+  ticket asks for (they must match character for character). Minor: a description that misstates the code, the
+  tests or the merge risk. Style, formatting, naming and wording are not findings at all ("What to raise", §4).
+  Why: the maintainer, "I would hope all the critical issues related to the ticket would be caught in the first
+  review run": a criterion's gap on a PR of theirs came on the 4th pass.
 - **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
 
 ```json
 {"head": "<the head self-start printed>", "summary": "<one line>",
  "findings": [{"file": "src/app.py", "line": 42, "problem": "<plain words, one problem>",
-               "fix": "<a small snippet>", "earlier": "<id of the earlier finding, when it is still there>"}],
- "fixed": ["<ids of the earlier findings this head fixed>"]}
+               "fix": "<a small snippet>", "earlier": "<id of the earlier finding, when it is still there>",
+               "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}],
+ "fixed": ["<ids of the earlier findings this head fixed>"],
+ "acs": [{"ac": "3", "says": "<what it asks, short>", "verdict": "met", "file": "src/app.py", "line": 40,
+          "test": "<the test that shows it>"}]}
 ```
 
   Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the

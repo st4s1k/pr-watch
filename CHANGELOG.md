@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The first private review goes through the ticket criterion by criterion, critical first
+- **Added** The first private review of your PR fetches its ticket and the ticket's parent (the jira-ticket skill's
+  fetch, which only prints them) and checks each acceptance criterion before any detail: met, partly, missed or out
+  of scope, with where the code meets it and its test. The table folds under the card's findings ("AC 6 of 7 met ·
+  1 partly"); a recheck updates only the criteria its change touches.
+- **Added** Each finding is critical or minor. Critical: a criterion partly met or missed, wrong logic or flow, data
+  loss, races, security, and a log format or a metric that differs from the ticket. Minor: a description that
+  misstates the code, the tests or the risk. Critical ones come first, each marked, and the card's word counts them
+  ("2 findings · 1 critical").
+- **Changed** Style, formatting, naming and wording are no longer findings in a private review.
+
 ## v1.80.0 · 2026-10-06
 
 ### Tests: one bytecode cache per run, about half the time per test

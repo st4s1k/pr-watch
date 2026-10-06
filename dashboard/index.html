@@ -1568,12 +1568,12 @@ function withFindings() { return (state.myPrs || []).filter(p => p.current && an
 function mineState(pr) {                                // {kind, word, colour, rank, needs, when}
   const r = pr.review, b = pr.background, q = pr.queued, m = pr.behindMain;
   const n = `#${pr.number}`;
-  const all = r && pr.current ? r.findings || [] : [], open = all.filter(f => !f.mark).length, local = all.some(f => f.mark === "fixed locally");
+  const all = r && pr.current ? r.findings || [] : [], left = all.filter(f => !f.mark), open = left.length, local = all.some(f => f.mark === "fixed locally");
   if (b && b.phase === "reviewing") return {kind: "reviewing", word: `${ICON.spinner}Reviewing`, colour: "blue", rank: 2,
     needs: !!(b.asking || m), when: `${n} · since ${when(b.startedAt)}`};   // behind main: open, its red line in view
   if (q) return {kind: "queued", word: "Queued", colour: "grey", rank: 3, needs: !!m,
     when: `${n} · ${mineLineText(q).replace(/^Queued · /, "")}`};
-  if (open || local) return {kind: "findings", word: open ? `${open} finding${open === 1 ? "" : "s"}` : "Ready to push", colour: "amber", rank: 0, needs: true,
+  if (open || local) return {kind: "findings", word: open ? findingsUi.word(left) : "Ready to push", colour: "amber", rank: 0, needs: true,
     when: `${n} · ${when(r.reviewedAt)}`};
   if (m) return Object.assign({kind: "behind", colour: "red", rank: 1, needs: true, when: r ? `${n} · ${when(r.reviewedAt)}` : n},
     rebaseUi.word(m));                                  // "Behind feature/x": its base by name
@@ -1622,7 +1622,7 @@ function renderMine() {
     renderPrs();
     if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
   });
-  rebaseUi.switches(); autofixUi.mount(document); bindButtons(document);
+  rebaseUi.switches(); autofixUi.mount(document); criteriaUi.bind(document); bindButtons(document);
   document.querySelectorAll("select[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   channelUi.bind(document);
   channelUi.mount(document, state.myPrs || [], {when, local: LOCAL_PAGE, copy: line => copyText(line, "the join line"),
@@ -1670,7 +1670,7 @@ function mineCard(pr, s = mineState(pr)) {
   const button = mineButton(pr, s, open);
   const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `#${pr.number} · <span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when);
-  const findings = r && !running ? findingsHtml(pr) : "", fix = autofixUi.slot(pr, LOCAL_PAGE && !!r, anyOpen(r)), copyAll = !running && anyOpen(r)
+  const findings = r && !running ? findingsUi.html(pr) : "", fix = autofixUi.slot(pr, LOCAL_PAGE && !!r, anyOpen(r)), copyAll = !running && anyOpen(r)
     ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
       + channelUi.sendAllButton(pr, LOCAL_PAGE) + (LOCAL_PAGE && (!pr.channel || pr.channel.left || pr.channel.closed) ? `<button class="linkbtn" data-chan-open="${esc(key)}" title="A channel with these findings: copies its join line for a session open in this repo, and the review that found them joins to answer">Open channel</button>` : "") : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">
@@ -1699,42 +1699,6 @@ function pushNext(pr, what) {                          // what a push (or an edi
   if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay)
     return "The next private review reads what is on GitHub.";
   return repo.autoReview === false ? `After ${what}, <b>Review now</b> starts the next private review.` : `The next private review starts after ${what}.`;
-}
-const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
-function findingsHtml(pr) {                             // per file: what is wrong, the fix, its line on GitHub, your mark
-  const r = pr.review, all = r.findings || [], key = `${pr.repo}#${pr.number}`;
-  if (!all.length && !(r.fixed || []).length && !r.summary) return "";   // a clean one keeps its summary
-  const files = [...new Set(all.map(placeOf))];
-  const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
-  let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: at the card's foot
-  const fileHead = (file, item) => {                    // the folder muted before the name, both wrapping anywhere
-    if (file.startsWith("@")) return `<div class="ffile"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">The PR ${esc(file.slice(1))}</a></div>`;
-    const cut = file.lastIndexOf("/") + 1;
-    return `<div class="ffile">${file ? `<a href="${esc(fileLink(item))}" target="_blank" rel="noopener" title="${esc(file)}">${cut
-      ? `<span class="fdir">${esc(file.slice(0, cut))}</span>` : ""}<span class="fname">${esc(file.slice(cut))}</span></a>` : "The PR"}</div>`;
-  };
-  for (const file of files) {
-    const items = all.filter(f => placeOf(f) === file);
-    html += fileHead(file, items[0])
-      + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
-        <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${f.why ? `<span class="fwhy">${f.mark === "not relevant" ? "left as is: " : ""}${esc(f.why)}</span>` : ""}</div>
-        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${channelUi.sendButton(pr, f, LOCAL_PAGE)}
-          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally", "Fixed locally"]] : [], ["not relevant", "Not relevant"]]
-            .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
-          ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}</div>`).join("");
-  }
-  const fixed = r.previousHead ? r.fixed || [] : [];
-  if (fixed.length) {                                   // the same form, muted, a check before each: done, not new
-    html += `<details class="fixedlist" data-fixed="${esc(key)} ${esc(r.head)}"${fixedShown.has(`${key} ${r.head}`) ? " open" : ""}><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary>`;
-    for (const file of [...new Set(fixed.map(placeOf))]) {
-      const items = fixed.filter(f => placeOf(f) === file);
-      html += fileHead(file, items[0]) + items.map(f => `<div class="ffix">${ICON.check}${f.line ? f.link
-        ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the last head that named it">L${f.line}</a>`
-        : `<span class="fline">L${f.line}</span>` : ""}<span class="fproblem">${esc(f.problem)}</span></div>`).join("");
-    }
-    html += "</details>";
-  }
-  return html + "</div>";
 }
 function promptOf(findings) {                           // the findings as text, for a session already open in the repo: no repo,
   // PR or branch line, and no step before or after them: what to do is that session's (and its person's) call
@@ -4344,7 +4308,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

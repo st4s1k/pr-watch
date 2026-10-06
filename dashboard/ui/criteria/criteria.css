@@ -1,0 +1,8 @@
+/* The ticket's criteria under a My PRs card's findings (ui/criteria/criteria.js): a gap's verdict and edge in red */
+@layer components {
+  .aclist .acrow { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; color: var(--text); overflow-wrap: anywhere; }
+  .aclist .acid, .aclist .acv { font-weight: 700; margin-right: 6px; } .aclist .acv { font-size: 11px; color: var(--muted); }
+  .aclist .ac-met .acv { color: var(--green); }
+  .aclist .ac-partly, .aclist .ac-missed { border-left-color: var(--red); } .aclist .ac-partly .acv, .aclist .ac-missed .acv { color: var(--red); }
+  .aclist .acwhere { color: var(--muted); font-size: 12px; } .aclist .acwhere a { color: inherit; }
+}

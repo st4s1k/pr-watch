@@ -23,11 +23,11 @@ KIND = {                                               # its prompt's own parts 
             "reviewed at that head, and its findings stay as they are (pr-watch keeps them). Read the new text "
             "against that review and check each claim it makes against the PR at that head: the tests it names (they "
             "exist and test what it says), the commits it names, the ticket's acceptance criteria it says are met "
-            "(the ticket's files in tickets_dir, read only), what it says the change does or risks. Read only what a "
-            "claim needs: no skill, no review of the code.",
+            "(the table of its criteria self-start prints, else the ticket's files in tickets_dir, read only), what it "
+            "says the change does or risks. Read only what a claim needs: no skill, no review of the code.",
     "rule": " Here every finding is about the title or description: name each earlier one still there as the "
             "\"earlier\" of its finding and each one the edit fixed in \"fixed\"; self-end refuses a finding with a "
-            "file.",
+            "file. No \"acs\": the table of the criteria stays as it is.",
 }
 
 

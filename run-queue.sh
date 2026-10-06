@@ -299,7 +299,10 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
     seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item "$T/inbox/bugs/"*.item; } 2>/dev/null | grep -cF "**${t} fails on")
     [ "$seen" -gt 0 ] && { say "  tests $1: $t already queued"; continue; }
     item="$T/sessions/bug-${t//./-}.item"
-    printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')), and it fails alone too. First error: $err. Alone: \`tests/run.sh $t\`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose." > "$item"
+    case "$t" in
+      check.*) printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')): the check \"${t#check.}\" of tests/run.sh failed, no test: $err. Every tests/run.sh run makes its checks first (\`tests/run.sh test_decisions\`). Fix what it names (the item that brought it: its release notes); the check stays as it is." > "$item" ;;
+      *) printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')), and it fails alone too. First error: $err. Alone: \`tests/run.sh $t\`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose." > "$item" ;;
+    esac
     say "  tests $1: $t: $("$T/runner/queue-add.py" "bug-${t//./-}" "$item" 2>&1 | head -1)"
     tests_state queued "$1" "$t"
   done
@@ -536,9 +539,15 @@ case "${1:-}" in
     tmux has-session -t pr-watch-queue 2>/dev/null && { echo "already running: tmux attach -t pr-watch-queue"; exit 0; }
     rm -f "$STOP"
     tmux new-session -d -s pr-watch-queue "FIRST=${2:-} nice -n 10 caffeinate -i $T/run-queue.sh loop"   # no idle sleep while it works; the lid still sleeps; nice: the Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the maintainer: "even our services run under 15 min")
+    rm -f "$T/.restarting"
     echo "started: tmux attach -t pr-watch-queue (log: $LOG)" ;;
   stop) touch "$STOP" "$T/STOP-bugs"; echo "both runners stop after the item each runs now" ;;
   stop-bugs) touch "$T/STOP-bugs"; echo "the bug runner stops after the item it runs now" ;;
+  restart)                          # the runner stops after its item and starts again at once (a new runner script):
+    touch "$T/.restarting" "$STOP"  # the board says "restarts after this item", never "stopping" or "stopped"
+    tmux has-session -t pr-watch-restart 2>/dev/null || tmux new-session -d -s pr-watch-restart "$T/run-queue.sh restart-wait"
+    echo "the runner restarts after its item" ;;
+  restart-wait) while tmux has-session -t pr-watch-queue 2>/dev/null; do sleep 3; done; "$T/run-queue.sh" start >/dev/null ;;
   pause)                            # the dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on
     date '+%Y-%m-%dT%H:%M:%S' > "$T/PAUSED"
     for f in "$T"/sessions/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; done
@@ -561,6 +570,7 @@ case "${1:-}" in
     session "The full test suite failed for commit $2 (log: $3). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../${FIX##*/}: find the cause IN THIS CHANGE (a test of this item fails: read it, run it alone, make it pass for the right reason; do not blame the clock or the load without proof), fix it there, run the failing modules there (TEST_JOBS=4 tests/run.sh <modules>, foreground), amend the commit there. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
     case "$RESULT" in READY*) ship "$(echo "$RESULT" | awk '{print $2}')" && loop ;; *) say "stopping: the fix session did not finish"; exit 1 ;; esac ;;
   push) push_and_release "$2" ;;                  # a commit whose suite already passed
+  queue-bugs) queue_bugs "$2" "$3" ;;             # queue-bugs <tag> <suite log>: its failures as bug items, by hand
   loop) loop ;;
   *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

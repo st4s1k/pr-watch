@@ -567,7 +567,7 @@ test('a failed tests job run shows in red: its tests and the bug items queued, i
   const ui = await opened($, 140)
   const failed = await ui.find({ type: 'Text', text: ' v1.72.3 failed' })
   expect(failed.props.color).toBe('error')
-  expect((await ui.find({ type: 'Text', text: '1 test → 1 bug item queued' })).props.color).toBe('error')
+  expect((await ui.find({ type: 'Text', text: '1 failed → 1 bug item queued' })).props.color).toBe('error')
   await has(ui, '  test_a_hidden_page_runs_nothing')
   await has(ui, 'queued')
   await has(ui, '41 min · 11:46')
@@ -575,7 +575,7 @@ test('a failed tests job run shows in red: its tests and the bug items queued, i
   const already = { ...JOB_FAILED, queued: 0, failed: [{ ...JOB_FAILED.failed[0], queued: false, already: true },
     { test: 'test_x.A.test_b', error: '', queued: false, already: false }] }
   const card = find(board({ ...SHIPPING, tests_job: already }, 95), 'tests')
-  expect(find(card, 't-r2').segs[0].t).toBe('2 tests → 1 bug item queued')
+  expect(find(card, 't-r2').segs[0].t).toBe('2 failed → 1 bug item queued')
   expect(find(card, 't-f0').segs.at(-1).t).toBe('already queued')
 })
 
@@ -990,4 +990,17 @@ test('Resume runs run-queue.sh resume', async ($, on) => {
   await has(ui, /Paused by you since 17:42\./)
   await ui.press({ key: 'pause' })
   expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume']])
+})
+
+test('a planned restart is no mark: the states line says it restarts, no amber banner, no red', () => {
+  const d = { ...SHIPPING, runner: { ...SHIPPING.runner, running: true, restarting: true, stopping: false, stopped: null } }
+  expect(find(board(d, 80), 'banner')).toBeUndefined()
+  expect(texts(find(board(d, 80), 'states')).join('')).toMatch(/runner: restarts after this item/)
+})
+
+test('a failed check that is no test is named on the tests job card', () => {
+  const j = { ...JOB_RUNNING, state: 'idle', result: 'failed', minutes: 21, at: '19:05',
+    failed: [{ test: 'check.no-personal-or-company-strings-in-tracked-files', error: '', queued: true, already: false }], queued: 1 }
+  const card = find(board({ ...SHIPPING, tests_job: j }, 140), 'tests')
+  expect(texts(card).join('|')).toMatch(/1 failed → 1 bug item queued\|  no-personal-or-company-strings/)
 })

@@ -84,11 +84,39 @@ def unconfirmed(text):
     return "Confirmed:" not in text
 
 
+RUN_SH = os.path.expanduser("~/Workspace/pr-watch/tests/run.sh")
+
+
+def scrub(text):
+    """(text, how many): each personal or company string of tests/run.sh's check ("no personal or company strings in
+    tracked files") put as "…": an item lands in WORK.md, which that check reads (2026-10-06: queued items quoting a
+    repo's name failed v1.87.5's suite). The pattern is read from run.sh itself, so the two never differ."""
+    try:
+        found = next((m.group(1) for m in map(lambda l: re.search(r'git grep -n -i -E "([^"]+)"', l), open(RUN_SH)) if m), None)
+    except OSError:
+        found = None
+    if not found:
+        return text, 0
+    count = 0
+
+    def mark(m):                                          # the pattern's edges (the bare user id's) stay as they were
+        nonlocal count
+        count += 1
+        word = m.group(0)
+        lead = len(word) - len(word.lstrip("()[]{},;:. '\"/-"))
+        tail = len(word) - len(word.rstrip("()[]{},;:. '\"/-"))
+        return word[:lead] + "…" + word[len(word) - tail:]
+    return re.sub(found, mark, text, flags=re.I | re.M), count
+
+
 def main():
     args = [a for a in sys.argv[1:] if a not in ("--dry-run", "--force")]
     if len(args) != 2:
         sys.exit(__doc__)
     name, text = args[0], open(args[1]).read().strip()
+    text, scrubbed = scrub(text)
+    if scrubbed:
+        print(f"scrubbed {scrubbed} personal or company string{'s' if scrubbed != 1 else ''} (tests/run.sh's check)")
     if unconfirmed(text) and "--force" not in sys.argv:
         sys.exit("not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines "
                  "of what they will see, then add a line Confirmed: \"<their words>\" (memory settle-before-queue; "

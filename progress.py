@@ -771,8 +771,10 @@ def main():
     last = items[-1] if items else ""
     running = bool([p for p in procs(r"run-queue.sh (loop|push|ship|fix)", table=table)   # a hand restart (push or ship
                     if p[2] not in tree])                                                 # first, then start) runs too
-    data["runner"] = {"running": running, "last": last[11:], "paused": paused(items),
-                      "stopped": None if running else stopped(items)}
+    mark = os.path.join(T, ".restarting")               # run-queue.sh restart: stops after its item, starts at once
+    restarting = os.path.exists(mark) and now.timestamp() - os.path.getmtime(mark) < 3 * 3600
+    data["runner"] = {"running": running or restarting, "last": last[11:], "paused": paused(items), "restarting": restarting,
+                      "stopped": None if running or restarting else stopped(items)}
     data["failing"] = failing(items)
     data["tests_job"] = tests_job(log, table, jobs)
     tries = []
@@ -788,7 +790,7 @@ def main():
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
     data["pause"] = held()
-    data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
+    data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP")) and not restarting
     data["bugs"] = bug_runner(bug_lines, table, tree, own, items)
     data["queue"] = queue(data["building"]["item"] if data["building"] else None,
                           data["bugs"]["building"]["item"] if data["bugs"]["building"] else None)

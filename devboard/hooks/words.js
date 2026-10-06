@@ -25,7 +25,8 @@ function header(d, cols, problem) {
 function states(d) {
   const r = d.runner
   const w = d.watchdog
-  const runner = !r.running ? { c: 'error', t: ' runner: stopped' } : r.paused ? { c: 'warning', t: ' runner: paused' }
+  const runner = !r.running ? { c: 'error', t: ' runner: stopped' } : r.restarting ? { c: 'inactive', t: ' runner: restarts after this item' }
+    : r.paused ? { c: 'warning', t: ' runner: paused' }
     : r.stopping ? { c: 'warning', t: ' runner: stopping' } : { c: 'success', t: ' runner: running' }
   const b = d.bugs && d.bugs.runner
   const bug = !b ? [] : [{ t: '●', c: BUG_STATE[b.state] ? BUG_STATE[b.state][1] || 'success' : 'success' },
@@ -104,7 +105,7 @@ function jobResult(j, iw) {
   if (j.result !== 'failed') return []
   const n = j.failed.length
   const inQueue = j.failed.filter((f) => f.queued || f.already).length      // queued now, or by an earlier release
-  const what = !n ? 'no test named · see the suite log' : plural(n, 'test') + ' → ' + plural(inQueue, 'bug item') + ' queued'
+  const what = !n ? 'nothing named · see the suite log' : n + ' failed → ' + plural(inQueue, 'bug item') + ' queued'
   const shown = j.failed.slice(0, 3)
   return [line('t-r', iw, [{ t: '✕', c: 'error', b: true }, { t: ' ' + j.tag + ' failed', c: 'error', b: true }], right),
     line('t-r2', iw, [{ t: what, c: 'error' }]),

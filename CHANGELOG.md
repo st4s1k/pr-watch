@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.8 · 2026-10-06
 
 ### The test that Review now after an edit of your PR's title runs a full review passes again
 - **Fixed** `test_sessions.PrivateReview` failed on v1.81.3 (`0 != 1 : same head…`): its test asked that a second

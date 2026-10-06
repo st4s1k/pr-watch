@@ -86,6 +86,7 @@ session() {                         # session <prompt file or text> <label>: run
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ); mkdir -p "$T/sessions"   # off goes on in the same session when it is green again
   read -r model effort flows <<<"$(/usr/bin/python3 "$T/runner/settings.py" "$LANE")"   # (at most 6 times). Its model,
   [ "$model" = default ] && model=""  # effort and workflows: the dev board's for this lane (state/sessions.json), read
+  [ "$effort" = default ] && effort=""   # ("default": no --model, no --effort, Claude Code's own)
   if [ "$flows" = on ] && [ "$2" = build ]; then   # once: a session keeps them to its end
     prompt="$prompt
 
@@ -94,10 +95,11 @@ $(workflows_note)"
   while :; do
     ready
     out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
-    printf '%s\n%s\n' "${model:-default} · ${effort:-xhigh} · workflows ${flows:-off}" "${LANE:-runner}" > "$out.how"   # the
-    # dev board's Watch names it; with the lane, its "default (Opus 5.5)" finds the model live.py saw (<answer>.model)
+    printf '%s\n%s\n' "${model:-default} · ${effort:-default} · workflows ${flows:-off}" "${LANE:-runner}" > "$out.how"   # the
+    # dev board's Watch names it; with the lane, its "default (Opus 5.5)" and "default (xhigh)" find what live.py saw
+    # (<answer>.model, <answer>.effort)
     (cd "$REPO" && sh -c 'echo $$ > "$0"; exec "$@"' "$out.pid" \
-       claude -p "$prompt" ${sid:+--resume "$sid"} ${model:+--model "$model"} --permission-mode auto --effort "${effort:-xhigh}" \
+       claude -p "$prompt" ${sid:+--resume "$sid"} ${model:+--model "$model"} --permission-mode auto ${effort:+--effort "$effort"} \
        --output-format stream-json --verbose \
        2>>"$out.err" | /usr/bin/python3 "$T/runner/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
     rm -f "$out.pid"                                                                  # (the pid: Pause ends it)

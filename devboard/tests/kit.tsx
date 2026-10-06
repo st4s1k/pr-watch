@@ -123,7 +123,7 @@ const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'L
 const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {},
   suiteLog: () => {}, setting: () => {} }
 
-export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes'>> & { tops?: Partial<BoardView['tops']> }
+export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models'>> & { tops?: Partial<BoardView['tops']> }
 export type Drawn = { tree: Node; moving: Moving[] }
 
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
@@ -132,6 +132,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
       tools: !!ui.tools },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
+    models: ui.models || [],
   }
   const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)

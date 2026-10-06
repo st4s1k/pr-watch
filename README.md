@@ -133,10 +133,11 @@ shipping, fixed in vX.Y.Z or parked, from the bug runner's lines).
 Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 its own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
-starts and keeps them to its end: `--model` (none for default) and `--effort`; with workflows on, a build's prompt
+starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
 allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header; its lane
-on a second line) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model Claude Code
-started it on, from its init event, in `sessions/<answer>.model` (`runner/live.py`).
+on a second line) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
+Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
+board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md

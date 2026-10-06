@@ -214,9 +214,9 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
     },
-    setting: (lane, part) => {               // shown at once; settingsio.ts writes it
+    setting: (lane, part, value) => {        // shown at once; settingsio.ts writes it
       letGo()
-      board.data = press(board.data, lane, part, look.models)
+      board.data = press(board.data, lane, part, value)
       $.ui.invalidate('ui.render')
     },
     suiteLog: (tag) => {
@@ -281,7 +281,7 @@ export function register(on: On) {
       moving: [], pulsing: false }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
-      view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes }} />)
+      view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes, models: look.models }} />)
     view.laid = asNode(laid)
     view.laidCols = width
     look.moving = context.moving

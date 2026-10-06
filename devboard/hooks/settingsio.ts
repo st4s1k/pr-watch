@@ -1,5 +1,5 @@
-// The runners' session settings written: after the press that moved one (its Button's onPress, register.tsx, then this
-// hook), state/sessions.json is written SETTINGS_MS after the last of a run of presses, one write at a time, the
+// The runners' session settings written: after the pick or press that set one (its Select's onSelect or its Button's
+// onPress, register.tsx, then these hooks), state/sessions.json is written SETTINGS_MS after the last of a run of them, one write at a time, the
 // latest last, whole (a temp file, then a rename). A write that fails says so; the next read shows what is on disk.
 import type { EngineInterface, On, Timer } from 'claude-code'
 import { pending, SETTINGS_MS, settingsJson } from './settings.ts'
@@ -28,16 +28,25 @@ async function write($: EngineInterface) {
   return pending.writing
 }
 
+// A setting set on the pane: its write SETTINGS_MS after the last of a run
+function later($: EngineInterface, e: { requestId?: string; element: string }) {
+  if (e.requestId !== PANE || !/^set-/.test(e.element) || pending.written >= pending.seq) return
+  if (timer) timer.cancel()
+  timer = $.clock.after(SETTINGS_MS, () => {
+    timer = null
+    write($)
+  })
+}
+
 export function registerSettings(on: On) {
   on('ui.press', async ($, e, next) => {
     const done = await next(e)
-    if (e.requestId === PANE && /^set-/.test(e.element) && pending.written < pending.seq) {
-      if (timer) timer.cancel()
-      timer = $.clock.after(SETTINGS_MS, () => {
-        timer = null
-        write($)
-      })
-    }
+    later($, e)
+    return done
+  })
+  on('ui.select', async ($, e, next) => {
+    const done = await next(e)
+    later($, e)
     return done
   })
 }

@@ -33,7 +33,8 @@ import { Watch } from './Watch.tsx'
 export const WIDE = 110
 
 // Which folds are open, each list's first row, the list a click selected, the notifications kept
-export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; notes: Note[] }
+// and Claude Code's own model list (/config's model row), for the runners' model dropdowns
+export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; notes: Note[]; models: string[] }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -45,7 +46,7 @@ export type BoardActions = {
   end: (s: RunnerSession) => void
   scroll: (list: ListKey, dir: -1 | 1) => void
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
-  setting: (lane: Lane, part: Part) => void   // a runner's session setting moved on
+  setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
 }
 
 export type BoardProps = { data: BoardData | null; width: number; view: BoardView; on: BoardActions; problem: string }
@@ -123,7 +124,7 @@ export function Board(p: BoardProps) {
   return (
     <Stack key="board">
       {top}
-      <SessionSettings data={d} width={cols} onSet={on.setting} />
+      <SessionSettings data={d} width={cols} models={view.models} onSet={on.setting} />
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} open={view.folds.notify} onFold={() => on.toggle('notify')} onDismiss={on.dismiss} />

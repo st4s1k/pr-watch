@@ -94,11 +94,13 @@ steps; wide, under the two top columns across the full width, both open side by 
 card. The two top columns end at their own height: no card stretches to match the other column.
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
-and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
-Code's own list, /config's model row, never typed in, "default" saying which model it is: "default (Opus 5.5)",
-board/defaultmodel.py; the effort low, medium, high, xhigh, max; workflows on, off),
-shown at once and written to `state/sessions.json` after the last of a run of presses. Buttons, not dropdowns: a
-Select's drawn width in the terminal cannot be known to fit the line. Watch's header says what the running session
+and the bug runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default
+(xhigh) ▾", seen on 2.1.292; the model from Claude Code's own list, /config's model row, never typed in; the effort
+default, low, medium, high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)",
+board/defaultmodel.py), workflows a button, on and off; shown at once and written to `state/sessions.json` after the
+last of a run of picks. The dropdowns sit in the line, over no hit layer: a click opens one, its options under it (the
+board moves down till the pick), ↑ ↓ and Enter pick; one laid over the board lets the board's words show through its
+list. Narrow: the labels go, then the dropdowns take a line of their own. Watch's header says what the running session
 runs on.
 
 The In flight cards' edges (2026-10-07; the maintainer: "I want a greeen pulsating border on the in flights that are

@@ -182,4 +182,5 @@ export type BoardData = {
   tools?: Tools | null
   settings?: Settings | null
   default_model?: { '': string; bugs: string } | null   // which model "default" is, in words ("Opus 5.5"); "" not known yet
+  default_effort?: { '': string; bugs: string } | null  // which effort "default" is ("xhigh"), for the lane's model; "" not known yet
 }

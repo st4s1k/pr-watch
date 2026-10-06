@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.88.1 · 2026-10-06
 
 ### Background reviews' git and gh steps are refused less
 - **Fixed** A private review (My PRs) may now run `git ls-tree`, `gh pr list` and `gh run view`: they only read,

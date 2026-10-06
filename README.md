@@ -6,7 +6,7 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
-  health, errorwatch), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
+  health, errorwatch and errorstore), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
   (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`).
 - `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
   item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
@@ -15,7 +15,8 @@ Layout:
   (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
   Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
-  `progresslists.py` (releases, the lists, sessions, usage), on `progressbase.py` (what they share), and
+  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card), on
+  `progressbase.py` (what they share), and
   `boardstate.py` (Stuck, the development folders, costs; read only).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
@@ -40,10 +41,14 @@ Layout:
   or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
-  Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), PR Watch's new error records handed to the session the board is open in as a prompt and then acknowledged in PR Watch through `pr-watch-ctl.sh errors --json` / `errors-ack` (`runner/errorwatch.py`: new or failing again, open, one message per 10 min, none while the health check is red; its panel keeps what the board did not catch), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
+  Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
+  line, "3 handled today · 1 in progress"; open, newest first, each "HH:MM  severity  message" and under it what the
+  triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
+  "… · fixed in v1.88.1 · done"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
+  `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.0.1): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.1.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
@@ -88,6 +93,17 @@ are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` 
 item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `state/tests-job.json`; the last tag
 tested: `state/.tested-tag`; `stop-tests` ends it. While `state/.test-later` exists the build prompt says to write
 tests and run none.
+The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
+isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
+paused or the health check is red, `runner/errorwatch.py --take` (through `pr-watch-ctl.sh errors --json`: new or
+failing again, open, at most a batch per 10 min). A batch gets one short `triage` session (run-queue.sh's `session()`,
+so Pause, a network drop and the cost line work as for the others): a PR Watch defect becomes an S · bug item
+(`queue-add.py --force`, unless the Bugs list or inbox/bugs has it: "already"), a network drop or a known passing thing
+queues nothing, and each outcome goes to `errorwatch.py --outcome` (`state/errors.json`, `runner/errorstore.py`).
+After READY the records are acknowledged in PR Watch (`errorwatch.py --settle`, through `errors-ack`; one with no
+outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
+board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
+shipping, fixed in vX.Y.Z or parked, from the bug runner's lines).
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md

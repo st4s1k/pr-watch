@@ -27,21 +27,21 @@ What plain text can't show:
 - Toasts: once per session for a stop (either runner), a failed test, a new release, a tests job run that failed or
   a new Stuck row, read every 30 s.
 
-The bars are one row of ▄ (the lower half block), half a cell tall, a bit thicker than the old ━, the marks (┃
-calendar and now, ┇ pause, ┊ off) on it in the same row. 0.6.4 drew two rows of half blocks (▄ over ▀); in the
-maintainer's terminal a seam showed between the rows: "I think the lines are too thick, look like double lines".
+The bars are one row of ━ as the pane draws them since 0.6.6, the marks (┃ calendar and now, ┇ pause, ┊ off) on
+it in the same row. 0.6.4 drew two rows of half blocks (▄ over ▀, bars=two here); in the maintainer's terminal a
+seam showed between the rows: "I think the lines are too thick, look like double lines".
 
 === The bars: In flight, the Tests job and Usage at 140 columns ===
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                                │ │ TESTS JOB  the full suite on each release   │
 │ pr-watch tells the Claude session on your PR's branch each new finding                   │ │ ⠋ v1.76.3  running            12 of ~36 min │
-│ L · behaviour    4a37ba8    5.39 M units · 177 replies   release ~01:08                  │ │ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ L · behaviour    4a37ba8    5.39 M units · 177 replies   release ~01:08                  │ │ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │                                                                                     now  │ │ ends ~01:09 · ~1179 tests                   │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄┃▄▄ │ ╰─────────────────────────────────────────────╯
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━┃━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
 │ │ ✓ Build           │ │ ✓ Check           │ │ ✓ Push            │ │ ⠋ Release         │  │ │ 8 %  on pace · 2 % behind                   │
-│ │ 40 min            │ │ 00:58             │ │ 00:59             │ │ 2 of ~4 min       │  │ │ ▄▄▄▄┃▄▄▄▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊▄ ▄ ▄ │
+│ │ 40 min            │ │ 00:58             │ │ 00:59             │ │ 2 of ~4 min       │  │ │ ━━━━┃━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━┊━ ━ ━ │
 │ │ 00:18 – 00:58     │ │ scripts parse     │ │ to main           │ │ v1.77.0           │  │ │ ━ used   ┃ calendar 10 %                    │
 │ │ ready             │ │                   │ │                   │ │ being cut         │  │ │ ┇ builds pause at 25 %   ┊ off from 85 %    │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
@@ -49,9 +49,9 @@ maintainer's terminal a seam showed between the rows: "I think the lines are too
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate    [on]  15 ▲▼ % ahead · off from 85 % │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
 │ BUGS IN FLIGHT  building                                                                 │ │ 5-hour window           16 % · resets 06:20 │
-│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │ │ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:12                         │ │                                             │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄ ▄▄▄▄ ▄▄▄▄▄┃▄▄▄▄▄▄▄ │ │                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │ │                                             │
 │ ✓ Build   15 min          01:05 – 01:20 · ready                                          │ │                                             │
 │ ✓ Check   01:20           scripts parse                                                  │ │                                             │
 │ ✓ Push    01:21           to main                                                        │ │                                             │
@@ -75,7 +75,7 @@ maintainer's terminal a seam showed between the rows: "I think the lines are too
 │ One reader of GitHub: the page shows what the check read                                    │
 │ M · behaviour    7571317    29.9 M units · 732 replies (usual 5.4 M)   release ~02:15       │
 │                                                                                             │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │
 │ ✓ Build   41 min          01:28 – 02:09 · ready                                             │
 │ ✓ Check   02:09           scripts parse                                                     │
 │ ◌ Push    –               after the check                                                   │
@@ -86,7 +86,7 @@ maintainer's terminal a seam showed between the rows: "I think the lines are too
 │ BUGS IN FLIGHT  building                                                                    │
 │ Settings: a wrong field turns only itself red, and its red goes the moment it is fixed      │
 │ S · bug   3.14 M of a usual 14.0 M   release ~02:19                                         │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄ ▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━ ━━━ ━━━━━━ ━━━━━━━━━ │
 │ ⠋ Build   18 of ~22 min   ready ~02:14                                                      │
 │ ◌ Check   –               seconds after the build                                           │
 │ ◌ Push    –               after the check                                                   │
@@ -95,20 +95,20 @@ maintainer's terminal a seam showed between the rows: "I think the lines are too
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release                                                   │
 │ ⠋ v1.77.1  running                                                             9 of ~29 min │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ends ~02:29 · ~1180 tests                                                                   │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ USAGE THIS WEEK                                                                             │
 │ 22 %  11 % ahead                                                                            │
-│ ▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ │
+│ ━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┊━ ━ ━ ━ ━ ━ ━ ━ ━ ━ │
 │ ━ used   ┃ calendar 11 %   ┇ builds pause at 33 %   ┊ off from 78 %                         │
 │                                                                                             │
 │ Resets                                                                         Mon 12 08:00 │
 │ Gate                                                    [on]  22 ▲▼ % ahead · off from 78 % │
 │                                                                                             │
 │ 5-hour window                                                           16 % · resets 06:20 │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ NEXT UP  1–4 of 52                                                              [ ▲ ] [ ▼ ] │
@@ -157,7 +157,7 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ pr-watch tells the Claude session on your PR's branch each new finding                      │
 │ L · behaviour    4a37ba8    5.39 M units · 177 replies   release ~01:08                     │
 │                                                                                       now   │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄┃▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━┃━━━ │
 │ ✓ Build   40 min          00:18 – 00:58 · ready                                             │
 │ ✓ Check   00:58           scripts parse                                                     │
 │ ✓ Push    00:59           to main                                                           │
@@ -168,7 +168,7 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ BUGS IN FLIGHT  building                                                                    │
 │ test_the_setup_page_chooses_your_team fails on v1.76.3                                      │
 │ S · bug    abcdef1    1.10 M units · 40 replies   release ~01:12                            │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄ ▄▄▄▄ ▄▄▄▄▄┃▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
 │ ✓ Build   15 min          01:05 – 01:20 · ready                                             │
 │ ✓ Check   01:20           scripts parse                                                     │
 │ ✓ Push    01:21           to main                                                           │
@@ -178,10 +178,10 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release                                                   │
 │ ⠋ v1.76.3  running                                                            12 of ~36 min │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ends ~01:09 · ~1179 tests                                                                   │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-USAGE   ▄▄▄┃▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊ ▄   8 %  on pace · 2 % behind · calendar 10 % · pause at 25 %
+USAGE   ━━━┃━━━┇━━━━━━━━━━━━━━━━┊ ━   8 %  on pace · 2 % behind · calendar 10 % · pause at 25 %
 GATE    [on]  15 ▲▼ % ahead · off from 85 %
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ NEXT UP  1–4 of 52                                                              [ ▲ ] [ ▼ ] │
@@ -205,13 +205,13 @@ GATE    [on]  15 ▲▼ % ahead · off from 85 %
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                                │ │ TESTS JOB  the full suite on each release   │
 │ One reader of GitHub: the page shows what the check read                                 │ │ ⠋ v1.77.1  running             9 of ~29 min │
-│ M · behaviour    7571317    29.9 M units · 732 replies (usual 5.4 M)   release ~02:15    │ │ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ M · behaviour    7571317    29.9 M units · 732 replies (usual 5.4 M)   release ~02:15    │ │ ━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │                                                                                          │ │ ends ~02:29 · ~1180 tests                   │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄▄▄▄ │ ╰─────────────────────────────────────────────╯
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
 │ │ ✓ Build           │ │ ✓ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 22 %  11 % ahead                            │
-│ │ 41 min            │ │ 02:09             │ │ –                 │ │ –                 │  │ │ ▄▄▄▄▄┃▄▄▄▄▄▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊ ▄ ▄ ▄ ▄ │
+│ │ 41 min            │ │ 02:09             │ │ –                 │ │ –                 │  │ │ ━━━━━┃━━━━━━━━┇━━━━━━━━━━━━━━━━━━━┊ ━ ━ ━ ━ │
 │ │ 01:28 – 02:09     │ │ scripts parse     │ │ after the check   │ │ next minor,       │  │ │ ━ used   ┃ calendar 11 %                    │
 │ │ ready             │ │                   │ │                   │ │ v1.78.0           │  │ │ ┇ builds pause at 33 %   ┊ off from 78 %    │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
@@ -219,9 +219,9 @@ GATE    [on]  15 ▲▼ % ahead · off from 85 %
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate    [on]  22 ▲▼ % ahead · off from 78 % │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
 │ BUGS IN FLIGHT  building                                                                 │ │ 5-hour window           16 % · resets 06:20 │
-│ Settings: a wrong field turns only itself red, and its red goes the moment it is fixed   │ │ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ Settings: a wrong field turns only itself red, and its red goes the moment it is fixed   │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ S · bug   3.14 M of a usual 14.0 M   release ~02:19                                      │ │                                             │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄ ▄▄▄ ▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ │ │                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━ ━━━ ━━━━━━ ━━━━━━━━━ │ │                                             │
 │ ⠋ Build   18 of ~22 min   ready ~02:14                                                   │ │                                             │
 │ ◌ Check   –               seconds after the build                                        │ │                                             │
 │ ◌ Push    –               after the check                                                │ │                                             │
@@ -264,7 +264,7 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 ╭─────────────────────────────────────────────╮
 │ USAGE THIS WEEK                             │
 │ 21 %  10 % ahead                            │
-│ ▄▄▄▄▄┃▄▄▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊▄ ▄ ▄ │
+│ ━━━━━┃━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━┊━ ━ ━ │
 │ ━ used   ┃ calendar 11 %                    │
 │ ┇ builds pause at 26 %   ┊ off from 85 %    │
 │                                             │
@@ -272,14 +272,14 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ Gate    [on]  15 ▲▼ % ahead · off from 85 % │
 │                                             │
 │ 5-hour window           16 % · resets 06:20 │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 ╰─────────────────────────────────────────────╯
 status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min · week 21 %
 -- nopause
 ╭─────────────────────────────────────────────╮
 │ USAGE THIS WEEK                             │
 │ 21 %  10 % ahead                            │
-│ ▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊ ▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ ▄ │
+│ ━━━━━┃━━━━━━━━━━━━━━━━┊ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ │
 │ ━ used   ┃ calendar 11 %                    │
 │ ┊ no pause: the gate is off from 50 %       │
 │                                             │
@@ -287,14 +287,14 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ Gate     [on]  50 ▲▼ % · no pause, off 50 % │
 │                                             │
 │ 5-hour window           16 % · resets 06:20 │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 ╰─────────────────────────────────────────────╯
 status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min · week 21 %
 -- off
 ╭─────────────────────────────────────────────╮
 │ USAGE THIS WEEK                             │
 │ 21 %  10 % ahead                            │
-│ ▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ━ used   ┃ calendar 11 %                    │
 │ gate off: builds never pause                │
 │                                             │
@@ -302,15 +302,15 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ Gate        [off] 22 ▲▼ never pause (22 on) │
 │                                             │
 │ 5-hour window           16 % · resets 06:20 │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 ╰─────────────────────────────────────────────╯
 status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min · week 21 %
 -- the same three, narrow (95 columns, the calm week in one line and the gate under it)
-USAGE   ▄▄▄┃▄▄▄┇▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┊ ▄   8 %  on pace · 2 % behind · calendar 10 % · pause at 25 %
+USAGE   ━━━┃━━━┇━━━━━━━━━━━━━━━━┊ ━   8 %  on pace · 2 % behind · calendar 10 % · pause at 25 %
 GATE    [on]  15 ▲▼ % ahead · off from 85 %
-USAGE   ▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄┊▄ ▄ ▄ ▄ ▄ ▄ ▄   8 %  on pace · 2 % behind · calendar 11 %
+USAGE   ━━━┃━━━━━━━━━━━┊━ ━ ━ ━ ━ ━ ━   8 %  on pace · 2 % behind · calendar 11 %
 GATE    [on]  50 ▲▼ % ahead · no pause (off from 50 %)
-USAGE   ▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  8 %  on pace · 2 % behind · calendar 10 %
+USAGE   ━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━  8 %  on pace · 2 % behind · calendar 10 %
 GATE    [off] 22 ▲▼ off · builds never pause (22 when on)
 
 === 140 columns, Show pressed (Sessions open) ===
@@ -331,7 +331,7 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 │ BUGS IN FLIGHT  building                                                                 │
 │ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
 │  abcdef1    1.10 M units · 40 replies   release ~01:12                                   │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄ ▄▄▄▄ ▄▄▄▄▄┃▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━┃━━━━━━━ │
 │ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
 │ ✓ Check   01:20           scripts parse                                                  │
 │ ✓ Push    01:21           to main                                                        │
@@ -353,7 +353,7 @@ status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 │ run-queue.sh start starts it again.                                                      │
 │ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
 │  abcdef1    1.10 M units · 40 replies   release ~01:13                                   │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄ ▄▄▄▄ ▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━━━━━━━━━ │
 │ ✓ Build   15 min          01:05 – 01:20 · ready                                          │
 │ ✓ Check   01:20           scripts parse                                                  │
 │ ✓ Push    01:21           to main                                                        │
@@ -373,7 +373,7 @@ status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
 │ ⠋ v1.76.3  running            12 of ~36 min │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
 │ ends ~01:09 · ~1179 tests                   │
 ╰─────────────────────────────────────────────╯
 status: push after the check · bug build 18/~22 min · tests v1.76.3 12/~36 min · week 22 %
@@ -381,7 +381,7 @@ status: push after the check · bug build 18/~22 min · tests v1.76.3 12/~36 min
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release   │
 │ ⠋ v1.76.3  running            30 of ~36 min │
-│ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┃▄▄▄▄▄▄ │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━ │
 │ 2 failed so far, rerun later  v1.76.4 waits │
 ╰─────────────────────────────────────────────╯
 status: push after the check · bug build 18/~22 min · tests v1.76.3 30/~36 min · week 22 %

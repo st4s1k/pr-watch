@@ -1,20 +1,20 @@
 """What the review of a PR that runs now reads, so the queue never shows or starts a second pass for the same head
 (bin/background.py: shown(), queue(), drop_hidden(), slots()): a private pass (the head and the title-and-description
-hash its self-start read: background.begun()), else the review answering on the PR's channel while it reads a push
-(bin/channelread.py: its own start file, while that channel is open and within a pass's time limit), else the live
-claim of someone else's PR (start-pass's, or a pass by hand)."""
+hash its self-start read: background.begun()), else the review answering your session while it reads a push
+(bin/talkread.py: its own start file, while the session that started it runs in its window and within a pass's time
+limit), else the live claim of someone else's PR (start-pass's, or a pass by hand)."""
 import os
 import sys
 from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import channel  # noqa: E402
 import prwatch  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
+from talk import api as talk  # noqa: E402
 
-CHANNEL = "channel"                                    # the channel's review: its own start and findings files
+TALK = "talk"                                          # the review answering your session: its own start and findings
 
 
 def load(path, default):
@@ -38,15 +38,16 @@ def private_pass(sessions, repo_name, number):
                  and record.get("repo") == repo_name and str(record.get("pr")) == str(number)), None)
 
 
-def reads_now(config, repo_name, number, sessions=None, claims=None, in_channel=True):
+def reads_now(config, repo_name, number, sessions=None, claims=None, in_talk=True):
     """(head, text): what the review of this PR that runs now reads, (None, None) when none runs or it has not read the
-    PR yet. A private review: the head and the title-and-description hash its self-start read; else (in_channel) the
-    channel's review reading a push (channel_reads()); someone else's PR: the head of its live claim, text None."""
+    PR yet. A private review: the head and the title-and-description hash its self-start read; else (in_talk) the
+    review answering your session reading a push (talk_reads()); someone else's PR: the head of its live claim, text
+    None."""
     sessions = sessions_of(config) if sessions is None else sessions
     running = private_pass(sessions, repo_name, number)
     if running is not None:
         return running.get("head"), running.get("text")
-    reading = channel_reads(config, repo_name, number) if in_channel else (None, None)
+    reading = talk_reads(config, repo_name, number) if in_talk else (None, None)
     if reading[0]:
         return reading
     claims = prwatch.live_claims(config) if claims is None else claims
@@ -56,8 +57,8 @@ def reads_now(config, repo_name, number, sessions=None, claims=None, in_channel=
 
 def of_pass(config, record):
     """(head, text) the pass of this session record reads, read before its end (a Stop, its time limit, its death):
-    what drop_hidden() takes off with it; never the channel's reading."""
-    return reads_now(config, record.get("repo"), record.get("pr"), {"pass": record}, in_channel=False)
+    what drop_hidden() takes off with it; never the reading of the review answering your session."""
+    return reads_now(config, record.get("repo"), record.get("pr"), {"pass": record}, in_talk=False)
 
 
 def already_read(running, head, text=None):
@@ -80,32 +81,26 @@ def entry_reads(config, entry):
     return load(selfnews.seen_path(config, entry.get("repo"), entry.get("pr")), {}).get("head"), None
 
 
-def open_channel(config, repo_name, number):
-    """The PR's channel while it is open (not closing, not the note of a closed one), else None."""
-    record = channel.opened(config, repo_name, number)
-    return record if record and not record.get("closing") and not record.get("closed") else None
-
-
-def channel_reads(config, repo_name, number, now=None):
-    """(head, text) the review answering on the PR's channel reads now: its start file (bin/channelread.py), while the
-    channel it was started in is open and answered by the same session (one that ended has left it: the channels'
-    turn says so within a minute), for a pass's time limit (auto_review.session_minutes) at most; else (None, None)."""
-    begun = load(selfreview.start_path(config, repo_name, number, CHANNEL), {})
+def talk_reads(config, repo_name, number, now=None):
+    """(head, text) the review answering your session reads now: its start file (bin/talkread.py), while the session
+    that started it still runs in its window, for a pass's time limit (auto_review.session_minutes) at most; else
+    (None, None)."""
+    begun = load(selfreview.start_path(config, repo_name, number, TALK), {})
     try:
         at = prwatch.parse_stamp(begun["at"])
     except (KeyError, TypeError, ValueError):
         return None, None
     import background
-    held = open_channel(config, repo_name, number)
     limit = timedelta(minutes=background.minutes(config, "session_minutes"))
-    if not held or held.get("name") != begun.get("channel") or held.get("session") != begun.get("session") \
-            or held.get("left") or (now or prwatch.clock()) >= at + limit:
+    tmux = begun.get("tmux") or ""
+    if not tmux or not begun.get("session") or background.session_at(config, tmux) != begun["session"] \
+            or not background.alive(tmux) or (now or prwatch.clock()) >= at + limit:
         return None, None
     return begun.get("head"), begun.get("text")
 
 
-def channel_busy(config):
-    """{"web#77", ...}: the PRs whose channel's review reads a push now: no private review of them starts meanwhile."""
-    return {f"{record['repo']}#{record['pr']}" for record in channel.records(config).values()
-            if record.get("repo") and str(record.get("pr", "")).isdigit()
-            and channel_reads(config, record["repo"], record["pr"])[0]}
+def talk_busy(config):
+    """{"web#77", ...}: the PRs whose review answering your session reads a push now: no private review of them starts
+    meanwhile."""
+    return {key for key, (repo_name, number) in ((key, talk.pr_of(key)) for key in talk.read(config["state_dir"]))
+            if repo_name and talk_reads(config, repo_name, number)[0]}

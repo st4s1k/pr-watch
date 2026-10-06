@@ -3,7 +3,7 @@
 Your own open PRs in the watched repos, each with a private review: find what to fix before a colleague does.
 Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![My PRs: your own PR with two findings, each with Copy as prompt and its mark](my-prs.png)
+![My PRs: your own PR with two findings, each with Copy as prompt, Send to my session and its mark, the talk under one](my-prs.png)
 
 The **My PRs** tab, after the repo tabs. Its count is the PRs with findings still open.
 
@@ -62,8 +62,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   against its description, and the card says **no ticket**.
 - A review with nothing left to answer ends its session by itself: one that found nothing within a minute of its end,
   one with open findings when you mark the last one (else it stays open 30 min for your questions, as before). Not
-  while you have its terminal open, nor while the PR's channel is open: it ends with the channel. The card then says
-  *"session ended: nothing to answer"*, with **Reopen terminal**.
+  while you have its terminal open; a question your session asks later opens it again with its memory. The card then
+  says *"session ended: nothing to answer"*, with **Reopen terminal**.
 
 ## Findings
 
@@ -80,122 +80,90 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
   or push steps; that is your session's and your call.
-- **Send to channel** next to it, or **Send all to channel** at the card's foot: the finding (or the open ones not
-  in the channel yet) goes into the PR's channel as one message from `review`, each by its id, in the words of **Copy
-  as prompt**. With no channel open, the press opens one first, as **Open channel** does, with only what was sent,
-  and copies its join line. The toast says *"Sent to api-199"*. A finding already in the channel, sent by a press, in
-  the first message of a channel opened by itself or by **Open channel**, or posted by a later review, shows *"in
-  api-199 since 20:58"*, muted, in place of Send, until the other side names its id or the channel closes; a press
-  meanwhile sends nothing (*"Already in api-199 since 20:58"*). **Send all to channel** is gone while every open
-  finding is in the channel unanswered. Only on the Mac itself.
+- **Send to my session** next to it, or **Send all to my session** at the card's foot: the finding (or the open ones)
+  goes to the Claude session on the PR's branch at once, each by its id, in the words of **Copy as prompt**, with the
+  command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
+  (*"api #199: f1 to your session; telling API-12"*). With the PR's Auto-fix on, a finding told by itself shows
+  *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
+  (*"Already with your session since 20:58"*), and **Send all to my session** is gone while every open finding waits
+  so. Only on the Mac itself.
+- Under each finding, what your session and the review said about it, one plain line each: *"API-12 · 22:31 · fixed
+  locally"*, *"review · 22:33 · read it: f1 fixed locally against 6bc7a0c"*, newest last; past 3 the older ones fold
+  (*"2 earlier"*).
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
   on your Mac is one it cannot see.
 
 ## Findings reach your session by themselves, PR by PR
 
-A private review that leaves open findings opens the PR's channel by itself (below: as **Open channel** does), and
-the review that found them joins it once its pass has ended. Nothing to copy, and nobody watches the channel's file:
-pr-watch carries each message to the side it is for.
+pr-watch tells the Claude session on your PR's branch its findings, and carries what that session and the review say
+to each other: nothing to copy, nothing to join, nobody watches a file.
 
-- **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), sends nothing itself: on,
-  each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on; one you
-  turned on stays there, also with nothing open, until you turn it off. The **?** after each switch's name says
-  what it does on and off, and its default.
-- A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself (the channel box says
-  *"Auto-fix off for this PR: nothing is sent by itself"*), so you read its findings and mark what you do not want
-  first; **Send to channel** is yours and still tells the session on the branch, which lists the findings and asks
-  you before it changes anything. Turned on: its open findings (none marked Done, Not relevant, Left as is or fixed
-  locally) go to the session on the PR's branch now (while its review runs, or with nothing open, the next ones
-  will), then each new review's findings by itself; the session fixes them in your checkout, runs the repo's tests,
-  stages the change (`git add`) and says so in the channel with the staged diff. It never commits or pushes: both
-  stay yours. Under the switch the card says *"sent to API-12 at 12:41 (f1, f3)"*. Each flip is a line in
-  Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as you left it.
+- **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default; `auto_fix.on`), sends nothing
+  itself: on, each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on;
+  one you turned on stays there, also with nothing open, until you turn it off (kept in the state folder,
+  `autofix.json`). The **?** after each switch's name says what it does on and off, and its default.
+- A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself, so you read its
+  findings and mark what you do not want first; **Send to my session** is yours and still tells the session on the
+  branch, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
+  marked Done, Not relevant, Left as is or fixed locally) go to the session on the PR's branch now (while its review
+  runs, or with nothing open, the next ones will), then each new review's result by itself; the session fixes them
+  in your checkout, runs the repo's tests, stages the change (`git add`) and says so to the review with the staged
+  diff. It never commits or pushes: both stay yours. Under the switch the card says *"sent to API-12 at 12:41"*. Each
+  flip is a line in Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as
+  you left it.
 - **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
   the repo (its git origin) on the PR's branch, never one pr-watch started. One: with the PR's Auto-fix on, it is
-  told the open findings with no press, then each new review's result, a mark you set on the card, and each message
-  the review writes to it, through Claude Code's own session messaging. The box says *"Telling API-12 (idle) · told
-  12:41 (f1, f2)"*, with **Stop telling API-12** (it is told so; **Tell API-12 again** sends the open findings once
-  more). Several on the branch: the one with the most recent discussion is told, and the box lists only those, each
-  with its latest request, to pick another. None: *"No Claude session on feature/retry: the next one you open there
-  is told at its first prompt"*.
+  told the open findings with no press, then each new review's result, a mark you set on the card, and each answer
+  of the review, through Claude Code's own session messaging. One line on the card, under the review's steps, says
+  *"Telling API-12 (busy) · told 22:32 · Stop telling"* (it is told so; **Tell API-12 again** sends the open findings
+  once more). Several on the branch: the one with the most recent discussion is told, and the line lists only those,
+  each with its latest request, to pick another. None: *"No Claude session on feature/retry: the next one you open
+  there is told at its first prompt"*. With the PR's Auto-fix off the line shows only once something was sent.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
-  *"waiting for your approval in API-12"* on the box, with one info in Errors; the next one still goes. One its
+  *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.
-- Your session answers in the channel's file (the message says where); pr-watch types each answer to the review
-  into the review's window, and a review that left joins again to read it.
 - At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings → Claude
-  Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears it once: *"api #199: 2
-  open findings of the private review in channel api-199; join it with /open-channel join api-199 api · auto-fix on:
-  fix, test, stage; never commit or push; no watch: pr-watch brings each new message"*. A Claude Code without session
-  messaging is told only this way. A session on another branch hears nothing.
-- The debate settles in the channel. A finding the session calls irrelevant, with a reason: the review agrees (Not
+  Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
+  per review, with the command that answers them. A Claude Code without session messaging is told only this way. A
+  session on another branch hears nothing.
+
+## Your session and the review talk, under each finding
+
+- **Your session answers with one command**, named in every message pr-watch sends it:
+  `pr-watch-ctl.sh reply api 199 f1 "fixed locally"` (several findings: `f1,f3`; every open one: `all`). pr-watch
+  keeps it under the finding and types it into the review's window: the window of its pass while it is open for
+  questions, else its session reopened with its memory, else a new session with the review's findings and the PR's
+  diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
+  command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
+- **Waiting means a question.** A message that asks something (a question, a request, *"fixed locally"*) waits for the
+  review's answer, and its finding says *"waiting for the review's answer since 22:27"* in amber, with why when there
+  is one: *"it reaches the review once its pass ends"*, *"nobody answers: …"* (with one warning in Errors), *"typed into
+  its window but not sent: Open terminal and press Enter"*, and after 5 minutes *"the review's session runs but did not
+  answer (busy): Open terminal shows it"*. *"noted, ready to push"* asks nothing: nobody waits. While a question waits,
+  the review's window stays open, its time open for questions counting from your session's last message.
+- **The debate settles there.** A finding your session calls irrelevant, with a reason: the review agrees (Not
   relevant, the reason under it) or answers once with its case; if the session still says no, the author's word wins:
   Not relevant, *"author's call: <reason>"*, never raised again. A finding it fixed is Done once the review sees the
-  fix at a pushed head.
+  fix at a pushed head. The review marks findings as the card's box does; a mark you set there is final: the review
+  cannot change it, and your session is told.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
   Auto-fix had the fix staged), the review reads that work in your folder, against the head it reviewed, and answers
-  per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in the folder
-  the channel names: a clone of the repo on the PR's branch, the one a session the hook told sits in, or the repo's
-  folder from Settings. Each finding it sees fixed is marked **Fixed locally**; a new finding only on a line your
-  work changed. Once nothing is left open the channel says *"ready to push"* and closes, and the card says **Ready to
-  push**. A push of exactly that change needs no new review: the review moves to the new head (*"reviewed before the
-  push"*) and the findings fixed locally are Done. A push with anything else in it (more changes, other spacing, a
-  rebase) is reviewed again. New files count once they are `git add`ed.
-- The card's box stays for when you settle one yourself: a mark you set there is final. The review cannot change it,
-  and pr-watch tells the channel.
-- Off in Settings → Reviews (**Open a channel for findings by itself**): only **Open channel** opens one.
-
-## Open channel
-
-**Open channel**, next to **Copy all as prompt**, lets the session that fixes your PR talk to the review that found
-the problems: it asks about a finding, or says what it did, and the review answers. It is how a channel opens when
-none opened by itself (the setting off, or one closed since). Only on the Mac itself; the phone shows the channel,
-without the button.
-
-- A press writes the channel (the open-channel skill's file, in pr-watch's `channels` folder), named after the PR
-  (`api-199`; taken: `api-199-2`). Its first message, from `review` to the repo, holds the PR, the head reviewed and
-  every open finding by its id (*"f1 · src/retry.py:42 …"*) in the words of **Copy as prompt**, then *"Questions
-  about a finding, or what was done about it, can go here."* No steps. The other side answers a finding by its id.
-- The join line, `/open-channel join api-199 api`, is copied at once. Paste it in a Claude session open in that repo.
-  The card keeps it, with **Copy**, while the channel is open.
-- The review joins as the other side: typed into its session while that is still open; else its session reopened
-  with its memory; else, when there is nothing to reopen, a new session with the review's findings and the PR's diff.
-  The card says which: *"Channel api-199 open · joined by review"*, with the latest message and its time.
-- Typed into an open session, the join line goes in as one paste, then Enter, and counts only once the session's
-  input line is empty again (or its log has it) within 10 s; if not, Enter once more. Still not sent: the card says
-  *"the review was not told to join: Open terminal and press Enter"*, never joined, and Errors has one warning. Once
-  you press Enter in that terminal, the card says joined within a minute.
-- Under it, each side as Claude Code's own session list shows it: *"review: idle · api: busy"*, or
-  *"api: gone since 18:40"* once no Claude session is open in the repo's folder any more (*"api: no session open
-  there"* when none was). pr-watch brings the review each message, so it needs no watch; on a channel opened before
-  that, it listens only while its watch of the channel's file runs, and idle without it the card says *"review:
-  idle, not watching"*. The review's side is its own session; the repo's side is every Claude session open in the
-  repo's folder that pr-watch did not start (the hover names them). Without that list (an older Claude Code) the card
-  shows no sides.
-- That session stays open while the channel is, and closes with it. Its window is `pr-watch-<repo>-<PR>-channel`, so
-  a push starts the next private review as always, in a session of its own, and leaves it alone; **Open terminal**
-  on the card reaches it once no pass runs. Each new private review posts its result in the channel: what is new
-  (in the words of **Copy as prompt**), fixed and still open, by id.
-- The review's session may only edit that channel's file and its own findings file, and read; it changes nothing in
-  the repo. It marks each finding the other side answers, as the card's box does: Done for a fix it sees at a pushed
-  head, Not relevant for one left as is (the card shows *"left as is: <their reason>"* under it, and later reviews
-  never raise it again).
-- **A push the other side announces, the review reads, and that reading is the head's review.** It records what the
-  push fixed, what is new and what is still open, as a private review does, and posts that result in the channel; the
-  private review queued for that head leaves the queue (Activity: *"already read in channel api-199"*), so the head
-  is not reviewed twice. While it reads (a review's time limit at most, and only while its session runs), no
-  private review of the PR starts and **Review now** says so; a reading stopped before its end records nothing, and
-  the queued review runs as before.
-- **Nobody is left waiting.** Leaving and closing are said in the channel and acknowledged (`<side> → <them>: ack`).
-  If the review's session ends (killed, crashed, its window closed), pr-watch writes its leave line for it and the
-  card says *"the review left · Open channel brings it back"*; **Open channel** then joins it again. A message to the
-  review with no answer for 5 minutes gets one line from pr-watch, *"no answer from review since 16:23: <why>"*, in
-  amber on the card.
-- The channel closes with **Close** on the card, when the PR is merged or closed, when no finding is left open (all
-  fixed at a pushed head, or marked; not while a review of it runs or is queued), or after **Channel closes after (h)** (Settings → Reviews, 24 h) with no new
-  message: a close message first, then its file goes once every side acked it (30 s at most). The card keeps a note:
-  *"Channel api-199 closed: all fixed at 6bc7a0c"*, and who did not ack.
+  per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in a clone of the
+  repo on the PR's branch: the folder of a session pr-watch told, or the repo's folder from Settings. Each finding it
+  sees fixed is marked **Fixed locally**; a new finding only on a line your work changed. Once nothing is left open
+  it says *"ready to push"*, and the card says **Ready to push**. A push of exactly that change needs no new review:
+  the review moves to the new head (*"reviewed before the push"*) and the findings fixed locally are Done. A push
+  with anything else in it (more changes, other spacing, a rebase) is reviewed again. New files count once they are
+  `git add`ed.
+- **A push your session announces, the review reads, and that reading is the head's review.** It records what the
+  push fixed, what is new and what is still open, as a private review does; the private review queued for that head
+  leaves the queue (Activity: *"already read by the review answering your session"*), so the head is not reviewed
+  twice. While it reads (a review's time limit at most, and only while its session runs), no private review of the
+  PR starts and **Review now** says so; a reading stopped before its end records nothing, and the queued review runs
+  as before.
+- The talk of a PR goes when it is merged or closed. Channels are gone: the first update without them closed each one
+  an older version had opened, with a last message in it saying why.
 
 ## Behind main, or conflicts
 

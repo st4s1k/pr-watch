@@ -16,12 +16,12 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import channelauto  # noqa: E402
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
+import talkcarry  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 FULL, OLD, NEW = "1110000" + "1" * 33, "3b57126" + "3" * 33, "4440000" + "4" * 33
@@ -220,7 +220,7 @@ class Record(Base):
                            {"head": NEW, "summary": "one line", "pass": "full", "findings": [
                                {"file": "src/retry.py", "line": 4, "problem": "The retry never stops.",
                                 "earlier": "f1"}], "fixed": []})
-        with mock.patch.object(channelauto, "reviewed"):      # the record alone: no channel opens here
+        with mock.patch.object(talkcarry, "reviewed"):        # the record alone: nothing goes to your session here
             code, said = selfreview.end(self.config, API, 5)
         self.assertEqual(code, 0, said)
         return selfreview.read(self.config, "api", 5)
@@ -242,7 +242,7 @@ class Record(Base):
         self.assertEqual(self.end("recheck")["fullHead"], OLD)
 
     def test_a_pass_that_names_no_kind_keeps_the_full_review(self):
-        """The channel's reading of a push, a pass on the text: no "pass" in its start file; the findings file cannot
+        """The reading of a push by the review answering your session, a pass on the text: no "pass" in its start file; the findings file cannot
         say one either."""
         self.reviewed(fullHead=FULL, recheck=True)
         record = self.end(None)

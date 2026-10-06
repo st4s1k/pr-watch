@@ -13,7 +13,7 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   auto-update on, a release that waits to install by itself says why: "Changes the review machinery; installs by
   itself when the review of api #212 ends, or press Update to install now". It names the jobs that run at that
   moment, never the ones that ran when it began to wait, and installs the moment the last one ends (a pass ends, a
-  Stop, a channel closed), not at the next look. With none left, **Update** says "Nothing runs now: installing" and
+  Stop), not at the next look. With none left, **Update** says "Nothing runs now: installing" and
   installs.
 - **Check for updates**, at the right of the tabs row: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now: it
@@ -30,14 +30,14 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 A release that changes only the app (the dashboard, the app itself) installs at once, also while reviews run: the app
 restarts and the cards show each review's step again. A release that changes the review machinery (`bin/`,
-`skills/`) waits while a job runs: a review, a private review, a conflict pass, a recheck, an open channel, a review
-run by hand. **Update** then asks first:
+`skills/`) waits while a job runs: a review, a private review, a conflict pass, a recheck, a review run by
+hand. **Update** then asks first:
 
 ![Update to v1.57.0? Changes, Running, finish or stop](update-jobs.png)
 
 - **finish on v1.56.1** (the default): the update installs now. Each running review ends on the old version's files,
-  kept in the state folder (`app-old/<version>/`) until it ends. A review run by hand and a channel's watch go on with
-  the new files: their row says so. The installed skills take the new release at once.
+  kept in the state folder (`app-old/<version>/`) until it ends. A review run by hand goes on with the new files: its
+  row says so. The installed skills take the new release at once.
 - **stop**: the running passes stop as **Stop** on their cards; **Review now** starts them again on the new version.
 
 The menu-bar panel asks the same in its rows: **Update, finish on v1.56.1** (↵), **Update and stop the reviews**,

@@ -16,16 +16,13 @@ The repo ships the skills an automatic review uses, and one for talking between 
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `simple-message` | Writes plain, short messages for people without context (Jira comments, questions) |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
-| `open-channel` | Two Claude sessions in different repos talk through one shared file: `/open-channel api` writes the request, `/open-channel join <name>` in the other repo's session answers it |
 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
 
-`open-channel` keeps a channel in its ticket's folder, or, without a ticket, in pr-watch's state folder
-(`<state_dir>/channels/`), where its registry (`REGISTRY.md`, a channel's name → its file) lives too. It finds the
-other repo's folder among your watched repos (their `folder`) and reference repos. A side that leaves, or closes the
-channel, says so in it first (`leave`, `close`), and every listener answers with one line, `ack`: nobody is left
-waiting on a side that is gone.
+`open-channel` no longer comes with pr-watch: pr-watch carries each finding's talk itself ([My PRs](../using/my-prs/README.md#your-session-and-the-review-talk-under-each-finding)).
+A copy installed by an older version stays, as yours, until you delete it; updates leave it alone. The first update
+without channels closes each channel pr-watch had opened for your PRs, with a last message in it saying why.
 
 Set it up (the setup page's Extras step does the same):
 
@@ -61,9 +58,9 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
 - It runs in every Claude session you start, and speaks only when the session's folder is a clone of a watched repo:
   its git `origin`, https or ssh, on github.com or your Enterprise host; a subfolder or a worktree counts. Anywhere else
   it prints nothing.
-- At each prompt it says only one thing, once per channel: on the branch of a PR of yours whose own Auto-fix is on
-  and whose private review has a channel open, one line telling the session to join it (`bin/channelhint.py`; [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)).
-  Otherwise nothing. pr-watch's own review sessions never hear it.
+- At each prompt it says only one thing, once per review: on the branch of a PR of yours whose own Auto-fix is on,
+  its open findings and the command that answers them, unless pr-watch told that session already (`bin/talkhint.py`;
+  [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Otherwise nothing. pr-watch's own review sessions never hear it.
 - Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
   (`.git/info/exclude`).
@@ -99,13 +96,13 @@ pass at once.
   (in Manual, at the next **Check now**). `0`: never wait.
 
 **Model and effort.** ⚙ Settings → Reviews → **Model per review**: a model and an effort per kind of session (full
-review, recheck, your first private review, your private recheck, description-only, conflict, channel).
+review, recheck, your first private review, your private recheck, description-only, conflict, answering your session).
 
 - Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, named
   in the list ("Default (Opus 5.5)", "Default (high)"). Opus everywhere by default; your private recheck on Sonnet, as
   a trial.
-- The kind is decided as the session starts; a reopened session keeps its pass's kind, a channel join is a channel
-  session. Its model shows on its card and in Sessions.
+- The kind is decided as the session starts; a reopened session keeps its pass's kind; one reopened to answer
+  your session is that kind. Its model shows on its card and in Sessions.
 - Sonnet or a lower effort uses less of your plan; Opus or a higher effort finds more in large or tricky PRs.
 - Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
   findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
@@ -173,8 +170,8 @@ that PR, with the claim and release steps and the session's id.
 - A private review of your own PR with nothing left to answer ends its session by itself: one that found nothing, or
   whose findings are all fixed or marked (done, not relevant, fixed locally), closes within a minute of its end, and
   one with open findings at once when you mark the last one on its card (else within a minute). It waits while you
-  have its terminal open (it closes within a minute after you close it) and while its PR's channel is open (it ends
-  with the channel). Its card then says "session ended: nothing to answer", with **Reopen terminal** as before.
+  have its terminal open (it closes within a minute after you close it); a question your session asks later opens it
+  again with its memory. Its card then says "session ended: nothing to answer", with **Reopen terminal** as before.
   Other people's PRs keep their 30 min: you may want to ask a pass ready for your approval why.
 - Each end is a line in actions.log with its why: "nothing to answer (nothing open at 3b57126)", "its 30 min open for
   questions are over", "closed from the dashboard" (End session), "its Claude Code ended", "its window was closed".

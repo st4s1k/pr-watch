@@ -441,37 +441,37 @@ class AutoUpdate(Copies):
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
         self.assertIsNone(self.saved()["autoWait"])
 
-    def test_a_channel_closed_since_is_not_named_and_closing_the_last_installs_at_once(self):
-        """The wait names the jobs that run now, never the list it kept; each channel's close tries again at once
+    def test_a_pass_ended_since_is_not_named_and_the_end_of_the_last_installs_at_once(self):
+        """The wait names the jobs that run now, never the list it kept; each pass's end tries again at once
         (bin/jobwait.py, in its own process): the last one's installs the release, with no look."""
         self.box.edit_config(lambda c: c.update(auto_update=True))
         with open(self.box.config) as source:                  # the watcher is loaded: an uninstall's end tries nothing
             loaded = os.path.join(self.box.home, ".fake-gh", "launchd", json.load(source)["label"] + ".loaded")
         os.makedirs(os.path.dirname(loaded), exist_ok=True)
         open(loaded, "w").close()
-        records = {}
-        for number in (9, 10):
-            self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", f"pr-watch-api-{number}", "sleep", "97536"])
-            records[f"api#{number}"] = {"name": f"api-{number}", "repo": "api", "pr": number, "tmux": f"pr-watch-api-{number}",
-                                        "file": os.path.join(self.box.state, "channels", f"api-{number}.md")}
-        os.makedirs(os.path.join(self.box.state, "channels"), exist_ok=True)
-        with open(os.path.join(self.box.state, "channels", "pr-channels.json"), "w") as out:
+        records = {f"pr-watch-api-{number}": {"name": f"pr-watch-api-{number}", "repo": "api", "pr": number,
+                                              "session": f"s{number}", "startedAt": "2030-01-01T10:00:00Z"}
+                   for number in (9, 10)}
+        sessions = os.path.join(self.box.state, "background", "sessions.json")
+        os.makedirs(os.path.dirname(sessions), exist_ok=True)
+        open(sessions + ".lock", "w").close()
+        with open(sessions, "w") as out:
             json.dump(records, out)
         self.update_py("check")
         self.assertEqual(self.update_py("auto")["action"], "deferred")
-        both = ["the channel of api #9", "the channel of api #10"]
+        both = ["the review of api #9", "the review of api #10"]
         self.assertEqual(self.update_py("status")["autoWait"]["jobs"], both)
 
-        def close(number):
-            self.box.run(["/usr/bin/python3", "-c", "import sys; sys.path.insert(0, 'bin'); import channel, prwatch; "
-                          f"channel.close(prwatch.load(), 'api', {number}, 'closed on its card')"],
+        def end(number):
+            self.box.run(["/usr/bin/python3", "-c", "import sys; sys.path.insert(0, 'bin'); import background, prwatch; "
+                          f"background.ended(prwatch.load(), 's{number}')"],
                          env={"PR_WATCH_APPLY_DRY": "1"}, cwd=self.installed)
-        close(10)
-        self.assertEqual(self.update_py("status")["autoWait"]["jobs"], ["the channel of api #9"], "at once, not kept")
-        self.assertTrue(self.box.wait_for(lambda: "not now: it changes the review machinery while the channel of api #9 "
+        end(10)
+        self.assertEqual(self.update_py("status")["autoWait"]["jobs"], ["the review of api #9"], "at once, not kept")
+        self.assertTrue(self.box.wait_for(lambda: "not now: it changes the review machinery while the review of api #9 "
                                                   "runs" in self.box.state_file("actions.log")), "its try waits for #9")
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v1)
-        close(9)
+        end(9)
         self.assertEqual(self.box.wait_for(self.texts), ["PR watch updated to v1.1.0: A thing for the test."],
                          self.box.state_file("actions.log"))
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11)
@@ -1093,67 +1093,52 @@ class SkillSync(unittest.TestCase):
         self.assertEqual(self.reports, ["Skill b now comes with pr-watch"])
         self.assertEqual(self.sync.edited(self.config), ({}, []), "your copy, as the release has it")
 
-    def channels(self):
-        """open-channel shipped, and an older <tickets_dir>/_channels/ with its registry: one channel without a
-        ticket in it, one with a ticket in its ticket folder."""
+    def test_open_channel_is_never_installed_and_a_copy_of_it_is_left_alone(self):
+        """open-channel no longer comes with pr-watch (it carries each finding's talk itself): a release that still had
+        it installs none, and the copy an older version installed stays, linked, as yours, through every update."""
         self.put(self.release, "skills/open-channel/SKILL.md", "channels\n")
-        self.config["tickets_dir"] = os.path.join(self.root, "tickets")
-        self.old = os.path.join(self.config["tickets_dir"], "_channels")
-        self.new = os.path.join(self.config["state_dir"], "channels")
-        self.put(self.old, "REGISTRY.md", "| name | file, under the tickets folder |\n|---|---|\n"
-                                          "| ci-cache | _channels/CHANNEL-API-WEB-ci-cache.md |\n"
-                                          "| abc-1 | api/ABC-1/CHANNEL-API-WEB.md |\n")
-        self.put(self.old, "CHANNEL-API-WEB-ci-cache.md", "# Chat log `ci-cache`\n")
-        self.put(self.old, ".DS_Store", "")
-
-    def registry(self):
-        with open(os.path.join(self.new, "REGISTRY.md")) as source:
-            return source.read()
-
-    def test_the_old_channels_folder_moves_to_the_state_folder_once(self):
-        self.channels()
-        steps = self.install()
-        self.assertIn(f"channels moved to {self.new}", steps)
-        self.assertEqual(self.registry(), "| name | file |\n|---|---|\n"
-                         f"| ci-cache | {self.new}/CHANNEL-API-WEB-ci-cache.md |\n"
-                         f"| abc-1 | {self.config['tickets_dir']}/api/ABC-1/CHANNEL-API-WEB.md |\n")
-        with open(os.path.join(self.new, "CHANNEL-API-WEB-ci-cache.md")) as source:
-            self.assertEqual(source.read(), "# Chat log `ci-cache`\n")
-        self.assertFalse(os.path.exists(self.old), "empty: removed")
-        self.assertEqual(self.update(), ["skills unchanged"], "once")
-        self.assertIn("| ci-cache |", self.registry())
-
-    def test_a_file_or_a_name_already_in_the_new_folder_stays_in_the_old_one(self):
-        self.channels()
-        self.put(self.new, "CHANNEL-API-WEB-ci-cache.md", "newer\n")
-        self.put(self.new, "REGISTRY.md", "| name | file |\n|---|---|\n| abc-1 | /elsewhere/CHANNEL.md |")
-        steps = self.install()
-        self.assertIn(f"channels moved to {self.new}; still in {self.old}: CHANNEL-API-WEB-ci-cache.md, REGISTRY.md",
-                      steps)
-        self.assertEqual(self.registry(), "| name | file |\n|---|---|\n| abc-1 | /elsewhere/CHANNEL.md |\n"
-                         f"| ci-cache | {self.old}/CHANNEL-API-WEB-ci-cache.md |\n", "its own line, after one with no end")
-        with open(os.path.join(self.old, "REGISTRY.md")) as source:
-            self.assertEqual(source.read(), "| name | file |\n|---|---|\n"
-                             f"| abc-1 | {self.config['tickets_dir']}/api/ABC-1/CHANNEL-API-WEB.md |\n",
-                             "a name taken for another file: its row stays, nothing lost")
-        self.assertEqual(self.update(), ["skills unchanged"], "nothing new to say")
-
-    def test_a_move_cut_short_finds_the_files_it_moved(self):
-        self.channels()
-        os.makedirs(self.new)
-        os.rename(os.path.join(self.old, "CHANNEL-API-WEB-ci-cache.md"),
-                  os.path.join(self.new, "CHANNEL-API-WEB-ci-cache.md"))     # an earlier run stopped after the files
-        self.install()
-        self.assertIn(f"| ci-cache | {self.new}/CHANNEL-API-WEB-ci-cache.md |\n", self.registry())
-
-    def test_the_channels_stay_without_the_skill(self):
-        self.channels()
-        shutil.rmtree(os.path.join(self.release, "skills", "open-channel"))
         self.assertEqual(self.install(), ["skill a installed"])
-        self.assertTrue(os.path.isfile(os.path.join(self.old, "REGISTRY.md")))
+        self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "skills", "open-channel")))
+        shutil.rmtree(os.path.join(self.release, "skills", "open-channel"))
+        copy = os.path.join(self.config["state_dir"], "skills", "open-channel")
+        self.put(copy, "SKILL.md", "channels, as an older version installed it\n")
+        link = os.path.join(self.home, ".claude", "skills", "open-channel")
+        os.symlink(copy, link)
+        self.snapshot = self.release_files()
+        self.assertNotIn("open-channel", " ".join(self.update()))
+        self.assertEqual(os.readlink(link), copy, "still installed: it goes when you delete it")
+        with open(os.path.join(copy, "SKILL.md")) as source:
+            self.assertEqual(source.read(), "channels, as an older version installed it\n", "never merged")
+        self.assertNotIn("open-channel", self.sync.installed(self.config))
 
-    def test_the_folders_a_channel_maps_a_repo_to(self):
-        """open-channel's config.sh folders: a watched repo's folder, else ~/Workspace/<repo> when it is there, then
+    def test_an_update_closes_the_channels_an_older_version_opened_with_a_last_message(self):
+        self.install()                                    # then an older version's channels: the update closes them
+        channels = os.path.join(self.config["state_dir"], "channels")
+        chat = os.path.join(channels, "CHANNEL-REVIEW-API-api-199.md")
+        self.put(channels, "CHANNEL-REVIEW-API-api-199.md", "# Chat log `api-199`\n")
+        self.put(channels, "REGISTRY.md", f"| name | file |\n|---|---|\n| api-199 | {chat} |\n"
+                                          f"| ci-cache | {channels}/CHANNEL-API-WEB-ci-cache.md |\n")
+        self.put(channels, "pr-channels.json", json.dumps({
+            "api#199": {"name": "api-199", "repo": "api", "pr": 199, "file": chat},
+            "web#7": {"name": "web-7", "repo": "web", "pr": 7, "closed": "2026-10-05T10:00:00Z"}}))
+        self.put(channels, "tell.json", json.dumps({"api#199": {"pick": "id-API-12"}}))
+        steps = self.update()
+        self.assertEqual([step for step in steps if "channel" in step],
+                         ["channel api-199 closed: PR Watch carries each finding's talk itself"])
+        with open(chat) as source:
+            text = source.read()
+        self.assertIn("] pr-watch → all: close\n\nThe channel is closed: PR Watch no longer has channels.", text)
+        self.assertIn("pr-watch-ctl.sh reply <repo> <pr> <id>", text, "it says what to do instead")
+        with open(os.path.join(channels, "REGISTRY.md")) as source:
+            self.assertEqual(source.read(), f"| name | file |\n|---|---|\n| ci-cache | {channels}/CHANNEL-API-WEB-ci-cache.md |\n",
+                             "another session's channel stays")
+        self.assertFalse(os.path.exists(os.path.join(channels, "pr-channels.json")))
+        with open(os.path.join(self.config["state_dir"], "tell.json")) as source:
+            self.assertEqual(json.load(source), {"api#199": {"pick": "id-API-12"}}, "the telling kept, moved")
+        self.assertEqual([step for step in self.update() if "channel" in step], [], "once")
+
+    def test_the_folders_a_repo_maps_to(self):
+        """prwatch.py folders (the skills' helpers): a watched repo's folder, else ~/Workspace/<repo> when it is there, then
         the reference repos by their folder's name."""
         os.makedirs(os.path.join(self.home, "Workspace", "acme-web"))
         config = {"repos": [{"name": "api", "repo": "acme/acme-api", "folder": "/code/api"},

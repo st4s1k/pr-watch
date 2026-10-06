@@ -50,7 +50,7 @@ class Prompt(unittest.TestCase):
                       "Minor: a description that misstates the code, the tests or the merge risk",
                       "Style, formatting, naming and wording are never findings"):
             self.assertIn(words, said)
-        self.assertIn('"acs"', selfreview.FINDINGS_FILE, "the channel's reading of a push writes the same file")
+        self.assertIn('"acs"', selfreview.FINDINGS_FILE, "the reading of a push by the review answering your session writes the same file")
 
     def test_self_start_says_how_to_fetch_the_ticket_and_its_parent_until_a_table_is_there(self):
         first = selfcriteria.start_lines(("ABC-7", "branch"), {})

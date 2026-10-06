@@ -33,11 +33,10 @@ page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings**
 **Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept 4 weeks, live first.
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 
-One row per session: a review pass, a private review or recheck, a conflict pass, a reopened session, a channel's
-review. Each row says its PR, its job and its head, then what it is now: **running**, **idle, open for questions
-until 18:27**, **holding channel billing-73**, or **ended** with when and why (**finished: 2 findings**, **replaced by
-a newer review**, **channel closed**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is
-gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took
+One row per session: a review pass, a private review or recheck, a conflict pass, a reopened session (also one
+reopened to answer your session). Each row says its PR, its job and its head, then what it is now: **running**,
+**idle, open for questions until 18:27**, or **ended** with when and why (**finished: 2 findings**, **replaced by a
+newer review**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took
 and how much of your Claude usage it used, in units from its
 own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
@@ -47,8 +46,7 @@ A **rogue** session is a red row with **End it**:
 - a window on PR Watch's tmux server that no record holds;
 - a Claude Code process PR Watch started whose session no record holds;
 - a record whose window is gone;
-- a window older than its time limit plus its time open for questions (one its channel holds, or one you have open,
-  stays).
+- a window older than its time limit plus its time open for questions (one you have open stays).
 
 Each check looks for them; one found again at the next check is one warning in [Errors](../errors/README.md), marked
 recovered once none is left. PR Watch's own tmux server and the review timer show as such, never as rogue: `ps` shows

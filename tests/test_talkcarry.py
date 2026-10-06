@@ -1,0 +1,512 @@
+"""pr-watch tells the Claude session on your PR's branch each new finding, and carries the talk of each finding both
+ways (bin/devsession.py, bin/devtell.py, bin/talkcarry.py, bin/talkreview.py). The maintainer: "we gotta signal a dev
+session from another session that a channel needs listening to", "just find the session with the same branch, and
+only show the picker if there are multiple", "if it's off no messaging, if it's on, fixing found issues
+automatically", then "what do channels do then if we found a solution without them?". No sandbox: temporary
+folders, a fake session list and log, a fake `claude`, the review's window and the clock given."""
+import json
+import os
+import shlex
+import shutil
+import stat
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import autofix  # noqa: E402
+import background  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
+import minetalk  # noqa: E402
+import paneinput  # noqa: E402
+import presence  # noqa: E402
+import selfreview  # noqa: E402
+import talkcarry  # noqa: E402
+import talkhint  # noqa: E402
+import talkreview  # noqa: E402
+from talk import api as talk  # noqa: E402
+
+T0 = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)
+BRANCH = "feature/retry"
+REVIEW_SESSION = "5e55-review"
+WINDOW = "pr-watch-api-199"
+
+
+def session(name, cwd="/work/api", messaging=True, **more):
+    return dict({"pid": 1, "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False, "tmux": "",
+                 "pr_watch": False, "headless": False, "messaging": messaging, "since": "2026-10-06T08:00:00Z"}, **more)
+
+
+class Carry(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
+                       "auto_fix": {"on": True}, "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
+        os.makedirs(self.config["state_dir"])
+        self.review = {"head": "1" * 40, "branch": BRANCH, "findings": [
+            {"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
+            {"id": "f2", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": ""}]}
+        self.save_review()
+        autofix.put(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
+        self.found = [session("API-12")]
+        self.sent = []
+        self.answer = ("sent", "")
+
+    def save_review(self):
+        os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+
+    def look(self, folder):
+        return {"/work/api": ("api", BRANCH), "/work/api-2": ("api", BRANCH), "/work/api-main": ("api", "main"),
+                "/work/web": ("web", BRANCH)}.get(folder, (None, ""))
+
+    def send(self, config, target, text):
+        self.sent.append((target["name"], text))
+        return self.answer
+
+    def run_once(self, at=T0, **more):
+        return talkcarry.run(self.config, "api", 199, at, send=self.send, found=self.found, look=self.look, **more)
+
+    def say(self, sender, ids, text, at=T0, who=None):
+        to = talk.YOU if sender == talk.REVIEW else talk.REVIEW
+        return talk.say(self.config["state_dir"], "api", 199, sender, to, ids, text, at, who=who)
+
+    def due(self, at, found=None):
+        started = []
+        talkcarry.due(self.config, at, start=lambda *pr: started.append(pr),
+                      found=self.found if found is None else found, look=self.look)
+        return started
+
+    # ---------- which session ----------
+
+    def test_only_a_session_on_the_prs_branch_counts_the_newest_discussion_first_and_the_picked_one_before_it(self):
+        found = [session("main", "/work/api-main"), session("web", "/work/web"), session("API-12"),
+                 session("review", tmux="pr-watch-api-199", pr_watch=True), session("runner", headless=True),
+                 session("API-7", "/work/api-2"), session("nowhere", "/tmp")]
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        for name, when in (("API-12", 100), ("API-7", 200)):
+            path = os.path.join(logs, f"id-{name}.jsonl")
+            open(path, "w").close()
+            os.utime(path, (when, when))
+        there = devsession.on_branch(self.config, "api", BRANCH, found, self.look)
+        self.assertEqual([one["name"] for one in there], ["API-7", "API-12"], "the most recent discussion first")
+        self.assertEqual([one["name"] for one in devsession.ordered(there, "id-API-12")], ["API-12", "API-7"])
+        self.assertEqual(devsession.on_branch(self.config, "api", BRANCH, None, self.look), [], "no list on this Mac")
+
+    def test_the_latest_request_is_the_first_line_of_the_last_prompt_typed(self):
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        lines = [{"type": "user", "message": {"content": "fix the retry loop\nand rerun the tests"}},
+                 {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done."}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
+                 {"type": "user", "isMeta": True, "message": {"content": "meta"}},
+                 {"type": "user", "message": {"content": "<command-name>/clear</command-name>"}}]
+        with open(os.path.join(logs, "id-API-12.jsonl"), "w") as out:
+            out.write("\n".join(json.dumps(line) for line in lines) + "\n")
+        self.assertEqual(devsession.asked("id-API-12"), "fix the retry loop")
+        self.assertEqual(devsession.asked("id-none"), "")
+
+    def test_the_session_list_says_headless_messaging_and_since(self):
+        folder = os.path.join(self.tmp, "sessions")
+        os.makedirs(folder)
+        for pid, more in ((os.getpid(), {"peerProtocol": 1, "messagingSocketPath": "/tmp/s", "statusUpdatedAt": 1791277200000}),
+                          (os.getppid(), {"entrypoint": "sdk-cli"})):
+            with open(os.path.join(folder, f"{pid}.json"), "w") as out:
+                json.dump(dict({"pid": pid, "sessionId": f"s{pid}", "cwd": "/w", "status": "idle"}, **more), out)
+        listed = {one["pid"]: one for one in presence.sessions(folder)}
+        self.assertEqual((listed[os.getpid()]["messaging"], listed[os.getpid()]["headless"],
+                          listed[os.getpid()]["since"]), (True, False, "2026-10-06T09:00:00Z"))
+        self.assertEqual((listed[os.getppid()]["messaging"], listed[os.getppid()]["headless"]), (False, True))
+        self.assertTrue(presence.messaging(f"s{os.getpid()}", folder))
+        self.assertFalse(presence.messaging(f"s{os.getppid()}", folder))
+
+    # ---------- what is told ----------
+
+    def test_the_first_find_tells_the_open_findings_once_with_no_press_and_how_to_answer(self):
+        self.run_once()
+        self.assertEqual(len(self.sent), 1)
+        name, text = self.sent[0]
+        self.assertEqual(name, "API-12")
+        self.assertTrue(text.startswith(f"pr-watch, api #199 ({BRANCH}): 2 open findings of the private review at "
+                                        "1111111."), text)
+        self.assertIn("f1 · src/retry.py:42\nThe retry never stops.", text)
+        self.assertIn("run the repo's tests, stage what you changed (git add)", text)
+        self.assertIn("never commit, never push", text)
+        self.assertIn(f"Answer each finding with one command: {devtell.command('api', 199)} <id>", text)
+        self.assertEqual(devtell.command("api", 199), f"{shlex.quote(devtell.CTL)} reply api 199")
+        self.assertTrue(devtell.CTL.endswith(os.path.join("bin", "pr-watch-ctl.sh")), "one pr-watch command")
+        self.assertNotIn("channel", text.lower())
+        told = devtell.of(self.config, "api", 199)["told"]
+        self.assertEqual((told["session"], told["what"], told["status"]), ("id-API-12", "f1, f2", "sent"))
+        self.assertEqual(talk.unanswered(talk.of(self.config["state_dir"], "api", 199)),
+                         {"f1": "2026-10-06T09:00:00Z", "f2": "2026-10-06T09:00:00Z"}, "each waits for its answer")
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["folders"], ["/work/api"],
+                         "where the review may read your fixes")
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 1, "nothing new: nothing sent")
+        self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], "channels")), "no channel file")
+
+    def test_each_new_review_result_and_mark_is_told(self):
+        self.run_once()
+        self.review["findings"].append({"id": "f3", "file": "a.py", "line": 1, "problem": "New.", "fix": "", "since": "new"})
+        self.save_review()
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        talkcarry.marked(self.config, "api", 199, "f2", "not relevant", T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 2)
+        text = self.sent[1][1]
+        self.assertIn("2 new messages for you", text)
+        self.assertIn("pr-watch (f3): private review at 1111111: 1 new, 0 fixed, 2 still open", text)
+        self.assertIn("f3 · a.py:1\nNew.", text)
+        self.assertIn("pr-watch (f2): f2 marked not relevant on the card by the person: final", text)
+        self.assertIn("f3", talk.unanswered(talk.of(self.config["state_dir"], "api", 199)), "a new one waits too")
+        self.assertEqual(talk.threads(talk.of(self.config["state_dir"], "api", 199)), {},
+                         "a result and a mark are not talk under a finding")
+
+    def test_auto_fix_off_tells_nothing_by_itself_and_a_send_press_still_goes(self):
+        self.config["auto_fix"] = {"on": False}
+        self.run_once()
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent, [], "off: no message by itself")
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199).get("log"), None, "no result kept for it")
+        self.assertEqual(talkhint.line(self.config, "id-API-12", "/work/api"), "", "and no hook line either")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "off")
+        devtell.owe(self.config, "api", 199, ["f2"])          # a Send press (dashboard/minetalk.py)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(len(self.sent), 1)
+        text = self.sent[0][1]
+        self.assertIn("sent from its My PRs card, 1 finding of the private review at 1111111", text)
+        self.assertIn("f2 · src/db.py:9", text)
+        self.assertNotIn("f1 · ", text)
+        self.assertIn("Auto-fix is off: list these findings to your user", text)
+        self.assertNotIn("git add", text)
+        self.assertIn("reply api 199", text, "how to answer, also with Auto-fix off")
+
+    def test_turning_the_prs_auto_fix_on_sends_its_open_findings_also_to_a_session_told_before(self):
+        """The card's switch on (dashboard/minetalk.py): the open findings owed to the session on the branch, to fix,
+        though a Send told it before; then each new message by itself."""
+        autofix.put(self.config, "api", 199, False, "test")
+        devtell.owe(self.config, "api", 199, ["f2"])          # a Send press while it was off
+        self.run_once()
+        self.assertIn("Auto-fix is off", self.sent[0][1])
+        autofix.put(self.config, "api", 199, True, "test")
+        devtell.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertIn("sent from its My PRs card, 2 findings of the private review at 1111111.", self.sent[1][1])
+        self.assertIn("Auto-fix is on: fix each finding in this checkout", self.sent[1][1])
+        talkcarry.marked(self.config, "api", 199, "f2", "not relevant", T0)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertIn("f2 marked not relevant on the card by the person: final", self.sent[2][1], "then by itself")
+
+    def test_with_none_on_the_branch_nothing_is_sent_and_the_line_says_who_is_told_later(self):
+        self.found = [session("main", "/work/api-main")]
+        self.run_once()
+        self.assertEqual(self.sent, [])
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []), {"state": "none", "branch": BRANCH})
+
+    def test_a_claude_code_without_messaging_gets_no_send_the_hooks_way(self):
+        self.found = [session("API-12", messaging=False)]
+        self.run_once()
+        self.assertEqual(self.sent, [])
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "no messaging")
+
+    # ---------- several, pick, stop ----------
+
+    def test_two_on_the_branch_picking_the_other_switches_the_sends_and_one_that_leaves_is_dropped(self):
+        self.found = [session("API-12"), session("API-7", "/work/api-2")]
+        self.run_once()
+        self.assertEqual(self.sent[0][0], "API-12")
+        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
+        self.assertEqual([one["name"] for one in card["sessions"]], ["API-12", "API-7"], "a picker of only those")
+        self.assertEqual(devtell.press(self.config, "api", 199, "pick", "id-API-7", "API-7"),
+                         (True, "API-7 is the session told from now on"))
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent[1][0], "API-7")
+        self.assertIn("2 open findings", self.sent[1][1])
+        self.found = [session("API-12"), session("API-7", "/work/api-main")]   # it left the branch
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(self.sent[2][0], "API-12", "the one that left is dropped at the next send")
+
+    def test_the_phone_gets_no_picker_of_your_sessions(self):
+        tell = {"state": "telling", "name": "API-12", "sessions": [{"name": "API-12", "asked": "what you typed"}]}
+        body = {"ok": True, "status": {"myPrs": [{"repo": "api", "talk": {"tell": tell}}, {"repo": "web"}]}}
+        phone = minetalk.mac_only(body, True)
+        self.assertEqual(phone["status"]["myPrs"][0]["talk"]["tell"], {"state": "telling", "name": "API-12"})
+        self.assertIn("sessions", body["status"]["myPrs"][0]["talk"]["tell"], "the Mac's answer is untouched")
+        self.assertIs(minetalk.mac_only(body, False), body)
+
+    def test_stop_telling_says_so_once_then_nothing_and_tell_again_sends_the_findings(self):
+        self.run_once()
+        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertIn("pr-watch stops telling you about this PR", self.sent[1][1])
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(len(self.sent), 2, "stopped: nothing more")
+        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        self.run_once(T0 + timedelta(minutes=3))
+        self.assertIn("2 open findings", self.sent[2][1])
+        self.assertEqual(devtell.press(self.config, "api", 199, "go", "x"), (False, "which session?"))
+
+    # ---------- delivery ----------
+
+    def test_a_held_message_is_said_and_one_info_record_and_the_next_still_goes(self):
+        self.answer = ("held", "waits for approval in API-12")
+        self.run_once()
+        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
+        self.assertEqual((card["told"]["status"], card["told"]["notice"]), ("held", "waits for approval in API-12"))
+        with open(os.path.join(self.config["state_dir"], "errors.log")) as source:
+            records = [json.loads(line) for line in source if line.strip()]
+        self.assertEqual([(one["severity"], one["message"]) for one in records],
+                         [("info", "api #199: pr-watch's message to API-12 waits for your approval there (api)")])
+        self.answer = ("sent", "")
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 2, "the next message still goes")
+
+    def test_a_sent_message_its_session_did_not_take_in_two_minutes_is_not_delivered(self):
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        log = os.path.join(logs, "id-API-12.jsonl")
+        with open(log, "w") as out:
+            out.write("{}\n")
+        self.run_once()
+        devtell.settle(self.config, T0 + timedelta(minutes=1))
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent", "not yet")
+        devtell.settle(self.config, T0 + timedelta(minutes=3))
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "not delivered")
+
+    # ---------- the review's side ----------
+
+    def window(self, name=WINDOW):
+        return mock.patch.object(talkreview, "window", return_value=(name, {"session": REVIEW_SESSION}) if name else None)
+
+    def test_your_message_is_typed_into_the_reviews_window_and_the_reviews_answer_comes_back(self):
+        self.run_once()                                   # told the findings first
+        self.say(talk.YOU, ["f1"], "fixed locally: the loop stops after three tries", who="API-12")
+        typed = []
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=1),
+                          type_into=lambda name, text, log, before: typed.append((name, text)) or paneinput.SENT)
+        self.assertEqual(len(typed), 1)
+        name, text = typed[0]
+        self.assertEqual(name, WINDOW)
+        self.assertIn("API-12 (f1): fixed locally: the loop stops after three tries", text)
+        self.assertIn("You are the review of api #199", text)
+        self.assertIn("talkreply.py api 199 <id>", text, "how it answers")
+        self.assertEqual(len(self.sent), 1, "your own message is not told back to you")
+        self.say(talk.REVIEW, ["f1"], "read it: f1 fixed locally against 1111111")
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=2), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+        self.assertEqual(len(typed), 1, "the review's own message is not typed back into it")
+        self.assertIn("review (f1): read it: f1 fixed locally against 1111111", self.sent[1][1])
+        self.assertEqual([one["text"] for one in talk.threads(talk.of(self.config["state_dir"], "api", 199))["f1"]],
+                         ["fixed locally: the loop stops after three tries", "read it: f1 fixed locally against 1111111"])
+
+    def test_the_reviews_answer_reaches_your_session_also_with_auto_fix_off(self):
+        """Off, nothing goes by itself; an answer to what your session asked is no "by itself"."""
+        autofix.put(self.config, "api", 199, False, "test")
+        devtell.owe(self.config, "api", 199, ["f1"])      # a Send press
+        self.run_once()
+        self.say(talk.REVIEW, ["f1"], "it matters: the upload retries forever")
+        talkcarry.marked(self.config, "api", 199, "f2", "done", T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("review (f1): it matters", self.sent[1][1])
+        self.assertNotIn("marked done", self.sent[1][1], "a mark goes only with Auto-fix on")
+
+    def test_a_review_with_no_window_is_reopened_with_its_memory_else_a_new_session_else_nobody_answers(self):
+        self.say(talk.YOU, ["f2"], "why does it leak?", who="API-12")
+        with self.window(None), mock.patch.object(background, "reopen", return_value="pr-watch-api-199-reopened") as reopen:
+            said = self.run_once()
+        self.assertIn("why does it leak?", reopen.call_args.kwargs["first"])
+        self.assertIn("api PR 199: the review's session reopened with its memory to answer your session", said[0])
+        self.say(talk.YOU, ["f2"], "and f1?", who="API-12")
+        with self.window(None), mock.patch.object(background, "reopen", side_effect=background.Nothing("gone")), \
+                mock.patch.object(talkreview, "fresh_session", return_value="pr-watch-api-199-reopened") as fresh:
+            said = self.run_once(T0 + timedelta(minutes=1))
+        self.assertIn("the review's own could not be opened again (gone)", fresh.call_args.args[3])
+        self.assertIn("a new review session answers your session", said[0])
+        self.say(talk.YOU, ["f2"], "anyone?", who="API-12")
+        with self.window(None), mock.patch.object(background, "reopen", side_effect=background.Nothing("gone")), \
+                mock.patch.object(talkreview, "fresh_session", side_effect=RuntimeError("tmux is not installed")):
+            self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["nobody"],
+                         "nobody answers: gone; a new session did not start either: tmux is not installed")
+
+    def test_while_a_pass_of_the_pr_runs_your_message_waits_for_it(self):
+        self.say(talk.YOU, ["f1"], "why?", who="API-12")
+        typed = []
+        with self.window(), mock.patch.object(talkreview, "busy", return_value=True):
+            self.run_once(type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.assertEqual(self.due(T0 + timedelta(minutes=10), found=[]), [], "nothing to start while it runs")
+        self.assertEqual(typed, [])
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=11), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+        self.assertEqual(len(typed), 1, "typed once the pass ended")
+
+    def test_a_message_typed_but_not_sent_or_refused_by_tmux_says_why_on_the_card(self):
+        self.say(talk.YOU, ["f1"], "why?", who="API-12")
+        with self.window():
+            self.run_once(type_into=lambda *args: paneinput.NOT_SENT)
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["nobody"], talkreview.NOT_SENT)
+        self.say(talk.YOU, ["f1"], "and now?", who="API-12")
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.REFUSED)
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["nobody"],
+                         "nobody answers: tmux did not take the message")
+
+    def test_a_conflict_pass_in_the_prs_window_is_no_review_to_answer_in(self):
+        path = background.home(self.config, "sessions.json")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as out:
+            json.dump({WINDOW: {"repo": "api", "pr": 199, "session": "s-conflict", "conflict": {"files": ["a.py"]}}}, out)
+        with mock.patch.object(background, "alive", return_value=True):
+            self.assertIsNone(talkreview.window(self.config, "api", 199))
+        self.assertFalse(talkreview.busy(self.config, "api", 199), "a running conflict pass does not hold your message")
+
+    def test_the_turns_own_run_never_gives_to_the_review(self):
+        """The turn runs under the sessions' lock, which reopening a review takes too: in its own process it gives
+        only to your side; a message for the review always starts a run of its own."""
+        self.say(talk.YOU, ["f1"], "why?", who="API-12")
+        typed = []
+        with self.window():
+            self.run_once(review=False, type_into=lambda *args: typed.append(args) or paneinput.SENT)
+        self.assertEqual((typed, talk.due(talk.of(self.config["state_dir"], "api", 199), talk.REVIEW)[1]), ([], 1))
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199).get("given", {}).get("review"), None,
+                         "still to give")
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)], "a run of its own takes it")
+
+    def test_an_answer_whose_send_failed_waits_for_tell_again(self):
+        autofix.put(self.config, "api", 199, False, "test")   # off: only the review's answers go
+        self.say(talk.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.answer = ("failed", "the messenger did not start")
+        self.run_once()
+        self.assertEqual(len(self.sent), 1)
+        self.answer = ("sent", "")
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [], "no new try each turn")
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "failed")
+        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        self.run_once(T0 + timedelta(minutes=3))
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("review (f1): it matters: the upload retries forever", self.sent[1][1], "nothing lost")
+
+    def test_with_auto_fix_on_tell_again_sends_the_findings_then_the_answer_that_waited(self):
+        self.run_once()                                   # told the open findings
+        self.say(talk.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.answer = ("failed", "the messenger did not start")
+        self.run_once(T0 + timedelta(minutes=1))
+        self.answer = ("sent", "")
+        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertIn("2 open findings", self.sent[2][1], "the findings first, as for a session told the first time")
+        self.assertNotIn("it matters", self.sent[2][1])
+        self.assertEqual(self.due(T0 + timedelta(minutes=3)), [("api", 199)], "the answer still waits: a run for it")
+        talk.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=3))
+        self.assertIn("review (f1): it matters: the upload retries forever", self.sent[3][1], "then the answer")
+
+    def test_a_message_not_delivered_brings_send_back_for_its_findings(self):
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        with open(os.path.join(logs, "id-API-12.jsonl"), "w") as out:
+            out.write("{}\n")
+        self.run_once()
+        self.assertEqual(sorted(talk.unanswered(talk.of(self.config["state_dir"], "api", 199))), ["f1", "f2"])
+        devtell.settle(self.config, T0 + timedelta(minutes=3))
+        self.assertEqual(talk.unanswered(talk.of(self.config["state_dir"], "api", 199)), {},
+                         "its session never took it: Send to my session is back")
+
+    # ---------- the turn ----------
+
+    def test_the_turn_starts_one_run_for_something_new_and_none_for_nothing(self):
+        self.assertEqual(self.due(T0), [("api", 199)])
+        self.assertEqual(self.due(T0), [], "claimed once: two turns side by side start one")
+        talk.release(self.config["state_dir"], "api", 199)
+        self.run_once()
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "told, and nothing new")
+        talkcarry.reviewed(self.config, "api", 199, self.review, T0)
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)], "a new message")
+
+    def test_a_session_opened_on_the_branch_later_is_found_by_the_turn(self):
+        self.found = []
+        self.run_once()
+        self.assertEqual(self.due(T0 + timedelta(minutes=1), found=[]), [])
+        self.assertEqual(self.due(T0 + timedelta(minutes=2), found=[session("API-12")]), [("api", 199)])
+
+    def test_a_pr_merged_or_closed_loses_its_talk_its_switch_and_its_telling(self):
+        self.run_once()
+        self.say(talk.YOU, ["f1"], "fixed locally", who="API-12")
+        repos = [{"name": "api", "mine": [{"number": 200}]}, {"name": "web", "error": "HTTP 500", "mine": []}]
+        self.assertEqual(talkcarry.forget(self.config, repos), ["api#199: merged or closed, its talk with your session "
+                                                                "dropped"])
+        self.assertEqual((talk.read(self.config["state_dir"]), autofix.read(self.config), devtell.read(self.config)),
+                         ({}, {}, {}))
+        self.assertEqual(talkcarry.forget(self.config, repos), [], "once")
+
+    # ---------- the hook ----------
+
+    def test_the_hook_is_silent_for_a_session_told_already_and_tells_another_the_findings_once(self):
+        with mock.patch.object(talkhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
+                mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
+                mock.patch.object(presence, "messaging", return_value=True):
+            self.run_once()
+            self.assertEqual(talkhint.line(self.config, "id-API-12", "/work/api", T0), "", "told by its message")
+            said = talkhint.line(self.config, "id-API-7", "/work/api-2", T0)
+            self.assertIn("2 open findings of the private review at 1111111", said)
+            self.assertIn("reply api 199", said)
+            self.assertTrue(said.endswith(talkhint.FROM))
+            self.assertEqual(talkhint.line(self.config, "id-API-7", "/work/api-2", T0), "", "once per review")
+            self.assertEqual(devtell.of(self.config, "api", 199)["told"]["session"], "id-API-12",
+                             "a message it took is kept over a hook's line to another")
+            os.remove(devtell.path(self.config))
+            talkhint.line(self.config, "id-API-9", "/work/api", T0)
+            self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "prompt", "the first told: by its hook")
+
+    # ---------- the messenger ----------
+
+    def test_the_send_is_one_claude_run_in_the_state_folder_with_only_the_messaging_tools(self):
+        calls = os.path.join(self.tmp, "calls")
+        fake = os.path.join(self.tmp, "claude-fake")
+        with open(fake, "w") as out:
+            out.write(f"#!/bin/sh\npwd > {calls}\nfor a in \"$@\"; do echo \"$a\" >> {calls}; done\n"
+                      "echo 'Sending it now.'\necho 'HELD: the message waits for an approval in API-12'\n")
+        os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
+        with mock.patch.dict(os.environ, {"PR_WATCH_CLAUDE": fake}):
+            status = devtell.send(self.config, session("API-12"), "the message")
+        self.assertEqual(status, ("held", "the message waits for an approval in API-12"))
+        with open(calls) as source:
+            lines = source.read().split("\n")
+        self.assertEqual(os.path.realpath(lines[0]), os.path.realpath(self.config["state_dir"]))
+        self.assertEqual(lines[1], "-p")
+        flags = lines[lines.index("--tools"):]
+        self.assertEqual(flags[:10], ["--tools", "SendMessage,ListAgents,ToolSearch", "--allowedTools", "SendMessage",
+                                      "ListAgents", "ToolSearch", "--permission-mode", "dontAsk", "--strict-mcp-config",
+                                      "--safe-mode"], "those tools and nothing else: no MCP server, no CLAUDE.md")
+        prompt = "\n".join(lines[2:lines.index("--tools")])
+        self.assertIn('SendMessage to the Claude session named "API-12" (session id id-API-12, folder /work/api)', prompt)
+        self.assertIn("-----\nthe message\n-----", prompt)
+        self.assertEqual(devtell.verdict(mock.Mock(stdout="SENT\n", stderr="", returncode=0)), ("sent", ""))
+        self.assertEqual(devtell.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))
+
+
+if __name__ == "__main__":
+    unittest.main()

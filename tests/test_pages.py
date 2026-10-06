@@ -678,7 +678,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
                          ["top", "byline", "findings", "foot"], "open: the byline, the findings, the foot")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .foot').textContent"),
-                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptSend all to channelOpen channel")
+                         page.js("pushNext(state.myPrs[5], 'a push')") + "Copy all as promptSend all to my session")
         # the first line folds and opens; the title link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .tag')"), "a click on the line opens a folded card")
@@ -1021,10 +1021,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
 
-    def test_send_to_channel_with_none_open_opens_it_and_copies_its_join_line(self):
-        """The maintainer: "'send to channel' in my prs, near the copy as prompt button". With no channel open, Send
-        to channel on a finding opens one with that finding alone and copies its join line; the finding shows "in
-        api-199 since 18:40", muted, and Send all stays for the one not sent."""
+    def test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted(self):
+        """The maintainer: "'send to channel' in my prs, near the copy as prompt button", then "yes queue it" to Send to
+        channel becoming "Send to my session". A press tells the Claude session on the PR's branch (none here: the
+        toast says so); with the PR's Auto-fix on, a finding told by itself shows "sent to your session at 18:40",
+        muted, until your session answers it, and Send all stays for the one not told."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1036,32 +1037,31 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        # Enable Auto-fix and the PR's own Auto-fix on; off, Send stays: it tells your session
-        box.edit_config(lambda c: c.update(auto_fix={"on": True}))
-        with open(os.path.join(box.state, "autofix.json"), "w") as out:
-            json.dump({"api#199": True}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
-        page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
-                " value: {writeText: text => { copied.push(text); return Promise.resolve(); }}}); 0")   # copyText's way
-        page.click("#fside-api-199-f2 [data-chan-send]")
-        page.wait("copied.length > 0 && !!document.querySelector('.minecard .chan')")
-        self.assertEqual(page.js("copied"), ["/open-channel join api-199 api"])
-        self.assertRegex(page.js("document.querySelector('#fside-api-199-f2 [data-chan-send]').textContent"),
-                         r"^in api-199 since \d\d:\d\d$")
+        send = "#fside-api-199-f2 [data-talk-send]"
+        self.assertEqual(page.js(f"document.querySelector('{send}').textContent"), "Send to my session")
+        page.click(send)
+        page.wait("$('toastText').textContent === 'api #199: f2 to your session; no Claude session on its branch to tell'")
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # and the PR's own: f2 told by itself, no answer
+        with open(os.path.join(box.state, "autofix.json"), "w") as out:
+            json.dump({"api#199": True}, out)
+        with open(os.path.join(box.state, "talk.json"), "w") as out:
+            json.dump({"api#199": {"told": {"f2": "2026-10-03T15:40:00Z"}}}, out)
+        page.js("load(); 0")
+        page.wait(f"/^sent to your session at /.test(document.querySelector('{send}').textContent)")
         self.assertEqual(page.js("(b => [b.title, getComputedStyle(b).color === getComputedStyle(document.body).color])"
-                                 "(document.querySelector('#fside-api-199-f2 [data-chan-send]'))"),
-                         ["In the channel, not answered yet: a press sends nothing", False], "muted, with its hover")
-        self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"), "Send to channel")
+                                 f"(document.querySelector('{send}'))"),
+                         ["Told to your session, no answer yet: a press sends nothing", False], "muted, with its hover")
+        self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-talk-send]').textContent"),
+                         "Send to my session")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
-                         ["Copy all as prompt", "Send all to channel"], "f1 is not in the channel: Send all sends it")
-        self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: Open channel goes")
-        text = open(os.path.join(box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read()
-        self.assertIn("review → api: finding f2 of the private review of #199", text)
-        self.assertNotIn("The retry never stops.", text, "only what was sent")
-        page.click("#fside-api-199-f2 [data-chan-send]")    # sent and not answered: nothing sent, nothing copied
-        page.wait("$('toastText').textContent.startsWith('Already in api-199 since ')")
-        self.assertEqual(len(page.js("copied")), 1)
+                         ["Copy all as prompt", "Send all to my session"], "f1 is not told: Send all sends it")
+        page.click(send)                                  # told and not answered: nothing sent
+        page.wait("$('toastText').textContent.startsWith('Already with your session since ')")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open]').length"), 0,
+                         "no channel box, no Open channel")
+        self.assertFalse(os.path.exists(os.path.join(box.state, "channels")), "no channel file")
         self.assertEqual(page.errors(), [])
 
     def test_a_cards_own_auto_fix_sends_its_open_findings_to_the_session_on_the_branch(self):
@@ -1096,8 +1096,7 @@ class Pages(unittest.TestCase):
             json.dump({"pid": sleeper.pid, "sessionId": "id-api-12", "cwd": clone, "name": "API-12", "status": "idle",
                        "peerProtocol": 1, "messagingSocketPath": os.path.join(box.home, "api-12.sock")}, out)
         told, fake = os.path.join(box.home, "told.txt"), os.path.join(box.home, "claude-fake")
-        # the messenger's run writes what it was asked to send and says SENT; the review that joins the new channel
-        # runs the same fake claude, and writes nothing
+        # the messenger's run writes what it was asked to send and says SENT
         with open(fake, "w") as out:
             out.write(f"#!/bin/sh\ncase \"$*\" in *messenger*) printf '%s\\n' \"$@\" >> '{told}' ;; esac\necho SENT\n")
         os.chmod(fake, 0o755)
@@ -1118,7 +1117,7 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: fix each finding in this checkout", sent)
         self.assertIn("never commit, never push", sent)
-        page.wait("/^sent to API-12 at \\d\\d:\\d\\d \\(f1, f3\\)$/.test("
+        page.wait("/^sent to API-12 at \\d\\d:\\d\\d$/.test("
                   "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))
         self.assertTrue(page.js(f"document.querySelector('.minecard .fixsent').getBoundingClientRect().top >= "
@@ -1130,109 +1129,60 @@ class Pages(unittest.TestCase):
         self.assertEqual([m for m in box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
         self.assertEqual(page.errors(), [])
 
-    def test_open_channel_on_a_my_prs_card_shows_its_join_line_who_joined_and_close(self):
-        """The maintainer: "press open channel and get a line to copy with copy button, and already copied when I
-        press open channel". Open channel next to Copy all as prompt; a press opens the channel, and the card shows it
-        (its name, who joined, the latest message, the join line with Copy, Close) in place of the button."""
+    def test_each_findings_talk_shows_under_it_and_the_telling_line_where_the_channel_box_was(self):
+        """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
+        under it on the card". One plain line per message, "<who> · <time> · <text>", newest last, folded past 3; a
+        question waiting for the review's answer says so; one line says which session pr-watch tells."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
+                  "branch": "feature/retry",
                   "findings": [{"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
                                 "fix": "", "since": "new", "mark": ""},
                                {"id": "f2", "file": "src/retry.py", "line": 7, "problem": "Tabs.", "fix": "",
-                                "since": "new", "mark": "not relevant", "why": "IDE formatting wins"}], "fixed": []}
+                                "since": "new", "mark": "not relevant", "why": "IDE formatting wins"},
+                               {"id": "f3", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "",
+                                "since": "new", "mark": ""}], "fixed": []}
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        # Enable Auto-fix and the PR's own Auto-fix on: pr-watch tells the session on the branch
-        box.edit_config(lambda c: c.update(auto_fix={"on": True}))
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # Enable Auto-fix and the PR's own on
         with open(os.path.join(box.state, "autofix.json"), "w") as out:
             json.dump({"api#199": True}, out)
+        said = lambda minute, sender, ids, text: {"at": f"2026-10-03T15:{minute:02d}:00Z", "from": sender, "ids": ids,
+                                                  "to": "review" if sender == "you" else "you", "kind": "reply",
+                                                  "who": "API-12" if sender == "you" else "review", "text": text}
+        log = [said(1, "you", ["f1"], "is three tries enough?"), said(2, "review", ["f1"], "yes: the client retries too"),
+               said(3, "you", ["f1"], "fixed locally"), said(4, "review", ["f1"], "read it: f1 fixed locally"),
+               said(5, "you", ["f1"], "noted, ready to push"), said(6, "you", ["f3"], "why does it leak?")]
+        with open(os.path.join(box.state, "talk.json"), "w") as out:   # given both ways: nothing left to carry
+            json.dump({"api#199": {"log": log, "given": {"review": 6, "you": 6}}}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
-                         ["Copy all as prompt", "Send all to channel", "Open channel"])
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .talk')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside .linkbtn')].map(b => b.textContent)"),
-                         ["Copy as prompt", "Send to channel", "Copy as prompt"],
-                         "Send to channel next to Copy as prompt on each open finding")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
-                         ["left as is: IDE formatting wins"], "the why under a finding the channel's review marked")
-        self.hold_read(page)                               # a read asked before the press lands after its answer
-        page.click(".minecard [data-chan-open]")
-        page.wait("!!document.querySelector('.minecard .chan')")
-        page.js("letGo = true; 0")
-        page.wait("heldDone")
-        self.assertEqual(page.js("document.querySelector('.minecard .chan code').textContent"), "/open-channel join api-199 api")
-        self.assertEqual(page.js("document.querySelectorAll('.minecard [data-chan-open]').length"), 0, "open: no second one")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .chan .linkbtn')].map(b => b.textContent)"),
-                         ["Copy", "Close"])
-        self.assertTrue(page.js("document.querySelector('.minecard .chan .clast').textContent")
-                        .startswith("review → api: the open findings of the private review of #199 · "))
-        self.assertEqual(page.js("document.querySelector('.minecard .chan .ctell').textContent"),
-                         "No Claude session on its branch: the next one you open there is told at its first prompt",
+                         ["Copy as prompt", "Send to my session", "Copy as prompt", "Send to my session"],
+                         "Send to my session next to Copy as prompt on each open finding")
+        lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .talk > .tline`)].map(e => e.textContent))"
+        at = lambda minute: page.js(f"when('2026-10-03T15:{minute:02d}:00Z')")
+        self.assertEqual(page.js(f"{lines}('f1')"), [f"API-12 · {at(3)} · fixed locally",
+                                                    f"review · {at(4)} · read it: f1 fixed locally",
+                                                    f"API-12 · {at(5)} · noted, ready to push"], "the newest 3, newest last")
+        self.assertEqual(page.js("document.querySelector('#finding-api-199-f1 .talk .tmore summary').textContent"),
+                         "2 earlier", "the older ones fold")
+        self.assertEqual(page.js("document.querySelectorAll('#finding-api-199-f1 .twait').length"), 0,
+                         "\"noted, ready to push\" asks nothing: nobody waits")
+        self.assertEqual(page.js("document.querySelector('#finding-api-199-f3 .twait').textContent"),
+                         f"waiting for the review's answer since {at(6)} · the review's session ended: your session's "
+                         "next message opens it again", "a question, late, says why")
+        self.assertEqual(page.js("document.querySelector('.minecard .tellline').textContent"),
+                         "No Claude session on feature/retry: the next one you open there is told at its first prompt",
                          "who pr-watch tells: none is open on the PR's branch in this sandbox")
-        f1 = "document.querySelector('#fside-api-199-f1 [data-chan-send]').textContent"
-        self.assertRegex(page.js(f1), r"^in api-199 since \d\d:\d\d$", "the first message holds f1: in the channel")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
-                         ["Copy all as prompt"], "every open finding is in the channel unanswered: no Send all")
-        path = os.path.join(box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")
-        with open(path, "a") as out:                       # the other side answers f1: Send is back
-            out.write("\n### [2026-10-03 18:41] api → review: looking at it\n\nf1: the loop has no bound, right?\n")
-        page.js("load(); 0")
-        page.wait(f"{f1} === 'Send to channel'")
-        page.click("#fside-api-199-f1 [data-chan-send]")   # the channel is open: into it, nothing copied
-        page.wait(f"{f1}.startsWith('in api-199 since ')")
-        self.assertIn("review → api: finding f1 of the private review of #199", open(path).read())
-        drawn = ("(c => { const d = document.createElement('div'); channelUi.draw(d, {when, local: true, onCopy() {}, onClose() {},"
-                 " channel: Object.assign({name: 'api-199', line: '/open-channel join api-199'}, c)}); return d; })")
-        chead = f"(c => {drawn}(c).querySelector('.chead').textContent)"
-        self.assertEqual([page.js(f"{chead}({c})") for c in (
-            "{joined: 'open session', answering: true}", "{joined: 'reopened', answering: false}",
-            "{joined: 'fresh', joinWhy: 'Claude Code no longer has its session', answering: true}",
-            "{joinWhy: 'tmux or Claude Code is not installed'}", "{}", "{closing: '2026-10-03T10:00:00Z'}",
-            "{left: '2026-10-03T10:00:00Z', joinWhy: 'its session ended'}",
-            "{closed: '2026-10-03T10:00:00Z', closeWhy: 'all fixed at 6bc7a0c', noAck: ['api']}",
-            "{joined: 'not sent', joinWhy: 'the review was not told to join: Open terminal and press Enter', answering: true}")],
-            ["Channel api-199 open · joined by review", "Channel api-199 open · joined by review, reopened with its memory · its session has ended",
-             "Channel api-199 open · joined by a new review session with its findings (its own: Claude Code no longer has its session)",
-             "Channel api-199 open · nobody joined: tmux or Claude Code is not installed",
-             "Channel api-199 open · the review is joining…", "Channel api-199 closing… waiting for acks",
-             "Channel api-199 open · the review left · Open channel brings it back",
-             "Channel api-199 closed: all fixed at 6bc7a0c · no ack from api",
-             "Channel api-199 open · the review was not told to join: Open terminal and press Enter"],
-            "a join line left in the review's window is never \"joined\"")
-        self.assertEqual(page.js(f"{drawn}({{noAnswer: true, last: {{text: 'pr-watch → api: no answer from review since "
-                                 "16:23: its session ended', at: '2026-10-03T10:00:00Z'}}).querySelector('.clast').className"),
-                         "clast cwait", "pr-watch's no-answer line stands out")
-        side = "(alias, state, since, watching) => ({alias, state, since, watching, sessions: []})"
-        self.assertEqual(page.js(f"(s => [{drawn}({{joined: 'reopened', answering: false, sides: [s('review', 'idle'), s('api', 'busy')]}})"
-                                 ".querySelector('.chead').textContent, ...[[s('review', 'idle', null, true), s('api', 'busy')],"
-                                 " [s('review', 'idle', null, false), s('api', 'idle')], [s('review', 'idle'), s('api', 'idle')], [s('review', 'busy'),"
-                                 " s('api', 'gone', '2026-10-03T15:40:00Z')], [s('review', 'gone', null), s('api', 'none')]].map(sides =>"
-                                 f" {drawn}({{joined: 'open session', sides}}).querySelector('.csides').textContent)])({side})"),
-                         ["Channel api-199 open · joined by review, reopened with its memory",
-                          "review: idle, listening · api: busy",
-                          "review: idle, not watching · api: idle",
-                          "review: idle · api: idle",
-                          "review: busy · api: gone since " + page.js("when('2026-10-03T15:40:00Z')"),
-                          "review: gone · api: no session open there"],
-                         "with Claude Code's session list the sides say who is there, not \"its session has ended\"")
-        # Claude Code's session list in the sandbox HOME: a busy session open in the repo's folder
-        folder = os.path.join(box.home, "Workspace", "api")
-        os.makedirs(folder)
-        sleeper = subprocess.Popen(["sleep", "120"])
-        self.addCleanup(sleeper.kill)
-        os.makedirs(os.path.join(box.home, ".claude", "sessions"))
-        with open(os.path.join(box.home, ".claude", "sessions", f"{sleeper.pid}.json"), "w") as out:
-            json.dump({"pid": sleeper.pid, "sessionId": "id-api-12", "cwd": folder, "name": "API-12", "status": "busy"}, out)
-        page.js("load()")
-        page.wait("/api: busy/.test((document.querySelector('.minecard .csides') || {}).textContent || '')")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cside')].find(e => e.textContent.startsWith('api:')).title"),
-                         "Claude session API-12")
-        page.click(".minecard [data-chan-close]")           # carried: nobody acks, it goes once pr-watch carried it
-        page.wait("(document.querySelector('.minecard .chead') || {}).textContent === "
-                  "'Channel api-199 closed: closed on its card'")
+        self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open], "
+                                 ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fwhy')].map(e => e.textContent)"),
+                         ["left as is: IDE formatting wins"], "the why under a finding the review marked")
+        self.assertEqual(page.errors(), [])
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):
         """The findings panel in normal flow: no finding's box runs into the next, nothing wider than its card at 1240
@@ -2904,7 +2854,7 @@ class Pages(unittest.TestCase):
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
-                        "auto_review.stay_open_minutes", "auto_review.open_channel", "auto_review.channel_hours", "auto_review.models.full.model"],
+                        "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -3385,7 +3335,7 @@ class Pages(unittest.TestCase):
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
                  "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "9",
-                 "auto_review.at_once.mine": "0", "auto_review.channel_hours": "0"}
+                 "auto_review.at_once.mine": "0"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
@@ -3435,7 +3385,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
                                 ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
                                 ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
-                                ["Channel session", "opus", "default"]])
+                                ["Answering your session", "opus", "default"]])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_model option')].map(o => o.value + '=' + o.textContent)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_effort option')].map(o => o.textContent)"),
@@ -5378,7 +5328,7 @@ class Pages(unittest.TestCase):
                     "an update merges them with the new release."],
             ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
             ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, "
-                    "and on your PR's branch it hears when that PR's review opened a channel. Nothing is written in the repo."],
+                    "and on your PR's branch, with that PR's own Auto-fix on, its open findings. Nothing is written in the repo."],
             ["detail", "Adds one hook to ~/.claude/settings.json, at a session's start and at each prompt; it finds the repo "
                        "by its GitHub address and the PR by the branch."],
             ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],

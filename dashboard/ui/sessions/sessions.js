@@ -10,7 +10,6 @@ const sessionSheet = (() => {
   const STATE = {                                       // a row's state now, in words
     running: () => "running",
     open: (row, when) => "idle, open for questions" + (row.until ? ` until ${when(row.until)}` : ""),
-    channel: row => `holding channel ${row.channel || "of its PR"}`,
     ended: (row, when) => "ended" + (row.endedAt ? ` ${when(row.endedAt)}` : "") + (row.why ? `: ${row.why}` : ""),
   };
   const UNITS = 1e6;
@@ -134,14 +133,14 @@ const sessionSheet = (() => {
   }
 
   const row = (more) => Object.assign({repo: "api", pr: 212, job: "review", model: "Opus", head: "1a2b3c4d", startedAt: "2026-10-06T14:41:00Z",
-    endedAt: null, why: "", state: "running", until: null, channel: null, rogue: "", own: "", actions: 23, units: 1240000,
+    endedAt: null, why: "", state: "running", until: null, rogue: "", own: "", actions: 23, units: 1240000,
     tmux: "pr-watch-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
   const list = (rows, more) => Object.assign({rows, page: 1, pages: 1, when: iso => iso.slice(11, 16),
     live: rows.filter(r => r.state !== "ended" && !r.own).length, rogue: rows.filter(r => r.rogue).length}, more);
   return Object.assign(part("sessions", {draw, frame: "panel sessions-frame", states: {
     "live and ended": list([row(),
       row({repo: "web", pr: 77, job: "private review", state: "open", until: "2026-10-06T18:27:00Z", tmux: "pr-watch-web-77", can: {term: true, end: "review-close", export: true}}),
-      row({repo: "billing", pr: 73, job: "channel review", state: "channel", channel: "billing-73", tmux: "pr-watch-billing-73-channel", can: {term: true, end: "", export: false}}),
+      row({repo: "billing", pr: 73, job: "review answering your session", state: "open", until: "2026-10-06T18:40:00Z", tmux: "pr-watch-billing-73-reopened", can: {term: true, end: "review-close", export: true}}),
       row({pr: 209, state: "ended", endedAt: "2026-10-06T13:02:00Z", why: "finished: 2 findings", can: {export: true}}),
       row({pr: 205, job: "conflict pass", state: "ended", endedAt: "2026-10-06T11:15:00Z", why: "died: exit 1", actions: 3, units: 52000, can: {}})]),
     "a rogue one": list([row({rogue: "no record holds it", job: "", head: null, actions: null, units: null, tmux: "pr-watch-api-12", pr: 12, can: {endIt: true}}),

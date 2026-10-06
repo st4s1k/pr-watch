@@ -125,8 +125,8 @@ def fetch_starts(spelled):
 def start_lines(ticket, record, fetch=True, again=False):
     """What self-start prints after its ticket line: with a ticket and no table of it yet, or again (a full review:
     the table made again, table()), how to read it and its parent (not with fetch false: a pass on the title and
-    description alone, or the channel's reading of a push, reads no ticket); with its table, the rows, for a recheck to
-    keep up to date. ticket: ticketkey.in_pr()'s (key, where), or None."""
+    description alone, or the answering review's reading of a push, reads no ticket); with its table, the rows, for
+    a recheck to keep up to date. ticket: ticketkey.in_pr()'s (key, where), or None."""
     record = record or {}
     if not ticket:
         return []

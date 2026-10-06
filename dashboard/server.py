@@ -74,10 +74,9 @@ keeps it up while someone looks at it.
                            answers {"ask": dashboard/workerask.py question()} and saves nothing until it comes again
                            with "ack" (the page's question, its yes), unless a yes before keeps it quiet (1 d, 1 w,
                            then 4 w; past 4 it always asks); a Settings save that raises one asks the same way, or
-                           {"action": "channel-open"|"-send"|"-autofix"|"-close"|"-tell", "repo": "<short
-                           name>", "pr": <number>, …}: a channel press on a My PRs card (dashboard/minechannel.py:
-                           Open channel, Send to channel, its Auto-fix, Close, the box's Stop telling, Tell again,
-                           a session picked), only on the Mac, or
+                           {"action": "talk-send"|"-autofix"|"-tell", "repo": "<short name>", "pr": <number>, …}:
+                           a talk press on a My PRs card (dashboard/minetalk.py: Send to my session, its Auto-fix,
+                           the telling line's Stop telling, Tell again, a session picked), only on the Mac, or
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
@@ -265,14 +264,13 @@ sys.path.insert(0, BIN)
 import authors  # noqa: E402
 import background  # noqa: E402
 import cardread  # noqa: E402
-import channel  # noqa: E402
-import channeljoin  # noqa: E402
-import channelwords  # noqa: E402
+import findingwords  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
+import talkcarry  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
 import support  # noqa: E402
@@ -281,7 +279,7 @@ import recency  # noqa: E402
 import mine  # noqa: E402
 import workerask  # noqa: E402
 import modelweek  # noqa: E402
-import minechannel  # noqa: E402
+import minetalk  # noqa: E402
 import minereview  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
@@ -873,15 +871,16 @@ def status():
                             claim=claims.get((repo["name"], pr["number"]))))
         repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True))))
     data["repos"] = repos
-    try:                                                 # a channel quiet too long, or its PR merged: closed
-        channeljoin.settle_channels(config, prwatch.clock(), gone_channels(config, repos))
+    try:                                                 # the talk carried; a merged PR's goes
+        for line in talkcarry.forget(config, repos) + talkcarry.due(config, prwatch.clock()):
+            prwatch.log_action(config["state_dir"], line)
     except Exception as failure:
-        report("background reviews", "warning", f"The channels' turn failed: {failure}", traceback.format_exc())
+        report("background reviews", "warning", f"The talk's turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = mine.cards(config, repos, sessions,
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
-    data.update(autoFix={"on": channelwords.auto_fix(config)}, mineReview={"on": minereview.on(config)})   # My PRs' switches
+    data.update(autoFix={"on": findingwords.auto_fix(config)}, mineReview={"on": minereview.on(config)})   # My PRs' switches
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
@@ -915,24 +914,6 @@ def status():
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
                  "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR), "sessions": sessionsheet.badge(config)})
     return data
-
-
-def gone_channels(config, repos):
-    """The open channels whose PR is no longer among your open PRs of a repo read well (merged or closed)."""
-    read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
-            if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
-    return {key for key, record in channel.records(config).items()
-            if record.get("repo") in read and record.get("pr") not in read[record["repo"]]}
-
-
-def join_channel(config, name, number):
-    """The review joins its channel, after the answer: what fails is in errors.log."""
-    try:
-        channeljoin.join_channel(config, name, number)
-    except Exception as failure:
-        channel.joined(config, name, number, None, None, f"the join failed: {prwatch.one_line(failure, 160)}")
-        report("background reviews", "error", f"Open channel: the review of {name} #{number} did not join: {failure}",
-               traceback.format_exc(), "Close the channel on its card and open it again.")
 
 
 def errors_badge():
@@ -2620,7 +2601,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def send(self, code, body, kind="application/json", headers=None):
-        payload = body if isinstance(body, bytes) else json.dumps(minechannel.mac_only(body, self.remote)).encode()
+        payload = body if isinstance(body, bytes) else json.dumps(minetalk.mac_only(body, self.remote)).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
@@ -3030,11 +3011,9 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = False, "which order?"
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
-        if action in minechannel.ACTIONS:                # the channel's presses (dashboard/minechannel.py)
-            code, body, join = minechannel.action(settings_now(), cards()["repos"], request, self.remote)
+        if action in minetalk.ACTIONS:                   # the talk's presses (dashboard/minetalk.py)
+            code, body = minetalk.action(settings_now(), cards()["repos"], request, self.remote)
             self.send(code, dict(body, status=status()))
-            if join:                                     # a new channel, or one the review left: it joins
-                threading.Thread(target=join_channel, args=(settings_now(), repo, request["pr"]), daemon=True).start()
             return
         if action in ("review-stop", "review-close"):
             try:

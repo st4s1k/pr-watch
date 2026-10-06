@@ -1,7 +1,7 @@
 """What a running job uses, and keeping it through an update (bin/update.py).
 
 A job is a background session (bin/background.py) while its pass runs (a review, a private review, a conflict pass)
-or while its PR's channel is open, and a review pass run by hand (its status loop, bin/review-status.py). Job files
+and a review pass run by hand (its status loop, bin/review-status.py). Job files
 are what a job runs or reads: JOB_PATHS (the scripts, the skills, the hooks a session is given, the LaunchAgent);
 the rest of a release is the app's: APP_PATHS (the app, the dashboard's pages, the docs). An update that changes no
 job file installs also while jobs run: the dashboard reads the sessions again from their own files. One that
@@ -72,11 +72,10 @@ def changed(old_root, new_root):
 
 def running(config):
     """The jobs that run now, each {"pr": "api #212" (None: a review run by hand), "kind": "review" | "private review"
-    | "conflict pass" | "recheck" (a pass typed into a session whose own pass is over, or a reopened one) | "channel"
+    | "conflict pass" | "recheck" (a pass typed into a session whose own pass is over, or a reopened one)
     | "review run by hand", "step": "step 4/6 Find" (a review's, once it has one) or None, "stop": [repo, PR] (a pass
     Stop can stop) or None, "kept": its scripts go through a link (keep() keeps them)}."""
     import background                                 # here: it imports the sessions' modules
-    import channel
     records = {**background.load(background.home(config, "reopened.json"), {}),
                **background.load(background.home(config, "sessions.json"), {})}
     by_id = {str(record.get("session")): record for record in records.values() if isinstance(record, dict)}
@@ -99,11 +98,6 @@ def running(config):
         if session and session not in counted:
             counted.add(session)
             jobs.append(job(by_id.get(session) or {}, "recheck", None, None, True))
-    for key, record in channel.records(config).items():
-        pr = key.replace("#", " #")
-        if record.get("tmux") and not record.get("closing") and background.alive(record["tmux"]) \
-                and pr not in {one["pr"] for one in jobs}:
-            jobs.append({"pr": pr, "kind": "channel", "step": None, "stop": None, "kept": False})
     if sum(inside not in loop for loop in loops) > unlinked:   # a pass of a session from before links: not by hand
         jobs.append({"pr": None, "kind": "review run by hand", "step": None, "stop": None, "kept": False})
     return jobs
@@ -117,7 +111,7 @@ def job(record, kind, step, stop, kept):
 
 def stop(config, jobs):
     """Update's "stop": each pass Stop can stop is stopped as its Stop does (bin/background.py end()); returns the
-    jobs that go on (a channel, a review run by hand)."""
+    jobs that go on (a review run by hand)."""
     import background
     for one in jobs:
         if one["stop"]:
@@ -156,7 +150,7 @@ def why(jobs):
 
 def row(job):
     """A job as the Update dialog lists it: "api #212 · step 4/6 Find"; one whose files are not kept (a review run by
-    hand, a channel's watch) says it goes on with the new ones."""
+    hand) says it goes on with the new ones."""
     return f"{job['pr'] or 'by hand'} · {job['step'] or job['kind']}" + ("" if job["kept"] else " · goes on with the new files")
 
 

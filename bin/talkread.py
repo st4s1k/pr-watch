@@ -1,18 +1,19 @@
 #!/usr/bin/python3
-"""A push the channel's review reads counts as that head's review. The review answering on a PR's channel
-(bin/channeljoin.py) reads a push the side that fixes announces and records that reading as the private review of the
-head, as a pass's end does (bin/selfreview.py: fixed, new and still open findings, by id; the result goes into the
-channel as review), in files of its own (readsnow.CHANNEL: <pr>.channel.start.json and <pr>.channel.new.json), so a
+"""A push the review answering your session reads counts as that head's review. The review that answers your session
+(bin/talkreview.py) reads a push your session announces and records that reading as the private review of the head,
+as a pass's end does (bin/selfreview.py: fixed, new and still open findings, by id; with the PR's Auto-fix on the
+result goes to your session), in files of its own (readsnow.TALK: <pr>.talk.start.json and <pr>.talk.new.json), so a
 private review of the PR never deletes its draft, nor it theirs. While it reads, no private review of the PR starts
 and the one queued for that head is not shown (bin/readsnow.py); once it records, the queued pass for that head leaves
-the queue ("already read in channel <name>"); ended with --none, nothing is recorded and that pass runs as before.
+the queue ("already read by the review answering your session"); ended with --none, nothing is recorded and that pass
+runs as before.
 
-    channelread.py start <repo> <pr>           the PR's head, the earlier findings, what to read and the file to
-                                               write; exit 3 when the PR has no open channel, a private review of it
-                                               runs, or its head is reviewed already
-    channelread.py end <repo> <pr> [--none]    that file read into the record (exit 1 and why when it does not read:
-                                               fix it and run it again; 3 when the review moved meanwhile); --none:
-                                               nothing recorded
+    talkread.py start <repo> <pr>           the PR's head, the earlier findings, what to read and the file to write;
+                                            exit 3 when it is not run in a review's window, a private review of the
+                                            PR runs, or its head is reviewed already
+    talkread.py end <repo> <pr> [--none]    that file read into the record (exit 1 and why when it does not read: fix
+                                            it and run it again; 3 when the review moved meanwhile); --none: nothing
+                                            recorded
 """
 import os
 import sys
@@ -21,7 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background  # noqa: E402
-import channeljoin  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfreview  # noqa: E402
@@ -34,24 +34,26 @@ READ = ("read: what the push changed since {over}, the head reviewed: git fetch 
         "changed")
 TEXT = ("read: the title and description (gh pr view {pr}): they changed since the review of {head}, the code did not. "
         "Each earlier finding still there is the \"earlier\" of its finding (each one about the code is)")
+READ_IN = "review answering your session"           # the record's readIn: who read the head
 WHOLE = "read: the whole PR (gh pr diff {pr}): no review of it is recorded yet"
-RUNS = "a private review of {name} runs now: its result comes into the channel as review"
+RUNS = "a private review of {name} runs now: it reads the push"
 
 
 def start(config, repo, number):
-    """`channelread.py start`: the reading of the PR's head begins, printed for the session; its exit code."""
-    name, started = f"{repo['name']} PR {number}", selfreview.start_path(config, repo["name"], number, readsnow.CHANNEL)
-    held = readsnow.open_channel(config, repo["name"], number)
-    if not held:
-        print(f"refused: {name} has no open channel: a push is read here only for its channel")
+    """`talkread.py start`: the reading of the PR's head begins, printed for the session; its exit code."""
+    name, started = f"{repo['name']} PR {number}", selfreview.start_path(config, repo["name"], number, readsnow.TALK)
+    tmux = os.environ.get("PR_WATCH_BACKGROUND") or ""
+    session = background.session_at(config, tmux) if tmux else None
+    if not session:
+        print(f"refused: {name}: a push is read here only by the review answering your session, in its window")
         return 3
     if runs(config, repo, number):
         print("refused: " + RUNS.format(name=name))
         return 3
-    code = selfstart.start_info(config, repo, number, who=readsnow.CHANNEL, more={
-        "channel": held["name"], "session": held.get("session"), "at": background.stamp(prwatch.clock())})
+    code = selfstart.start_info(config, repo, number, who=readsnow.TALK, more={
+        "tmux": tmux, "session": session, "at": background.stamp(prwatch.clock())})
     if code == 0 and runs(config, repo, number):          # one started while gh answered: it reads the PR
-        selfreview.drop(started, selfreview.draft_path(config, repo["name"], number, readsnow.CHANNEL))
+        selfreview.drop(started, selfreview.draft_path(config, repo["name"], number, readsnow.TALK))
         print("refused: " + RUNS.format(name=name))
         return 3
     if code == 0:
@@ -60,25 +62,22 @@ def start(config, repo, number):
         print((TEXT if over and head.startswith(over) else READ if over else WHOLE).format(
             over=over[:7], head=head[:7], pr=int(number)))
         print(f"the findings file: {selfreview.FINDINGS_FILE}")
-        command = channeljoin.command("channelread.py")
-        print(f"end: {command} end {repo['name']} {int(number)} records it as the review of that head (the result goes "
-              f"into the channel, the private review queued for it leaves the queue); stopped before: {command} end "
-              f"{repo['name']} {int(number)} --none")
+        command = " ".join(background.spelled(os.path.abspath(__file__))[:1])
+        print(f"end: {command} end {repo['name']} {int(number)} records it as the review of that head (the private "
+              f"review queued for it leaves the queue); stopped before: {command} end {repo['name']} {int(number)} "
+              "--none")
     return code
 
 
 def end(config, repo, number, none=False):
-    """`channelread.py end`: the reading recorded as the review of its head (not with none), and the private review
+    """`talkread.py end`: the reading recorded as the review of its head (not with none), and the private review
     queued for that head off the queue. Returns (exit code, message)."""
-    begun = readsnow.load(selfreview.start_path(config, repo["name"], number, readsnow.CHANNEL), {})
-    name = begun.get("channel") or "its channel"
-    if not none and runs(config, repo, number):          # its result comes into the channel: never two records
-        selfreview.end(config, repo, number, True, readsnow.CHANNEL)
+    if not none and runs(config, repo, number):          # that pass records its own: never two records
+        selfreview.end(config, repo, number, True, readsnow.TALK)
         return 3, "nothing recorded: " + RUNS.format(name=f"{repo['name']} PR {number}")
-    code, said = selfreview.end(config, repo, number, none, readsnow.CHANNEL, {"readIn": name},
-                                f"reading in channel {name}")
+    code, said = selfreview.end(config, repo, number, none, readsnow.TALK, {"readIn": READ_IN}, READ_IN)
     if code == 0 and not none:
-        said += "".join(f"; {line}" for line in drop_queued(config, repo["name"], number, name))
+        said += "".join(f"; {line}" for line in drop_queued(config, repo["name"], number))
     return code, said
 
 
@@ -87,9 +86,9 @@ def runs(config, repo, number):
     return readsnow.private_pass(readsnow.sessions_of(config), repo["name"], number) is not None
 
 
-def drop_queued(config, repo_name, number, name):
-    """The private reviews queued for the head (and title and description) the channel's review recorded leave the
-    queue, with one actions.log line. Returns that line, or nothing."""
+def drop_queued(config, repo_name, number):
+    """The private reviews queued for the head (and title and description) the review answering your session recorded
+    leave the queue, with one actions.log line. Returns that line, or nothing."""
     record, path = selfreview.read(config, repo_name, number) or {}, background.home(config, "queue.json")
     if not record.get("head") or not os.path.exists(path):
         return []
@@ -103,7 +102,7 @@ def drop_queued(config, repo_name, number, name):
         if len(kept) == len(entries):
             return []
         prwatch.write_json(path, kept)
-    line = f"{repo_name} PR {number}: private review not started: already read in channel {name} at {read[0][:7]}"
+    line = f"{repo_name} PR {number}: private review not started: already read by the {READ_IN} at {read[0][:7]}"
     prwatch.log_action(config["state_dir"], line)
     return [line]
 

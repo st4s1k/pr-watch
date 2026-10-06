@@ -184,7 +184,6 @@ class Rogue(Case):
     def test_end_it_never_touches_a_session_a_record_holds_nor_the_timer(self):
         found = self.found(windows=[(NAME, at()), (background.TIMER, at())], sessions={NAME: record()})
         with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(background, "kill") as kill, \
-                mock.patch.object(rogue.channel, "holds", return_value=False), \
                 mock.patch.object(rogue.sessionend, "busy", return_value=False):
             for name in (NAME, background.TIMER):
                 self.assertEqual(rogue.end_it(self.config, tmux=name, now=T0)[0], False)
@@ -201,14 +200,10 @@ class Rogue(Case):
     def test_a_window_past_its_time_limit_and_its_time_open_is_rogue_unless_held(self):
         late = T0 + timedelta(minutes=63)                     # 30 + 30 and the timer's turn
         found = self.found(windows=[(NAME, at())], sessions={NAME: record(passEndedAt=at(10))})
-        with mock.patch.object(rogue.channel, "holds", return_value=False), \
-                mock.patch.object(rogue.sessionend, "busy", return_value=False):
+        with mock.patch.object(rogue.sessionend, "busy", return_value=False):
             self.assertEqual(rogue.rogues(self.config, found, T0 + timedelta(minutes=61)), [], "the timer's turn first")
             self.assertEqual([one["why"] for one in rogue.rogues(self.config, found, late)], [rogue.OVERDUE])
-        with mock.patch.object(rogue.channel, "holds", return_value=True):
-            self.assertEqual(rogue.rogues(self.config, found, late), [], "its channel holds it")
-        with mock.patch.object(rogue.channel, "holds", return_value=False), \
-                mock.patch.object(rogue.sessionend, "busy", return_value=True):
+        with mock.patch.object(rogue.sessionend, "busy", return_value=True):
             self.assertEqual(rogue.rogues(self.config, found, late), [], "someone has it open")
 
     def test_a_reopen_being_made_is_not_rogue(self):
@@ -241,8 +236,7 @@ class Rogue(Case):
                          [(600, True, None), (601, False, held), (602, False, loose)])
         self.assertEqual(found[0]["since"], (T0 - timedelta(hours=1, minutes=2, seconds=3)).strftime(prwatch.STAMP))
         scanned = self.found(windows=[(NAME, at())], processes=found, sessions={NAME: record(session=held)})
-        with mock.patch.object(rogue.channel, "holds", return_value=False), \
-                mock.patch.object(rogue.sessionend, "busy", return_value=False):
+        with mock.patch.object(rogue.sessionend, "busy", return_value=False):
             self.assertEqual([(one.get("pid"), one["why"]) for one in rogue.rogues(self.config, scanned, T0)],
                              [(602, rogue.NO_RECORD)])
 
@@ -300,9 +294,7 @@ class Rogue(Case):
 
 class Sheet(Case):
     def rows(self, found):
-        with mock.patch.object(rogue.channel, "holds", return_value=False), \
-                mock.patch.object(rogue.sessionend, "busy", return_value=False), \
-                mock.patch.object(sessionsheet.channel, "holds", return_value=False):
+        with mock.patch.object(rogue.sessionend, "busy", return_value=False):
             return sessionsheet.rows_of(self.config, T0 + timedelta(minutes=20), found)
 
     def test_a_record_without_a_window_shows_as_ended_with_its_window_is_gone(self):

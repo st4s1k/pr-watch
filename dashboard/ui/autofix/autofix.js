@@ -18,11 +18,11 @@ const autofixUi = (() => {
   const draw = (el, props) => render(html`<${AutoFix} ...${props}/>`, el);
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const slot = (pr, local, open) => local && pr.autoFix && (open || pr.autoFix.on) ? `<span class="fixslot" data-autofix-card="${esc(keyOf(pr))}"></span>` : "";
-  const SENT = ["sent", "delivered"];                 // what came of the last message (bin/devtell.py): the channel box
-  const said = pr => {                                 // says the rest (held, not sent, not delivered)
-    const t = (pr.channel || {}).tell || {}, last = t.told;
+  const SENT = ["sent", "delivered"];                 // what came of the last message (bin/devtell.py): the telling
+  const said = pr => {                                 // line says the rest (held, not sent, not delivered)
+    const t = (pr.talk || {}).tell || {}, last = t.told;
     return pr.autoFix.on && last && SENT.includes(last.status) && last.what !== "stopped telling"
-      ? `sent to ${t.name} at ${when(last.at)} (${last.what})` : "";
+      ? `sent to ${t.name} at ${when(last.at)}` : "";
   };
 
   function mount(root) {                                // the title's and each card's; shown at once, the answer carries the state
@@ -33,7 +33,7 @@ const autofixUi = (() => {
     root.querySelectorAll("[data-autofix-card]").forEach(el => {
       const pr = (state.myPrs || []).find(p => keyOf(p) === el.dataset.autofixCard);
       if (pr && pr.autoFix) draw(el, {on: pr.autoFix.on, pr: keyOf(pr), said: said(pr), onFlip: box =>
-        act("channel-autofix", box.closest(".switch"), {repo: pr.repo, pr: pr.number, on: box.checked},
+        act("talk-autofix", box.closest(".switch"), {repo: pr.repo, pr: pr.number, on: box.checked},
             () => pr.autoFix = {on: box.checked})});
     });
   }
@@ -43,6 +43,6 @@ const autofixUi = (() => {
     off: {on: false, onFlip: none},
     on: {on: true, onFlip: none},
     "a PR's, off": {on: false, pr: "api#199", onFlip: none},
-    "a PR's, on": {on: true, pr: "api#199", onFlip: none, said: "sent to API-12 at 12:41 (f1, f3)"},
+    "a PR's, on": {on: true, pr: "api#199", onFlip: none, said: "sent to API-12 at 12:41"},
   }}), {mount, slot});
 })();

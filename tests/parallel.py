@@ -69,8 +69,8 @@ def listing(names):
     def flat(suite):
         for item in suite:
             yield from flat(item) if isinstance(item, unittest.TestSuite) else [item]
-    for name, suite in suites:
-        for test in flat(suite):
+    for name, tests in suites:
+        for test in flat(tests):
             if test.id().startswith(FAILED_LOAD):
                 failed = name or test.id()[len(FAILED_LOAD):]
                 print(json.dumps({"id": failed, "class": failed}))

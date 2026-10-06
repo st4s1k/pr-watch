@@ -1,0 +1,14 @@
+/* Telling: which Claude session on a PR's branch pr-watch tells, one line on its My PRs card (ui/telling/telling.js).
+   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tellline { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
+  .tellline .tellwords.off, .tellline .tellwords.none { color: var(--muted); }
+  .tellline .tellwords.stopped { color: var(--amber); }
+  .tellline .linkbtn { font-size: var(--text-s); padding: 0 2px; }
+  .tellline .dot { margin: 0 6px; color: var(--muted); }
+  .tellline .tpick { display: grid; gap: 2px; margin-top: 6px; }
+  .tellline .tpickrow { display: flex; align-items: baseline; gap: var(--space-xs); padding: var(--space-xs) 6px; border-radius: 6px; }
+  .tellline .tpickrow.on { background: var(--grey-bg); }
+  .tellline .tpickrow i { display: block; color: var(--muted); overflow-wrap: anywhere; }
+  .tellline .tpickstate { color: var(--muted); margin-left: 6px; }
+}

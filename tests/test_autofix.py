@@ -13,7 +13,6 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import autofix  # noqa: E402
-import channel  # noqa: E402
 
 
 class PerPr(unittest.TestCase):
@@ -22,7 +21,7 @@ class PerPr(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "auto_fix": {"on": True}, "repos": []}
-        os.makedirs(channel.folder(self.config))
+        os.makedirs(self.config["state_dir"])
 
     def settings_log(self):
         path = os.path.join(self.config["state_dir"], "settings.log")
@@ -51,8 +50,13 @@ class PerPr(unittest.TestCase):
         self.assertEqual(lines, ["config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                                  "config changed: auto_fix of api #199: true → false (dashboard: its My PRs card)"])
 
+    def test_a_pr_merged_or_closed_loses_its_switch_and_the_others_keep_theirs(self):
+        autofix.put(self.config, "api", 199, True, "test")
+        autofix.put(self.config, "web", 77, True, "test")
+        autofix.drop(self.config, ["api#199", "api#5"])
+        self.assertEqual(autofix.read(self.config), {"web#77": True})
+
     def test_a_file_that_does_not_parse_is_all_off(self):
-        os.makedirs(self.config["state_dir"], exist_ok=True)
         with open(autofix.path(self.config), "w") as out:
             out.write("{not json")
         self.assertEqual(autofix.read(self.config), {})

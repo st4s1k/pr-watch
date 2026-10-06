@@ -329,8 +329,9 @@ shipped is in `CHANGELOG.md`.
 - **A private review with nothing left to answer ends its session by itself.** A pass of your own PR whose card is
   clean (nothing found, or every finding fixed or marked) ends at the review timer's next turn, within a minute;
   one with open findings stays `stay_open_minutes` as before and ends once its last finding is marked (at once for a
-  mark on the card). It waits while someone has its window open (its terminal) and while its PR's channel is open: a
-  session the channel holds, or one about to join it, ends with the channel. The card then says "session ended:
+  mark on the card). It waits while someone has its window open (its terminal) and while a question of your session waits
+  for its answer (bin/talk/), its time open counting from your session's last message to it; one after it ended
+  reopens it with its memory (bin/talkreview.py). The card then says "session ended:
   nothing to answer", with Reopen terminal; actions.log names each end of a finished pass's window and why
   (bin/sessionend.py). Other people's PRs keep their time open: a pass ready for your approval may be asked why.
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
@@ -443,51 +444,37 @@ shipped is in `CHANGELOG.md`.
   for my prs after I fix something it always finds something else to fix" (one PR went 2 → 3 → 2 → 0 → 2 new → 0 →
   2 new); and "I wonder if recheck rule is too limiting, hiding issues": the recheck reads the code around the change
   too, and a real defect is raised wherever it is.
-- **Open channel on a My PRs card: the review that found the problems answers the session that fixes them.** A press
-  writes the channel the open-channel skill's way with the open findings as its first message (each by its id,
-  neutral, as Copy as prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
-  else reopened with its memory, else a new session with its record; it stays open while the channel is (held by its
-  session id: a new pass is not it), may edit only `channels/CHANNEL-REVIEW-*.md`, and holds no folder. The channel
-  closes by Close, by merge or close of the PR, or after `channel_hours` (24) with no message. Only on the Mac.
-  Each side shows busy, idle or gone from Claude Code's own session list (`~/.claude/sessions/<pid>.json`, read only
-  by bin/presence.py): the review's side by its session id, the repo's side as every session open in the repo's
-  folder that pr-watch did not start; messages still go through the file.
-  A join typed into the review's window counts only once seen sent (bin/paneinput.py: one bracketed paste, Enter, its
-  input line empty again or its log has it; Enter once more); never seen: the card says "the review was not told to
-  join: Open terminal and press Enter", never joined, with one Errors record. On a channel opened before pr-watch
-  carried them (below), the review "listens" only while its watch of the channel's file runs; idle without it, "idle,
-  not watching". A channel pr-watch carries needs no watch: its card says nothing of one.
-  Why: on 2026-10-05 the join line sat in the review's window as `[Pasted text #1][Pasted text #2 +1 lines]` while
-  the card said "joined by review · review: idle, listening", and the author's message got no answer.
-  Why: the messaging trial (`specs/sendmessage-trial.md`): Claude Code's session messaging holds each message for an
-  approval between sessions in other permission modes; the maintainer: "if there's a more efficient way, this is
-  what I want".
-  Why: the maintainer: "press open channel and get a line to copy ... the opened channel should contain the
-  problems", "terminal sessions die too quickly", "what's the point in opening a channel if nobody joins?".
-  The automatic way: a private review that leaves open findings opens the channel by itself (as the press does, one
-  per PR, `auto_review.open_channel`, on by default: Settings → Reviews "Open a channel for findings by itself"), and
-  the review joins it once its pass has ended. pr-watch's one hook in `~/.claude/settings.json` also runs at each
-  prompt (UserPromptSubmit): with that PR's own Auto-fix on (below), a Claude session in a clone of that repo (its
-  git origin) on that PR's branch (the head branch the review read) gets one line, once per channel per session, at
-  its start or its next prompt, and the open-channel skill has it join; a session on another branch hears nothing;
-  two on the branch both hear it, the first to join fixes and the other is told it joined. Nothing depends on this
-  Mac: any Claude Code front-end, any folder of the clone. Hook off ("Show waiting PRs when you start Claude"): the
-  card's join line as before. Open channel on the card stays.
-  Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
-  and pr watch UI", "how will PR Watch know to what session to connect? will this work on other people's Macs as
-  well?".
+- **Each finding's talk is pr-watch's: your session answers with one command, the review the same way, and the card
+  shows it under the finding.** Channels retired (2026-10-06). The Claude session on the PR's branch answers a
+  finding with `pr-watch-ctl.sh reply <repo> <pr> <id>[,<id>…]|all "<text>"` (bin/talkreply.py), named in every
+  message pr-watch sends it; run in a window pr-watch started it is the review's answer. pr-watch keeps each message
+  in `<state_dir>/talk.json` (bin/talk/, a feature) and gives it at once (bin/talkcarry.py): your session's to the
+  review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
+  message its first, else a new session with its record: bin/talkreview.py; while a pass of the PR runs it waits for
+  that pass; nobody, or typed and not sent: the card says why), the review's to your session through Claude Code's
+  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one plain line per message,
+  "<who> · <time> · <text>", newest last, folded past 3. Waiting means a question: a message that asks something
+  (a question, a request, "fixed locally") waits for the review's answer, and its finding says "waiting for the
+  review's answer since 22:27", once late (5 min) with why ("the review's session runs but did not answer (busy):
+  Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. Gone: channel files, join, watch,
+  leave, close, acks, the registry, `channel_hours`, `auto_review.open_channel`, the channel box and its sides line,
+  Open channel; the first update without them closes each channel an older version opened, with a last message in it
+  saying why (bin/channelsgone.py). A PR's talk goes when it is merged or closed. Only on the Mac.
+  Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what
+  do channels do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session
+  on the PR's branch, then "yes queue it" to: no channel box, no Open channel, no join line, each finding's talk under
+  it, Send to channel becomes "Send to my session". A channel needed a side that "listens", through a Monitor, which
+  Claude Code ends after 30 min at most; and "noted, ready to push" once raised a false "no answer from review" alarm.
 - **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
   while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off by default.** `auto_fix.on` is Enable
   Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/autofix.py; each flip a
   settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
-  locally) to the session on the PR's branch at once (below), in its channel (opened when none is; while its review
-  runs, or with nothing open, only the switch moves), then each new wave of that PR by itself, its channel opened for it
-  also with "Open a channel for findings by itself" off; under the switch the card says "sent to API-12 at 12:41 (f1,
-  f3)". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
-  fixes them in your checkout, runs the repo's tests, stages the change (git add), says so in the channel with the
+  locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
+  switch moves), then each new wave of that PR by itself; under the switch the card says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
+  fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
   staged diff, and stops: no commit, no push. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
-  message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" in the channel box), so you read a
-  wave and mark what you do not want first; Send to channel on the card is yours and still tells the session on the
+  message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" on its telling line), so you read a
+  wave and mark what you do not want first; Send to my session on the card is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
   Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
   just staged" (both stay yours, as with any change in your repo); "just making sure Auto-fix coveres the messaging
@@ -499,11 +486,12 @@ shipped is in `CHANGELOG.md`.
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** It finds the session itself in Claude Code's own list (bin/devsession.py): one that
   runs now in a clone of the PR's repo (its git origin) on the PR's head branch, never one pr-watch started (its
-  reviews, its messenger, the runner's builds) nor the channel's review. One: with the PR's own Auto-fix on, it is
+  reviews, its messenger, the runner's builds). One: with the PR's own Auto-fix on, it is
   told with no press (the open findings first, then each new review's result, a mark you set on the card, and each
-  message the review writes to it), and the box says "Telling API-12 (idle) · told 12:41 (f1, f2)". Several: the one
-  whose log was written last is told, and the box lists only those, it first, to pick another (kept for that PR while
-  it is on the branch). None: nothing is sent, the box says so, and the hook tells the next one at its first prompt.
+  message the review writes to it), and one line on its card says "Telling API-12 (busy) · told 12:41 · Stop
+  telling". Several: the one whose log was written last is told, and the line lists only those, it first, to pick
+  another (kept for that PR while it is on the branch). None: nothing is sent, the line says so, and the hook tells
+  the next one at its first prompt.
   A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
   <name> again" sends the open findings once more (also after a message held or not delivered). Each message is built
   from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
@@ -517,77 +505,52 @@ shipped is in `CHANGELOG.md`.
   discussion". Seen on a PR (2026-10-05): its channel reopened with a new finding and the review joined at once, but
   the dev session heard nothing for 4.5 h. A message between two sessions was tested on 2026-10-05: delivered at
   once, no approval.
-- **pr-watch carries channel messages; no session listens.** Every channel pr-watch opens says so in its header (and
-  the review's join): what the side that fixes writes to the review (or to all) is typed into the review's window
-  (bin/paneinput.py; a review that left joins again and reads the log), and what the review and pr-watch write to
-  that side goes to the session on the branch (above), each once (bin/channelcarry.py, in the channels' turn, or at
-  once after a press). Channels opened before keep their watch.
-  Why: a session "listens" through a Monitor, and Claude Code ends every Monitor after 30 min at most; only a turn
-  of that session starts it again, so a join only started another 30-minute watch, and nobody listened.
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
   pr-watch might not have them, or not want them".
-- **A finding's debate settles in the channel; the author's word wins.** When the session that fixes says a finding
+- **A finding's debate settles in its talk; the author's word wins.** When the session that fixes says a finding
   is irrelevant or will not be done, with a reason, the review agrees (not relevant, that reason under it) or answers
   once with its case; a second no is the author's call: not relevant, "author's call: <reason>", never raised again
   at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix
   at a pushed head (fixed locally before that: below). A mark you set on the card is final
-  (`markBy`): the review's `selfmark.py` refuses to change it, and pr-watch tells the channel.
+  (`markBy`): the review's `selfmark.py` refuses to change it, and pr-watch tells your session (with the PR's Auto-fix on).
   Why: the maintainer: "in github I can answer in comments why something is irrelevant ... I want to connect My PR
   sessions to their development sessions where the debate can happen and settle, so that I won't have to do it
   manually every time, only if I see it fit".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
-  the commits since the head it reviewed and the diff against it, in the folder the channel names (a session the hook
-  told on that branch, newest first, else the repo's folder), only a clone of that repo on the PR's branch with that
+  the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
+  on that branch, newest first, else the repo's folder), only a clone of that repo on the PR's branch with that
   head, with no optional locks (nothing written, not even the index). One pr-watch command on the review's list, not
   `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the diff's patch
   id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding "fixed locally"
   (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
-  left open: the channel closes with "ready to push", the card says Ready to push (amber: it needs your push). A push
+  left open: the review says "ready to push", the card says Ready to push (amber: it needs your push). A push
   whose change over the reviewed head has that patch id moves the review to the new head with no pass ("reviewed
   before the push"; seen by the watcher, the card's read or Review now, automatic review off too); any other push is
   a recheck, which opens a finding fixed locally again if it is still there; so does an Auto-rebase carry-over.
   Why: the maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo
   is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
-- **Send to channel on a My PRs finding sends it, by id, from the review; a finding sent waits for an answer.** Next
-  to Copy as prompt (Send all to channel next to Copy all as prompt), on the Mac only: one message from `review` in
-  the words of Copy as prompt; with no channel open it opens one with only what was sent and copies the join line.
-  Every finding pr-watch puts into the channel counts as sent at that moment: a press, the first message of a channel
-  opened by itself or by Open channel, a later review's new findings. The finding shows "in api-199 since 20:58",
-  muted, until a message from another side (not the review, not pr-watch, not an ack, leave or close) names its id or
-  the channel closes; a press meanwhile sends nothing. Send all sends only the others, and is gone while every open
-  finding is in the channel unanswered. Open channel stays. With the PR's own Auto-fix off, nothing in the channel
-  reaches your session by itself, so a finding in it is not "sent" to you: Send stays on every open finding, and a
-  press tells the session on the PR's branch those findings (the channel gets only the ones not in it yet).
-  Why: the maintainer: "queue first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I
+- **Send to my session on a My PRs finding tells the session on the PR's branch; a finding told waits for its
+  answer.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
+  by id, in the words of Copy as prompt, with the command that answers them, go to the Claude session on the PR's
+  branch at once, also with the PR's Auto-fix off (a press is yours: the session lists them and asks you before it
+  changes anything). With the PR's Auto-fix on, a finding told by itself (the first message, a later review's new
+  findings) shows "sent to API-12 at 20:58", muted, until a reply of your session names it; a press meanwhile sends
+  nothing ("Already with your session since 20:58"); Send all sends only the others, and is gone while every open
+  finding waits so.
+  Why: the maintainer (2026-10-06): "yes queue it" to Send to channel becoming "Send to my session". Before:
+  "queue first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I
   have to always press send all to channel with autofix on?", "should we gray out send (all) to channel if autofix is
   on?" (by what the channel holds, not by the switch): a channel opened by itself held f1, the card still offered
   Send, and a press sent f1 a second time. Auto-fix off: "if it's off no messaging", and a press is yours.
-- **A channel never leaves a side waiting on nobody: leaving and closing are said in it and acknowledged.** The
-  open-channel skill: a side that goes appends `<it> → all: leave`, "close the channel" `<it> → all: close`; every
-  listener answers either with one line `<it> → <them>: ack`; the closer waits 30 s at most for the acks, then
-  deletes the file and says who did not ack. pr-watch's own close waits the same way, and the card keeps a note
-  ("Channel api-199 closed: all fixed at 6bc7a0c", who did not ack); on a channel pr-watch carries nobody listens to
-  ack, so it waits only until pr-watch carried the close to your session. The review that joined runs in a window of its
-  own (`pr-watch-<repo>-<PR>-channel`), so a new private review never ends it; the joined session stays the review's
-  side, and pr-watch posts each new review's result into the channel itself (new, fixed, still open, by id). A joined session that ends gets its leave line from pr-watch and the card
-  says so (Open channel joins it again); a message to the review with no answer for 5 min gets one line saying why.
-  A channel lives only while its PR has an open finding (not closed for it while a private review of the PR runs or
-  is queued). The review's session marks findings with the card's own marks (`selfmark.py`, a why shown under the
-  finding, "left as is" never raised again) and may run Monitor (its watch); the newer-session hook never refuses it.
-  Why: the maintainer: "now my session is waiting for an answer and I'm not sure anyone on the other end listens",
-  "when closing a channel a notification should be written into the channel, and acknowledge by the listeners",
-  "I just hoped the session and the channel would remain open until all fixes are shipped and acknowledged"; a push
-  had started a new private review that killed the joined session without a word, and its findings never reached
-  the channel.
-- **A push the channel's review reads counts as that head's review.** The review answering on a PR's channel reads a
-  push the other side announces (`channelread.py start`), writes its findings as a private review does and records
-  them (`channelread.py end`): fixed, new and still open, the result posted in the channel, and the private review
-  queued for that head leaves the queue ("already read in channel <name>"). Its start and findings files are its own
-  (`<pr>.channel.*`), so a private review of the PR never deletes its draft; while it reads (a pass's time limit at
-  most, and only while its session answers there), no private review of the PR starts and Review now says why; it
+- **A push the review answering your session reads counts as that head's review.** The review answering your
+  session reads a push it announces (`talkread.py start`, in its window), writes its findings as a private review does and records
+  them (`talkread.py end`): fixed, new and still open, and the private review
+  queued for that head leaves the queue ("already read by the review answering your session"). Its start and findings files are its own
+  (`<pr>.talk.*`), so a private review of the PR never deletes its draft; while it reads (a pass's time limit at
+  most, and only while its session runs in its window), no private review of the PR starts and Review now says why; it
   records only a head not reviewed yet, never while a private review of the PR runs, never over a review that moved
   meanwhile (a newer one, a rebase that carried it); stopped before its end, it records nothing and the queued review
   runs.
@@ -762,16 +725,16 @@ shipped is in `CHANGELOG.md`.
   start, nothing said why, and its error spoke of a claim and lock it never had); private reviews of two PRs shared
   one checkout while both windows stayed open.
 - **Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.** Each start and
-  end of a review pass, private review or recheck, conflict pass, reopened session and channel review is a line in
+  end of a review pass, private review or recheck, conflict pass and reopened session (also one answering your session) is a line in
   `<state_dir>/sessions.log` (bin/sessionhistory.py), with why it ended ("finished: 2 findings", "Stop from the
-  dashboard", "time limit", "died: exit 1", "replaced by a newer review", "channel closed"); a start in a window that
+  dashboard", "time limit", "died: exit 1", "replaced by a newer review"); a start in a window that
   still has one ends the older ("replaced"), and each check ends one no record holds. The Sessions sheet, beside
   Activity (dashboard/sessionsheet.py, `ui/sessions/`), shows them live first, with the state now, the actions and
   the units of usage from the session's own file (bin/sessionfile.py, the maintainer's usage meter's weights), and
   the card's own buttons; its link and the panel's Sessions row count the live ones, red with the rogue ones. Rogue
   (bin/rogue.py): a window on PR Watch's tmux server or a Claude process of this install (its hook in its own jobs
   folder) that no record holds, a record whose window is gone, a window past its time limit and its time open for
-  questions (one a channel holds or someone has open stays). One warning in Errors once a check finds the same again
+  questions (one someone has open stays). One warning in Errors once a check finds the same again
   (a window closing as a check looks is no warning); End it acts only while it is still rogue, and never on the
   timer or the tmux server, which show as such. The look runs at each check while background reviews are on or a
   session is held.
@@ -779,20 +742,21 @@ shipped is in `CHANGELOG.md`.
   which ones have been closed and what was their job and so on".
 - **Each kind of session has its own model and effort; Opus by default, your private recheck on Sonnet as a trial,
   judged by Activity's numbers of the week.** Settings → Reviews → Model per review: a row per kind (full review of
-  others' PRs, their recheck, your first private review, your private recheck, description-only, conflict, channel),
-  each a model (Opus, Sonnet, Claude Code's default) and an effort (Claude Code's default, Low to Max):
+  others' PRs, their recheck, your first private review, your private recheck, description-only, conflict,
+  answering your session: key `channel`), each a model (Opus, Sonnet, Claude Code's default) and an effort (Claude
+  Code's default, Low to Max):
   `auto_review.models.<kind>` (bin/reviewmodels.py, the one table: Settings' rows and rules come from it). Save keeps
   each kind's value, as every field keeps its default once saved: the trial ends by its list, not by a new default.
   The old single `auto_review.model` and `effort`, no longer shown, are every kind's default until then; one that is
   none of their choices is dropped on Save, never refused (nothing in Settings could fix it). The kind is decided as
   the session starts (someone else's PR is a recheck once a pass of this Mac read it to its end; a recheck self-start
-  turns into a full review keeps the recheck's model; a reopened session keeps its pass's kind; a channel join is a
-  channel session); it, the model and the effort go into the record and sessions.log, for the card, the Sessions
+  turns into a full review keeps the recheck's model; a reopened session keeps its pass's kind; one reopened to answer
+  your session is that kind); it, the model and the effort go into the record and sessions.log, for the card, the Sessions
   sheet and Activity. Activity's Models this week (dashboard/modelweek.py): per kind and model, passes, new findings
   a pass (private passes only: a review of others' PRs posts on GitHub and PR Watch does not count them), missed
   (bin/passfound.py: a new finding on a file the PR did not change since the head the code pass before reviewed,
   charged to that pass; unknown when git cannot tell; a description-only pass is never charged), and units a pass
-  with their share (a session resumed later, by Open terminal or a channel join, adds its use to its pass's line): PR
+  with their share (a session resumed later, by Open terminal or your session's message, adds its use to its pass's line): PR
   Watch cannot read the plan's 5-hour window (only an unpublished address with Claude Code's keychain login could),
   and units weigh tokens as the plan does, so the shares compare. The failing-test pass (queued) adds its row to the
   table.
@@ -830,11 +794,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "other sessions can edit skills, pay attention to that in the process"; links into the app lost
   every edit at the next update (or macOS blocked the write), and the kept copies only helped someone who went looking.
   The state folder is outside the app, survives updates and an uninstall that keeps settings.
-- **open-channel ships with pr-watch; its registry is in the state folder.** The skill is in `skills/` and installs
-  like the others; the repos it maps come from the config (the watched repos' folders, the reference repos). Its
-  registry and the channels without a ticket are in `<state_dir>/channels/`; a channel with a ticket stays in its
-  ticket folder. A folder of your own by that name is moved to `~/.claude/skill-backups/` when an update brings it.
-  Why: the maintainer: "if it will be a part of this app it should be a part of the repo".
+- **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
+  finding's talk itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
+  up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.
+  Its registry and the channels other sessions opened stay in `<state_dir>/channels/`; only pr-watch's own PR
+  channels were closed, once.
+  Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup? move the
+  channels to my global skills and leave them there"; and no rushed deletes (2026-10-05: "let's not rush with
+  deleting stuff"). Before: "if it will be a part of this app it should be a part of the repo".
 - **The app opens its own pages in a window of its own; every other address in the browser.** The Logs window is
   the first: one of it, its size remembered, brought up at the tab asked for when opened again; in a browser it is a
   popup window. The log files stay one click away (Show the file in Finder).
@@ -962,12 +929,12 @@ shipped is in `CHANGELOG.md`.
 - **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
   (`bin/jobfiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
   it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,
-  a recheck, an open channel, a review run by hand): the automatic update and Check for updates wait and say why;
+  a recheck, a review run by hand): the automatic update and Check for updates wait and say why;
   **Update** asks first, finish (default: the jobs end on the old version, kept in `<state_dir>/app-old/<version>/`)
   or stop (as Stop on the card). Each background session calls pr-watch's scripts through a link of its own,
   `<state_dir>/jobs/<session id>/`, which the update points at the kept copy (the simpler of the spec's two ways: no
-  prompt or list changes after a session starts). A review run by hand and a channel's watch call the installed
-  files: their row says they go on with the new ones.
+  prompt or list changes after a session starts). A review run by hand calls the installed files: its row says it
+  goes on with the new ones.
   Why: the maintainer: "if the update is affecting the background job, show update button, if it is desktop app
   improvement only, and the app can pick up the jobs again and display their status/progress, then it's ok to
   restart", then "unclear what will happen if I press update during that edge case".
@@ -977,7 +944,7 @@ shipped is in `CHANGELOG.md`.
   actions.log line per release and reason, and is tried again at the next check (within 5 min, also in Manual and
   after hours). A release whose DMG went after the look is no update until a look finds it whole.
   One that waits for jobs names the jobs that run at that moment, never the list kept when it began, and is tried
-  again the moment one of them ends (a pass's end, Stop, a session gone, a channel closed); with none left, Update
+  again the moment one of them ends (a pass's end, Stop, a session gone); with none left, Update
   says "Nothing runs now: installing" and installs.
   Why: the maintainer: "I didn't know manual repo check stops the autoupdates" (v1.56.1 was announced in Manual,
   then skipped by the automatic update without a word). Then, after closing both channels: "closed channels, still

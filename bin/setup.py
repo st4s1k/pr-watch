@@ -12,7 +12,8 @@ Usage:
     setup.py logins                  exit 1 when gh is not logged in, or logged in as someone else than "me"
     setup.py readable                exit 1 when a watched repo cannot be read with gh
     setup.py hook [--dry-run]        add pr-watch's one hook to ~/.claude/settings.json (backup first, into <state_dir>/
-                                     backups/): in a clone of a watched repo, the waiting PRs and a channel's line
+                                     backups/): in a clone of a watched repo, the waiting PRs and, with its
+                                     PR's Auto-fix on, its findings
     setup.py unhook [--dry-run]      take that hook out again
     setup.py clean-repos [--dry-run] [--no-hook]   take what older versions wrote into the repos' folders out (their
                                      hook in .claude/settings.local.json, its backups); with such a hook, session_list
@@ -69,8 +70,7 @@ CLAUDE_DOWNLOAD = "https://docs.claude.com/en/docs/claude-code/setup"
 SKILL_WHY = {"pr-review": "how Claude reviews a PR",  # what each skill gives: its line in the Check step says it
              "jira-ticket": "Claude reads the ticket behind a PR",
              "simple-message": "Claude writes plain messages for people out of context",
-             "check-reference": "Claude reads your reference repos",
-             "open-channel": "two Claude sessions in different repos talk through one shared file"}
+             "check-reference": "Claude reads your reference repos"}
 
 
 def which(name):
@@ -441,7 +441,6 @@ RULES = {
     "auto_review.max_per_day": {"least": 1, "off": True, "rule": "a whole number of 1 or more, or empty for no limit"},
     "auto_review.session_minutes": {"least": 1, "rule": "a whole number of minutes, 1 or more"},
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
-    "auto_review.channel_hours": {"least": 1, "rule": "a whole number of hours, 1 or more"},
     "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.max_wait": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},
     "auto_review.at_once.prs": {"least": 1, "most": prwatch.AT_ONCE_MOST,
@@ -1118,7 +1117,7 @@ def hook_command():
             " --watched-only")
 
 
-HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")   # a session's start, and each prompt (a channel's line, once)
+HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")   # a session's start, and each prompt (its PR's findings, once)
 
 
 def our_hook(hook):

@@ -65,27 +65,25 @@ class Running(unittest.TestCase):
         with open(os.path.join(self.state, "background", "sessions.json"), "w") as out:
             json.dump(records, out)
 
-    def running(self, ps="", channels=None, alive=True):
+    def running(self, ps="", alive=True):
         step = {"step": 4, "of": 6, "name": "Find"}
         with mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout=ps)), \
                 mock.patch.object(background, "progress", side_effect=lambda config, name: step if name.endswith("212") else None), \
                 mock.patch.object(background, "alive", return_value=alive), \
-                mock.patch("channel.records", return_value=channels or {}), \
                 mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""}):
             return jobfiles.running(self.config)
 
-    def test_the_passes_that_run_the_channels_and_a_review_by_hand(self):
+    def test_the_passes_that_run_and_a_review_by_hand(self):
         self.sessions({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1"},
                        "pr-watch-web-77": {"name": "pr-watch-web-77", "repo": "web", "pr": 77, "private": True},
                        "pr-watch-web-78": {"name": "pr-watch-web-78", "repo": "web", "pr": 78, "conflict": {"files": ["a.py"]}},
                        "pr-watch-api-9": {"name": "pr-watch-api-9", "repo": "api", "pr": 9, "passEndedAt": "x"}})
         os.makedirs(jobfiles.home(self.config, "s1"))     # started with its link
-        jobs = self.running(channels={"api#9": {"tmux": "pr-watch-api-9"}, "web#77": {"tmux": "pr-watch-web-77"},
-                                      "web#5": {"tmux": "t", "closing": True}})
+        jobs = self.running()
         self.assertEqual([jobfiles.row(job) for job in jobs],
                          ["api #212 · step 4/6 Find", "web #77 · private review · goes on with the new files",
-                          "web #78 · conflict pass · goes on with the new files", "api #9 · channel · goes on with the new files"],
-                         "a pass done only counts while its channel is open; only s1 started with its link")
+                          "web #78 · conflict pass · goes on with the new files"],
+                         "a pass done does not count, nor its window open for questions; only s1 started with its link")
         self.assertEqual(jobfiles.why(jobs[:1]), "it changes the review machinery while the review of api #212 runs")
         self.assertEqual(jobfiles.why(jobs[1:3]), "it changes the review machinery while the private review of web #77 "
                                                   "and the conflict pass of web #78 run")
@@ -115,7 +113,7 @@ class Running(unittest.TestCase):
         self.sessions({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "old"}})
         loop = "/usr/bin/python3 /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/review-status.py api 212"
         self.assertEqual([job["kind"] for job in self.running(ps=loop)], ["review"])
-        self.assertEqual(self.running(alive=False, channels={"api#1": {"tmux": "gone"}}),
+        self.assertEqual(self.running(alive=False),
                          [{"pr": "api #212", "kind": "review", "step": "step 4/6 Find", "stop": ["api", 212], "kept": False}])
 
 

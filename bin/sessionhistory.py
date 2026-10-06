@@ -4,9 +4,9 @@
     {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay", "kind", "model",
      "effort"}                                                kind, model, effort: bin/reviewmodels.py (none before)
     {"at", "event": "end", "tmux", "why", "detail",          why: "finished: 2 findings", "Stop from the dashboard",
-     "peakMB"}                                                "time limit", "died: exit 1", "channel closed", …;
+     "peakMB"}                                                "time limit", "died: exit 1", …;
                                                               peakMB: the most memory its pass took (sessionmemory)
-    {"at", "event": "move", "tmux", "to"}                     its window took its PR's channel name (channeljoin.hold())
+    {"at", "event": "move", "tmux", "to"}                     its window took its channel's name (older versions)
     {"at", "event": "found", "session", "head", "found", "missed", "by"}   a private pass's reviewed head, its new
                                                               findings, and how many of them the pass before it ("by",
                                                               its session) missed (None: unknown): bin/passfound.py

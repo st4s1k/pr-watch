@@ -165,8 +165,8 @@ DEFAULTS = {
     "auto_rebase": {"on": False}, "auto_fix": {"on": False},   # My PRs: rebased (bin/rebase.py), findings fixed
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
-                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "", "open_channel": True,
-                 "effort": "", "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},   # model, effort: "": Claude Code's
+                 "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
+                 "effort": "", "at_once": {"prs": 1, "mine": 1},   # model, effort: "": Claude Code's
                  "mine": {"on": True}}                 # My PRs' Auto review (bin/minereview.py)
 AT_ONCE_MOST = 8                                       # auto_review.at_once: passes at once per queue, 1 to this
 AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
@@ -409,10 +409,9 @@ def repo_entry(config, entry):
 
 
 def repo_folders(config):
-    """[(name, folder)] of the repos a Claude session may sit in, for the open-channel skill: each watched repo at
-    its `folder`, else ~/Workspace/<repo> when that is there (left out otherwise), then each reference repo under
-    its folder's name, less the prefix all watched repos share ("acme-" of acme-api and acme-web: acme-docs is
-    docs)."""
+    """[(name, folder)] of the repos a Claude session may sit in: each watched repo at its `folder`, else
+    ~/Workspace/<repo> when that is there (left out otherwise), then each reference repo under its folder's name,
+    less the prefix all watched repos share ("acme-" of acme-api and acme-web: acme-docs is docs)."""
     found = []
     for repo in config["repos"]:
         guess = os.path.join(os.path.expanduser("~"), "Workspace", repo["repo"].split("/")[-1])

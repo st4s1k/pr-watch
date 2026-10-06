@@ -284,9 +284,8 @@ class Dashboard(unittest.TestCase):
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
-                                                           "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},
-                                                           "mine": {"on": True},
-                                                           "open_channel": True, "models": MODELS_BY_DEFAULT})
+                                                           "at_once": {"prs": 1, "mine": 1},
+                                                           "mine": {"on": True}, "models": MODELS_BY_DEFAULT})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
@@ -344,7 +343,7 @@ class Dashboard(unittest.TestCase):
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "review_level": "maybe",
                  "auto_review.at_once.prs": 9,
-                 "auto_review.at_once.mine": 0, "auto_review.channel_hours": 0,
+                 "auto_review.at_once.mine": 0,
                  **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
@@ -354,7 +353,7 @@ class Dashboard(unittest.TestCase):
                       "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
-                      "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1, "auto_review.channel_hours": 1,
+                      "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1,
                       "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
                       "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
@@ -2614,93 +2613,55 @@ class BackgroundSessions(unittest.TestCase):
             self.assertEqual((code, answer["message"]), (400, said))
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
-    def test_open_channel_writes_the_channel_answers_its_join_line_and_closes(self):
-        """Open channel on a My PRs card: refused without open findings; then the channel with the findings, its join
-        line in the answer (the page copies it), its state on the card, and the review joining after the answer;
-        Close closes it; a merged PR closes its channel by itself."""
+    def test_send_to_my_session_tells_the_session_on_the_branch_and_the_talk_shows_under_each_finding(self):
+        """Send to my session on a My PRs finding (dashboard/minetalk.py): owed to the Claude session on the PR's
+        branch (none here: owed, then dropped, and the toast says so); with the PR's Auto-fix on, a finding told by
+        itself that waits for its answer is not sent again. What your session and the review said shows under each
+        finding (dashboard/talkcard.py), and no channel file is ever written."""
         mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
-        self.api.status()
-        code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["message"]), (400, "api #199: no open findings to talk about"))
-        code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 209})
-        self.assertEqual((code, answer["message"]), (400, "api #209 is not one of your open PRs"))
-        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
-            {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""}], "fixed": []}
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "branch": "feature/x",
+                  "findings": [{"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "mark": ""},
+                               {"id": "f2", "file": "b.py", "line": 5, "problem": "Two.", "fix": "", "mark": ""}],
+                  "fixed": []}
         os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["name"], answer["line"]), (200, "api-199", "/open-channel join api-199 api"))
-        self.assertEqual(answer["message"], "Channel api-199 opened: copied /open-channel join api-199 api, paste it in a "
-                                            "session open in api")
-        self.assertEqual({key: mine(answer["status"])["channel"][key] for key in ("name", "line", "closing")},
-                         {"name": "api-199", "line": "/open-channel join api-199 api", "closing": None})
-        joined = self.box.wait_for(lambda: mine(self.api.status())["channel"].get("joined"), timeout=20, step=0.2)
-        self.assertEqual(joined, "fresh", "no review session of it was ever recorded: a new one with its findings")
-        code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["message"]), (200, "Channel api-199 is open already: copied its join line"))
-        code, answer = self.api.call("/api/action", {"action": "channel-close", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["message"]), (200, "api #199: channel closed"))
-        closed = mine(answer["status"])["channel"]                 # pr-watch carries it: nobody acks, it goes at once
-        self.assertEqual((bool(closed.get("closed")), closed["closeWhy"], closed["noAck"]), (True, "closed on its card", []))
-        code, answer = self.api.call("/api/action", {"action": "channel-open", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["name"]), (200, "api-199"), "a closed channel's name is free again")
-        self.box.repo("acme/api", lambda data: data.update(prs=[pr for pr in data["prs"] if pr["number"] != 199]))
-        self.box.read_cards()                                     # the next check: the PR is gone
         self.api.status()
-        self.assertIn("The channel is closed: the PR was merged or closed.", open(next(
-            os.path.join(self.box.state, "channels", name) for name in os.listdir(os.path.join(self.box.state, "channels"))
-            if name.endswith("-api-199.md"))).read())
-
-    def test_send_to_channel_opens_the_channel_with_that_finding_then_sends_into_it_once(self):
-        """Send to channel on a My PRs finding: with no channel open it opens one with that finding only (its join
-        line in the answer: the page copies it) and the review joins; a second press sends nothing; Send all sends the
-        open ones not sent yet; the card shows each one sent until the channel answers it."""
-        mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
-        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # and the PR's own Auto-fix on; off: below
+        send = lambda **more: self.api.call("/api/action", dict({"action": "talk-send", "repo": "api", "pr": 199}, **more))
+        self.assertEqual(send(id="f9")[1]["message"], "api #199: no open finding f9")
+        code, answer = send(id="f1")
+        self.assertEqual((code, answer["message"]), (200, "api #199: f1 to your session; no Claude session on feature/x "
+                                                          "to tell"))
+        tell = os.path.join(self.box.state, "tell.json")
+        owed = lambda: json.load(open(tell))["api#199"].get("findings")
+        self.assertTrue(self.box.wait_for(lambda: not owed(), timeout=20, step=0.2), "owed, then dropped: nobody there")
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
         with open(os.path.join(self.box.state, "autofix.json"), "w") as out:
             json.dump({"api#199": True}, out)
-        self.api.status()
-        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
-            {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""},
-            {"id": "f2", "file": "b.py", "line": 5, "problem": "Two.", "fix": "", "since": "new", "mark": ""}], "fixed": []}
-        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
-        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
-            json.dump(record, out)
-        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f2"})
-        self.assertEqual((code, answer["name"], answer["line"], answer["opened"]),
-                         (200, "api-199", "/open-channel join api-199 api", True))
-        self.assertEqual(answer["message"], "Sent to api-199, a new channel: copied /open-channel join api-199 api, "
-                                            "paste it in a session open in api")
-        self.assertEqual(list(mine(answer["status"])["channel"]["sent"]), ["f2"])
-        text = open(os.path.join(self.box.state, "channels", "CHANNEL-REVIEW-API-api-199.md")).read()
-        self.assertIn("review → api: finding f2 of the private review of #199", text)
-        self.assertNotIn("One.", text, "only what was sent")
-        self.box.wait_for(lambda: mine(self.api.status())["channel"].get("joined"), timeout=20, step=0.2)
-        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f2"})
-        self.assertEqual((code, answer["opened"]), (200, False))
-        self.assertTrue(answer["message"].startswith("Already in api-199 since "), answer["message"])
-        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199})
-        self.assertEqual((code, answer["message"]), (200, "Sent to api-199 (f2 already there)"))
-        self.assertEqual(sorted(mine(answer["status"])["channel"]["sent"]), ["f1", "f2"])
-        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f9"})
-        self.assertEqual((code, answer["message"]), (400, "api #199: no open finding f9"))
-        self.box.edit_config(lambda c: c.update(auto_fix={"on": False}))   # nobody told by itself: a press tells
-        code, answer = self.api.call("/api/action", {"action": "channel-send", "repo": "api", "pr": 199, "id": "f1"})
-        self.assertTrue(answer["message"].endswith("; no Claude session on its branch to tell"), answer["message"])
-        owed = lambda: json.load(open(os.path.join(self.box.state, "channels", "tell.json")))["api#199"].get("findings")
-        self.assertTrue(self.box.wait_for(lambda: not owed(), timeout=20, step=0.2), "owed, then dropped: nobody there")
-        code, answer = self.api.call("/api/action", {"action": "channel-tell", "repo": "api", "pr": 199, "do": "stop",
+        said = {"ids": ["f1"], "kind": "reply", "at": "2026-10-06T10:01:00Z"}
+        with open(os.path.join(self.box.state, "talk.json"), "w") as out:   # given both ways: nothing left to carry
+            json.dump({"api#199": {"told": {"f2": "2026-10-06T10:00:00Z"}, "given": {"review": 2, "you": 2}, "log": [
+                dict(said, **{"from": "you", "to": "review", "who": "API-12", "text": "why is this a problem?"}),
+                dict(said, **{"from": "review", "to": "you", "who": "review", "text": "the call has no timeout"})]}}, out)
+        code, answer = send(id="f2")
+        self.assertEqual(code, 200)
+        self.assertTrue(answer["message"].startswith("Already with your session since "), answer["message"])
+        talk = mine(answer["status"])["talk"]
+        self.assertEqual([(one["who"], one["text"]) for one in talk["threads"]["f1"]],
+                         [("API-12", "why is this a problem?"), ("review", "the call has no timeout")])
+        self.assertEqual((talk["told"], talk["waiting"], talk["tell"]),
+                         ({"f2": "2026-10-06T10:00:00Z"}, {}, {"state": "none", "branch": "feature/x"}))
+        code, answer = self.api.call("/api/action", {"action": "talk-tell", "repo": "api", "pr": 199, "do": "stop",
                                                      "session": "id-API-12", "name": "API-12"})
         self.assertEqual((code, answer["message"]), (200, "Stopped telling API-12: nothing more about this PR goes to it"))
-        self.assertEqual(json.load(open(os.path.join(self.box.state, "channels", "tell.json")))["api#199"]["stopped"],
-                         "id-API-12")
+        self.assertEqual(json.load(open(tell))["api#199"]["stopped"], "id-API-12")
+        self.assertFalse(os.path.exists(os.path.join(self.box.state, "channels")), "no channel file")
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
     def test_a_cards_own_auto_fix_shows_with_enable_auto_fix_and_sends_its_open_findings_when_turned_on(self):
         """Item: "Auto-fix per PR". Each My PRs card has its own Auto-fix, shown only while Enable Auto-fix is on, off
-        by default; turned on, its open findings are owed to the session on the branch at once (a channel opened for
-        them); off again, nothing more by itself. Each flip is a settings.log line, the state kept in the state
+        by default; turned on, its open findings are owed to the session on the branch at once; off again, nothing
+        more by itself. Each flip is a settings.log line, the state kept in the state
         folder."""
         mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "branch": "feature/x",
@@ -2713,14 +2674,14 @@ class BackgroundSessions(unittest.TestCase):
         self.assertIsNone(mine(self.api.status())["autoFix"], "Enable Auto-fix off: no switch on the card")
 
         def flip(on, number=199):
-            return self.api.call("/api/action", {"action": "channel-autofix", "repo": "api", "pr": number, "on": on})
+            return self.api.call("/api/action", {"action": "talk-autofix", "repo": "api", "pr": number, "on": on})
         self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-fix is off, next to the My PRs title")
         self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
         self.assertEqual(mine(self.api.status())["autoFix"], {"on": False}, "off until you turn it on")
         code, answer = flip(True)
         self.assertEqual((code, answer["message"]), (200, "api #199: Auto-fix on: f1 goes to its Claude session now, then "
                                                           "each new finding; no Claude session on feature/x to tell"))
-        self.assertEqual((mine(answer["status"])["autoFix"], answer["name"]), ({"on": True}, "api-199"))
+        self.assertEqual(mine(answer["status"])["autoFix"], {"on": True})
         self.assertEqual(json.load(open(os.path.join(self.box.state, "autofix.json"))), {"api#199": True})
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       self.box.state_file("settings.log"))

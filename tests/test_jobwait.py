@@ -14,40 +14,49 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
-import channel  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import update  # noqa: E402
 
-ORDERS, BILLING = "the channel of orders #149", "the channel of billing #74"
+ORDERS, BILLING = "the review of orders #149", "the review of billing #74"
 START = jobwait.start                                     # State patches jobwait.start: no test starts a real try
 
 
 class State(unittest.TestCase):
-    """A state folder whose update.json has the automatic update of v1.1.0 waiting for two channels, both open."""
+    """A state folder whose update.json has the automatic update of v1.1.0 waiting for two review passes, both
+    running."""
 
     def setUp(self):
         self.state = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state, "auto_update": True, "label": "local.pr-watch"}
-        os.makedirs(channel.folder(self.config))
-        self.channels({"orders#149": self.record("orders", 149), "billing#74": self.record("billing", 74)})
+        self.passes([self.record("billing", 74), self.record("orders", 149)])
         update.remember(self.config, autoWait={"release": "v1.1.0", "jobs": [BILLING, ORDERS], "at": "x", "next": "y",
                                                "why": f"it changes the review machinery while {BILLING} and {ORDERS} run"})
         for patch in (mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout="")),   # ps
                       mock.patch.object(background, "alive", return_value=True),                         # tmux
                       mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=True),              # launchctl
                       mock.patch.object(jobwait, "start", return_value=False),     # never a real try from a test
+                      mock.patch.object(background, "progress", return_value=None),      # a review's step: none yet
+                      mock.patch.object(background.startsoon, "freed"),                  # its worker: nothing next
                       mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""})):
             patch.start()
             self.addCleanup(patch.stop)
 
     def record(self, repo, number):
-        return {"name": f"{repo}-{number}", "repo": repo, "pr": number, "tmux": f"pr-watch-{repo}-{number}",
-                "file": os.path.join(channel.folder(self.config), f"{repo}-{number}.md")}
+        return {"name": f"pr-watch-{repo}-{number}", "repo": repo, "pr": number, "session": f"s-{repo}",
+                "startedAt": "2030-01-01T10:00:00Z"}
 
-    def channels(self, records):
-        channel.save(self.config, records)
+    def passes(self, records):
+        path = background.home(self.config, "sessions.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path + ".lock", "w").close()
+        with open(path, "w") as out:
+            json.dump({record["name"]: record for record in records}, out)
+
+    def end(self, repo):
+        """The pass of `repo` ends (watch-prs.py release: background.ended())."""
+        return background.ended(self.config, f"s-{repo}")
 
     def started(self, call):
         """What `call` returns, and how many next tries it started."""
@@ -57,21 +66,21 @@ class State(unittest.TestCase):
 
 class Now(State):
 
-    def test_a_channel_closed_since_is_not_named_and_none_left_says_so(self):
+    def test_a_pass_ended_since_is_not_named_and_none_left_says_so(self):
         wait = update.read_state(self.config)["autoWait"]
         self.assertEqual(jobwait.live(self.config, wait)["jobs"], [BILLING, ORDERS], "the records' order")
-        channel.close(self.config, "orders", 149, "closed on its card")
+        self.end("orders")
         shown = jobwait.live(self.config, wait)
         self.assertEqual((shown["jobs"], shown["why"]), ([BILLING], f"it changes the review machinery while {BILLING} runs"),
                          "the kept list still names orders #149")
-        channel.close(self.config, "billing", 74, "closed on its card")
+        self.end("billing")
         shown = jobwait.live(self.config, wait)
         self.assertEqual((shown["jobs"], shown["why"], shown["release"]), ([], jobwait.NOTHING, "v1.1.0"))
 
     def test_update_status_says_the_jobs_that_run_now(self):
         with mock.patch.object(update, "local_state", return_value={"behind": 1, "newVersion": "v1.1.0"}):
             self.assertEqual(update.status(self.config)["autoWait"]["jobs"], [BILLING, ORDERS])
-            channel.close(self.config, "billing", 74, "closed on its card")
+            self.end("billing")
             self.assertEqual(update.status(self.config)["autoWait"]["jobs"], [ORDERS])
 
     def test_a_wait_for_something_else_or_a_listing_that_fails_stays_as_written(self):
@@ -85,33 +94,25 @@ class Now(State):
 
 class Ended(State):
 
-    def test_closing_the_last_channel_starts_the_install_without_a_look(self):
-        """Each close tries the waiting update at once (its try installs, or writes the jobs left); nothing tries while
-        every job it named still runs."""
-        self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "both channels run")
-        self.assertEqual(self.started(lambda: channel.close(self.config, "orders", 149, "closed on its card")), (True, 1))
+    def test_ending_the_last_pass_starts_the_install_without_a_look(self):
+        """Each pass's end tries the waiting update at once (its try installs, or writes the jobs left); nothing tries
+        while every job it named still runs."""
+        self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "both passes run")
+        self.assertEqual(self.started(lambda: self.end("orders")), (None, 1))
         update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=[BILLING]))
-        self.assertEqual(self.started(lambda: channel.close(self.config, "billing", 74, "no new message for 24 h")),
-                         (True, 1), "the last one")
-        self.assertEqual(self.started(lambda: channel.close(self.config, "billing", 74, "again")), (True, 0),
-                         "closing: no second close, no second try")
+        self.assertEqual(self.started(lambda: self.end("billing")), (None, 1), "the last one")
 
     def test_a_pass_that_ends_tries_it_now_also_one_run_by_hand(self):
         """A pass's end (watch-prs.py release, self-end, conflict-end: background.ended()) tries the waiting update,
         a background session's and one run by hand (no record), also where no background session ever started."""
         update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=["a review run by hand"]))
         self.assertEqual(self.started(lambda: background.ended(self.config, "by-hand")), (None, 1),
-                         "no sessions.json here: its loop is over, the try starts")
+                         "no record of it: its loop is over, the try starts")
         update.remember(self.config, autoWait=dict(update.read_state(self.config)["autoWait"], jobs=["the review of api #212"]))
+        self.passes([self.record("api", 212)])
         path = background.home(self.config, "sessions.json")
-        os.makedirs(os.path.dirname(path))
-        open(path + ".lock", "w").close()
-        record = {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1", "startedAt": "2030-01-01T10:00:00Z"}
-        with open(path, "w") as out:
-            json.dump({"pr-watch-api-212": record}, out)
-        with mock.patch.object(background, "progress", return_value=None):
-            self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "the pass runs")
-            self.assertEqual(self.started(lambda: background.ended(self.config, "s1")), (None, 1))
+        self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "the pass runs")
+        self.assertEqual(self.started(lambda: self.end("api")), (None, 1))
         with open(path) as source:
             self.assertIn("passEndedAt", json.load(source)["pr-watch-api-212"])
 

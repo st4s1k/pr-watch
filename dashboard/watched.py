@@ -1,7 +1,8 @@
 """The files the event stream (stream.py) watches, and what kind of change each one is for the pages.
 
-Only what the watcher, a review session or another page writes: never a file a read of /api/status writes itself
-(the channels), or each read would announce the next one. The cards come from the watcher's check (bin/cardread.py):
+Only what the watcher, a review session or another page writes, or a file a read of /api/status writes only when
+something changed (the talk and the telling of your sessions: bin/talk/, bin/devtell.py), or each read would announce
+the next one. The cards come from the watcher's check (bin/cardread.py):
 the page draws them the moment it writes them. A folder stands for the files written whole in it (a rename moves
 its time).
 """
@@ -35,6 +36,8 @@ STATE = (                                                 # in the state folder:
     ("rebase", "pr"),
     ("conflicts", "pr"),
     ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
+    ("talk.json", "pr"),                                  # what your session and the review said (bin/talk/)
+    ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)
     ("background/sessions.json", "pr"),                   # a pass started or ended
     ("background/queue.json", "pr"),
     ("background/failing.json", "pr"),

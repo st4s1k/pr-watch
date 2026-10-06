@@ -171,7 +171,7 @@ def listing(entries, log):
     for e in entries:
         s, done = status(e, followed)
         rows.append({**e, "status": s, "done": done})
-    return sorted(rows, key=lambda r: r.get("taken") or "", reverse=True)
+    return sorted(rows, key=lambda r: (r.get("taken") or "", r.get("failingSince") or ""), reverse=True)
 
 
 def clear(entries, log, i=None):

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that Review now on your own PR runs a full review: already fixed
+- **Fixed** The tests job showed this test failing again on v1.81.4. That release came out before the test's
+  fix, which is in v1.81.7 and later. Nothing changes in the app or the test.
+
 ## v1.81.10 · 2026-10-06
 
 ### A finding about the PR description alone never holds the approval

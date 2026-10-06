@@ -86,24 +86,41 @@ item says its size and kind after its title; a new item goes in by the same rule
    one test), larger parts for classes with a class setup. Every assertion stays.
    Confirmed: "yeah but 44 min for the full suite? even our services run under 15 min" (the item this finishes).
    Spec: `~/Workspace/pr-watch-tools/specs/suite-15min.md`.
-5. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
+5. **A channel's repo side says when its sessions are on another branch than the PR's.** *(S · polish)* The
+   maintainer, on billing #69's card (2026-10-06): "why is nothing happening". The box said "billing: busy" and,
+   under it, "No Claude session on feature/API-3853-voided-paid-bet: the next one you open there is told at its first
+   prompt": API-013 (busy) and API-018 (idle) ran in the billing folder, on feature/API-3853-reopened-acca, so the
+   finding waited for nobody while the side read as busy. The "yes" was to this look:
+   `review: idle · billing: API-013, API-018 on feature/API-3853-reopened-acca, not this PR's branch` and, under
+   it, `The finding waits for a session on feature/API-3853-voided-paid-bet; the first one you open there gets it.`
+   Spec: the repo's side (bin/channelsides.py, dashboard/ui/channel/channel.js SIDE) knows each session's branch (the
+   git branch of its folder); when none of its sessions is on the PR's head branch, the side reads
+   "<alias>: <names> on <branch>, not this PR's branch" (several branches: "on other branches", each in the title)
+   instead of busy or idle; one on the PR's branch: busy or idle as today. The Telling line's "none" case (TELL.none)
+   reads "The finding waits for a session on <branch>; the first one you open there gets it." ("findings" when
+   several are open). Delivery is unchanged (DECISIONS: "pr-watch tells the Claude session on your PR's branch").
+   The tour and docs (My PRs' channel box) follow if they show these lines. Tests: a side whose two sessions sit on
+   another branch shows their names, that branch and "not this PR's branch", not "busy"; one on the PR's branch shows
+   busy or idle; the none line says "waits for a session on <branch>".
+   Confirmed: "yes" (2026-10-06, to the two lines above).
+6. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
    want to see next to default in parenthesis what is the default" (Review with and Effort both read "Default"). The
    model from Claude Code's settings, else the one pr-watch's last background session ran with; the effort from
    `effortLevel` in Claude Code's settings; "Default (Claude Code's)" when neither is known. Spec:
    `~/Workspace/pr-watch-tools/specs/default-says-value.md`.
-6. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+7. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
    overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
    now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
    Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
    Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-7. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+8. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-8. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
+9. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
    tests fail, comment with an investigation result and fix suggestion". Like the conflict pass (finding it is code,
    the session is short): when the check finds a required test check red at a PR's head (others' PRs and yours), it
    queues one short session per (head, check), after the full reviews in its queue. The session reads the failing
@@ -126,52 +143,52 @@ item says its size and kind after its title; a new item goes in by the same rule
    A failing check that is not required (trivy in audit mode) gets the same reading, said as "does not block the merge".
    Tests: a red required check queues one pass per head; a green rerun deletes the comment; a flaky red
    (attempt 2 green) says flaky and suggests no code change; a private one writes to the card only.
-9. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
-   to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
-   with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
-   shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
-   with a confirmation dialog"; Delete removes the card only, nothing on GitHub (asked: "Remove the card"). Today a PR leaves
-   the page the moment it merges. Now: a PR the dashboard would have shown as a card (the same repos, authors and
-   rules as the open ones) that merged within `merged_keep` (Settings → General, "Merged PRs stay for"; default 1 d;
-   a time field with presets and a number in min or h as every other, config.json in seconds; 0: never shown) shows
-   folded in Quiet ("Quiet · approved, drafts, merged"), and your own in My PRs as a last group "Merged", folded, after
-   the others. Its card: GitHub's merged purple on its edge and in a word "Merged" on its first line, "merged 14:41 by
-   <login>", the title opens it on GitHub; no Review now, no queue, no channel. A × on it ("Remove: takes it off this
-   page; nothing changes on GitHub") removes it at once; the removed ones are kept in the state folder so a restart
-   does not bring them back. The colour is one token per theme in ui/tokens.css (`--merged`; GitHub: #8250df light,
-   #a371f7 dark), tuned to the gallery's contrast checks in every theme. The read: one GitHub search per read of the
-   page for the watched repos' PRs merged since now − merged_keep, through prwatch.gh; none with merged_keep 0. Merged
-   PRs never start a pass and never notify. setup.RULES gets the rule; the tour's Quiet and My PRs stops, the docs
-   (PR cards, My PRs, Settings → General) and the gallery's states follow; DECISIONS gets the rule with the
-   maintainer's words. Tests (injectable clock, fake gh): a PR merged 2 h ago shows in Quiet with the word Merged; one
-   merged 2 d ago does not, and does with merged_keep 3 d; your own merged PR shows in My PRs' Merged group; × removes
-   it and it stays gone after a restart, with no gh call that writes; merged_keep 0 reads nothing.
-   Delete remote branch: a button on the merged card's title line (both places), red as every destructive button,
-   only while the PR's head branch still exists on GitHub and lives in the same repo (not a fork). It asks first, in
-   the Shut down dialog's layout: "Delete <branch> on GitHub?", what it does (the remote branch only; your local
-   branch and the PR stay), commits on it that were pushed after the merge (named, the button then says so), and any
-   open PR whose base it is (GitHub closes those: the button is not offered then, its hover says which PR); Cancel
-   has the focus, Delete branch is red. Done: the card says "branch deleted" and the button goes; a branch deleted
-   elsewhere shows the same. One prwatch.gh call (the refs API), never retried after it reached GitHub; a refusal
-   (no right, protected branch) is one line on the card and one Errors record. Only on the Mac, never from the phone.
-   Tests add: the button shows only for a merged PR whose branch exists in the repo; Cancel deletes nothing; Delete
-   makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
-   no button; a fork's branch gets none.
-10. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+10. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
+    to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
+    with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
+    shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
+    with a confirmation dialog"; Delete removes the card only, nothing on GitHub (asked: "Remove the card"). Today a PR leaves
+    the page the moment it merges. Now: a PR the dashboard would have shown as a card (the same repos, authors and
+    rules as the open ones) that merged within `merged_keep` (Settings → General, "Merged PRs stay for"; default 1 d;
+    a time field with presets and a number in min or h as every other, config.json in seconds; 0: never shown) shows
+    folded in Quiet ("Quiet · approved, drafts, merged"), and your own in My PRs as a last group "Merged", folded, after
+    the others. Its card: GitHub's merged purple on its edge and in a word "Merged" on its first line, "merged 14:41 by
+    <login>", the title opens it on GitHub; no Review now, no queue, no channel. A × on it ("Remove: takes it off this
+    page; nothing changes on GitHub") removes it at once; the removed ones are kept in the state folder so a restart
+    does not bring them back. The colour is one token per theme in ui/tokens.css (`--merged`; GitHub: #8250df light,
+    #a371f7 dark), tuned to the gallery's contrast checks in every theme. The read: one GitHub search per read of the
+    page for the watched repos' PRs merged since now − merged_keep, through prwatch.gh; none with merged_keep 0. Merged
+    PRs never start a pass and never notify. setup.RULES gets the rule; the tour's Quiet and My PRs stops, the docs
+    (PR cards, My PRs, Settings → General) and the gallery's states follow; DECISIONS gets the rule with the
+    maintainer's words. Tests (injectable clock, fake gh): a PR merged 2 h ago shows in Quiet with the word Merged; one
+    merged 2 d ago does not, and does with merged_keep 3 d; your own merged PR shows in My PRs' Merged group; × removes
+    it and it stays gone after a restart, with no gh call that writes; merged_keep 0 reads nothing.
+    Delete remote branch: a button on the merged card's title line (both places), red as every destructive button,
+    only while the PR's head branch still exists on GitHub and lives in the same repo (not a fork). It asks first, in
+    the Shut down dialog's layout: "Delete <branch> on GitHub?", what it does (the remote branch only; your local
+    branch and the PR stay), commits on it that were pushed after the merge (named, the button then says so), and any
+    open PR whose base it is (GitHub closes those: the button is not offered then, its hover says which PR); Cancel
+    has the focus, Delete branch is red. Done: the card says "branch deleted" and the button goes; a branch deleted
+    elsewhere shows the same. One prwatch.gh call (the refs API), never retried after it reached GitHub; a refusal
+    (no right, protected branch) is one line on the card and one Errors record. Only on the Mac, never from the phone.
+    Tests add: the button shows only for a merged PR whose branch exists in the repo; Cancel deletes nothing; Delete
+    makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
+    no button; a fork's branch gets none.
+11. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
     coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
     button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
     whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
     fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
     width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
     the update button shown the words show when they fit; at 700 px the icon alone.
-11. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+12. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-12. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+13. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -205,7 +222,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     an event" change their "never stopped". Tests: with 1 worker busy, Go first on a queued PR pauses the running one
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
-13. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
+14. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
     theme somewhere in the queue, dark light, and segregate colored themes by dark and light, or maybe have them in
     the picker same row, for the same theme with different modes", picked B, then for Settings "figure out an elegant
     solution ... don't take too much vertical space, don't stack them vertically", then "ok, but its big change and
@@ -223,9 +240,9 @@ item says its size and kind after its title; a new item goes in by the same rule
     family and mode in the gallery's contrast check; Auto follows the OS for each family; an old ui.json id still
     loads; no cut tile name at 600 px.
 
-14. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
+15. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
     Confirmed: "yes queue it"
-15. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
+16. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
     The maintainer: "not represented intuitively, maybe we should group them and be able to drag them in the
     list, and validate if the rule order is valid ... autoreview can be a rule ... the toggle is just a heuristic, a
     shortcut", "how can we guarantee they are not contradictory?". Rules in Everyone, Each repo, Authors, Repo + author
@@ -235,7 +252,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     a repos × authors grid of what each PR gets, the deciding rule on hover. Replaces "Settings → Repos & rules: each rule
     reads as a sentence". Confirmed: "lgtm" (looks: specs/rules-groups-accepted.png, specs/rules-grid-accepted.png).
     Spec: `~/Workspace/pr-watch-tools/specs/rules-model.md`.
-16. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
+17. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
     The maintainer, after the dev board's web mockup: "why does devboard spring night look nicer than the pr-watch
     style?", "it's more than that", then "the light effect as well, shining progress bars and icons". Same features,
     places and words; only the look changes, in every theme: regular weight by default (bold only for a card's title, a

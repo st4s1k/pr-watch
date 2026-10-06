@@ -12,7 +12,7 @@ Nothing in the tests reaches GitHub or launchd, and nothing is left behind: `tes
 temp folder and fails if anything is left in it.
 
 ```bash
-tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 36 min at TEST_JOBS=4)
+tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 13 min at TEST_JOBS=4)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
 tests/run.sh errors.tests         # a feature's own tests (bin/errors/tests/), on the test kit: seconds
 tests/run.sh --changed bin/errors/model.py   # the tests that cover those files (tests/changed.py)

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The full suite runs in about 13 min
+- **Changed** The full test run takes about 13 min at 4 jobs (it took 44): five runs of the tests job in a row,
+  each 12 to 13 min. tests/run.sh, the development README and the building rules now say so. The goal stays
+  10 min; nothing you see in the app changes.
+
 ## v1.90.0 · 2026-10-06
 
 ### Lego foundation: a small host with hook points, features as plugins, a test kit, tests by changed files

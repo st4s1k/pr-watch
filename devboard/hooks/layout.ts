@@ -74,7 +74,7 @@ export const place = (n: Node, width: number, key: string) => placeAll(n, width)
 
 export const STEP_MS = 90                           // a list moves at most a row this often: a wheel step is a row
 
-// What a wheel tick or a scroll key does to the lists (Next up, Bugs, Released): only the list selected (a click in
+// What a wheel tick or a scroll key does to the lists (Queue, Bugs, Tools, Released): only the list selected (a click in
 // it) takes them. The wheel over it moves it a row a step, whatever the tick's size, no faster than one every STEP_MS
 // (`now`, `last`: the time now and of the last move); the arrow keys (no pointer, `by` ±1) a row, the page keys
 // (more) a page. At its top or bottom it keeps them, so the pane does not scroll. { key, to }: the list and its new

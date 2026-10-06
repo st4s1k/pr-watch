@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""settings.py [lane]: the session settings the dev board set for a runner's sessions (state/sessions.json, written by
+the board's runner lines; the maintainer, 2026-10-06: "it's the model and effort for the spawned sessions for build
+test and so on"): prints "<model> <effort> <workflows>" for run-queue.sh's session(), which reads it as each session
+starts (a session already running keeps its own). The lane: "" (the feature runner: its builds, fixes, rebases, the
+watchdog's doctors and the errors loop's triage) or bugs (the bug runner).
+
+  model      Claude Code's own name for it, from its /config list ("default": Claude Code's default, no --model)
+  effort     low, medium, high, xhigh or max (claude --effort)
+  workflows  on or off: on, the build prompt allows one workflow, for its review step only
+
+Missing, unreadable or not one of those: the default, default xhigh off. state/sessions.json:
+{"": {"model", "effort", "workflows": true|false}, "bugs": {...}}."""
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+
+FILE = paths.state("sessions.json")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT = {"model": "default", "effort": "xhigh", "workflows": False}
+MODEL = re.compile(r"^[A-Za-z0-9._\[\]-]{1,40}$")      # a /config name: no space, nothing a shell would read
+
+
+def lane(settings, name):
+    """One lane's settings, each part checked; what is not right is the default."""
+    got = settings.get(name) if isinstance(settings, dict) else None
+    got = got if isinstance(got, dict) else {}
+    model = got.get("model")
+    return {"model": model if isinstance(model, str) and MODEL.match(model) else DEFAULT["model"],
+            "effort": got.get("effort") if got.get("effort") in EFFORTS else DEFAULT["effort"],
+            "workflows": got.get("workflows") is True}
+
+
+def read(path=FILE):
+    """{"": the feature runner's, "bugs": the bug runner's}."""
+    try:
+        with open(path) as f:
+            settings = json.load(f)
+    except (OSError, ValueError):
+        settings = {}
+    return {name: lane(settings, name) for name in ("", "bugs")}
+
+
+if __name__ == "__main__":
+    s = read()[sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] == "bugs" else ""]
+    print(s["model"], s["effort"], "on" if s["workflows"] else "off")

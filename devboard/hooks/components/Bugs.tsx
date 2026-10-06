@@ -5,7 +5,5 @@ import { LISTS } from '../lists.ts'
 import { QueueList, type ListProps } from './QueueList.tsx'
 
 export function Bugs({ data, ...list }: ListProps & { data: BoardData }) {
-  const items = LISTS.bugs.items(data)
-  return <QueueList list="bugs" title="Bugs" items={items} count={items.length ? items.length + ' queued for the bug runner' : 'the bug runner\'s list'}
-    empty="No bugs queued." {...list} />
+  return <QueueList list="bugs" title="Bugs" items={LISTS.bugs.items(data)} empty="No bugs queued." {...list} />
 }

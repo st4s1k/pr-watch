@@ -1,0 +1,37 @@
+// The edge of an In flight card (the runner's, the bug runner's, the tools'): pulsing green while that runner works,
+// a Claude session of its own or a stage running (the maintainer, 2026-10-07: "I want a greeen pulsating border on
+// the in flights that are actually working"); grey while it restarts; red only when it really stopped; amber while
+// the bug runner is off; calm (dim) while it waits. Pure, no $.
+import type { BoardData, Flight, Tone } from './model.ts'
+
+export type FlightEdge = 'pulse' | 'dim' | Extract<Tone, 'inactive' | 'error' | 'warning'>
+
+// A stage runs: not a build a pause cut off (Pause and a network drop end the Claude sessions; a push, a release or
+// a suite goes on)
+const runs = (f: Flight | null | undefined, paused: boolean) =>
+  !!f && f.stages.some((x) => x.state === 'running' && !(paused && x.name === 'Build'))
+
+const hasSession = (d: BoardData, lane: string) => (d.sessions?.runner || []).some((s) => (s.lane || '') === lane)
+
+export function runnerEdge(d: BoardData): FlightEdge {
+  const r = d.runner
+  if (!r.running && !r.restarting) return 'error'
+  if (hasSession(d, '') || runs(d.flight, !!d.pause)) return 'pulse'
+  return r.restarting ? 'inactive' : 'dim'
+}
+
+export function bugEdge(d: BoardData): FlightEdge {
+  const b = d.bugs
+  if (!b) return 'dim'
+  if (b.runner.state === 'stopped') return 'error'
+  if (b.runner.state === 'off') return 'warning'
+  if (hasSession(d, 'bugs') || runs(b.flight, !!d.pause)) return 'pulse'
+  return b.runner.state === 'restarting' ? 'inactive' : 'dim'
+}
+
+// The tools' item works while it is built or checked; Merge and Live wait for the maintainer
+export const toolsEdge = (d: BoardData): FlightEdge => (runs(d.tools?.flight, false) ? 'pulse' : 'dim')
+
+// How far into its pulse a border is at a motion frame: 0 (full green) to 1 (its low green) and back, every 2 s
+export const PULSE_FRAMES = 16
+export const glow = (frame: number) => 1 - Math.abs((frame % PULSE_FRAMES) / (PULSE_FRAMES / 2) - 1)

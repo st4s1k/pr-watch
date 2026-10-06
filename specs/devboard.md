@@ -48,15 +48,23 @@ when the maintainer says so ("let's not rush with deleting stuff").
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
-4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails.
+4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
+   failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported
+   maybe?"; the API has no popup, a second pane that takes the keyboard is the closest) opens "Suite log · vX.Y.Z":
+   what failed first (each failed test or check, the last frame of its traceback and its first error lines; the
+   rerun's when it ran and failed, else the full run's), then the whole log, scrollable; Escape or Close closes it.
+   `board/suitelog.py <tag>` reads it from `sessions/suite-<sha7>.log`.
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
    in pr-watch's folders (`~/Workspace/pr-watch`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
    (folder, busy or idle), the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
    "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
-6. **Queue**: the next 5 items of WORK.md on origin/main with size and kind, the inbox, parked items (WORK.md's
-   Waiting for the maintainer), flaky tests (flaky.log).
+6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
+   waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
+   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the weekly groom
+   (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when.
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
    opens.
@@ -69,6 +77,27 @@ when the maintainer says so ("let's not rush with deleting stuff").
     in vX.Y.Z, parked; else done). × on each finished one (`errorwatch.py --clear <id>`), Clear done
     (`--clear-done`).
 
+11. **Tools** and **Tools in flight** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an
+    in flight at the bottom"): work.md's queue, the tools' own (built by hand, never through PR Watch's queue), as a
+    list beside Queue and Bugs, its first row the item being built; at the bottom, that item and its stages, a line
+    each: Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
+    /reload-plugins, the runner after its next restart). Whoever builds writes `state/tools-flight.json` at each stage
+    (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
+    line.
+
+The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
+and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
+Code's own list, /config's model row, never typed in; the effort low, medium, high, xhigh, max; workflows on, off),
+shown at once and written to `state/sessions.json` after the last of a run of presses. Buttons, not dropdowns: a
+Select's drawn width in the terminal cannot be known to fit the line. Watch's header says what the running session
+runs on.
+
+The In flight cards' edges (2026-10-07; the maintainer: "I want a greeen pulsating border on the in flights that are
+actually working"): the runner's, the bug runner's and the tools' pulse green while that runner works (a Claude
+session of its own, or a stage running; a build a pause cut off does not count), steady green with reduced motion
+(and in the Desktop app), calm while waiting, grey while restarting, red only when it really stopped (the bug
+runner's amber while it is off). A border is no Raster: the pane is drawn again 4 times a second while one pulses.
+
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
 <test>" or "builds paused by the gate until <time>".
@@ -80,6 +109,8 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
   with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in
-  a test.
+  a test. `devboard/check.sh` runs every check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7,
+  the native compiler, updated to its latest release once a day when online, before a check and never during one),
+  the plugin check and the readers' unittest; a failed type check names the TypeScript version that raised it.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

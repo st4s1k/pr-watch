@@ -4,7 +4,8 @@
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
 
-export type StageState = 'done' | 'running' | 'waits' | 'failed'
+// held: waits for the maintainer (the tools' Merge and Live)
+export type StageState = 'done' | 'running' | 'waits' | 'failed' | 'held'
 
 // One stage of an item's journey: Build, Check, Push, Release
 export type Stage = {
@@ -56,7 +57,10 @@ export type BugRunner = Runner & { state: string }
 export type QueueItem = { n: number; title: string; size: string; kind: string; building: boolean }
 export type Flaky = { time: string; commit: string; test: string }
 
-export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[] }
+// The weekly groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
+export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
+
+export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[]; groom?: Groom | null }
 
 export type Bugs = {
   runner: BugRunner
@@ -103,6 +107,10 @@ export type TestsJob = {
   next: string
 }
 
+// The tests job's suite log of a release (board/suitelog.py), for its own pane: what failed first (each failed test or
+// check, its first error lines), then the whole log, its first `cut` lines left out; `missing` says why there is none
+export type SuiteLog = { tag: string; path: string; failed: { name: string; lines: string[] }[]; log: string[]; cut: number; missing: string }
+
 export type RunnerSession = {
   label: string
   pid: string
@@ -110,7 +118,13 @@ export type RunnerSession = {
   cost?: number | null
   lane?: string
   steps?: string[]
+  how?: string                  // what it runs on: "opus · xhigh · workflows off"
 }
+
+// A runner's session settings (runner/settings.py, state/sessions.json): the model (Claude Code's own name; "default"),
+// the effort (low to max), workflows (on: the build's review as one workflow). "" the runner's, bugs the bug runner's
+export type SessionSetting = { model: string; effort: string; workflows: boolean }
+export type Settings = { '': SessionSetting; bugs: SessionSetting }
 
 export type OtherSession = {
   name: string
@@ -138,6 +152,12 @@ export type ErrorRow = {
 }
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number }
 
+// The tools' own queue (work.md, built by hand) and the item in flight there (state/tools-flight.json, which whoever
+// builds writes with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage
+// began ("00:14 · 12 min"), `branch` what it is built on
+export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string }
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null }
+
 export type BoardData = {
   now: string
   runner: Runner
@@ -159,4 +179,6 @@ export type BoardData = {
   tests_job?: TestsJob | null
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
+  tools?: Tools | null
+  settings?: Settings | null
 }

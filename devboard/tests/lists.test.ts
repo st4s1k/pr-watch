@@ -1,4 +1,4 @@
-// The lists that scroll (Next up, Bugs, Released) and the hit layers: a click selects a list, its keys and the wheel
+// The lists that scroll (Queue, Bugs, Tools, Released) and the hit layers: a click selects a list, its keys and the wheel
 // move it; a click anywhere else lets it go; with none selected the keys move the board.
 import { expect, test } from 'claude-code/testing'
 import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.ts'
@@ -8,11 +8,11 @@ import { PALETTES } from '../hooks/palette.ts'
 import { BUGS_BUILDING, LONG, MANY_RELEASES, queueBuilding, RUNNING, SHIPPING } from './fixtures.ts'
 import { board, click, drawBoard, drawn, edge, find, findAll, has, must, opened, rgb, said, stubs, texts } from './kit.tsx'
 
-test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at the ends', async ($, on) => {
-  expect(texts(must(board(LONG, 80, { tops: { next: 0 } }), 'next')).join('|')).toMatch(/1–4 of 10/)
-  expect(texts(must(board(LONG, 80, { tops: { next: 4 } }), 'next')).join('|')).toMatch(/5–8 of 10.*Item 5/)
-  expect(texts(must(board(LONG, 80, { tops: { next: 99 } }), 'next')).join('|')).toMatch(/7–10 of 10.*Item 7/)
-  expect(texts(must(board(RUNNING, 80), 'next')).join('|')).toMatch(/52 in the queue/)
+test('Queue holds the whole queue four at a time, numbered, its counts in its title; ▲ ▼ move it, and stop at the ends', async ($, on) => {
+  const first = (top: number) => said(must(board(LONG, 80, { tops: { queue: top } }), 'queue0'))
+  expect(texts(must(board(LONG, 80), 'queue')).slice(0, 2).join('|')).toBe('QUEUE|  10 waiting')
+  expect([first(0), first(4), first(99)].map((t) => t.slice(0, 10))).toEqual([' 1  Item 1', ' 5  Item 5', ' 7  Item 7'])
+  expect(texts(must(board(RUNNING, 80), 'queue')).slice(0, 2).join('|')).toBe('QUEUE|  3 waiting')
   stubs(on, [LONG])
   const ui = await opened($, 80)
   await ui.press({ key: 'q-down' })                                      // its ▲ ▼, drawn over its hit layer
@@ -25,18 +25,18 @@ test('Next up holds the whole queue four at a time; ▲ ▼ move it, and stop at
 test('a click in a list selects it, highlighted; then its keys scroll it a row or a page; one list at a time', async ($, on) => {
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING, releases: MANY_RELEASES }])
   const ui = await opened($, 140)
-  expect(await edge(ui, 'next')).toBeUndefined()
-  await click(ui, 'next')
-  expect(await edge(ui, 'next')).toBe('#93a5ff')                                         // the board's blue
-  expect((await ui.find({ key: 'next' }))?.props.backgroundColor).toBe(undefined)
-  await ui.key({ key: 'down', in: 'hit-next' })
-  expect(await drawn(ui, 'next')).toMatch(/2–5 of 10.*Item 2/)
-  await ui.key({ key: 'pagedown', in: 'hit-next' })
-  await ui.key({ key: 'pagedown', in: 'hit-next' })
-  expect(await drawn(ui, 'next')).toMatch(/7–10 of 10.*Item 7/)                         // stops at the bottom
+  expect(await edge(ui, 'queue')).toBeUndefined()
+  await click(ui, 'queue')
+  expect(await edge(ui, 'queue')).toBe('#93a5ff')                                         // the board's blue
+  expect((await ui.find({ key: 'queue' }))?.props.backgroundColor).toBe(undefined)
+  await ui.key({ key: 'down', in: 'hit-queue' })
+  expect(await drawn(ui, 'queue')).toMatch(/10 waiting +2 +Item 2/)
+  await ui.key({ key: 'pagedown', in: 'hit-queue' })
+  await ui.key({ key: 'pagedown', in: 'hit-queue' })
+  expect(await drawn(ui, 'queue')).toMatch(/10 waiting +7 +Item 7.*10 +Item 10/)           // stops at the bottom
   await click(ui, 'released')
   expect(await edge(ui, 'released')).toBe('#93a5ff')
-  expect(await edge(ui, 'next')).toBeUndefined()                                         // one at a time
+  expect(await edge(ui, 'queue')).toBeUndefined()                                         // one at a time
   await ui.key({ key: 'down', in: 'hit-released' })
   expect(await drawn(ui, 'released')).toMatch(/2–4 of 8.*v1\.72\.8/)
   await ui.press({ key: 'show' })                                                        // a button lets it go
@@ -47,27 +47,27 @@ test('a click anywhere but the selected list lets it go: the background, a plain
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
   for (const elsewhere of ['bg-root', 'bg-row-queues', 'flight', 'usage', 'tests', 'waiting', 'states', 'head', 'bg-board']) {
-    await click(ui, 'next')
-    expect(await edge(ui, 'next')).toBe('#93a5ff')
+    await click(ui, 'queue')
+    expect(await edge(ui, 'queue')).toBe('#93a5ff')
     await click(ui, elsewhere)
-    expect([elsewhere, await edge(ui, 'next')]).toEqual([elsewhere, undefined])
+    expect([elsewhere, await edge(ui, 'queue')]).toEqual([elsewhere, undefined])
   }
-  await click(ui, 'next')
-  await click(ui, 'next')                                                                // a second click keeps it
-  expect(await edge(ui, 'next')).toBe('#93a5ff')
+  await click(ui, 'queue')
+  await click(ui, 'queue')                                                                // a second click keeps it
+  expect(await edge(ui, 'queue')).toBe('#93a5ff')
   await click(ui, 'bugs')                                                                // another list takes it
-  expect([await edge(ui, 'next'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
+  expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
   await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })         // the gate's box too
   expect(await edge(ui, 'bugs')).toBeUndefined()
-  await click(ui, 'next')
+  await click(ui, 'queue')
   await ui.press({ key: 'b-down' })                                                      // a list's ▲ ▼ select that list
-  expect([await edge(ui, 'next'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
+  expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
 })
 
 test('every card and line has a hit layer over it; buttons and the gate box lie over the hit layers', async ($, on) => {
   stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'next', 'bugs', 'released', 'waiting', 'sessions', 'head', 'states']) {
+  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'queue', 'bugs', 'released', 'waiting', 'sessions', 'head', 'states']) {
     const kids = (await ui.find({ key: 'w-' + key }))?.children as { props: Record<string, unknown>; children: { props: Record<string, unknown> }[] }[]
     expect([key, kids[1]?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
     expect(kids[1]?.props.position).toBe('absolute')
@@ -90,47 +90,49 @@ test('with no list selected, a hit layer\'s arrow and page keys move the board: 
 })
 
 test('the wheel over a list moves it a row a step, slowly; at its ends it stays the list\'s; elsewhere the pane scrolls', () => {
-  const laid = board({ ...LONG, bugs: { ...BUGS_BUILDING } }, 80, { tops: { next: 0, bugs: 0 } })
-  const box = place(laid, 80, 'next')!
+  const laid = board({ ...LONG, bugs: { ...BUGS_BUILDING } }, 80, { tops: { queue: 0, bugs: 0 } })
+  const box = place(laid, 80, 'queue')!
   const pad = { x: 2, y: 1 }
   const over = { row: box.top + 3 + pad.y, column: box.left + 5 + pad.x }
-  const lists = { next: { n: 10, rows: 4 }, bugs: { n: 6, rows: 4 }, released: { n: 2, rows: 3 } }
+  const lists = { queue: { n: 10, rows: 4 }, bugs: { n: 6, rows: 4 }, tools: { n: 2, rows: 4 }, released: { n: 2, rows: 3 } }
   const base = { board: laid, cols: 80, offset: 0, pad, lists, now: 1000, last: 0 }
-  const at = (tops: object, by: number, now = 1000, last = 0, selected: 'next' | 'bugs' | null = 'next') =>
+  const at = (tops: object, by: number, now = 1000, last = 0, selected: 'queue' | 'bugs' | null = 'queue') =>
     wheel({ ...base, pointer: over, tops, by, now, last, selected })
-  expect(at({ next: 0 }, 1, 1000, 0, null)).toBe(null)                           // nothing selected: the pane scrolls
-  expect(at({ next: 0 }, 1, 1000, 0, 'bugs')).toBe(null)                         // another list selected: the pane too
-  expect(wheel({ ...base, tops: { next: 0 }, by: 1, selected: 'next' })).toEqual({ key: 'next', to: 1 })    // an arrow
-  expect(wheel({ ...base, tops: { next: 0 }, by: 20, selected: 'next' })).toEqual({ key: 'next', to: 4 })   // a page
-  expect(wheel({ ...base, tops: { next: 6 }, by: 1, selected: 'next' })).toEqual({ key: 'next', to: 6 })    // its end
-  expect(at({ next: 0 }, 1)).toEqual({ key: 'next', to: 1 })
-  expect(at({ next: 0 }, 5)).toEqual({ key: 'next', to: 1 })                    // a crowd of ticks is still one row
-  expect(at({ next: 3 }, -4)).toEqual({ key: 'next', to: 2 })
-  expect(at({ next: 0 }, 1, 1000, 1000 - STEP_MS + 1)).toEqual({ key: 'next', to: 0 })   // too soon after the last move
-  expect(at({ next: 0 }, -1)).toEqual({ key: 'next', to: 0 })                   // at the top: the list keeps the tick
-  expect(at({ next: 6 }, 1)).toEqual({ key: 'next', to: 6 })                    // at the bottom too
-  expect(wheel({ ...base, pointer: { ...over, row: over.row - 10 }, offset: 10, tops: { next: 0 }, by: 1, selected: 'next' })).toEqual({ key: 'next', to: 1 })
+  expect(at({ queue: 0 }, 1, 1000, 0, null)).toBe(null)                           // nothing selected: the pane scrolls
+  expect(at({ queue: 0 }, 1, 1000, 0, 'bugs')).toBe(null)                         // another list selected: the pane too
+  expect(wheel({ ...base, tops: { queue: 0 }, by: 1, selected: 'queue' })).toEqual({ key: 'queue', to: 1 })    // an arrow
+  expect(wheel({ ...base, tops: { queue: 0 }, by: 20, selected: 'queue' })).toEqual({ key: 'queue', to: 4 })   // a page
+  expect(wheel({ ...base, tops: { queue: 6 }, by: 1, selected: 'queue' })).toEqual({ key: 'queue', to: 6 })    // its end
+  expect(at({ queue: 0 }, 1)).toEqual({ key: 'queue', to: 1 })
+  expect(at({ queue: 0 }, 5)).toEqual({ key: 'queue', to: 1 })                    // a crowd of ticks is still one row
+  expect(at({ queue: 3 }, -4)).toEqual({ key: 'queue', to: 2 })
+  expect(at({ queue: 0 }, 1, 1000, 1000 - STEP_MS + 1)).toEqual({ key: 'queue', to: 0 })   // too soon after the last move
+  expect(at({ queue: 0 }, -1)).toEqual({ key: 'queue', to: 0 })                   // at the top: the list keeps the tick
+  expect(at({ queue: 6 }, 1)).toEqual({ key: 'queue', to: 6 })                    // at the bottom too
+  expect(wheel({ ...base, pointer: { ...over, row: over.row - 10 }, offset: 10, tops: { queue: 0 }, by: 1, selected: 'queue' })).toEqual({ key: 'queue', to: 1 })
   const bugs = place(laid, 80, 'bugs')!
   const overBugs = { row: bugs.top + 2 + pad.y, column: bugs.left + 3 + pad.x }
   expect(wheel({ ...base, pointer: overBugs, tops: { bugs: 0 }, by: 1, selected: 'bugs' })).toEqual({ key: 'bugs', to: 1 })
   expect(wheel({ ...base, pointer: overBugs, lists: { ...lists, bugs: { n: 3, rows: 4 } }, tops: {}, by: 1, selected: 'bugs' })).toBe(null)   // shown whole
-  expect(wheel({ ...base, pointer: overBugs, tops: {}, by: 1, selected: 'next' })).toBe(null)   // over Bugs while Next up is selected
+  expect(wheel({ ...base, pointer: overBugs, tops: {}, by: 1, selected: 'queue' })).toBe(null)   // over Bugs while Next up is selected
   const flight = place(laid, 80, 'flight')!
-  expect(wheel({ ...base, pointer: { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, tops: {}, by: 1, selected: 'next' })).toBe(null)
+  expect(wheel({ ...base, pointer: { row: flight.top + 1 + pad.y, column: flight.left + 3 + pad.x }, tops: {}, by: 1, selected: 'queue' })).toBe(null)
 })
 
-test('Bugs beside Next up: its items, the one being built in the running blue with a light along it, no inbox line of its own', async ($, on) => {
+test('Bugs beside Queue: its counts, its first row the bug being built (a spinner, its title in the running blue with a light along it, "building"), the rest numbered from 1', async ($, on) => {
   const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
   const list = must(tree, 'bugs')
-  expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1–4 of 6')
+  expect(texts(list).slice(0, 2).join('|')).toBe('BUGS|  1 building · 5 waiting')
   expect(isList('bugs') && !!find(tree, 'hit-bugs')).toBe(true)                    // a list: a click selects it
-  const row = must(list, 'bugs1')
-  const n = findAll(row, 'Text')[0]
-  expect([said(n), n?.props?.color, n?.props?.bold]).toEqual([' 2  ', 'permission', true])
-  expect(findAll(row, 'Raster')[0]?.props).toMatchObject({ key: 'shine-bugs', columns: 12 })
+  const row = must(list, 'bugs0')
+  expect(findAll(row, 'Raster').map((r) => r.props?.key)).toEqual(['spin-bugs', 'shine-bugs'])
+  expect(moving.find((m) => m.key === 'spin-bugs')?.draw).toEqual({ kind: 'spin' })
+  expect(findAll(row, 'Raster')[1]?.props).toMatchObject({ columns: 12 })
+  expect(findAll(row, 'Text').map((t) => [said(t).trim(), t.props?.color]).filter(([t]) => t).at(-1)).toEqual(['building', 'permission'])
+  expect(said(must(list, 'bugs1'))).toMatch(/^ 1  Bug number 3 +S · bug *$/)
   expect(moving.find((m) => m.key === 'shine-bugs')?.draw).toEqual({ kind: 'shimmer', text: 'Bug number 2', live: true })
   expect(find(list, 'bugs-m0')).toBeUndefined()                                   // its inbox items are in the list (progress.py)
-  expect(findAll(must(board(queueBuilding(RUNNING), 140), 'next0'), 'Raster')[0]?.props?.key).toBe('shine-next')   // Next up's too
+  expect(findAll(must(board(queueBuilding(RUNNING), 140), 'queue0'), 'Raster')[1]?.props?.key).toBe('shine-queue')   // Queue's too
   const p = PALETTES.dark
   expect(shimmerCells('Bug', p, 0).map((c) => rgb(c[1]!))).toEqual([rgb(p.blue), rgb(p.blue), rgb(p.blue)])   // still: plain blue
   expect(shimmerCells('Bug number 2', p, 6).some((c) => rgb(c[1]!) !== rgb(p.blue))).toBe(true)
@@ -138,5 +140,5 @@ test('Bugs beside Next up: its items, the one being built in the running blue wi
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'shine-bugs' }))?.type).toBe('Raster')
   await ui.press({ key: 'b-down' })
-  await has(ui, 'Bug number 5')
+  await has(ui, 'Bug number 6')
 })

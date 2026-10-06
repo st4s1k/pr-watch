@@ -1,6 +1,6 @@
 // devboard: /devboard opens a pane with everything the pr-watch development flow runs: both runners and their items
 // in flight, the tests job, the week's usage and its gate, the queue and the bugs, what shipped, what waits on the
-// side, and the sessions and the log behind buttons. Every number comes from `progress.py --peek --json`, read every
+// side, PR Watch's error records the runner triaged, and the sessions and the log behind buttons. Every number comes from `progress.py --peek --json`, read every
 // 5 s while the pane is open; every 30 s while it is closed, for one line under the prompt and the toasts.
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box.
@@ -20,7 +20,7 @@ import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
 import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
-import { endQuestion, errorPrompt, handedOver, type ErrorRecord } from './prompts.ts'
+import { endQuestion } from './prompts.ts'
 import { board, letGo, look, moveList, PANE, paths, select, statusText, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
@@ -110,29 +110,19 @@ async function endSession($: EngineInterface, s: RunnerSession) {
   await refresh($)
 }
 
-// PR Watch's new error records (runner/errorwatch.py: new or failing again, open, not while the health check is red,
-// one message per 10 min, one session of those the board is open in) go to this session as a prompt of their own, a
-// turn once it is idle; then acknowledged in PR Watch, so its Errors panel shows what the board did not catch. A
-// hand-over that fails makes them new again.
-async function handErrors($: EngineInterface) {
-  const errorwatch = board.tools + paths.errorwatch
-  let found: ErrorRecord[] = []
+// × and Clear done on the Errors card (runner/errorwatch.py --clear <id> | --clear-done): gone at once, then read again
+async function clearErrors($: EngineInterface, id: string) {
+  const gone = (e: { id: string; done: boolean }) => e.done && (id === '*' || e.id === id)
+  if (board.data) board.data = { ...board.data, errors: (board.data.errors || []).filter((e) => !gone(e)) }
+  $.ui.invalidate('ui.render')
   try {
-    const r = await $.process.run(['/usr/bin/python3', errorwatch, '--take'], { cwd: board.tools, timeoutMs: 30000 })
-    found = r.exitCode === 0 ? JSON.parse(r.stdout || '[]') : []
+    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.errorwatch, ...(id === '*' ? ['--clear-done'] : ['--clear', id])],
+      { cwd: board.tools, timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
   } catch (err) {
-    return
+    $.ui.toast('Could not clear the error' + (id === '*' ? 's' : '') + ': ' + message(err))
   }
-  if (!found.length) return
-  const ids = found.map((x) => x.id)
-  try {
-    await $.prompt.submit({ text: errorPrompt(found) })
-    const acked = await $.process.run(['/usr/bin/python3', errorwatch, '--ack', ...ids], { cwd: board.tools, timeoutMs: 30000 })
-    $.ui.toast(handedOver(found.length, Number(acked.stdout) > 0))
-  } catch (err) {
-    await $.process.run(['/usr/bin/python3', errorwatch, '--untake', ...ids], { cwd: board.tools, timeoutMs: 30000 })
-    $.ui.toast('Dev board: could not hand the new PR Watch errors over: ' + message(err))
-  }
+  await refresh($)
 }
 
 // The toasts: on the 30 s timer, from the last read; each event once per session, kept as a notification
@@ -191,6 +181,10 @@ function actions($: EngineInterface): BoardActions {
       $.ui.invalidate('ui.render')
     },
     dismiss: (key) => dismiss($, key),
+    clearError: (id) => {
+      letGo()
+      return clearErrors($, id)
+    },
     end: (s) => {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
@@ -216,7 +210,6 @@ export function register(on: On) {
     $.clock.every(CLOSED_EVERY_MS, async () => {
       if (!board.isOpen) await refresh($)       // open, the pane's own reads keep the data fresh
       await tell($)
-      if (board.isOpen) await handErrors($)
     })
     $.clock.every(FRAME_MS, () => tick($))
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up

@@ -24,6 +24,7 @@ GATE = os.path.join(STATE, "gate.json")             # the usage gate's numbers (
 HEALTH = os.path.join(STATE, "health.json")         # the health check (runner/health.py)
 TESTS_JOB = os.path.join(STATE, "tests-job.json")   # the tests job's state, for the dev board
 FLAKY = os.path.join(STATE, "flaky.log")            # tests that failed in a full run and passed alone
+ERRORS = os.path.join(STATE, "errors.json")         # PR Watch's error records the runner triaged, and what became of each
 PAUSED = os.path.join(STATE, "PAUSED")              # the dev board's Pause
 STOP = os.path.join(STATE, "STOP")                  # the feature runner stops after its item
 STOP_BUGS = os.path.join(STATE, "STOP-bugs")        # the bug runner stops after its item

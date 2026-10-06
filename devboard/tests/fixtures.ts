@@ -1,6 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
-// waiting, building, stopped; the tests job running, passed, failed, off. Nothing real runs.
-import type { BoardData, Bugs, Flight, Stage, StuckRow, TestsJob } from '../hooks/model.ts'
+// waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
+// triaged. Nothing real runs.
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -148,5 +149,18 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
 
-export const ERR = { id: 'abc123', severity: 'warning', source: 'background reviews', message: 'Background review of x #1: a step was refused: git log',
-  detail: 'git -C /w log --oneline -3', fixHint: 'The session went on without it.', link: 'https://example.test/pull/1', failingSince: '2026-10-06T17:52:29Z', count: 1 }
+// PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
+// bug it queued being built, a network drop, a bug fixed
+const AT = '2026-10-06T21:14:00'
+export const ERROR_ROWS: ErrorRow[] = [
+  { id: 'e4', time: '21:40', severity: 'error', source: 'background reviews', message: 'Background review of x #2: the session ended with no answer',
+    link: null, outcome: null, status: 'being looked at', done: false },
+  { id: 'e3', time: '21:12', severity: 'warning', source: 'background reviews', message: 'Background review of x #1: a step was refused: git log',
+    link: 'https://example.test/pull/1', status: 'building', done: false,
+    outcome: { kind: 'bug', text: 'Background reviews may run git log.', title: 'Background reviews may run git log.', at: AT } },
+  { id: 'e2', time: '20:58', severity: 'warning', source: 'GitHub', message: 'gh api: could not resolve host', link: null, status: 'done', done: true,
+    outcome: { kind: 'network', text: 'GitHub did not answer for 2 min', title: null, at: AT } },
+  { id: 'e1', time: '19:30', severity: 'critical', source: 'watcher', message: 'The watcher did not reload', link: null, status: 'fixed in v1.88.1',
+    done: true, outcome: { kind: 'bug', text: 'A failed watcher reload is critical.', title: 'A failed watcher reload is critical.', at: AT } },
+]
+export const WITH_ERRORS: BoardData = { ...SHIPPING, errors: ERROR_ROWS, errors_counts: { handled_today: 3, in_progress: 2, done: 2 } }

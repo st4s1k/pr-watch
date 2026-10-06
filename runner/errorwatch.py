@@ -1,17 +1,24 @@
 #!/usr/bin/python3
-"""errorwatch.py: the installed PR Watch's new error records, for the dev board to hand to the session it is open in
-(the maintainer, 2026-10-06: "I want actually the devboard to monitor the error log and notify the session it is
-opened in when new errors arrive", then "yes").
+"""errorwatch.py: the installed PR Watch's new error records, for the runner's errors loop to triage (run-queue.sh
+errors; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ... orchestrator"), and what became of
+each, for the dev board's Errors card (runner/errorstore.py, state/errors.json).
 
-  errorwatch.py --take       the records to tell now, as JSON, marked told; [] when there is nothing to tell yet
-  errorwatch.py --ack ID…    handed over: acknowledged in PR Watch's own Errors, so its panel shows only what the board
-                             did not catch (the maintainer: "can the devboard ack the errors so that I would see what
-                             errors were not caught by the devboard?"); prints how many, 0 while PR Watch has no command
+  errorwatch.py --take                  the records to triage now, as JSON, marked told and kept; [] when none yet
+  errorwatch.py --outcome ID KIND TEXT  the triage's word on one: KIND bug, already, network, known or other; for bug
+                                        and already TEXT is the item's exact bold title
+  errorwatch.py --settle ID…            after a triage that ended READY: those with an outcome acknowledged in PR Watch
+                                        (as --ack), those without given back (as --untake); prints the batch in words
+  errorwatch.py --ack ID…               acknowledged in PR Watch's own Errors; prints how many, 0 while it has no command
+  errorwatch.py --untake [ID…]          given back: they come again in the next batch; no ID: every one taken and not
+                                        settled (a loop stopped mid-batch)
+  errorwatch.py --list                  every record kept, newest first, with where it is now, as JSON
+  errorwatch.py --clear ID              that record's finished entries out of the store; prints how many
+  errorwatch.py --clear-done            every finished entry out of the store; prints how many
 
-The board depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
-devboard, devboard is for development only"): it uses PR Watch's public command, pr-watch-ctl.sh `errors --json`
-and `errors-ack` (v1.89.0), the maintainer's choice ("so pr-watch-ctl.sh then? for the error ack", "yes"); PR Watch
-knows nothing of the board.
+The runner depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
+devboard, devboard is for development only"): it uses PR Watch's public command, pr-watch-ctl.sh `errors --json` and
+`errors-ack` (v1.89.0), the maintainer's choice ("so pr-watch-ctl.sh then? for the error ack", "yes"); PR Watch
+knows nothing of the runner.
 """
 import datetime
 import fcntl
@@ -21,13 +28,15 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import errorstore  # noqa: E402
 import paths  # noqa: E402
 
 CTL = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
 STATE = paths.state(".errors-told.json")
 HEALTH = paths.HEALTH
-EVERY = 600                                             # s: at most one message per 10 min
+EVERY = 600                                             # s: at most one batch per 10 min
 SEVERE = ("warning", "error", "critical")
+WORDS = {"bug": "bug queued", "already": "already queued", "network": "network", "known": "known", "other": "other"}
 
 
 def ctl(*args):
@@ -40,13 +49,13 @@ def ctl(*args):
 
 
 def records():
-    """PR Watch's open error records (not acknowledged, not recovered), [] when it cannot say."""
+    """PR Watch's error records; None when it cannot say."""
     code, out = ctl("errors", "--json")
     try:
-        found = json.loads(out) if code == 0 else []
+        found = json.loads(out) if code == 0 else None
     except ValueError:
-        return []
-    return [r for r in found if isinstance(r, dict)]
+        return None
+    return [r for r in found if isinstance(r, dict)] if isinstance(found, list) else None
 
 
 def is_open(r):
@@ -84,7 +93,11 @@ def shown(r):
 
 def take(now):
     state = load()
-    found = [r for r in records() if r.get("id")]
+    found = records()
+    kept = errorstore.load()
+    if found is not None and errorstore.gone(kept, {r.get("id") for r in found if is_open(r)}, now):
+        errorstore.save(kept)                           # given back, then closed in PR Watch meanwhile: settled
+    found = [r for r in found or [] if r.get("id")]
     if state is None:                                   # the first run: what is there is known, nothing is said
         save({"told": {r["id"]: r.get("failingSince") or r.get("firstSeen") for r in found}, "sent": None})
         return []
@@ -98,35 +111,88 @@ def take(now):
         state["told"][r["id"]] = r.get("failingSince") or r.get("firstSeen")
     state["sent"] = now.isoformat(timespec="seconds")
     save(state)
-    return [shown(r) for r in new]
+    taken = [shown(r) for r in new]
+    errorstore.remember(kept, taken, now)
+    errorstore.save(kept)
+    return taken
 
 
 def ack(ids):
     """Acknowledged through PR Watch's own command: how many (a record that fails again later is no longer
-    acknowledged there, and is told again here)."""
+    acknowledged there, and is taken again here)."""
     code, out = ctl("errors-ack", *ids)
     return int(out.strip()) if code == 0 and out.strip().isdigit() else 0
 
 
-def untake(ids):
+def untake(ids, now):
+    kept = errorstore.load()
+    ids = ids or errorstore.pending(kept)
     state = load()
     if state:
         for i in ids:
             state["told"].pop(i, None)
         state["sent"] = None
         save(state)
+    errorstore.give_back(kept, ids, now)
+    errorstore.save(kept)
+
+
+def outcome(i, kind, text, now):
+    if kind not in errorstore.KINDS:
+        sys.exit(f"errorwatch.py --outcome: the kind is one of {', '.join(errorstore.KINDS)}, not {kind!r}")
+    kept = errorstore.load()
+    if not errorstore.decide(kept, i, kind, " ".join(text.split())[:300], now):
+        sys.exit(f"errorwatch.py --outcome: no record {i} was taken")
+    errorstore.save(kept)
+
+
+def settle(ids, now):
+    """After READY: what has an outcome acknowledged in PR Watch, what has none given back; the batch in words."""
+    kept = errorstore.load()
+    decided = {i: (errorstore.newest(kept, i) or {}).get("outcome") for i in ids}
+    done, left = [i for i in ids if decided[i]], [i for i in ids if not decided[i]]
+    if done:
+        ack(done)
+    if left:
+        untake(left, now)
+    counts = {}
+    for i in done:
+        counts[decided[i]["kind"]] = counts.get(decided[i]["kind"], 0) + 1
+    words = [f"{n} {WORDS.get(k, k)}" for k, n in counts.items()]
+    if left:
+        words.append(f"{len(left)} with no outcome: again in the next batch")
+    return ", ".join(words) or "nothing to settle"
+
+
+def log_lines():
+    try:
+        return open(paths.QUEUE_LOG).read().splitlines()
+    except OSError:
+        return []
 
 
 def main(argv, now=None):
     now = now or datetime.datetime.now()
+    cmd, args = (argv[:1] or [""])[0], argv[1:]
     with open(STATE + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if argv[:1] == ["--take"]:
+        if cmd == "--take":
             print(json.dumps(take(now)))
-        elif argv[:1] == ["--ack"]:
-            print(ack(argv[1:]) if argv[1:] else 0)
-        elif argv[:1] == ["--untake"]:
-            untake(argv[1:])
+        elif cmd == "--outcome" and len(args) >= 3:
+            outcome(args[0], args[1], " ".join(args[2:]), now)
+        elif cmd == "--settle":
+            print(settle(args, now))
+        elif cmd == "--ack":
+            print(ack(args) if args else 0)
+        elif cmd == "--untake":
+            untake(args, now)
+        elif cmd == "--list":
+            print(json.dumps(errorstore.listing(errorstore.load(), log_lines())))
+        elif cmd == "--clear-done" or (cmd == "--clear" and args):
+            kept = errorstore.load()
+            n = errorstore.clear(kept, log_lines(), args[0] if cmd == "--clear" else None)
+            errorstore.save(kept)
+            print(n)
         else:
             sys.exit(__doc__.strip().splitlines()[0])
 

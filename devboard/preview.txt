@@ -1,4 +1,4 @@
-devboard 0.6.5 preview, drawn as plain text: node preview.mjs <json> <columns> [sessions] [log] [bars=one|two]
+devboard 0.6.5 preview, drawn as plain text: node preview.mjs <json> <columns> [sessions] [log] [errors] [bars=one|two]
 [select=<list>] [only=<card>]. Since 1.0.0 it has the plugin draw the pane (its TSX components, through `claude plugin
 test` on a copy in a temp folder, a second or two), then lays the drawing out as text.
 

@@ -191,11 +191,12 @@ ASK_MINUTES = 3                                        # no claim this long afte
 TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(os.path.expanduser("~"), ".local", "bin"))
 WATCH = os.path.join(HERE, "watch-prs.py")
 PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass, then stop. pr-watch started this \
-session in the background (tmux session {name}); its session id is {session}.
-It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
-its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a background session" has each step).
+session in the background (tmux session {name}); its session id is {session}. It runs in don't-ask mode: a Bash \
+call that is not one plain command is refused. So each call is one command with its values written in: no ;, &&, \
+$(...), VAR=value or a backslash before a space (quote that argument); git runs in this folder: no git -C (the \
+skill's "In a background session" has each step).
 {why}
-pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
+pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs} (the reference repos: only it).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
 nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
@@ -206,8 +207,7 @@ the mark and the release), also when it found nothing new: its mark records that
 Only an early stop (a gate, an error) ends otherwise, even one before start-pass: after it, end-pass with --no-mark; \
 before it, {watch} release {repo} {pr} {session}. That tells pr-watch the pass is over.
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
-this pass).
-The pass has {limit} minutes; then pr-watch stops this session.
+this pass). The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and \
 ask questions. This window closes {stay} minutes after the release."""
 

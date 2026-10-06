@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a queued Review now outlasts a check with nothing new passes again
+- **Fixed** The test that a Review now waiting in the queue survives a check with nothing new, then starts as a full
+  review, failed since "Review now on every PR card, always": it put the waiting entry in line without the "full"
+  mark a press writes, so the check dropped it as a plain recheck. The entry now looks like a real press. The test's
+  checks and the app are unchanged.
+
 ## v1.81.4 · 2026-10-06
 
 ### The test that a new file stays small passes again

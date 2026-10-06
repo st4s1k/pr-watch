@@ -41,6 +41,8 @@ The full suite: three tests job runs under 15 min, or cut more.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **check.no-personal-or-company-strings-in-tracked-files fails on v1.87.5.** *(S · bug)* Found by the tests job, the full suite on release v1.87.5 (2026-10-06 20:09): the check "no-personal-or-company-strings-in-tracked-files" of tests/run.sh failed, no test: personal or company strings above (WORK.md:79, WORK.md:81, WORK.md:284, WORK.md:306, WORK.md:315, tests/test_sessionhistory.py:230 and :241 (the user id as a bare number)). WORK.md's lines are queue items quoting the maintainer's repo names: say "a repo's card" instead. New items can no longer bring them: runner/queue-add.py scrubs these words since 2026-10-06. Every tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that brought it: its release notes); the check stays as it is.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that Review now on your own PR runs a full review passes again
+- **Fixed** The test that a second Review now on your own PR, at a head already reviewed, runs a full private
+  review failed since "Review now on every PR card, always": it then asked for the public Review now while that
+  second pass still ran, so it got "its review runs already" in place of "is your own PR". It now waits for the
+  pass to end first. The test's checks and the app are unchanged.
+
 ## v1.81.6 · 2026-10-06
 
 ### A queued review starts at once while its queue has a free worker

@@ -82,7 +82,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
     background sessions are off (automatic review off, auto_review.background false, tmux, claude or the skill missing);
   - two queues, PR reviews (other people's PRs) and My PRs (private reviews of yours), each run up to
-    auto_review.at_once[prs|mine] passes side by side (1 to 4, default 1; a lower number stops none that runs): while a
+    auto_review.at_once[prs|mine] passes side by side (1 to 8, default 1; a lower number stops none that runs): while a
     queue has a free slot, its smallest queued PR starts, unless one waited auto_review.max_wait (15 min) or longer
     (counted while it could start): those go first, oldest first; one queue never waits for the other. A repo with its
     own folder (repos[].folder) takes one pass at a time there (its other PRs wait for it; another repo's start), in its
@@ -167,12 +167,14 @@ import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
 import reviewmodels  # noqa: E402
+from reviewqueues import queue_of  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
+import sessionmemory  # noqa: E402
 import startsoon  # noqa: E402
 import switchoff  # noqa: E402
 
@@ -998,11 +1000,6 @@ def tick(config, needs, now=None, fresh=None, skip=()):
         return said + start_next(prwatch.reread(config), needs, now, skip)   # switches as they are now, not at the start
 
 
-def queue_of(entry):
-    """The queue a pass or a queued PR is in: "mine" (a private review of your own PR), else "prs"."""
-    return "mine" if entry.get("private") else "prs"
-
-
 def folder_of(config, record):
     """The folder a running pass works in: its own (own_copy()), else the one it started in (a record from before
     "where": its repo's folder, or pr-watch's clone)."""
@@ -1303,6 +1300,7 @@ def settle(config, sessions, now):
                            detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
                            fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
                            state_dir=config["state_dir"])
+    sessionmemory.sample(sessions)                        # each running pass's peak memory, for its end line
     return said
 
 

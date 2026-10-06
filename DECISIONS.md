@@ -590,23 +590,28 @@ shipped is in `CHANGELOG.md`.
   Why: asked with the rule above and left out of it, since both sides shared the PR's start and findings files; each
   push the channel's review had read got a second private review of the same head, the token cost the maintainer
   keeps asking to cut ("be more conservative on the token usage").
-- **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 4, default 1.**
+- **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 8, default 1.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
   busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews
   (`auto_review.at_once.prs`, `.mine`).
   Each queue starts its next PR while it has a free slot; neither waits for the other; within a queue the order
   stays. A pass in pr-watch's clone works in a worktree of its own; a folder of yours (repos[].folder) takes one pass
-  at a time. A lower number stops nothing that runs. A higher number asks first, in the page's dialog ("More workers
-  use more of your Claude usage: up to N sessions run at the same time", OK / Cancel); after an OK a raise
-  stays quiet for 1 day, then 1 week, then 4 weeks (each later OK 4 weeks), kept in the state folder. A lower number
-  never asks.
+  at a time. A lower number stops nothing that runs. A higher number asks first, in the page's dialog, as an action
+  ("Add another PR-review worker?", "5 reviews would run at the same time, each using your Claude usage.", Cancel
+  focused / "Add a worker"); after a yes a raise stays quiet for 1 day, then 1 week, then 4 weeks (each later yes 4
+  weeks), kept in the state folder. Past 4 it asks every time, also in that quiet time, and says what each review of
+  that queue took on this Mac: the average peak memory of its last 10 passes (sampled at each turn of the sessions,
+  kept in sessions.log with their end; "not known yet" with fewer than 3). A lower number never asks.
   Why: the maintainer: "I want to manage queues as well, just like horizontal scaling with pods, I want to choose how
   many agents work at the same time for given jobs, like PR reviews and My PRs"; then "need a pop-up warning as well,
   that increasing the number may increase session usage, after the number is set and user acknowledged, need a
   backoff timer that won't show this warning again, but only for increasing". The look: "a big number and arrows
   up/down like OpenShift pod number configuration near the title of the queue (up/down) N workers" (picked A of
   `specs/workers-accepted.png`), "just the symbol bigger no need for the shape in the background". It replaces "your PRs only after every
-  pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn").
+  pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn"). Up to 8: the
+  maintainer: "also why is max workers 4?" (no reason was written down: 4 was a cautious cap), then "want that" to 8,
+  with what each extra one costs above 4, and "question should sound like 'Add an extra worker'" (look
+  `specs/workers8-accepted.png`, "lgtm").
 - **A queued review starts at once while its queue has a free worker.** The check queues each repo's events right
   after it read that repo and runs the start step there (`bin/startsoon.py`: the same start step, start.lock and
   checks as Review now: the switches, the working hours, the limits, the wait for an author, a head already
@@ -1291,6 +1296,8 @@ shipped is in `CHANGELOG.md`.
   its base.
   And by about 2 KB for My PRs' Auto review (`ui/mineswitches/`: its switch next to the title and the panel's row,
   which Auto-rebase's now shares, its Settings field and its "?" words): a switch the maintainer asked for by name.
+  And by about 1.3 KB for the question before more workers (`ui/workers/`, with the ring and its CSS it took out of
+  index.html: "Add another PR-review worker?", past 4 what each review took on this Mac): ▲ must ask at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

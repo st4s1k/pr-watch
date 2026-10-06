@@ -3864,7 +3864,7 @@ class PrivateReview(unittest.TestCase):
 class AtOnce(unittest.TestCase):
     """The maintainer: "just like horizontal scaling with pods, I want to choose how many agents work at the same
     time for given jobs, like PR reviews and My PRs". Two queues, each with its own number at once
-    (auto_review.at_once, 1 to 4, default 1): a private review never waits for a teammate's PR, nor the other way
+    (auto_review.at_once, 1 to 8, default 1): a private review never waits for a teammate's PR, nor the other way
     round; a pass in pr-watch's clone works in a worktree of its own; your own folder takes one pass at a time."""
     cycle, set_clock, sessions, started, closed, new_pr, stop, said = (
         Background.cycle, Background.set_clock, Background.sessions, Background.started, Background.closed,
@@ -4021,12 +4021,12 @@ class AtOnce(unittest.TestCase):
                                 f"background; print([e['pr'] for e in background.in_order({entries!r})])"])
         self.assertEqual(ordered.stdout, "[5, 4, 3, 2, 1]\n", ordered.stderr)
 
-    def test_the_number_at_once_reads_1_to_4_and_anything_else_as_1(self):
+    def test_the_number_at_once_reads_1_to_8_and_anything_else_as_1(self):
         cases = [None, {}, {"prs": 2}, {"prs": 9, "mine": 0}, {"prs": "3", "mine": True}, {"prs": "x"}, "2"]
         read = self.box.run(["/usr/bin/python3", "-c", "import sys; sys.path.insert(0, 'bin'); import prwatch; "
                              f"print([[prwatch.at_once({{'auto_review': {{'at_once': c}}}}, q) for q in ('prs', 'mine')]"
                              f" for c in {cases!r}])"])
-        self.assertEqual(read.stdout, "[[1, 1], [1, 1], [2, 1], [4, 1], [3, 1], [1, 1], [1, 1]]\n", read.stderr)
+        self.assertEqual(read.stdout, "[[1, 1], [1, 1], [2, 1], [8, 1], [3, 1], [1, 1], [1, 1]]\n", read.stderr)
 
 
 class NoSecondEntry(unittest.TestCase):

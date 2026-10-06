@@ -2362,7 +2362,7 @@ class BackgroundSessions(unittest.TestCase):
         data = self.api.status()
         self.assertEqual(data["background"], {"active": True, "why": None, "failing": None, "wanted": True,
                                               "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
-                                              "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
+                                              "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         running = pr(data, "api", 209)
         self.assertEqual((running["turn"], running["reason"]), ("reviewing", "Starting in the background"),
                          "no lock posted yet")
@@ -2390,12 +2390,12 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(self.api.call("/api/status")[1]["background"],
                          {"active": False, "why": "the pr-review skill is not installed", "failing": None, "wanted": True,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
-                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
+                          "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         self.box.edit_config(lambda c: c["auto_review"].update(enabled=False))
         self.assertEqual(self.api.call("/api/status")[1]["background"],
                          {"active": False, "why": "automatic review is off", "failing": None, "wanted": False,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
-                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
+                          "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
 
     def test_a_pass_that_ended_after_the_read_leaves_reviewing_now(self):
         """Seen live: the pass ran steps 3 to 6 in under 2 minutes; the cards, read at its step 2, still said
@@ -2774,7 +2774,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(api.call("/api/status")[1]["background"],
                          {"active": False, "why": "tmux is not installed", "failing": None, "wanted": True,
                           "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
-                          "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
+                          "atOnce": {"prs": 1, "mine": 1}, "atOnceMost": 8, "raiseQuiet": None})
         code, answer = api.call("/api/setup/fix", {"action": "brew-tmux"})
         self.assertEqual(code, 200, answer)
         self.assertEqual(self.box.lines("brew.log"), [["install", "tmux"]])
@@ -2812,8 +2812,10 @@ class AtOnceWarning(unittest.TestCase):
     def test_a_raise_asks_ok_saves_and_the_quiet_time_grows(self):
         code, answer = self.set("prs", 2)
         self.assertEqual((code, answer["ok"]), (200, False))
-        self.assertEqual(answer["ask"]["sub"], "More workers use more of your Claude usage: up to 3 sessions "
-                                               "run at the same time.", "2 PR reviews and 1 of yours")
+        self.assertEqual({key: answer["ask"][key] for key in ("title", "sub", "yes", "always", "costs")},
+                         {"title": "Add another PR-review worker?", "yes": "Add a worker", "always": False, "costs": [],
+                          "sub": "2 reviews would run at the same time, each using your Claude usage."},
+                         "an action (the maintainer: \"question should sound like 'Add an extra worker'\")")
         self.assertEqual(answer["ask"]["quietUntil"], stamp(self.moment + timedelta(days=1)), "said in its small line")
         self.assertEqual((self.numbers(), self.quiet_until()), (None, None), "Cancel: nothing saved")
         code, answer = self.set("prs", 2, ack=True)
@@ -2839,16 +2841,16 @@ class AtOnceWarning(unittest.TestCase):
             code, answer = self.set(queue, n)
             self.assertEqual((code, answer["message"]), (200, said), answer)
         self.assertEqual((self.numbers(), self.quiet_until()), ({"prs": 1, "mine": 1}, None))
-        for bad in ({"queue": "all", "n": 2}, {"queue": "prs", "n": 5}, {"queue": "prs", "n": 0},
+        for bad in ({"queue": "all", "n": 2}, {"queue": "prs", "n": 9}, {"queue": "prs", "n": 0},
                     {"queue": "prs", "n": "2"}, {"queue": "prs", "n": True}):
             with self.subTest(bad=bad):
                 code, answer = self.api.call("/api/action", dict(bad, action="at-once"))
-                self.assertEqual((code, answer["message"]), (400, "which queue and number (1 to 4)?"))
+                self.assertEqual((code, answer["message"]), (400, "which queue and number (1 to 8)?"))
 
-    def test_a_settings_save_that_raises_asks_first_and_checks_1_to_4(self):
+    def test_a_settings_save_that_raises_asks_first_and_checks_1_to_8(self):
         _, saved = self.api.call("/api/config")
         self.assertEqual(saved["defaults"]["auto_review"]["at_once"], {"prs": 1, "mine": 1}, "missing: 1 each")
-        self.assertEqual(saved["rules"]["auto_review.at_once.prs"]["most"], 4)
+        self.assertEqual(saved["rules"]["auto_review.at_once.prs"]["most"], 8)
         raised = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": 1, "mine": 2}))
         code, answer = self.api.call("/api/config", {"config": raised})
         self.assertEqual((code, answer["ok"], bool(answer.get("ask"))), (400, False, True))
@@ -2857,13 +2859,65 @@ class AtOnceWarning(unittest.TestCase):
         self.assertEqual((code, answer["ok"]), (200, True), answer)
         self.assertEqual((self.numbers(), self.quiet_until()),
                          ({"prs": 1, "mine": 2}, stamp(self.moment + timedelta(days=1))))
-        for value, error in ((5, "a whole number from 1 to 4"), (0, "a whole number from 1 to 4"), ("", None)):
+        for value, error in ((9, "a whole number from 1 to 8"), (0, "a whole number from 1 to 8"), (8, None),
+                             ("", None)):
             wrong = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": value}))
             code, answer = self.api.call("/api/config", {"config": wrong, "check": True})
             self.assertEqual(answer["errors"].get("auto_review.at_once.prs"), error, value)
         empty = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": ""}))
         self.assertEqual(self.api.call("/api/config", {"config": empty, "check": True})[1]["config"]["auto_review"]
                          ["at_once"], {"prs": 1, "mine": 1}, "empty: its default")
+        both = dict(saved["config"], auto_review=dict(saved["config"]["auto_review"], at_once={"prs": 2, "mine": 5}))
+        code, answer = self.api.call("/api/config", {"config": both})   # in the quiet time, but My PRs goes past 4
+        self.assertEqual((code, answer["ask"]["title"], answer["ask"]["yes"], answer["ask"]["always"]),
+                         (400, "Add more workers?", "Add workers", True))
+        self.assertEqual(answer["ask"]["sub"], "7 reviews would run at the same time, each using your Claude usage.")
+        self.assertEqual(answer["ask"]["costs"], [{"reviews": "private reviews of your PRs", "mb": None, "of": None}])
+        self.assertEqual(self.numbers(), {"prs": 1, "mine": 2}, "nothing saved")
+
+    def passes(self, *peaks):
+        """sessions.log: a finished review of someone else's PR per peak (MB), as the watcher writes it."""
+        first, self.ran = getattr(self, "ran", 0) + 1, getattr(self, "ran", 0) + len(peaks)
+        with open(os.path.join(self.box.state, "sessions.log"), "a") as log:
+            for n, peak in enumerate(peaks, first):
+                at = stamp(self.moment - timedelta(hours=1))
+                log.write(json.dumps({"at": at, "event": "start", "tmux": f"pr-watch-api-{n}", "session": f"s-{n}",
+                                      "repo": "api", "pr": n, "kind": "full"}) + "\n")
+                log.write(json.dumps({"at": at, "event": "end", "tmux": f"pr-watch-api-{n}", "why": "finished",
+                                      "peakMB": peak}) + "\n")
+
+    def test_past_4_it_asks_every_time_and_says_what_each_review_took_here_up_to_8(self):
+        """The maintainer: "also why is max workers 4?", then "want that" to up to 8, and above 4 the question says
+        roughly what each extra worker costs (specs/workers8-accepted.png, 2): the average peak memory of the
+        queue's last 10 reviews on this Mac, "not known yet" with fewer than 3; inside the quiet time too."""
+        self.set("prs", 2, ack=True)                      # a yes: quiet for a day
+        for n in (3, 4):
+            code, answer = self.set("prs", n)
+            self.assertEqual((code, answer["message"]), (200, f"PR reviews: {n} workers"), "up to 4: quiet")
+        code, answer = self.set("prs", 5)
+        self.assertEqual((code, answer["ok"], self.numbers()), (200, False, {"prs": 4}), "past 4: asks, saves nothing")
+        self.assertEqual({key: answer["ask"][key] for key in ("title", "sub", "yes", "always", "past", "least")},
+                         {"title": "Add another PR-review worker?", "yes": "Add a worker", "always": True, "past": 4,
+                          "least": 3, "sub": "5 reviews would run at the same time, each using your Claude usage."})
+        self.assertEqual(answer["ask"]["costs"], [{"reviews": "PR reviews", "mb": None, "of": None}], "not known yet")
+        self.passes(380, 400)
+        self.assertEqual(self.set("prs", 5)[1]["ask"]["costs"][0]["mb"], None, "2 reviews: not known yet")
+        self.passes(420)
+        self.assertEqual(self.set("prs", 5)[1]["ask"]["costs"], [{"reviews": "PR reviews", "mb": 400, "of": 3}])
+        code, answer = self.set("prs", 5, ack=True)
+        self.assertEqual((code, answer["message"], self.numbers()), (200, "PR reviews: 5 workers", {"prs": 5}))
+        code, answer = self.set("prs", 8)
+        self.assertEqual((answer["ask"]["title"], answer["ask"]["yes"]), ("Add 3 more PR-review workers?", "Add workers"))
+        code, answer = self.set("prs", 8, ack=True)
+        self.assertEqual((code, answer["message"], self.numbers()), (200, "PR reviews: 8 workers", {"prs": 8}))
+        self.assertEqual((answer["status"]["background"]["atOnce"]["prs"], answer["status"]["background"]["atOnceMost"]),
+                         (8, 8), "the page greys ▲ at 8")
+        code, answer = self.set("prs", 9, ack=True)
+        self.assertEqual((code, answer["message"], self.numbers()), (400, "which queue and number (1 to 8)?", {"prs": 8}))
+        code, answer = self.set("mine", 5)
+        self.assertEqual((answer["ask"]["title"], answer["ask"]["costs"]),
+                         ("Add 4 more My PRs workers?", [{"reviews": "private reviews of your PRs", "mb": None, "of": None}]),
+                         "My PRs: its own reviews, none so far")
 
 
 class Terminal(unittest.TestCase):

@@ -157,7 +157,7 @@ AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "backg
                  "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "", "open_channel": True,
                  "effort": "", "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},   # model, effort: "": Claude Code's
                  "mine": {"on": True}}                 # My PRs' Auto review (bin/minereview.py)
-AT_ONCE_MOST = 4                                       # auto_review.at_once: passes at once per queue, 1 to this
+AT_ONCE_MOST = 8                                       # auto_review.at_once: passes at once per queue, 1 to this
 AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
 AT_ONCE_QUIET = (1, 7, 28)                             # days a raise asks nothing after the 1st, 2nd, 3rd+ OK

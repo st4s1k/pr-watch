@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import queuefile  # noqa: E402
 
 path, position, item = sys.argv[1], int(sys.argv[2]), open(sys.argv[3]).read()
-lane = queuefile.lane_of(item.split("\n", 1)[0])
+lane = queuefile.lane_of(item)
 m = queuefile.TAG.search(item)
 if m and m.group(2) != "bug" and not item.lstrip().startswith("**Move-out:") and "Confirmed:" not in item:
     sys.stderr.write(f"warning: queued without a Confirmed: line (the maintainer's yes to its look or behaviour): "

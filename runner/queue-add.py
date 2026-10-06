@@ -119,7 +119,7 @@ def main():
     if name.startswith("flaky-") and flakes_parked():
         print("parked: named in flaky.log, not queued, until the in-place writes item and the suite's set-up item are on main")
         return
-    lane = queuefile.lane_of(text.split("\n", 1)[0])
+    lane = queuefile.lane_of(text)
     inbox = lane_paths(lane)[1]
     if groom.rank(text) is None:
         sys.exit(f"no *(size · kind)* tag in: {text[:80]}")

@@ -1,4 +1,4 @@
-# PR Watch as lego: features with contracts, a three-layer topology, tests per feature
+# PR Watch's plugin architecture: a small core, features as plugins, tests per feature
 
 Queued 2026-10-06 (the foundation, step 1 below; the maintainer: "yes").
 
@@ -38,7 +38,7 @@ readable, with a beautifully simple and clear topology".
   that mounts each feature's `routes.py`; `index.html` a shell; `dashboard/ui/<feature>/` the feature's components.
 - A guard test fails a build whose imports go up, sideways into a feature's insides, or round in a cycle.
 
-## Features are plugins, the host is small (the dev board's model)
+## Features are plugins, the host is small (the dev board's model; the textbook name: a plugin, or microkernel, architecture; core's adapters: ports and adapters)
 
 The maintainer: "you see that we don't have to retest the whole terminal code to test the dashboard? even though the
 dashboard is a part of the terminal, its modular, component, plugin". The dev board plugs into Claude Code through
@@ -71,3 +71,26 @@ PR Watch the same way:
    health; then the watcher, server.py's routes and index.html per feature.
 
 Every step: no visible change; the tour, docs and the suite stay green; each item says the time its tests take.
+
+## Words (2026-10-06, the maintainer: "is there a better terminology than lego? a more proffessional one?", then "yes")
+
+Plugin architecture: the core, its hook points, features as plugins. Not "lego" in specs, items, ARCHITECTURE.md or
+DECISIONS from now on (the shipped v1.90.0 "Lego foundation" keeps its name in the changelog).
+
+## Typed contracts (the maintainer: "yes to all")
+
+- Each move-out types its feature's contract as it moves: type hints on its api.py and its hook payloads; the first
+  move-out sets up pyright (a fast Python type checker, run in the tests on this Mac only, never shipped).
+- The dashboard's JavaScript gets types through JSDoc comments that `tsc` (TypeScript 7, the native compiler) checks
+  in the tests; still no build step and no Node in what ships.
+- The data the dashboard gets from the server is described once; a test checks both sides against it.
+
+## The long run, per part (the maintainer: "for PR watch and for devboard and for dev tools I mean, in the long run")
+
+- PR Watch: stays Python (it runs on the Mac's own Python with nothing to install; TypeScript would mean shipping
+  Node). Types come with the move-outs, as above.
+- The dev board: TypeScript; its readers (board/*.py) move into it, so the board reads the runner's state typed and
+  without a Python process every 5 s; /progress becomes a board command that runs without a Claude turn.
+- The dev tools: the runner (run-queue.sh, about 550 lines of bash) moves to TypeScript in steps while it runs, sharing
+  one typed description of its state with the board.
+- Order: the PR Watch types with each move-out; the board's readers after 2026-10-06's merges; the runner last.

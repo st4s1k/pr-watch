@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.91.0 · 2026-10-07
 
 ### Channels retire: pr-watch carries each finding's talk itself, shown under the finding
 - **Changed** No more channels: no channel box, no Open channel, no join line to copy. pr-watch tells the Claude

@@ -1626,9 +1626,9 @@ def build(cwd, key, tickets, facts, now, joined=(), regs=(), state='', jira_seen
     if not at['ok']:
         # No story to draw: the repo's stories still, to pick one from
         if at.get('root'):
-            stories, loose = story_list(tickets, at['service'], at['head'], '', facts.local(at['root']),
-                                        list_sessions(facts, state, {at['service']})[0])
-            at = dict(at, stories=stories, no_story=loose)
+            sessions, me = list_sessions(facts, state, {at['service']})
+            stories, loose = story_list(tickets, at['service'], at['head'], '', facts.local(at['root']), sessions)
+            at = dict(at, stories=stories, no_story=loose, me=me)     # me: the board keeps this session's pick under its id
             del at['root'], at['head']
         return at
     root, service, head, pinned, folder, used = at['root'], at['service'], at['head'], at['pinned'], at['folder'], at['used']

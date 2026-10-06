@@ -21,23 +21,30 @@ test('two active subtasks carry the edge, the others none', () => {
   expect(edges).toEqual([['sub-ABC-101', '▎'], ['sub-ABC-102', '▎'], ['sub-ABC-103', ' ']])
 })
 
-test('the branches card: a tree per repo from its default branch, named, other stories dim', () => {
+test('the branches card: a tree per repo from its default branch, every repo named when there are several, other stories dim', () => {
   const rows = cardOf(board(BOARD, 95, []), 'stack')
   const lines = rows.map((r) => said(r).replace(/ {2,}.*$/, '').trimEnd())
   expect(lines[0]).toBe('BRANCHES')
   expect(lines).toContain('⎇ acme-platform · main')                         // another repo: named
-  expect(lines).toContain('⎇ main')                                          // this repo: the branch alone
-  expect(rows.find((r) => r.key === 'stack-main')?.segs.at(-1)).toEqual({ t: 'main', b: true, c: 'blue' })      // the default branch in blue
+  expect(lines).toContain('⎇ acme-invoices · main')                         // this repo too, as there are two
+  expect(rows.find((r) => r.key === 'stack-acme-invoices · main')?.segs.at(-1)).toEqual({ t: 'main', b: true, c: 'blue' })   // the default branch in blue
   const other = rows.find((r) => r.key === 'stack-acme-platform · main')
   expect(other?.segs.slice(1)).toEqual([{ t: 'acme-platform', b: true }, { t: ' · ', d: true }, { t: 'main', b: true, c: 'blue' }])
-  const mine = rows.findIndex((r) => r.key === 'stack-main')
+  const mine = rows.findIndex((r) => r.key === 'stack-acme-invoices · main')
   expect(rows[mine - 1]?.segs).toEqual([])                                  // a blank line parts one repo's tree from the next
   expect(rows.filter((r) => !r.segs.length).length).toBe(1)                 // and only there
   const full = rows.map(said)
-  const at = lines.indexOf('⎇ main')
+  const at = lines.indexOf('⎇ acme-invoices · main')
   expect(full[at + 1]).toMatch(/^╰─ #149 {2}ABC-98 +other story$/)
   expect(full[at + 2]).toMatch(/^ {3}╰─ #150 {2}ABC-99 +other story$/)
   expect(full[at + 3]).toMatch(/^ {6}╰─ #152 {2}ABC-102 {2}Publish revision.* +● CI running$/)
+})
+
+test('with one repo the branches card names only the default branch', () => {
+  const one = { ...BOARD, stack: BOARD.stack.filter((c) => c.repo === 'acme-invoices') }
+  const rows = cardOf(board(one, 95, []), 'stack')
+  expect(said(rows[1])).toBe('⎇ main')
+  expect(rows.filter((r) => !r.segs.length).length).toBe(0)                 // one tree: no blank line
 })
 
 test('PR numbers carry a dot in their colour; Needs you lists the PRs to act on, Approved the approved ones', () => {

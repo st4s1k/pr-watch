@@ -10,6 +10,7 @@ export const board = {
   reader: '',                          // read.py's path, set once the session is a service repo
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
+  restored: false,                     // the pick this session kept ($.store pick:<session id>) was looked for
   known: false,                        // a story was found: only then do the timers read
   isOpen: false,
   data: null as Data | null,           // read.py's last answer

@@ -77,7 +77,7 @@ export type BoardData = {
 }
 
 // No story to draw: why, and the repo's stories to pick one from
-export type NoBoard = { ok: false; why: string; service?: string; stories?: StoryRow[]; no_story?: string[] }
+export type NoBoard = { ok: false; why: string; service?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
 
 export type Data = BoardData | NoBoard
 

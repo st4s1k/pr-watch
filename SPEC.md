@@ -192,4 +192,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.16.1 branches card, clearer** (the maintainer: "would be nice to have a separation between branches, or coloring,
   blue for main, it's unclear a bit when you look at it the first time"): the default branch at each tree's root is
   blue, the repo before it stays plain, and a blank line parts one repo's tree from the next.
+- **0.17.0 the pick is kept; every repo named** (the maintainer: "it would be nice to persist the state of the opened
+  story, it resets to branch by default"; "if we have multiple repos involved, mention the name of the repo always in
+  stack"): a story picked in the Stories view, by `/ticketboard KEY` or by the tool is kept in `$.store` under
+  `pick:<session id>` (read.py's `me`, now in a no-board answer too) and read again after the module's first read, so a
+  reload (every merge into the linked folder) or a resume shows it; "back to branch" keeps ''. The branches card names
+  every tree's repo, this one's too, whenever it holds more than one.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

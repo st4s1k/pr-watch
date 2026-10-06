@@ -198,4 +198,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `pick:<session id>` (read.py's `me`, now in a no-board answer too) and read again after the module's first read, so a
   reload (every merge into the linked folder) or a resume shows it; "back to branch" keeps ''. The branches card names
   every tree's repo, this one's too, whenever it holds more than one.
+- **0.18.0 every repo with the key is read** (the maintainer: "don't understand why API-013 new branches are displayed
+  like this", "the ticket is in pending and the subtask too, but the ticketboard shows 100% green", then yes to the
+  fix): the "Not listed" line is gone. A subtask gets a row in every repo beside this one with a branch carrying its
+  key, after the repos its Where names, named by what the repo's name adds (`acme-platform` beside
+  `acme-billing`: platform). API-013: API-3853's architecture #5 and platform #359 show, the bar 41/42.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

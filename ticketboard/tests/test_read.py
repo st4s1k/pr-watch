@@ -768,13 +768,25 @@ class SeveralRepos(unittest.TestCase):
         s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'ABC-103')
         self.assertEqual(s['waits'], 'platform #353 merge, then 0.1.60 release')
 
-    def test_a_branch_in_a_repo_no_where_names_is_flagged(self):
+    def test_a_repo_with_a_branch_of_the_key_gets_its_own_row_named_in_where_or_not(self):
         refs = {'acme-invoices': ['feature/ABC-102', 'main'], 'acme-platform': ['feature/ABC-101', 'main'],
                 'acme-billing': ['feature/ABC-103-fix', 'main'], 'acme-tools': ['main']}
-        b = board(facts=facts_with(refs=refs, siblings=['acme-billing', 'acme-invoices', 'acme-platform', 'acme-tools']))
-        # acme-platform's feature/ABC-101 is read: ABC-101's Where names platform
-        self.assertEqual(b['unlisted'], [{'repo': 'acme-billing', 'branches': ['feature/ABC-103-fix']}])
-        self.assertEqual(board()['unlisted'], [])
+        prs = {'acme-billing': {'feature/ABC-103-fix': {'number': 7, 'state': 'OPEN', 'baseRefName': 'main', 'title': '[ABC-103] Fix',
+                                                        'url': 'https://github.example/acme/acme-billing/pull/7'}}}
+        b = board(facts=facts_with(refs=refs, repo_prs=prs, siblings=['acme-billing', 'acme-invoices', 'acme-platform', 'acme-tools']))
+        rows = [(s['id'], s['part'], s['repo']) for s in b['subtasks'] if s['key'] == 'ABC-103']
+        self.assertEqual(rows, [('ABC-103', 'invoices', '/work/acme-invoices'), ('ABC-103@billing', 'billing', '/work/acme-billing')])
+        billing = next(s for s in b['subtasks'] if s['id'] == 'ABC-103@billing')
+        self.assertEqual((billing['branch'], billing['state']), ('feature/ABC-103-fix', 'waits review · PR #7'))
+        # ABC-101's Where names platform, read there already: no second row
+        self.assertEqual([s['id'] for s in b['subtasks'] if s['key'] == 'ABC-101'], ['ABC-101'])
+        self.assertNotIn('unlisted', b)
+
+    def test_a_repo_alias_is_what_its_name_adds(self):
+        self.assertEqual(read.repo_alias('acme-billing', 'acme-platform'), 'platform')
+        self.assertEqual(read.repo_alias('acme-billing', 'acme-architecture'), 'architecture')
+        self.assertEqual(read.repo_alias('acme-billing', 'acme-trading'), 'trading')
+        self.assertEqual(read.repo_alias('acme-invoices', 'tools'), 'tools')
 
 
 if __name__ == '__main__':

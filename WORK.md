@@ -41,8 +41,6 @@ The full suite: three tests job runs under 15 min, or cut more.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **check.no-personal-or-company-strings-in-tracked-files fails on v1.87.5.** *(S · bug)* Found by the tests job, the full suite on release v1.87.5 (2026-10-06 20:09): the check "no-personal-or-company-strings-in-tracked-files" of tests/run.sh failed, no test: personal or company strings above (WORK.md:79, WORK.md:81, WORK.md:284, WORK.md:306, WORK.md:315, tests/test_sessionhistory.py:230 and :241 (the user id as a bare number)). WORK.md's lines are queue items quoting the maintainer's repo names: say "a repo's card" instead. New items can no longer bring them: runner/queue-add.py scrubs these words since 2026-10-06. Every tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that brought it: its release notes); the check stays as it is.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.
@@ -78,9 +76,9 @@ item says its size and kind after its title; a new item goes in by the same rule
    Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
    Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
 4. **Next to Auto-fix, the card says the finding waits for a session on the PR's branch.** *(S · polish)* The maintainer, on
-   billing #69's card (2026-10-06): "why is nothing happening". The line "No Claude session on
-   feature/API-3853-voided-paid-bet: the next one you open there is told at its first prompt" read as if nothing was
-   going on, beside "billing: busy" (sessions open in the folder, on another branch). TELL.none
+   a repo's card (2026-10-06): "why is nothing happening". The line "No Claude session on
+   <branch>: the next one you open there is told at its first prompt" read as if nothing was
+   going on, beside "<repo>: busy" (sessions open in the folder, on another branch). TELL.none
    (dashboard/ui/channel/channel.js, and wherever the card draws who pr-watch tells) reads "The finding waits for a
    session on <branch>; the first one you open there gets it." ("The 2 findings wait" when several are open); when a
    session is open in the repo's folder on another branch, it adds "<names> on <their branch>". This replaces the
@@ -90,7 +88,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    maintainer: "autofix why did I toggle it? what's the point?" (it sat on with nothing on the branch), then
    "yes" to moving the line next to the switch.
    Tests: the note next to Auto-fix names the branch and what waits, and the channel box does not; a session on another branch is named with its branch.
-   Confirmed: "yes" (2026-10-06, to the line "The finding waits for a session on feature/API-3853-voided-paid-bet; the
+   Confirmed: "yes" (2026-10-06, to the line "The finding waits for a session on <branch>; the
    first one you open there gets it."), then "yes queue it" to Channels retire, which cut the rest.
 5. **Health's Check again says it is checking, then what came of it.** *(S · polish)* The maintainer (2026-10-06): "when
    I'm in errors view, I press check, get no visual feedback, that it's checking or what, mystery to me". Today
@@ -283,7 +281,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     loads; no cut tile name at 600 px.
 
 15. **A PR card's actions in one bar at its foot; each finding's two on one row under it.** *(M · polish)* The
-    maintainer (2026-10-06), on billing #69's card: "buttons are all over the place": 9 controls in 6 places
+    maintainer (2026-10-06), on a repo's card: "buttons are all over the place": 9 controls in 6 places
     (Review now on the title line, Reopen terminal and Export in a fact line, Copy and Close in the channel box, Copy
     as prompt and the mark select on the finding's right, Auto-fix and Copy all as prompt at the foot). Spec: one bar
     at the card's foot, above it a 1 px line: the Auto-fix switch left; right: Review now (the primary button), Copy
@@ -305,7 +303,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 17. **Channels retire: pr-watch carries each finding's talk itself, shown under the finding.** *(L · behaviour)* The
     maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what do channels
     do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session on the PR's
-    branch (v1.77.0; actions.log: billing #62, platform #358, orders #153 each told, answered within about 1 min,
+    branch (v1.77.0; actions.log: three PRs in three repos each told, answered within about 1 min,
     closed with every ack), then "yes queue it" to these three lines: what you'll see: no channel box, no Open
     channel, no join line; each finding's talk shows under it on the card; Send to channel becomes "Send to my
     session". What happens by itself: pr-watch tells the session on your PR's branch, as now; your session answers
@@ -314,7 +312,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     says delete it. Spec: `~/Workspace/pr-watch-tools/specs/channels-leave.md` (the idea, the DECISIONS to change:
     "Open channel on a My PRs card", "A channel never leaves a side waiting on nobody", "open-channel ships with
     pr-watch", "Send to channel", "Review before the push" and "A private review with nothing left to answer ends its
-    session by itself", their channel lines). The answer command: e.g. `pr-watch reply billing 62 f1 "fixed
+    session by itself", their channel lines). The answer command: e.g. `pr-watch reply <repo> 62 f1 "fixed
     locally"`, said in each message pr-watch sends (bin/devtell.py's templates); pr-watch types it into the review's
     window as the channel's messages are today, and the review's answer goes back the same way. The talk under a
     finding: one plain line per message, "<who> · <time> · <text>", newest last, folded past 3. Gone: channel files,

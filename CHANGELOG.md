@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The personal-strings check passes again
+- **Fixed** The check "no personal or company strings in tracked files" failed on v1.87.5: queue items in WORK.md
+  named a team repo and a work branch, and a test's process list used the user id as a process id. They now say
+  "a repo's card", "<repo>" and "<branch>", and the test uses 600; the check is unchanged.
+
 ## v1.87.5 · 2026-10-06
 
 ### Tests: the fake gh a third cheaper, no 10 s wait for Chrome, larger parts for shared setups

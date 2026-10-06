@@ -72,6 +72,10 @@ limited() {                         # the last session stopped on the account's 
   tail -5 "$LAST_OUT" "$LAST_OUT.err" 2>/dev/null | grep -q -i "usage limit\\|hit your .*limit\\|limit reached\\|rate limit"
 }
 
+offline() {                         # the last session died on the network or the API (no network, VPN off, an outage)
+  tail -3 "$LAST_OUT" 2>/dev/null | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network"
+}
+
 named() {                           # named <suite log>: each failed test and its first error line, in queue.log
   /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
 }
@@ -182,8 +186,9 @@ fix_tree() {                        # a clean worktree at <sha> for a fix sessio
 }
 
 rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<sha> onto <onto> in ../pr-watch-fix; a clash that
-  local F="$FIX"                    # is not only docs pictures gets one short session; REBASED=<new sha>, 1 when it fails
-  fix_tree "$1"
+  local F="$FIX" wait=300           # is not only docs pictures gets one short session; REBASED=<new sha>, 1 when it fails
+  while :; do                       # a session the network or the API dropped: the same rebase again later, never a stop
+  fix_tree "$1"                     # (2026-10-06: the Mac offline for an hour; the maintainer: "yes go")
   { git -C "$F" "${CL[@]}" rebase -q --onto "$2" "$3" >/dev/null 2>&1 || "$T/runner/rebase-resolve.sh" "$F"; } \
     && { REBASED=$(git -C "$F" rev-parse HEAD); return 0; }
   say "  ${1:0:7} clashes with main ($(git -C "$F" diff --name-only --diff-filter=U | tr '\n' ' ')): a short session settles it"
@@ -192,7 +197,11 @@ rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<s
     READY*) REBASED=$(echo "$RESULT" | awk '{print $2}')
       git -C "$F" merge-base --is-ancestor "$2" "$REBASED" 2>/dev/null && return 0 ;;
   esac
-  git -C "$F" rebase --abort 2>/dev/null; return 1
+  git -C "$F" rebase --abort 2>/dev/null
+  offline || return 1
+  say "  the network or the API is down: the rebase again in $((wait / 60)) min"
+  sleep "$wait"; wait=$(( wait * 2 > 3600 ? 3600 : wait * 2 )); quiet_git -C "$REPO" fetch -q origin
+  done
 }
 
 queue_flakes() {                    # queue_flakes <sha> <log>: each test that failed in <log> but passed alone is a bug,
@@ -423,7 +432,7 @@ Your item: $item" build
           git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
           tries=$((tries - 1)); sleep 1800; continue
         fi
-        if tail -3 "$LAST_OUT" | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network"; then
+        if offline; then
           say "  the network or the API is down: the same item again in $((wait_net / 60)) min"
           git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
           tries=$((tries - 1)); sleep "$wait_net"; wait_net=$(( wait_net * 2 > 3600 ? 3600 : wait_net * 2 )); continue

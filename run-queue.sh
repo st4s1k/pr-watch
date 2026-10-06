@@ -205,6 +205,8 @@ push_only() {                       # push <sha> to main (under ship_lock: one r
 release_cut() {                     # release main's head as the next version
   quiet_git -C "$REPO" fetch -q origin
   local sha last next; sha=$(git -C "$REPO" rev-parse origin/main); last=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+  git -C "$REPO" show "$sha:CHANGELOG.md" | grep -m1 '^## ' | grep -q '^## Unreleased' || {   # a test-only fix writes no
+    say "  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)"; return 0; }   # section
   if git -C "$REPO" show "$sha:CHANGELOG.md" | awk '/^## Unreleased/{u=1; next} /^## /{u=0} u' | grep -q '\*\*Added\*\*'; then
     next=$(echo "$last" | awk -F. '{printf "%s.%d.0", $1, $2 + 1}')
   else

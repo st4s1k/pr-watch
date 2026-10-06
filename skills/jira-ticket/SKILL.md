@@ -174,7 +174,9 @@ A story's status comment follows the user's status template when they have one (
 It posts through REST v3 as Atlassian document format: `#### heading`, `**bold**`, `` `code` ``, `[text](url)` and
 bare URLs, `- ` and `1. ` lists (a numbered list that continues after a code block keeps its numbering), tables
 with a `|---|` line, and ```` ```sql ```` code blocks. Lines inside one paragraph keep their line breaks. It prints
-the status, the comment id and the link; open the link so the user sees it. Why v3: a REST v2 body is wiki markup,
+the status, the comment id and the link; open the link so the user sees it. Jira rejects inline code combined with bold
+(HTTP 400 on the whole comment); the script drops the bold on code inside `**...**`. Found 2026-10-06 on a story's
+status comment. Why v3: a REST v2 body is wiki markup,
 so backticks show as literal characters. The token is read inside the script, never put on a command line.
 2026-10-05, the maintainer: "update the ticket with what we did".
 

@@ -2191,13 +2191,24 @@ class Background(unittest.TestCase):
         shown = self.box.run(["tmux", "-L", "pr-watch", "display-message", "-p", "-t", f"={name}:", "#{pane_dead}"])
         return shown.stdout.strip() == "1"
 
+    def go_on(self, mode):
+        """The fake Claude Code of a cycle run with FAKE_CLAUDE="<mode>-later" does <mode> now."""
+        with open(os.path.join(self.box.fake, f"claude.{mode}"), "w"):
+            pass
+
     def fail_now(self):
         """The fake Claude Code of a cycle run with FAKE_CLAUDE="fail-later" exits now, as "fail" does, and its pane is
         dead: a session that died between two checks. With "fail" it would die during the check that started it
         (right after its repo's look: bin/startsoon.py), and that check's end would clean it up."""
-        with open(os.path.join(self.box.fake, "claude.fail"), "w"):
-            pass
+        self.go_on("fail")
         self.assertTrue(self.box.wait_for(lambda: self.dead("pr-watch-api-215"), step=0.1), "Claude Code exited")
+
+    def pass_now(self):
+        """The fake Claude Code of a cycle run with FAKE_CLAUDE="pass-later" does its pass now, and the pass is over: a
+        pass that ended between two checks. With "pass" it would end during the check that started it (right after its
+        repo's look: bin/startsoon.py), and that check's end may read the session's log before the test wrote it."""
+        self.go_on("pass")
+        self.assertTrue(self.pass_over("pr-watch-api-215"), "its pass ended")
 
     def test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since(self):
         self.cycle(FAKE_CLAUDE="fail-later")
@@ -2633,8 +2644,8 @@ class Background(unittest.TestCase):
 
     def test_a_step_the_session_was_refused_is_in_the_errors_panel_once(self):
         """Seen live: a background session was refused six steps (don't-ask mode), and nothing told the person."""
-        self.cycle()
-        self.assertTrue(self.pass_over("pr-watch-api-215"))
+        self.cycle(FAKE_CLAUDE="pass-later")
+        self.pass_now()                                                     # it ends between two checks
         denied = self.DENIED
         long = "gh api graphql -f query='mutation($id:ID!){minimizeComment(input:{subjectId:$id})}' -F id=" + "x" * 90
         self.transcript("pr-watch-api-215", ("Bash", {"command": "rm /state/status"}, denied),

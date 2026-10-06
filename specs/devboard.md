@@ -11,8 +11,9 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 
 ## What it is
 
-A mod (Claude Code 2.1.287+): one hooks module in JavaScript that Claude Code runs inside the session. No server, no
-port, no HTML page. It shows in the terminal (IntelliJ's too) and in the Desktop app's Code tab; text only (Box,
+A mod (Claude Code 2.1.287+): one hooks module (`hooks/register.tsx`, TypeScript since 1.0.0, the board drawn by one
+TSX component per part in `hooks/components/`) that Claude Code runs inside the session. No server, no port, no HTML
+page. It shows in the terminal (IntelliJ's too) and in the Desktop app's Code tab; text only (Box,
 Text, Button), so both draw it. Rejected: a stdlib HTTP server with its own page (the first version of this spec):
 a second app to keep. Rejected again (2026-10-05) after a web mockup (`restyle-devboard-reference.png`) and a test in
 IntelliJ's built-in preview: the maintainer, "now I want the devboard to be terminal only, do the best you can". The
@@ -20,7 +21,7 @@ pane takes that mockup's look as far as the terminal allows: round-bordered card
 true-colour Raster bars with a moving light while a step runs.
 
 - **One reader:** `progress.py --peek --json` gives every number the mod shows (it gains `--json`). The mod runs it
-  with `$.process.run` and only draws: no file parsing in JavaScript. live.log is 1 MB and grows; progress.py reads
+  with `$.process.run` and only draws: no file parsing in the mod. live.log is 1 MB and grows; progress.py reads
   it, the mod never does.
 - **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
   folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
@@ -70,7 +71,8 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 - Reads only; the one action is ending a session the runner started (asks first). Start, stop and park stay
   commands (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
-- One file per part past 400 lines. Tests with `claude plugin test`, stubbing `process.run` with progress.py's JSON:
-  each block's words, a stopped runner, a failed test, the End question; nothing real runs in a test.
+- One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
+  with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in
+  a test.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

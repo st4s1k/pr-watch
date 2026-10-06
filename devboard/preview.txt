@@ -1,5 +1,6 @@
-devboard 0.6.5 preview, drawn as plain text by the same layout code the pane uses (node preview.mjs <json> <columns>
-[bars=one|two] [select=<list>] [only=<card>]).
+devboard 0.6.5 preview, drawn as plain text: node preview.mjs <json> <columns> [sessions] [log] [bars=one|two]
+[select=<list>] [only=<card>]. Since 1.0.0 it has the plugin draw the pane (its TSX components, through `claude plugin
+test` on a copy in a temp folder, a second or two), then lays the drawing out as text.
 
 What plain text can't show:
 - Colours. Text and borders use the theme's colour keys: green for done, running, a tests run that passed, the gate

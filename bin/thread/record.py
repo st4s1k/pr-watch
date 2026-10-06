@@ -7,11 +7,11 @@ writes it at its end, and what an older version kept reads on.
                      "told": {finding id: when it went to your session}, "folders": [folder, …],
                      "nobody": why the review does not have your session's last messages}}
 
-A message: {"at", "from", "to", "ids", "text", "kind", "who"}. from: YOU (the Claude session on the PR's branch),
-REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW; ids: the findings it is about; kind: REPLY
-(said with the reply command: shown under each finding it names), RESULT (a private review's result), MARK (a
-mark set on the card) or SETTLE (a debate gone to the person, or the person's pick: bin/settle/); who: the name the
-card shows for its sender."""
+A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
+(the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
+ids: the findings it is about; kind: REPLY (said with the reply command: shown under each finding it names), RESULT (a
+private review's result), MARK (a mark set on the card) or SETTLE (a debate gone to the person, or the person's pick:
+bin/settle/); who: the name the card shows for its sender."""
 import json
 import os
 import re
@@ -76,10 +76,13 @@ def stamp(moment):
 
 # ---------- what is said ----------
 
-def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None):
-    """One message at the end of the PR's threads; returns it."""
+def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None, diff=""):
+    """One message at the end of the PR's threads, with the diff it came with (kept apart from its text); returns
+    it."""
     message = {"at": stamp(at), "from": sender, "to": to, "ids": [str(one) for one in ids], "text": str(text).strip(),
                "kind": kind, "who": who or sender}
+    if str(diff or "").strip():
+        message["diff"] = str(diff).strip("\n")
     change(state_dir, repo_name, number, lambda entry: entry.setdefault("log", []).append(message))
     return message
 
@@ -91,12 +94,14 @@ def asks(text):
 
 
 def threads(entry):
-    """{finding id: [{"who", "at", "text"}, …]}: the replies that name it, oldest first."""
+    """{finding id: [{"who", "at", "text", "from"}, …]}: the replies that name it, oldest first, each with its
+    "diff" when it came with one."""
     found = {}
     for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
             for one in message.get("ids") or []:
-                found.setdefault(one, []).append({key: message.get(key) for key in ("who", "at", "text")})
+                said = {key: message.get(key) for key in ("who", "at", "text", "from")}
+                found.setdefault(one, []).append({**said, "diff": message["diff"]} if message.get("diff") else said)
     return found
 
 

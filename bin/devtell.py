@@ -44,7 +44,8 @@ CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-w
 HEAD = "pr-watch, {repo} #{pr} ({branch})"
 ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>\" (several: f1,f3). pr-watch types "
           "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
-          "review's answer; \"noted\" asks nothing.")
+          "review's answer; \"noted\" asks nothing. A diff never goes in the text: add --diff <file> (--diff -: "
+          "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
           "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
@@ -133,9 +134,11 @@ def first(repo_name, number, review, branch, auto, ids=None):
 
 
 def message_text(message):
-    """One message of a thread as a session reads it: "review (f1): …"."""
-    ids = message.get("ids") or []
-    return f"{message.get('who') or message.get('from')}{' (' + ', '.join(ids) + ')' if ids else ''}: {message['text']}"
+    """One message of a thread as a session reads it: "review (f1): …", then the diff it came with."""
+    ids, diff = message.get("ids") or [], message.get("diff")
+    about = f" ({', '.join(ids)})" if ids else ""
+    return (f"{message.get('who') or message.get('from')}{about}: {message['text']}"
+            + (f"\n\nIts diff:\n```diff\n{diff}\n```" if diff else ""))
 
 
 def carried(repo_name, number, branch, messages, auto):

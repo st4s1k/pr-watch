@@ -457,8 +457,11 @@ shipped is in `CHANGELOG.md`.
   the review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
   message its first, else a new session with its record: bin/threadreview.py; while a pass of the PR runs it waits for
   that pass; nobody, or typed and not sent: the card says why), the review's to your session through Claude Code's
-  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one plain line per reply,
-  "<who> · <time> · <text>", newest last, folded past 3. Waiting means a question: a reply that asks something
+  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one line per reply,
+  "<who> · <time> · <text>", newest last, folded past 3; its text as written (its lines, lists and code blocks:
+  dashboard/replytext.py), one past 6 lines folded with Show all; a diff goes as a file (`reply … --diff <file>`,
+  "-": stdin), kept beside the text, given whole to the other side, and shown, like one pasted in the text, as one
+  line "staged diff · 2 files, +6 −0 · Show" (your session's; the review's says "diff"). Waiting means a question: a reply that asks something
   (a question, a request, "fixed locally") waits for the review's answer, and its finding says "waiting for the
   review's answer since 22:27", once late (5 min) with why ("the review's session runs but did not answer (busy):
   Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. The review runs the reply and its
@@ -476,6 +479,8 @@ shipped is in `CHANGELOG.md`.
   Claude Code ends after 30 min at most; and "noted, ready to push" once raised a false "no answer from review" alarm.
   2026-10-07: a review agreed with a fix, then ended its turn with "Send it to <session> and mark f1?" in its own
   window: no reply, no mark, and the card said "did not answer (idle)" for good.
+  2026-10-07, PR #74: your session's reply pasted its whole staged diff and the card showed it as one paragraph,
+  several screens long (the maintainer: "this doesn't even fit in my screen").
 - **A finding's replies are its thread; one message in it is a reply.** Every word on the page, the tour, the docs
   and the code's own names say so (bin/thread/, bin/threadreply.py, dashboard/threadcard.py, `pr.thread` on a card);
   "talk" is gone. Saved data reads as before: the files keep their names (`<state_dir>/talk.json`, a push reading's
@@ -1367,6 +1372,9 @@ shipped is in `CHANGELOG.md`.
   And by about 2.4 KB for settling each finding (`ui/findings/`: its state line, both positions and the two picks of
   "your call", Left as is in its box, a fallback beside the fix; the card's first line and the tour's words): the
   words of every My PRs finding, always served until the card moves out (its own item).
+  And by about 4.9 KB for a reply that reads as written (`ui/thread/`: its parts, lines, lists, code, a diff's one
+  line, its gallery states; `ui/fold/`: the fold moved out of index.html, also a diff's Show): every finding's thread
+  shows at once, and one reply had pasted a staged diff several screens long.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

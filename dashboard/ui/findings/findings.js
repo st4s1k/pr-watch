@@ -1,7 +1,8 @@
 // ---------- My PRs: a private review's findings on its card, per file, critical first ----------
 // Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
 // "your call" with both positions, picked in its box), then its thread (threadUi); under them the ticket's criteria
-// (criteriaUi), then what the head fixed. The page's esc, when, ICON, threadUi, LOCAL_PAGE, codeShown and fixedShown.
+// (criteriaUi), then what the head fixed; a long fix folds (foldUi). The page's esc, when, ICON, threadUi, LOCAL_PAGE
+// and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const critical = f => f.severity === "critical";
@@ -47,8 +48,8 @@ const findingsUi = (() => {
           <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${(settleOf(pr, f) || {}).kind === "call" ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
             <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
               .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
-            ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}${f.fallback
-            ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}${threadUi.thread(pr.thread, f.id, when)}</div>`).join("");
+            ? foldUi.box("pre", "", esc(f.fix), `${key} ${r.head} ${f.id}`) : ""}${f.fallback
+            ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}${threadUi.thread(pr.thread, f.id, when, key)}</div>`).join("");
     }
     html += criteriaUi.html(pr);                          // the ticket's criteria, folded under the findings
     const fixed = r.previousHead ? r.fixed || [] : [];

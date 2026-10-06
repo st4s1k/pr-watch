@@ -240,6 +240,16 @@ makes theirs wait, and theirs never make yours wait.
   are. It waits and counts as one event, as a push does; actions.log says "short pass on the title and description
   queued". A push before it starts makes it a full review; a push after it started makes `self-start` refuse it
   and queue the full review in its place.
+- After the first private review, a pass is a recheck, as on others' PRs (`bin/selfrecheck.py`): its prompt starts
+  `self-start` with `--recheck`, which prints `pass: a recheck since <head>` and the range (`git diff old..new`, or
+  `git range-diff origin/<base> old new` after a rebase). The pass reads the range and the code it calls and that
+  calls it, checks each earlier finding, raises a new one elsewhere only for a real defect, and never raises again one
+  marked Done or Not relevant. The record keeps `fullHead` (the last full review) and `recheck`; the card says
+  "recheck since 3b57126". A full review again: **Review now** (an asked entry), and by itself when 40 % or more of
+  the PR's lines changed since `fullHead` (GitHub's compare, measured when the head only added commits; a rebase is
+  not measured), and with a merge commit since the last review (it can hold any edit and range-diff skips it, as in
+  `after_update()` for others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves
+  `fullHead` with the record.
 
 ### Conflict passes: a suggested resolution
 

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### After the first private review, a pass on your PR is a recheck: it converges
+- **Changed** After the first private review of your own PR, a push gets a recheck, as others' PRs do: it reads what
+  changed since the last review (`git diff`, or `git range-diff` after a rebase) and the code around it, checks each
+  earlier finding, and raises a new one elsewhere only for a real defect (wrong behaviour, data loss, a race,
+  security). A finding marked Done or Not relevant is never raised again. The card says "recheck since 3b57126".
+- **Changed** A full review comes back with Review now (Go first only moves a pass ahead), by itself when 40 % or
+  more of the PR's lines changed since its last full review, and with a merge commit since the last review. The
+  first review of a PR stays a full one.
+
 ## v1.81.0 · 2026-10-06
 
 ### The first private review goes through the ticket criterion by criterion, critical first

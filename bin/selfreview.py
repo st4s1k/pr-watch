@@ -19,12 +19,12 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "mark":
                     ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
-                    session's branch), "noTicket" (true: no ticket named, the card says so), "fixed": [the earlier findings this head fixed: id, file, line, where,
-                    problem, link (at the last head that named it)],
-                    "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
-                    "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
-                    kept by a pass of that head that read an older one), "ticket" (the key it read) and "acs" (the
-                    table of its criteria, each row with its "link"),
+                    session's branch), "noTicket" (true: no ticket named, the card says so), "fixed": [the earlier
+                    findings this head fixed: id, file, line, where, problem, link (at the last head that named it)],
+                    "previousHead", "fullHead" and "recheck" (bin/selfrecheck.py), "pushSeen" (the newest head the
+                    watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
+                    it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
+                    "ticket" (the key it read) and "acs" (the table of its criteria, each row with its "link"),
                     "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
                     unchanged, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
@@ -52,6 +52,7 @@ import channelauto  # noqa: E402
 import prwatch  # noqa: E402
 import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
+import selfrecheck  # noqa: E402
 from filelock import locked  # noqa: E402
 
 FOLDER = "self-review"
@@ -72,22 +73,22 @@ Write the findings to {draft}, and nothing else anywhere: {findings_file}{rule}
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
-When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
-questions. \
-With no finding left open (none found, or each one marked) this window closes at once; else {stay} minutes after the \
-end, or once the last one is marked."""
+When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and \
+ask questions. With no finding left open (none found, or each one marked) this window closes at once; else {stay} \
+minutes after the end, or once the last one is marked."""
 FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summary": one line, "findings": [{"file", \
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
 to put there.""" + selfcriteria.FILE_PART            # a pass's prompt, and the channel's reading (bin/channelread.py)
-KINDS = {                                              # what a pass reads: the whole PR, or only its text
+KINDS = {                                              # what a pass reads: the whole PR, what changed, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
              "flag": "", "prints": "the head, the base, the ticket, the earlier findings and the file to write",
              "read": "With no ticket named there is no ticket to read: review the PR against its description.",
              "rule": selfcriteria.RULE},
     "description": selfdescribe.KIND,                  # an edit of the title or description alone: bin/selfdescribe.py
+    "recheck": selfrecheck.KIND,                       # after the first review: bin/selfrecheck.py
 }
 GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
@@ -230,7 +231,7 @@ def merge(repo, number, old, draft, now, text_only=False):
             "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
             "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}),
             **({key: old[key] for key in ("local", "carried") if old.get(key)} if text_only else {}),   # the code's
-            "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
+            "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"), **selfrecheck.fields(old, draft, head),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title", "ticket") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
@@ -270,8 +271,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
                        f"{str(old.get('head'))[:7]} since this reading began (a newer review, or a rebase carried it)")
         try:
             record = dict(merge(repo, number, old,                # the head self-start read, whole
-                                dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title",
-                                                                                          "noTicket", "ticket")})
+                                dict(found, head=head, **{key: begun.get(key) for key in (
+                                    "text", "branch", "title", "noTicket", "ticket", selfrecheck.KEY)})
                                 if isinstance(found, dict) else found,
                                 prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:
@@ -351,7 +352,8 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     one of KINDS, what the pass reads."""
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
-                  draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay)
+                  draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay,
+                  since=str((read(config, repo["name"], number) or {}).get("head") or "")[:7])   # a recheck's
     return PROMPT.format(**values, findings_file=FINDINGS_FILE,
                          **{part: words.format(**values) for part, words in KINDS[kind].items()})
 

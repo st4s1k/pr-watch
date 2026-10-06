@@ -403,6 +403,19 @@ shipped is in `CHANGELOG.md`.
   would be caught in the first review run" (a criterion's gap on a PR of theirs came on the 4th pass); and
   (2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
   other namings/wordings, not as critical".
+- **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** Self-start
+  prints the head reviewed and the range since it (`git diff`, or `git range-diff` after a rebase); the pass reads the
+  changed lines and the code they call and that calls them, checks each earlier finding (fixed, still there, no
+  longer true), and raises a new finding outside the changed lines only for a real defect (wrong behaviour, data
+  loss, a race, security); one marked Done or Not relevant is never raised again. The card says "recheck since
+  3b57126". The first review stays a full one, and a full review comes back with Review now (Go first only moves a
+  pass ahead), by itself when 40 % or more of the PR's lines changed since its last full review (GitHub's compare,
+  measured when the head only added commits; a rebase is not measured), and with a merge commit since the last
+  review (it can hold any edit and range-diff skips it, as for others' PRs).
+  Why: the maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr watch, but
+  for my prs after I fix something it always finds something else to fix" (one PR went 2 → 3 → 2 → 0 → 2 new → 0 →
+  2 new); and "I wonder if recheck rule is too limiting, hiding issues": the recheck reads the code around the change
+  too, and a real defect is raised wherever it is.
 - **Open channel on a My PRs card: the review that found the problems answers the session that fixes them.** A press
   writes the channel the open-channel skill's way with the open findings as its first message (each by its id,
   neutral, as Copy as prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
@@ -591,9 +604,10 @@ shipped is in `CHANGELOG.md`.
 - **An edit of only the title or description gets a short pass on the text, not a full review.** At the head already
   reviewed, the pass reads the new text against the review it has, checks the claims it makes (tests, commits, the
   ticket's acceptance criteria), marks the findings about the text fixed or open, and adds findings about the text
-  only; the code's findings stay as they are. One event toward the daily limit. A push still gets the full review,
-  also one that comes before the short pass starts (its queue entry becomes a full one) or after (self-start refuses
-  it and queues the full review in its place); Review now on a PR with nothing queued is a full review.
+  only; the code's findings stay as they are. One event toward the daily limit. A push still gets a review of its
+  code (a recheck after the first review, above), also one that comes before the short pass starts (its queue entry
+  becomes one) or after (self-start refuses it and queues that review in its place); Review now on a PR with nothing
+  queued is a full review.
   Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged;
   the maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
@@ -1147,6 +1161,8 @@ shipped is in `CHANGELOG.md`.
   And by about 4.3 KB for the ticket's criteria on a My PRs card (`ui/criteria/`: "AC 6 of 7 met · 1 partly" and its
   rows; `ui/findings/`: critical first, its word, "2 findings · 1 critical"): the card shows them as each review
   ends; the findings list moved out of index.html with them.
+  And by about 0.17 KB for the recheck of your own PRs: "recheck since 3b57126" on a My PRs card and the tour's words
+  for it, always served until the card moves out (its own item).
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

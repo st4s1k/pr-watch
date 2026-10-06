@@ -24,10 +24,17 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
+- After the first review, a push gets a recheck, as others' PRs do: it reads what changed since the last review and
+  the code around it, checks each earlier finding (fixed, still there, or no longer true), and raises a new one
+  elsewhere only for a real defect (wrong behaviour, data loss, a race, security). A finding you marked Done or Not
+  relevant is never raised again. The card says *"recheck since 3b57126: 1 fixed, 0 new"*. A full review comes back
+  with **Review now** (not with **Go first**), and by itself when the PR changed a lot since its last full review
+  (40 % of its lines or more; measured when a push adds commits, not across a rebase) or a merge commit came since
+  the last review (Update branch: it can hold any edit).
 - A new PR or a push is queued by the check that sees it: the same check that reads the cards, right after it.
   Until then the card says **Starts by itself**, with no Review now. In Manual only Check now finds it; while shut
   down nothing does.
-- **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
+- **Review now** runs one now, a full review (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its

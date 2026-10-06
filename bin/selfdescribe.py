@@ -2,9 +2,10 @@
 private review, at the same head: the code was read at that head already, so the pass reads the new text against that
 review, checks the claims it makes (the tests and commits it names, the ticket's acceptance criteria it says are met),
 marks the earlier findings about the text fixed or still open, and may add findings about the text only. The code's
-findings stay as they are. A push still gets the full review: one that comes before this pass starts makes its queue
-entry a full one (background.queue()), one that comes after makes self-start refuse it and queue the full review in
-its place (refusal(), instead()). The prompt's own self-start command carries FLAG, so a reopened session's is short too."""
+findings stay as they are. A push still gets a review of the code (a recheck after the first: bin/selfrecheck.py): one
+that comes before this pass starts makes its queue entry one (background.queue()), one that comes after makes
+self-start refuse it and queue that review in its place (refusal(), instead()). The prompt's own self-start command
+carries FLAG, so a reopened session's is short too."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -37,13 +38,13 @@ def refusal(record, pr):
     if not head:
         return "never reviewed in private: its first review reads the whole PR"
     if not now.startswith(head):
-        return (f"the head moved from {head[:7]} to {now[:7]} since the last review: the push gets a full review, "
-                "not this short pass on the text")
+        return (f"the head moved from {head[:7]} to {now[:7]} since the last review: the push gets a review of its "
+                "code, not this short pass on the text")
     return None
 
 
 def instead(config, repo, number, pr, text):
-    """A pass refused (refusal()): the full private review of the PR as it is goes in line in its place, not counted
+    """A pass refused (refusal()): the private review of the PR's code as it is goes in line in its place, not counted
     again (its event was), after the same wait as a push. A push the watcher saw already would else be lost: its
     entry left the queue when this pass started."""
     import background                                     # here, not at the top: background imports this module

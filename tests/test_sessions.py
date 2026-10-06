@@ -3101,22 +3101,34 @@ class Background(unittest.TestCase):
                          late.stderr)
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "the hours never hold it")
 
-    def test_model_and_effort_reach_claude_only_when_chosen(self):
+    def test_the_old_single_model_and_effort_reach_claude_as_every_kind_s_default(self):
         self.quiet(0, model="sonnet", effort="low")
         self.cycle()
         [run] = self.args()
         self.assertEqual(run[run.index("--model"):run.index("--model") + 4], ["--model", "sonnet", "--effort", "low"])
         self.assertLess(run.index("--effort"), run.index("--allowedTools"), "not taken as an allowed tool")
 
-    def test_an_older_config_without_the_new_keys_passes_no_model_or_effort_and_waits_5_min(self):
-        self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort")])
+    def test_an_older_config_without_the_new_keys_runs_opus_with_claude_code_s_effort_and_waits_5_min(self):
+        self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort",
+                                                                                     "models")])
         self.working()
         self.cycle()
         self.assertEqual(self.started(), [], "the default wait: 5 min")
         self.set_clock(minutes=5)
         self.cycle()
         [run] = self.args()
-        self.assertFalse({"--model", "--effort"} & set(run), "Claude Code's own model and effort")
+        self.assertEqual(run[run.index("--model"):run.index("--model") + 2], ["--model", "opus"],
+                         "a full review of someone else's PR: Opus by default (Model per review)")
+        self.assertNotIn("--effort", run, "Claude Code's own effort")
+
+    def test_each_kind_of_review_takes_its_own_model_over_the_old_single_keys(self):
+        self.quiet(0, model="sonnet", effort="low", models={"full": {"model": "opus", "effort": "max"}})
+        self.cycle()
+        [run] = self.args()
+        self.assertEqual(run[run.index("--model"):run.index("--model") + 4], ["--model", "opus", "--effort", "max"])
+        [record] = self.sessions().values()
+        self.assertEqual({key: record[key] for key in ("kind", "model", "effort")},
+                         {"kind": "full", "model": "opus", "effort": "max"}, "kept for its card and Sessions")
 
     def test_without_the_review_skill_nothing_starts_and_a_session_follows_the_events(self):
         os.remove(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"))
@@ -3284,6 +3296,8 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual([item["id"] for item in record["fixed"]], ["f1"])
         self.assertEqual(record["previousHead"], MINE)
         first, second = [args[0] for args in self.claude_args()[-2:]]
+        self.assertEqual([args[args.index("--model") + 1] for args in self.claude_args()[-2:]], ["opus", "sonnet"],
+                         "Model per review: your first private review on Opus, your private recheck on Sonnet (the trial)")
         self.assertTrue(first.startswith("Review your own PR 199 ") and "--recheck" not in first, first)
         self.assertTrue(second.startswith("Recheck your own PR 199 "), "after the first review a push is a recheck")
         self.assertIn(f"/watch-prs.py self-start api 199 {self.sessions()['pr-watch-api-199']['session']} --recheck "
@@ -4570,6 +4584,8 @@ class Reopen(unittest.TestCase):
         self.assertEqual(resumed[0]["args"][:2], ["--resume", kept["session"]])
         self.assertEqual(os.path.realpath(resumed[0]["cwd"]), os.path.realpath(kept["copy"]))
         self.assertIn("--allowedTools", resumed[0]["args"])
+        self.assertEqual((kept["kind"], resumed[0]["args"][resumed[0]["args"].index("--model") + 1]), ("full", "opus"),
+                         "past.json keeps the pass's kind: reopened, it runs with that kind's model")
         self.assertIn("reopened with its memory (tmux pr-watch-api-215-reopened)", self.box.state_file("actions.log"))
         self.box.repo("acme/api", lambda data: [pr.update(headRefOid="2151" + "0" * 36) for pr in data["prs"]
                                                 if pr["number"] == 215])

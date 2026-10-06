@@ -30,6 +30,7 @@ import channelwords  # noqa: E402
 import devsession  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import reviewmodels  # noqa: E402
 
 SOURCE = "channels"                                    # in the Errors panel
 FILE = "tell.json"                                     # in the channels folder
@@ -143,7 +144,8 @@ def send(config, target, text):
     done = prwatch.outside([claude, "-p", PROMPT.format(name=target["name"], session=target["session"],
                                                         cwd=target["cwd"], message=text),
                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
-                            "--strict-mcp-config", "--safe-mode", *background.chosen(config)], timeout=SEND_LIMIT,
+                            "--strict-mcp-config", "--safe-mode",
+                            *reviewmodels.flags(reviewmodels.of(config, "channel"))], timeout=SEND_LIMIT,
                            cwd=config["state_dir"],
                            stdin=subprocess.DEVNULL)
     return verdict(done)

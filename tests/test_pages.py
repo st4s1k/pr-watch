@@ -2865,7 +2865,7 @@ class Pages(unittest.TestCase):
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
-                        "auto_review.stay_open_minutes", "auto_review.open_channel", "auto_review.channel_hours", "auto_review.model", "auto_review.effort"],
+                        "auto_review.stay_open_minutes", "auto_review.open_channel", "auto_review.channel_hours", "auto_review.models.full.model"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -2920,7 +2920,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Notifications", hits["Checking"], "found under its section's name")
         self.assertNotIn("Reference repos", sum(hits.values(), []))
         self.assertEqual([search("no such setting"), page.js("document.getElementById('cfgNone').hidden")], [[], False])
-        self.assertEqual(search("more"), [["Reviews", ["PR review workers", "My PRs workers", "Review with", "Effort"]]],
+        self.assertEqual(search("more"), [["Reviews", ["PR review workers", "My PRs workers", "Model per review"]]],
                          "only the helps that say it, not the More buttons")
         page.key("Escape", 27)                            # Escape clears the search; Settings stays
         self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgSearch').value, {found}.map(s => s[0])]"), [True, "", ["General"]])
@@ -3319,7 +3319,10 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
         rules = page.js("cfgRules")
         lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
-        self.assertEqual(lists, ["auto_review.effort", "auto_review.model", "review_level"])
+        self.assertEqual(lists, sorted(["review_level"] + [
+            f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
+                                                              "description", "conflict", "channel")
+            for field in ("model", "effort")]))
         rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
             drawConfig(cfgLoaded, {});
@@ -3362,33 +3365,50 @@ class Pages(unittest.TestCase):
         page.js("closeSettings()")
         self.assertEqual(page.errors(), [])
 
-    def test_review_model_and_effort_are_lists_and_a_hand_written_value_is_red(self):
-        """Review with and Effort: Default or one of the choices setup.RULES sends; a value config.json has by hand
-        that is not one of them shows, red with its rule, and Save refuses it; a choice fixes it and saves."""
+    def test_model_per_review_a_row_per_kind_a_hand_written_value_red_on_its_row_and_the_trial_line(self):
+        """Settings → Reviews, Model per review: a row per kind, its model and effort lists with the value in force
+        (Opus; Sonnet for your private recheck, whose trial line links Activity while it is on Sonnet); a value
+        config.json has by hand that is none of the choices shows, red under its own row only, and Save refuses it; a
+        choice fixes it and Save keeps every kind's two values."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.edit_config(lambda c: c["auto_review"].update(model="gpt", effort=""))
+        box.edit_config(lambda c: c["auto_review"].update(model="", effort="", models={"conflict": {"model": "gpt"}}))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_model')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_model option')].map(o => o.value + '=' + o.textContent)"),
-                         ["=Default", "sonnet=Sonnet", "opus=Opus", "gpt=gpt"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_effort option')].map(o => o.textContent)"),
-                         ["Default", "Low", "Medium", "High", "Extra high", "Max"])
-        self.assertEqual(page.js("[document.getElementById('f_auto_review_effort').value, "
-                                 "document.getElementById('e_f_auto_review_model').textContent]"),
-                         ["", "Default, sonnet or opus"])
+        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_models_full_model')")
+        rows = page.js("[...document.querySelectorAll('#modelField .mrow')].map(r => [r.querySelector('.name').textContent,"
+                       " ...[...r.querySelectorAll('select')].map(s => s.value)])")
+        self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
+                                ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
+                                ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
+                                ["Channel session", "opus", "default"]])
+        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_model option')].map(o => o.value + '=' + o.textContent)"),
+                         ["opus=Opus", "sonnet=Sonnet", "default=Claude Code's default"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_effort option')].map(o => o.textContent)"),
+                         ["Claude Code's default", "Low", "Medium", "High", "Extra high", "Max"])
+        self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
+                                 " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),
+                         [["Conflict pass · model"], "opus, sonnet or default"], "only the list at fault")
+        page.js("(() => { const f = document.getElementById('f_auto_review_models_conflict_effort'); f.value = 'low';"
+                " f.dispatchEvent(new Event('input', {bubbles: true})); })()")
+        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm .field.bad')].length"), 1,
+                         "a change of the other list leaves the wrong one red")
+        trial = "document.querySelector('#modelField .mtrial').hidden"
+        self.assertFalse(page.js(trial), "the trial says so while it is on Sonnet")
         self.assertEqual(page.js("(async () => (await post('/api/config', {config: readForm(), check: true})).errors)()"),
-                         {"auto_review.model": "Default, sonnet or opus"})
-        page.js("(() => { for (const [id, v] of [['f_auto_review_model', 'sonnet'], ['f_auto_review_effort', 'medium']]) {"
-                " const f = document.getElementById(id); f.value = v; f.dispatchEvent(new Event('input', {bubbles: true})); } })()")
-        self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden]"),
-                         [0, False])
+                         {"auto_review.models.conflict.model": "opus, sonnet or default"})
+        page.js("(() => { for (const [id, v] of [['f_auto_review_models_conflict_model', 'sonnet'], ['f_auto_review_models_mine_recheck_model', 'opus']]) {"
+                " const f = document.getElementById(id); f.value = v; ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); } })()")
+        self.assertTrue(page.js(trial), "the trial turned off: its line goes")
+        self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden,"
+                                 " document.getElementById('cfgCount').textContent]"), [0, False, "3 changes · Reviews"])
         page.click("#cfgSave")
         page.wait("!document.getElementById('settings').classList.contains('open')")
-        self.assertEqual({k: json.loads(open(box.config).read())["auto_review"][k] for k in ("model", "effort")},
-                         {"model": "sonnet", "effort": "medium"})
+        models = json.loads(open(box.config).read())["auto_review"]["models"]
+        self.assertEqual((models["conflict"], models["mine_recheck"], models["full"]),
+                         ({"model": "sonnet", "effort": "low"}, {"model": "opus", "effort": "default"},
+                          {"model": "opus", "effort": "default"}))
         self.assertEqual(page.errors(), [])
 
     def test_settings_repos_one_line_each(self):
@@ -5594,7 +5614,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def activity_page(self):
-        """Its own sandbox and server; its actions.log has 25 more lines than the fixture's: two pages."""
+        """Its own sandbox and server; its actions.log has 25 more lines than the fixture's: two pages. Its
+        sessions.log, two sessions with their kind and model this week (Activity's numbers on top)."""
         box = Sandbox()
         self.addCleanup(box.close)
         start = datetime.now(timezone.utc) - timedelta(days=2)      # older than the fixture's lines
@@ -5602,6 +5623,14 @@ class Pages(unittest.TestCase):
             for i in range(25):
                 log.write(f"{(start + timedelta(seconds=i)).strftime('%Y-%m-%dT%H:%M:%SZ')} api PR {300 + i}: "
                           f"unblocked from the dashboard\n")
+        stamp = start.strftime('%Y-%m-%dT%H:%M:%SZ')
+        with open(os.path.join(box.state, "sessions.log"), "a") as log:
+            for line in ({"event": "start", "tmux": "pr-watch-api-301", "session": "s-week-1", "repo": "api", "pr": 301,
+                          "job": "recheck", "kind": "mine_recheck", "model": "sonnet", "effort": "default"},
+                         {"event": "found", "session": "s-week-1", "found": 2, "missed": None, "by": None},
+                         {"event": "start", "tmux": "pr-watch-web-80", "session": "s-week-2", "repo": "web", "pr": 80,
+                          "job": "review", "kind": "full", "model": "opus", "effort": "high"}):
+                log.write(json.dumps(dict(line, at=stamp)) + "\n")
         proc, base, token = box.start_server()
         return self.page(f"{base}/?t={token}", box=box), box
 
@@ -5619,6 +5648,10 @@ class Pages(unittest.TestCase):
         page.key("Enter", 13)
         page.wait("activityOpen() && document.querySelectorAll('#actList .item').length === 20")
         self.assertEqual(page.js("document.activeElement.id"), "actTitle")
+        self.assertEqual(page.js("[...document.querySelectorAll('#actModels .mwline')].map(l => [...l.children].map(c => c.textContent))"),
+                         [["Full review of others' PRs · Opus · high effort", "1 pass"],
+                          ["Your private recheck · Sonnet", "1 pass · 2 new findings a pass"]],
+                         "the numbers of the week per kind and model, over the list")
         rows = page.js(self.ACTS)
         self.assertEqual(rows[:2], ["api #214 review pass running (session 5e55a0b1)", "api #214 review pass done at 2140000"])
         self.assertIn("web #80 held: checks ran on old main", rows)

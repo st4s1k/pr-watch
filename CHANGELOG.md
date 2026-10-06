@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks
+- **Added** ⚙ Settings → Reviews → **Model per review**: a row per kind of session (full review of others' PRs,
+  their recheck, your first private review, your private recheck, description-only pass, conflict pass, channel
+  session), each with a model (Opus, Sonnet, Claude Code's default) and an effort (Claude Code's default, Low to
+  Max). Each list is checked as you type, red on its own.
+- **Added** The trial: your private recheck runs on Sonnet by default, where a miss is cheap and the next pass reads
+  that code again; everything else on Opus. Its row says so and links the week's numbers.
+- **Added** Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private
+  reviews), the findings a later pass raised on code it had read (missed), and the use in units a pass and its share.
+  PR Watch cannot read your plan's 5-hour window, so the share is of these sessions' use.
+- **Added** Each session's model shows on its card and in Sessions ("Sonnet", "Opus · high effort").
+- **Changed** Review with and Effort are gone from Settings: an older config's single keys are every kind's default
+  until the next Save; one that is no valid choice is dropped on Save instead of blocking it.
+- **Changed** A config without the keys now runs Opus (Sonnet for your private recheck) instead of Claude Code's own
+  model.
+
 ## v1.83.1 · 2026-10-06
 
 ### What the review did: the Step column stays on one line

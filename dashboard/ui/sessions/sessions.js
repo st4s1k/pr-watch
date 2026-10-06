@@ -26,7 +26,7 @@ const sessionSheet = (() => {
   function facts(row, when) {                           // what it is now, when it started, what it did and used
     return [row.rogue && `rogue: ${row.rogue}`, row.rogue && row.repo && row.tmux && `tmux ${row.tmux}`,
       !row.own && row.rogue !== row.why && STATE[row.state](row, when), row.startedAt && `${row.own || row.rogue ? "since" : "started"} ${when(row.startedAt)}`,
-      row.actions != null && plural(row.actions, "action"), units(row.units)].filter(Boolean).join(" · ");
+      row.model, row.actions != null && plural(row.actions, "action"), units(row.units)].filter(Boolean).join(" · ");
   }
   function actions(row, local, onEndIt) {              // the ones that apply to it
     const key = `${row.repo}#${row.pr}`, can = row.can || {};
@@ -133,7 +133,7 @@ const sessionSheet = (() => {
     if (location.hash === "#sessions") setTimeout(open);   // once the page's script has run: open() uses its parts
   }
 
-  const row = (more) => Object.assign({repo: "api", pr: 212, job: "review", head: "1a2b3c4d", startedAt: "2026-10-06T14:41:00Z",
+  const row = (more) => Object.assign({repo: "api", pr: 212, job: "review", model: "Opus", head: "1a2b3c4d", startedAt: "2026-10-06T14:41:00Z",
     endedAt: null, why: "", state: "running", until: null, channel: null, rogue: "", own: "", actions: 23, units: 1240000,
     tmux: "pr-watch-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
   const list = (rows, more) => Object.assign({rows, page: 1, pages: 1, when: iso => iso.slice(11, 16),
@@ -150,5 +150,5 @@ const sessionSheet = (() => {
       row({own: "PR Watch's tmux server", repo: null, pr: null, tmux: null, pid: 4321, actions: null, units: null, can: {}})]),
     "none yet": list([]),
     "many pages": list([row()], {page: 2, pages: 3}),
-  }}), {mount, open, close, shown, layer, count, exportSession});
+  }}), {mount, open, close, shown, layer, count, exportSession, units});
 })();

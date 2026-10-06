@@ -98,10 +98,18 @@ pass at once.
 - **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass within 10 s
   (in Manual, at the next **Check now**). `0`: never wait.
 
-**Model and effort.** ⚙ Settings → **Review with** (Default, Sonnet, Opus) and **Effort** (Default, Low to Max).
+**Model and effort.** ⚙ Settings → Reviews → **Model per review**: a model and an effort per kind of session (full
+review, recheck, your first private review, your private recheck, description-only, conflict, channel).
 
-- Passed to `claude` as `--model` and `--effort` only when chosen. Default: what Claude Code uses when you open it.
+- Passed to `claude` as `--model` and `--effort`; Claude Code's default passes none: what Claude Code uses when you
+  open it. Opus everywhere by default; your private recheck on Sonnet, as a trial.
+- The kind is decided as the session starts; a reopened session keeps its pass's kind, a channel join is a channel
+  session. Its model shows on its card and in Sessions.
 - Sonnet or a lower effort uses less of your plan; Opus or a higher effort finds more in large or tricky PRs.
+- Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
+  findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
+  pass, `bin/passfound.py`), and the use in units a pass and its share. PR Watch cannot read your plan's 5-hour
+  window: units weigh tokens as the plan does, so the shares compare.
 
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos).
 

@@ -1,0 +1,19 @@
+/* Settings → Reviews, "Model per review" (ui/reviewmodels/reviewmodels.js): the block's name and help across, then a
+   row per kind laid out as a field, its label left and its two lists side by side (each a field of its own, with its
+   red line under it), their captions over them */
+@layer components {
+  .field.models { display: block; }
+  .field.models > .help { margin: 2px 0 6px; }
+  .field.models .mrow { display: grid; grid-template-columns: 180px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .field.models .mrow > .name { font-weight: 600; padding-top: 6px; }
+  .field.models .mpart { display: block; padding: 0; border-top: 0; }
+  .field.models .mpart .err { max-width: 200px; }
+  .field.models .mhead, .field.models .mpick { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+  .field.models .mhead { margin-left: 194px; color: var(--muted); font-size: 12px; }
+  .field.models .mhead span, .field.models .mpick select { width: 200px; }   /* "Claude Code's default" whole */
+  .field.models .mrow:last-child { padding-bottom: 0; }
+  .field.models .mtrial a { white-space: nowrap; }
+  @media (max-width: 620px) { .field.models .mhead { display: none; } .field.models .mrow { grid-template-columns: 1fr; }
+    .field.models .mrow > .help { grid-column: 1; } }
+  .models-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the gallery's frame */
+}

@@ -1,9 +1,10 @@
 """The Sessions sheet: every Claude session PR Watch started, live or ended (bin/sessionhistory.py's sessions.log),
 and any rogue one (bin/rogue.py), one row each, live first, then the ended ones, newest first. Each row: its PR, its
 job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27; holding its
-channel; ended), its actions and its use of your Claude usage (units, from its own session file:
-bin/sessionfile.py), and the buttons that apply: Open terminal, Stop or End session, Export (the page's own), End it
-on a red row. Also the count on the Sessions button and the menu-bar panel (badge()), and Export (export()).
+channel; ended), its model (bin/reviewmodels.py), its actions and its use of your Claude usage (units, from its own
+session file: bin/sessionfile.py), and the buttons that apply: Open terminal, Stop or End session, Export (the page's
+own), End it on a red row. Also the count on the Sessions button and the menu-bar panel (badge()), and Export
+(export()).
 """
 import os
 import re
@@ -17,6 +18,7 @@ import background  # noqa: E402
 import channel  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import reviewmodels  # noqa: E402
 import rogue  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
@@ -70,7 +72,8 @@ def from_book(config, found, exportable, flagged):
     flagged: the rogue ones by window, each taken by its row."""
     rows = []
     for row in sessionhistory.book(config):
-        row, kind = dict(row, state="ended", rogue="", until=None, channel=None, own="", pid=None), None
+        row, kind = dict(row, state="ended", rogue="", until=None, channel=None, own="", pid=None,
+                         model=reviewmodels.word(row)), None   # its model in words: "Sonnet", "Opus · high effort"
         if not row["endedAt"]:
             row["state"], row["until"], row["channel"], kind = live_state(config, row, found)
             if not kind:

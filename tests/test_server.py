@@ -67,6 +67,8 @@ class Client:
 
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
+KINDS = ("full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "channel")   # Model per review
+MODELS_BY_DEFAULT = {kind: {"model": "sonnet" if kind == "mine_recheck" else "opus", "effort": "default"} for kind in KINDS}
 
 
 def stamp(moment):
@@ -270,7 +272,7 @@ class Dashboard(unittest.TestCase):
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
                                                            "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},
-                                                           "open_channel": True})
+                                                           "open_channel": True, "models": MODELS_BY_DEFAULT})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
         spelled = dict(saved["config"], check_interval="600", update_check_interval=3600.0,
@@ -293,13 +295,13 @@ class Dashboard(unittest.TestCase):
                                             "auto_review.stay_open_minutes": "a whole number of minutes, 0 or more",
                                             "auto_review.quiet_minutes": "a whole number of minutes, 0 or more",
                                             "auto_review.max_wait": "at least 1 min, or Off",
-                                            "auto_review.model": "Default, sonnet or opus",
-                                            "auto_review.effort": "Default, low, medium, high, xhigh or max",
                                             "repos.0": f"local folder: {self.box.home} is not a git folder",
                                             "errors.still_failing_minutes": "a whole number of minutes, 0 or more"})
         self.assertEqual(answer["config"]["working_hours"]["to"], "07:30",
                          "a right one is written as HH:MM, and the hours of a config from before move to working_hours")
         self.assertNotIn("hours", answer["config"]["auto_review"])
+        self.assertEqual((answer["config"]["auto_review"]["model"], answer["config"]["auto_review"]["effort"]), ("", ""),
+                         "the old single model and effort, which no field shows, are dropped when they are no choice")
 
     def test_settings_gets_the_rules_save_applies(self):
         """Settings checks each field as you type with the rules GET /api/config sends; Save applies the same ones:
@@ -308,6 +310,9 @@ class Dashboard(unittest.TestCase):
         rules = saved["rules"]
         self.assertEqual(rules["update_check_interval"], {"least": 300, "off": True, "rule": "at least 5 min, or Off"})
         self.assertEqual(saved["errors"], {}, "nothing wrong in config.json now: nothing red when Settings opens")
+        self.assertEqual(saved["defaults"]["auto_review"]["models"], MODELS_BY_DEFAULT,
+                         "Model per review: Opus, Sonnet for your private recheck (the trial)")
+        self.assertEqual(rules["auto_review.models.mine_recheck.model"]["label"], "Your private recheck")
 
         def config(values):
             config = json.loads(json.dumps(saved["config"]))
@@ -323,9 +328,10 @@ class Dashboard(unittest.TestCase):
                  "auto_review.max_per_day": 2.5, "working_hours.from": "24:00", "working_hours.to": "7pm",
                  "after_hours_interval": 59, "auto_review.max_wait": 59,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
-                 "update_branch": "no branch", "auto_review.quiet_minutes": -1, "auto_review.model": "Opus",
-                 "auto_review.effort": "extreme", "review_level": "maybe", "auto_review.at_once.prs": 5,
-                 "auto_review.at_once.mine": 0, "auto_review.channel_hours": 0}
+                 "update_branch": "no branch", "auto_review.quiet_minutes": -1, "review_level": "maybe",
+                 "auto_review.at_once.prs": 5,
+                 "auto_review.at_once.mine": 0, "auto_review.channel_hours": 0,
+                 **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
         self.assertEqual((code, answer["errors"]), (400, {key: rule["rule"] for key, rule in rules.items()}))
@@ -334,7 +340,9 @@ class Dashboard(unittest.TestCase):
                       "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
-                      "auto_review.at_once.prs": 4, "auto_review.at_once.mine": 1, "auto_review.channel_hours": 1},
+                      "auto_review.at_once.prs": 4, "auto_review.at_once.mine": 1, "auto_review.channel_hours": 1,
+                      "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
+                      "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
             self.assertEqual((code, answer["errors"]), (200, {}), edge)

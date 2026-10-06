@@ -1,16 +1,20 @@
 """Every Claude session PR Watch starts, live or ended: <state_dir>/sessions.log, one JSON line per start and per end
 (the records in background/sessions.json and reopened.json are dropped when a window closes), kept KEPT_DAYS.
 
-    {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay"}
+    {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay", "kind", "model",
+     "effort"}                                                kind, model, effort: bin/reviewmodels.py (none before)
     {"at", "event": "end", "tmux", "why", "detail"}           why: "finished: 2 findings", "Stop from the dashboard",
                                                               "time limit", "died: exit 1", "channel closed", …
     {"at", "event": "move", "tmux", "to"}                     its window took its PR's channel name (channeljoin.hold())
+    {"at", "event": "found", "session", "head", "found", "missed", "by"}   a private pass's reviewed head, its new
+                                                              findings, and how many of them the pass before it ("by",
+                                                              its session) missed (None: unknown): bin/passfound.py
 
 book() reads it back: each start is one session, known by its window's name while it lives; an end in that name
 ends it, and so does a newer start in the same name ("replaced by a newer review": start() closes a PR's older
 window). Each check (rogue.check()) drops what is older than KEPT_DAYS and ends a session no record holds any more
 (tidy()), so no row says "running" for a window long gone. Never raises: a log that cannot be written must not stop
-a start or an end.
+a start or an end. A "found" line belongs to the pass of its session: its first start (a reopened one has its id).
 """
 import json
 import os
@@ -71,7 +75,8 @@ def started(config, record, now=None, job=None):
         job = "review"
     write(config, {"event": "start", "tmux": tmux_of(record), "session": record.get("session"),
                    "repo": record.get("repo"), "pr": record.get("pr"), "job": job, "head": record.get("head"),
-                   "limit": record.get("limit"), "stay": record.get("stay")}, now)
+                   "limit": record.get("limit"), "stay": record.get("stay"), "kind": record.get("kind"),
+                   "model": record.get("model"), "effort": record.get("effort")}, now)
 
 
 def ended(config, record, why, now=None, detail=""):
@@ -82,6 +87,12 @@ def ended(config, record, why, now=None, detail=""):
 
 def moved(config, name, to, now=None):
     write(config, {"event": "move", "tmux": name, "to": to}, now)
+
+
+def found(config, session, head, new, missed, by, now=None):
+    """A private pass (session) recorded its review of `head` with `new` new findings; `missed` of them the pass
+    before it (by: its session) did not raise."""
+    write(config, {"event": "found", "session": session, "head": head, "found": new, "missed": missed, "by": by}, now)
 
 
 def died(how, server):
@@ -113,7 +124,8 @@ def lines(config):
                     line = json.loads(text)
                 except ValueError:
                     continue
-                if isinstance(line, dict) and line.get("event") in ("start", "end", "move") and line.get("tmux"):
+                if isinstance(line, dict) and (line.get("event") in ("start", "end", "move") and line.get("tmux")
+                                               or line.get("event") == "found" and line.get("session")):
                     found.append(line)
     except OSError:
         pass
@@ -122,17 +134,27 @@ def lines(config):
 
 def book(config):
     """Every session the log knows, oldest first: {"tmux" (its window now), "session", "repo", "pr", "job", "head",
-    "limit", "stay", "startedAt", "endedAt" (None while it has no end), "why", "detail"}."""
-    sessions, open_by_tmux = [], {}
+    "limit", "stay", "kind", "model", "effort", "startedAt", "endedAt" (None while it has no end), "why", "detail"},
+    and on a pass with a "found" line "reviewed" (its head), "found" and "missed" (its own) and "missedLater" (what
+    later passes found that it missed)."""
+    sessions, open_by_tmux, passes = [], {}, {}
     for line in lines(config):
-        name = line["tmux"]
-        if line["event"] == "start":
+        name = line.get("tmux")
+        if line["event"] == "found":
+            own, earlier = passes.get(line["session"]), passes.get(line.get("by"))
+            if own:
+                own.update(reviewed=line.get("head"), found=line.get("found"), missed=line.get("missed"))
+            if earlier and isinstance(line.get("missed"), int):
+                earlier["missedLater"] = earlier.get("missedLater", 0) + line["missed"]
+        elif line["event"] == "start":
             older = open_by_tmux.pop(name, None)
             if older:
                 older.update(endedAt=line["at"], why=f"replaced by a newer {line.get('job') or 'session'}")
-            row = {key: line.get(key) for key in ("tmux", "session", "repo", "pr", "job", "head", "limit", "stay")}
+            row = {key: line.get(key) for key in ("tmux", "session", "repo", "pr", "job", "head", "limit", "stay",
+                                                  "kind", "model", "effort")}
             sessions.append(dict(row, startedAt=line["at"], endedAt=None, why="", detail=""))
             open_by_tmux[name] = sessions[-1]
+            passes.setdefault(line.get("session"), sessions[-1])   # a reopened session has its pass's id
         elif line["event"] == "move" and name in open_by_tmux and line.get("to"):
             row, older = open_by_tmux.pop(name), open_by_tmux.pop(line["to"], None)
             if older:                                  # a window gone that left its name: this one has it now

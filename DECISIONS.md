@@ -751,6 +751,28 @@ shipped is in `CHANGELOG.md`.
   session is held.
   Why: the maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and
   which ones have been closed and what was their job and so on".
+- **Each kind of session has its own model and effort; Opus by default, your private recheck on Sonnet as a trial,
+  judged by Activity's numbers of the week.** Settings → Reviews → Model per review: a row per kind (full review of
+  others' PRs, their recheck, your first private review, your private recheck, description-only, conflict, channel),
+  each a model (Opus, Sonnet, Claude Code's default) and an effort (Claude Code's default, Low to Max):
+  `auto_review.models.<kind>` (bin/reviewmodels.py, the one table: Settings' rows and rules come from it). Save keeps
+  each kind's value, as every field keeps its default once saved: the trial ends by its list, not by a new default.
+  The old single `auto_review.model` and `effort`, no longer shown, are every kind's default until then; one that is
+  none of their choices is dropped on Save, never refused (nothing in Settings could fix it). The kind is decided as
+  the session starts (someone else's PR is a recheck once a pass of this Mac read it to its end; a recheck self-start
+  turns into a full review keeps the recheck's model; a reopened session keeps its pass's kind; a channel join is a
+  channel session); it, the model and the effort go into the record and sessions.log, for the card, the Sessions
+  sheet and Activity. Activity's Models this week (dashboard/modelweek.py): per kind and model, passes, new findings
+  a pass (private passes only: a review of others' PRs posts on GitHub and PR Watch does not count them), missed
+  (bin/passfound.py: a new finding on a file the PR did not change since the head the code pass before reviewed,
+  charged to that pass; unknown when git cannot tell; a description-only pass is never charged), and units a pass
+  with their share (a session resumed later, by Open terminal or a channel join, adds its use to its pass's line): PR
+  Watch cannot read the plan's 5-hour window (only an unpublished address with Claude Code's keychain login could),
+  and units weigh tokens as the plan does, so the shares compare. The failing-test pass (queued) adds its row to the
+  table.
+  Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
+  risks?", then "yes and I want it configurable in settings": Sonnet only where a miss is cheap and visible, Opus
+  everywhere else, measured for a week.
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on
@@ -1241,6 +1263,9 @@ shipped is in `CHANGELOG.md`.
   And by about 13 KB for Sessions (`ui/sessions/`: the sheet beside Activity, its rows and their words, End it, the
   count on its link and the panel's row, Export moved out of index.html, its gallery states): the count shows on
   every page, and a rogue session must show the moment the sheet opens.
+  And by about 10 KB for Model per review (`ui/reviewmodels/`: Settings' row per kind, its help and the trial's line)
+  and Activity's Models this week (`ui/modelweek/`), each with its gallery states: Settings and Activity draw them
+  the moment they open, from what their answer already holds.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

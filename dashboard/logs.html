@@ -72,9 +72,6 @@ const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" 
 let log = null, lines = [], end = 0, older = false, total = 0, failed = false;
 let turn = 0, loading = false, loaded = false, polling = false, olderBusy = false;
 
-function esc(text) {
-  return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-}
 function two(n) { return String(n).padStart(2, "0"); }
 function dayKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
 // the day's heading, by the pages' date rule: Today, Yesterday, then the day in full: Friday 25 Sept (the year when

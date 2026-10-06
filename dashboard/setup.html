@@ -135,7 +135,6 @@ let teamUsed = [], teamTags = {};                       // presets used in step 
 let S = null, step = 0, answers = null, owners = {}, readableState = {}, loginWho = {}, jiraResult = "", installing = false, uninstalling = false;
 let pristine = null, left = false;                      // what Install would save, as the page opened; left: going, ask no more
 
-function esc(text) { return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
 function toast(text, bad) {
   const t = $("toast"); $("toastText").textContent = text; t.className = "toast show" + (bad ? " bad" : "");
   clearTimeout(toast.timer); if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);

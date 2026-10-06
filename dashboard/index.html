@@ -844,7 +844,7 @@ body.panel.perr .perrview { display: block; }
       <label>Kind <select id="actKind"><option value="">All</option></select></label>
       <label>Repo <select id="actRepo"><option value="">All</option></select></label>
     </div>
-    <nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
+    <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
     <div id="actList" aria-live="polite"></div>
   </div>
 </div>
@@ -956,9 +956,6 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
 });
 
-function esc(text) {
-  return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-}
 function fileNames(text) {                              // "…resolved your comment on src/a/b/Request.java": the file's name
   return String(text ?? "").replace(/(?:[\w.-]+\/)+([\w-][\w.-]*\.\w+)(?![\w/])/g, "$1");   // alone; owner/name stays
 }
@@ -1394,7 +1391,7 @@ function bgHtml(pr) {                                   // the tmux session the 
   const tip = `${b.attach} in a terminal opens it` + (running ? `; stopped at ${when(b.endsAt)} if still running` : "");
   const what = running && b.asking ? (LOCAL_PAGE ? `open the terminal to answer (tmux ${b.name})` : `open it to answer: ${b.attach}`)
     : running ? "" : `review done · open for questions until ${when(b.closesAt)}`;   // its tmux name: Open terminal's hover
-  const parts = [what ? `<span class="meta" title="${esc(tip)}">${esc(what)}</span>` : "",
+  const parts = [what ? `<span class="meta" title="${esc(tip)}">${esc(what)}</span>` : "", b.model ? `<span class="meta" title="The model it runs with: Settings → Reviews, Model per review">${esc(b.model)}</span>` : "",
     pr.claim ? claimHtml(pr) : "",                     // "by session 35fba710 · Open terminal · Stop": one line
     LOCAL_PAGE ? `<button class="linkbtn" data-term="${esc(pr.repo)}#${pr.number}" data-term-name="${esc(b.name)}"`
       + ` title="Open the review's terminal: tmux ${esc(b.name)} (${esc(b.attach)} in a terminal opens it too). Type into it, answer its questions and permission prompts; Close leaves it running">Open terminal</button>` : "",
@@ -2829,7 +2826,7 @@ function drawActivity() {
   $("actPath").textContent = d.path ? `From actions.log, settings.log and the review marks in ${d.path}` : "";
   selectOptions($("actKind"), Object.keys(ACT_KINDS).filter(k => k !== "guard" || d.kinds[k] || $("actKind").value === k)   // the old guard's: only while it has lines
     .map(k => [k, `${ACT_KINDS[k][0]} (${d.kinds[k] || 0})`]));
-  selectOptions($("actRepo"), (d.repos || []).map(r => [r, r]));
+  selectOptions($("actRepo"), (d.repos || []).map(r => [r, r])); modelWeek.draw($("actModels"), {lines: d.models});   // ui/modelweek/
   const filtered = !!($("actKind").value || $("actRepo").value), saved = remember();
   $("actList").innerHTML = d.items.length ? d.items.map(activityRow).join("") : `<div class="errempty">${filtered
     ? "Nothing matches these filters." : "Nothing yet. Each review pass, update and settings change shows here."}</div>`;
@@ -3166,8 +3163,6 @@ const FIELDS = [
   ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a review session stays open this long for your questions, then closes. A private review with no finding left open closes at once. 0: every one closes at once.", "reviews"],
   ["auto_review.open_channel", "Open a channel for findings by itself", "checkbox", "A private review of your PR that leaves open findings opens its channel by itself, and the review joins it to answer. With a PR's own Auto-fix on (its card, shown with Enable Auto-fix next to My PRs), pr-watch tells the Claude session open on the PR's branch each new finding, and it fixes them; off, nothing is sent by itself. Off: Open channel on the card, as before.", "reviews"],
   ["auto_review.channel_hours", "Channel closes after (h)", "number", "A channel (opened by itself, or with Open channel on a My PRs card) lets the session that fixes your PR ask the review about its findings, and the review stays open to answer. The channel closes after this many hours with no new message (also with Close on the card, when the PR is merged or closed, or when no finding is left open), and the review's session closes with it.", "reviews"],
-  ["auto_review.model", "Review with", "select", "The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.", "reviews"],
-  ["auto_review.effort", "Effort", "select", "How hard Claude thinks before it answers. Lower: faster and uses less of your plan. Higher: finds more in tricky PRs, and uses more. Default: Claude Code's own.", "reviews"],
   ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you; on the branch of a PR of yours whose review opened a channel, it is told once, at its start or its next prompt, and joins it. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address and the PR by the branch.", "claude"],
   ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe, also in Manual (Manual stops the PR checks only); you get a notification with what changed. One that cannot install yet (a review runs) says why on Update and is tried again at the next check, within 5 min.", "updates"],
   ["update_beta", "Beta updates", "checkbox", "Get each new version as soon as it is built, before its full tests have run. You may meet a bug first; it is fixed in a later version. Off: only versions whose full tests passed. Update and What's new say beta next to such a version.", "updates"],
@@ -3264,6 +3259,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       + `<div class="help">${helpHtml(help)}</div>${other}${refs}</div>`;
   };
   const extra = {
+    reviews: reviewModels.field({rules: cfgRules, value: key => inForce(cfg, key), help: helpHtml}),   // ui/reviewmodels/
     repos: `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
     <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
     <div class="help legend"><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
@@ -3307,6 +3303,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
   wireRepos();
   wireRules();
+  reviewModels.wire($("cfgForm"), {week: () => tryCloseSettings().then(() => $("settings").classList.contains("open") || openActivity())});
   drawRefs();
   drawTeams();
   cfgEdited();
@@ -3336,8 +3333,8 @@ function showSection(id, picked) {                      // one section on the ri
 function sectionOfKey(path) {                           // a changed key's section: its field's, the lists' Repos & rules
   const top = path.split(".")[0];
   if (["repos", "rules", "groups"].includes(top)) return "repos";
-  const f = FIELDS.find(([key]) => key === path || path.startsWith(key + ".") || key.startsWith(path + "."));
-  return f ? f[4] : null;
+  const f = FIELDS.find(([key]) => key === path || path.startsWith(key + ".") || key.startsWith(path + ".")), el = !f && $("cfgForm").querySelector(`[data-key="${CSS.escape(path)}"]`);
+  return f ? f[4] : el ? el.closest(".cfgsec").dataset.sec : null;   // a component's field (Model per review): its section
 }
 function markNav(keys) {
   const changed = new Set(keys.map(sectionOfKey).filter(Boolean)), cfg = readForm();
@@ -4313,7 +4310,7 @@ const TOUR = [[
   {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Settings is a list of sections, each with a line of what is set there now. A tap opens one; ‹ Settings goes back to the list."},
   {settings: "general", at: ".field:has(#f_me)", title: "General.", text: "Your name on this page, the theme, and the GitHub account. Your login matters most: reviews post under it, and Save checks it with gh."},
   {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often pr-watch looks at GitHub, the working hours, and when it notifies you. Check PRs every is the pace the status chip's menu sets too."},
-  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, with which model, and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, unless you turn that off."},
+  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, which model and effort each kind of session runs with (your private recheck tries Sonnet), and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, unless you turn that off."},
   {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed."},
   {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
   {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Beta updates, off unless you turn it on, brings each new version before its full tests have run. Also how often it looks, and What's new after an update."},
@@ -4333,8 +4330,8 @@ const TOUR = [[
         author: {login: "alex-kim", name: "Alex Kim"}})}},
   {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
-  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes."},
-  {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, why it ended and what it used. A rogue one is red: End it closes it."},
+  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes. On top, the numbers of the week per kind of session and model."},
+  {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used. A rogue one is red: End it closes it."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
   {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},

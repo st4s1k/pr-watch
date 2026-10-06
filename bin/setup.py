@@ -53,7 +53,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import background  # noqa: E402
 import prwatch  # noqa: E402
-from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, repo_problem, review_rules  # noqa: E402,F401
+from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
+import reviewmodels  # noqa: E402
 import skillsync  # noqa: E402
 import update  # noqa: E402
 
@@ -428,14 +429,6 @@ BRANCH_OK = re.compile(r"^[A-Za-z0-9._/-]+$")
 # off, no limit); "most": and at most this; "match": a pattern the text matches; "required": not empty. An empty
 # field is its default, which is checked instead. "rule" is what the field says under it when its value breaks it. "choices": [value, label]
 # for a field the page shows as a list (empty: Default); its "match" takes only those values.
-MODELS = [["sonnet", "Sonnet"], ["opus", "Opus"]]           # claude --model: the aliases of the latest of each
-EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
-
-
-def one_of(choices):
-    return "^(" + "|".join(re.escape(value) for value, _ in choices) + ")$"
-
-
 RULES = {
     "github_host": {"match": HOST_OK.pattern, "rule": "a host name, e.g. github.com"},
     "me": {"required": True, "rule": "required"},
@@ -457,14 +450,11 @@ RULES = {
                                 "rule": f"a whole number from 1 to {prwatch.AT_ONCE_MOST}"},
     "auto_review.at_once.mine": {"least": 1, "most": prwatch.AT_ONCE_MOST,
                                  "rule": f"a whole number from 1 to {prwatch.AT_ONCE_MOST}"},
-    "auto_review.model": {"match": one_of(MODELS), "choices": MODELS,
-                          "rule": "Default, " + " or ".join(value for value, _ in MODELS)},
-    "auto_review.effort": {"match": one_of(EFFORTS), "choices": EFFORTS,
-                           "rule": "Default, " + ", ".join(value for value, _ in EFFORTS[:-1]) + " or " + EFFORTS[-1][0]},
     "review_level": {"match": one_of(prwatch.LEVELS), "choices": prwatch.LEVELS,
                      "rule": "Full review, Comments only or Not reviewed"},
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
+    **reviewmodels.rules(),                             # each kind's model and effort (Model per review)
 }
 
 
@@ -476,6 +466,13 @@ def whole(value):
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def page_defaults(raw):
+    """Every key's default as Settings shows it: prwatch's, and each kind's model and effort from the config's own
+    auto_review (its old single keys: bin/reviewmodels.py defaults())."""
+    return dict(prwatch.DEFAULTS, errors=prwatch.ERRORS_DEFAULTS, auto_review=dict(
+        prwatch.AUTO_DEFAULTS, models=reviewmodels.defaults((raw or {}).get("auto_review"))))
 
 
 def broken(key, value):
@@ -568,10 +565,7 @@ def validate(raw, remote=True):
     at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
     cleaned_review["at_once"] = {key: number(f"auto_review.at_once.{key}", at_once, prwatch.AUTO_DEFAULTS["at_once"])
                                  for key in prwatch.AT_ONCE_QUEUES}   # empty: 1
-    for key in ("model", "effort"):                         # empty: Claude Code's own
-        value = str(review.get(key) or "").strip()
-        check(f"auto_review.{key}", value)
-        cleaned_review[key] = value
+    cleaned_review.update(reviewmodels.clean(review, check))   # model and effort: the old keys, and per kind
     for key in ("max_lines", "max_per_day"):                # empty or 0: no limit
         cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
     clean["auto_review"] = cleaned_review

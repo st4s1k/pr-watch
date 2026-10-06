@@ -1,0 +1,10 @@
+/* Activity's numbers of the week (ui/modelweek/modelweek.js): a fold over the list, a line per kind and model */
+@layer components {
+  .mweek { padding: 4px 4px 8px; border-bottom: 1px solid var(--line); }
+  .mweek summary { font-weight: 600; padding: 4px 0; }
+  .mweek .mwline { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 3px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .mweek .mwkind { font-weight: 600; }
+  .mweek .mwfacts, .mweek .mwnote { color: var(--muted); }
+  .mweek .mwnote { font-size: 12px; padding-top: 4px; }
+  .mweek-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the gallery's frame */
+}

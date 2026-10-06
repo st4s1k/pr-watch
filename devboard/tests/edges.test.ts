@@ -49,7 +49,7 @@ test('drawn: a working card\'s edge is green at its frame, a waiting one dim, a 
   expect(edgeOf(must(board(IDLE, 140), 'flight'))).toBe('dim')
   expect(edgeOf(must(board(STOPPED, 140), 'flight'))).toBe('error')
   expect(edgeOf(must(board({ ...RUNNING, bugs: BUGS_STOPPED }, 140), 'bug-flight'))).toBe('error')
-  expect(must(board({ ...RUNNING, tools: TOOLS_BUILDING }, 140), 'tools-flight').props?.borderColor).toBe(hex(p.success))
+  expect(must(board({ ...RUNNING, tools: TOOLS_BUILDING }, 140, { tools: true }), 'tools-flight').props?.borderColor).toBe(hex(p.success))
   expect([0, 4, 8, 12, 16].map(glow)).toEqual([0, 0.5, 1, 0.5, 0])                                  // every 2 s
   expect(hex(mix(p.success, p.successLo, glow(8)))).toBe(hex(p.successLo))
 })

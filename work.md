@@ -5,7 +5,7 @@ format and order rule as PR Watch's WORK.md: size ascending, then bug > behaviou
 placed by hand says "Pinned: …" ("Pinned: first" keeps it on top). The runner keeps this list in that order too
 (runner/groom.py, at every apply). Board-only items go live at /reload-plugins; items that change run-queue.sh go live
 at the runner's next restart (bash reads a script as it runs it). Whoever builds an item says each stage as it begins,
-for the dev board's Tools in flight card: `runner/tools-flight.py build --item "<title start>" --branch <branch>`, then
+for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py build --item "<title start>" --branch <branch>`, then
 `check`, `merge --note "<what it waits for>"`, `live`, `done`.
 
 ## Queue (in order)

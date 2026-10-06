@@ -1,0 +1,49 @@
+# Tools queue
+
+The dev tools' own queue (the runner, the dev board, usage): built here, never through PR Watch's queue. Same item
+format and order rule as PR Watch's WORK.md: size ascending, then bug > behaviour > feature > docs > polish; an item
+placed by hand says "Pinned: …" ("Pinned: first" keeps it on top). The runner keeps this list in that order too
+(runner/groom.py, at every apply). Board-only items go live at /reload-plugins; items that change run-queue.sh go live
+at the runner's next restart (bash reads a script as it runs it). Whoever builds an item says each stage as it begins,
+for the dev board's Tools in flight card: `runner/tools-flight.py build --item "<title start>" --branch <branch>`, then
+`check`, `merge --note "<what it waits for>"`, `live`, `done`.
+
+## Queue (in order)
+
+1. **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* The
+   maintainer: "I don't like the expanded layout look, usage occupies so much empty space"; the mockup accepted
+   ("ok", 2026-10-07). Watch under the two top columns (both open: side by side; narrow: under its card); no card
+   stretches to match the other column.
+2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+   run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
+   without a Claude turn.
+3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+   TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
+
+## Done
+
+Built on branch tools-batch1; each merges into the live folder after the layout switch.
+
+- **Tools card and Tools in flight on the dev board.** *(M · feature)* Tools beside Next up and Bugs (work.md's queue,
+  the item being built first), Tools in flight at the bottom (Build, Check, Merge, Live; Merge and Live held while they
+  wait for you), from state/tools-flight.json, written with runner/tools-flight.py.
+- **The type check runs with the board's checks.** *(S · behaviour)* devboard/check.sh runs the board's tests, the type
+  check (tsc -p devboard --noEmit), the plugin check and the readers' tests; tsc goes to TypeScript's latest release
+  once a day when online, before the checks; a failed type check names its TypeScript version.
+- **Queue, not Next up.** *(S · polish)* The Queue, Bugs and Tools cards: titled with their counts ("1 building · 29
+  waiting"), the item being built first (a spinner, its title in blue, "building"), the rest numbered from 1.
+- **A green pulsing border on the In flight cards that are working.** *(S · polish)* The In flight cards (the runner's,
+  the bug runner's, the tools') pulse green while their runner works (a Claude session of its own or a stage running),
+  steady green with reduced motion, calm while waiting, grey while restarting, red only when stopped
+  (devboard/hooks/working.ts).
+- **Queue grooming by itself.** *(M · behaviour)* runner/groom.py is the one order of every list ("Pinned: first" on
+  top, then size, kind, move-outs last); the runner sorts its list at every apply (each move in queue.log), the tools'
+  work.md too, and queue-add.py places by it; a weekly groom session drops what it proves shipped or duplicated and asks
+  about the rest (Waiting on the side). Live at the next runner restart.
+- **The suite log in its own pane.** *(M · feature)* Log on a failed Tests job card opens a focused pane "Suite log ·
+  vX.Y.Z" (Escape or Close closes it): what failed first, each failed test or check with its first error lines, then the
+  whole log, scrollable (board/suitelog.py).
+- **The runners' session settings: model, effort, workflows.** *(M · feature)* A line each under the board's top for the
+  runner's and the bug runner's sessions: model (Claude Code's own list), effort (low to max), workflows, each a button;
+  state/sessions.json, read by session() as each session starts (--model, --effort; workflows on: the build's review as
+  one workflow); Watch and the queue.log line say what a session runs on. Live at the next runner restart.

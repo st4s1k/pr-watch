@@ -128,19 +128,38 @@ def cost(pid):
     return round(total / 1e6, 2)
 
 
-def steps(pid, n=12):
-    """A runner session's last <n> steps, as live.py writes them beside its answer (<answer>.live): run-queue.sh keeps
-    the session's pid in <answer>.pid while it runs. The dev board's Watch."""
+def answer_of(pid):
+    """The answer file of the runner session <pid>: run-queue.sh keeps the session's pid in <answer>.pid while it runs."""
     for f in glob.glob(os.path.join(T, "sessions", "*.pid")):
         try:
-            if open(f).read().strip() != str(pid):
-                continue
-            path = f[:-4] + ".live" if os.path.exists(f[:-4] + ".live") else paths.LIVE_LOG   # a session
-            with open(path, errors="replace") as live:                                     # live.py began without it
-                return [l.rstrip("\n") for l in live.readlines()[-n:]]
+            if open(f).read().strip() == str(pid):
+                return f[:-4]
         except OSError:
             continue
-    return []
+    return None
+
+
+def steps(answer, n=12):
+    """A runner session's last <n> steps, as live.py writes them beside its answer (<answer>.live). The dev board's
+    Watch."""
+    if not answer:
+        return []
+    path = answer + ".live" if os.path.exists(answer + ".live") else paths.LIVE_LOG   # a session live.py began without it
+    try:
+        with open(path, errors="replace") as live:
+            return [l.rstrip("\n") for l in live.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def how(answer):
+    """What a runner session runs on, as run-queue.sh wrote it beside its answer (<answer>.how): "opus · xhigh ·
+    workflows off"; empty for a session started before it did."""
+    try:
+        with open(answer + ".how") as f:
+            return f.read().strip()
+    except (OSError, TypeError):
+        return ""
 
 
 def sessions(table, tree):
@@ -154,7 +173,9 @@ def sessions(table, tree):
             labels[ppid] = m.group(2)
     lane = lambda pid, label: "bugs" if pid in tree else "errors" if label == "triage" else ""
     own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": lane(pid, labels[ppid]),
-            "steps": steps(pid)} for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
+            "steps": steps(answer), "how": how(answer)}
+           for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels
+           for answer in [answer_of(pid)]]
     mine = {s["pid"] for s in own}
     try:
         agents = json.loads(run("claude", "agents", "--json") or "[]")
@@ -207,9 +228,22 @@ def lane_list(head, folder, inbox, building):
     return [dict(i, n=n, building=bool(now) and n == 1) for n, i in enumerate(out, 1)]
 
 
+def groom():
+    """The weekly groom (run-queue.sh groom_week, runner/groom.py: state/groom.json): when it looked, how many items it
+    dropped, and what it asks the maintainer about; None before its first look."""
+    try:
+        with open(paths.state("groom.json")) as f:
+            r = json.load(f)
+        at = datetime.datetime.fromisoformat(r["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return {"when": when(at), "dropped": len(r.get("dropped") or []),
+            "asks": [{k: a.get(k, "") for k in ("list", "title", "why")} for a in r.get("asks") or []]}
+
+
 def queue(building_item, building_bug=None):
     """The feature runner's Queue and the bug runner's Bugs, each as its runner works it (lane_list), the item each
-    builds first and marked; what waits for the maintainer (main's); the last flaky tests."""
+    builds first and marked; what waits for the maintainer (main's); the last flaky tests; the weekly groom."""
     W = os.path.expanduser("~/Workspace")
     items = lane_list("Queue", os.path.join(W, "pr-watch-dev"), os.path.join(T, "inbox"), building_item)
     bugs = lane_list("Bugs", os.path.join(W, "pr-watch-bugs"), os.path.join(T, "inbox", "bugs"), building_bug)
@@ -222,5 +256,5 @@ def queue(building_item, building_bug=None):
         flaky = [l.split(None, 3) for l in open(paths.FLAKY).read().splitlines() if l.strip()][-5:]
     except OSError:
         flaky = []
-    return {"next": items, "count": len(items), "parked": parked, "bugs": bugs,  # all of it: the board scrolls
+    return {"next": items, "count": len(items), "parked": parked, "bugs": bugs, "groom": groom(),  # all of it: the board scrolls
             "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}

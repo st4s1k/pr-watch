@@ -1,6 +1,6 @@
 // The pane's state, in module variables: a reload (each save under --plugin-dir) resets them and session.start sets
 // them again. Pure, no $: register.tsx and input.ts change it, then ask for a redraw.
-import type { BoardData } from './model.ts'
+import type { BoardData, SuiteLog } from './model.ts'
 import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
@@ -8,6 +8,7 @@ import { clampTop, lengths, type ListKey } from './lists.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
+export const SUITE = 'suitelog'                      // the suite log's own pane
 
 export type Fold = 'sessions' | 'log' | 'notify' | 'errors' | 'watch' | 'watchBugs'
 
@@ -16,6 +17,8 @@ export const paths = {
   progress: '/board/progress.py',
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
+  suitelog: '/board/suitelog.py',
+  sessions: '/state/sessions.json',
   gate: '/state/gate.json',
 }
 
@@ -26,6 +29,8 @@ export const board = {
   data: null as BoardData | null,
   problem: '',
   notes: [] as Note[],                // the notifications kept ($.state), as last read
+  suite: null as SuiteLog | null,     // the suite log its pane shows, read when it opened (null while it is read)
+  suiteTag: '',                       // the release it is of
 }
 
 // How it draws: /config's theme and reduced motion, the surface, and what moves at which frame
@@ -35,12 +40,14 @@ export const look = {
   surface: '',
   frame: 0,
   moving: [] as Moving[],
+  pulsing: false,                     // an In flight card's border pulses: tick draws the pane again
+  models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
 // What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls
 export const view = {
   folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false } as Record<Fold, boolean>,
-  tops: { next: 0, bugs: 0, released: 0 } as Record<ListKey, number>,
+  tops: { queue: 0, bugs: 0, tools: 0, released: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS

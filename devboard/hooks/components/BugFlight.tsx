@@ -1,11 +1,12 @@
 // The bug runner's In flight (tmux pr-watch-bugs): its state in words, then its item as In flight shows one, a stage
-// a line; Watch opens its session's steps under it
+// a line; Watch opens its session's steps under it. Its edge pulses green while the bug runner works (working.ts)
 import type { BoardData, Tone } from '../model.ts'
 import { pad, type Seg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { After, Journey, meta, StageLine } from './Flight.tsx'
+import { bugEdge } from '../working.ts'
 import { watchLines } from './Watch.tsx'
 
 const BUG_STATE: Record<string, [string, Tone?]> = {
@@ -41,7 +42,7 @@ export function BugFlight({ data: d, width, watching, onWatch, grow }: BugFlight
   const stopped = r.state === 'stopped'
   const f = b.flight
   return (
-    <BoardCard key="bug-flight" width={width} grow={grow} edge={stopped ? 'error' : r.state === 'off' ? 'warning' : 'dim'}>
+    <BoardCard key="bug-flight" width={width} grow={grow} edge={bugEdge(d)}>
       {title([{ t: '  ' + word + (stopped && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }])}
       {stopped && s.why ? say('bf-why', 'why', [{ t: s.why, c: 'error' }]) : null}
       {stopped && s.item ? say('bf-on', 'on', [{ t: s.item }]) : null}

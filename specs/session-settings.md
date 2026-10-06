@@ -24,6 +24,13 @@ running session runs on.
   the prompt. Off: the review as today, one reviewer.
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
 
+## Built (tools-batch1, 2026-10-07)
+
+Each part is a button that moves it to its next value (a dropdown's drawn width in the terminal cannot be measured to
+fit the line, the board's rule); the lines sit right under the board's top. `runner/settings.py` reads the file for
+`session()`; a bad or missing value is the default. The errors loop's triage and the watchdog's doctors take the
+runner's line. Live at the runner's next restart (session() is in run-queue.sh); the board at /reload-plugins.
+
 ## The trial
 
 Workflows on for the feature runner's next L item; its minutes and units against the last L items' (Channels retire:

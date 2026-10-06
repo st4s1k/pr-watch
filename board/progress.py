@@ -9,11 +9,11 @@ Keeps the time of the last call in state/.progress-seen; --peek leaves it as it 
 with its output. --tests-job reads another tests-job.json (a check of each state).
 
 --json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, flight, tests job,
-sessions, queue, releases, usage, PR Watch's error records the runner triaged (errors) and the log's last lines. The
-mod only draws it; it fetches main at most once a minute.
+sessions, queue, releases, usage, PR Watch's error records the runner triaged (errors), the tools' own queue and
+its item in flight (tools) and the log's last lines. The mod only draws it; it fetches main at most once a minute.
 
 This file puts the read together and says it in words; the readers are its parts beside it: progressrunner.py,
-progressflight.py, progresslists.py and progresserrors.py, on what they share in progressbase.py."""
+progressflight.py, progresslists.py, progresserrors.py and progresstools.py, on what they share in progressbase.py."""
 import datetime
 import glob
 import json
@@ -27,6 +27,8 @@ from progressbase import BOARD, JSON, LOG, REPO, S, T, TEST, TJ, now, paths, pro
 from progresserrors import errors  # noqa: E402
 from progressflight import build_minutes, built_waiting, flight, shipping, size_kind  # noqa: E402
 from progresslists import held, queue, release_subjects, releases, sessions, usage  # noqa: E402
+import progresstools  # noqa: E402
+import settings  # noqa: E402   runner/settings.py: the runners' session settings (state/sessions.json)
 from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, releasing, rerunning,  # noqa: E402
                             stopped, suites, testing, tests_job)
 
@@ -115,6 +117,8 @@ def main():
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-10:])[::-1]   # the board scrolls them
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
         data["errors"], data["errors_counts"] = errors(log)   # the Errors card: what the runner's triage made of each
+    data["tools"] = progresstools.tools()                 # the tools' own queue (work.md) and its item in flight
+    data["settings"] = settings.read()                    # each runner's sessions: model, effort, workflows
     if data["building"]:
         data["building"]["expected"] = build_minutes(items)
         data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])
@@ -204,6 +208,8 @@ def text(d, start):
     if d["tests_job"]:
         lines.append(TJ.words(d["tests_job"]))
     lines.append(bug_words(d["bugs"]))
+    if progresstools.words(d["tools"]):
+        lines.append(progresstools.words(d["tools"]))
     if d["inbox"]:
         lines.append("Inbox (joins the queue at the next build): " + "; ".join(d["inbox"]))
     p = d["pause"]
@@ -221,6 +227,9 @@ def text(d, start):
     elif re.search(r"paused by the usage gate|stopping|queue is empty", r["last"]):
         lines.append(f"Runner: {r['last']}")
     lines += [f"Failed: {f['test']}: {f['error']}" for f in d["failing"]]
+    asks = (d["queue"].get("groom") or {}).get("asks") or []
+    if asks:
+        lines.append("The weekly groom asks you about: " + "; ".join(f"{a['title']} ({a['list']}: {a['why']})" for a in asks) + ".")
     lines += [f"Watchdog: {l}" for l in d["watchdog"]["since"]]
     if not d["watchdog"]["running"]:
         lines.append("The watchdog is not running (run-queue.sh start starts it).")

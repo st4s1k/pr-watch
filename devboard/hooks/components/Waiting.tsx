@@ -1,5 +1,5 @@
-// Waiting on the side: the inbox, flaky tests, parked items and the watchdog's doctors; each a label, a count in a
-// tinted box, one line of what it is
+// Waiting on the side: the inbox, flaky tests, parked items, the watchdog's doctors and what the weekly groom asks
+// you about; each a label, a count in a tinted box, one line of what it is
 import type { BoardData } from '../model.ts'
 import { pad, padStart, shortTest, width as textWidth, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -17,6 +17,8 @@ export function Waiting({ data: d, width }: { data: BoardData; width: number }) 
   const wd = d.watchdog
   const lastFlaky = q.flaky[q.flaky.length - 1]
   const doctors = wd.doctors + ' / ' + wd.doctors_max
+  const groom = d.queue?.groom
+  const asks = groom?.asks || []
   const chipW = Math.max(textWidth(doctors), String(d.inbox.length).length, String(q.flaky.length).length)
   const row = (key: string, label: string, count: number | string, tint: Tint, what: string, style: Omit<TextSeg, 't'> = { c: 'inactive' }) =>
     <Line key={key} width={iw} segs={[{ t: pad(label, 9), c: 'inactive' }, { t: ' ' + padStart(String(count), chipW) + ' ', ...TINT[tint] },
@@ -31,6 +33,8 @@ export function Waiting({ data: d, width }: { data: BoardData; width: number }) 
       {row('parked', 'Parked', q.parked.length, q.parked.length ? 'red' : 'grey',
         q.parked.length ? q.parked.join(' · ') : 'nothing waits for you', q.parked.length ? { c: 'warning' } : { d: true })}
       {row('doctors', 'Doctors', doctors, wd.doctors >= wd.doctors_max ? 'red' : wd.doctors ? 'amber' : 'green', wd.last || 'none in 12 h')}
+      {row('groom', 'Groom', asks.length, asks.length ? 'amber' : 'grey', asks.length ? 'asks: ' + asks.map((a) => a.title).join(' · ')
+        : groom ? groom.dropped + ' dropped ' + groom.when : 'no weekly look yet', asks.length ? { c: 'warning' } : { d: true })}
     </BoardCard>
   )
 }

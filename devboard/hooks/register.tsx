@@ -6,7 +6,8 @@
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box.
 // Motion (the light along a running stage and the item being built, spinners, a busy session's dot) is repainted
 // with $.ui.blit at about 8 frames a second, only while something moves and the pane is open, and never with
-// /config's reduced motion on; the pane itself redraws only on a new read.
+// /config's reduced motion on; the pane itself redraws on a new read, and 4 times a second while an In flight card's
+// border pulses (a border is no Raster: it moves only when the pane is drawn again).
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -16,12 +17,15 @@ import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
+import { press, settingsAfterRead, settingsSettled } from './settings.ts'
+import { registerSettings } from './settingsio.ts'
+import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
 import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, paths, select, statusText, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, PANE, paths, select, statusText, SUITE, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -29,6 +33,7 @@ const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
 const FRAME_MS = 125
+const PULSE_EVERY = 2                          // frames between two drawings of a pulsing border: 4 a second
 const KEEP = 'Keep it running'
 const END = 'End it'
 
@@ -50,14 +55,16 @@ async function read($: EngineInterface) {
     if (theme) look.theme = String(theme.value)
     const motion = rows.find((r) => /reduc\w*motion/i.test(r.key))
     look.reducedMotion = !!(motion && motion.value === true)
+    look.models = [...(rows.find((r) => r.key === 'model')?.options || [])]   // Claude Code's own list, never typed in
   } catch (err) {
     // the theme stays as it was
   }
   const settledAtStart = gateSettled()
+  const settingsAtStart = settingsSettled()
   try {
     const r = await $.process.run(['/usr/bin/python3', board.tools + paths.progress, '--peek', '--json'], { cwd: board.tools, timeoutMs: 60000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
-    board.data = afterRead(JSON.parse(r.stdout), settledAtStart)
+    board.data = settingsAfterRead(afterRead(JSON.parse(r.stdout), settledAtStart), settingsAtStart)
     board.problem = ''
   } catch (err) {
     board.problem = 'could not read progress.py: ' + message(err)
@@ -125,6 +132,23 @@ async function clearErrors($: EngineInterface, id: string) {
   await refresh($)
 }
 
+// Log on a failed Tests job card: its suite log in a pane of its own (suitepane.tsx draws it), open at once, the log
+// read into it (board/suitelog.py)
+async function openSuiteLog($: EngineInterface, tag: string) {
+  board.suite = null
+  board.suiteTag = tag
+  const placed = await $.ui.open({ id: SUITE, title: 'Suite log · ' + tag, focus: true, closeOnEscape: true, rows: 40 })
+  if (placed && placed.isPlaced === false) $.ui.toast('The suite log waits: ' + placed.reason)
+  try {
+    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.suitelog, tag], { cwd: board.tools, timeoutMs: 30000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode)
+    board.suite = JSON.parse(r.stdout)
+  } catch (err) {
+    board.suite = { tag, path: '', failed: [], log: [], cut: 0, missing: 'Could not read the suite log: ' + message(err) }
+  }
+  $.ui.invalidate('ui.render')
+}
+
 // The toasts: on the 30 s timer, from the last read; each event once per session, kept as a notification
 async function tell($: EngineInterface) {
   if (!board.data) return
@@ -148,10 +172,11 @@ async function dismiss($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render')
 }
 
-// One frame: only what moves is repainted, never the pane
+// One frame: only what moves is repainted, and the pane while a border pulses
 async function tick($: EngineInterface) {
-  if (!board.isOpen || look.surface !== 'terminal' || !look.moving.length || look.reducedMotion) return
+  if (!board.isOpen || look.surface !== 'terminal' || look.reducedMotion || (!look.moving.length && !look.pulsing)) return
   look.frame += 1
+  if (look.pulsing && look.frame % PULSE_EVERY === 0) $.ui.invalidate('ui.render')
   const palette = paletteFor(look.theme)
   for (const m of look.moving) {
     if (m.draw.kind === 'dot' && look.frame % 4) continue           // a busy dot changes twice a second
@@ -188,6 +213,15 @@ function actions($: EngineInterface): BoardActions {
     end: (s) => {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
+    },
+    setting: (lane, part) => {               // shown at once; settingsio.ts writes it
+      letGo()
+      board.data = press(board.data, lane, part, look.models)
+      $.ui.invalidate('ui.render')
+    },
+    suiteLog: (tag) => {
+      if (letGo()) $.ui.invalidate('ui.render')
+      return openSuiteLog($, tag)
     },
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
@@ -232,6 +266,8 @@ export function register(on: On) {
   })
 
   registerInput(on)
+  registerSuitePane(on)
+  registerSettings(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
@@ -241,13 +277,15 @@ export function register(on: On) {
     view.paneOffset = e.props?.scroll?.offset || 0
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
-      palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moving: [] }
+      palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
+      moving: [], pulsing: false }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
       view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes }} />)
     view.laid = asNode(laid)
     view.laidCols = width
     look.moving = context.moving
+    look.pulsing = context.pulsing
     return drawWith(context, () => <Pane board={laid} width={cols} />)
   })
 }

@@ -8,7 +8,7 @@
     "bin/background.py": 2415,
     "bin/conflicts.py": 457,
     "bin/pr-watchd.py": 769,
-    "bin/prwatch.py": 3021,
+    "bin/prwatch.py": 2994,
     "bin/refs.py": 467,
     "bin/review-status.py": 506,
     "bin/setup.py": 1595,

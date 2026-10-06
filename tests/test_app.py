@@ -1160,8 +1160,8 @@ class Unbuilt(unittest.TestCase, App):
         self.assertEqual([(call["args"][1], any(arg.startswith("If-None-Match: W/") for arg in call["args"]))
                           for call in asked],
                          [("-i", False), ("repos/acme/pr-watch/releases?per_page=30", False), ("-i", True),
-                          ("-i", True), ("repos/acme/pr-watch/releases?per_page=30", False)],
-                         "a full look (the plain list) only after a changed answer")
+                          ("-i", True), ("repos/acme/pr-watch/releases?per_page=30", True)],
+                         "a full look (the plain list, asked with its own last ETag) only after a changed answer")
 
     def test_without_a_gh_login_the_quick_look_reads_github_com_s_address(self):
         """github.com answers without a login: the quick look reads the address (here a file://, whose hash is its

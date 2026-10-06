@@ -35,7 +35,8 @@ statusCheckRollup contexts (checks, below), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
 SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases
-(and /releases/latest: the first published full release there, else a 404; with -i: the head too, its Etag the list's hash; -H "If-None-Match: <that Etag>": 304, gh's exit 1); repo
+(and /releases/latest: the first published full release there, else a 404); every api GET with -i: the head too,
+its Etag the answer's hash (before --jq), and with -H "If-None-Match: <that Etag>" a 304, gh's exit 1; repo
 clone (a git clone of the local bare "remote" $HOME/remotes/<owner>/<name>.git, made empty the first time;
 Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
@@ -158,7 +159,18 @@ def jq(value, expr):
     return found if isinstance(found, str) else json.dumps(found)
 
 
+ASKED = {"include": False, "if-none-match": None}   # an api GET's -i and the If-None-Match it was sent (api())
+
+
 def emit(value, expr=None):
+    """Prints an answer as gh does. With -i its head first, its Etag the answer's hash: an If-None-Match of that Etag
+    is a 304 (real gh prints the head and exits 1; with --jq, on the empty body, a JSON error)."""
+    if ASKED["include"]:
+        etag = 'W/"' + hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest() + '"'
+        if ASKED["if-none-match"] == etag:
+            print(f"HTTP/2.0 304 Not Modified\nEtag: {etag}\n")
+            die("unexpected end of JSON input" if expr else "gh: HTTP 304")   # --jq reads the empty body
+        print(f"HTTP/2.0 200 OK\nContent-Type: application/json; charset=utf-8\nEtag: {etag}\n")
     if expr:
         print(jq(value, expr))
     else:
@@ -248,6 +260,7 @@ def api():
     params = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
     if method != "GET":
         return write(method, path, fields, stdin, expr)
+    ASKED.update({"include": include, "if-none-match": headers.get("if-none-match")})
     login = host_state(HOST).get("login")
     if path == "user":
         return emit({"login": login}, expr)
@@ -274,15 +287,7 @@ def api():
     if not found:
         die(f"fake gh: no fixture for GET {target}", kind="api")
     full, rest = found.group(1), found.group(2) or ""
-    if rest == "/releases" and include:                # the quick look: a conditional request, as real gh shows it
-        listed = releases(full)
-        etag = 'W/"' + hashlib.sha256(json.dumps(listed, sort_keys=True).encode()).hexdigest() + '"'
-        if headers.get("if-none-match") == etag:       # real gh prints the head and exits 1 on a 304
-            print(f"HTTP/2.0 304 Not Modified\nEtag: {etag}\n")
-            die("gh: HTTP 304")
-        print(f"HTTP/2.0 200 OK\nContent-Type: application/json; charset=utf-8\nEtag: {etag}\n\n{json.dumps(listed)}")
-        return
-    if rest == "/releases":
+    if rest == "/releases":                            # with -i, the quick look's conditional request too (emit)
         return emit(releases(full), expr)
     if rest == "/releases/latest":                     # GitHub's Latest: the newest published full release
         latest = next((entry for entry in releases(full) if not entry.get("draft") and not entry.get("prerelease")), None)

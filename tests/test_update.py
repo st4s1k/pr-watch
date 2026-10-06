@@ -1562,7 +1562,7 @@ class QuickLook(Copies):
         started = self.cycle(PR_WATCH_NOW=moment)
         self.assertEqual(started.returncode, 0, started.stderr)
         return [call["args"] for call in self.box.calls()[calls:]
-                if "repos/acme/pr-watch/releases?per_page=30" in call["args"] and "-i" in call["args"]]
+                if "repos/acme/pr-watch/releases?per_page=30" in call["args"] and call["args"][:2] == ["api", "-i"]]
 
     def entries(self, *releases):
         """The fake gh's release list of acme/pr-watch: (tag, kind) each, kind "full", "beta" or "draft"."""
@@ -1582,7 +1582,7 @@ class QuickLook(Copies):
                 info = self.update_py("check")
                 self.assertEqual((info["newVersion"], info["behind"], info["fullReleases"]), ("v1.0.0", 0, ["v1.0.0"]))
         self.assertEqual(info["betas"], ["v1.1.0"])
-        read = [call["args"] for call in self.box.calls() if call["args"] == ["api", "repos/acme/pr-watch/releases?per_page=30"]]
+        read = [call for call in self.box.calls() if call["args"][:2] == ["api", "repos/acme/pr-watch/releases?per_page=30"]]
         self.assertEqual(len(read), 3, "each look read the list once")
         self.entries(("v1.1.0", "beta"))                     # betas only: v1.0.0 off the page, and no Latest here
         info = self.update_py("check")

@@ -41,9 +41,7 @@ The full suite: three tests job runs under 15 min, or cut more.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_pages.Pages.test_settings_check_as_you_type_says_what_save_says fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: {'git[57 chars]d', 'check_interval': 'at least 30 seconds, or[1000 c…. Alone: `tests/run.sh test_pages.Pages.test_settings_check_as_you_type_says_what_save_says`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-2. **test_server.Dashboard.test_settings_gets_the_rules_save_applies fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: Tuples differ: (400,[162 chars]l', 'jira_site': 'starts with https://', '…. Alone: `tests/run.sh test_server.Dashboard.test_settings_gets_the_rules_save_applies`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_server.Dashboard.test_settings_gets_the_rules_save_applies fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: Tuples differ: (400,[162 chars]l', 'jira_site': 'starts with https://', '…. Alone: `tests/run.sh test_server.Dashboard.test_settings_gets_the_rules_save_applies`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

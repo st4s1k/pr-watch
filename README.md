@@ -11,6 +11,8 @@ Layout:
   pr-watch-bugs, each session's notes from its own transcript), its state (building, shipping, waiting for a bug,
   paused, stopping, stopped, off) and the tests job (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
+  Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
+  `progresslists.py` (releases, the lists, sessions, usage), on `progressbase.py` (what they share).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live) and
   `ship.py` (build sessions run it).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and

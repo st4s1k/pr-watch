@@ -206,6 +206,84 @@ class ErrorLog(unittest.TestCase):
                          ["[critical] watcher: newer", "[warning] watcher: older"])
 
 
+class Ctl(unittest.TestCase):
+    """pr-watch-ctl.sh errors and errors-ack (bin/errorsctl.py): the records listed and acknowledged from a terminal
+    or a script, through prwatch's own read and acknowledge. Nothing here reaches launchctl or gh."""
+    CTL = os.path.join(BIN, "pr-watch-ctl.sh")
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp(dir=UNIT_HOME)
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config(self.state)
+        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+
+    def config(self, state_dir):
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump({"me": "octo", "state_dir": state_dir, "repos": []}, out)
+
+    def ctl(self, *words):
+        return subprocess.run([self.CTL, *words], capture_output=True, text=True,
+                              env=dict(os.environ, PR_WATCH_LAUNCHCTL="/usr/bin/false"))
+
+    def report(self, message, minute, **fields):
+        return prwatch.report("watcher", "warning", message, state_dir=self.state, at=at(minute), **fields)
+
+    def listed(self, *words):
+        return [record["id"] for record in json.loads(self.ctl("errors", *words).stdout)]
+
+    def test_the_open_ones_newest_first_and_all_every_one(self):
+        done = self.report("acknowledged", 0)["id"]
+        fixed = self.report("works again", 1)["id"]
+        still = self.report("still open", 2, fix_hint="Wait.", link="https://example.com/x")["id"]
+        prwatch.acknowledge(self.state, {done})
+        prwatch.recovered("watcher", "works again", state_dir=self.state, at=at(3))
+        self.assertEqual(self.listed("--json"), [still], "neither the acknowledged one nor the one working again")
+        self.assertEqual(self.listed("--all", "--json"), [still, fixed, done], "newest first")
+        [record] = json.loads(self.ctl("errors", "--json").stdout)
+        self.assertEqual(record, {"id": still, "severity": "warning", "source": "watcher", "message": "still open",
+                                  "detail": None, "fixHint": "Wait.", "link": "https://example.com/x",
+                                  "firstSeen": at(2), "failingSince": at(2), "lastSeen": at(2), "recoveredAt": None,
+                                  "count": 1, "acknowledged": False, "acknowledgedAt": None},
+                         "the stable shape: no key, notice or places")
+        self.assertEqual(self.ctl("errors").stdout, f"[warning] watcher: still open\nonce, first seen {at(2)}, last seen "
+                                                    f"{at(2)}\nFix: Wait.\nLink: https://example.com/x\n")
+        every = self.ctl("errors", "--all").stdout
+        self.assertEqual([block.splitlines()[0] for block in every.split("\n\n")],
+                         ["[warning] watcher: still open", "[warning] watcher: works again",
+                          "[warning] watcher: acknowledged"])
+
+    def test_none_says_so(self):
+        self.assertEqual((self.ctl("errors").stdout, self.ctl("errors", "--json").stdout), ("no errors\n", "[]\n"))
+
+    def test_a_state_folder_that_is_gone_has_none_and_is_not_made_again(self):
+        gone = os.path.join(self.state, "purged")
+        self.config(gone)
+        self.assertEqual((self.ctl("errors").stdout, self.ctl("errors", "--json").stdout), ("no errors\n", "[]\n"))
+        self.assertEqual(self.ctl("errors-ack", "x").stdout, "0\n")
+        self.assertFalse(os.path.exists(gone))
+
+    def test_errors_ack_acknowledges_the_ids_it_finds_and_says_how_many(self):
+        one = self.report("one", 0)["id"]
+        self.report("two", 1)
+        done = self.ctl("errors-ack", one, "not-there")
+        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
+        record = next(record for record in prwatch.read_errors(self.state) if record["id"] == one)
+        self.assertTrue(record["acknowledged"] and record["acknowledgedAt"])
+        self.assertEqual(prwatch.errors_summary(self.state), {"open": 1, "worst": "warning"}, "the Errors badge")
+        self.assertEqual(self.ctl("errors-ack", one).stdout, "0\n", "already acknowledged")
+        self.assertEqual(self.ctl("errors-ack", "--all").stdout, "1\n")
+        self.assertEqual(self.listed("--json"), [])
+
+    def test_other_words_get_the_usage_and_change_nothing(self):
+        self.report("one", 0)
+        for words in (["errors-ack"], ["errors-ack", "--all", "x"], ["errors-ack", "--json"], ["errors", "--bogus"],
+                      ["errors", "all"]):
+            result = self.ctl(*words)
+            self.assertEqual((result.returncode, result.stdout), (2, ""), words)
+            self.assertIn("usage: pr-watch-ctl.sh errors", result.stderr, words)
+        self.assertFalse(prwatch.read_errors(self.state)[0]["acknowledged"])
+
+
 class Notices(unittest.TestCase):
     """Errors, part 2: an error or critical one is announced the first time, "still failing" every
     errors.still_failing_minutes (30) while it goes on, and once when it has worked again for 10 min. A fake clock

@@ -15,9 +15,17 @@ A rule covers a rectangle of the repo × author grid: one cell (repo + author), 
 a group), or the whole grid (Everyone). The smaller rectangle wins; of two of the same kind, the lower in the list
 (prwatch.pr_settings, as today). So every PR gets one value per setting: no true contradiction is possible.
 
+In one sentence (the maintainer: "and the rule becomes pretty simple now doesn't it? by specificity"): **the most
+specific rule wins.** New in this item, a finer step (the maintainer: "ok"): a rule on one login is more specific than
+a rule on a group, at both author levels (Authors and Repo + author), so "PRs by riley-scott" beats "PRs by dotnet"
+whatever their order. The order (the lower wins) is left only for two rules of the same kind that overlap: two
+groups sharing a person, or two rules on the same repo; the Save check flags those as "disagrees with". Specificity
+order, from least: Everyone < a repo < a group < a login < a repo + a group < a repo + a login.
+
 ## The list (rules-groups-accepted.png)
 
-- Four groups, top to bottom: Everyone, Each repo, Authors, Repo + author, each with its line ("wins over Everyone"…)
+- Four groups, top to bottom: Everyone, Each repo, Authors, Repo + author (inside the two author groups, login rules
+  after group rules: they win over them), each with its line ("wins over Everyone"…)
   and a rail with a dot per group; rules read as sentences, the words are their dropdowns (specs/rules-sentences.md).
 - **Built-in rules** (drawn lock, faint tint, no ×, where the switch lives on the right): Everyone: "Automatic review <on|off>" (the
   Automatic review switch) and "Reviews are <level> · approval <…> · conflicts <…>" (Settings → Reviews); Each repo: one per watched repo, "In <repo>, Auto review
@@ -62,7 +70,7 @@ the gallery's states follow.
 
 ## Tests
 
-Plain functions: the groups' order; a drag across groups refused with its reason; built-in rules from the switches and
+Plain functions: the groups' order; a login rule beats a group rule whatever their order, at both author levels; a drag across groups refused with its reason; built-in rules from the switches and
 back; each check (never applies, disagrees, changes nothing) on small configs; the grid's cells and the deciding rule;
 the repo switch off overridden by a repo + author rule; the global switch off overridden the same way. One page test: drag within
 a group saves the new order; the grid follows an unsaved edit.

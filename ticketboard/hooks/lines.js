@@ -173,9 +173,11 @@ const card = (key, rows, accent) => ({ k: 'card', key, rows, ...(accent ? { acce
 // for cardWidth(cols). Story, planning (until done), subtasks, acceptance, next; the buttons under them.
 export function board(data, cols, opened = [], problem = '', clock = {}) {
   const w = innerWidth(cols)
-  if (clock.view === 'worktrees' && data && data.ok) return worktreeNodes(data, w)
+  if (clock.view === 'stories' && data && (data.stories || []).length) return storyNodes(data, w, Boolean(clock.showClosed))
   if (!data || !data.ok) {
-    return [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
+    const nodes = [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
+    if (data && (data.stories || []).length) nodes.push({ k: 'row', key: 'buttons', segs: [T(' '.repeat(1 + CARD_PAD)), STORIES_BTN] })
+    return nodes
   }
   const st = data.story
   const subs = data.subtasks
@@ -336,7 +338,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   const bt = data.buttons
   const buttons = []
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
-  buttons.push({ btn: { key: 'view-worktrees', label: 'worktrees', press: 'view:worktrees', plain: true, hotkey: 't' } })
+  if ((data.stories || []).length) buttons.push(STORIES_BTN)
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs = [T(' '.repeat(1 + CARD_PAD))]
   buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
@@ -550,36 +552,45 @@ export function accSummary(acc) {
   return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
 }
 
-// The Worktrees view: the repo's folders, each on its own branch (git worktree), with the story that branch belongs to,
-// the sessions sitting in it (one session per worktree; two in one is flagged), uncommitted files, and a button that
-// copies the command to start a session there
-function worktreeNodes(data, w) {
-  const trees = data.worktrees || []
-  const rows = [{ key: 'wt-h', segs: spread([label('WORKTREES', 11)], [T(data.service + ' · one session per worktree', { d: true })], w) }]
-  for (const t of trees) {
-    // Two lines a worktree: the folder (changes, copy cd on the right), then its branch, story and sessions
-    const changes = t.dirty == null ? T('?', { d: true }) : t.dirty ? T(t.dirty + ' changed', { c: 'amber' }) : T('clean', { d: true })
-    const right = [changes, T('  '), { btn: { key: 'copy-' + t.folder, label: 'copy cd', press: 'copy:' + t.path, plain: true, dim: true } }]
-    const rightW = right.reduce((n, x) => n + segWidth(x), 0)
-    rows.push({
-      key: 'wt-' + t.folder,
-      hover: true,
-      segs: spread([T(t.this ? '▎' : ' ', t.this ? { c: 'blue' } : {}), T(fit(t.folder, w - rightW - 3), t.this ? { b: true } : {})], right, w),
-    })
-    const who = t.sessions.length ? t.sessions.join(', ') + (t.sessions.length > 1 ? ' · two in one' : '') : 'no session'
-    const parts = [T('  '), T(t.branch, { d: true }), T(' · ', { d: true }), T(t.story || 'no story'), T(' · ', { d: true })]
-    const used = parts.reduce((n, x) => n + segWidth(x), 0)
-    if (used > w - 8) parts.splice(1, 1, T(fit(t.branch, Math.max(8, t.branch.length - (used - (w - 8)))), { d: true }))
-    const usedNow = parts.reduce((n, x) => n + segWidth(x), 0)
-    parts.push(T(fit(who, w - usedNow), t.sessions.length > 1 ? { c: 'amber' } : t.sessions.length ? {} : { d: true }))
-    rows.push({ key: 'wt-' + t.folder + '-on', segs: parts })
+const STORIES_BTN = { btn: { key: 'view-stories', label: 'stories', press: 'view:stories', plain: true, hotkey: 's' } }
+
+// The Stories view: this repo's stories from the tickets folder, one row each; a press shows that story's board. The
+// one shown has the blue edge; "this branch" marks the checked-out branch's story, which the board follows until
+// another is picked. Each row: key and title, the branch mark and the other sessions on its branches, the Jira status.
+// Closed ones fold into one row.
+function storyNodes(data, w, showClosed) {
+  const all = data.stories
+  const open = all.filter((s) => !s.closed)
+  const closed = all.filter((s) => s.closed)
+  const rows = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(`${data.service} · ${open.length} open`, { d: true })], w) }]
+  const tags = (s) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
+  const keyW = Math.max(...all.map((s) => s.key.length)) + 2
+  const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))
+  // The title keeps at least 20 columns: the tags give way first
+  const tagW = Math.max(0, Math.min(28, Math.max(0, ...all.map((s) => tags(s).length)), w - 1 - keyW - 20 - 2 - statusW - 2))
+  const titleW = w - 1 - keyW - 2 - statusW - (tagW ? tagW + 2 : 0)
+  const line = (s) => ({
+    key: 'st-' + s.key,
+    hover: true,
+    segs: [T(s.shown ? '▎' : ' ', s.shown ? { c: 'blue' } : {}),
+      { btn: { key: 'pick-' + s.key, label: pad(s.key, keyW) + pad(s.title, titleW), press: 'pick:' + s.key, plain: true, ...(s.closed ? { dim: true } : {}) } },
+      ...(tagW ? [T('  '), T(pad(tags(s), tagW), s.this ? { c: 'blue' } : { d: true })] : []),
+      T('  '), T(pad(s.status, statusW), s.status.toLowerCase() === 'blocked' ? { c: 'amber' } : { d: true })],
+  })
+  for (const s of open) rows.push(line(s))
+  if (closed.length) {
+    rows.push({ key: 'st-closed', segs: [T(' '), { btn: { key: 'stories-closed', label: (showClosed ? '▾ ' : '▸ ') + closed.length + ' closed', press: 'stories-closed', plain: true, dim: true } }] })
+    if (showClosed) for (const s of closed) rows.push(line(s))
   }
-  rows.push(blank('wt-g'))
-  wrap('The board shows the story of the branch in its own folder: start a session in the worktree of what it works on.', w)
-    .forEach((line, i) => rows.push({ key: 'wt-hint-' + i, segs: [T(line, { d: true })] }))
-  const segs = [T(' '.repeat(1 + CARD_PAD)), { btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } },
-    T('     '), { btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } }]
-  return [card('worktrees', rows), { k: 'row', key: 'buttons', segs }]
+  rows.push(blank('st-g'))
+  wrap('Pick a story to see its board. Until you pick one, the board shows the story of the checked-out branch.', w)
+    .forEach((text, i) => rows.push({ key: 'st-hint-' + i, segs: [T(text, { d: true })] }))
+  const btns = [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }]
+  if (data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'back to branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
+  btns.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
+  const segs = [T(' '.repeat(1 + CARD_PAD))]
+  btns.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
+  return [card('stories', rows), { k: 'row', key: 'buttons', segs }]
 }
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height

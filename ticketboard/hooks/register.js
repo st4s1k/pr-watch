@@ -1,6 +1,7 @@
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane. /ticketboard [key] opens it; Claude
 // opens it through the mcp__ticketboard__open tool when the skill starts or resumes a ticket. A status line under the
-// prompt says the same in a few words. Every fact comes from `read.py --json` (WORK.md, the tickets folder, git, gh);
+// prompt says the same in a few words. The story is the checked-out branch's until another is picked in the Stories
+// view (s), or given to the command or the tool; the pick holds for this session. Every fact comes from `read.py --json` (WORK.md, the tickets folder, git, gh);
 // lines.js lays it out, this file draws. While the pane is open: GitHub is asked again every 30 s, with a countdown
 // on the pane, and the local files are read every 10 s in between; Refresh asks GitHub at once. While it is closed:
 // one read a minute (gh cached 30 s) for the status line.
@@ -38,7 +39,8 @@ let convoFor = ''       // the session id they were loaded for
 let talkOpen = []       // peers whose whole conversation is shown
 let composing = ''      // the peer whose message box is open
 let draft = []          // its lines so far
-let view = 'board'      // what the pane shows: the board, or the repo's worktrees
+let view = 'board'      // what the pane shows: the board, or the repo's stories to pick one from
+let showClosed = false  // the Stories view lists the closed stories too
 let jira = null         // the last Jira read (read.py --jira), apart from the board's own read
 let jiraSeen = {}       // the person's own "seen": ticket key → Jira updated; in $.store, for every session
 let jiraInflight = null
@@ -257,8 +259,32 @@ function pin(key) {
   pinHead = null                               // the read sets it to the branch checked out now
 }
 
+// Show a story picked in the Stories view; '' or the checked-out branch's own story follows the branch again. A
+// story with no board keeps the view and the pick as they were, and says why.
+async function pick($, key) {
+  const s = ((data && data.stories) || []).find((x) => x.key === key)
+  const before = { pinned, pinHead }
+  if (!key || (s && s.this)) {
+    pinned = ''
+    pinHead = null
+  } else pin(key)
+  jira = null                                  // the last story's, until the new one is read
+  await read($, false)
+  if (!data || !data.ok) {
+    $.ui.toast('No board for ' + (key || 'the branch') + ': ' + (problem || (data && data.why) || 'nothing read'))
+    pinned = before.pinned
+    pinHead = before.pinHead
+    await read($, false)
+    return
+  }
+  view = 'board'
+  opened = []
+  refreshJira($)
+  await schedule($)
+}
+
 async function show($, unasked) {
-  const rows = height(board(data, 95, opened, problem)) + 2
+  const rows = height(board(data, 95, opened, problem, { view, showClosed })) + 2
   const placed = await $.ui.open({ id: PANE, title: 'Ticket board', closeOnEscape: true, rows: Math.min(48, rows) })
   isOpen = !placed || placed.isPlaced !== false
   if (!isOpen && !unasked) $.ui.toast('The ticket board waits: ' + placed.reason)
@@ -271,14 +297,13 @@ async function press($, what) {
     $.ui.invalidate('ui.render')
     return
   }
-  if (what.startsWith('copy:')) {
-    const text = 'cd ' + what.slice(5) + ' && claude'
-    try {
-      const r = await $.ui.copy({ text })
-      $.ui.toast(r && r.isCopied === false ? 'Not copied: ' + (r.reason || 'no clipboard') : 'Copied: ' + text)
-    } catch (err) {
-      $.ui.toast('Not copied: ' + (err.message || String(err)))
-    }
+  if (what.startsWith('pick:') || what === 'follow-branch') {
+    await pick($, what.startsWith('pick:') ? what.slice(5) : '')
+    return
+  }
+  if (what === 'stories-closed') {
+    showClosed = !showClosed
+    $.ui.invalidate('ui.render')
     return
   }
   if (what === 'jira-seen') {
@@ -452,12 +477,19 @@ export function register(on) {
       $.ui.toast('/ticketboard takes a ticket key, such as ABC-123')
       return {}
     }
+    const before = { pinned, pinHead }
     if (key) pin(key)
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (key) refreshJira($)
     if (!data || !data.ok) {
       $.ui.toast('No ticket board: ' + (problem || (data && data.why) || 'nothing read'))
-      return {}
+      if (key) {
+        pinned = before.pinned
+        pinHead = before.pinHead
+        await read($, false)
+      }
+      if (!data || !(data.stories || []).length) return {}
+      view = 'stories'                         // no story here: the repo's stories, to pick one
     }
     await show($, false)
     await schedule($)
@@ -605,7 +637,7 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto, jira, view,
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto, jira, view, showClosed,
         talk: { convo, open: talkOpen, composing, draft } }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,

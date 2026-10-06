@@ -6,6 +6,7 @@
 
 The story comes from --key, else the checked-out branch's ticket key, else the newest other local branch with one.
 Its folder is where <KEY>.xml sits under the tickets folder (`open-channel/config.sh tickets_dir`), at any depth.
+The answer also lists the repo's other stories (tickets/<service>/), to pick one; with no story found, only those.
 Steps per subtask follow the ticket-workflow skill (7 Branch, 8 Code, 9 Tests, 10 Verify, 11 Hand over, Merged)
 and come from facts: the branch exists, WORK.md's boxes, a draft folder, the PR and its CI. `gh` answers are cached
 30 s in the temp folder (--fresh skips it); nothing else is written anywhere.
@@ -183,29 +184,6 @@ class Facts:
                            'url': site + '/browse/%s?focusedCommentId=%s' % (key, c.get('id', ''))})
         return sorted(events, key=lambda e: e['at'])
 
-    def worktrees(self, root):
-        """The repo's worktrees (git worktree list): [{path, branch, detached}] — git's, one folder per checked-out branch."""
-        out = self._run(['git', 'worktree', 'list', '--porcelain'], root) or ''
-        trees, cur = [], None
-        for line in out.splitlines() + ['']:
-            if line.startswith('worktree '):
-                cur = {'path': line[9:], 'branch': '', 'detached': False}
-            elif cur is not None and line.startswith('branch '):
-                cur['branch'] = re.sub(r'^refs/heads/', '', line[7:])
-            elif cur is not None and line == 'detached':
-                cur['detached'] = True
-            elif not line and cur is not None:
-                trees.append(cur)
-                cur = None
-        return trees
-
-    def dirty(self, path):
-        """How many files are changed or new in a worktree; None when it cannot tell."""
-        if not os.path.isdir(path):
-            return None
-        out = self._run(['git', 'status', '--porcelain'], path)
-        return None if out is None else len([l for l in out.splitlines() if l.strip()])
-
     def default_branch(self, repo):
         """The repo's default branch, as origin names it (origin/HEAD); main when it cannot tell."""
         out = (self._run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo) or '').strip()
@@ -318,13 +296,6 @@ class FakeFacts:
 
     def jira_site(self):
         return 'https://jira.example'
-
-    def worktrees(self, root):
-        return [{'path': w['path'], 'branch': w.get('branch', ''), 'detached': w.get('detached', False)}
-                for w in self.f.get('worktrees', [])]
-
-    def dirty(self, path):
-        return next((w.get('dirty') for w in self.f.get('worktrees', []) if w['path'] == path), None)
 
     def jira_issues(self, keys):
         j = self.f.get('jira')
@@ -1335,26 +1306,50 @@ def slack_links(folder):
     return out
 
 
-def worktree_list(facts, root, tickets, sessions, me):
-    """The repo's worktrees for the board's Worktrees view: folder, branch, the story that branch belongs to, the Claude
-    sessions sitting in it (this one marked), uncommitted files. One session per worktree (ticket-workflow step 7)."""
+CLOSED = {'closed', 'done', "won't do", 'resolved', 'cancelled', 'canceled'}
+
+
+def story_list(tickets, service, head, shown, local, sessions):
+    """This repo's stories for the board's Stories view: every ticket-named folder under tickets/<service> with a
+    WORK.md or a story's own export (not an epic, not a subtask; `_external/` and `no-ticket/` are not looked in). Each
+    with its title (the export's, else WORK.md's heading), its Jira status as last synced, its subtasks, the local branches of it or its subtasks, and the
+    other sessions sitting on those branches. The checked-out branch's story first, then the most recently committed,
+    then the newest key; closed ones after."""
+    head_keys = set(KEY.findall(head or ''))
+    rank = {}
+    for i, b in enumerate(local):
+        for k in KEY.findall(b):
+            rank.setdefault(k, i)
     out = []
-    for w in facts.worktrees(root):
-        key = (KEY.findall(w['branch']) or [''])[0]
-        folder = story_folder(tickets, key) if key else None
-        story = ''
-        if folder:
-            work = os.path.join(folder, 'WORK.md')
+    for dirpath, dirnames, filenames in os.walk(os.path.join(tickets, service)):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(('.', '_')))
+        name = os.path.basename(dirpath)
+        if not KEY.fullmatch(name):
+            continue
+        x = read_xml(os.path.join(dirpath, name + '.xml')) if name + '.xml' in filenames else None
+        kind = ((x or {}).get('type') or '').lower()
+        if kind == 'epic' or kind.startswith('sub') or not (x or 'WORK.md' in filenames):
+            continue
+        dirnames[:] = []                                   # a story's own folders (drafts, stashes) are not stories
+        h1 = ''
+        if not x and 'WORK.md' in filenames:
             try:
-                with open(work) as f:
-                    h1 = next((l for l in f if l.startswith('# ')), '')
-                story = (KEY.findall(h1) or [os.path.basename(folder)])[0]
+                with open(os.path.join(dirpath, 'WORK.md')) as f:
+                    h1 = next((l[2:].strip() for l in f if l.startswith('# ')), '')
             except OSError:
-                story = os.path.basename(folder)
-        here = [x['name'] for x in sessions if os.path.realpath(x.get('cwd', '')) == os.path.realpath(w['path'])]
-        mine = os.path.realpath(root) == os.path.realpath(w['path'])
-        out.append({'path': w['path'], 'folder': os.path.basename(w['path']), 'branch': w['branch'] or '(detached)',
-                    'key': key, 'story': story, 'sessions': here, 'this': mine, 'dirty': facts.dirty(w['path'])})
+                pass
+        title = plain((x or {}).get('summary', '')) or plain(re.sub(r'^[A-Z][A-Z0-9]+-\d+\s*[—–-]\s*', '', h1))
+        keys = {name} | set((x or {}).get('subtasks') or []) | {f[:-4] for f in filenames if f.endswith('.xml') and KEY.fullmatch(f[:-4])}
+        branches = [b for b in local if keys & set(KEY.findall(b))]
+        status = (x or {}).get('status', '')
+        out.append({'key': name, 'title': title, 'status': status, 'kind': kind,
+                    'subtasks': len((x or {}).get('subtasks') or []), 'branches': len(branches),
+                    'sessions': [s['name'] for s in sessions if s.get('repo') == service and keys & set(KEY.findall(s.get('branch') or ''))],
+                    'this': bool(keys & head_keys), 'shown': name == shown, 'closed': status.lower() in CLOSED,
+                    'rank': min([rank[k] for k in keys if k in rank], default=len(local))})
+    out.sort(key=lambda s: (s['closed'], not s['this'], s['rank'], -int(s['key'].split('-')[1])))
+    for s in out:
+        del s['rank']
     return out
 
 
@@ -1428,7 +1423,7 @@ def locate(cwd, key, tickets, facts, pin_head=None):
             used = k
             break
     if not folder:
-        return {'ok': False, 'service': service,
+        return {'ok': False, 'service': service, 'root': root, 'head': head,
                 'why': ('no story folder for ' + ', '.join(keys[:3])) if keys else 'no ticket key on this branch'}
 
     work_path = os.path.join(folder, 'WORK.md')
@@ -1459,6 +1454,11 @@ def locate(cwd, key, tickets, facts, pin_head=None):
 def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state='', jira_seen=None):
     at = locate(cwd, key, tickets, facts, pin_head)
     if not at['ok']:
+        # No story to draw: the repo's stories still, to pick one from
+        if at.get('root'):
+            at = dict(at, stories=story_list(tickets, at['service'], at['head'], '', facts.local(at['root']),
+                                             list_sessions(facts, state, {at['service']})[0]))
+            del at['root'], at['head']
         return at
     root, service, head, pinned, folder, used = at['root'], at['service'], at['head'], at['pinned'], at['folder'], at['used']
     work_path, work_text, work, xmls = at['work_path'], at['work_text'], at['work'], at['xmls']
@@ -1550,7 +1550,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         # counted, not listed
         'joined': [c for c in joined_all if c['state'] == 'open'],
         'sessions': sessions_all, 'me': me_session,
-        'worktrees': worktree_list(facts, root, tickets, sessions_all, me_session),
+        'stories': story_list(tickets, service, head, story_key, facts.local(root), sessions_all),
         'jira': jira_card(facts, story_key, list(subs_keys), jira_seen or {}, xml_updated(folder, story_key))
         if jira_seen is not None else None,         # None: the board reads Jira apart (--jira), on its own timer
         'slack': slack_links(folder),

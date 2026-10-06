@@ -32,7 +32,11 @@
 # notifications go to a log of its own, and tests/noscreen (first on its PATH) refuses osascript and
 # terminal-notifier and fails the job.
 #   tests/run.sh                 everything (about 36 min at TEST_JOBS=4, 2026-10-05)
-#   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
+#   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes; a feature's own:
+#                                errors.tests.test_plugin)
+#   tests/run.sh --changed <path>...   the tests that cover those files (tests/changed.py: a feature's own, those of
+#                                the features that use its api, its older module, the guards; all of them when a
+#                                source file maps to none); paths from the repo
 #   TEST_JOBS=1 tests/run.sh     one job at a time
 # The tests run side by side (tests/parallel.py): each class in parts of a few tests, each part a job (one unittest
 # process), at most TEST_JOBS at once (default: the CPU count minus one). install.sh runs once per starting state and
@@ -50,6 +54,16 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY=/usr/bin/python3
+if [ "${1:-}" = --changed ]; then                       # ARCHITECTURE.md's map read backwards
+  shift
+  names=$("$PY" tests/changed.py "$@") || exit 1
+  if [ "$names" = ALL ]; then echo "== a changed file maps to no test: every test"; set --
+  else
+    set -- $names
+    if [ $# = 0 ]; then echo "no tests cover these files"; exit 0; fi
+    echo "== the changed files' tests: $*"
+  fi
+fi
 FAIL=0
 export PYTHONDONTWRITEBYTECODE=1                         # no __pycache__ here, no ~/Library/Caches/com.apple.python
 RUN_TMP=$(mktemp -d -t pr-watch-run) || exit 1
@@ -68,7 +82,7 @@ else
 fi
 
 echo "== syntax"
-for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/*.py tests/fake-gh/gh tests/fake-gh/launchctl \
+for file in bin/*.py bin/*/*.py bin/*/*/*.py dashboard/server.py tests/*.py tests/fake-gh/*.py tests/fake-gh/gh tests/fake-gh/launchctl \
             tests/fake-gh/swiftc tests/fake-gh/codesign tests/fake-gh/tmux tests/fake-gh/claude; do
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done

@@ -1,0 +1,115 @@
+# Architecture
+
+PR Watch as lego: three layers, calls go down only; each feature is a plugin of a small host and is tested alone on
+a test kit, in seconds. The rule is in [DECISIONS.md](DECISIONS.md) ("PR Watch is built as lego"); the guard test
+`tests/test_layers.py` holds it.
+
+## The map
+
+```
+   watcher            dashboard            app shell
+   (pr-watchd,        (server, pages,      (install, update,
+    watch-prs)         components)          setup, the ctl)
+        \                  |                  /
+         ---------------- features ---------------
+                 errors · (the rest, one by one)
+                           |
+         ----------------- core -------------------
+          clock · files · log · github · host · fakes
+```
+
+| Layer | Where | May import |
+|---|---|---|
+| core | `bin/core/` | core only: it is the only part that touches the outside world, one module each |
+| features | `bin/<name>/` with an `api.py` | core, its own modules, another feature's `api` only; never the top |
+| top | every other file of `bin/` and `dashboard/` | anything, but a feature only through its `api` |
+
+No two features import each other's `api` round in a circle. `tests/test_layers.py` names the file and line of an
+import that goes up, into a feature's insides, or round in a circle.
+
+## Core
+
+| Module | Job | Its stand-in for tests |
+|---|---|---|
+| `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it | `fakes.Clock` |
+| `files.py` | a file written whole or not at all | the kit's own state folder |
+| `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
+| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
+| `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
+| `fakes.py` | the stand-ins above | |
+
+Not in core yet: the config's loading (a feature reads the config through the host's `config()`; the loading moves
+with the settings' move-out) and the Claude sessions (tmux, claude; with the reviews' move-out).
+
+## The host and its hook points
+
+A feature's `register(host)` hooks what it needs; turning a feature off is not registering it. Each hook point is a
+written contract (`core/host.py`, `POINTS`):
+
+| Point | When | A hook gets | It gives back |
+|---|---|---|---|
+| `check` | after each check of the watcher, its steps done | config, state folder, the time (a stamp) | nothing |
+| `pr.changed` | a PR the watcher read changed since its last check | config, repo, PR, the PR before | nothing |
+| `card.parts` | a PR's card is drawn | config, repo, PR | a list of parts |
+| `routes` | the dashboard starts | nothing | `{(method, path): handler(request, state folder) -> (status, answer)}` |
+| `settings` | the config is read | nothing | `{key: defaults}`: the config is filled in with them |
+| `errors` | a failure is reported, or works again | `"report"` or `"recovered"`, then `prwatch.report`'s arguments | the record, or None |
+
+`pr.changed` and `card.parts` have no hook yet: the cards' and the watcher's move-outs fire them. `check` gets the
+PRs read too once the watcher's check moves (today each repo is read by `watch-prs.py`, a process of its own).
+
+The services a feature uses, on the host: `clock()`, `config()`, `notify(config, text, …, critical=, at=)` (the rule
+every part keeps: nothing while shut down; with Notifications off or outside the working hours only a critical
+one), `github` (`gh`, `gh_text`), `log(state_dir, line)`, and `report(…)` / `recovered(…)` (the errors point).
+
+## A feature
+
+```
+bin/<name>/
+  __init__.py      one line
+  api.py           register(host), and the few names other parts may use
+  README.md        what it takes, what it gives, the files it owns
+  <its modules>    one job each
+  tests/           its tests on the test kit
+```
+
+`bin/errors/` is the first one and the pattern. A function that needs the host takes it first; `register(host)`
+binds it (a hook is a small lambda over the host), so nothing hangs on a module-wide host and two hosts (the app's
+and a test's) never meet.
+
+## The test kit
+
+`tests/kit.py`: the host with core's fakes. Plug a feature in, fire its points with fixture data, read what it did.
+
+```python
+from errors import api
+from kit import Kit
+
+kit = Kit(config={"notifications": True}, answers={("pr", "view"): {"number": 77}}).plug(api)
+self.addCleanup(kit.close)
+kit.report("watcher", "error", "web watch failed: HTTP 500")
+kit.clock.move(minutes=11)
+kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+kit.messages, kit.reported, kit.github.calls, kit.lines, kit.files()
+```
+
+No install, no dashboard, no Chrome, no other feature. The host's own tests: `tests/test_kit.py`.
+
+## Tests by changed files
+
+`tests/run.sh --changed <path>…` runs the tests that cover those files (`tests/changed.py`, this map read
+backwards): a feature's file runs its own tests, those of each feature that imports its api, its older module
+(`tests/test_<name>.py`) and each test module that imports it; a core file runs the kit's tests, every feature's
+and each test module that imports core; a test file runs itself; another file runs `tests/test_<name>.py`, the
+test modules that import it or name it (a script they run, `pr-watchd.py`), and its folder's tests (a page, a
+component, the app). A source file also runs the guards (`test_architecture`, `test_layers`); a source file that
+maps to no test runs everything. The tests job runs everything.
+
+## The old middle
+
+`bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
+`prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
+(`HOST`, `FEATURES`): core's services and each feature registered. A new feature goes into `FEATURES` there.
+
+Next, one move-out per feature (largest first): reviews, my-prs, channels, rebase, cards, settings, updates, health;
+then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.

@@ -23,6 +23,7 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 import ghreads  # noqa: E402
 import prwatch  # noqa: E402
+from core import github  # noqa: E402
 
 REVIEWS = "repos/acme/api/pulls/214/reviews?per_page=100"
 BRANCH = ("repos/acme/api", "--jq", "{b: .default_branch}")
@@ -40,7 +41,7 @@ class ConditionalReads(unittest.TestCase):
         env = {name: self.box.env[name] for name in ("HOME", "PATH", "PR_WATCH_CONFIG")}
         self.slept = []                                 # a wait before another try: recorded, not slept
         for patch in (mock.patch.dict(os.environ, env), mock.patch.dict(prwatch.UNREACHED, clear=True),
-                      mock.patch.object(prwatch, "sleep", self.slept.append),
+                      mock.patch.object(github, "sleep", self.slept.append),
                       mock.patch.object(ghreads, "PRUNED", set())):
             patch.start()
             self.addCleanup(patch.stop)
@@ -195,18 +196,18 @@ class Answers(unittest.TestCase):
         self.assertEqual(os.listdir(self.folder), [])
 
     def test_what_is_a_write(self):
-        self.assertFalse(ghreads.is_write(["api", "repos/a/b/pulls/1/reviews"]))
-        self.assertTrue(ghreads.is_write(["api", "repos/a/b/pulls/1/reviews", "-f", "event=COMMENT"]))
-        self.assertTrue(ghreads.is_write(["api", "-X", "PUT", "repos/a/b/pulls/1/reviews/2/dismissals"]))
-        self.assertFalse(ghreads.is_write(["api", "-X", "GET", "search/issues", "-f", "q=x"]))
-        self.assertFalse(ghreads.is_write(["api", "graphql", "-f", "query=query { viewer { login } }"]))
-        self.assertTrue(ghreads.is_write(["api", "graphql", "-f", "query=mutation { minimizeComment }"]))
-        self.assertTrue(ghreads.is_write(["api", "repos/a/b/issues/1/comments", "--field=body=hi"]))
-        self.assertTrue(ghreads.is_write(["api", "repos/a/b/issues/1/comments", "-fbody=hi"]))
-        self.assertTrue(ghreads.is_write(["api", "-XPOST", "repos/a/b/issues/1/comments"]))
-        self.assertTrue(ghreads.is_write(["api", "graphql", "--input", "query.json"]), "its body unknown: a write")
-        self.assertFalse(ghreads.is_write(["pr", "list", "-R", "a/b"]))
-        self.assertTrue(ghreads.is_write(["pr", "review", "1", "--approve"]))
+        self.assertFalse(github.is_write(["api", "repos/a/b/pulls/1/reviews"]))
+        self.assertTrue(github.is_write(["api", "repos/a/b/pulls/1/reviews", "-f", "event=COMMENT"]))
+        self.assertTrue(github.is_write(["api", "-X", "PUT", "repos/a/b/pulls/1/reviews/2/dismissals"]))
+        self.assertFalse(github.is_write(["api", "-X", "GET", "search/issues", "-f", "q=x"]))
+        self.assertFalse(github.is_write(["api", "graphql", "-f", "query=query { viewer { login } }"]))
+        self.assertTrue(github.is_write(["api", "graphql", "-f", "query=mutation { minimizeComment }"]))
+        self.assertTrue(github.is_write(["api", "repos/a/b/issues/1/comments", "--field=body=hi"]))
+        self.assertTrue(github.is_write(["api", "repos/a/b/issues/1/comments", "-fbody=hi"]))
+        self.assertTrue(github.is_write(["api", "-XPOST", "repos/a/b/issues/1/comments"]))
+        self.assertTrue(github.is_write(["api", "graphql", "--input", "query.json"]), "its body unknown: a write")
+        self.assertFalse(github.is_write(["pr", "list", "-R", "a/b"]))
+        self.assertTrue(github.is_write(["pr", "review", "1", "--approve"]))
 
 
 if __name__ == "__main__":

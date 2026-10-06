@@ -27,6 +27,8 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED
 import prwatch  # noqa: E402
+from core import github  # noqa: E402
+from errors import model  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(BIN, "pr-watchd.py")]
@@ -80,7 +82,7 @@ class Notifications(unittest.TestCase):
     def test_a_notification_no_sender_shows_is_one_warning_and_never_a_notification(self):
         config = {"state_dir": self.state}
         announced = []
-        patched = mock.patch.object(prwatch, "announce", lambda record, *a: announced.append(record))
+        patched = mock.patch.object(model, "announce", lambda host, record, *a: announced.append(record))
         patched.start()
         self.addCleanup(patched.stop)
         self.assertEqual(prwatch.notify(config, "web #77: new PR"), "none")
@@ -111,7 +113,7 @@ class GitHubAnswers(unittest.TestCase):
         os.environ.pop("PR_WATCH_BACKOFF", None)
         self.slept = []
         for patch in (mock.patch.dict(prwatch.UNREACHED, clear=True),
-                      mock.patch.object(prwatch, "sleep", self.slept.append)):
+                      mock.patch.object(github, "sleep", self.slept.append)):
             patch.start()
             self.addCleanup(patch.stop)
         self.state = folder()
@@ -169,13 +171,13 @@ class GitHubAnswers(unittest.TestCase):
 
     def test_in_a_check_a_rate_limit_stops_no_other_call(self):
         """GraphQL's rate limit and the REST API's are separate: one used up leaves the other calls to ask."""
-        with mock.patch.object(prwatch, "OUT_OF_REACH", {}):
+        with mock.patch.object(github, "OUT_OF_REACH", {}):
             self.flaky("graphql", 1, RATE)
             with self.assertRaises(RuntimeError):
                 prwatch.gh("github.com", "api", "graphql", "-f", "query={ viewer { login } }")
             self.assertEqual(prwatch.gh("github.com", "api", "repos/acme/web", "--jq", "{b: .default_branch}"),
                              {"b": "main"})
-            self.assertEqual(prwatch.OUT_OF_REACH, {})
+            self.assertEqual(github.OUT_OF_REACH, {})
 
     def test_a_rate_limit_is_one_record_per_host_until_it_answers_again(self):
         for place in ("api", "web"):

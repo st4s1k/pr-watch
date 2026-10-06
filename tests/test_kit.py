@@ -1,0 +1,150 @@
+"""The host (bin/core/host.py), core's fakes (bin/core/fakes.py), the test kit (tests/kit.py), and the app's own host
+(prwatch.HOST): the hook points, their contracts and what each fake keeps. No process started."""
+import os
+import sys
+import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, TESTS)
+from core import fakes, github, host  # noqa: E402
+from kit import Kit  # noqa: E402
+import prwatch  # noqa: E402
+
+AT = "2026-10-06T10:00:00Z"
+
+
+def bare(**services):
+    return host.Host(**dict(dict.fromkeys(("clock", "config", "notify", "github", "log")), **services))
+
+
+class Host(unittest.TestCase):
+
+    def test_the_hook_points_are_the_written_ones(self):
+        self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "pr.changed", "routes", "settings"])
+        with self.assertRaisesRegex(KeyError, "no hook point 'cards'"):
+            bare().on("cards", print)
+        with self.assertRaisesRegex(KeyError, "the points are check, pr.changed"):
+            bare().fire("cards")
+
+    def test_a_point_runs_its_hooks_in_order_and_gives_back_what_each_gave(self):
+        found = bare()
+        found.on("card.parts", lambda config, repo, pr: [f"{repo} #{pr}"])
+        found.on("card.parts", lambda config, repo, pr: [])
+        self.assertEqual(found.fire("card.parts", {}, "web", 77), [["web #77"], []])
+        self.assertEqual(found.fire("pr.changed", {}, "web", 77, None), [], "no hook: nothing")
+
+    def test_routes_and_settings_are_one_table_and_two_features_may_not_give_one_key(self):
+        found = bare()
+        found.on("routes", lambda: {("GET", "/api/a"): print})
+        found.on("routes", lambda: {("GET", "/api/b"): print})
+        found.on("settings", lambda: {"a": {"x": 1}})
+        self.assertEqual(sorted(found.routes()), [("GET", "/api/a"), ("GET", "/api/b")])
+        self.assertEqual(found.settings(), {"a": {"x": 1}})
+        found.on("routes", lambda: {("GET", "/api/a"): print})
+        with self.assertRaisesRegex(ValueError, r"two features give \[\('GET', '/api/a'\)\] to routes"):
+            found.routes()
+
+    def test_a_report_gives_the_first_record_a_hook_wrote(self):
+        found, heard = bare(), []
+        found.on("errors", lambda kind, *args, **fields: heard.append((kind, args, fields)))
+        self.assertIsNone(found.report("watcher", "error", "x"), "no feature took it")
+        found.on("errors", lambda kind, *args, **fields: {"id": "1"} if kind == "report" else None)
+        self.assertEqual(found.report("watcher", "error", "x", repo="web"), {"id": "1"})
+        found.recovered("watcher", "x", repo="web")
+        self.assertEqual(heard, [("report", ("watcher", "error", "x"), {}),
+                                 ("report", ("watcher", "error", "x"), {"repo": "web"}),
+                                 ("recovered", ("watcher", "x"), {"repo": "web"})])
+
+
+class Fakes(unittest.TestCase):
+
+    def test_the_clock_moves_only_when_told(self):
+        clock = fakes.Clock(AT)
+        self.assertEqual((clock(), clock()), (datetime(2026, 10, 6, 10, tzinfo=timezone.utc),) * 2)
+        clock.move(minutes=11)
+        self.assertEqual(clock.stamp(), "2026-10-06T10:11:00Z")
+
+    def test_github_answers_the_longest_start_of_a_call_and_keeps_every_call(self):
+        gh = fakes.GitHub({("pr", "view"): {"number": 0}, ("pr", "view", "77"): {"number": 77},
+                           ("api", "user", "--jq", ".login"): "octo", ("pr", "merge"): RuntimeError("HTTP 405")})
+        self.assertEqual(gh.gh("github.com", "pr", "view", 77, "--json", "number"), {"number": 77})
+        self.assertEqual(gh.gh("github.com", "pr", "view", "78"), {"number": 0})
+        self.assertEqual(gh.gh_text("github.com", "api", "user", "--jq", ".login"), "octo")
+        self.assertEqual(gh.gh_text("github.com", "pr", "view", "77"), '{"number": 77}')
+        with self.assertRaisesRegex(RuntimeError, "HTTP 405"):
+            gh.gh("github.com", "pr", "merge", "77")
+        with self.assertRaisesRegex(RuntimeError, "gh pr close: the fake GitHub has no answer for pr close 77"):
+            gh.gh("ghe.example.com", "pr", "close", "77", payload="x")
+        self.assertEqual(gh.calls[0], ("github.com", ("pr", "view", "77", "--json", "number"), None))
+        self.assertEqual(gh.calls[-1], ("ghe.example.com", ("pr", "close", "77"), "x"))
+        self.assertEqual(len(gh.calls), 6)
+
+
+class TheKit(unittest.TestCase):
+
+    def test_a_feature_plugged_in_gets_the_kit_and_its_fakes(self):
+        kit = Kit(config={"notifications": False}, answers={("pr", "view"): {"number": 77}})
+        self.addCleanup(kit.close)
+        seen = []
+
+        class Feature:
+            @staticmethod
+            def register(found):
+                seen.append(found)
+                found.on("check", lambda config, state_dir, at: found.notify(config, f"checked {at}", critical=True))
+        self.assertIs(kit.plug(Feature), kit)
+        self.assertEqual(seen, [kit])
+        kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+        self.assertEqual(kit.messages, [{"text": f"checked {AT}", "url": None, "group": None, "subtitle": None,
+                                         "critical": True, "at": None}])
+        self.assertEqual(kit.config(), {"title": "PR watch", "state_dir": kit.state_dir, "notifications": False})
+        self.assertEqual(kit.github.gh("github.com", "pr", "view", "77"), {"number": 77})
+        kit.log(kit.state_dir, "web PR 77: approved")
+        self.assertEqual(kit.lines, ["web PR 77: approved"])
+
+    def test_its_state_folder_lists_what_was_written_and_goes_with_close(self):
+        kit = Kit()
+        os.makedirs(os.path.join(kit.state_dir, "review"))
+        for name in ("review/web.json", "errors.log"):
+            with open(os.path.join(kit.state_dir, name), "w") as out:
+                out.write("{}")
+        self.assertEqual(kit.files(), ["errors.log", "review/web.json"])
+        kit.close()
+        self.assertFalse(os.path.exists(kit.folder))
+
+
+class TheAppsHost(unittest.TestCase):
+    """prwatch.HOST: the errors feature plugged in, core's GitHub given its kept answers, and the notification rule
+    every part keeps."""
+
+    def test_the_errors_feature_is_plugged_in(self):
+        self.assertEqual(sorted(prwatch.HOST.routes()), [("GET", "/api/errors"), ("POST", "/api/errors/acknowledge")])
+        self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30}})
+        self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
+        self.assertIs(github.KEPT, prwatch.kept_answers)
+        self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")
+
+    def test_the_notification_rule(self):
+        state = Kit()                                  # only for its folder
+        self.addCleanup(state.close)
+        config = {"state_dir": state.state_dir, "notifications": True,
+                  "working_hours": {"on": True, "from": "08:00", "to": "19:00"}}
+        noon, night = (datetime(2026, 10, 6, hour).astimezone() for hour in (12, 23))
+        sent = []
+        with mock.patch.object(prwatch, "notify", side_effect=lambda config, text, **how: sent.append(text) or "log"):
+            prwatch.notify_by_rule(config, "a", at=noon)
+            prwatch.notify_by_rule(config, "b", at=night)
+            prwatch.notify_by_rule(config, "c", at=night, critical=True)
+            prwatch.notify_by_rule(dict(config, notifications=False), "d", at=noon)
+            prwatch.notify_by_rule(dict(config, notifications=False), "e", at=noon, critical=True)
+            prwatch.set_off(config)
+            prwatch.notify_by_rule(config, "f", at=noon, critical=True)
+        self.assertEqual(sent, ["a", "c", "e"], "after hours or switched off: only a critical one; shut down: none")
+
+
+if __name__ == "__main__":
+    unittest.main()

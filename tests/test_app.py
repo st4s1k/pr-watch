@@ -957,7 +957,8 @@ class Unbuilt(unittest.TestCase, App):
             return done
         scripts = sorted(os.path.join(where, name) for part in ("bin", "dashboard", "skills")
                          for where, _, names in os.walk(os.path.join(inside, part)) for name in names
-                         if name.endswith(".py"))
+                         if name.endswith(".py") and "__init__.py" not in names)   # core's and a feature's
+                                                                    # modules are imported (prwatch.py's probe), never run
         self.assertIn(os.path.join(inside, "bin", "pr-watchd.py"), scripts)
         for script in scripts:                                # its imports, not its main: nothing else happens
             if os.path.basename(script) != "review-status.py":

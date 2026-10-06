@@ -1,7 +1,8 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 import { expect, mock, test } from 'claude-code/testing'
-import { accSummary, allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.js'
-import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.js'
-import { addMsg, envelope, frame, noticeKey, noticeLine, peerKey } from '../hooks/peers.js'
+import { accSummary, allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.ts'
+import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.ts'
+import { addMsg, envelope, frame, noticeKey, noticeLine, peerKey } from '../hooks/peers.ts'
 import BOARD from './fixture/board.js'
 
 // Nothing real runs: process.run answers read.py's --probe and --json from the ABC-100 fixture

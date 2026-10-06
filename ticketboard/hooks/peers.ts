@@ -1,3 +1,4 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 // ticketboard's peers: the conversations this session has with other Claude sessions on this Mac. Pure, no $.
 // A conversation is { name, msgs: [{ dir: 'out' | 'in', at, text }], notice }, keyed by the peer's session id (or by
 // its message address when it is not in the session list). The board keeps them in $.store, one entry per session.

@@ -1,3 +1,4 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 // ticketboard's paint: the Raster cells of the story bar and the spinners. Pure functions, no $.
 // A Raster takes RGB, so the colours come from Claude Code's own theme tables (2.1.289, the same values devboard
 // uses), picked by the session's theme; the terminal's default background stays under every cell.

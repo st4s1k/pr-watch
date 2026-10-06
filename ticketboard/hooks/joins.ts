@@ -1,3 +1,4 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 // ticketboard's joins: which channels this session joined, opened or wrote to, from what it did. Pure, no $.
 // A channel counts when the session ran `/open-channel join <name> [alias]` (typed, or the Skill tool), started a
 // Monitor on a channel file (the open-channel skill's watch), or wrote one (Write, Edit, a Bash append).

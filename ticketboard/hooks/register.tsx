@@ -1,3 +1,4 @@
+// @ts-nocheck: not converted yet (the TypeScript upgrade, step by step)
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane. /ticketboard [key] opens it; Claude
 // opens it through the mcp__ticketboard__open tool when the skill starts or resumes a ticket. A status line under the
 // prompt says the same in a few words. The story is the checked-out branch's until another is picked in the Stories
@@ -8,10 +9,10 @@
 // Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
-import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.js'
-import { barCells, encode, paletteFor, spinCells } from './paint.js'
-import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.js'
-import { addMsg, closeConvo, closeNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.js'
+import { board, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, height, statusLine } from './lines.ts'
+import { barCells, encode, paletteFor, spinCells } from './paint.ts'
+import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from './joins.ts'
+import { addMsg, closeConvo, closeNote, envelope, frame as framed, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.ts'
 
 const PANE = 'ticketboard'
 const TICK_MS = 1000

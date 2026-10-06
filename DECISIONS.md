@@ -404,7 +404,8 @@ shipped is in `CHANGELOG.md`.
   there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
   came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
 - **Your own PRs get a private review on My PRs: nothing of it goes to GitHub** (a rebase's push and its comment,
-  by Auto-rebase or Rebase now, below, are the one exception; the review itself still posts nothing). No claim, lock, comment, approval or
+  by Auto-rebase or Rebase now, below, and your session's push of the settled fixes with Push by itself, below, are
+  the exceptions; the review itself still posts nothing). No claim, lock, comment, approval or
   status; its session may only read GitHub (gh pr view/diff/checks/list, gh run view, git's reading commands, no option
   of git that runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   limits, in a queue of its own (My PRs, below); with automatic review on and My PRs' Auto review on (next to the
@@ -498,12 +499,13 @@ shipped is in `CHANGELOG.md`.
   locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
   switch moves), then each new wave of that PR by itself; under the switch the card says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
   fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
-  staged diff, and stops: no commit, no push. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
+  staged diff, and stops: no commit, no push of its own; once everything is settled, the PR's Push by itself (on by
+  default, beside its Auto-fix) pushes them with one command (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
   message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" on its telling line), so you read a
   wave and mark what you do not want first; Send to my session on the card is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
   Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
-  just staged" (both stay yours, as with any change in your repo); "just making sure Auto-fix coveres the messaging
+  just staged" (both stay yours, as with any change in your repo; replaced by Push by itself, below, 2026-10-07); "just making sure Auto-fix coveres the messaging
   part, if it's off no messaging, if it's on, fixing found issues automatically"; then, after every new wave went to
   the session at once: "autofix should be per PR, a button maybe, and the toggle should Enable Auto-fix, so that I
   would have some time to review the findings, maybe make some decisions on some of them, dismiss some of them", "I
@@ -547,17 +549,18 @@ shipped is in `CHANGELOG.md`.
   agreement, make the finding "your call", both positions on the card, one line each; the review's commands then
   refuse it and your session is told to leave it; you pick the review's fix or your session's in the finding's box
   (final; your session told to build it, also with the PR's Auto-fix off: a press is yours) or mark it. A finding gone
-  to you is never told to a session as work to do. Agreed, your session builds it, runs the tests and stages it (never
-  a commit or a push), an agreed snippet replaces the review's fix on the card; the review marks it fixed locally only
+  to you is never told to a session as work to do. Agreed, your session builds it, runs the tests and stages it (no
+  commit or push of its own: Push by itself, below), an agreed snippet replaces the review's fix on the card; the review marks it fixed locally only
   after reading the staged change. A round after "not a problem" takes that mark off again. A new review keeps only
   the debates of the findings it still has (one fixed locally and found again starts over). A fallback taken is the
   mark Left as is, with what stays open: settled, never fixed, never raised again. Under each
   finding: "debating · round 2", "agreed: <the fix> · your session builds it", "agreed: <the fix> · fixed, checked by
   the review", "agreed: not a problem (<why>)", "left as is: <what stays open>", "your call", or "your mark: …". The
-  card's first line: "1 needs your call", or "all agreed · ready to push" once nothing is open and a fix waits for your
-  push; a finding marked or gone to you waits for nobody's answer (no "waiting for the review's answer", no "sent to").
+  card's first line: "all agreed · ready to push" once nothing is open and a fix waits for your push ("· your session
+  pushes it" with Push by itself on); a finding gone to you ends it with the amber "needs your call" (below); a
+  finding marked or gone to you waits for nobody's answer (no "waiting for the review's answer", no "sent to").
   A mark you set on the card is final (`markBy`): the review's commands refuse to change it, and pr-watch tells your
-  session (with the PR's Auto-fix on). The push stays yours.
+  session (with the PR's Auto-fix on). The push stays yours, unless the PR's Push by itself is on (below).
   Why: the maintainer (2026-10-06), on a critical finding "fixed" by one CHANGELOG line, the review's fallback, which
   the review then accepted: "it is the reviewers job to present the best solution", "review and dev session can
   debate btw", "they should compete for a better solution ... both have to agree in the end and there should be no
@@ -565,6 +568,27 @@ shipped is in `CHANGELOG.md`.
   finding Not relevant, "author's call"). Before that: "in github I can answer in comments why something is
   irrelevant ... I want to connect My PR sessions to their development sessions where the debate can happen and
   settle, so that I won't have to do it manually every time, only if I see it fit".
+- **Auto-fix pushes once everything is settled; what waits for your call shows plainly.** With a PR's Auto-fix on,
+  its Push by itself (beside it, on by default, per PR: `<state_dir>/fixpush.json`, bin/fixpush/; each flip a
+  settings.log line) lets your session push the settled fixes. Once every finding is settled (fixed and checked by
+  the review on the staged change, or agreed not a problem, none gone to you), pr-watch tells your session one
+  command, once per work the review read: `pr-watch-ctl.sh push-fixes <repo> <pr>` (bin/pushfixes.py), to run when
+  the tests it ran for them pass. The command commits exactly the change the review read (the same patch id), in one
+  commit (the ticket key when the branch has one, "Review fixes: f1, f3", each finding's few words in the body), and
+  pushes it to the PR's branch: never a force push, one push per round (the review moves to that head with no new
+  pass: "reviewed before the push"). Nothing is written before every check passed: the checkout on the PR's branch at
+  the head reviewed, no commits since, its staged and unstaged changes only the read one, the branch on GitHub where
+  the review read it. Held, the card says why under the findings ("not pushed: changes the review did not read are
+  in src/db.py …"); a moved branch waits for the next review; a commit or push that fails leaves the checkout as it
+  was (the commit undone, the change staged). Done: "pushed 4a1b2c3 · fixes f1, f3". Off: staged, "all agreed · ready
+  to push", as before. A review's window may not run it. A call is anything that waits for your decision (a finding
+  gone to you, a push held by what only you can clear; bin/needsyou.py): the card's first line ends with an amber
+  "needs your call" (· 2 for more), the card opens and comes first in My PRs, the page's header shows "Needs you · 2"
+  (a click opens the first), the menu-bar panel the same, the icon's count adds them (with "1 needs your call" in
+  its menu), and each new one notifies once (the Notifications switch and the hours decide).
+  Why: the maintainer (2026-10-07): "how about we change one rule, I don't want to always manually approve changes
+  with autofix", "lgtm" to the plan, then "but I need to see it evidently in UI that something is waiting for my
+  call". It replaces "no no push, just staged" for a PR whose Push by itself is on.
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder your session sits in (one pr-watch told
@@ -573,7 +597,8 @@ shipped is in `CHANGELOG.md`.
   `git -C` rules: the list is fixed when the session starts, the folder may be told after. It keeps the diff's patch
   id (`git patch-id --verbatim`, the prefixes fixed: spacing counts); only then may it mark a finding "fixed locally"
   (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
-  left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push). A push
+  left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push; with Push by itself on, "all agreed · your
+  session pushes it": "Auto-fix pushes once everything is settled", above). A push
   whose change over the reviewed head has that patch id moves the review to the new head with no pass ("reviewed
   before the push"; seen by the watcher, the card's read or Review now, automatic review off too); any other push is
   a recheck, which opens a finding fixed locally again if it is still there; so does an Auto-rebase carry-over.
@@ -889,7 +914,8 @@ shipped is in `CHANGELOG.md`.
   delimiter line under the top row with buttons". The dot stays on the first line of a wrapped state, the words
   under the first word: "the red dot is going places".
 - **The menu-bar icon follows the menu bar, never the theme; shut down shows a corner badge (red power), a critical
-  error its red dot.** Manual only dims it; the number of your-turn PRs stays after it.
+  error its red dot.** Manual only dims it; the number of your-turn PRs stays after it, with what needs your call on
+  My PRs added ("Auto-fix pushes once everything is settled; what waits for your call shows plainly").
   Why: the maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
   indicator in the corner of the main icon", and "the icon shouldn't follow the theme, but the os theme, cause if the
   menu bar is white, I want the icon to be black independent of what theme I've chosen".
@@ -1375,6 +1401,10 @@ shipped is in `CHANGELOG.md`.
   And by about 4.9 KB for a reply that reads as written (`ui/thread/`: its parts, lines, lists, code, a diff's one
   line, its gallery states; `ui/fold/`: the fold moved out of index.html, also a diff's Show): every finding's thread
   shows at once, and one reply had pasted a staged diff several screens long.
+  And by about 6 KB for what waits for your call and push by itself (`ui/needsyou/`: the header's Needs you · 2, the
+  card's amber needs your call, its gallery states; `ui/autofix/`: the switch beside Auto-fix and the line under the
+  findings; the tour's words): the header's link shows at once on every page and in the panel, and a component is
+  always served until the card moves out (its own item).
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

@@ -4,13 +4,22 @@
 The id lets your session answer one finding (bin/threadreply.py), and the card show the answer under it. The PR's own
 Auto-fix (bin/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
 
+# how a fix ends: staged for your user's push, or (the PR's push by itself on) pushed once all is settled
+ENDS = {False: "never commit, never push.",
+        True: "never commit or push yourself: once every finding is settled, pr-watch tells you the one command "
+              "that commits exactly the agreed change and pushes it."}
 ASK = {False: "Auto-fix is off: list these findings to your user, one line each, and change nothing until they say.",
        True: "Auto-fix is on: for each finding, take the review's fix, or answer with a better one or with evidence "
              "(read the code, run the tests, read the ticket and the reference repos first if you need to); the better "
              "fix wins, whoever proposed it, and each answer must bring something new: 3 rounds with no agreement go "
              "to your user. Taking a fix is agreeing: build it in this checkout, run the repo's tests, stage what you "
-             "changed (git add) and say so to the review with the staged diff (git diff --cached); never commit, "
-             "never push."}
+             "changed (git add) and say so to the review with the staged diff (git diff --cached); "}
+
+
+def ask(auto, push=False):
+    """What your session does with the findings: Auto-fix off, list them; on, settle and stage each, and either leave
+    the push to your user or (push: the PR's push by itself on) push once with pr-watch's command."""
+    return ASK[True] + ENDS[push] if auto else ASK[False]
 
 
 def auto_fix(config):

@@ -72,6 +72,8 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 
 ## On the right
 
+- **Needs you · 2**: shows only while something waits for your decision on My PRs (a finding gone to you, a push
+  only you can clear); a click opens the first such card. See [My PRs](../my-prs/README.md).
 - **Update**: shows only when a new release is out. See [Updates](../updates/README.md).
 - **The version** (`v1.50.0`): a click shows **What's new** in it.
 - **Buy me a coffee**: how to thank the person who builds PR Watch.

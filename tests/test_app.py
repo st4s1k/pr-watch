@@ -610,7 +610,7 @@ class Built(unittest.TestCase, App):
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "critical": False,
-                                                 "yourTurn": len(waiting - locked),
+                                                 "yourTurn": len(waiting - locked), "needsYou": 0,
                                                  "running": [], "update": None, "interval": 60,
                                                  "presets": PRESETS}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")

@@ -18,7 +18,7 @@ import prwatch  # noqa: E402
 import switchhelp  # noqa: E402
 
 IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "mine_review", "auto_fix", "repo_auto_review",
-       "pr_auto_fix"]                                  # Auto-rebase has no switch per repo
+       "pr_auto_fix", "pr_auto_push"]                  # Auto-rebase has no switch per repo
 SWITCH = re.compile(r'<label class=(?:"|\$\{")switch\b')   # a switch's label, as the markup writes it
 CIRCLE = re.compile(r'\bCircle\}|switchHelp\.circle\(')     # the component, or its markup for a string-built part
 SETTINGS = ('data-key="${key}"', 'id="phoneOn"', 'data-r="auto_review"')   # Settings' own:
@@ -68,7 +68,7 @@ class Words(unittest.TestCase):
         self.assertEqual(defaults, {"auto_review": "On by default.", "notifications": "On by default.",
                                     "working_hours": "Off by default.", "auto_rebase": "Off by default.",
                                     "mine_review": "On by default.", "auto_fix": "Off by default.", "repo_auto_review": "On by default.",
-                                    "pr_auto_fix": "Off by default."})
+                                    "pr_auto_fix": "Off by default.", "pr_auto_push": "On by default."})
 
     def test_a_changed_default_changes_the_words(self):
         with mock.patch.dict(prwatch.DEFAULTS, notifications=False), \

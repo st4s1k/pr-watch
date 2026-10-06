@@ -14,7 +14,9 @@ import conflicts  # noqa: E402
 import localreview  # noqa: E402
 import presence  # noqa: E402
 import minereview  # noqa: E402
+import needsyou  # noqa: E402
 import prwatch  # noqa: E402
+import pushfixes  # noqa: E402
 import rebase  # noqa: E402
 import rebaseresults  # noqa: E402
 import rebasestack  # noqa: E402
@@ -62,9 +64,11 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
-    the threads of its findings (dashboard/threadcard.py) and where each finding's debate stands (bin/settle/: its
-    line, and the card's top line). past(repo name, number): the card's closed session;
-    activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on GitHub."""
+    the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
+    line, and the card's top line), its push by itself (bin/pushfixes.py: the switch, pushed or why not) and what
+    waits for your call (bin/needsyou.py: of the review of its head alone). past(repo name, number): the card's
+    closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
+    GitHub."""
     found, hands, kept = [], hands_over(config, sessions["active"]), {}
 
     def listed():                                         # Claude Code's session list: once, and only if a card needs it
@@ -85,6 +89,9 @@ def cards(config, repos, sessions, past):
                                           "conflicts": True})
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
             current = selfreview.current(record, pr["head"]) and not selfreview.edited(record, pr["head"])
+            push = pushfixes.card(config, repo["name"], pr["number"], record, pr["head"])
+            debates = settle.card((record or {}).get("findings"), settle.of(config["state_dir"], repo["name"],
+                                                                            pr["number"]))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               conflictQueued=sessions.get("conflicts", {}).get(key), stale=bool(repo.get("stale")),
@@ -94,8 +101,9 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
-                              settle=settle.card((record or {}).get("findings"),
-                                                 settle.of(config["state_dir"], repo["name"], pr["number"])),
+                              settle=pushfixes.top(debates, push), fixPush=push,
+                              calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"])
+                              if current else [],
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
     return found
 

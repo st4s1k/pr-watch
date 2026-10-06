@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-fix pushes once everything is settled; what waits for your call shows plainly.
+- **Added** Push by itself, beside a My PRs card's Auto-fix and on by default. Once every finding is settled, your
+  Claude session is told one command, `pr-watch-ctl.sh push-fixes <repo> <pr>`: it commits exactly the change the
+  review read, in one commit (the ticket key, then "Review fixes: f1, f3"), and pushes it, never a force push, once
+  per round. The card says "pushed 4a1b2c3 · fixes f1, f3" under the findings.
+- **Added** The push waits, and the card says why, when other changes are in your checkout or commits were made
+  since the head reviewed (put them away and your session is told again), the branch moved on GitHub, the PR is
+  merged or its branch is in a fork. A commit or push that fails leaves your checkout as it was.
+- **Added** What waits for your decision shows plainly: an amber "needs your call" at the end of the card's first
+  line, the card first in My PRs, "Needs you · 2" at the top of the page and in the menu-bar panel, the menu-bar
+  count, and one notification for each new one.
+- **Changed** Turn Push by itself off and the fixes stay staged for your push, as before ("all agreed · ready to
+  push"). The card's first line no longer says "1 needs your call": the amber words say it.
+
 ## v1.93.0 · 2026-10-07
 
 ### A reply on a finding reads as written: its lines, its code, a long one folded.

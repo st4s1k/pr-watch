@@ -1,6 +1,6 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
-PR's Auto-fix switch (bin/autofix.py), and the telling line's Stop telling, Tell again and a session picked
-(bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
+PR's Auto-fix switch (bin/autofix.py) and its push by itself (bin/pushfixes.py), and the telling line's Stop
+telling, Tell again and a session picked (bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
 PR's branch goes at once (bin/threadcarry.py, in a background thread)."""
 import os
 import sys
@@ -15,12 +15,14 @@ import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-ACTIONS = ("thread-send", "thread-autofix", "thread-tell")
+ACTIONS = ("thread-send", "thread-autofix", "thread-autopush", "thread-tell")
 
 
 class Refused(Exception):
@@ -102,6 +104,25 @@ def auto_fix(config, repos, request):
         "session now, then each new finding" + hears(config, name, number)
 
 
+def auto_push(config, repos, request):
+    """A PR's push by itself, beside its Auto-fix ("on": true or false): (ok, message). On, your session pushes the
+    settled fixes with pr-watch's one command, told now when all is settled already; off, they stay staged for you."""
+    try:
+        repo, number, _ = yours(config, repos, request)
+    except Refused as why:
+        return False, str(why)
+    name, on = repo["name"], request.get("on") is True
+    if not autofix.active(config, name, number):
+        return False, f"{name} #{number}: its Auto-fix is off: nothing is pushed by itself"
+    fixpush.put(config["state_dir"], name, number, on, "dashboard: its My PRs card",
+                lambda line: prwatch.log_action(config["state_dir"], line, prwatch.SETTINGS_LOG))
+    if not on:
+        return True, f"{name} #{number}: push by itself off: the settled fixes stay staged for your push"
+    told = pushfixes.offer(config, name, number, prwatch.clock())
+    return True, f"{name} #{number}: push by itself on: " + ("all is settled, your session is told to push now" if told
+                                                            else "your session pushes once every finding is settled")
+
+
 def hears(config, name, number):
     """Who on the PR's branch is told (the telling line's first), in the toast's words."""
     tell, branch = devtell.of(config, name, number), (selfreview.read(config, name, number) or {}).get("branch")
@@ -118,7 +139,7 @@ def carry(config, name, number):
     threading.Thread(target=threadcarry.pressed, args=(config, name, number), daemon=True).start()
 
 
-PRESSES = {"thread-send": send, "thread-autofix": auto_fix}   # on a PR of yours
+PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": auto_push}   # on a PR of yours
 
 
 def mac_only(body, remote):

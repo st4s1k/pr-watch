@@ -1,7 +1,7 @@
 """What the My PRs card says about each finding's debate (dashboard/mine.py), and how the review records each round
 (bin/threadreview.py's rules): "debating · round 2", "agreed: <the fix> · fixed, checked by the review", "agreed: not
 a problem (<why>)", "left as is: <what stays open>" or "your call" with both positions; the card's top line "all
-agreed · ready to push" or "1 needs your call"."""
+agreed · ready to push". A finding gone to you is a call (bin/needsyou.py): the amber "needs your call" says it."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -79,11 +79,8 @@ def calls(findings, entries):
 
 
 def top(findings, entries):
-    """The card's first line when the debates decide it: "1 needs your call", "all agreed · ready to push" (nothing
-    open, and a fix staged for your push), else "" (the card's own words)."""
-    waiting = len(calls(findings, entries))
-    if waiting:
-        return f"{waiting} need{'s' if waiting == 1 else ''} your call"
+    """The card's first line when the debates decide it: "all agreed · ready to push" (nothing open, and a fix staged
+    for your push), else "" (the card's own words; a call shows apart, bin/needsyou.py)."""
     if not any(not item.get("mark") for item in findings) and any(item.get("mark") == LOCALLY for item in findings):
         return "all agreed · ready to push"
     return ""

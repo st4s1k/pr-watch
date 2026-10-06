@@ -284,6 +284,43 @@ class Components(unittest.TestCase):
                                  f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
                          [False, False, False, True], "open: a finding not marked yet")
 
+    def test_what_needs_your_call_shows_plainly_and_push_by_itself_says_what_it_did(self):
+        """Item: "Auto-fix pushes once everything is settled; what waits for your call shows plainly." A card with a
+        call (pr.calls: a finding gone to you, a push only you can clear) ends its first line with an amber "needs
+        your call" (· 2 for more), opens and comes first in My PRs, newest first; the header's "Needs you · N" counts
+        them and goes to the first card; with nothing waiting, no link. Under the findings the push line says why the
+        push waits (amber when it needs you); beside the PR's Auto-fix on, its Push by itself switch."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""(() => { const one = state.myPrs[0], at = h => new Date(Date.now() - h * 3600e3).toISOString();
+            const review = {head: one.head, reviewedAt: at(9), summary: 'One gap left.', fixed: [], findings: [{id: 'f1',
+              file: 'src/a.py', line: 3, problem: 'The retry never stops.', fix: '', mark: '', since: 'earlier', link: one.url}]};
+            const call = {key: 'call:f1', id: 'f1', text: 'f1: a position repeated'}, why = 'not pushed: changes in src/db.py';
+            const pr = (number, hours, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null,
+              behindMain: null, startsByItself: false, review, activeAt: at(hours), calls: [], fixPush: null}, extra);
+            window.setCalls = (waiting = true) => {
+              state.myPrs = [pr(21, 1, {}), pr(22, 5, {calls: waiting ? [call] : []}), pr(23, 3, {calls: waiting
+                ? [call, {key: 'push:ab', id: '', text: why}] : [], autoFix: {on: true},
+                fixPush: {on: true, ready: false, line: {text: why, needs: true}}})];
+              tab = MINE_TAB; renderPrs(); renderHeader(); return 0; };
+            return 0; })()""")
+        order = "[...document.querySelectorAll('.minecard')].map(c => c.id.replace('mine-api-', ''))"
+        self.assertEqual(page.js(f"setCalls(), {order}"), ["23", "22", "21"], "what needs your call first, newest first")
+        tag = "(document.querySelector('#mine-api-%s > .top .needscall') || {}).textContent || ''"
+        self.assertEqual(page.js(f"setCalls(), [{tag % 23}, {tag % 22}, {tag % 21}]"),
+                         ["needs your call · 2", "needs your call", ""], "at the end of the first line")
+        self.assertEqual(page.js("setCalls(), ['22', '23'].map(n => document.getElementById('mine-api-' + n).classList.contains('open'))"),
+                         [True, True])
+        link = "document.querySelector('#needsYou .needsyou')"
+        self.assertEqual(page.js(f"setCalls(), [{link}.textContent, {link}.getAttribute('href')]"),
+                         ["Needs you · 3", "#my-prs/api/23"], "the header counts every call and goes to the first card")
+        self.assertEqual(page.js("setCalls(), [document.querySelector('#mine-api-23 .pushline.needs').textContent,"
+                                 " !!document.querySelector('#mine-api-23 [data-autopush-pr]')"
+                                 " && document.querySelector('#mine-api-23 [data-autopush-pr]').checked]"),
+                         ["not pushed: changes in src/db.py", True], "why it waits, and the switch beside Auto-fix")
+        self.assertEqual(page.js(f"setCalls(false), [{link}, {tag % 22}]"), [None, ""], "nothing waits: no link, no tag")
+        self.assertEqual(page.errors(), [])
+
     def test_every_band_lists_its_cards_newest_first_with_the_repos_mixed(self):
         """The maintainer: "sort pr cards by recency, newest on top, not by tab order". Each band lists its cards by
         their PR's last activity (activeAt), newest on top, the repos mixed, on All and on a repo's tab; an unknown

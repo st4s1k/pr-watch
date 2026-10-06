@@ -159,20 +159,6 @@ func notifyOnce(_ args: [String]) -> Int32 {
 
 // ---------- the app ----------
 
-struct Summary: Decodable {
-    let configured: Bool
-    let yourTurn: Int
-    let off: Bool?                         // Shut down on the dashboard (an older server leaves it out)
-    let running: [String]?                 // the review passes this Mac runs ("api #209"): Quit names them first
-    let manual: Bool?                      // Manual: only Check now checks (the icon greys)
-    let critical: Bool?                    // an open critical error (a red dot on the icon)
-    let since: String?                     // shut down since ("21:50"), for the icon's tooltip
-    let checking: Bool
-    let update: String?
-    let interval: Int?                     // the check interval in seconds (0: Manual), and its presets: the PR menu
-    let presets: [IntervalPreset]?
-}
-
 /// The icon's panel. It never activates the app: that would take you to the Space of the dashboard window (the
 /// desktop), so it opens on the Space you are on, also over a full-screen app. It still takes the keys.
 final class MenuPanel: NSPanel {
@@ -1005,7 +991,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // ---------- the menus ----------
 
     func rebuildMenu() {
-        let count = summary?.yourTurn ?? 0
+        let turn = summary?.yourTurn ?? 0
+        let calls = summary?.needsYou ?? 0
+        let count = turn + calls                       // the icon's number: your turn, and what needs your call
         let off = summary?.off == true
         let grey = summary == nil || off || summary?.manual == true
         let badge: MenuBadge? = off ? .off : nil
@@ -1026,7 +1014,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             line = !found.configured ? "Not set up yet"
                 : off ? "Watcher off"
                 : count == 0 ? "Nothing waits for you"
-                : count == 1 ? "1 PR: your turn" : "\(count) PRs: your turn"
+                : [calls == 0 ? nil : calls == 1 ? "1 needs your call" : "\(calls) need your call",
+                   turn == 0 ? nil : turn == 1 ? "1 PR: your turn" : "\(turn) PRs: your turn"]
+                    .compactMap { $0 }.joined(separator: " · ")
         } else {
             line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
         }

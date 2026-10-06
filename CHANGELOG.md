@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.6 · 2026-10-06
 
 ### The personal-strings check passes again
 - **Fixed** The check "no personal or company strings in tracked files" failed on v1.87.5: queue items in WORK.md

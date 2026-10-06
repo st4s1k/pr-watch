@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.85.1 · 2026-10-06
 
 ### Settings' Model per review and the panel's Working hours row fit their boxes again
 - **Fixed** Settings → Reviews, Model per review: its rows take one column, the captions hidden, by the width they

@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The review answers your session itself, never asks for a go-ahead in its window.
+A reply on a finding reads as written: its lines, its code, a long one folded.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,19 +43,7 @@ The review answers your session itself, never asks for a go-ahead in its window.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
-   private review on PR #74: your session reported f1 fixed locally; the review checked the staged change, agreed
-   ("The local fix closes f1 ... Ready to push") and then ended its turn with "Send it to API-018 and mark f1?" in its
-   own window, which nobody reads: no reply, no mark, and the card said "waiting for the review's answer · the
-   review's session runs but did not answer (idle)" for good. The maintainer: "this doesn't even fit in my screen"
-   (the same card). Fix: the message pr-watch types into the review (bin/talkreview.py, the reopened session's first
-   message and the pass's open-for-questions rule) says the reply command and the mark are the review's own to run,
-   now, and that nobody reads its window, so it never asks there; a turn that ends with a question and no reply sent is
-   noticed by pr-watch (the session idle, its last words a question, no reply command since the message) and the card
-   says "the review asks: <its question>" with Open terminal, not "did not answer". Tests: a review that agrees runs the
-   reply and the mark; an idle review whose last words are a question shows "the review asks: …".
-
-2. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
+1. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
    card: your session's reply on f1 pasted its whole staged diff, and the card showed it as one paragraph, newlines and
    code fences lost, several screens long (the maintainer: "this doesn't even fit in my screen"). Fix: a reply on a
    finding (the review's or your session's) keeps its lines and renders its markdown as the card renders a finding
@@ -64,7 +52,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    thread stays readable. Tests: a reply with a code fence shows a code block; a long one is folded with Show all; a
    diff becomes its one folded line with the file count and the line counts.
 
-3. **After an update the dashboard server runs the new code, never a mix.** *(S · bug)* 2026-10-07: the dashboard
+2. **After an update the dashboard server runs the new code, never a mix.** *(S · bug)* 2026-10-07: the dashboard
    server restarted at 21:58:58Z, nine seconds before the v1.91.4 files were in place (21:59:07Z): it kept the old
    background.py, whose lazy `import talkcarry` (renamed threadcarry in v1.91.4) failed two minutes later: "background
    failed: No module named 'talkcarry'", a red toast on the page. The queued "An update never swaps the files under a

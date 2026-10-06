@@ -7,7 +7,6 @@ first, then the one told already, then the most recent discussion (its log writt
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """
-import json
 import os
 import subprocess
 import sys
@@ -18,6 +17,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import sessionfile  # noqa: E402
 
 LOOK_FOR = 15                                          # s a folder's repo and branch are kept
 TAIL = 262144                                          # bytes of a session's log read for its latest request
@@ -77,31 +77,15 @@ def ordered(sessions, *first):
 
 def prompt_text(entry):
     """The text a person typed, from one line of a session's log, or ""."""
-    if not isinstance(entry, dict) or entry.get("type") != "user" or entry.get("isMeta"):
-        return ""
-    content = (entry.get("message") or {}).get("content")
-    if isinstance(content, list):                      # a tool's result, or text blocks
-        content = "\n".join(str(block.get("text") or "") for block in content
-                            if isinstance(block, dict) and block.get("type") == "text")
-    text = str(content or "").strip()
+    text = sessionfile.typed(entry) if entry.get("type") == "user" else ""
     return "" if text.startswith("<") else text      # a command's or the harness's own lines
 
 
 def asked(session):
     """The first line of the latest request typed into a session (its log's last prompt), or ""."""
     path = presence.transcript(session) if session else None
-    try:
-        with open(path, "rb") as log:
-            log.seek(max(0, os.path.getsize(path) - TAIL))
-            lines = log.read().decode("utf-8", "replace").splitlines()
-    except (OSError, TypeError):
-        return ""
-    for line in reversed(lines):
-        if '"user"' in line:
-            try:
-                text = prompt_text(json.loads(line))
-            except ValueError:
-                continue
-            if text:
-                return text.splitlines()[0][:160]
+    for entry in reversed(sessionfile.tail(path, TAIL, (b'"user"',))):
+        text = prompt_text(entry)
+        if text:
+            return text.splitlines()[0][:160]
     return ""

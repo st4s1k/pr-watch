@@ -119,13 +119,41 @@ class Threads(unittest.TestCase):
         self.assertEqual(shown["waiting"], {"f1": {"since": "2026-10-06T22:27:00Z", "why": "on its way to the review"}})
         thread.given(self.config["state_dir"], "api", 199, thread.REVIEW, 1)
         self.assertEqual(self.card(T0 + timedelta(minutes=2))["waiting"]["f1"]["why"], "", "not late yet")
-        with mock.patch.object(threadreview, "answering", return_value="busy"):
+        with mock.patch.object(threadreview, "answering", return_value=("busy", "s-review")):
             self.assertEqual(self.card(T0 + timedelta(minutes=6))["waiting"]["f1"]["why"],
                              "the review's session runs but did not answer (busy): Open terminal shows it")
         thread.nobody(self.config["state_dir"], "api", 199, "nobody answers: tmux is not installed")   # given already
         self.assertEqual(self.card(T0 + timedelta(minutes=6))["waiting"]["f1"]["why"], "nobody answers: tmux is not installed")
         self.reply("f1", "it loops forever", thread.REVIEW, T0 + timedelta(minutes=7))
         self.assertEqual(self.card(T0 + timedelta(minutes=8))["waiting"], {}, "answered")
+
+    def test_a_review_that_asks_in_its_window_instead_of_replying_shows_its_question_at_once(self):
+        """2026-10-07: the review agreed, then asked "Send it to API-12 and mark f1?" in its window, which nobody
+        reads; the card said "did not answer (idle)" for good."""
+        self.reply("f1", "fixed locally")
+        thread.given(self.config["state_dir"], "api", 199, thread.REVIEW, 1)
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        with open(os.path.join(logs, "s-review.jsonl"), "w") as out:
+            for entry in ({"type": "user", "message": {"content": "pr-watch brings 1 message from API-12"}},
+                          {"type": "assistant", "message": {"content": [
+                              {"type": "text", "text": "The local fix closes f1. Send it to API-12 and mark f1?"}]}}):
+                out.write(json.dumps(entry) + "\n")
+        idle, busy = [{"session": "s-review", "busy": False}], [{"session": "s-review", "busy": True}]
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")}), \
+                mock.patch.object(threadreview, "window", return_value=("pr-watch-api-199", {"session": "s-review"})):
+            self.assertEqual(self.card(T0 + timedelta(minutes=1), idle)["waiting"]["f1"]["why"],
+                             "the review asks: Send it to API-12 and mark f1? · Open terminal to answer it",
+                             "at once, not after 5 min, and never \"did not answer\"")
+            self.assertEqual(self.card(T0 + timedelta(minutes=1), busy)["waiting"]["f1"]["why"], "", "busy: it goes on")
+
+    def test_the_review_is_told_to_run_the_reply_and_the_marks_itself_and_never_to_ask_in_its_window(self):
+        self.reply("f1", "fixed locally")
+        text = threadreview.text_of(self.config, "api", 199, thread.of(self.config["state_dir"], "api", 199)["log"])
+        self.assertIn("Nobody reads this window: never ask in it", text)
+        self.assertIn("the reply and the marks below are yours to run, now, in this turn", text)
+        self.assertIn("say \"ready to push\" with the reply", text)
+        self.assertIn("that session does not read this window, so never ask in it for a go-ahead", selfreview.PROMPT)
 
     def test_a_note_waits_for_nothing_and_a_pass_that_runs_takes_it_later(self):
         self.reply("f1", "noted, ready to push")

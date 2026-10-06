@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The review answers your session itself, never asks for a go-ahead in its window.
+- **Fixed** A review answering your session ran no reply and no mark when it ended its turn with a question in its
+  own window ("Send it to API-12 and mark f1?"), which nobody reads: the message pr-watch types into it, the first
+  message of a reopened one and the private pass's own prompt now say the reply and the marks are the review's to
+  run, now, and never to ask there.
+- **Fixed** A finding waiting for the review's answer while its session is idle with a question as its last words
+  shows that question at once, "the review asks: … · Open terminal to answer it", read from its Claude Code log, in
+  place of "the review's session runs but did not answer (idle)" after 5 min.
+
 ## v1.92.0 · 2026-10-07
 
 ### A review and your session settle each finding together; the card ends clean

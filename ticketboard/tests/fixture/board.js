@@ -535,31 +535,47 @@ export default {
  "jira": {
   "ok": true,
   "why": "",
-  "new": 3,
+  "new": 5,
   "events": [
    {
-    "at": "10-06 12:00",
+    "key": "ABC-102",
+    "at": "Oct 6",
     "who": "rev.one",
     "kind": "change",
     "what": "status: In Progress → In Review",
-    "url": "https://jira.example/browse/ABC-102",
-    "key": "ABC-102"
+    "url": "https://jira.example/browse/ABC-102"
    },
    {
-    "at": "10-06 12:05",
+    "key": "ABC-102",
+    "at": "Oct 6",
     "who": "qa.one",
     "kind": "comment",
-    "what": "QA passed on dev",
-    "url": "https://jira.example/browse/ABC-102?focusedCommentId=1",
-    "key": "ABC-102"
+    "what": "comment: QA passed on dev",
+    "url": "https://jira.example/browse/ABC-102?focusedCommentId=1"
    },
    {
-    "at": "10-06 12:30",
+    "key": "ABC-200",
+    "at": "Oct 6",
     "who": "pm.one",
     "kind": "change",
-    "what": "assignee: dev.two → qa.one",
-    "url": "https://jira.example/browse/ABC-200",
-    "key": "ABC-200"
+    "what": "assigned to qa.one",
+    "url": "https://jira.example/browse/ABC-200"
+   },
+   {
+    "key": "ABC-103",
+    "at": "Oct 6",
+    "who": "pm.one",
+    "kind": "change",
+    "what": "status: Closed → Open",
+    "url": "https://jira.example/browse/ABC-103"
+   },
+   {
+    "key": "ABC-103",
+    "at": "Oct 6",
+    "who": "pm.one",
+    "kind": "change",
+    "what": "assigned to you",
+    "url": "https://jira.example/browse/ABC-103"
    }
   ],
   "tickets": [
@@ -570,6 +586,7 @@ export default {
     "status": "In Progress",
     "assignee": "dev.one",
     "updated": "2026-10-06T08:00:00+0000",
+    "closed": false,
     "url": "https://jira.example/browse/ABC-100"
    },
    {
@@ -579,6 +596,7 @@ export default {
     "status": "Done",
     "assignee": "dev.one",
     "updated": "2026-10-05T12:00:00+0000",
+    "closed": true,
     "url": "https://jira.example/browse/ABC-101"
    },
    {
@@ -588,6 +606,7 @@ export default {
     "status": "In Review",
     "assignee": "dev.one",
     "updated": "2026-10-06T09:05:00+0000",
+    "closed": false,
     "url": "https://jira.example/browse/ABC-102"
    },
    {
@@ -595,8 +614,9 @@ export default {
     "rel": "subtask",
     "summary": "Tests",
     "status": "Open",
-    "assignee": "dev.one",
-    "updated": "2026-10-05T12:00:00+0000",
+    "assignee": "you",
+    "updated": "2026-10-06T10:20:00+0000",
+    "closed": false,
     "url": "https://jira.example/browse/ABC-103"
    },
    {
@@ -606,6 +626,7 @@ export default {
     "status": "In QA",
     "assignee": "qa.one",
     "updated": "2026-10-06T09:30:00+0000",
+    "closed": false,
     "url": "https://jira.example/browse/ABC-200"
    }
   ]

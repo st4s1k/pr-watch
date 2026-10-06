@@ -959,6 +959,11 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
+- **Move-outs wait until builders run tests again, and then come after every visible item.** A move-out changes no
+  visible thing; while builders run no tests, it is the likeliest item to break something without anyone seeing it.
+  Their texts are kept in pr-watch-tools/parked/move-outs/; queue-add.py ranks a move-out after every visible item.
+  Why: the maintainer (2026-10-06): "yes reorder the queue, move-outs last", to get the polished product to colleagues
+  fast, then "yes" to parking them until tests run again.
 - **Full test runs happen in a frozen copy (`../pr-watch-test`); building goes on in `../pr-watch-dev`.**
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.

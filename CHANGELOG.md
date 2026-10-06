@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.83.1 · 2026-10-06
 
 ### What the review did: the Step column stays on one line
 - **Fixed** On a reviewing card, the "What the review did" table no longer breaks its Step column one letter per

@@ -44,13 +44,10 @@ order, from least: Everyone < a repo < a group < a login < a repo + a group < a 
 - **Drag** by the grip within a group (the order matters only there: the higher wins); a drag into another group is
   refused: the dashed drop line in red, "can't drop here", and the reason under the lifted rule ("An author's rule
   always wins over a repo's, wherever it sits: it stays in Authors or Repo + author.").
-- **Dragged into a more specific group, a custom rule asks for what it lacks** (the maintainer: "if I move a rule into
-  a higher specificity, a custom rule, that is not hardwired, it should ask for missing details"): dropped into Repo +
-  author from Authors, it reads "In [choose a repo ▾], PRs by acme get Full review" with that word's dropdown open
-  and lit; dropped there from Each repo, "In platform, PRs by [choose who ▾] …"; from Everyone's level (a rule with
-  neither), both. Esc or a click away before choosing puts it back where it was; until chosen it is marked "needs a
-  repo" in red and Save names it. Built-in rules never move. Dragged into a less specific group, it stays refused with
-  its reason (that would widen it silently).
+- **No drag between groups, either way** (the maintainer: "I'd rather forbit cross specificity movements at all"; it
+  replaces an earlier "drag up asks for the missing details"): a drop into another group is refused with its reason.
+  To change how specific a rule is, change its words (set or clear its repo, its author): it moves to its group by
+  itself, where it lands at the top (it wins over that group's others until dragged down).
 
 ## The checks on Save (rules-grid-accepted.png, left)
 

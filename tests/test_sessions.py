@@ -2924,8 +2924,10 @@ class Background(unittest.TestCase):
         self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=5, seconds=10)["PR_WATCH_NOW"])
 
     def test_a_pass_that_ends_between_checks_frees_its_worker_for_the_next_at_the_next_tick(self):
-        """With an hour between checks the next PR must not wait an hour for a worker a pass freed: the tick (every
-        10 s) starts it alone, once (bin/startsoon.py), with no check."""
+        """With an hour between checks the next PR must not wait an hour for a worker a pass freed: it starts at the
+        next tick (every 10 s). The pass's end asks the watcher for a check there (watch-prs.py release:
+        prwatch.ask_check, so its card leaves Reviewing now), and that check starts it; a Stop asks for none: the
+        tick starts it alone (the next test)."""
         self.box.edit_config(lambda c: c.update(check_interval=3600))
         self.new_pr(220, 5)
         self.cycle(FAKE_CLAUDE="hang")
@@ -2939,16 +2941,20 @@ class Background(unittest.TestCase):
         ended = self.box.run(WATCH + ["release", "api", "215", self.sessions()["pr-watch-api-215"]["session"]],
                              env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertEqual(self.box.state_file("background/freed").strip(), at(minutes=2)["PR_WATCH_NOW"],
+                         "its worker came free")
+        self.assertTrue(os.path.exists(os.path.join(self.box.state, prwatch.CHECK_NOW_FILE)),
+                        "its end asks for a check")
         self.set_clock(minutes=2, seconds=10)
         self.cycle(**tick)
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-220"], []),
                          "the pass ended: its worker takes the next")
-        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"], "no check ran")
-        self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=2, seconds=10)["PR_WATCH_NOW"])
+        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at(minutes=2, seconds=10)["PR_WATCH_NOW"],
+                         "the tick ran the check the pass's end asked for")
 
     def test_a_stop_between_checks_frees_its_worker_for_the_next_at_the_next_tick(self):
-        """A Stop (as a time limit or a session gone) frees its worker too: the next tick starts the next queued PR,
-        which the page shows as starting (no Go first)."""
+        """A Stop (as a time limit) frees its worker too: the next tick starts the next queued PR alone, once
+        (bin/startsoon.py), with no check (a Stop asks for none), and the page shows it as starting (no Go first)."""
         self.box.edit_config(lambda c: c.update(check_interval=3600))
         self.new_pr(220, 5)
         self.cycle(FAKE_CLAUDE="hang")
@@ -2958,6 +2964,8 @@ class Background(unittest.TestCase):
         self.set_clock(minutes=1, seconds=10)
         self.cycle(PR_WATCH_TICK="1", FAKE_CLAUDE="hang")
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215", "pr-watch-api-220"], []))
+        self.assertEqual(self.box.state_file(".pr-watchd.done").strip(), at()["PR_WATCH_NOW"], "no check ran")
+        self.assertEqual(self.box.state_file(".pr-watchd.quiet-step").strip(), at(minutes=1, seconds=10)["PR_WATCH_NOW"])
 
     def test_a_pr_its_repo_s_failing_start_holds_back_has_no_place(self):
         """The page says "starting" where a free worker takes a place (ui/queuestart/): a PR the start step holds

@@ -330,7 +330,7 @@ class Dashboard(unittest.TestCase):
                  "after_hours_interval": 59, "auto_review.max_wait": 59,
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "review_level": "maybe",
-                 "auto_review.at_once.prs": 5,
+                 "auto_review.at_once.prs": 9,
                  "auto_review.at_once.mine": 0, "auto_review.channel_hours": 0,
                  **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
@@ -341,7 +341,7 @@ class Dashboard(unittest.TestCase):
                       "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
-                      "auto_review.at_once.prs": 4, "auto_review.at_once.mine": 1, "auto_review.channel_hours": 1,
+                      "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1, "auto_review.channel_hours": 1,
                       "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
                       "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):

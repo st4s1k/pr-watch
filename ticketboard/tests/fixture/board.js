@@ -480,48 +480,56 @@ export default {
   "name": "ABC-100",
   "sessionId": "s-own"
  },
- "worktrees": [
+ "stories": [
   {
-   "path": "/work/acme-invoices",
-   "folder": "acme-invoices",
-   "branch": "feature/ABC-102",
-   "key": "ABC-102",
-   "story": "ABC-100",
-   "sessions": [],
-   "this": true,
-   "dirty": 0
-  },
-  {
-   "path": "/work/acme-invoices-ABC-103",
-   "folder": "acme-invoices-ABC-103",
-   "branch": "feature/ABC-103",
-   "key": "ABC-103",
-   "story": "ABC-100",
+   "key": "ABC-100",
+   "title": "INV-7: InvoiceIssued Reports the Revision It Reflects",
+   "status": "In Progress",
+   "kind": "story",
+   "subtasks": 3,
+   "branches": 1,
    "sessions": [
     "ABC-103 tests"
    ],
-   "this": false,
-   "dirty": 2
+   "this": true,
+   "shown": true,
+   "closed": false
   },
   {
-   "path": "/work/acme-invoices-ABC-99",
-   "folder": "acme-invoices-ABC-99",
-   "branch": "feature/ABC-99",
-   "key": "ABC-99",
-   "story": "",
+   "key": "ABC-110",
+   "title": "INV-8: Credit Notes Name the Invoice They Correct",
+   "status": "Blocked",
+   "kind": "story",
+   "subtasks": 2,
+   "branches": 1,
    "sessions": [],
    "this": false,
-   "dirty": 0
+   "shown": false,
+   "closed": false
   },
   {
-   "path": "/work/acme-invoices-old",
-   "folder": "acme-invoices-old",
-   "branch": "(detached)",
-   "key": "",
-   "story": "",
+   "key": "ABC-120",
+   "title": "Archive invoices older than seven years",
+   "status": "",
+   "kind": "",
+   "subtasks": 0,
+   "branches": 0,
    "sessions": [],
    "this": false,
-   "dirty": null
+   "shown": false,
+   "closed": false
+  },
+  {
+   "key": "ABC-130",
+   "title": "Totals round the wrong way",
+   "status": "Closed",
+   "kind": "bug",
+   "subtasks": 0,
+   "branches": 0,
+   "sessions": [],
+   "this": false,
+   "shown": false,
+   "closed": true
   }
  ],
  "jira": {

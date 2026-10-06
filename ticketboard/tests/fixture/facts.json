@@ -5,6 +5,7 @@
     "feature/ABC-102",
     "feature/ABC-99",
     "feature/ABC-98",
+    "feature/ABC-111",
     "main"
   ],
   "refs": {
@@ -214,28 +215,5 @@
         }
       ]
     }
-  },
-  "worktrees": [
-    {
-      "path": "/work/acme-invoices",
-      "branch": "feature/ABC-102",
-      "dirty": 0
-    },
-    {
-      "path": "/work/acme-invoices-ABC-103",
-      "branch": "feature/ABC-103",
-      "dirty": 2
-    },
-    {
-      "path": "/work/acme-invoices-ABC-99",
-      "branch": "feature/ABC-99",
-      "dirty": 0
-    },
-    {
-      "path": "/work/acme-invoices-old",
-      "branch": "",
-      "detached": true,
-      "dirty": null
-    }
-  ]
+  }
 }

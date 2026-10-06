@@ -141,12 +141,17 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   the main read (a cold Jira is ~15 s); answers cached 2 minutes. "seen" is kept in `$.store` for every session. The
   status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
   file; reading replies needs a Slack token, the maintainer's call.
-- **The branch decides the story** (2026-10-06, kept after a look at "API-013 shows API-018's board"): the board
-  follows the branch checked out in the session's folder. Two sessions in one checkout show the same story; the fix is
-  one session per worktree (ticket-workflow step 7), not a session-name or pin rule in the board.
-- **0.11.0 worktrees view** (the maintainer: "I wanna see available worktrees in current repo in ticketboard, a button
-  that changes the view to a list of worktrees"): `t: worktrees` switches the pane to the repo's git worktrees, two
-  lines each: the folder (bold where this session sits), uncommitted files, "copy cd" (copies `cd <folder> && claude`);
-  then its branch, the story that branch belongs to, and the sessions sitting there, "two in one" flagged amber.
-  `b: board` goes back.
+- **The branch decides the story, a pick overrides it** (2026-10-06): by default the board follows the branch checked
+  out in the session's folder. The first fix for "API-013 shows API-018's board" was one session per worktree, with a
+  0.11.0 worktrees view; the maintainer dropped it the same day: "I don't like worktrees, cause they open new intellij
+  idea instances with no sessions and configs may be off".
+- **0.12.0 stories view** (the maintainer: "I want to see in the same manner parent tickets that are in this repo, and
+  view ticketboard for the selected one, the default should be the current branch"): `s: stories` replaces the
+  worktrees view. One row per story folder under `tickets/<service>/` (any depth; epics, subtasks, `_…` and
+  `no-ticket/` left out): key and Jira title, "this branch" and the other sessions sitting on its branches, the Jira
+  status as last synced (Blocked amber). Order: the branch's story, then the most recently committed branches, then
+  the newest key; closed ones fold into "▸ N closed". A press pins that story for this session (the 0.1.0 pin: it ends
+  when another story's branch is checked out); pressing the branch's own story, or `c: back to branch`, follows the
+  branch again. A pick with no board keeps the old one and says why. With no story on the branch, `/ticketboard`
+  opens on the list.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

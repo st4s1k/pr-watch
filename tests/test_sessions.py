@@ -221,9 +221,7 @@ class PassCommands(unittest.TestCase):
             {"id": 801, "user": {"login": "octo-reviewer"}, "created_at": "2026-09-25T09:00:00Z",
              "body": "**Triage — head `1234567`.** Rename the flag."},
             {"id": 802, "user": {"login": "lena"}, "created_at": "2026-09-25T09:01:00Z", "body": "**Triage** me too"}]}))
-        note = os.path.join(self.box.tmp, "note.md")
-        with open(note, "w") as out:
-            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        note = self.note()
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", note)
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertFalse(alive(kept["pid"]), "the loop is stopped")
@@ -498,12 +496,39 @@ class PassCommands(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], HEAD)
         self.assertNotIn("PR 215", self.box.run(WATCH + ["check", "api"], env=at()).stdout, "nothing new: no pass")
 
+    def test_an_approval_the_lock_dropped_goes_up_again_and_the_note_stays_last(self):
+        """Seen: end-pass said "already approved at this head" while GitHub asked for a review: an earlier pass's
+        approval at this head, then this pass's lock, dismissed after it, which GitHub counts as our latest."""
+        self.approved_earlier()
+        _, kept = self.start()
+        note = self.note()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", note)
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertNotIn("already approved", ended.stdout)
+        self.assertIn("approved api PR 215 at 2150000", ended.stdout)
+        dismissal = f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals"
+        notes = "repos/acme/api/issues/215/comments"
+        self.assertEqual([m["fields"].get("event") or m["path"] for m in self.posted()
+                          if m["fields"].get("event") == "APPROVE" or m["path"] in (dismissal, notes)],
+                         [dismissal, "APPROVE", notes], "the lock off, the approval again, the note last")
+
+    def test_a_comment_after_our_approval_leaves_it_counted_and_nothing_is_posted_again(self):
+        """GitHub counts a reviewer's latest approval, change request or dismissal; a comment is none of them."""
+        self.start()
+        first = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.box.repo("acme/api", lambda data: data["reviews"]["215"].append(
+            {"id": 21599, "user": {"login": "octo-reviewer"}, "state": "COMMENTED", "body": "One more thought.",
+             "commit_id": HEAD, "submitted_at": "2999-01-01T00:00:00Z"}))
+        again = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertIn("already approved at this head: nothing more posted", again.stdout)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "APPROVE"]), 1)
+
     def test_a_merged_pr_gets_no_note_and_a_failure_still_releases(self):
         _, kept = self.start()
         self.box.repo("acme/api", lambda data: [pr.update(state="MERGED") for pr in data["prs"] if pr["number"] == 215])
-        note = os.path.join(self.box.tmp, "note.md")
-        with open(note, "w") as out:
-            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        note = self.note()
         merged = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note", note)
         self.assertEqual(merged.returncode, 1, merged.stdout + merged.stderr)
         self.assertIn("no verdict and no note: the PR is MERGED", merged.stdout)
@@ -562,9 +587,7 @@ class PassCommands(unittest.TestCase):
                       "a review, a resolved thread), not a duplicate", out, "the record of the head is no reason to stop")
         lock = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
         posted = lambda: [m for m in self.posted() if m["path"] != lock]    # the loop's own updates of the lock aside
-        note = os.path.join(self.box.tmp, "note.md")
-        with open(note, "w") as out:
-            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        note = self.note()
         with open(self.status, "w") as out:
             out.write("6 posting the verdict\n")
         for extra, why in ((["--verdict", "approve"], "--verdict approve ends a pass that ran to its end"),
@@ -589,6 +612,19 @@ class PassCommands(unittest.TestCase):
 
     def flaky(self, match, times, error="gh: Internal Server Error (HTTP 500)"):
         self.box.flaky({"match": match, "times": times, "error": error})
+
+    def approved_earlier(self):
+        """Our approval at HEAD from an earlier pass, before this pass's lock."""
+        self.box.repo("acme/api", lambda data: data["reviews"].update({"215": [
+            {"id": 21501, "user": {"login": "octo-reviewer"}, "state": "APPROVED", "body": "", "commit_id": HEAD,
+             "submitted_at": "2026-09-25T09:00:00Z"}]}))
+
+    def note(self):
+        """A triage note for end-pass --note: nothing outstanding at HEAD."""
+        path = os.path.join(self.box.tmp, "note.md")
+        with open(path, "w") as out:
+            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        return path
 
     def records(self):
         return [record for record in prwatch.read_errors(self.box.state) if record["source"] == "review passes"]
@@ -725,9 +761,7 @@ class PassCommands(unittest.TestCase):
     def test_a_triage_note_not_posted_reports(self):
         self.start()
         self.flaky("issues/215/comments", 1)
-        note = os.path.join(self.box.tmp, "note.md")
-        with open(note, "w") as out:
-            out.write("**Triage — head `2150000`.** Nothing outstanding.\n")
+        note = self.note()
         ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request", "--note", note)
         self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
         [record] = self.records()
@@ -746,6 +780,18 @@ class PassCommands(unittest.TestCase):
         mark = json.loads(self.box.state_file("review/api.json"))["215"]
         self.assertEqual((mark["head"], mark.get("ready")), (HEAD, True), "the card offers Approve")
         self.assertEqual(self.locks_left(), {}, "its lock came off")
+
+    def test_a_failed_approval_is_not_taken_for_one_that_landed_when_the_lock_dropped_the_earlier_one(self):
+        """The earlier approval at this head counts no more: the approval that failed reads as failed, not as one
+        whose answer was lost."""
+        self.approved_earlier()
+        self.start()
+        self.flaky("event=APPROVE", 1)
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(ended.returncode, 1, ended.stdout + ended.stderr)
+        self.assertNotIn("its answer was lost", ended.stdout)
+        [record] = self.records()
+        self.assertTrue(record["message"].startswith("api PR 215: not approved:"), record)
 
     def test_an_end_the_next_pass_takes_care_of_is_not_an_error(self):
         self.start()

@@ -1,4 +1,4 @@
-// The tools' own queue and its item in flight: the Tools card beside Next up and Bugs, the Tools in flight card at
+// The tools' own queue and its item in flight: the Tools card beside Queue and Bugs, the Tools in flight card at
 // the bottom with its stages Build, Check, Merge and Live.
 import { expect, test } from 'claude-code/testing'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
@@ -7,20 +7,20 @@ import { blocks, board, drawBoard, find, findAll, has, isCard, keyOf, must, open
 
 const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 
-test('wide: Tools beside Next up and Bugs, a third each; its first row the item being built, in the running blue', () => {
+test('wide: Tools beside Queue and Bugs, a third each; its first row the item being built, in the running blue', () => {
   const { tree, moving } = drawBoard(WITH, 140)
-  expect(blocks(must(tree, 'row-queues')).map((c) => [keyOf(c), c.props?.width])).toEqual([['next', 46], ['bugs', 46], ['tools', 46]])
+  expect(blocks(must(tree, 'row-queues')).map((c) => [keyOf(c), c.props?.width])).toEqual([['queue', 46], ['bugs', 46], ['tools', 46]])
   const card = must(tree, 'tools')
-  expect(texts(card).slice(0, 2).join('|')).toBe('TOOLS|  1–4 of 7')
-  expect(findAll(must(card, 'tools0'), 'Raster')[0]?.props?.key).toBe('shine-tools')
+  expect(texts(card).slice(0, 2).join('|')).toBe('TOOLS|  1 building · 6 waiting')
+  expect(findAll(must(card, 'tools0'), 'Raster').map((r) => r.props?.key)).toEqual(['spin-tools', 'shine-tools'])
   expect(moving.find((m) => m.key === 'shine-tools')?.draw).toMatchObject({ kind: 'shimmer', live: true })
-  expect(said(must(card, 'tools1'))).toMatch(/^ 2  Tools item 2 +S · polish $/)
+  expect(said(must(card, 'tools1'))).toMatch(/^ 1  Tools item 2 +S · polish *$/)
 })
 
 test('narrow: Tools under Bugs; with nothing queued it says so', () => {
   const order = blocks(board(WITH, 95)).map(keyOf)
   expect(order.indexOf('tools')).toBe(order.indexOf('bugs') + 1)
-  expect(texts(must(board(SHIPPING, 95), 'tools')).join('|')).toBe("TOOLS|  0 in work.md|work.md's queue is empty.")
+  expect(texts(must(board(SHIPPING, 95), 'tools')).join('|')).toBe("TOOLS|work.md's queue is empty.")
 })
 
 test('Tools in flight: at the bottom over Sessions, the item, its branch, its journey and a line per stage', () => {
@@ -46,7 +46,7 @@ test('a stage that waits for the maintainer is held: its mark, its words, the ti
   const shape = journeyShape(TOOLS_HELD.flight!.stages, 100)
   expect(shape[nowAt(shape)!]?.stage).toBe(2)
   expect(moving.filter((m) => /tools/.test(m.key))).toEqual([])
-  expect(texts(must(tree, 'tools')).slice(0, 3).join('|')).toBe('TOOLS|  1–4 of 6| 1  ')                // no row is being built
+  expect(texts(must(tree, 'tools')).slice(0, 3).join('|')).toBe('TOOLS|  6 waiting| 1  ')                 // no row is being built
 })
 
 test('nothing in flight: one line, no card', () => {

@@ -43,7 +43,8 @@ export const BUGS_IDLE: Bugs = {
   runner: { running: true, state: 'waiting', last: '01:00 no bugs queued: waiting for one', stopped: null, paused: null, stopping: false },
   queue: { next: [], count: 0 }, flight: null, usual_build: 1.5,
 }
-export const BUG_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, title: 'Bug number ' + (i + 1), size: 'S', kind: 'bug', building: i === 1 }))
+// The bug runner's list as progress.py gives it: the bug it builds first (Bug number 1 ships meanwhile)
+export const BUG_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, title: 'Bug number ' + (i + 2), size: 'S', kind: 'bug', building: i === 0 }))
 export const BUGS_BUILDING: Bugs = {
   ...BUGS_IDLE,
   runner: { ...BUGS_IDLE.runner, state: 'building', last: '01:20 start: Bug number 2' },

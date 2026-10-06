@@ -1,4 +1,4 @@
-// Released: what shipped, newest first, three at a time from `top` (a list like Next up: it scrolls once selected);
+// Released: what shipped, newest first, three at a time from `top` (a list like Queue: it scrolls once selected);
 // the new ones since you last looked in green, each with what it cost
 import type { BoardData } from '../model.ts'
 import { clampTop, LISTS } from '../lists.ts'

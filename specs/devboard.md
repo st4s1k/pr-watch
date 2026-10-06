@@ -55,8 +55,10 @@ when the maintainer says so ("let's not rush with deleting stuff").
    (folder, busy or idle), the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
    "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
    (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
-6. **Queue**: the next 5 items of WORK.md on origin/main with size and kind, the inbox, parked items (WORK.md's
-   Waiting for the maintainer), flaky tests (flaky.log).
+6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
+   waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
+   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log).
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
    opens.
@@ -71,7 +73,7 @@ when the maintainer says so ("let's not rush with deleting stuff").
 
 11. **Tools** and **Tools in flight** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an
     in flight at the bottom"): work.md's queue, the tools' own (built by hand, never through PR Watch's queue), as a
-    list beside Next up and Bugs, its first row the item being built; at the bottom, that item and its stages, a line
+    list beside Queue and Bugs, its first row the item being built; at the bottom, that item and its stages, a line
     each: Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
     /reload-plugins, the runner after its next restart). Whoever builds writes `state/tools-flight.json` at each stage
     (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one

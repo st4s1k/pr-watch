@@ -1,5 +1,5 @@
 // The pane's input: what its Clients post (a hit layer's click or key, the gate's box), the wheel, Escape and the
-// focus ring. A click on a list (Next up, Bugs, Released) selects it; a click anywhere else, Escape or a button lets
+// focus ring. A click on a list (Queue, Bugs, Tools, Released) selects it; a click anywhere else, Escape or a button lets
 // it go. A selected list takes the wheel over it and the arrow and page keys, never the pane; with none selected the
 // keys move the board. The gate's box shows each press at once; gate.json is written GATE_MS after the last of a run.
 import type { EngineInterface, On } from 'claude-code'

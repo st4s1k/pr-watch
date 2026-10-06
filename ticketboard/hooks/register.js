@@ -54,6 +54,7 @@ let frame = 0
 
 // Top-level, so validate can follow $ into them
 async function read($, fresh) {
+  const asked = pinned + '|' + pinHead                     // what this read is for; a pin made meanwhile wins
   checking = Boolean(fresh)
   try {
     const rows = await $.config.list()
@@ -70,6 +71,7 @@ async function read($, fresh) {
     if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
     const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
+    if (asked !== pinned + '|' + pinHead) return            // started before a new pin: its story is not the one asked for
     data = JSON.parse(r.stdout)
     problem = ''
     if (pinned && data.ok && !data.pinned) pinned = ''
@@ -389,7 +391,7 @@ export function register(on) {
       return {}
     }
     if (key) pin(key)
-    await refresh($)
+    await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (!data || !data.ok) {
       $.ui.toast('No ticket board: ' + (problem || (data && data.why) || 'nothing read'))
       return {}
@@ -405,7 +407,7 @@ export function register(on) {
     if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
     const before = { pinned, pinHead }
     pin(key)
-    await refresh($)
+    await read($, false)                       // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
     if (!data || !data.ok) {
       pinned = before.pinned
       pinHead = before.pinHead

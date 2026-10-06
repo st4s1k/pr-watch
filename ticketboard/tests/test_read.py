@@ -343,6 +343,12 @@ class Sessions(unittest.TestCase):
                           ('tools', 'tools', 'main', 'busy', 10, False)])
         self.assertEqual(b['sessions'][0]['sessionId'], 's-platform')
 
+    def test_a_resumed_session_s_old_file_is_not_another_session(self):
+        names = [x['name'] for x in board()['sessions']]
+        self.assertNotIn('ABC-100', names)            # this session, under its old pid (107)
+        self.assertEqual(names.count('tools'), 1)      # the newest of two files of one session
+        self.assertNotIn('tools-old', names)
+
     def test_pr_watch_s_own_sessions_are_left_out(self):
         facts = read.FakeFacts(facts_with(sessions_dir=os.path.join(HERE, 'fixture', 'sessions')))
         self.assertEqual([x['name'] for x in read.list_sessions(facts, '/elsewhere', set())[0]], ['tools', 'platform-chat'])

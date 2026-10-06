@@ -1139,9 +1139,19 @@ def list_sessions(facts, state, story_repos):
         since = s.get('statusUpdatedAt') or s.get('updatedAt') or 0
         out.append({'name': name, 'sessionId': s.get('sessionId', ''), 'pid': pid, 'cwd': cwd, 'repo': repo,
                     'branch': branch, 'status': s.get('status', ''), 'for_s': max(0, (facts.now_ms() - since) // 1000),
-                    'socket': s.get('messagingSocketPath', ''),
+                    'socket': s.get('messagingSocketPath', ''), 'started': s.get('startedAt') or 0,
                     'story': bool(repo) and any(repo == r or r.endswith('-' + repo) or repo.endswith('-' + r)
                                                 for r in story_repos)})
+    # A resumed session leaves its old file behind, sometimes with that process still alive: never this session under
+    # another pid, and one entry per session, the newest
+    mine = (me or {}).get('sessionId')
+    newest = {}
+    for e in out:
+        if e['sessionId'] and e['sessionId'] != mine and (e['sessionId'] not in newest or e['started'] > newest[e['sessionId']]['started']):
+            newest[e['sessionId']] = e
+    out = [e for e in out if not e['sessionId'] or (e['sessionId'] != mine and newest[e['sessionId']] is e)]
+    for e in out:
+        e.pop('started', None)
     out.sort(key=lambda e: (not e['story'], e['for_s']))
     return out, me
 

@@ -56,7 +56,7 @@ unsaved edits at once.
 The same config (`rules`, `groups`, the switches' keys); rules written by hand keep working; the page's checks use
 the rules in bin/setup.py RULES and the resolution in prwatch.pr_settings (one source, no second copy in the page:
 the server answers the grid and the checks). DECISIONS: "Settings resolve per repo and author" gains the groups, the
-built-in rules, the repo switch as a rule and the global switch as a hard stop, with the maintainer's words; "A pass
+built-in rules, the repo and global switches as rules that a more specific rule always beats, with the maintainer's words; "A pass
 starts only if its switches say so" changes for a repo's switch. Docs (Settings → Repos & rules), the tour's stop and
 the gallery's states follow.
 

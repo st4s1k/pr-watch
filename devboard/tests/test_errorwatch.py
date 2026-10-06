@@ -28,6 +28,20 @@ class ErrorWatch(unittest.TestCase):
         self.sd = os.path.join(self.dir, "state")
         os.makedirs(self.sd)
         ew.STATE, ew.HEALTH = os.path.join(self.dir, "told.json"), os.path.join(self.dir, "health.json")
+        self.acked = []
+        test = self
+
+        class App:                                      # the installed PR Watch's code, as the board uses it
+            @staticmethod
+            def read_errors(sd):
+                with open(os.path.join(sd, "errors.log")) as f:
+                    return [json.loads(l) for l in f if l.strip()]
+
+            @staticmethod
+            def acknowledge(sd, ids):
+                test.acked.append((sd, sorted(ids)))
+                return len(ids)
+        ew.app = lambda: App
 
     def write(self, *rows):
         with open(os.path.join(self.sd, "errors.log"), "w") as f:
@@ -81,6 +95,15 @@ class ErrorWatch(unittest.TestCase):
         ew.untake(["b"])
         self.assertEqual(self.take(1), ["b"])
 
+
+    def test_handed_over_records_are_acknowledged_through_pr_watchs_own_code(self):
+        self.assertEqual(ew.ack(self.sd, ["z", "y"]), 2)
+        self.assertEqual(self.acked, [(self.sd, ["y", "z"])])
+
+    def test_without_pr_watch_installed_nothing_is_read_or_acknowledged(self):
+        ew.app = lambda: None
+        self.assertEqual(ew.records(self.sd), [])
+        self.assertEqual(ew.ack(self.sd, ["a"]), 0)
 
 if __name__ == "__main__":
     unittest.main()

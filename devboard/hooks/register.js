@@ -155,8 +155,9 @@ async function handErrors($) {
   const ids = found.map((x) => x.id)
   try {
     await $.prompt.submit({ text: errorPrompt(found) })
-    await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--ack', ...ids], { cwd: tools, timeoutMs: 30000 })
-    $.ui.toast('Dev board: ' + found.length + ' new PR Watch error' + (found.length > 1 ? 's' : '') + ' handed to this session.')
+    const acked = await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--ack', ...ids], { cwd: tools, timeoutMs: 30000 })
+    $.ui.toast('Dev board: ' + found.length + ' new PR Watch error' + (found.length > 1 ? 's' : '') + ' handed to this session' +
+      (Number(acked.stdout) > 0 ? ', acknowledged in PR Watch.' : '.'))
   } catch (err) {
     await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--untake', ...ids], { cwd: tools, timeoutMs: 30000 })
     $.ui.toast('Dev board: could not hand the new PR Watch errors over: ' + err.message)

@@ -1026,10 +1026,10 @@ test('new PR Watch errors go to this session as a prompt of their own, then are 
   await $.ui.mount({ ...pane(80), surface: 'terminal' })
   await clock.advance(30000)
   expect(calls.prompts.length).toBe(1)
-  expect(calls.prompts[0]).toMatch(/^The dev board: PR Watch wrote 1 new error record \(now acknowledged in its Errors panel\)\./)
+  expect(calls.prompts[0]).toMatch(/^The dev board: PR Watch wrote 1 new error record\. For each/)
   expect(calls.prompts[0]).toMatch(/- \[warning\] background reviews: Background review of x #1: a step was refused: git log \(since 17:52 UTC, 1×\)\n  detail: git -C \/w log --oneline -3\n  fix hint: The session went on without it\.\n  link: https:\/\/example\.test\/pull\/1/)
   expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--ack', 'abc123']])
-  expect(calls.toasts).toContain('Dev board: 1 new PR Watch error handed to this session.')
+  expect(calls.toasts).toContain('Dev board: 1 new PR Watch error handed to this session, acknowledged in PR Watch.')
   await clock.advance(30000)
   expect(calls.prompts.length).toBe(1)                                                     // nothing new: nothing sent
 })

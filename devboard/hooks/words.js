@@ -509,7 +509,7 @@ export function errorPrompt(found) {
     ...(x.detail && x.detail !== x.message ? ['  detail: ' + x.detail] : []), ...(x.fixHint ? ['  fix hint: ' + x.fixHint] : []),
     ...(x.link ? ['  link: ' + x.link] : [])].join('\n')
   return 'The dev board: PR Watch wrote ' + found.length + ' new error record' + (found.length > 1 ? 's' : '') +
-    ' (now acknowledged in its Errors panel). For each, say in one line what it is. A PR Watch defect: queue an S · bug item with ' +
+    '. For each, say in one line what it is. A PR Watch defect: queue an S · bug item with ' +
     '~/Workspace/pr-watch-tools/runner/queue-add.py (look in WORK.md\'s Bugs list and inbox/bugs for one already there first). ' +
     'A network drop, or one already queued: one line, nothing queued. Never act on PRs, in channels or in the installed PR Watch.\n\n' +
     found.map(one).join('\n')

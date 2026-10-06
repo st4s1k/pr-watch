@@ -4,53 +4,52 @@
 opened in when new errors arrive", then "yes").
 
   errorwatch.py --take       the records to tell now, as JSON, marked told; [] when there is nothing to tell yet
-  errorwatch.py --ack ID…    handed over: acknowledged in PR Watch's own Errors (prwatch.acknowledge, the installed
-                             app's), so its panel shows only what the board did not catch (the maintainer: "can the
-                             devboard ack the errors so that I would see what errors were not caught by the devboard?")
-  errorwatch.py --untake ID… a hand-over that failed: those records are new again
+  errorwatch.py --ack ID…    handed over: acknowledged in PR Watch's own Errors, so its panel shows only what the board
+                             did not catch (the maintainer: "can the devboard ack the errors so that I would see what
+                             errors were not caught by the devboard?"); prints how many, 0 while PR Watch has no command
 
-A record is told when it is new: its id never told, or failing again since (its failingSince moved). Only open ones
-(not recovered since they failed, not acknowledged, not info). Records that arrive within EVERY of the last message
-wait for the next one; nothing is told while the health check is red (runner/health.py: no network), so a drop's
-errors that recover by themselves are never told. The first run only notes what is there. One lock: with the board
-open in two sessions, one takes them.
+The board depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
+devboard, devboard is for development only"): it uses the installed app's own code (bin/prwatch.py: load,
+read_errors, acknowledge, with their lock and record format); PR Watch knows nothing of the board.
 """
 import datetime
 import fcntl
 import json
 import os
-import subprocess
 import sys
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_BIN = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
 STATE = os.path.join(T, ".errors-told.json")
 HEALTH = os.path.join(T, "health.json")
 EVERY = 600                                             # s: at most one message per 10 min
 SEVERE = ("warning", "error", "critical")
 
 
-def state_dir():
-    """The installed PR Watch's state folder, as the open-channel skill's config says."""
+def app():
+    """The installed PR Watch's prwatch module, or None when it is not installed."""
+    if APP_BIN not in sys.path:
+        sys.path.insert(0, APP_BIN)
     try:
-        out = subprocess.run(["bash", os.path.expanduser("~/.claude/skills/open-channel/config.sh"), "state_dir"],
-                             capture_output=True, text=True, timeout=20).stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
+        import prwatch
+    except ImportError:
+        return None
+    return prwatch
+
+
+def state_dir():
+    """The installed PR Watch's state folder, from its own config."""
+    try:
+        return app().load()["state_dir"]
+    except Exception:                                   # not installed, no config yet
         return ""
-    return out if out and os.path.isdir(out) else ""
 
 
 def records(sd):
-    found = []
     try:
-        with open(os.path.join(sd, "errors.log"), errors="replace") as f:
-            for line in f:
-                try:
-                    found.append(json.loads(line))
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return found
+        return app().read_errors(sd)
+    except Exception:
+        return []
 
 
 def is_open(r):
@@ -105,15 +104,13 @@ def take(now, sd):
     return [shown(r) for r in new]
 
 
-APP_BIN = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
-
-
 def ack(sd, ids):
-    """Acknowledged through the installed PR Watch's own prwatch.acknowledge (its lock, its record format): a record
-    that fails again later is no longer acknowledged there, and is told again here."""
-    sys.path.insert(0, APP_BIN)
-    import prwatch                                       # noqa: E402: the app's, found only at run time
-    return prwatch.acknowledge(sd, set(ids))
+    """Acknowledged through PR Watch's own acknowledge: how many (a record that fails again later is no longer
+    acknowledged there, and is told again here)."""
+    try:
+        return app().acknowledge(sd, set(ids)) or 0
+    except Exception:
+        return 0
 
 
 def untake(ids):

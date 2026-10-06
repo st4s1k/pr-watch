@@ -5,7 +5,7 @@ ready to pass on.
 Released (since the last call, or --since), the item in flight (built, its parse check, push and release), being built
 (its last note), the tests job (the full suite on each release, beside the builds: running, passed, or failed with the
 tests it queued as bug items), the inbox, usage, and whether the runner runs; a stopped runner says on what and why.
-Keeps the time of the last call in .progress-seen; --peek leaves it as it was. No tokens: answer "how's the progress?"
+Keeps the time of the last call in state/.progress-seen; --peek leaves it as it was. No tokens: answer "how's the progress?"
 with its output. --tests-job reads another tests-job.json (a check of each state).
 
 --json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, flight, tests job,
@@ -23,14 +23,14 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # its parts, one copy shared: one clock, one cache
-from progressbase import BOARD, JSON, LOG, REPO, T, TEST, TJ, now, procs, ps, run, stamp, when  # noqa: E402
+from progressbase import BOARD, JSON, LOG, REPO, S, T, TEST, TJ, now, paths, procs, ps, run, stamp, when  # noqa: E402
 from progressflight import build_minutes, built_waiting, flight, shipping, size_kind  # noqa: E402
 from progresslists import held, queue, release_subjects, releases, sessions, usage  # noqa: E402
 from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, releasing, rerunning,  # noqa: E402
                             stopped, suites, testing, tests_job)
 
-SEEN = os.path.join(T, ".progress-seen")
-FETCHED = os.path.join(T, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
+SEEN = os.path.join(S, ".progress-seen")
+FETCHED = os.path.join(S, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
 
 
 def since():
@@ -84,7 +84,7 @@ def main():
     last = items[-1] if items else ""
     running = bool([p for p in procs(r"run-queue.sh (loop|push|ship|fix)", table=table)   # a hand restart (push or ship
                     if p[2] not in tree])                                                 # first, then start) runs too
-    mark = os.path.join(T, ".restarting")               # run-queue.sh restart: stops after its item, starts at once
+    mark = os.path.join(S, ".restarting")               # run-queue.sh restart: stops after its item, starts at once
     restarting = os.path.exists(mark) and now.timestamp() - os.path.getmtime(mark) < 3 * 3600
     data["runner"] = {"running": running or restarting, "last": last[11:], "paused": paused(items), "restarting": restarting,
                       "stopped": None if running or restarting else stopped(items)}
@@ -92,7 +92,7 @@ def main():
     data["tests_job"] = tests_job(log, table, jobs)
     tries = []
     try:
-        tries = [int(t) for t in open(os.path.join(T, ".watchdog-tries")).read().split() if t.isdigit()]
+        tries = [int(t) for t in open(os.path.join(S, ".watchdog-tries")).read().split() if t.isdigit()]
     except OSError:
         pass
     said_by = [l for l in log if " watchdog: " in l]
@@ -103,7 +103,7 @@ def main():
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
     data["pause"] = held()
-    data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP")) and not restarting
+    data["runner"]["stopping"] = running and os.path.exists(paths.STOP) and not restarting
     data["bugs"] = bug_runner(bug_lines, table, tree, own, items)
     data["queue"] = queue(data["building"]["item"] if data["building"] else None,
                           data["bugs"]["building"]["item"] if data["bugs"]["building"] else None)

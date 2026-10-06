@@ -1,5 +1,5 @@
-"""progressbase.py: what progress.py's parts share, imported once so they share it: the folders, the arguments, the
-time of the read, git's and ps's answers (once a read: one answer), time stamps, titles and the processes.
+"""progressbase.py: what progress.py's parts share, imported once so they share it: the folders (runner/paths.py), the
+arguments, the time of the read, git's and ps's answers (once a read: one answer), time stamps, titles and the processes.
 
   progressrunner.py   the two runners: their lines, their processes, their build sessions and suites, why one stopped
   progressflight.py   the item in flight: its check, push and release, and its four stages
@@ -13,7 +13,10 @@ import re
 import subprocess
 import sys
 
-T = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runner"))
+import paths  # noqa: E402   the tools' folders and their shared files
+
+T, S = paths.ROOT, paths.STATE                        # the tools root; state/: what the runners write as they run
 W = os.path.expanduser("~/Workspace")
 REPO, TEST, REL = f"{W}/pr-watch", f"{W}/pr-watch-test", f"{W}/pr-watch-release"
 run = functools.lru_cache(maxsize=None)(lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip())   # once a read: one answer
@@ -28,13 +31,13 @@ def load(path):
     return module
 
 
-BOARD = load(os.path.join(T, "boardstate.py")) if JSON else None   # the dev board's other readers (read only)
-TJ = load(os.path.join(T, "testsjob.py"))                           # the tests job: its state file and its log lines
+BOARD = load(os.path.join(paths.BOARD, "boardstate.py")) if JSON else None   # the dev board's other readers (read only)
+TJ = load(os.path.join(paths.BOARD, "testsjob.py"))                           # the tests job: its state file and its log lines
 arg = lambda name, default: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
-TESTS_JOB = arg("--tests-job", os.path.join(T, "tests-job.json"))
-LOG = arg("--log", os.path.join(T, "queue.log"))      # --log, --work: another queue.log and WORK.md (a check of states)
+TESTS_JOB = arg("--tests-job", paths.TESTS_JOB)
+LOG = arg("--log", paths.QUEUE_LOG)                  # --log, --work: another queue.log and WORK.md (a check of states)
 WORK = arg("--work", "")
-GATE = arg("--gate", os.path.join(T, "gate.json"))   # --gate: another gate.json (the board's box writes the live one)
+GATE = arg("--gate", paths.GATE)                      # --gate: another gate.json (the board's box writes the live one)
 
 
 @functools.lru_cache(maxsize=None)                    # the same lines are read many times a read

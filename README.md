@@ -4,17 +4,25 @@ Tools for building pr-watch from a Claude session opened in ~/Workspace/pr-watch
 name this Mac's paths), so they live outside the repo.
 
 Layout:
-- At the top, what other things call by path: `run-queue.sh` and `runner-prompt.md` (the runner), `progress.py` and
-  `usage.py` (the progress skill, the dev board, the usage hook), `session-size-reminder.py` (a hook), `gate.json`.
-  `progress.py` shows each runner's item in flight in four stages (Build, Check: its changed scripts parse, Push,
-  Release), the feature runner's and the bug runner's apart (its "[bugs] " lines, its processes under tmux
-  pr-watch-bugs, each session's notes from its own transcript), its state (building, shipping, waiting for a bug,
-  paused, stopping, stopped, off) and the tests job (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
+- `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
+- `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
+  health, errorwatch), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
+  (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`).
+- `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
+  item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
+  bug runner's apart (its "[bugs] " lines, its processes under tmux pr-watch-bugs, each session's notes from its own
+  transcript), its state (building, shipping, waiting for a bug, paused, stopping, stopped, off) and the tests job
+  (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
   Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
-  `progresslists.py` (releases, the lists, sessions, usage), on `progressbase.py` (what they share).
-- `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live) and
-  `ship.py` (build sessions run it).
+  `progresslists.py` (releases, the lists, sessions, usage), on `progressbase.py` (what they share), and
+  `boardstate.py` (Stuck, the development folders, costs; read only).
+- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
+- `hooks/`: `session-size-reminder.py`, a hook of the dev session.
+- `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
+  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, …).
+- `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
@@ -25,7 +33,7 @@ Layout:
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
-  points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to gate.json after a run of presses, the
+  points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
   latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
   cost) · Waiting. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
@@ -35,15 +43,13 @@ Layout:
   Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), PR Watch's new error records handed to the session the board is open in as a prompt and then acknowledged in PR Watch through `pr-watch-ctl.sh errors --json` / `errors-ack` (`runner/errorwatch.py`: new or failing again, open, one message per 10 min, none while the health check is red; its panel keeps what the board did not catch), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.0.0): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.0.1): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there (`tests/*.test.ts`, `tests/kit.tsx`), and
   `python3 -m unittest discover -s tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
-- `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, the development folders, costs); read
-  only.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
@@ -63,8 +69,8 @@ Automate what repeats (the maintainer, 2026-10-02: "if your doing something mult
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).
 
-Rules: check `usage.py` before each build; builds wait while the week's use runs more than 15 % ahead of the
-calendar, and never from 95 % of the week (`usage.py --gate`, its numbers in `gate.json`; the maintainer, 2026-10-04:
+Rules: check `usage/usage.py` before each build; builds wait while the week's use runs more than 15 % ahead of the
+calendar, and never from 95 % of the week (`usage/usage.py --gate`, its numbers in `state/gate.json`; the maintainer, 2026-10-04:
 "make it 5% ahead ... if we are at 95+% no need to stop, just squeeze it all"; it replaced 15 %, which replaced a
 4 %-a-day cap on 2026-09-28); report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
@@ -73,16 +79,17 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
-`runner-prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
+`runner/prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
 shell scripts parse (`syntax_check`, from git, seconds), pushes and releases (minor with an **Added**, else patch):
 shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
-are covered by it), reruns failed tests alone, puts flakes in `flaky.log` and queues each real failure as an S · bug
-item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `tests-job.json`; the last tag tested:
-`.tested-tag`; `stop-tests` ends it. While `.test-later` exists the build prompt says to write tests and run none.
+are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
+item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `state/tests-job.json`; the last tag
+tested: `state/.tested-tag`; `stop-tests` ends it. While `state/.test-later` exists the build prompt says to write
+tests and run none.
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
-log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `queue.log` (one line per step, with each
+log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 
@@ -98,13 +105,13 @@ change would conflict.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).
 - Flaky tests (2026-10-04, DECISIONS "A flaky test is a bug"): a test that fails in the full run and passes alone
-  (in the rerun, or 3 of 3 alone after a fix session) goes into `flaky.log` and becomes an S · bug queue item at once
+  (in the rerun, or 3 of 3 alone after a fix session) goes into `state/flaky.log` and becomes an S · bug queue item at once
   (`queue_flakes`, through `runner/queue-add.py`: "<test> passes every time."); a test flaky before gets "rewrite it or
   delete it". The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
   broke or a part hung); full runs and quick checks at TEST_JOBS=4.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
-  passes 3 of 3 alone (`flaky.log`), else the item is parked (`runner/park.py`: out of the queue into WORK.md's Waiting for
+  passes 3 of 3 alone (`state/flaky.log`), else the item is parked (`runner/park.py`: out of the queue into WORK.md's Waiting for
   the maintainer, its text in `parked/<slug>.item`, its build at `refs/parked/<slug>`, the queue goes on; two parked
   in a row stop it). A session stopped by the account's usage limit is tried again after 30 min, never parked. Any
   other stop (not STOP, not an empty queue): the watchdog starts one doctor session with the log (at most 3 in 12 h),
@@ -113,12 +120,12 @@ change would conflict.
   parked items and flaky tests.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): `runner/health.py` checks GitHub,
-  Claude's servers and Claude's login (`health.json`, every 30 s from tmux `pr-watch-health`); while it is red, or
-  while `PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
+  Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,
+  or while `state/PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
   session the network or a Pause cut off goes on in the same session (`claude --resume`, its id from `runner/live.py`)
   once it is green. Suites, parse checks and git steps go on; Pause lets a running suite finish and starts no new one.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`).
 - Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped).
-- `usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
-  (`usage-anchor.json`), else from the calibration.
+- `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
+  (`usage/usage-anchor.json`), else from the calibration.

@@ -6,11 +6,12 @@ import json
 import os
 import re
 
-from progressbase import BOARD, GATE, JSON, REPO, T, WORK, load, now, run, stamp, title, when
+from progressbase import BOARD, GATE, JSON, REPO, S, T, WORK, load, now, paths, run, stamp, title, when
 
-USAGE = os.path.join(T, ".progress-usage")          # --json: usage.py's line, kept 30 s
-RELEASED = os.path.join(T, ".progress-releases.json")  # each release's subjects, by its tag's commit: they never change
-COSTS = os.path.join(T, ".progress-costs.json")      # --json: each runner session's own cost, by its log's size
+USAGE = os.path.join(S, ".progress-usage")          # --json: usage.py's line, kept 30 s
+RELEASED = os.path.join(S, ".progress-releases.json")  # each release's subjects, by its tag's commit: they never change
+COSTS = os.path.join(S, ".progress-costs.json")      # --json: each runner session's own cost, by its log's size
+USAGE_PY = os.path.join(paths.USAGE, "usage.py")     # the week, the 5 h window and each reply's units
 
 _released = None
 
@@ -55,13 +56,13 @@ def held():
     once green). {"by": "you" | "network", "since": "HH:MM", "waiting_for": [what does not answer]}, or None. A
     health.json older than 5 min (the health loop off) says nothing."""
     try:
-        h = json.load(open(os.path.join(T, "health.json")))
+        h = json.load(open(paths.HEALTH))
         fresh = (now - datetime.datetime.fromisoformat(h["at"])).total_seconds() < 300
     except (OSError, ValueError, KeyError):
         h, fresh = {}, False
     red = h.get("failing") or [] if fresh and not h.get("green") else []
     try:
-        since = open(os.path.join(T, "PAUSED")).read().strip()[11:16]
+        since = open(paths.PAUSED).read().strip()[11:16]
         return {"by": "you", "since": since or f"{now:%H:%M}", "waiting_for": red}
     except OSError:
         pass
@@ -77,7 +78,7 @@ def usage():
         except OSError:
             pass
     if not line:
-        out = run("/usr/bin/python3", os.path.join(T, "usage.py")).splitlines()
+        out = run("/usr/bin/python3", USAGE_PY).splitlines()
         line = out[1] if len(out) > 1 else ""
         if JSON and line:
             open(USAGE, "w").write(line)
@@ -105,17 +106,17 @@ def cost(pid):
     except (OSError, ValueError, KeyError):
         return None
     root = os.path.expanduser("~/.claude/projects")
-    paths = glob.glob(f"{root}/*/{sid}.jsonl") + glob.glob(f"{root}/*/{sid}/**/*.jsonl", recursive=True)
+    logs = glob.glob(f"{root}/*/{sid}.jsonl") + glob.glob(f"{root}/*/{sid}/**/*.jsonl", recursive=True)
     try:
         kept = json.load(open(COSTS))
     except (OSError, ValueError):
         kept = {}
     fresh, total, units = {}, 0.0, None
-    for path in paths:
+    for path in logs:
         st = os.stat(path)
         key = f"{st.st_size}:{int(st.st_mtime)}"
         if kept.get(path, [None])[0] != key:
-            units = units or load(os.path.join(T, "usage.py"))
+            units = units or load(USAGE_PY)
             kept[path] = [key, sum(u for _, u, _ in units.replies(path))]
         fresh[path] = kept[path]
         total += kept[path][1]
@@ -134,7 +135,7 @@ def steps(pid, n=12):
         try:
             if open(f).read().strip() != str(pid):
                 continue
-            path = f[:-4] + ".live" if os.path.exists(f[:-4] + ".live") else os.path.join(T, "live.log")   # a session
+            path = f[:-4] + ".live" if os.path.exists(f[:-4] + ".live") else paths.LIVE_LOG   # a session
             with open(path, errors="replace") as live:                                     # live.py began without it
                 return [l.rstrip("\n") for l in live.readlines()[-n:]]
         except OSError:
@@ -217,7 +218,7 @@ def queue(building_item, building_bug=None):
     parked = [re.sub(r"\*\*(.+?)\*\*.*", r"\1", l.split(" ", 1)[1]) for l in waiting.splitlines()
               if re.match(r"(- |\d+\. )\*\*", l)]
     try:
-        flaky = [l.split(None, 3) for l in open(os.path.join(T, "flaky.log")).read().splitlines() if l.strip()][-5:]
+        flaky = [l.split(None, 3) for l in open(paths.FLAKY).read().splitlines() if l.strip()][-5:]
     except OSError:
         flaky = []
     return {"next": items, "count": len(items), "parked": parked, "bugs": bugs,  # all of it: the board scrolls

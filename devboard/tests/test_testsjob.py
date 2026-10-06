@@ -8,7 +8,7 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("testsjob", os.path.join(HERE, "..", "..", "testsjob.py"))
+spec = importlib.util.spec_from_file_location("testsjob", os.path.join(HERE, "..", "..", "board", "testsjob.py"))
 tj = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tj)
 

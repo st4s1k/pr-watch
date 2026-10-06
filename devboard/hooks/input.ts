@@ -8,7 +8,7 @@ import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { boardRow, wheel } from './layout.ts'
 import { isList, lengths, LISTS } from './lists.ts'
-import { board, letGo, moveList, PANE, select, statusText, view, wheelTo } from './state.ts'
+import { board, letGo, moveList, PANE, paths, select, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -34,7 +34,7 @@ async function writeGate($: EngineInterface) {
   gate.writing = (async () => {
     while (gate.written < gate.seq && gate.want) {
       const seq = gate.seq
-      const path = board.tools + '/gate.json'
+      const path = board.tools + paths.gate
       try {
         await $.fs.write(path + '.tmp', gateJson(gate.want))
         const r = await $.process.run(['/bin/mv', '-f', path + '.tmp', path], { timeoutMs: 10000 })

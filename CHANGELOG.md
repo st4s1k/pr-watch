@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.0 · 2026-10-06
 
 ### A reviewing card shows the review's steps and what it did, live
 - **Added** Under "Reviewing · 3/6 Code" a card lists the review's six steps, live, as its status on GitHub does:

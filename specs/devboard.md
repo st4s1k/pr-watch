@@ -85,6 +85,11 @@ when the maintainer says so ("let's not rush with deleting stuff").
     (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
     line.
 
+Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
+"ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
+steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
+card. The two top columns end at their own height: no card stretches to match the other column.
+
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
 and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
 Code's own list, /config's model row, never typed in; the effort low, medium, high, xhigh, max; workflows on, off),

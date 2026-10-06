@@ -94,10 +94,9 @@ def shown(r):
 def take(now):
     state = load()
     found = records()
-    if found is not None:                               # given back, then closed in PR Watch meanwhile: settled
-        kept = errorstore.load()
-        errorstore.gone(kept, {r.get("id") for r in found if is_open(r)}, now)
-        errorstore.save(kept)
+    kept = errorstore.load()
+    if found is not None and errorstore.gone(kept, {r.get("id") for r in found if is_open(r)}, now):
+        errorstore.save(kept)                           # given back, then closed in PR Watch meanwhile: settled
     found = [r for r in found or [] if r.get("id")]
     if state is None:                                   # the first run: what is there is known, nothing is said
         save({"told": {r["id"]: r.get("failingSince") or r.get("firstSeen") for r in found}, "sent": None})
@@ -113,7 +112,6 @@ def take(now):
     state["sent"] = now.isoformat(timespec="seconds")
     save(state)
     taken = [shown(r) for r in new]
-    kept = errorstore.load()
     errorstore.remember(kept, taken, now)
     errorstore.save(kept)
     return taken

@@ -8,15 +8,17 @@
 // Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
 // there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
 // The events only: the validator follows $ within one file, so the hooks that read, draw or answer are here; the
-// talks with other sessions (talk.ts) and the channels (channels.ts) have hooks of their own.
+// talks with other sessions (talk.ts), the channels (channels.ts) and the Jira read (jira.ts) have hooks of their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
+import { registerJira } from './jira.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
-import type { Data, Jira } from './model.ts'
+import type { Data } from './model.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
 import { board, channels, jira, look, PANE, talk, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
+import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
 const TICK_MS = 1000
@@ -24,9 +26,7 @@ const FRAME_MS = 125
 const LOCAL_EVERY_TICKS = 10
 const CHECK_EVERY_MS = 30000
 const CLOSED_EVERY_MS = 60000
-const JIRA_EVERY_MS = 2 * 60 * 1000
 const REJOINING_MS = 60 * 1000
-const KEY = /^[A-Z][A-Z0-9]+-\d+$/
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const lastLine = (text: string) => text.trim().split('\n').pop() || ''
@@ -63,28 +63,6 @@ async function read($: EngineInterface, fresh: boolean) {
   for (const after of Object.values(wire.afterRead)) await after()
   $.ui.status(board.problem || statusLine(board.data, jira.last))
   $.ui.invalidate('ui.render')
-}
-
-// Jira on its own: at most every 2 minutes (read.py caches its answers), never holding up the board's own read
-async function readJira($: EngineInterface) {
-  const asked = board.pinned
-  const failed = (text: string): Jira => ({ ok: false, why: 'Jira read failed: ' + text, tickets: [], events: [], new: 0 })
-  try {
-    const argv = ['/usr/bin/python3', board.reader, '--jira', '--cwd', board.cwd, '--jira-seen', JSON.stringify(jira.seen)]
-    if (board.pinned) argv.push('--key', board.pinned)
-    const r = await $.process.run(argv, { cwd: board.cwd, timeoutMs: 120000 })
-    if (asked !== board.pinned) return
-    jira.last = r.exitCode === 0 ? JSON.parse(r.stdout) as Jira : failed(lastLine(r.stderr) || 'exit ' + r.exitCode)
-  } catch (err) {
-    jira.last = failed(message(err))
-  }
-  $.ui.status(board.problem || statusLine(board.data, jira.last))
-  $.ui.invalidate('ui.render')
-}
-
-function refreshJira($: EngineInterface) {
-  if (!jira.inflight) jira.inflight = readJira($).finally(() => { jira.inflight = null })
-  return jira.inflight
 }
 
 function refresh($: EngineInterface, fresh = false) {
@@ -158,7 +136,7 @@ async function pick($: EngineInterface, key: string) {
   }
   board.view = 'board'
   board.opened = []
-  refreshJira($)
+  wire.refreshJira()
   await schedule($)
 }
 
@@ -181,16 +159,6 @@ async function press($: EngineInterface, what: string) {
     return
   }
   if (what.startsWith('pick:') || what === 'follow-branch') return pick($, what.startsWith('pick:') ? what.slice(5) : '')
-  if (what === 'jira-seen') {
-    for (const t of (jira.last && jira.last.tickets) || []) jira.seen = { ...jira.seen, [t.key]: t.updated }
-    try {
-      await $.store.set('jiraSeen', jira.seen)
-    } catch {
-      // kept for this session only
-    }
-    await refreshJira($)
-    return
-  }
   if (what === 'refresh') {
     if (board.inflight) await board.inflight   // a local read now would not ask GitHub
     await schedule($)
@@ -208,23 +176,10 @@ async function press($: EngineInterface, what: string) {
   }
 }
 
-// The tool Claude calls when the ticket-workflow skill starts or resumes a ticket
-const OPEN_TOOL = {
-  name: 'open',
-  description: 'Open the ticket board: a pane with one Jira story\'s progress (its subtasks, their steps 7 to 11 of the ' +
-    'ticket-workflow skill, the acceptance criteria, what is next and what waits), read from the story folder\'s ' +
-    'WORK.md, git and gh. Call it when starting or resuming work on a ticket, with the story or subtask key, once ' +
-    'the ticket\'s Jira export is in the tickets folder. Read only.',
-  inputSchema: {
-    type: 'object' as const,
-    properties: { key: { type: 'string', description: 'The story or subtask key, e.g. ABC-123' } },
-    required: ['key'],
-  },
-}
-
 export const register: Register = (on) => {
   registerTalk(on)
   registerChannels(on)
+  registerJira(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive) return next(e)
@@ -241,15 +196,7 @@ export const register: Register = (on) => {
     board.cwd = e.cwd
     board.known = Boolean(probe.key)
     wire.refresh = () => { if (board.known) refresh($) }
-    try {
-      const saved = await $.store.get('jiraSeen')
-      if (saved && typeof saved === 'object') jira.seen = saved as Record<string, string>
-    } catch {
-      // none kept yet
-    }
     // One set of timers per loaded module; a reload stops them and the new module starts its own
-    $.clock.every(JIRA_EVERY_MS, () => { if (board.known) refreshJira($) })
-    if (board.known) $.clock.after(3000, () => refreshJira($))
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
     $.clock.every(CLOSED_EVERY_MS, async () => { if (!board.isOpen && board.known) await refresh($) })
@@ -281,7 +228,7 @@ export const register: Register = (on) => {
     const before = board.pinned
     if (key) board.pinned = key
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
-    if (key) refreshJira($)
+    if (key) wire.refreshJira()
     if (!board.data || !board.data.ok) {
       $.ui.toast('No ticket board: ' + why())
       if (key) {
@@ -303,7 +250,7 @@ export const register: Register = (on) => {
     const before = board.pinned
     board.pinned = key
     await read($, false)                       // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
-    refreshJira($)
+    wire.refreshJira()
     if (!board.data || !board.data.ok) {
       board.pinned = before
       return { result: 'No ticket board for ' + key + ': ' + why() + '. It needs the story folder with the Jira export ' +

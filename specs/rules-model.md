@@ -19,14 +19,16 @@ a group), or the whole grid (Everyone). The smaller rectangle wins; of two of th
 
 - Four groups, top to bottom: Everyone, Each repo, Authors, Repo + author, each with its line ("wins over Everyone"…)
   and a rail with a dot per group; rules read as sentences, the words are their dropdowns (specs/rules-sentences.md).
-- **Built-in rules** (drawn lock, faint tint, no ×, where the switch lives on the right): Everyone: "Reviews are
-  <level> · approval <…> · conflicts <…>" (Settings → Reviews); Each repo: one per watched repo, "In <repo>, Auto review
+- **Built-in rules** (drawn lock, faint tint, no ×, where the switch lives on the right): Everyone: "Automatic review <on|off>" (the
+  Automatic review switch) and "Reviews are <level> · approval <…> · conflicts <…>" (Settings → Reviews); Each repo: one per watched repo, "In <repo>, Auto review
   <on|off>" (its switch in Repos). Changing one here flips its switch on the dashboard and the other way round: the
   switch is a shortcut to that rule. They cannot be removed or dragged.
 - **The maintainer's decision** ("that's exactly why I steered you in this direction"): a repo's Auto review off is now
   a rule at the Each repo level, so a more specific rule can turn reviews back on for some authors there (the platform case: platform off,
-  "In platform, PRs by acme get Full review" still reviews acme). The global Automatic review switch stays a hard
-  stop above every rule (off: nothing automatic, whatever the rules say). Auto-rebase and Enable Auto-fix stay switches
+  "In platform, PRs by acme get Full review" still reviews acme). The global Automatic review switch is the Everyone
+  rule, no hard stop above the others (the maintainer: "I don't want to worry about global rules when I set a specific
+  rule"): off, only PRs a more specific rule turns on are reviewed by themselves. To stop every review: Shut down (or
+  Manual, which stops the checks). Auto-rebase and Enable Auto-fix stay switches
   on My PRs (they concern your own PRs, not who a review is for).
 - **Drag** by the grip within a group (the order matters only there: the lower wins); a drag into another group is
   refused: the dashed drop line in red, "can't drop here", and the reason under the lifted rule ("An author's rule
@@ -62,5 +64,5 @@ the gallery's states follow.
 
 Plain functions: the groups' order; a drag across groups refused with its reason; built-in rules from the switches and
 back; each check (never applies, disagrees, changes nothing) on small configs; the grid's cells and the deciding rule;
-the repo switch off overridden by a repo + author rule; the global switch off stopping all. One page test: drag within
+the repo switch off overridden by a repo + author rule; the global switch off overridden the same way. One page test: drag within
 a group saves the new order; the grid follows an unsaved edit.

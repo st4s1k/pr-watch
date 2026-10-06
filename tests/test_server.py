@@ -847,6 +847,7 @@ class Changes(unittest.TestCase):
         summary.pop("critical")                           # other tests of this sandbox report errors
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
                                                  "since": None, "checking": False, "yourTurn": len(me), "running": [],
+                                                 "needsYou": 0,
                                                  "update": offered, "interval": 60, "presets": PRESETS}))
         self.assertEqual(len(self.box.calls()), calls, "no gh call")
         claims = os.path.join(self.box.state, "claims")

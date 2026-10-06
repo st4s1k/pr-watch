@@ -7,7 +7,8 @@ dashboard. Back to [Using the dashboard](../README.md) · the [README](../../../
 
 ## The icon
 
-- The number is your turn: the PRs waiting for your review pass, less the ones being reviewed now.
+- The number is your turn: the PRs waiting for your review pass, less the ones being reviewed now, and what needs
+  your call on My PRs (its menu says *"1 needs your call"*; the panel shows **Needs you · 1** under the status).
 - Shut down: dimmed, with a red power badge.
 - Manual: dimmed, no badge. A red dot top right means a critical error, also next to a badge.
 - It changes at once with every change: a press in the panel, the app's window or a browser tab on this Mac, a

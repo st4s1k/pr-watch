@@ -28,6 +28,7 @@ const pageShell = (() => {
       </div>
     </div>
     <div class="hright">
+      <span id="needsYou"></span>
       <button class="updbtn" id="updBtn"></button>
       <button class="version" id="versionBtn"></button>
       <button class="coffee" id="coffeeBtn" hidden></button>

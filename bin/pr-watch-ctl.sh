@@ -16,7 +16,7 @@
 #                                        and pushed by the watcher's check, in every repo (a repo named is refused:
 #                                        no switch per repo); on starts a check at once (not while off, nor in Manual)
 #                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/autofix.py)
-#                                        fixes, tests and stages the findings; never commits or pushes
+#                                        fixes, tests and stages the findings; pushes only with its push by itself
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
@@ -37,6 +37,8 @@
 #                                        about findings of a private review (bin/threadreply.py): your session's goes
 #                                        to the review, the review's to your session; shown under each finding on its
 #                                        My PRs card, a diff (a file, "-": stdin) as one line that opens to it
+#                   push-fixes <repo> <pr>               your session pushes the settled fixes of its PR, as pr-watch
+#                                        told it (bin/pushfixes.py): exactly the change the review read, one commit
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -199,6 +201,7 @@ case "$1" in
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
+  push-fixes)  shift; "$PY" -B "$HERE/pushfixes.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -215,5 +218,6 @@ case "$1" in
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|-]   about a private review's findings"
+               echo "       $me push-fixes <repo> <pr>    pushes the settled fixes the review read, in one commit"
                exit 2 ;;
 esac

@@ -124,13 +124,14 @@ def answer(repo_name, number):
     return ANSWER.format(command=command(repo_name, number))
 
 
-def first(repo_name, number, review, branch, auto, ids=None):
-    """The open findings (ids: those alone, sent from the card), for a session told the first time."""
+def first(repo_name, number, review, branch, auto, ids=None, push=False):
+    """The open findings (ids: those alone, sent from the card), for a session told the first time; push: it pushes
+    the settled fixes itself (findingwords.ask())."""
     findings = [item for item in findingwords.open_findings(review) if ids is None or str(item.get("id")) in ids]
     count = ("" if ids is None else "sent from its My PRs card, ") + \
         f"{len(findings)} {'open ' if ids is None else ''}finding{'' if len(findings) == 1 else 's'}"
     return (f"{head(repo_name, number, branch)}: {count} of the private review at {str(review.get('head') or '')[:7]}."
-            f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ASK[auto]}\n\n{answer(repo_name, number)}")
+            f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ask(auto, push)}\n\n{answer(repo_name, number)}")
 
 
 def message_text(message):
@@ -141,12 +142,12 @@ def message_text(message):
             + (f"\n\nIts diff:\n```diff\n{diff}\n```" if diff else ""))
 
 
-def carried(repo_name, number, branch, messages, auto):
+def carried(repo_name, number, branch, messages, auto, push=False):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
     gone to the person or their pick (these alone, with Auto-fix off: no "change nothing" line, the pick is their
     say)."""
     alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
-    ask = "" if alone else f"{findingwords.ASK[auto]}\n\n"
+    ask = "" if alone else f"{findingwords.ask(auto, push)}\n\n"
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
             "you.\n\n" + "\n\n".join(message_text(one) for one in messages) + f"\n\n{ask}{answer(repo_name, number)}")
 

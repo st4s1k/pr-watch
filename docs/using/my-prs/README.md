@@ -110,8 +110,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   marked Done, Not relevant, Left as is or fixed locally) go to the session on the PR's branch now (while its review
   runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
   review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
-  tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes: both stay
-  yours. Under the switch the card says *"sent to API-12 at 12:41"*. Each
+  tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes on its own:
+  **Push by itself** does that once everything is settled (below); turned off, both stay yours. Under the switch the
+  card says *"sent to API-12 at 12:41"*. Each
   flip is a line in Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as
   you left it.
 - **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
@@ -160,9 +161,22 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   card. Under each finding: *"debating · round 2"*, *"agreed: <the fix> · your session builds it"*, then
   *"agreed: <the fix> · fixed, checked by the review"* once the review read the staged change, *"agreed: not a problem
   (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's first line says what is left for you:
-  *"all agreed · ready to push"*, or *"1 needs your call"*; a settled finding waits for nobody's answer. A finding
-  fixed is Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot
-  change it, and your session is told. The push stays yours.
+  *"all agreed · ready to push"* (*"all agreed · your session pushes it"* with Push by itself on); a finding gone to
+  you ends it with the amber *"needs your call"*; a settled finding waits for nobody's answer. A finding fixed is
+  Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
+  it, and your session is told.
+- **Push by itself.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled,
+  your session is told one command, `pr-watch-ctl.sh push-fixes <repo> <pr>`, to run once its tests pass: it commits
+  exactly the change the review read, in one commit (the ticket key, then *"Review fixes: f1, f3"*), and pushes it,
+  never a force push, once per round. Under the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why not: other
+  changes in your checkout or commits since the head reviewed (put them away and your session is told again), the
+  branch moved on GitHub (the next review reads it), the PR merged or its branch in a fork. Nothing is written before
+  every check passed; a commit or push that fails leaves your checkout as it was. Off: the fixes stay staged for
+  your push.
+- **What needs your call.** A finding gone to you, or a push only you can clear: the card's first line ends with an
+  amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you
+  · 2** (a click opens the first), the menu-bar panel and the icon's count show it too, and each new one notifies
+  you once.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
   Auto-fix had the fix staged), the review reads that work in your folder, against the head it reviewed, and answers
   per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in a clone of the

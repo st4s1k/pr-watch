@@ -5,7 +5,8 @@ Settings keeps its own help line under each field and shows no circle.
 
 A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
 for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
-Auto-fix is off until you turn it on (bin/autofix.py).
+Auto-fix is off until you turn it on (bin/autofix.py), its push by itself on until you turn it off
+(bin/pushfixes.py).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
 """
@@ -45,8 +46,12 @@ SWITCHES = (
      "This repo's PRs only notify you; Review now still starts one."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
-     "tests and stages the change, never a commit or a push.",
+     "tests and stages the change; with Push by itself on, it pushes once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
+    ("pr_auto_push", "Push by itself", True,
+     "Once every finding is settled, the session commits exactly the change the review read, in one commit, and pushes "
+     "it (never a force push).",
+     "The settled fixes stay staged for your push."),
 )
 
 

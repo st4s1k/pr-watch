@@ -2,9 +2,11 @@
 """What a Claude session in your repo hears when its PR's own Auto-fix is on and pr-watch has not told it yet
 (through Claude Code's messaging: bin/devtell.py): pr-watch's one hook in ~/.claude/settings.json
 (bin/session-start.sh) runs this at a session's start and at each prompt, and prints the PR's open findings with the
-command that answers them, as devtell's first message says it. Nothing to set: the session's folder gives the repo
-(its git origin, a watched repo, with "Show waiting PRs when you start Claude" on) and its branch the PR (the head
-branch its private review read). Once per review head per session (heard.json in the state folder); a session on
+command that answers them, as devtell's first message says it; once every finding is settled, with the PR's push by
+itself on, the one command that pushes them (bin/pushfixes.py), as pr-watch's message says it. Nothing to set: the
+session's folder gives the repo (its git origin, a watched repo, with "Show waiting PRs when you start Claude" on) and
+its branch the PR (the head branch its private review read). Once per review head per session (the push: once per
+work the review read; heard.json in the state folder); a session on
 another branch, or in another folder, hears nothing. With Enable Auto-fix off, or the PR's own off, nobody hears
 anything (pr-watch tells your sessions nothing by itself).
 
@@ -79,16 +81,23 @@ def line(config, session, folder, now=None):
     found = pr_on_branch(config, repo, branch, fixing) if branch else None
     if not found:
         return ""
+    import pushfixes                                      # here: its import is heavy, and most prompts need none of it
     number, review = found
-    review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you
-    now = now or prwatch.clock()
-    if not findingwords.open_findings(review) or devtell.told_it(config, repo["name"], number, session) \
-            or not first_time(config, f"{thread.key_of(repo['name'], number)} {review.get('head')}", session, now):
+    now, key = now or prwatch.clock(), thread.key_of(repo["name"], number)
+    if devtell.told_it(config, repo["name"], number, session):
+        return ""                                         # pr-watch's messages reach it: the push's too
+    if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):
+        ids = pushfixes.pushable(config, repo["name"], number, review)   # all settled: the push, once per work read
+        return pushfixes.told(repo["name"], number, ids) + FROM if ids and first_time(
+            config, f"{key} {review.get('head')} push {review['local']['patch']}", session, now) else ""
+    if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""
     thread.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
     if presence.messaging(session):                       # pr-watch tells it each new message from now on
         devtell.heard(config, repo["name"], number, session, now)
-    return devtell.first(repo["name"], number, review, branch, True) + FROM
+    review = settle.work(review, settle.of(config["state_dir"], repo["name"], number))   # no finding gone to you
+    return devtell.first(repo["name"], number, review, branch, True,
+                         push=pushfixes.active(config, repo["name"], number)) + FROM
 
 
 def main():

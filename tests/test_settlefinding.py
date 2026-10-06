@@ -174,7 +174,7 @@ class Pick(Base):
         self.assertEqual(self.finding("f1")["mark"], "")   # still open: built, staged, then checked by the review
         last = self.to_you()[-1]
         self.assertIn("the person picked your fix: Retry until the deadline", last["text"])
-        self.assertIn("never commit, never push", last["text"])
+        self.assertIn("never commit or push yourself", last["text"], "Push by itself is on by default")
 
     def test_with_the_pr_s_auto_fix_off_a_pick_still_goes_to_your_session(self):
         self.go_to_you()
@@ -250,8 +250,8 @@ class Words(Base):
         self.assertNotIn("author's word", text)
 
     def test_your_session_is_told_to_take_the_fix_or_answer_with_a_better_one(self):
-        self.assertIn("answer with a better one or with evidence", findingwords.ASK[True])
-        self.assertIn("never commit, never push", findingwords.ASK[True])
+        self.assertIn("answer with a better one or with evidence", findingwords.ask(True))
+        self.assertIn("never commit, never push", findingwords.ask(True))
 
 
 class CardEndsClean(Base):

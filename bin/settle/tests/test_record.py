@@ -172,11 +172,11 @@ class Words(unittest.TestCase):
     def test_an_open_finding_with_no_debate_has_no_line(self):
         self.assertEqual(settle.card([finding("f1")], {})["findings"], {})
 
-    def test_the_top_line_says_what_needs_you(self):
+    def test_a_call_leaves_the_top_line_to_the_amber_needs_your_call(self):
+        """The card's first line ends with "needs your call" (bin/needsyou.py): the top line does not say it twice."""
         call = {"state": "your call", "why": "a position repeated", "review": "a", "session": "b"}
-        self.assertEqual(settle.card([finding("f1"), finding("f2")], {"f1": call})["top"], "1 needs your call")
-        self.assertEqual(settle.card([finding("f1"), finding("f2")], {"f1": call, "f2": call})["top"],
-                         "2 need your call")
+        self.assertEqual(settle.card([finding("f1"), finding("f2")], {"f1": call})["top"], "")
+        self.assertEqual(settle.calls([finding("f1"), finding("f2")], {"f1": call, "f2": call}), ["f1", "f2"])
 
     def test_all_settled_with_a_fix_staged_is_ready_to_push(self):
         findings = [finding("f1", "fixed locally"), finding("f2", "left as is", "5 s block"),

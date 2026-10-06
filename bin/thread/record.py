@@ -25,6 +25,7 @@ from core.clock import STAMP, parse_stamp  # noqa: E402
 FILE = "talk.json"                                     # in the state folder: its name before threads, kept
 YOU, REVIEW, PR_WATCH = "you", "review", "pr-watch"    # who says it
 REPLY, RESULT, MARK, SETTLE = "reply", "result", "mark", "settle"   # the kinds: only a reply shows under a finding
+PUSH = "push"                                          # the kind of the one command that pushes the settled fixes
 ASKED = (REPLY, SETTLE)                                # what goes to your session also with its Auto-fix off
 FOLDERS = 5                                            # the folders kept where your session sits, newest first
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer

@@ -1,0 +1,15 @@
+/* What waits for your call (ui/needsyou/needsyou.js): the amber words at the end of a My PRs card's first line, and
+   the header's "Needs you · 2": a button of the header's own shape, amber on its light amber, read on every theme's
+   header; in the menu-bar panel plain amber words on its status line. Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
+@layer components {
+  .needscall { flex: none; color: var(--amber); font-size: var(--text-s); font-weight: 650; white-space: nowrap; }
+  .needsyou { display: inline-flex; align-items: center; color: var(--amber); background: var(--amber-bg);
+    box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 650; text-decoration: none;
+    white-space: nowrap; }
+  .needsyou:hover { filter: brightness(1.05); }
+  body.panel .needsyou { display: block; margin-top: 2px; padding: 0; background: none; box-shadow: none;
+    border-radius: 0; }
+  body.panel .needsyou:hover { text-decoration: underline; filter: none; }
+  .needsyou-frame { padding: var(--space-s) var(--space-m); }
+}

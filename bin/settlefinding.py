@@ -11,8 +11,9 @@ agreed: your session builds, tests and stages it (--fix: its snippet replaces th
 reads the staged change and marks it fixed locally (bin/selfmark.py, after bin/localreview.py's read). "not a
 problem" and "left as is" mark the finding too (a fallback taken is never fixed); a round or an agreed fix after them
 takes that mark off. round: no agreement yet; a repeated position or the third round sends the finding to the person
-("your call", both positions on the card), and your session hears it leaves the finding alone. A finding marked by
-the person on the card, gone to them or picked by them takes no verdict. Exit 1 and why.
+("your call", both positions on the card, one notification: bin/needsyou.py), and your session hears it leaves the
+finding alone. A finding marked by the person on the card, gone to them or picked by them takes no verdict. Exit 1
+and why.
 """
 import os
 import sys
@@ -20,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
@@ -75,6 +77,7 @@ def record_verdict(config, repo_name, number, finding, verdict, texts, snippet="
     thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [finding],
                YOUR_CALL.format(id=finding, **{key: entry.get(key) for key in ("why", "review", "session")}), now,
                kind=thread.SETTLE)
+    needsyou.announce(config, repo_name, number)        # one notification: it waits for your call
     return 0, f"{repo_name} #{number}: {said}: it is the person's call now, answer it no more", True
 
 

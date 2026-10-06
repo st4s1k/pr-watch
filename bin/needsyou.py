@@ -1,0 +1,83 @@
+#!/usr/bin/python3
+"""What waits for your decision on My PRs, plainly. A call is a finding gone to you ("your call": the review and your
+session did not agree, bin/settle/) or a push of the settled fixes held by something only you can clear
+(bin/pushfixes.py: changes in your checkout that are not the fixes, a commit hook). Each shows on its card (an amber
+"needs your call" at the end of the first line, the card first in My PRs: dashboard/ui/needsyou/), in the page's
+header ("Needs you · 2"), in the menu-bar icon's count and its panel (/api/summary: count()), and as one
+notification when it is new (announce(), never again for the same one).
+
+Kept: <state_dir>/needsyou.json, {"<repo>#<PR>": {"shown": [<call key>, …]}}: the calls already notified. A call's
+key is new each time: a finding's names when it went to you, a held push its patch.
+"""
+import os
+import sys
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import cardread  # noqa: E402
+import prwatch  # noqa: E402
+import selfreview  # noqa: E402
+from core import files  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
+from settle import api as settle  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+FILE = "needsyou.json"                                 # in the state folder
+SOURCE = "my PRs"                                      # in the Errors panel
+
+
+def path(config):
+    return os.path.join(config["state_dir"], FILE)
+
+
+def of(config, repo_name, number, record=None, head=None):
+    """[{"key", "id", "text"}]: one PR's calls, the findings gone to you first; record: its private review (read when
+    None), head: the PR's head (the review's when None: a push held at another head is not this one's)."""
+    state_dir = config["state_dir"]
+    record = (selfreview.read(config, repo_name, number) or {}) if record is None else record or {}
+    entries = settle.of(state_dir, repo_name, number)
+    found = [{"key": f"call:{one}:{entries[one].get('at')}", "id": one,
+              "text": f"{one}: {entries[one].get('why') or 'no agreement'}"}
+             for one in settle.calls(record.get("findings") or [], entries)]
+    held = fixpush.shown(fixpush.of(state_dir, repo_name, number), record, head or record.get("head"))
+    if held and held["needs"]:
+        found.append({"key": f"push:{record['local']['patch']}", "id": "", "text": held["text"]})
+    return found
+
+
+def count(config):
+    """The calls of your open PRs on the last check's cards, of a private review of each one's head as its card shows
+    them (dashboard/mine.py): the menu-bar icon's count, read from the state folder alone."""
+    total = 0
+    for name, cards in cardread.load(config)["repos"].items():
+        for pr in cards.get("mine") or []:
+            record, head = selfreview.read(config, name, pr["number"]), pr.get("head") or ""
+            if selfreview.current(record, head) and not selfreview.edited(record, head):
+                total += len(of(config, name, pr["number"], record, head))
+    return total
+
+
+def announce(config, repo_name, number):
+    """One notification for each call of the PR not notified yet (the Notifications switch and the working hours
+    decide, as for every notification). Never raises: what made the call is done already."""
+    try:
+        calls, key = of(config, repo_name, number), thread.key_of(repo_name, number)
+        with files.locked(path(config)):
+            data = files.read_tables(path(config))
+            shown = set((data.get(key) or {}).get("shown") or [])   # a key is never made again: only today's stay
+            files.write_json(path(config), {**data, key: {"shown": sorted(call["key"] for call in calls)}})
+        for call in calls:
+            if call["key"] not in shown:
+                prwatch.notify_by_rule(config, f"{repo_name} #{number} needs your call: {call['text']}",
+                                       group=f"pr-watch-needs-you {key} {call['key']}")
+    except Exception as failure:
+        prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: what needs your call was not notified: "
+                       f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
+                       state_dir=config["state_dir"])
+
+
+def drop(config, keys):
+    """The PRs merged or closed ("<repo>#<PR>"): their calls are gone."""
+    return files.drop_keys(path(config), keys)

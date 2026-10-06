@@ -22,13 +22,13 @@ keeps it up while someone looks at it.
     GET  /panel            index.html as the desktop app's menu-bar panel: the chip, the controls, Your turn and Reviewing
                            now (5 rows each), a new release, the links (the page's own code and
                            API calls; its theme is the dashboard's, kept in the same browser storage)
-    GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the
-                           PRs waiting for your review pass at the watcher's last good check of each repo, less
-                           those under review, "Reviewing now": claimed here, or with a live lock on the
-                           dashboard's last cards), off (the icon's red power badge), since
-                           (shut down since "21:50", for its tooltip, or null), manual (check_interval 0:
-                           the icon greys), checking, critical (an open critical error: a red dot on the icon),
-                           update (a newer release, or null)}
+    GET  /api/summary      what the desktop app's menu bar shows, with no GitHub call: {configured, yourTurn (the PRs
+                           waiting for your review pass at the watcher's last good check of each repo, less those under
+                           review, "Reviewing now": claimed here, or with a live lock on the dashboard's last cards),
+                           off (the icon's red power badge), since (shut down since "21:50", for its tooltip, or null),
+                           manual (check_interval 0: the icon greys), checking, critical (an open critical error: a red
+                           dot on the icon), needsYou (My PRs' calls: bin/needsyou.py, in the icon's count), update (a
+                           newer release, or null)}
     GET  /api/stream       Server-Sent Events: one small event per change, {"kind", ...} (dashboard/stream.py, watched.py);
                            (the app's icon listens too, ?app=1); a phone's ends with phone access
     GET  /api/status       watcher and its health, repos with their PRs (each with its turn, reason and age,
@@ -281,6 +281,7 @@ import workerask  # noqa: E402
 import modelweek  # noqa: E402
 import minethread  # noqa: E402
 import minereview  # noqa: E402
+import needsyou  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
 import rebase  # noqa: E402
@@ -943,8 +944,7 @@ def menu_summary():
     health = prwatch.read_health(config).get("repos") or {}
     reviewing = set(prwatch.live_claims(config))
     running = background.listing(config)["running"]     # the passes of this Mac: the app's Quit names them first
-    reviewing |= {(repo, int(number)) for repo, number in
-                  (key.rsplit("#", 1) for key in running) if number.isdigit()}
+    reviewing |= {(repo, int(number)) for repo, number in (key.rsplit("#", 1) for key in running) if number.isdigit()}
     now = datetime.now(timezone.utc)
     for repo in cards()["repos"]:
         if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
@@ -958,7 +958,7 @@ def menu_summary():
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
             "interval": w["interval"], "presets": [{"seconds": s, "text": intervals.text(s)} for s in intervals.PRESETS],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
-            "yourTurn": sum(1 for key in waiting if key not in reviewing),
+            "yourTurn": sum(1 for key in waiting if key not in reviewing), "needsYou": needsyou.count(config),
             "running": [key.replace("#", " #") for key in running],
             "update": info.get("newVersion") if info.get("behind") else None}
 

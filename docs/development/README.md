@@ -141,7 +141,8 @@ docs/development/make-screenshots.sh --version v1.2.0     # the others, each int
 ## Building the app
 
 `bin/build-app.sh` builds the app (`app/*.swift`: `main.swift` starts it, `PRWatch.swift` is the app,
-`Stream.swift` the server's event stream for the menu-bar icon) and the DMG into `dist/` and prints the SHA-256.
+`Stream.swift` the server's event stream for the menu-bar icon, `Summary.swift` what that icon shows) and the DMG into
+`dist/` and prints the SHA-256.
 
 Each release gets its DMG twice over:
 

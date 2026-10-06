@@ -1120,7 +1120,7 @@ class Pages(unittest.TestCase):
         self.assertIn("f3 · src/db.py:9\nThe connection leaks.", sent)
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
-        self.assertIn("never commit, never push", sent)
+        self.assertIn("never commit or push yourself", sent, "Push by itself is on by default")
         page.wait("/^sent to API-12 at \\d\\d:\\d\\d$/.test("
                   "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))
@@ -3731,7 +3731,7 @@ class Pages(unittest.TestCase):
                 self.assertGreater(found, 0, "no element on the page")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
         parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#notifySw", "#autoSw", "#autoHours", "#tabs",
-                 '[data-tab=":mine"]', "#eventsLog", "#actionsLog", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
+                 '[data-tab=":mine"]', "#needsYou .needsyou", "#eventsLog", "#actionsLog", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
@@ -6945,7 +6945,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...$('panelTool').children].map(e => e.id || e.className)"), ["powerBtn", "seg"])
         self.assertEqual(page.js("[...document.querySelector('#panelTool .seg').children].map(e => e.id)"), ["everyPick", "runBtn"],
                          "the picker, then Check now: one shape")
-        self.assertEqual(page.js("[...$('panelStatus').children].map(e => e.id)"), ["chip"], "the state on its own line")
+        self.assertEqual(page.js("[...$('panelStatus').children].map(e => e.id)"), ["chip", "needsYou"],
+                         "the state on its own line, then what needs your call")
+        self.assertEqual(page.js("$('needsYou').textContent"), "", "nothing waits: the state alone")
         left, right, gap = page.js("[$('powerBtn').getBoundingClientRect().left, innerWidth - $('runBtn').getBoundingClientRect().right,"
                                    " $('runBtn').getBoundingClientRect().left - $('everyBtn').getBoundingClientRect().right]")
         self.assertLessEqual(left, 12, "Power at the far left")

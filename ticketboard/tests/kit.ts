@@ -23,7 +23,7 @@ export const pane = (columns: number) => ({
 }) as const
 
 type Options = {
-  probe?: object; board?: Data | (() => Data); placed?: boolean; store?: Map<string, unknown>; sendFails?: string; jira?: Jira
+  probe?: object; board?: Data | ((argv: string[]) => Data); placed?: boolean; store?: Map<string, unknown>; sendFails?: string; jira?: Jira
 }
 export type Calls = {
   sends: { to: unknown; text: string }[]; commands: string[]; prompts: string[]; blits: string[]; runs: string[][]
@@ -45,7 +45,7 @@ export function stubs(on: On, opts: Options = {}) {
   })
   on('process.run', ($, e) => {
     calls.runs.push([...e.argv])
-    const data = typeof opts.board === 'function' ? opts.board() : opts.board
+    const data = typeof opts.board === 'function' ? opts.board([...e.argv]) : opts.board
     const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--jira') ? (opts.jira || { ...BOARD.jira, story: 'ABC-100' })
       : e.argv.includes('--json') ? (data || BOARD) : null
     return ran(answer ? JSON.stringify(answer) : '')

@@ -41,6 +41,29 @@ test('picking the checked-out branch\'s own story follows the branch: no key is 
   expect(lastRead(calls)).not.toContain('--key')
 })
 
+test('a pick is kept for the session: a reload or a resume shows the picked story again; back to branch forgets it', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { calls } = stubs(on, { store: saved, board: (argv) => ({ ...BOARD, pinned: argv.includes('--key') }) })
+  const ui = await opened($)
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-110' })
+  expect(saved.get('pick:s-own')).toBe('ABC-110')
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'follow-branch' })
+  expect(saved.get('pick:s-own')).toBe('')
+  expect(lastRead(calls)).not.toContain('--key')
+})
+
+test('a new start reads the kept pick once it knows which session it is', async ($, on) => {
+  const saved = new Map<string, unknown>([['pick:s-own', 'ABC-110']])
+  const { calls } = stubs(on, { store: saved, board: (argv) => ({ ...BOARD, pinned: argv.includes('--key') }) })
+  await start($)
+  await command($)
+  expect(lastRead(calls).slice(-2)).toEqual(['--key', 'ABC-110'])
+  await command($, 'ABC-100')                                  // a key given later wins, and is kept
+  expect(saved.get('pick:s-own')).toBe('ABC-100')
+})
+
 test('a story with no board keeps the pick and says why', async ($, on) => {
   let answer: Data = { ...BOARD, stories: [...BOARD.stories, WORK_ONLY_120] }
   const { calls } = stubs(on, { board: () => answer })

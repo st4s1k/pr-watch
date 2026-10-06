@@ -5,11 +5,11 @@ import type { EngineInterface, On } from 'claude-code'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan, type Ref } from './joins.ts'
 import type { Joined } from './model.ts'
 import { board, channels, PANE, wire } from './state.ts'
+import { message } from './text.ts'
 
 const REJOIN_AGAIN_MS = 10 * 60 * 1000
 const AUTO_KEY = 'autoRejoin'
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const joinedNow = (): Joined[] => (board.data && board.data.ok ? board.data.joined || [] : [])
 
 // A channel spotted: noted, and the board read again so it shows

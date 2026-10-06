@@ -5,11 +5,11 @@ import type { EngineInterface, On } from 'claude-code'
 import { statusLine } from './lines.ts'
 import type { Jira } from './model.ts'
 import { board, jira, PANE, wire } from './state.ts'
+import { message } from './text.ts'
 
 const JIRA_EVERY_MS = 2 * 60 * 1000
 const SEEN_KEY = 'jiraSeen'
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const failed = (text: string): Jira => ({ ok: false, why: 'Jira read failed: ' + text, tickets: [], events: [], new: 0 })
 
 async function readJira($: EngineInterface) {

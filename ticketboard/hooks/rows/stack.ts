@@ -1,7 +1,8 @@
 // The branches card: every open PR of the story as a tree per repo and default branch, chains that share their start
-// sharing their lines; the root is the default branch by its real name, in blue (the repo named too when it is not
-// this one), and a blank line parts one tree from the next (the maintainer, 2026-10-07: "would be nice to have a
-// separation between branches, or coloring, blue for main"). Pure.
+// sharing their lines; the root is the default branch by its real name, in blue, after its repo's name whenever the
+// card holds more than one repo, and a blank line parts one tree from the next (the maintainer, 2026-10-07: "would be
+// nice to have a separation between branches, or coloring, blue for main", "if we have multiple repos involved, mention
+// the name of the repo always"). Pure.
 import type { Chain, StackNode, Subtask } from '../model.ts'
 import { prBtn, rowId, stateParts } from './prs.ts'
 import { card, fit, label, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'
@@ -18,9 +19,10 @@ function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string
   for (const s of subs) byKey[s.key] = byKey[s.key] || s          // a key's home row
   const byId = Object.fromEntries(subs.map((s) => [rowId(s), s]))
   const root: Tree = { children: new Map() }
+  const several = new Set(chains.map((c) => c.repo || service)).size > 1
   for (const c of chains) {
     const rootKey = 'base:' + (c.repo || '') + ':' + c.base
-    const base = root.children.get(rootKey) || { root: { repo: c.repo && c.repo !== service ? c.repo : '', base: c.base }, children: new Map() }
+    const base = root.children.get(rootKey) || { root: { repo: several ? c.repo || service : c.repo && c.repo !== service ? c.repo : '', base: c.base }, children: new Map() }
     root.children.set(rootKey, base)
     let at = base
     for (const n of c.nodes) {

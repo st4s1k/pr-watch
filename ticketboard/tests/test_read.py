@@ -493,11 +493,13 @@ class Stories(unittest.TestCase):
         self.assertEqual([(s['key'], s['branches'], s['shown']) for s in b['stories']][-1], ('ABC-130', [], True))
 
     def test_with_no_story_on_the_branch_the_stories_are_still_listed(self):
-        b = board('ABC-120', facts=facts_with(head='main', local=['main', 'feature/ABC-111', 'feature/ABC-98']))
+        b = board('ABC-120', facts=facts_with(head='main', local=['main', 'feature/ABC-111', 'feature/ABC-98'],
+                                              sessions_dir=os.path.join(HERE, 'fixture', 'sessions')))
         self.assertFalse(b['ok'])
         self.assertEqual(b['why'], 'no story folder for ABC-120')
         self.assertEqual([s['key'] for s in b['stories']], ['ABC-110'])
         self.assertEqual(b['no_story'], ['feature/ABC-98'])
+        self.assertEqual(b['me'], {'name': 'ABC-100', 'sessionId': 's-own'})    # the board keeps a pick under it
         self.assertFalse(any(s['this'] or s['shown'] for s in b['stories']))
         self.assertNotIn('root', b)
 

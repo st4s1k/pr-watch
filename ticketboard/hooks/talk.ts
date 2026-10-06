@@ -1,13 +1,27 @@
 // The talks with other Claude sessions on this Mac, from the Sessions card: a message box per session whose lines go
 // as the person's own words, the replies and delivery notices that come back, and what this session's Claude sends
 // with SendMessage. peers.ts decides; this file holds the hooks. The conversations are kept in $.store, one entry per
-// session (register.tsx loads them once read.py has said which session this is).
+// session, loaded after the board's first read says which session this is.
 import type { EngineInterface, On } from 'claude-code'
 import { addMsg, closeConvo, closeNote, envelope, frame, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.ts'
-import { board, PANE, talk } from './state.ts'
+import { board, PANE, talk, wire } from './state.ts'
+import { message } from './text.ts'
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const live = () => (board.data && board.data.ok ? board.data : null)
+
+// This session's conversations, kept in $.store, once read.py has said which session this is
+async function loadConvo($: EngineInterface) {
+  const data = live()
+  const me = data && data.me && data.me.sessionId
+  if (!me || talk.convoFor === me) return
+  talk.convoFor = me
+  try {
+    const saved = await $.store.get('peers:' + me)
+    if (saved && typeof saved === 'object') talk.convo = { ...(saved as typeof talk.convo), ...talk.convo }
+  } catch {
+    // none kept yet
+  }
+}
 
 async function saveConvo($: EngineInterface) {
   $.ui.invalidate('ui.render')
@@ -99,6 +113,13 @@ async function close($: EngineInterface, sid: string) {
 }
 
 export function registerTalk(on: On) {
+  // Outermost (registered before register.tsx's own): its start runs inside next and says whether this is a service repo
+  on('session.start', { isInteractive: true }, async ($, e, next) => {
+    const result = await next(e)
+    if (board.reader) wire.afterRead.talk = () => loadConvo($)
+    return result
+  })
+
   on('ui.press', { plugin: 'ticketboard', requestId: PANE, element: /^(message|peer|close|send|cancel)-/ }, async ($, e) => {
     await pressTalk($, e.element)
     return { element: e.element }

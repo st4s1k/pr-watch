@@ -1,14 +1,10 @@
-// ticketboard: the ticket-workflow skill's progress for one story, in a pane. /ticketboard [key] opens it; Claude
-// opens it through the mcp__ticketboard__open tool when the skill starts or resumes a ticket. A status line under the
-// prompt says the same in a few words. The story is the checked-out branch's until another is picked in the Stories
-// view (s), or given to the command or the tool; the pick holds for this session. Every fact comes from
-// `read.py --json` (WORK.md, the tickets folder, git, gh); lines.ts lays it out, components/ draw it. While the pane is
-// open: GitHub is asked again every 30 s, with a countdown on the pane, and the local files are read every 10 s in
-// between; Refresh asks GitHub at once. While it is closed: one read a minute (gh cached 30 s) for the status line.
-// Only in an interactive session whose repo has a folder under the tickets folder (a service repo); anywhere else
-// there is no command, no tool and no timer. Read only: it never writes to GitHub, Jira, the tickets folder or a repo.
-// The events only: the validator follows $ within one file, so the hooks that read, draw or answer are here; the
-// talks with other sessions (talk.ts), the channels (channels.ts) and the Jira read (jira.ts) have hooks of their own.
+// ticketboard: the ticket-workflow skill's progress for one story, in a pane (/ticketboard [key], or the
+// mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
+// is picked (the Stories view, the command, the tool); the pick is kept for the session. Every fact comes from
+// `read.py --json`; lines.ts lays it out, components/ draw it. Open, the pane asks GitHub every 30 s (Refresh: at once)
+// and reads the local files every 10 s; closed, one read a minute for the status line. Only in an interactive session
+// in a service repo; read only. The board's own events are here (the validator follows $ within one file); the talks
+// (talk.ts), the channels (channels.ts) and the Jira read (jira.ts) have hooks of their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerJira } from './jira.ts'
@@ -18,18 +14,11 @@ import type { Data } from './model.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
 import { board, channels, jira, look, PANE, talk, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
+import { lastLine, message } from './text.ts'
+import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, REJOINING_MS, TICK_MS } from './timing.ts'
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
-const TICK_MS = 1000
-const FRAME_MS = 125
-const LOCAL_EVERY_TICKS = 10
-const CHECK_EVERY_MS = 30000
-const CLOSED_EVERY_MS = 60000
-const REJOINING_MS = 60 * 1000
-
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
-const lastLine = (text: string) => text.trim().split('\n').pop() || ''
 const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'nothing read'
 
 // Top-level, so validate can follow $ into them
@@ -59,7 +48,7 @@ async function read($: EngineInterface, fresh: boolean) {
     board.problem = 'could not read the board: ' + message(err)
   }
   board.checking = false
-  await loadConvo($)
+  if (await restorePick($)) return read($, fresh)
   for (const after of Object.values(wire.afterRead)) await after()
   $.ui.status(board.problem || statusLine(board.data, jira.last))
   $.ui.invalidate('ui.render')
@@ -106,17 +95,31 @@ async function spinFrame($: EngineInterface) {
   }
 }
 
-// This session's conversations, kept in $.store, once read.py has said which session this is (talk.ts saves them)
-async function loadConvo($: EngineInterface) {
-  const me = board.data && board.data.ok && board.data.me && board.data.me.sessionId
-  if (!me || talk.convoFor === me) return
-  talk.convoFor = me
+// The story picked in this session, kept in $.store under pick:<session id> ('' follows the branch), so a reload or a
+// resume keeps it (the maintainer, 2026-10-07: "persist the state of the opened story, it resets to branch by default")
+const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
+async function keepPick($: EngineInterface) {
+  if (!sessionOf()) return
   try {
-    const saved = await $.store.get('peers:' + me)
-    if (saved && typeof saved === 'object') talk.convo = { ...(saved as typeof talk.convo), ...talk.convo }
+    await $.store.set('pick:' + sessionOf(), board.pinned)
   } catch {
-    // none kept yet
+    // kept until the next reload only
   }
+}
+
+// After the module's first read, once: the pick this session kept, when none was made since. True: read again for it.
+async function restorePick($: EngineInterface) {
+  if (board.restored || !sessionOf()) return false
+  board.restored = true
+  let saved: unknown = ''
+  try {
+    saved = await $.store.get('pick:' + sessionOf())
+  } catch {
+    return false
+  }
+  if (board.pinned || typeof saved !== 'string' || !saved) return false
+  board.pinned = saved
+  return true
 }
 
 // Show a story picked in the Stories view; '' or the checked-out branch's own story follows the branch again. A pick
@@ -136,6 +139,7 @@ async function pick($: EngineInterface, key: string) {
   }
   board.view = 'board'
   board.opened = []
+  await keepPick($)
   wire.refreshJira()
   await schedule($)
 }
@@ -237,7 +241,7 @@ export const register: Register = (on) => {
       }
       if (!board.data || !(board.data.stories || []).length) return {}
       board.view = 'stories'                   // no story here: the repo's stories, to pick one
-    }
+    } else if (key) await keepPick($)
     await show($, false)
     await schedule($)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
@@ -257,6 +261,7 @@ export const register: Register = (on) => {
         '(ticket-workflow step 1). Call again once it exists.' }
     }
     const story = board.data.story.key
+    await keepPick($)
     const placed = await show($, true)
     await schedule($)
     if (placed && placed.isPlaced === false) {

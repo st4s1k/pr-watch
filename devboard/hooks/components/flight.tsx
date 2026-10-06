@@ -1,0 +1,74 @@
+// What both In flight cards show of an item: its kind, commit, cost and release time; its journey; each stage, as a
+// card or a line; and what comes after it
+import type { Flight, NextBuild, Stage } from '../model.ts'
+import { journeyShape, type Weighed } from '../journey.ts'
+import { pack, segsWidth, span, type Seg, type TextSeg } from '../text.ts'
+import { Card, inside } from '../ui/Card.tsx'
+import { Line } from '../ui/Line.tsx'
+import { Painted } from '../ui/Painted.tsx'
+import { chip, kindSeg, spinner, units } from '../ui/segs.ts'
+
+const MARK: Record<Stage['state'], (name: string, lane?: string) => Seg[]> = {
+  done: (name) => [{ t: '✓', c: 'success', b: true }, { t: ' ' + name, c: 'success', b: true }],
+  running: (name, lane = '') => [spinner('spin-' + lane + name.toLowerCase()), { t: ' ' + name, b: true }],
+  waits: (name) => [{ t: '◌', d: true }, { t: ' ' + name, d: true }],
+  failed: (name) => [{ t: '✕', c: 'error', b: true }, { t: ' ' + name, c: 'error', b: true }],
+}
+
+const value = (x: Stage): TextSeg[] =>
+  [{ t: x.value, ...(x.state === 'waits' ? { d: true } : { b: true }) }, ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' as const }] : [])]
+const detailTone = (x: Stage): Partial<TextSeg> => (x.failed || x.state === 'failed' ? { c: 'error' } : { d: true })
+
+// A stage as a small card, for a wide pane: mark and name, its number, what it does on up to two lines
+export function StageCard({ stage: x, width }: { stage: Stage; width: number }) {
+  const iw = inside(width)
+  return (
+    <Card key={'st-' + x.name} width={width} edge={x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim'}>
+      <Line key="m" width={iw} segs={MARK[x.state](x.name)} />
+      <Line key="v" width={iw} segs={value(x)} />
+      {pack(x.detail.split(' · '), iw).map((t, i) => <Line key={'x' + i} width={iw} segs={[{ t, ...detailTone(x) }]} />)}
+    </Card>
+  )
+}
+
+// A stage on one line, for a narrow pane (and the bug runner's): mark and name, its number, what it does
+export function StageLine({ stage: x, width, lane = '' }: { stage: Stage; width: number; lane?: string }) {
+  const name = MARK[x.state](x.name, lane)
+  const nameGap = Math.max(1, 10 - segsWidth(name))
+  const v = value(x)
+  return <Line key={'st-' + lane + x.name} width={width} segs={[...name, { t: ' '.repeat(nameGap) }, ...v,
+    { t: ' '.repeat(Math.max(2, 26 - segsWidth(name) - nameGap - segsWidth(v))) }, { t: x.detail, ...detailTone(x) }]} />
+}
+
+// What the item cost: a build so far against the usual build (amber at twice it or more), a done build's total
+function cost(f: Flight, usual?: number | null): TextSeg[] {
+  if (f.units == null) return []
+  const building = f.stages[0] && f.stages[0].state === 'running'
+  const big = usual && f.units >= 2 * usual ? { c: 'warning' as const } : { c: 'inactive' as const }
+  if (building) return [{ t: f.units.toFixed(2) + ' M' + (usual ? ' of a usual ' + usual.toFixed(1) + ' M' : ' units so far'), ...big }, { t: '   ' }]
+  return [{ t: units(f.units) + (f.replies ? ' · ' + f.replies + ' replies' : ''), ...big },
+    ...(usual && f.units >= 2 * usual ? [{ t: ' (usual ' + usual.toFixed(1) + ' M)', c: 'warning' as const }] : []), { t: '   ' }]
+}
+
+// The item's size and kind, its commit on a grey chip, its cost, when it releases
+export const meta = (f: Flight, usual?: number | null): TextSeg[] => [
+  ...(f.size && f.kind ? [kindSeg(f.size, f.kind), { t: '   ' }] : []),
+  ...(f.commit ? [{ t: ' ' + f.commit + ' ', bg: 'subtle' as const }, { t: '   ' }] : []),
+  ...cost(f, usual),
+  ...(f.release_eta ? [{ t: 'release ~' + f.release_eta, c: 'inactive' as const }] : []),
+]
+
+// The journey as a bar the width of the card, a light along its running stage
+export const Journey = ({ key, stages, width }: { key: string; stages: Weighed[]; width: number }) =>
+  <Painted key={key} columns={width} draw={{ kind: 'journey', shape: journeyShape(stages, width), live: stages.some((x) => x.state === 'running') }} />
+
+// What comes after the item in flight: the next build running, built and waiting to ship, or held
+export function After({ key, next: n, width, noun }: { key: string; next?: NextBuild | null; width: number; noun: string }) {
+  if (!n) return null
+  if (n.state === 'held') return <Line key={key} width={width} segs={[chip('‖', 'warning'), { t: ' Next ' + noun + ' held: ', c: 'warning' }, { t: n.item }]} />
+  if (n.state === 'building') {
+    return <Line key={key} width={width} segs={[{ t: '◐', c: 'permission' }, { t: ' Next ' + noun + ': ', c: 'permission' }, { t: n.item }]}
+      right={[{ t: n.expected ? n.minutes + ' of ~' + n.expected + ' min' : span(n.minutes || 0) + ' in', c: 'inactive' }]} />
+  }
+  return <Line key={key} width={width} segs={[{ t: '●', c: 'success' }, { t: ' Built, next to ship: ', c: 'success' }, { t: n.item }]} />
+}

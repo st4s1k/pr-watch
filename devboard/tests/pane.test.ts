@@ -1,0 +1,194 @@
+// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, End),
+// a read that fails, and PR Watch's errors handed to the session.
+import { expect, test } from 'claude-code/testing'
+import { PALETTES, paletteFor } from '../hooks/palette.ts'
+import { usageCells } from '../hooks/usagebar.ts'
+import { BUGS_BUILDING, BY_YOU, ERR, RUNNING, SHIPPING, STOPPED, queueBuilding } from './fixtures.ts'
+import { colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
+
+test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING])
+  await start($, HOME + '/Workspace/acme-orders')
+  await start($, HOME + '/Workspace/pr-watch-dev')
+  await start($, HOME + '/Workspace/pr-watch', false)
+  expect(calls.registered).toEqual([])
+  await start($, HOME + '/Workspace/pr-watch-tools/')
+  expect(calls.registered).toEqual(['devboard'])
+})
+
+test('the board sits two columns in from each side, a line below the top and above the end', async ($, on) => {
+  stubs(on, [RUNNING])
+  const ui = await opened($, 100)
+  const pad = await ui.find({ key: 'pad' })
+  expect([pad?.props.marginX, pad?.props.marginY]).toEqual([2, 1])
+  expect((await ui.find({ key: 'w-flight' }))?.props.width).toBe(96)
+  expect((await ui.find({ key: 'flight' }))?.props.width).toBe(96)
+})
+
+test('/devboard reads progress.py --peek --json and draws the cards, in both apps', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING])
+  await start($)
+  expect(await $.command.run({ command: 'devboard', args: '' } as never)).toEqual({})
+  expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/progress.py', '--peek', '--json'])
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...pane(140), surface } as never)
+    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS', 'NEXT UP', 'RELEASED', '● ',
+      "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units · 356 replies', 'release ~11:20', ' Build',
+      '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', ' v1.72.3', '  running', ' of ~38 min',
+      'ends ~11:43 · ~1094 tests', '20 %', 'on pace · 20 % behind', ' builds pause at 45 %', 'Mon 12 08:00']) await has(ui, t)
+    await has(ui, /^S · behaviour/)
+    await has(ui, /^An update says the app/)
+    expect((await ui.find({ key: 'flight' }))?.props.borderStyle).toBe('round')
+    expect((await ui.find({ key: 'st-Release' }))?.props.borderColor).toBe('permission')
+    expect((await ui.find({ key: 'spin-release' }))?.type).toBe(surface === 'terminal' ? 'Raster' : undefined)
+    expect((await ui.find({ key: 'spin-job' }))?.type).toBe(surface === 'terminal' ? 'Raster' : undefined)
+    expect((await ui.find({ key: 'tests' }))?.props.borderDimColor).toBe(true)
+    await ui.unmount()
+  }
+  expect(calls.status.at(-1)).toBe('release █████───── 2/~4 min · tests v1.72.3 10/~38 min · week 20 %')
+})
+
+test('the Raster colours follow the theme: light and dark', async ($, on) => {
+  expect(paletteFor('light')).toBe(PALETTES.light)
+  expect(paletteFor('dark-daltonized')).toBe(PALETTES.dark)
+  const u = RUNNING.usage!
+  expect(rgb(usageCells(u, 40, PALETTES.dark)[0]![1]!)).not.toBe(rgb(usageCells(u, 40, PALETTES.light)[0]![1]!))
+  stubs(on, [SHIPPING], { theme: 'light' })
+  const ui = await opened($, 140)
+  const journey = await ui.find({ key: 'journey' })
+  expect(journey?.type).toBe('Raster')
+  const cells = colours(String(journey?.props.cells))
+  expect(cells[0]).toEqual(['━', rgb(PALETTES.light.successLo)])                     // one row of ━, the marks on it
+  expect(journey?.props.rows).toBe(1)
+  expect(cells.find((c) => c[0] === '┃')?.[1]).toBe(rgb(PALETTES.light.tick))
+})
+
+test('reads: every 30 s closed, every 5 s open; motion by blit only while something runs and the pane is open', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING])
+  await start($)
+  await clock.advance(1000)
+  expect(calls.runs.length).toBe(1)
+  await clock.advance(29000)
+  expect(calls.runs.length).toBe(2)
+  expect(calls.blits).toEqual([])
+  await $.command.run({ command: 'devboard', args: '' } as never)
+  const ui = await $.ui.mount({ ...pane(140), surface: 'terminal' } as never)
+  expect(calls.runs.length).toBe(3)
+  await clock.advance(1000)
+  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job']))
+  expect(calls.blits.filter((k) => k === 'journey').length).toBe(8)
+  await clock.advance(4000)
+  expect(calls.runs.length).toBe(4)
+  await ui.press({ key: 'close' })
+  await ui.unmount()
+  const moved = calls.blits.length
+  await clock.advance(5000)
+  expect(calls.runs.length).toBe(4)
+  expect(calls.blits.length).toBe(moved)
+  await clock.advance(20000)
+  expect(calls.runs.length).toBe(5)
+})
+
+test('nothing moves when nothing runs', async ($, on) => {
+  const { calls, clock } = stubs(on, [STOPPED])
+  await opened($, 140)
+  await clock.advance(3000)
+  expect(calls.blits).toEqual([])
+})
+
+test('the light on the item being built moves only while the pane is open, and never with reduced motion', async ($, on) => {
+  const { calls, clock } = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
+  const ui = await opened($, 140)
+  await clock.advance(1000)
+  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'shine-next']))
+  await ui.press({ key: 'close' })
+  await ui.unmount()
+  const seen = calls.blits.length
+  await clock.advance(3000)
+  expect(calls.blits.length).toBe(seen)
+})
+
+test('reduced motion: nothing on the board moves', async ($, on) => {
+  const { calls, clock } = stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }], { still: true })
+  const ui = await opened($, 140)
+  await clock.advance(2000)
+  expect(calls.blits).toEqual([])
+  expect((await ui.find({ key: 'shine-bugs' }))?.type).toBe('Raster')
+})
+
+test('a progress.py that fails says why, in the pane and the status line', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING], { fail: 'Traceback\nKeyError: x' })
+  const ui = await opened($)
+  await has(ui, '✕ could not read progress.py: exit 1: KeyError: x')
+  expect(calls.status.at(-1)).toBe('could not read progress.py: exit 1: KeyError: x')
+})
+
+test('Pause runs run-queue.sh pause and the banner shows at once', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING])
+  const ui = await opened($)
+  await ui.press({ key: 'pause' })
+  expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause']])
+  expect(calls.toasts).toEqual([])
+})
+
+test('Resume runs run-queue.sh resume', async ($, on) => {
+  const { calls } = stubs(on, [BY_YOU])
+  const ui = await opened($)
+  await has(ui, /Paused by you since 17:42\./)
+  await ui.press({ key: 'pause' })
+  expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume']])
+})
+
+test('End asks first; Keep it running ends nothing', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING])
+  const ui = await opened($)
+  await ui.press({ key: 'show' })
+  await ui.press({ key: 'end-99104' })
+  expect(calls.asked).toEqual(["End the runner's build session (pid 99104, 15 min in)? The runner stops; the watchdog starts a doctor session."])
+  expect(calls.runs.some((argv) => argv[0] === '/bin/kill')).toBe(false)
+})
+
+test('End it reads again and ends only a session the runner still has', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING], { ask: 'End it' })
+  const ui = await opened($)
+  await ui.press({ key: 'show' })
+  await ui.press({ key: 'end-99104' })
+  expect(calls.runs.filter((argv) => argv[0] === '/bin/kill')).toEqual([['/bin/kill', '99104']])
+  expect(calls.toasts).toEqual(['Ended the build session (pid 99104).'])
+})
+
+test('End it on a session that ended meanwhile kills nothing', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING, STOPPED], { ask: 'End it' })
+  const ui = await opened($)
+  await ui.press({ key: 'show' })
+  await ui.press({ key: 'end-99104' })
+  expect(calls.runs.some((argv) => argv[0] === '/bin/kill')).toBe(false)
+  expect(calls.toasts).toEqual(['The build session (pid 99104) had already ended.'])
+})
+
+test('new PR Watch errors go to this session as a prompt of their own, then are acknowledged, only while the board is open', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR] })
+  await start($)
+  await clock.advance(30000)
+  expect(calls.runs.some((a) => String(a[1]).endsWith('/errorwatch.py'))).toBe(false)     // closed: nothing taken
+  await $.command.run({ command: 'devboard', args: '' } as never)
+  await $.ui.mount({ ...pane(80), surface: 'terminal' } as never)
+  await clock.advance(30000)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toMatch(/^The dev board: PR Watch wrote 1 new error record\. For each/)
+  expect(calls.prompts[0]).toMatch(/- \[warning\] background reviews: Background review of x #1: a step was refused: git log \(since 17:52 UTC, 1×\)\n  detail: git -C \/w log --oneline -3\n  fix hint: The session went on without it\.\n  link: https:\/\/example\.test\/pull\/1/)
+  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--ack', 'abc123']])
+  expect(calls.toasts).toContain('Dev board: 1 new PR Watch error handed to this session, acknowledged in PR Watch.')
+  await clock.advance(30000)
+  expect(calls.prompts.length).toBe(1)                                                     // nothing new: nothing sent
+})
+
+test('a hand-over that fails acknowledges nothing and makes them new again', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR], submit: 'the session is closing' })
+  await start($)
+  await $.command.run({ command: 'devboard', args: '' } as never)
+  await $.ui.mount({ ...pane(80), surface: 'terminal' } as never)
+  await clock.advance(30000)
+  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([])
+  expect(calls.runs.filter((a) => a[2] === '--untake')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--untake', 'abc123']])
+})

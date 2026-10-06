@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.0 · 2026-10-06
 
 ### The first private review goes through the ticket criterion by criterion, critical first
 - **Added** The first private review of your PR fetches its ticket and the ticket's parent (the jira-ticket skill's

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.78.0 · 2026-10-06
 
 ### Auto-fix per PR: a switch on each My PRs card; Enable Auto-fix only shows them
 - **Changed** The Auto-fix switch next to the My PRs title is now **Enable Auto-fix**: it sends nothing by itself.

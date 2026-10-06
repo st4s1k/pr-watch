@@ -189,4 +189,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   files tested without stubs, widths checked at 80 to 140 columns; `check.sh` runs the tests, tsc, validate and the
   reader's tests. No change in look: the pane's drawn trees, old and new, are the same in six scenarios but for the
   press handles. Found on the way: at 60 columns (the pane's floor) the subtasks card overflows (it needs about 76).
+- **0.16.1 branches card, clearer** (the maintainer: "would be nice to have a separation between branches, or coloring,
+  blue for main, it's unclear a bit when you look at it the first time"): the default branch at each tree's root is
+  blue, the repo before it stays plain, and a blank line parts one repo's tree from the next.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

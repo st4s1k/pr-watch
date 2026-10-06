@@ -1,7 +1,9 @@
-// The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck, Notifications and Errors across it. At WIDE columns
-// and more, In flight over the bug runner's In flight, beside the Tests job over Usage (both columns end level); then
-// Queue, Bugs and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions;
-// narrower, one column in the same order. Every line fits its width (cut with …, never wrapped).
+// The board: every part in its place. Under its top line, the runners' session settings; under the banner, Stuck,
+// Notifications and Errors across it. At WIDE columns and more, In flight over the bug runner's In flight, beside the
+// Tests job over Usage, each column ending at its own height (no card stretches to the other's: the maintainer, "usage
+// occupies so much empty space"); under them Watch across the full width (both open: side by side); then Queue, Bugs
+// and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions. Narrower, one
+// column in the same order, each Watch under its In flight card. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
 import type { Fold } from '../state.ts'
@@ -26,6 +28,7 @@ import { Tools } from './Tools.tsx'
 import { ToolsFlight } from './ToolsFlight.tsx'
 import { calm, GateLine, Usage, UsageLine } from './Usage.tsx'
 import { Waiting } from './Waiting.tsx'
+import { Watch } from './Watch.tsx'
 
 export const WIDE = 110
 
@@ -53,6 +56,18 @@ const list = (key: ListKey, { view, on }: Parts) =>
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 
+// The Watch cards open: wide, across the full width, both side by side
+function watchRow({ data: d, width: cols, view }: Parts) {
+  const sessions = d.sessions?.runner || []
+  const open = (['', 'bugs'] as const).filter((lane) => view.folds[lane ? 'watchBugs' : 'watch'])
+  if (open.length < 2) return open.map((lane) => <Watch sessions={sessions} lane={lane} width={cols} />)
+  const half = Math.floor((cols - 1) / 2)
+  return [<Beside key="row-watch" gap={1}>
+    <Watch sessions={sessions} lane="" width={half} />
+    <Watch sessions={sessions} lane="bugs" width={cols - 1 - half} />
+  </Beside>]
+}
+
 function wideRows(p: Parts) {
   const { data: d, width: cols, view, on } = p
   const left = Math.floor(((cols - 1) * 2) / 3)
@@ -63,13 +78,14 @@ function wideRows(p: Parts) {
     <Beside key="row-top" gap={1}>
       <Stack key="main" width={left}>
         <InFlight data={d} width={left} wide watching={view.folds.watch} onWatch={() => on.toggle('watch')} />
-        <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} grow />
+        <BugFlight data={d} width={left} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />
       </Stack>
       <Stack key="side" width={right}>
         <TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />
-        <Usage usage={d.usage} width={right} grow />
+        <Usage usage={d.usage} width={right} />
       </Stack>
     </Beside>,
+    ...watchRow(p),
     <Beside key="row-queues" gap={1}>
       <Queue data={d} width={third} {...list('queue', p)} />
       <Bugs data={d} width={third} {...list('bugs', p)} />
@@ -87,7 +103,9 @@ function narrowColumn(p: Parts) {
   const u = d.usage
   return [
     <InFlight data={d} width={cols} wide={false} watching={view.folds.watch} onWatch={() => on.toggle('watch')} />,
+    ...(view.folds.watch ? [<Watch sessions={d.sessions?.runner || []} lane="" width={cols} />] : []),
     <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />,
+    ...(view.folds.watchBugs ? [<Watch sessions={d.sessions?.runner || []} lane="bugs" width={cols} />] : []),
     <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
     <Queue data={d} width={cols} {...list('queue', p)} />,

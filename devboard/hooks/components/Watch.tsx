@@ -1,17 +1,28 @@
-// Watch: the runner's Claude session as it works, what it runs on (model · effort · workflows) and its last steps
-// (live.py's lines: read, run, edit, note), read only, as lines under its In flight card. `lane` is '' for the runner,
-// 'bugs' for the bug runner
+// Watch: a runner's Claude session as it works, read only, a card of its own: whose and which session, what it runs on
+// (model · effort · workflows), its minutes and cost, then its last steps (live.py's lines: read, run, edit, note).
+// Opened by Watch on its In flight card; wide, under the two top columns across the full width (both open: side by
+// side); narrow, under its In flight card. `lane` is '' for the runner, 'bugs' for the bug runner
 import type { RunnerSession } from '../model.ts'
-import { width as textWidth } from '../text.ts'
+import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
+import { BoardCard } from '../ui/layers.tsx'
 
-export function watchLines(sessions: RunnerSession[], lane: string, width: number) {
+type WatchProps = { sessions: RunnerSession[]; lane: '' | 'bugs'; width: number }
+
+// What the session is, in a few words: "build session · opus · xhigh · workflows off · 12 min · 1.40 M units"
+const about = (s: RunnerSession) =>
+  s.label + ' session · ' + (s.how ? s.how + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '')
+
+export function Watch({ sessions, lane, width }: WatchProps) {
+  const iw = inside(width)
   const s = sessions.find((r) => (r.lane || '') === lane)
-  if (!s) return [<Line key={'w-' + lane + '-none'} width={width} segs={[{ t: 'No Claude session runs for it now.', d: true }]} />]
-  const head = '── ' + s.label + ' session · ' + (s.how ? s.how + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '') + ' '
-  const steps = s.steps && s.steps.length ? s.steps : ['(no step yet)']
-  return [
-    <Line key={'w-' + lane + '-h'} width={width} segs={[{ t: head + '─'.repeat(Math.max(0, width - textWidth(head))), d: true }]} />,
-    ...steps.map((t, i) => <Line key={'w-' + lane + '-' + i} width={width} segs={[{ t, c: 'inactive' }]} />),
-  ]
+  const id = 'w-' + lane
+  const steps = s ? (s.steps && s.steps.length ? s.steps : ['(no step yet)']) : []
+  return (
+    <BoardCard key={'watch-card' + (lane ? '-' + lane : '')} width={width}>
+      <Eyebrow key={id + '-h'} width={iw} title={lane ? 'Watch · bug runner' : 'Watch · runner'}
+        extra={s ? about(s) : 'no Claude session runs for it now'} />
+      {steps.map((t, i) => <Line key={id + '-' + i} width={iw} segs={[{ t, c: 'inactive' }]} />)}
+    </BoardCard>
+  )
 }

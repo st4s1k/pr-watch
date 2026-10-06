@@ -10,14 +10,10 @@ for the dev board's Tools in flight card: `runner/tools-flight.py build --item "
 
 ## Queue (in order)
 
-1. **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* The
-   maintainer: "I don't like the expanded layout look, usage occupies so much empty space"; the mockup accepted
-   ("ok", 2026-10-07). Watch under the two top columns (both open: side by side; narrow: under its card); no card
-   stretches to match the other column.
-2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+1. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+2. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -47,3 +43,6 @@ Built on branch tools-batch1; each merges into the live folder after the layout 
   runner's and the bug runner's sessions: model (Claude Code's own list), effort (low to max), workflows, each a button;
   state/sessions.json, read by session() as each session starts (--model, --effort; workflows on: the build's review as
   one workflow); Watch and the queue.log line say what a session runs on. Live at the next runner restart.
+- **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* Watch is a card of
+  its own: wide, under the two top columns across the full width (both open: side by side); narrow, under its In flight
+  card; the top columns end at their own height, no card stretches.

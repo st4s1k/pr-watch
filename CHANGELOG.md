@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.85.4 · 2026-10-06
 
 ### The test that Settings is in sections with a sidebar passes again
 - **Fixed** The test that every Settings field is in exactly one section failed since "Model per review"

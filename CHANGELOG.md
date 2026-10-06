@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Beta updates: each version at once, for who opts in
+- **Added** ⚙ Settings → Updates → **Beta updates**, off by default. On, you get each new version as soon as it is
+  built, before its full tests have run; Update, its dialog and What's new say "beta" next to such a version
+  ("v1.79.0 beta"). Off, an update takes only versions whose full tests passed, in the app and in a git checkout.
+- **Added** `bin/release.sh --prerelease` publishes a version as a beta (a pre-release on GitHub), and
+  `bin/release.sh --promote vX.Y.Z` makes it a full release, in one call, once its full tests pass.
+- **Changed** With Beta updates off, a git checkout takes only a release tag whose full release is out on GitHub,
+  never one whose release is a draft or not made yet.
+
 ## v1.78.5 · 2026-10-06
 
 ### The test that what waits for a review is the queue passes again

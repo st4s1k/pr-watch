@@ -533,11 +533,8 @@ def validate(raw, remote=True):
     check("me", text("me"))
     check("label", text("label"))
     clean["check_interval"] = number("check_interval")
-    clean["notifications"] = bool(given("notifications"))
-    clean["auto_update"] = bool(given("auto_update"))
-    clean["update_show_whats_new"] = bool(given("update_show_whats_new"))
-    clean["session_list"] = bool(given("session_list"))
-    clean["phone_access"] = bool(given("phone_access"))
+    for switch in ("notifications", "auto_update", "update_beta", "update_show_whats_new", "session_list", "phone_access"):
+        clean[switch] = bool(given(switch))
     for key in ("state_dir", "tickets_dir"):
         if not creatable(text(key)):
             errors[key] = "cannot be created here"
@@ -1009,7 +1006,7 @@ def update_line(config, now):
                            "It is tried again in 30 min at most; Check for updates looks now.")
     if not info.get("checkedAt"):
         return health_line("updates", "Updates", "green", "no look yet" + off)
-    found = (f"{info['newVersion']} is available" if info.get("behind") else "up to date" if info.get("newVersion")
+    found = (f"{info['newVersion']} is available" if info.get("behind") else "up to date" if info.get("newVersion") or info.get("betasOnly")
              else f"no release{' with its DMG' if info.get('app') else ''} on {info.get('ref')} yet")
     age = span((now - prwatch.parse_stamp(info["checkedAt"])).total_seconds())
     return health_line("updates", "Updates", "green", f"last look {age} ago: {found}{off}")

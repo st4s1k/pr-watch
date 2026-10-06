@@ -1555,13 +1555,63 @@ class QuickLook(Copies):
                                             for tag in tags])
 
     def start(self, minutes):
-        """One start of the watcher `minutes` from now. Returns the release-list requests it made."""
+        """One start of the watcher `minutes` from now. Returns the quick looks it made: its conditional requests
+        for the release list (a full look also reads the list, for the tags GitHub marks as pre-releases)."""
         calls = len(self.box.calls())
         moment = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
         started = self.cycle(PR_WATCH_NOW=moment)
         self.assertEqual(started.returncode, 0, started.stderr)
         return [call["args"] for call in self.box.calls()[calls:]
-                if "repos/acme/pr-watch/releases?per_page=30" in call["args"]]
+                if "repos/acme/pr-watch/releases?per_page=30" in call["args"] and "-i" in call["args"]]
+
+    def entries(self, *releases):
+        """The fake gh's release list of acme/pr-watch: (tag, kind) each, kind "full", "beta" or "draft"."""
+        self.box.releases("acme/pr-watch", [{"tag_name": tag, "draft": kind == "draft", "prerelease": kind != "full",
+                                             "assets": []} for tag, kind in releases])
+
+    def test_a_beta_tag_is_taken_only_with_beta_updates_on(self):
+        """Beta updates (update_beta, off by default): off, a checkout takes only a tag the release list shows as a
+        published full release; one whose release is not made yet (bin/release.sh pushes the tag first), a draft or
+        a pre-release waits. Turned on, it is taken at once, from the marks the last look read; promoted, it is
+        taken with it off too."""
+        self.commit("v2", V110, V100, tag="v1.1.0", push=True)
+        for kinds, why in (((), "its release not made yet"), ((("v1.1.0", "draft"),), "a draft"),
+                           ((("v1.1.0", "beta"),), "a pre-release")):
+            with self.subTest(why=why):
+                self.entries(*kinds, ("v1.0.0", "full"))
+                info = self.update_py("check")
+                self.assertEqual((info["newVersion"], info["behind"], info["fullReleases"]), ("v1.0.0", 0, ["v1.0.0"]))
+        self.assertEqual(info["betas"], ["v1.1.0"])
+        read = [call["args"] for call in self.box.calls() if call["args"] == ["api", "repos/acme/pr-watch/releases?per_page=30"]]
+        self.assertEqual(len(read), 3, "each look read the list once")
+        self.entries(("v1.1.0", "beta"))                     # betas only: v1.0.0 off the page, and no Latest here
+        info = self.update_py("check")
+        self.assertEqual((info["newVersion"], info["behind"], info["betasOnly"]), (None, 0, True))
+        self.assertNotIn("No release to update to yet", self.box.state_file("errors.log"), "betas are releases too")
+        self.assertIn("up to date", self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"),
+                                                  "summary"], cwd=self.installed).stdout)
+        self.box.edit_config(lambda c: c.update(update_beta=True))
+        info = self.update_py("status")                      # no network: the marks the last look kept
+        self.assertEqual((info["newVersion"], info["behind"]), ("v1.1.0", 1))
+        self.box.edit_config(lambda c: c.update(update_beta=False))
+        self.entries(("v1.1.0", "full"), ("v1.0.0", "full"))  # promoted: a full release now
+        info = self.update_py("check")
+        self.assertEqual((info["newVersion"], info["behind"], info["betas"]), ("v1.1.0", 1, []))
+        self.assertEqual(self.box.mutations(), [])
+
+    def test_update_takes_the_newest_full_release_and_keeps_the_marks_it_read(self):
+        """A beta out since the last look: Update installs the full release before it, and after it nothing is
+        offered (the marks its own look read, not the last look's)."""
+        self.commit("v2", V110, V100, tag="v1.1.0", push=True)
+        self.entries(("v1.1.0", "full"), ("v1.0.0", "full"))
+        self.assertEqual(self.update_py("check")["newVersion"], "v1.1.0")
+        self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
+        self.entries(("v1.2.0", "beta"), ("v1.1.0", "full"), ("v1.0.0", "full"))
+        result = self.update_py("apply")
+        self.assertEqual((result["ok"], result["to"]), (True, "v1.1.0"), result)
+        self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.git(self.installed, "rev-parse", "v1.1.0^{commit}"))
+        self.assertEqual((self.saved()["newVersion"], self.saved()["behind"], self.saved()["betas"]), ("v1.1.0", 0, ["v1.2.0"]))
+        self.assertEqual(self.update_py("status")["behind"], 0, "no beta offered after it")
 
     def test_a_new_release_is_seen_within_5_minutes(self):
         self.assertEqual(self.start(0), [], "the first start: the full look (git), no quick look")
@@ -1599,7 +1649,8 @@ class QuickLook(Copies):
         self.assertTrue(tick(0), "the first check")
         checked = self.box.state_file(".pr-watchd.last")
         self.assertEqual(tick(2), [], "nothing due: nothing")
-        self.assertEqual(tick(5), [["api", "-i"]], "the quick look alone: no PR check")
+        self.assertEqual(tick(5), [["api", "-i"], ["api", "repos/acme/pr-watch/releases?per_page=30"]],
+                         "the quick look, and the full look it starts (the list's pre-releases): no PR check")
         self.assertEqual(self.box.state_file(".pr-watchd.last"), checked)
 
 
@@ -1820,6 +1871,45 @@ class Release(Copies):
         self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
         self.assertEqual((len(self.created()), self.uploaded()), (1, []))
         self.assertNotIn("--draft", self.created()[0]["args"], "published at once: the workflow attaches the DMG")
+
+    def test_a_beta_is_published_as_a_pre_release_and_promoted_once_its_tests_passed(self):
+        """--prerelease: only installs with Beta updates on take it; --promote vX.Y.Z: a full release, and GitHub's
+        latest, in one call, with no other check (the tests job ran the tests at that tag)."""
+        result = self.release("v1.1.0", "--prerelease")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        [created] = self.created()
+        self.assertIn("--prerelease", created["args"])
+        self.assertIn("--draft", created["args"], "a draft until its DMG is attached, as any")
+        self.assertIn("released v1.1.0 as a pre-release (beta): bin/release.sh --promote v1.1.0 once its tests pass",
+                      result.stdout)
+        os.remove(self.ran)
+        result = self.release("--promote", "v1.1.0", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("dry run: would make v1.1.0 a full release: gh release edit v1.1.0 --prerelease=false --latest",
+                      result.stdout)
+        before = len(self.box.mutations())
+        result = self.release("--promote", "v1.1.0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("v1.1.0 is a full release now: every install takes it", result.stdout)
+        self.assertEqual([(entry["path"], entry["args"][3:]) for entry in self.box.mutations()[before:]],
+                         [("release edit v1.1.0", ["--prerelease=false", "--latest"])])
+        self.assertFalse(os.path.exists(self.ran), "no tests run to promote")
+        self.assertEqual(self.tags(self.remote), ["v1.0.0", "v1.1.0"], "nothing pushed")
+
+    def test_a_promote_that_fails_is_reported_and_not_tried_again(self):
+        self.box.flaky({"match": "release edit", "times": 1, "error": "HTTP 502: Bad Gateway"})
+        result = self.release("--promote", "v1.1.0")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("v1.1.0 is still a pre-release; make it a full release by hand: gh release edit v1.1.0 "
+                      "--prerelease=false --latest", result.stderr)
+        edits = [call for call in self.box.calls() if call["args"][:2] == ["release", "edit"] and "flaky" not in call]
+        self.assertEqual(len(edits), 1, "sent once, never again")
+        [record] = map(json.loads, self.box.state_file("errors.log").splitlines())
+        self.assertEqual((record["source"], record["severity"], record["message"]),
+                         ("release", "error", "Release v1.1.0: it is still a pre-release"))
+        for args in (("--promote", "1.1"), ("v1.1.0", "--prerelease", "--promote")):
+            with self.subTest(args=args):
+                self.assertNotEqual(self.release(*args).returncode, 0)
 
     def test_a_release_gh_does_not_create_is_reported(self):
         """The tag is pushed, the release not made: it says so, with the command, and the Errors panel has it."""

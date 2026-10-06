@@ -2048,7 +2048,8 @@ class Pages(unittest.TestCase):
     def test_dont_show_after_updates_gives_the_short_note_and_settings_turns_it_back(self):
         """The opened-by-itself What's new has "Don't show this after updates" left of Close, with a "?" whose
         tooltip says how to turn it back on (hover, Tab, tap). Checked and closed: update_show_whats_new false, and
-        the next update shows the short note. Opened by hand: no box. Settings → Updates turns it back on."""
+        the next update shows the short note. Opened by hand: no box. Settings → Updates turns it back on; Beta
+        updates there, off by default, saves with it."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -2080,11 +2081,14 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgLoaded && !!document.getElementById('f_update_show_whats_new')")
         self.assertFalse(page.js("$('f_update_show_whats_new').checked"))
+        self.assertFalse(page.js("$('f_update_beta').checked"), "Beta updates: off by default")
         page.click("#f_update_show_whats_new")
+        page.click("#f_update_beta")
         page.click("#cfgSave")
         page.wait("!$('settings').classList.contains('open')")
         with open(box.config) as source:
-            self.assertIs(json.load(source)["update_show_whats_new"], True)
+            saved = json.load(source)
+        self.assertEqual((saved["update_show_whats_new"], saved["update_beta"]), (True, True))
         self.after_update(page, "v0.0.3", shows=True, box=box)
         page.wait(self.WN_OPEN)
         self.assertEqual(page.errors(), [])
@@ -2855,12 +2859,12 @@ class Pages(unittest.TestCase):
                         "auto_review.stay_open_minutes", "auto_review.open_channel", "auto_review.channel_hours", "auto_review.model", "auto_review.effort"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
-            "updates": ["auto_update", "update_show_whats_new", "update_check_interval"],
+            "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
             "claude": ["session_list", "permField"],
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,39,39",
+                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,40,40",
                          "every field once, each in a section")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
@@ -5860,6 +5864,11 @@ class Pages(unittest.TestCase):
         show_update(auto=False)                           # no dot and no "auto-update on" while it is off
         self.assertIsNone(page.js("document.querySelector('#versionBtn .auto')"))
         self.assertNotIn("auto-update", page.js("document.getElementById('versionBtn').title"))
+        title = page.js("state.update.betas = ['v1.11.0']; window.offer = 'v1.11.0'; renderVersion();"   # Beta updates on
+                        " document.getElementById('updBtn').title")
+        self.assertEqual(title, "A new version is available: v1.11.0 beta")
+        self.assertEqual(page.js("[whatsNew.named('v1.11.0', ['v1.11.0']), whatsNew.named('v1.10.0', ['v1.11.0']),"
+                                 " whatsNew.named('v1.10.0')]"), ["v1.11.0 beta", "v1.10.0", "v1.10.0"])
         self.assertEqual(page.errors(), [])
 
     # the chip's longest everyday texts: 30m and 1h count down in minutes; Manual has its hand and the time alone

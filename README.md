@@ -15,7 +15,7 @@
 
 **The app** (for most people):
 
-1. Download `PR-Watch-vX.Y.Z.dmg` from the newest release.
+1. Download `PR-Watch-vX.Y.Z.dmg` from the release marked Latest (a Pre-release is a beta, before its full tests).
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications.
 3. macOS blocks the first launch once, because the app is not signed: click **Done**, then **Open Anyway** in
    System Settings → Privacy & Security. Step by step:
@@ -25,7 +25,8 @@ The first launch opens the setup. It checks what your Mac needs (`gh` and its lo
 a **Fix** button, then asks for your repos.
 
 A new release shows an **Update** button (or installs by itself with auto-update on). The app then restarts by itself
-within seconds; the page says so first.
+within seconds; the page says so first. Each version is a beta until its full tests pass; ⚙ Settings → Updates →
+**Beta updates** (off by default) gets it at once.
 
 **From a git checkout** (to change the code): `git clone <this repo> ~/pr-watch`, then double-click
 **`Install PR Watch.command`** in that folder. The setup opens in your browser.

@@ -138,7 +138,7 @@ DEFAULTS = {
     "approval_skip_checks": [],
     "update_check_interval": 21600,
     "update_branch": "",
-    "auto_update": False,
+    "auto_update": False, "update_beta": False,         # update_beta: pre-releases too (Beta updates, ghreleases.py)
     "update_show_whats_new": True,                      # What's new opens by itself after an update
     "session_list": False,
     "phone_access": False,                              # Open on your phone, on the same Wi-Fi (phone.py)

@@ -1,6 +1,7 @@
-"""progressrunner.py: the two runners as progress.py reads them now: their own lines in queue.log and their processes,
-the build session and its last note, the suites and the release being cut, why a runner stopped or pauses, the tests
-job, and the bug runner as one block."""
+"""progressrunner.py: the two PR Watch runners as progress.py reads them now: their own lines in queue.log and their
+processes, the build session and its last note, the suites and the release being cut, why a runner stopped or pauses,
+the tests job, and the bug runner as one block. The tools runner's lines ("[tools] ") are neither's: progresstools.py
+reads them."""
 import datetime
 import glob
 import json
@@ -14,6 +15,7 @@ from progressflight import build_minutes, built_waiting, shipping, size_kind
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
 BUGS = "[bugs] "                                     # the bug runner's lines in queue.log start with it (LANE=bugs)
 ERRORS = "errors: "                                  # the errors loop's (run-queue.sh errors): neither runner's
+TOOLS = "[tools] "                                   # the tools runner's (runner/tools-runner.sh): neither runner's
 SETTLED = re.compile(r"ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
 
 
@@ -31,11 +33,11 @@ def of_job(pid, table):
 
 
 def lanes(log, job):
-    """(the feature runner's lines, the bug runner's lines): the tests job's and the errors loop's left out, the bug
-    runner's "[bugs] " taken off, so one reader serves both."""
+    """(the feature runner's lines, the bug runner's lines): the tests job's, the errors loop's and the tools runner's
+    left out, the bug runner's "[bugs] " taken off, so one reader serves both."""
     items, bugs = [], []
     for i, l in enumerate(log):
-        if i in job or l[17:].startswith(ERRORS):
+        if i in job or l[17:].startswith((ERRORS, TOOLS)):
             continue
         if l[17:].startswith(BUGS) and stamp(l):
             bugs.append(l[:17] + l[17 + len(BUGS):])
@@ -44,10 +46,22 @@ def lanes(log, job):
     return items, bugs
 
 
-def bug_tree(table):
-    """The processes the bug runner started (its tmux session pr-watch-bugs and all under it): its loop, its build
-    and fix sessions, its push and release. Both runners run the same script with the same arguments."""
-    roots = set(run("tmux", "list-panes", "-t", "pr-watch-bugs", "-F", "#{pane_pid}").split())
+def tagged(log, tag):
+    """The lines of the runner whose queue.log lines start <tag>, the tag taken off."""
+    return [l[:17] + l[17 + len(tag):] for l in log if l[17:].startswith(tag) and stamp(l)]
+
+
+def planned(session):
+    """That runner is in a planned restart (run-queue.sh restart: its mark .restart-<tmux session>, younger than 3 h):
+    no red stop, no amber."""
+    mark = os.path.join(S, ".restart-" + session)
+    return os.path.exists(mark) and time.time() - os.path.getmtime(mark) < 3 * 3600
+
+
+def tree_of(table, session):
+    """The processes a runner started (its tmux session and all under it): its loop, its build and fix sessions, its
+    push and release."""
+    roots = set(run("tmux", "list-panes", "-t", session, "-F", "#{pane_pid}").split())
     children = {}
     for pid, ppid, _, _ in table:
         children.setdefault(ppid, []).append(pid)
@@ -59,6 +73,11 @@ def bug_tree(table):
             todo += children.get(pid, [])
     return found
 
+
+def bug_tree(table):
+    """The bug runner's processes (tmux pr-watch-bugs): both PR Watch runners run the same script with the same
+    arguments, so only their tmux session tells them apart."""
+    return tree_of(table, "pr-watch-bugs")
 
 def note_of(pid):
     """A runner session's last words (its latest text), from its own transcript: both runners write live.log at once."""
@@ -227,8 +246,7 @@ def bug_runner(lines, table, tree, own, items):
     ship = shipping(lines, "", rel)
     shipping_now = bool(ship and not ship.get("parked") and not all(ship[k] == "done" for k in ("check", "push", "release")))
     last = lines[-1] if lines else ""
-    mark = os.path.join(S, ".restarting")                 # a planned restart (run-queue.sh restart, a relayout): no
-    restarting = os.path.exists(mark) and time.time() - os.path.getmtime(mark) < 3 * 3600   # red stop, no amber
+    restarting = planned("pr-watch-bugs")                 # a planned restart (run-queue.sh restart): no red stop, no amber
     stop = None if alive or restarting else stopped(lines)
     if restarting and (not alive or os.path.exists(paths.STOP_BUGS)):
         state = "restarting"

@@ -3,7 +3,7 @@
 
   1. the model the latest session of that lane started with no --model ran on: runner/live.py keeps it from Claude
      Code's stream (its init event) in <answer>.model; run-queue.sh's session() writes <answer>.how, "default · …" on
-     its first line and the lane (runner, bugs) on its second
+     its first line and the lane (runner, bugs, tools) on its second
   2. before any such session: Claude Code's own setting, as PR Watch's bin/claudedefaults.py reads it: ANTHROPIC_MODEL
      in settings.json's "env", then in the environment, then settings.json's "model"
   3. neither: "" (the board says "not known yet")
@@ -38,8 +38,11 @@ def name(model):
     return words + (f" {big.group(1)}M" if big and words else "")
 
 
+LANES = (("", "runner"), ("bugs", "bugs"), ("tools", "tools"))   # the settings' key and the .how file's lane
+
+
 def from_sessions(lane, folder, part="model", model="default"):
-    """What the latest session of <lane> ("runner" or "bugs") run on the default kept of it, "" for none: part "model",
+    """What the latest session of <lane> ("runner", "bugs", "tools") run on the default kept of it, "" for none: part "model",
     the model one run with no --model ran on; part "effort", the effort one run with no --effort on <model> ran at."""
     for how in sorted(glob.glob(os.path.join(folder, "*.how")), reverse=True)[:LOOKED]:
         try:
@@ -92,18 +95,19 @@ def claude_dir_of(claude_dir):
 
 
 def words(sessions_folder, claude_dir=None, env=None):
-    """{"": the runner's default in words, "bugs": the bug runner's}; "" where it is not known yet."""
+    """{"": the runner's default in words, "bugs": the bug runner's, "tools": the tools runner's}; "" where it is not
+    known yet."""
     claude_dir = claude_dir_of(claude_dir)
     own = name(from_settings(claude_dir, os.environ if env is None else env))
-    return {key: name(from_sessions(lane, sessions_folder)) or own for key, lane in (("", "runner"), ("bugs", "bugs"))}
+    return {key: name(from_sessions(lane, sessions_folder)) or own for key, lane in LANES}
 
 
 def efforts(sessions_folder, settings, claude_dir=None, env=None):
-    """{"": which effort the runner's "default" is, "bugs": the bug runner's}, for the model each lane is set to
-    (settings: runner/settings.py's read); "" where it is not known yet."""
+    """{"": which effort the runner's "default" is, "bugs": the bug runner's, "tools": the tools runner's}, for the
+    model each lane is set to (settings: runner/settings.py's read); "" where it is not known yet."""
     claude_dir = claude_dir_of(claude_dir)
     out = {}
-    for key, lane in (("", "runner"), ("bugs", "bugs")):
+    for key, lane in LANES:
         model = ((settings or {}).get(key) or {}).get("model") or "default"
         seen = from_sessions(lane, sessions_folder, "effort", model)
         model_id = from_sessions(lane, sessions_folder, "model", model) or (

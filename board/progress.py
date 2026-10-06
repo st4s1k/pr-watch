@@ -9,8 +9,8 @@ Keeps the time of the last call in state/.progress-seen; --peek leaves it as it 
 with its output. --tests-job reads another tests-job.json (a check of each state).
 
 --json: everything the dev board mod (devboard/) draws, as one object: runner, watchdog, build, flight, tests job,
-sessions, queue, releases, usage, PR Watch's error records the runner triaged (errors), the tools' own queue and
-its item in flight (tools) and the log's last lines. The mod only draws it; it fetches main at most once a minute.
+sessions, queue, releases, usage, PR Watch's error records the runner triaged (errors), the tools' own queue, its
+item in flight and the tools runner (tools) and the log's last lines. The mod only draws it; it fetches main at most once a minute.
 
 This file puts the read together and says it in words; the readers are its parts beside it: progressrunner.py,
 progressflight.py, progresslists.py, progresserrors.py and progresstools.py, on what they share in progressbase.py."""
@@ -30,8 +30,8 @@ from progresslists import held, queue, release_subjects, releases, sessions, usa
 import defaultmodel  # noqa: E402
 import progresstools  # noqa: E402
 import settings  # noqa: E402   runner/settings.py: the runners' session settings (state/sessions.json)
-from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, releasing, rerunning,  # noqa: E402
-                            stopped, suites, testing, tests_job)
+from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, planned, releasing,  # noqa: E402
+                            rerunning, stopped, suites, testing, tests_job, tree_of)
 
 SEEN = os.path.join(S, ".progress-seen")
 FETCHED = os.path.join(S, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
@@ -80,7 +80,7 @@ def main():
     data["testing"] = testing(mine, durations)
     data["rerunning"] = rerunning(mine)
     data["releasing"] = releasing(table, tree)
-    own, other, elsewhere = sessions(table, tree) if JSON else ([], [], 0)
+    own, other, elsewhere = sessions(table, tree, tree_of(table, "pr-watch-tools-runner")) if JSON else ([], [], 0)
     data["building"] = building(items, table, own, tree)
     tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
     data["waiting"] = built_waiting(items, data["building"], tested)
@@ -88,8 +88,7 @@ def main():
     last = items[-1] if items else ""
     running = bool([p for p in procs(r"run-queue.sh (loop|push|ship|fix)", table=table)   # a hand restart (push or ship
                     if p[2] not in tree])                                                 # first, then start) runs too
-    mark = os.path.join(S, ".restarting")               # run-queue.sh restart: stops after its item, starts at once
-    restarting = os.path.exists(mark) and now.timestamp() - os.path.getmtime(mark) < 3 * 3600
+    restarting = planned("pr-watch-queue")              # run-queue.sh restart: stops after its item, starts at once
     data["runner"] = {"running": running or restarting, "last": last[11:], "paused": paused(items), "restarting": restarting,
                       "stopped": None if running or restarting else stopped(items)}
     data["failing"] = failing(items)
@@ -118,7 +117,7 @@ def main():
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-10:])[::-1]   # the board scrolls them
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
         data["errors"], data["errors_counts"] = errors(log)   # the Errors card: what the runner's triage made of each
-    data["tools"] = progresstools.tools()                 # the tools' own queue (work.md) and its item in flight
+    data["tools"] = progresstools.tools(log, table)       # the tools' own queue (work.md), its item in flight, its runner
     data["settings"] = settings.read()                    # each runner's sessions: model, effort, workflows
     data["default_model"] = defaultmodel.words(os.path.join(T, "sessions"))   # and which model "default" is
     data["default_effort"] = defaultmodel.efforts(os.path.join(T, "sessions"), data["settings"])   # and which effort

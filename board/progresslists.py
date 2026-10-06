@@ -162,16 +162,17 @@ def how(answer):
         return ""
 
 
-def sessions(table, tree):
+def sessions(table, tree, tools_tree=frozenset()):
     """The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug
-    runner's, errors for the errors loop's triage) and the other Claude Code sessions in pr-watch's development
-    folders (claude agents --json; the rest, the installed PR Watch's reviews among them, only counted)."""
+    runner's, tools for the tools runner's, errors for the errors loop's triage) and the other Claude Code sessions in
+    pr-watch's development folders (claude agents --json; the rest, the installed PR Watch's reviews among them, only
+    counted)."""
     labels = {}
     for pid, ppid, _, command in table:
         m = re.search(r"live\.py (\S+) (\S+)$", command)
         if m:
             labels[ppid] = m.group(2)
-    lane = lambda pid, label: "bugs" if pid in tree else "errors" if label == "triage" else ""
+    lane = lambda pid, label: "bugs" if pid in tree else "tools" if pid in tools_tree else "errors" if label == "triage" else ""
     own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": lane(pid, labels[ppid]),
             "steps": steps(answer), "how": how(answer)}
            for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels

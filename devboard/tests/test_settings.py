@@ -21,7 +21,8 @@ import settings as S  # noqa: E402
 
 CLAUDE = """#!/bin/bash
 printf '%s\\n' "$@" > "$ARGS"
-echo '{"type":"result","result":"READY abc1234 build"}'
+pwd > "$ARGS.cwd"
+echo "{\\"type\\":\\"result\\",\\"result\\":\\"${ANSWER:-READY abc1234 build}\\"}"
 """
 
 
@@ -41,6 +42,10 @@ class Line(unittest.TestCase):
                                             capture_output=True, text=True).stdout
             self.assertEqual(run("", "--says-default"), "default default off\n")
             self.assertEqual(run("bugs", "--says-default"), "default default off\n")
+            with open(os.path.join(d, "state", "sessions.json"), "w") as f:      # paths.py made state/ in the copy
+                json.dump({"tools": {"model": "opus", "effort": "low", "workflows": True}}, f)
+            self.assertEqual(run("tools", "--says-default"), "opus low on\n")        # the tools runner's own lane
+            self.assertEqual(run("", "--says-default"), "default default off\n")
             self.assertEqual(run(""), "default xhigh off\n")       # a loop from before: claude takes no --effort default
 
 
@@ -48,10 +53,12 @@ class Read(unittest.TestCase):
     def test_what_the_board_wrote_each_part_checked_the_defaults_otherwise(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "sessions.json")
-            self.assertEqual(S.read(path), {"": S.DEFAULT, "bugs": S.DEFAULT})
+            self.assertEqual(S.read(path), {"": S.DEFAULT, "bugs": S.DEFAULT, "tools": S.DEFAULT})
             write(path, json.dumps({"": {"model": "opus[1m]", "effort": "max", "workflows": True},
-                                    "bugs": {"model": "x; rm -rf /", "effort": "huge", "workflows": "yes"}}))
-            self.assertEqual(S.read(path), {"": {"model": "opus[1m]", "effort": "max", "workflows": True}, "bugs": S.DEFAULT})
+                                    "bugs": {"model": "x; rm -rf /", "effort": "huge", "workflows": "yes"},
+                                    "tools": {"model": "sonnet", "effort": "high"}}))
+            self.assertEqual(S.read(path), {"": {"model": "opus[1m]", "effort": "max", "workflows": True}, "bugs": S.DEFAULT,
+                                            "tools": {"model": "sonnet", "effort": "high", "workflows": False}})
             write(path, "not json")
             self.assertEqual(S.read(path)["bugs"], S.DEFAULT)
 
@@ -94,10 +101,10 @@ class Session(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home)
 
-    def session(self, settings, label="build", lane=""):
+    def session(self, settings, label="build", lane="", **more):
         if settings is not None:
             write(os.path.join(self.tools, "state", "sessions.json"), json.dumps(settings))
-        env = dict(os.environ, HOME=self.home, LANE=lane, ARGS=self.args, PATH=self.bin + ":" + os.environ["PATH"])
+        env = dict(os.environ, HOME=self.home, LANE=lane, ARGS=self.args, PATH=self.bin + ":" + os.environ["PATH"], **more)
         script = 'eval "$(sed \'/^case "${1:-}" in/,$d\' run-queue.sh)"; session "Do the task." ' + label
         r = subprocess.run(["/bin/bash", "-c", script, "./run-queue.sh"], cwd=self.tools, env=env, capture_output=True, text=True)
         with open(self.args) as f:
@@ -127,6 +134,18 @@ class Session(unittest.TestCase):
         self.assertTrue(line.endswith("· default · default · workflows off"))
         _, args, _ = self.session({"": {"effort": "default"}})                # default picked: no --effort either
         self.assertNotIn("--effort", args)
+
+    def test_the_tools_runner_reads_its_own_lane_runs_in_its_folder_and_its_parked_answer_is_a_result(self):
+        folder = os.path.realpath(tempfile.mkdtemp(dir=self.home))
+        settings = {"": {"model": "opus"}, "tools": {"model": "sonnet", "effort": "high"}}
+        r, args, line = self.session(settings, lane="tools", SESSION_DIR=folder, ANSWER="PARKED the look is not settled")
+        self.assertEqual((args[args.index("--model") + 1], args[args.index("--effort") + 1]), ("sonnet", "high"))
+        with open(self.args + ".cwd") as f:
+            self.assertEqual(os.path.realpath(f.read().strip()), folder)                  # its worktree, not ~/Workspace/pr-watch
+        self.assertRegex(line, r"  build session: PARKED the look is not settled · .* · sonnet · high · workflows off$")
+        hows = [f for f in os.listdir(os.path.join(self.tools, "sessions")) if f.endswith(".how")]
+        with open(os.path.join(self.tools, "sessions", hows[0])) as f:
+            self.assertEqual(f.read().splitlines()[1], "tools")
 
     def test_workflows_on_a_build_prompt_allows_one_workflow_for_its_review_and_no_other_session_gets_it(self):
         _, args, line = self.session({"": {"workflows": True}})

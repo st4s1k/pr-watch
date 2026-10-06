@@ -6,11 +6,11 @@
 
 A job is a part of one test class: every class is cut into parts of at most PART tests, dealt out in turn (the
 1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time. A class with a shared
-fixture (setUpClass) sets it up once per part, but costs little there: install.sh runs once per starting state for the
-whole run and every other part gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from tests/run.sh), and a
-part starts one Chrome, each test's page a private window of its own (tests/browser.py). The jobs start in the
-listing's order, at most TEST_JOBS at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the
-other.
+fixture (setUpClass) sets it up once per part, so its parts are larger (SHARED_PART): its dashboard starts once per
+part, with the cards' read before it. install.sh runs once per starting state for the whole run and every other part
+gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from tests/run.sh), and a part starts one Chrome, each
+test's page a private window of its own (tests/browser.py). The jobs start in the listing's order, at most TEST_JOBS
+at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the other.
 
 Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
 real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh, which
@@ -38,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 PART = 6
+SHARED_PART = 12                                      # a class with a setUpClass: test_pages.Pages, test_app.Built ...
 NO_SCREEN = os.path.join(TESTS, "noscreen")          # osascript and terminal-notifier that refuse, first on PATH
 NOTICES, SHOWN = "notifications.log", "screen.log"   # in a job's folder: its notifications, and what it tried to show
 FAILED_LOAD = "unittest.loader._FailedTest."        # a name unittest could not load: run as its own job
@@ -49,8 +50,9 @@ TRAILER = "\n" + "-" * 70 + "\nRan "
 
 def listing(names):
     """Prints the tests of the names (every tests/test_*.py without any) as JSON lines, in unittest's order:
-    each test's id and its class. This imports the test modules, so it runs in a process of its own. A name
-    that does not load is listed as it is, so its job shows the error."""
+    each test's id, its class and whether that class sets up a shared fixture (setUpClass). This imports the test
+    modules, so it runs in a process of its own. A name that does not load is listed as it is, so its job shows the
+    error."""
     sys.path.insert(0, REPO)
     loader = unittest.TestLoader()
     if names:
@@ -67,17 +69,24 @@ def listing(names):
                 failed = name or test.id()[len(FAILED_LOAD):]
                 print(json.dumps({"id": failed, "class": failed}))
             else:
-                print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0]}))
+                print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0], "shared": shared(test)}))
 
 
-def plan(tests, part=PART):
-    """[(label, [test ids])]: each class cut into parts of at most `part` tests, in the listing's order."""
-    classes = {}
+def shared(test):
+    """True when the test's class sets up a fixture for all its tests (its own setUpClass)."""
+    return type(test).setUpClass.__func__ is not unittest.TestCase.setUpClass.__func__
+
+
+def plan(tests, part=PART, shared_part=SHARED_PART):
+    """[(label, [test ids])]: each class cut into parts of at most `part` tests, `shared_part` for a class with a
+    shared fixture, in the listing's order."""
+    classes, sizes = {}, {}
     for test in tests:
         classes.setdefault(test["class"], []).append(test["id"])
+        sizes[test["class"]] = shared_part if test.get("shared") else part
     jobs = []
     for name, ids in classes.items():
-        count = -(-len(ids) // part)
+        count = -(-len(ids) // sizes[name])
         label = name[len("tests."):] if name.startswith("tests.") else name
         for index in range(count):
             jobs.append((f"{label} {index + 1}/{count}" if count > 1 else label, ids[index::count]))

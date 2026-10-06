@@ -401,7 +401,7 @@ class Sandbox:
     # ---------- changing the fixtures ----------
     @contextlib.contextmanager
     def fake_gh_lock(self):
-        """The fake gh's own lock (tests/fake-gh/gh, Locked): it reads, changes and writes a fixture under it (a
+        """The fake gh's own lock (tests/fake-gh/fakegh.py, Locked): it reads, changes and writes a fixture under it (a
         review posted, a comment, a thread resolved)."""
         with open(os.path.join(self.fake, ".lock"), "w") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
@@ -418,9 +418,9 @@ class Sandbox:
             write_whole(path, data, spare=spare)
 
     def flaky(self, *entries):
-        """fixtures/flaky.json, the calls that fail next ({"match", "times", "error"}: tests/fake-gh/gh), under the fake
-        gh's lock and whole: a gh that counts a try down meanwhile never reads it empty (it dies on that) and never
-        writes back what it read before the test's entries."""
+        """fixtures/flaky.json, the calls that fail next ({"match", "times", "error"}: tests/fake-gh/fakegh.py), under
+        the fake gh's lock and whole: a gh that counts a try down meanwhile never reads it empty (it dies on that) and
+        never writes back what it read before the test's entries."""
         with self.fake_gh_lock():
             write_whole(os.path.join(self.fake, "fixtures", "flaky.json"), list(entries))
 

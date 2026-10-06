@@ -1,7 +1,7 @@
 """Conditional GitHub reads (bin/ghreads.py): a plain REST read through prwatch.gh goes with the ETag of its last
 answer, and GitHub's 304 for an unchanged one gives the kept answer (tiny, and not counted against the API limit).
 Through the fake gh in a sandbox: it answers -i with the head and an ETag, and an If-None-Match of that ETag with a
-304 and gh's exit 1 (tests/fake-gh/gh). Real gh's head (CRLF lines) as plain functions."""
+304 and gh's exit 1 (tests/fake-gh/fakegh.py). Real gh's head (CRLF lines) as plain functions."""
 import atexit
 import json
 import os

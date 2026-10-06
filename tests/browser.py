@@ -123,21 +123,18 @@ class Chrome:
         return not self.gone and self.proc is not None and self.proc.poll() is None
 
     def close(self):
+        """Chrome and its helpers killed, then its folder deleted. No Browser.close first: once a page has run, Chrome
+        answers it and then takes 10 s to end (exit 2), each test process's last 10 s; nothing in a folder that is
+        thrown away needs a clean exit."""
         proc = self.proc
-        if proc and proc.poll() is None:
-            try:
-                self.call("Browser.close", timeout=5)
-            except (BrowserError, OSError):
+        if proc:
+            try:                                          # its helpers too: one left would write into the folder
+                os.killpg(proc.pid, signal.SIGKILL)       # after it is deleted
+            except (ProcessLookupError, PermissionError):
                 pass
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=10)
-        if proc:
-            try:                                          # a helper that outlived the browser would write into
-                os.killpg(proc.pid, signal.SIGKILL)       # its folder after it is deleted
-            except (ProcessLookupError, PermissionError):
                 pass
         for fd in (self.writer, self.reader):
             try:

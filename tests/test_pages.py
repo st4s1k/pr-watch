@@ -2844,10 +2844,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_settings_are_in_sections_with_a_sidebar(self):
-        """Settings is in sections, most used first, Advanced apart and last; every field of the sheet is in exactly
-        one, and one section shows at a time, picked in the sidebar. Each field has one line of help, the rest
-        behind More, in place. #settings opens General; #settings/<section> and #settings/<field key> open there,
-        the cursor in the field."""
+        """Settings is in sections, most used first, Advanced apart and last; every field of the sheet and every list
+        of Model per review is in exactly one, and one section shows at a time, picked in the sidebar. Each field has
+        one line of help, the rest behind More, in place. #settings opens General; #settings/<section> and
+        #settings/<field key> open there, the cursor in the field."""
         page = self.page()
         opened = "document.getElementById('settings').classList.contains('open')"
         page.click("#gearBtn")
@@ -2872,9 +2872,13 @@ class Pages(unittest.TestCase):
             "claude": ["session_list", "permField"],
             "phone": ["phoneField"],
             "advanced": ["state_dir", "label", "update_branch"]})
-        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm [data-key]')].filter(el => !el.closest('.cfgsec > .field')).length"
-                                 " + ',' + document.querySelectorAll('#cfgForm [data-key]').length + ',' + FIELDS.length"), "0,40,40",
-                         "every field once, each in a section")
+        fields = ("(keys => [keys.filter(el => !el.closest('.cfgsec > .field')).length, keys.length, new Set(keys.map(el => el.dataset.key)).size,"
+                  " FIELDS.length, Object.keys(cfgRules).filter(key => key.startsWith('auto_review.models.')).length])"
+                  "([...document.querySelectorAll('#cfgForm [data-key]')])")
+        outside, drawn, distinct, sheet, models = page.js(fields)
+        self.assertTrue(models, "Model per review's lists come with the rules")
+        self.assertEqual([outside, drawn, distinct], [0, sheet + models, sheet + models],
+                         "every field once, each in a section: the sheet's and each kind's two lists of Model per review")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
         self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])

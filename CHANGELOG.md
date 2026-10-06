@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that Settings is in sections with a sidebar passes again
+- **Fixed** The test that every Settings field is in exactly one section failed since "Model per review"
+  (1.84.0): that item replaced Review with and Effort by a row of two lists for each of the 7 kinds of session, on
+  purpose, and the test still expected only the sheet's own fields. It now counts the sheet's fields and each kind's
+  two lists, and also checks that no field is drawn twice. Nothing changes in the app.
+
 ## v1.85.3 · 2026-10-06
 
 ### Activity: a Settings save names only what it changed

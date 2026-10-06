@@ -32,7 +32,9 @@ def inline(text, marks=()):
         if part.startswith('**'):
             out += inline(part[2:-2], marks + ({'type': 'strong'},))
         elif part.startswith('`'):
-            out.append(text_node(part[1:-1], marks + ({'type': 'code'},)))
+            # Jira rejects code combined with any mark but link (HTTP 400), so code inside bold drops the bold.
+            links = tuple(m for m in marks if m['type'] == 'link')
+            out.append(text_node(part[1:-1], links + ({'type': 'code'},)))
         elif part.startswith('['):
             label, url = re.match(r'\[([^\]]+)\]\(([^)]+)\)', part).groups()
             out.append(text_node(label, marks + ({'type': 'link', 'attrs': {'href': url}},)))

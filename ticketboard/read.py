@@ -26,7 +26,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import urllib.parse
 import urllib.request
 
@@ -143,9 +143,10 @@ class Facts:
         return jira_login()[0]
 
     def jira_issues(self, keys):
-        """Each issue's summary, type, status, assignee, last change and the keys it links to."""
+        """Each issue's summary, type, status, assignee ("you" for the person's own), last change and the keys it links to."""
         if not keys:
             return []
+        me = self._jira('/rest/api/3/myself', {}).get('accountId')
         found = self._jira('/rest/api/3/search/jql', {'jql': 'key in (%s)' % ','.join(sorted(keys)),
                                                       'fields': 'summary,issuetype,status,assignee,updated,issuelinks',
                                                       'maxResults': len(keys)})
@@ -155,12 +156,14 @@ class Facts:
             links = [(l.get('outwardIssue') or l.get('inwardIssue') or {}).get('key') for l in f.get('issuelinks', [])]
             out.append({'key': i['key'], 'summary': f.get('summary', ''), 'type': (f.get('issuetype') or {}).get('name', ''),
                         'status': (f.get('status') or {}).get('name', ''),
-                        'assignee': (f.get('assignee') or {}).get('displayName', ''), 'updated': f.get('updated', ''),
+                        'assignee': 'you' if me and (f.get('assignee') or {}).get('accountId') == me
+                        else (f.get('assignee') or {}).get('displayName', ''), 'updated': f.get('updated', ''),
                         'links': [k for k in links if k]})
         return out
 
     def jira_events(self, key):
-        """An issue's changes and comments: {at, who, kind, what, url}, oldest first."""
+        """An issue's changes {at, who, kind: change, field, from, to, url} and comments {at, who, kind: comment, what,
+        url}, oldest first; who is "you" for the person's own, and so is an assignee's to."""
         me = self._jira('/rest/api/3/myself', {}).get('accountId')
         site = self.jira_site()
         who = lambda a: 'you' if (a or {}).get('accountId') == me else (a or {}).get('displayName', '?')
@@ -170,10 +173,9 @@ class Facts:
             for h in page.get('values', []):
                 for item in h.get('items', []):
                     field = item.get('field', '')
-                    what = field + ' changed' if field in ('description', 'summary', 'Acceptance Criteria', 'environment') \
-                        else '%s: %s → %s' % (field, item.get('fromString') or '-', item.get('toString') or '-')
-                    events.append({'at': h.get('created', ''), 'who': who(h.get('author')), 'kind': 'change', 'what': what,
-                                   'url': site + '/browse/' + key})
+                    to = 'you' if field == 'assignee' and me and item.get('to') == me else item.get('toString') or ''
+                    events.append({'at': h.get('created', ''), 'who': who(h.get('author')), 'kind': 'change', 'field': field,
+                                   'from': item.get('fromString') or '', 'to': to, 'url': site + '/browse/' + key})
             if page.get('isLast', True) or not page.get('values'):
                 break
             start += len(page['values'])
@@ -1249,9 +1251,41 @@ def when(iso):
         return None
 
 
+WHOLE = ('description', 'summary', 'Acceptance Criteria', 'environment')
+
+
+def chains(events):
+    """One ticket's changes, oldest first, with each run of one field changed by one person within 10 minutes as one
+    change from the first value to the last (Closed → Reopened → In Progress → Pending is Closed → Pending)."""
+    out = []
+    for e in events:
+        last = out[-1] if out else None
+        if last and e['kind'] == 'change' == last['kind'] and e['who'] == last['who'] and e.get('field') == last.get('field') \
+                and when(e['at']) and when(last['at']) and when(e['at']) - when(last['at']) <= timedelta(minutes=10):
+            last.update(to=e['to'], at=e['at'], via=last['via'] + [e['from']])
+            continue
+        out.append(dict(e, via=[]))
+    return out
+
+
+def wording(e):
+    """A change in a few plain words: "assigned to you", "status: Closed → Pending", "description changed"."""
+    if e['kind'] == 'comment':
+        return 'comment: ' + e['what']
+    field, old, new = e.get('field', ''), e.get('from', ''), e.get('to', '')
+    if field in WHOLE:
+        return field + ' changed'
+    if field == 'assignee':
+        return 'assigned to ' + new if new else 'unassigned'
+    path = [old] + e.get('via', []) + [new] if old == new else [old, new]   # there and back: every stop
+    return field + ': ' + ' → '.join(x or '-' for x in path)
+
+
 def jira_card(facts, story_key, sub_keys, seen, synced):
-    """The story, its subtasks and the tickets they link to: status and assignee, and what changed since the board's
-    "seen" for that ticket (the person presses it), else since the story's last Jira sync. Read only."""
+    """The story, its subtasks and the tickets they link to: status and assignee ("you"), closed ones marked; and what
+    others changed since the board's "seen" for that ticket (the person presses "mark read"), else since the story's
+    last Jira sync: one line per change, a status changed several times in a row as one. The person's own changes are
+    left out: they know them. Read only."""
     try:
         own = facts.jira_issues([story_key] + list(sub_keys))
         linked = sorted({k for i in own for k in i['links']} - {i['key'] for i in own})[:12]
@@ -1261,21 +1295,28 @@ def jira_card(facts, story_key, sub_keys, seen, synced):
     rel = lambda i: 'story' if i['key'] == story_key else 'subtask' if i['key'] in sub_keys else 'linked'
     order = {'story': 0, 'subtask': 1, 'linked': 2}
     tickets = sorted(own + others, key=lambda i: (order[rel(i)], i['key']))
+    today = datetime.fromtimestamp(facts.now_ms() / 1000).astimezone().date()
+
+    def shown_at(dt):
+        dt = dt.astimezone()
+        return dt.strftime('%H:%M') if dt.date() == today else '%s %d' % (dt.strftime('%b'), dt.day)
+
     def news(t):
         base = when(seen.get(t['key'], '')) or when(synced)
         if base and when(t['updated']) and when(t['updated']) <= base:
             return []
         try:
-            return [dict(e, key=t['key'], at=when(e['at']).astimezone().strftime('%m-%d %H:%M'), sort=e['at'])
-                    for e in facts.jira_events(t['key']) if when(e['at']) and (not base or when(e['at']) > base)]
+            found = [e for e in facts.jira_events(t['key']) if when(e['at']) and (not base or when(e['at']) > base)]
         except JiraError:
             return []
+        return [{'key': t['key'], 'at': shown_at(when(e['at'])), 'who': e['who'], 'kind': e['kind'], 'what': wording(e),
+                 'url': e['url'], 'sort': e['at']} for e in chains(found) if e['who'] != 'you']
     with ThreadPoolExecutor(max_workers=6) as pool:
         events = [e for found in pool.map(news, tickets) for e in found]
     events.sort(key=lambda e: when(e.pop('sort')))
     return {'ok': True, 'why': '', 'new': len(events), 'events': events[-30:],
             'tickets': [{'key': t['key'], 'rel': rel(t), 'summary': t['summary'], 'status': t['status'],
-                         'assignee': t['assignee'], 'updated': t['updated'],
+                         'assignee': t['assignee'], 'updated': t['updated'], 'closed': t['status'].lower() in CLOSED,
                          'url': facts.jira_site() + '/browse/' + t['key']} for t in tickets]}
 
 

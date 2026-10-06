@@ -2478,6 +2478,35 @@ class Background(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.sessions(), {}, "not left on the card as open for questions")
 
+    def test_a_start_and_a_stop_are_in_sessions_log(self):
+        """Sessions: every session PR Watch starts, live or ended (bin/sessionhistory.py)."""
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertTrue(self.box.wait_for(lambda: self.locks() and self.claims(), step=0.1))
+        session = self.sessions()["pr-watch-api-215"]["session"]
+        self.stop(215)
+        lines = [json.loads(line) for line in self.box.state_file("sessions.log").splitlines()]
+        self.assertEqual([(line["event"], line["tmux"]) for line in lines],
+                         [("start", "pr-watch-api-215"), ("end", "pr-watch-api-215")])
+        self.assertEqual((lines[0]["job"], lines[0]["repo"], lines[0]["pr"], lines[0]["session"], lines[1]["why"]),
+                         ("review", "api", 215, session, "Stop from the terminal"))
+
+    def test_a_window_no_record_holds_is_a_rogue_session_in_errors_from_the_second_check(self):
+        """Only this install's (its PR_WATCH_CONFIG): another's on the same server, or yours, is left alone."""
+        for name, config in (("pr-watch-api-999", self.box.config), ("pr-watch-web-7", "/elsewhere/config.json")):
+            made = self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", name, "-e",
+                                 f"PR_WATCH_CONFIG={config}", "sleep", "600"])
+            self.assertEqual(made.returncode, 0, made.stderr)
+        self.cycle()
+        self.assertFalse([message for message in self.errors() if "rogue session" in message], "seen once: no warning")
+        self.set_clock(minutes=5)
+        self.cycle()
+        warning = "1 rogue session: tmux pr-watch-api-999 (no record holds it)"
+        self.assertIn(warning, self.errors())
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-999"])
+        self.set_clock(minutes=10)
+        self.cycle()
+        self.assertTrue(self.errors()[warning].get("recoveredAt"), "none left: recovered")
+
     def test_notifications_off_silences_a_stopped_pass(self):
         self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
         self.box.run([CTL, "notify-off"])

@@ -76,6 +76,7 @@ const pageShell = (() => {
       <button class="linkbtn" id="actionsLog" data-logs="actions" title="What pr-watch did under your name, in the Logs window">Actions log</button>
       <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
       <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: review passes, updates, settings">Activity</button>
+      <button class="linkbtn" id="sessionsBtn" title="Every Claude session PR Watch started, live or ended, and any rogue one">Sessions</button>
       <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
     </span></div>`;
 
@@ -96,6 +97,7 @@ const pageShell = (() => {
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
       <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>
       <button class="mi" id="panelErrors" title="The open errors, with their fix, here in the panel">Errors</button>
+      <a class="mi" id="panelSessions" title="Every Claude session PR Watch started, live or ended, and any rogue one, in the dashboard">Sessions</a>
       <a class="mi" id="panelSettings">Settings…<kbd>⌘,</kbd></a>
     </div>
     <div class="pgroup" id="panelQuitRow" hidden><button class="mi" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again">Quit<kbd>⌘Q</kbd></button></div>

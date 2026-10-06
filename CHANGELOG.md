@@ -6,6 +6,25 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Sessions: every session PR Watch starts, live or ended, and any rogue one
+- **Added** **Sessions**, next to Activity: every Claude session PR Watch started in the last 4 weeks (a review
+  pass, a private review or recheck, a conflict pass, a reopened session, a channel's review), live first. Each row
+  says its PR, its job and its head, what it is now (running, idle and open for questions until 18:27, holding its
+  channel, or ended with when and why: "finished: 2 findings", "Stop from the dashboard", "time limit", "died: exit
+  1", "replaced by a newer review", "channel closed", "its window is gone"), when it started, its actions and its use
+  of your Claude usage in units from its own session file, with Open terminal, Stop or End session and Export where
+  they apply.
+- **Added** Rogue sessions are red rows with **End it**: a window of PR Watch's or a Claude Code process it started
+  that no record holds, a record whose window is gone, a window past its time limit and its time open for questions.
+  Each check looks for them; one found again at the next check is one warning in Errors, recovered once none is left.
+  PR Watch's own tmux server and the review timer show as such, never as rogue.
+- **Added** The Sessions link and the menu-bar panel's new **Sessions** row count the sessions that run now, red
+  with the rogue ones; the panel's row opens the dashboard at Sessions. The tour has a Sessions stop.
+- **Changed** Each start and end of a session, and why it ended, is a line in `sessions.log` in the state folder,
+  kept 4 weeks (the records PR Watch keeps of running sessions are still dropped when a window closes).
+
 ## v1.82.14 · 2026-10-06
 
 ### The test that a reviewing card's step count moves at once passes again

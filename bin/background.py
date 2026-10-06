@@ -118,8 +118,10 @@ fails (a tmux call that hangs) is reported and the next one runs; the dashboard'
 missing while sessions are left (revive_timer).
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the last
 start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the status file of
-review-status.py). Actions go to actions.log: "web PR 77: background review started (tmux pr-watch-web-77)",
-"... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard" (Review now).
+review-status.py). Each start and end of a session, and why it ended, goes into <state_dir>/sessions.log
+(bin/sessionhistory.py: the Sessions sheet); each check looks for rogue sessions (bin/rogue.py). Actions go to
+actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...",
+"... failed: ...", "... asked for from the dashboard" (Review now).
 What fails also goes to errors.log (prwatch.report, source "background reviews": the dashboard's Errors panel), with a
 fix hint: tmux, Claude Code or the skill missing while background sessions are wanted, a start that fails (not logged
 in, tmux, a folder, clone or fetch), a pass stopped at its time limit, a session that died, a lock left on a PR, a
@@ -166,6 +168,8 @@ import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import sessionfile  # noqa: E402
+import sessionhistory  # noqa: E402
 import startsoon  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel
@@ -214,7 +218,6 @@ POSTED_NOTHING = "Nothing was posted on GitHub."
 COPIES = ".passes"                                         # checkouts/.passes/: each pass's own folder (own_copy())
 PRIVATE = ".private"                                       # where a version before COPIES put the private reviews' ones
 SCREEN_LINES = 40                                          # what a session that died keeps of its screen
-DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude Code's whole answer to a refused step
 REFUSED_HINT = ("The session went on without it, or found another way. pr-watch's list of what a background review "
                 "may run lacks this step: Copy details and send it to whoever keeps your pr-watch.")
 MISSING = {                                            # why active() is off -> the fix, while the sessions are wanted
@@ -988,6 +991,9 @@ def tick(config, needs, now=None, fresh=None, skip=()):
         jobfiles.prune(config, [*sessions.values(), *reopened.values()], now)
         if (sessions or reopened) and tool("tmux"):
             keep_timer()
+    if fresh is not None and (sessions or reopened or active(config)[0]):
+        import rogue                                      # here, not at the top: it imports this module
+        rogue.check(config, now)                          # a check's: sessions.log kept true, rogue sessions said
     with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
         startsoon.stepped(config)                         # a worker freed before this is this step's to fill
         return said + start_next(prwatch.reread(config), needs, now, skip)   # switches as they are now, not at the start
@@ -1095,6 +1101,7 @@ def start_next(config, needs, now, skip=()):
                     record["copy"] = copy
                 sessions[record["name"]] = record
                 save_sessions(config, sessions)
+                sessionhistory.started(config, record, now)   # its PR's older window: "replaced by a newer review"
                 keep_timer()
         except Exception as failure:                      # not logged in, tmux: no PR starts before the next cycle
             drop_copy(config, {"repo": repo["name"], "copy": copy})
@@ -1338,6 +1345,7 @@ def settle_one(config, sessions, name, now):
             if server:                                    # also a window whose Claude Code has ended
                 kill(name)
             refused(config, record)                       # also what it was asked while open for questions
+            sessionhistory.ended(config, record, sessionhistory.finished(config, record), now, why)
             said += sessionend.ended(config, name, record, why, now, tag, noun(record), recheck_ended(config, record))
             drop_copy(config, record)
             del sessions[name]
@@ -1351,6 +1359,7 @@ def settle_one(config, sessions, name, now):
         refused(config, record)
         drop_copy(config, record)
         del sessions[name]
+        sessionhistory.ended(config, record, sessionhistory.died(how, server), now)
         died = DIED.format(tag=tag, what=what)
         failed(config, record, "error", died, f"tmux {name}{note}\n{screen}",
                f"{POSTED_NOTHING} A new conflict (main or the PR moved) starts another. Why it ended: in the details."
@@ -1368,6 +1377,7 @@ def settle_one(config, sessions, name, now):
         refused(config, record)
         drop_copy(config, record)
         del sessions[name]
+        sessionhistory.ended(config, record, "time limit", now, f"over its {record['limit']} min limit")
         startsoon.freed(config)                           # its worker takes the next (not a session that died)
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
@@ -1408,7 +1418,7 @@ def refused(config, record):
     window closes, never while it runs; record["refused"] keeps what was said."""
     path = presence.transcript(record["session"])
     said = record.get("refused") or []
-    steps = refused_steps(path) if path else []
+    steps = sessionfile.refused_steps(path) if path else []
     new = [what for what in steps if what not in said]
     if path and not steps:                             # a pass in this repo with no refusal: the old ones close
         prwatch.recovered(SOURCE, f"Background review of {record['repo']} #", state_dir=config["state_dir"],
@@ -1422,41 +1432,6 @@ def refused(config, record):
                        f"{prwatch.one_line(what, 120)}", detail=what, fix_hint=REFUSED_HINT,
                        link=prwatch.pr_url(repo, int(record["pr"])) if repo else None, state_dir=config["state_dir"],
                        repo=record["repo"])
-
-
-def refused_steps(path):
-    """What Claude Code refused in one session's log, in order, each once: the Bash command, else "<tool> <file>"."""
-    asked, found = {}, []
-    try:
-        with open(path, errors="replace") as log:
-            for line in log:
-                if '"tool_use"' not in line and '"tool_result"' not in line:
-                    continue
-                try:
-                    content = (json.loads(line).get("message") or {}).get("content")
-                except (ValueError, AttributeError):
-                    continue
-                for block in content if isinstance(content, list) else []:
-                    if not isinstance(block, dict):
-                        continue
-                    given = block.get("input") if isinstance(block.get("input"), dict) else {}
-                    if block.get("type") == "tool_use":
-                        asked[block.get("id")] = given.get("command") if block.get("name") == "Bash" else \
-                            f"{block.get('name')} {given.get('file_path') or given.get('path') or ''}".strip()
-                    elif block.get("type") == "tool_result" and DENIED.match(text_of(block.get("content")).strip()):
-                        what = asked.get(block.get("tool_use_id"))
-                        if what and what not in found:
-                            found.append(what)
-    except OSError:
-        return []
-    return found
-
-
-def text_of(content):
-    """A tool result's text: a string, or a list of text blocks."""
-    if isinstance(content, list):
-        return " ".join(block.get("text") or "" for block in content if isinstance(block, dict))
-    return content if isinstance(content, str) else ""
 
 
 def failed(config, record, severity, message, detail, hint):
@@ -1695,7 +1670,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         if older and older.get("pending"):
             raise Nothing("it is being reopened already")
     if older and record and older.get("session") == record.get("session"):
-        close_reopened(config, name)                      # its window ended: made again below
+        close_reopened(config, name, "its Claude Code ended")   # its window ended: made again below
         older = None
     why = reopenable(config, record)
     repo = repo_of(config, record) if record else None
@@ -1716,7 +1691,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         if record.get("copy") and not remake_copy(config, record):
             raise Nothing("its folder cannot be made again (git worktree add failed)")
         if older:                                         # an older session: closed once the latest can start
-            close_reopened(config, name)
+            close_reopened(config, name, "replaced by a newer session")
         if server_of(name):
             kill(name)
         own = home(config, record.get("name") or session_name(repo_name, number))
@@ -1743,6 +1718,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         records.pop(key, None)
         records[name] = dict(fields, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
         prwatch.write_json(path, records)
+        sessionhistory.started(config, records[name], now, "reopened session")
     sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
     with locked(home(config, "sessions.json")):
         keep_timer()                                      # it closes the reopened window in time
@@ -1751,15 +1727,16 @@ def reopen(config, repo_name, number, now=None, first=None):
     return name
 
 
-def close_reopened(config, name):
-    """Closes one reopened session now (Close on its card, or a newer session reopened in its place). True when
-    there was one."""
+def close_reopened(config, name, why="End session"):
+    """Closes one reopened session now (Close on its card, or a newer session reopened in its place; why: said in
+    sessions.log). True when there was one."""
     path = home(config, "reopened.json")
     with locked(path):
         records = load(path, {})
         record = records.pop(name, None)
         if record is not None:
             prwatch.write_json(path, records)
+            sessionhistory.ended(config, dict(record, tmux=name), why)   # under the lock: no check sees it halfway
     if record is None:
         return False
     kill(name)
@@ -1807,6 +1784,8 @@ def settle_reopened(config, now):
             if (channel.holds(config, name, record.get("session")) or last and now < last + timedelta(minutes=stay)) \
                     and alive(name):
                 continue                                  # the other side of an open channel stays
+            sessionhistory.ended(config, dict(record, tmux=name), f"its {stay} min open for questions are over"
+                                 if alive(name) else "its Claude Code ended", now)
             if server_of(name):
                 kill(name)
             del records[name]
@@ -1817,7 +1796,7 @@ def settle_reopened(config, now):
     return said
 
 
-def end_reopened(config):
+def end_reopened(config, by):
     """Closes every reopened session now (`end-all`: the app's Quit, the uninstall)."""
     path = home(config, "reopened.json")
     if not os.path.exists(path):
@@ -1825,6 +1804,8 @@ def end_reopened(config):
     with locked(path):
         records = load(path, {})
         prwatch.write_json(path, {})
+        for name, record in sorted(records.items()):
+            sessionhistory.ended(config, dict(record, tmux=name), f"End session from {by}")
     for name, record in sorted(records.items()):
         kill(name)
         drop_copy(config, record, reopened=True)
@@ -1947,11 +1928,12 @@ def end(config, repo_name, number, by="the dashboard"):
         sessions = load(path, {})
         record = sessions.pop(name, None)
         if record is None:
-            if close_reopened(config, reopened_name(repo_name, number)):
+            if close_reopened(config, reopened_name(repo_name, number), f"End session from {by}"):
                 return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"
         kill(name)
         save_sessions(config, sessions)
+        sessionhistory.ended(config, record, f"{'End session' if record.get('passEndedAt') else 'Stop'} from {by}")
     refused(config, record)
     drop_copy(config, record)
     if record.get("passEndedAt"):
@@ -2421,10 +2403,10 @@ def main():
         print(message, file=sys.stdout if ok else sys.stderr)
         sys.exit(0 if ok else 1)
     if args[0] == "end-all":
+        by = args[2] if args[1:2] == ["--by"] and args[2:] else "the uninstall"
         for record in sorted(load(home(config, "sessions.json"), {}).values(), key=lambda r: r.get("name") or ""):
-            print(end(config, record["repo"], record["pr"], by=args[2] if args[1:2] == ["--by"] and args[2:] else
-                      "the uninstall")[1])
-        for line in end_reopened(config):
+            print(end(config, record["repo"], record["pr"], by=by)[1])
+        for line in end_reopened(config, by):
             print(line)
         kill(TIMER)
         return

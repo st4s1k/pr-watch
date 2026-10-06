@@ -25,6 +25,11 @@
                                  the buffer into the session's input line, shown as Claude Code shows a long paste
                                  ("[Pasted text #1]"); -d deletes the buffer
     list-sessions -F FORMAT      the sessions' names, one per line
+    show-environment -t [=]NAME VAR
+                                 "VAR=value" of the -e values its new-session was given, else "unknown variable"
+    list-panes -a -F FORMAT      one line per session (one pane each), FORMAT with #{session_name},
+                                 #{session_created} (when new-session made it, in seconds) and #{pane_pid} (its
+                                 command's wrapper)
     list-clients -t [=]NAME [-F FORMAT]
                                  one line per attach-session to NAME that still runs, else nothing
     rename-session -t [=]NAME NEW
@@ -119,7 +124,7 @@ WRAP = ("import subprocess, sys\n"                     # runs the command and ke
 
 
 def new_session():
-    args, env, name, where = ARGS[1:], dict(os.environ), None, os.getcwd()
+    args, env, name, where, given = ARGS[1:], dict(os.environ), None, os.getcwd(), {}
     while args and args[0].startswith("-"):
         flag = args.pop(0)
         if flag == "-s":
@@ -128,7 +133,7 @@ def new_session():
             where = args.pop(0)
         elif flag == "-e":
             key, _, value = args.pop(0).partition("=")
-            env[key] = value
+            env[key] = given[key] = value
         elif flag != "-d":
             sys.exit(f"fake tmux: unsupported new-session flag {flag}")
     sessions = load()
@@ -147,7 +152,8 @@ def new_session():
                                  stderr=out, stdin=subprocess.DEVNULL, start_new_session=True)
     with open(os.path.join(ROOT, "pids"), "a") as pids:
         pids.write(f"{child.pid}\n")
-    sessions[name] = dict({"pid": child.pid, "cwd": where, "command": args, "from": start},
+    sessions[name] = dict({"pid": child.pid, "cwd": where, "command": args, "from": start, "created": int(time.time()),
+                           "env": given},
                           **({"file": file} if file != name else {}))
     save(sessions)
 
@@ -350,11 +356,31 @@ def list_sessions():
     print("\n".join(names))
 
 
+def show_environment():
+    found, key = load().get(target()), ARGS[-1]
+    if not there(found):
+        sys.exit(f"can't find session: {target()}")
+    if key not in (found.get("env") or {}):
+        sys.exit(f"unknown variable: {key}")
+    print(f"{key}={found['env'][key]}")
+
+
+def list_panes():
+    found = {name: one for name, one in load().items() if there(one)}
+    if not found:
+        sys.exit("no server running")
+    form = ARGS[ARGS.index("-F") + 1]
+    for name, one in found.items():
+        print(form.replace("#{session_name}", name).replace("#{session_created}", str(one.get("created") or 0))
+              .replace("#{pane_pid}", str(one["pid"])))
+
+
 COMMANDS = {"-V": lambda: print("tmux 3.5a"), "new-session": new_session, "has-session": has_session,
             "kill-session": kill_session, "rename-session": rename_session, "attach-session": attach, "attach": attach,
             "set-option": set_option, "display-message": display, "capture-pane": capture, "send-keys": send_keys,
             "load-buffer": load_buffer, "paste-buffer": paste_buffer, "list-clients": list_clients,
-            "list-sessions": list_sessions, "ls": list_sessions}
+            "list-sessions": list_sessions, "ls": list_sessions, "list-panes": list_panes,
+            "show-environment": show_environment}
 
 
 def run(command):

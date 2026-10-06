@@ -12,7 +12,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - Then Settings: it opens by itself and stops at each section, its key field lit, then Search and the Save bar. It
   closes again and saves nothing.
 - Then an optional **More**: Notifications, the working hours, the tabs, Repos, Recent, the logs, Errors, Activity,
-  Updates, What's new, Themes, Support.
+  Sessions, Updates, What's new, Themes, Support.
 - A stop with nothing to show yet (no PR in Your turn, nothing queued, nothing lately) shows an example tagged
   **Example**, for that stop only.
 - **Next** / **Back** or the arrow keys; **Skip tour** or Escape ends it.

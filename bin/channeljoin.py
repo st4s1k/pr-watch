@@ -29,6 +29,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfreview  # noqa: E402
+import sessionhistory  # noqa: E402
 
 JOIN = ("{line} · You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
         "them; change nothing in the repo. Mark each finding the other side answers: {mark} {repo} {pr} <id> done|"
@@ -190,7 +191,7 @@ def hold(config, name, repo_name, number, now):
     if name == new:
         return new
     if background.server_of(new):                         # one left from an earlier channel of this PR
-        background.close_reopened(config, new) or background.kill(new)
+        background.close_reopened(config, new, "replaced by a newer channel review") or background.kill(new)
     books = background.home(config, "sessions.json"), background.home(config, "reopened.json")
     with background.locked(books[0]), background.locked(books[1]):   # as settle takes them: no turn sees it halfway
         sessions, reopened = background.load(books[0], {}), background.load(books[1], {})
@@ -206,6 +207,7 @@ def hold(config, name, repo_name, number, now):
                              openedAt=background.stamp(now), lastInput=background.stamp(now))
         background.save_sessions(config, sessions)
         prwatch.write_json(books[1], reopened)
+        sessionhistory.moved(config, name, new, now)      # the same session, in its channel's window now
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: the review's window for its channel is tmux "
                                             f"{new} now (was {name})")
     return new
@@ -224,7 +226,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
         raise RuntimeError("tmux or Claude Code is not installed")
     where = background.checkout(config, repo)
     if background.server_of(name):
-        background.close_reopened(config, name) or background.kill(name)
+        background.close_reopened(config, name, "replaced by a newer channel review") or background.kill(name)
     session = str(uuid.uuid4())
     here = jobfiles.link(config, session)
     done = background.tmux(
@@ -244,6 +246,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
                          "pr": int(number), "where": where, "private": True, "fresh": True, "tmux": name,
                          "openedAt": background.stamp(now), "lastInput": background.stamp(now)}
         prwatch.write_json(path, records)
+        sessionhistory.started(config, records[name], now, "channel review")
     with background.locked(background.home(config, "sessions.json")):
         background.keep_timer()
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: a new review session joined its channel "
@@ -296,7 +299,7 @@ def settle_channels(config, now, gone=()):
         if record.get("joined") == channel.NOT_SENT:      # closed while its join waited for your Enter
             told_over(config, record)
         tmux_name = record.get("tmux") or ""
-        if tmux_name and background.close_reopened(config, tmux_name):
+        if tmux_name and background.close_reopened(config, tmux_name, "channel closed"):
             said.append((f"{record['repo']} PR {record['pr']}: its channel {record['name']} closed, and the review "
                          f"session that answered on it (tmux {tmux_name})", None))
     return said

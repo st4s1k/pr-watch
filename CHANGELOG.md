@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.89.2 · 2026-10-06
 
 ### The full suite keeps to its budget of dashboard starts again
 - **Fixed** The full suite started 282 dashboards on v1.89.0, one over its budget of 281: the test that an error

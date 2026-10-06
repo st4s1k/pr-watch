@@ -1298,6 +1298,9 @@ shipped is in `CHANGELOG.md`.
   which Auto-rebase's now shares, its Settings field and its "?" words): a switch the maintainer asked for by name.
   And by about 1.3 KB for the question before more workers (`ui/workers/`, with the ring and its CSS it took out of
   index.html: "Add another PR-review worker?", past 4 what each review took on this Mac): ▲ must ask at once.
+  And by about 1.8 KB for the tour's card on a short window (`ui/tourspot/`: where the card goes, and its words cut
+  to scroll when no side of what it lights holds it whole): a card over what it lights hides the stop it explains,
+  and the tour is always served until it moves out.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

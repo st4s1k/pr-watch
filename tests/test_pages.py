@@ -3381,7 +3381,7 @@ class Pages(unittest.TestCase):
                  "auto_review.max_per_day": "2.5", "working_hours.from": "24:00", "working_hours.to": "7pm",
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
-                 "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "5",
+                 "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "9",
                  "auto_review.at_once.mine": "0", "auto_review.channel_hours": "0"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
@@ -3816,14 +3816,44 @@ class Pages(unittest.TestCase):
     def test_the_tour_card_never_covers_what_it_lights_on_a_phone(self):
         """At 320 px the card of a long stop (My PRs.) is taller than the room left above or below its tab once the
         header takes a line more (a longer chip text, a note): the tab goes up, the card under it. Seen as a flake: the
-        tour test failed there whenever the header was taller."""
+        tour test failed there whenever the header was taller. Since v1.85.5 that stop's words alone make the card
+        taller than a 320 × 760 window: no side holds it whole, so it takes the taller side and its words scroll
+        (ui/tourspot/), by keys too, Next still in the window; placed again (its timer) it keeps where the reader
+        scrolled, the next stop starts at its first word, and one that fits is whole again. What it lights below the
+        window (the page scrolled) keeps the card in it."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
+        spot = "tourSpot.spot({left: 20, top: %d, bottom: %d}, {width: 300, height: %d, words: %d}, {width: 320, height: 760})"
+        for (top, bottom, height, words), want in (
+                ((100, 140, 400, 300), {"left": 12, "top": 150, "words": None, "whole": True}),     # below it
+                ((500, 540, 400, 300), {"left": 12, "top": 90, "words": None, "whole": True}),      # above it
+                ((300, 340, 900, 800), {"left": 12, "top": 350, "words": 302, "whole": False}),     # the taller side: below, cut
+                ((500, 540, 900, 800), {"left": 12, "top": 8, "words": 382, "whole": False}),       # above, cut
+                ((20, 740, 400, 300), {"left": 12, "top": 352, "words": None, "whole": False}),     # no room for a cut: over it
+                ((900, 940, 400, 300), {"left": 12, "top": 350, "words": None, "whole": True})):    # it is below the window
+            with self.subTest(lit=(top, bottom), card=height):
+                self.assertEqual(page.js(spot % (top, bottom, height, words)), want)
         page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 760, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 320"
                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         page.js("$('page').style.marginTop = '60px'; scrollTo(0, 0); tourAt = tourSteps.findIndex(s => s.title === 'My PRs.'); showTourStep(); 0")
         self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
         self.assertEqual(page.js(self.TOUR_LIT), [True, True, True], "lit, the card in the window and beside it")
+        tour_words = "$('tourWords')"
+        page.js("[tourAt, tourAt + 1].forEach(at => tourSteps[at] = (s => Object.assign({}, s, {text: s.text.repeat(Math.ceil(5000 / s.text.length))}))"
+                "(tourSteps[at])); showTourStep(); 0")   # words far longer than the window, here and at the next stop
+        self.assertEqual(page.js(self.TOUR_LIT), [True, True, True], "still in the window and beside its tab")
+        self.assertEqual(page.js(f"(s => [s.scrollHeight > s.clientHeight + 100, s.tabIndex, (n => n.top >= 0 && n.bottom <= innerHeight)"
+                                 f"($('tourNext').getBoundingClientRect())])({tour_words})"), [True, 0, True],
+                         "its words scroll, by keys too; Next in view")
+        page.js(f"{tour_words}.scrollTop = 200; placeTour(); 0")
+        self.assertEqual(page.js(f"{tour_words}.scrollTop"), 200, "placed again: the reader's place kept")
+        page.click("#tourNext")
+        self.assertEqual(page.js(f"(s => [$('tourTitle').textContent !== 'My PRs.', s.scrollTop, s.scrollHeight > s.clientHeight])({tour_words})"),
+                         [True, 0, True], "the next long stop: from its first word")
+        self.assertEqual(page.js(self.TOUR_LIT), [True, True, True])
+        page.js("tourSteps[tourAt] = Object.assign({}, tourSteps[tourAt], {text: 'Short.'}); showTourStep(); 0")
+        self.assertEqual(page.js(f"(s => [s.style.maxHeight, s.scrollHeight === s.clientHeight, s.tabIndex])({tour_words})"), ["", True, -1],
+                         "a stop that fits: whole again")
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 

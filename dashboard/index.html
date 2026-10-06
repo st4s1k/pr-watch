@@ -300,7 +300,7 @@ a.item:hover { background: var(--grey-bg); }
   transition: left .2s, top .2s, width .2s, height .2s; pointer-events: none; }
 .tour .tcard { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow), 0 10px 30px rgba(0,0,0,.25); padding: 14px 16px 12px; }
-.tour .tcard p { margin: 4px 0 12px; line-height: 1.45; }
+.tour .tcard p { margin: 4px 0 12px; line-height: 1.45; } #tourWords { overflow-y: auto; overscroll-behavior: contain; }   /* cut on a short side */
 .tour .count { color: var(--muted); font-size: 12px; }
 .tour .tcard .ex { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .extag { border: 1px dashed currentColor; padding: 0 6px; margin-left: 6px; }   /* a tour's example */
@@ -859,7 +859,7 @@ body.panel.perr .perrview { display: block; }
   <div class="tcard" id="tourCard">
     <div class="count" id="tourCount"></div>
     <p class="ex" id="tourEx" hidden></p>
-    <p><b id="tourTitle"></b> <span id="tourText"></span></p>
+    <p id="tourWords"><b id="tourTitle"></b> <span id="tourText"></span></p>
     <div class="foot"><button class="linkbtn" id="tourSkip">Skip tour</button><span class="spacer"></span>
       <button id="tourBack">Back</button><button id="tourMore" hidden>More</button><button class="primary" id="tourNext">Next</button></div>
   </div>
@@ -4413,16 +4413,15 @@ function showTourStep() {
   if (first && (r.top < Math.max(box.top, 0) || r.bottom > Math.min(box.bottom, innerHeight))) first.scrollIntoView({block: step.settings ? "start" : "center"});   // in Settings: in its scrolling part
   const own = tourSteps.filter(s => !s.settings === !step.settings);   // Settings' stops counted on their own
   $("tourCount").textContent = `${tourPart ? "More · " : step.settings ? "Settings · " : ""}${own.indexOf(step) + 1} of ${own.length}`;
-  $("tourTitle").textContent = step.title; $("tourText").textContent = step.text;
+  $("tourTitle").textContent = step.title; $("tourText").textContent = step.text; $("tourWords").scrollTop = 0;
   $("tourBack").disabled = !tourAt && !tourPart;
   $("tourMore").hidden = !(last && !tourPart && TOUR[1].some(tourHas));
   $("tourNext").textContent = last ? "Done" : "Next";
-  placeTour();
-  const hole = $("tourHole").getBoundingClientRect(), card = $("tourCard").getBoundingClientRect();   // no room beside it (a phone):
-  if (first && !step.settings && card.top < hole.bottom && card.bottom > hole.top) { scrollBy(0, hole.top); placeTour(); }   // it goes up
+  const lift = placeTour();                             // no side holds the whole card (a phone): what it lights goes up
+  if (lift && first && !step.settings) { scrollBy(0, lift); placeTour(); }
   $("tourNext").focus();
 }
-function placeTour() {
+function placeTour() {                                  // 0, or how far the page goes up to make room for the whole card
   if (!tourShown()) return;
   tourExample(); tourMenu(tourSteps[tourAt]);           // the page was drawn again: its example back; a tap closed the menu
   const step = tourSteps[tourAt];
@@ -4444,10 +4443,11 @@ function placeTour() {
   const pad = 6, left = Math.min(...lit.map(r => r.left)) - pad, top = Math.min(...lit.map(r => r.top)) - pad;
   const right = Math.max(...lit.map(r => r.right)) + pad, bottom = Math.max(...lit.map(r => r.bottom)) + pad;
   Object.assign($("tourHole").style, {left: left + "px", top: top + "px", width: right - left + "px", height: bottom - top + "px"});
-  const card = $("tourCard"), w = card.offsetWidth, h = card.offsetHeight, gap = 10, edge = 8;
-  const below = Math.max(edge, Math.min(bottom, innerHeight) + gap), above = Math.max(top, 0) - gap - h;
-  const y = below + h <= innerHeight - edge ? below : above >= edge ? above : Math.max(edge, innerHeight - h - edge);
-  card.style.left = Math.max(edge, Math.min(left, innerWidth - w - edge)) + "px"; card.style.top = y + "px";
+  const card = $("tourCard"), words = $("tourWords"), hidden = words.scrollHeight - words.clientHeight;   // a cut: its words' rest
+  const spot = tourSpot.spot({left, top, bottom}, {width: card.offsetWidth, height: card.offsetHeight + hidden, words: words.scrollHeight},
+    {width: innerWidth, height: innerHeight});          // ui/tourspot/: beside what it lights; a side too short: its words scroll
+  words.style.maxHeight = spot.words === null ? "" : spot.words + "px"; words.tabIndex = spot.words === null ? -1 : 0;   // keys scroll it
+  card.style.left = spot.left + "px"; card.style.top = spot.top + "px"; return spot.whole ? 0 : top;
 }
 function tourNext() {
   if (tourAt < tourSteps.length - 1) { tourAt++; tourMissed = 0; showTourStep(); }

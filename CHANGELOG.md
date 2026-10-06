@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tour's card no longer covers what it lights on a phone or a short window
+
+- **Fixed** On a narrow, short window (a phone), the tour's card for a long stop such as **My PRs.** covered the tab
+  it lights. When neither side of what it lights has room for the whole card, the card now takes the taller side
+  and its words scroll inside it, by touch or by keys, with **Next** always in view. The next stop starts at its
+  first word.
+- **Fixed** When the page scrolled so that what the tour lights sat below the window, its card could sit partly
+  outside the window. It stays inside now.
+
 ## v1.87.0 · 2026-10-06
 
 ### Up to 8 workers per review queue; past 4 the question says what each one takes

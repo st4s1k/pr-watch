@@ -1,0 +1,63 @@
+// What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
+// it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen",
+// the auto-rejoin toggle.
+import type { Ref } from './joins.ts'
+import type { Convos, Data, Jira, Tone } from './model.ts'
+
+export const PANE = 'ticketboard'
+
+export const board = {
+  reader: '',                          // read.py's path, set once the session is a service repo
+  cwd: '',
+  pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
+  known: false,                        // a story was found: only then do the timers read
+  isOpen: false,
+  data: null as Data | null,           // read.py's last answer
+  problem: '',                         // why the last read failed, if it did
+  inflight: null as Promise<void> | null,   // the read that runs now: one at a time
+  opened: [] as string[],              // subtasks whose steps are shown
+  view: 'board',                       // what the pane shows: the board, or the repo's stories to pick one from
+  showClosed: false,                   // the Stories view lists the closed stories too
+  nextCheck: 0,                        // clock time of the next GitHub check while the pane is open
+  left: null as number | null,         // seconds until then, drawn on the pane
+  checking: false,                     // a read that asks GitHub runs now
+  ticks: 0,
+  nowMs: 0,                            // the clock at the last tick, for what is drawn
+}
+
+export const jira = {
+  last: null as Jira | null,           // the last Jira read (read.py --jira), apart from the board's own read
+  seen: {} as Record<string, string>,  // the person's own "seen": ticket key → Jira updated; in $.store, for every session
+  inflight: null as Promise<void> | null,
+}
+
+export const look = {
+  theme: 'dark',                       // /config's theme: the Raster colours follow it
+  surface: '',
+  moving: [] as { key: string; tone: Tone }[],   // the spinners the last drawing holds
+  frame: 0,
+}
+
+// This session's conversations with other sessions (peers.ts, talk.ts); kept in $.store under peers:<session id>
+export const talk = {
+  convo: {} as Convos,
+  convoFor: '',                        // the session id they were loaded for
+  open: [] as string[],                // peers whose whole conversation is shown
+  composing: '',                       // the peer whose message box is open
+  draft: [] as string[],               // its lines so far
+}
+
+// The channels this session joined, opened or wrote to (joins.ts, channels.ts)
+export const channels = {
+  joined: [] as Ref[],
+  rejoined: {} as Record<string, number>,   // channel file → clock time this board last asked the session to join it again
+  auto: false,                         // rejoin by itself: off until the person turns it on; in $.store, for every session
+}
+
+// The calls one file's hooks make into another's. Each is set by the file that owns it, from its session.start, as a
+// closure over its own $: the validator follows $ within one file only, so $ never crosses a file. A feature's own
+// buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
+export const wire = {
+  refresh: (): void => {},                                 // register.tsx: read the board again (a channel was joined)
+  afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)
+}

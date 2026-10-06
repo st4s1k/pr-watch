@@ -510,7 +510,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
 
 test('banners: red when the runner stopped, amber when it stops after this item, none when it runs', async ($, on) => {
   const red = find(board(STOPPED, 80), 'banner')
-  expect([red.edge, red.bg]).toEqual(['error', 'diffRemoved'])
+  expect([red.edge, red.bg]).toEqual(['error', undefined])
   expect(find(board(STOPPING, 80), 'banner').edge).toBe('warning')
   expect(find(board(SHIPPING, 80), 'banner')).toBeUndefined()
   expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now

@@ -355,6 +355,14 @@ def shipping(log, tested, release_now):
         state["release"], state["version"] = ("done", m.group(1)) if m.group(1) else ("failed", m.group(2))
     elif state["push"] == "done" and release_now:
         state["release"], state["version"] = "running", release_now["version"]
+    pushed = next((m.group(1) for l in after for m in [re.search(r"  pushed (?!the queue)(\w+) to main", l)] if m), None)
+    if pushed and state["release"] in ("failed", "waits"):    # the other runner's release took it, or nothing to release
+        tag = next((t for t in run("git", "-C", REPO, "tag", "--contains", pushed, "--sort=v:refname").split()
+                    if re.fullmatch(r"v\d+\.\d+\.\d+", t)), "")   # (a test-only fix writes no changelog section)
+        if tag:
+            state["release"], state["version"] = "done", tag
+        elif has(r"  nothing to release"):
+            state["release"], state["later"] = "waits", True
     if has(r"  parked \""):
         state["parked"] = True
     return state
@@ -666,8 +674,9 @@ def flight(log, d):
                            "detail": f"{rel['version']} · being cut", "weight": max(release_min, rel["minutes"])})
         else:
             stages.append({"name": "Release", "state": r, "value": (s or {}).get("version") or "–", "unit": "",
-                           "detail": {"waits": f"next {kind}, {version}" if version else "after the push", "running": "being cut",
-                                      "done": "released", "failed": "see the release log"}[r], "weight": release_min})
+                           "detail": "with the next release" if (s or {}).get("later") else
+                           {"waits": f"next {kind}, {version}" if version else "after the push", "running": "being cut",
+                            "done": "released", "failed": "see the release log"}[r], "weight": release_min})
         eta = ""
         if r == "running" and rel:
             eta = hm(now + datetime.timedelta(minutes=max(0, release_min - rel["minutes"])))

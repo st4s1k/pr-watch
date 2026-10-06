@@ -6,6 +6,7 @@ import glob
 import json
 import os
 import re
+import time
 
 from progressbase import REPO, S, T, TEST, TESTS_JOB, TJ, load, now, paths, procs, run, stamp, title
 from progressflight import build_minutes, built_waiting, shipping, size_kind
@@ -225,8 +226,12 @@ def bug_runner(lines, table, tree, own, items):
     ship = shipping(lines, "", rel)
     shipping_now = bool(ship and not ship.get("parked") and not all(ship[k] == "done" for k in ("check", "push", "release")))
     last = lines[-1] if lines else ""
-    stop = None if alive else stopped(lines)
-    if not alive:
+    mark = os.path.join(S, ".restarting")                 # a planned restart (run-queue.sh restart, a relayout): no
+    restarting = os.path.exists(mark) and time.time() - os.path.getmtime(mark) < 3 * 3600   # red stop, no amber
+    stop = None if alive or restarting else stopped(lines)
+    if restarting and (not alive or os.path.exists(paths.STOP_BUGS)):
+        state = "restarting"
+    elif not alive:
         state = "stopped" if stop else "off"
     elif os.path.exists(paths.STOP_BUGS):
         state = "stopping"

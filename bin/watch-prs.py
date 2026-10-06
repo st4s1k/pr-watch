@@ -54,8 +54,9 @@ Usage:
                                               outstanding, ready for approval": the mark says ready, the dashboard
                                               offers Approve); exit 4, nothing done, for a verdict the PR's settings
                                               forbid (approve or request on Comments only, approve with Approve by
-                                              itself off); --note: the triage
-                                              note posted last and your older ones deleted; then mark <head> (also
+                                              itself off, request with only asks on the description or title open, on
+                                              a PR into its default branch); --note: the triage note posted
+                                              last and your older ones deleted; then mark <head> (also
                                               when the pass found nothing new; --no-mark: an early stop only, exit 4
                                               with a verdict, a note or the status at step 6) and release. Each
                                               step is tried, the release always; exit 1 when one failed, 3 when
@@ -155,6 +156,7 @@ import selfreview  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
 import ticketkey  # noqa: E402
+import triagenote  # noqa: E402
 
 
 def load(path):
@@ -595,7 +597,6 @@ def release_pass(config, repo, number, session):
 STATUS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "review-status.py")
 LOCK_OFF = "Lock off: this review no longer holds the merge."
 SIDECARS = (".pass.json", ".steps.json", reviewsteps.SKIPPED, ".workflows", ".agents.json", ".interval", ".log")
-TRIAGE = re.compile(r"\s*\*\*Triage\b")
 PR_FIELDS = "number,title,body,state,isDraft,author,headRefOid,headRefName,baseRefName,additions,deletions,changedFiles,url"
 
 
@@ -772,19 +773,21 @@ def verdict_line(settings):
         return ("Comments only: post findings in COMMENT reviews, never a REQUEST_CHANGES of your own (the lock is "
                 "pr-watch's) or APPROVE; end with end-pass --verdict comment")
     if settings["auto_approve"]:
-        return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request"
+        return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request" + triagenote.ALONE
     return (f"Approve by itself is off (set by {settings['why']['auto_approve']}): the approval is the person's. "
-            "Nothing outstanding: end-pass --verdict comment (\"ready for approval\"); findings stand: --verdict request")
+            "Nothing outstanding: end-pass --verdict comment (\"ready for approval\"); findings stand: --verdict request"
+            + triagenote.ALONE)
 
 
-def verdict_refused(config, repo, number, verdict):
+def verdict_refused(config, repo, number, verdict, note=None):
     """Why this PR's settings forbid the verdict, or None: a Comments-only (or Not reviewed) PR gets no approval and
-    no change request; with Approve by itself off, no pass approves. Read before end-pass does anything, so a slip
-    of the model posts nothing."""
+    no change request; with Approve by itself off, no pass approves; asks on the description or title alone (the
+    triage note at `note`) hold nothing. Read before end-pass does anything, so a slip of the model posts nothing."""
     if verdict not in ("approve", "request"):
         return None
     try:
-        pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "author", timeout=60)
+        pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "author,baseRefName",
+                        timeout=60)
     except Exception as failure:
         return f"its author was not read ({prwatch.one_line(failure, 160)}), so its settings are not known" \
             if verdict == "approve" else None
@@ -796,7 +799,8 @@ def verdict_refused(config, repo, number, verdict):
     if verdict == "approve" and not settings["auto_approve"]:
         return (f"Approve by itself is off (set by {why['auto_approve']}): the approval is the person's; end with "
                 "--verdict comment")
-    return None
+    return triagenote.request_refused(verdict, note, lambda: thread_marks(my_threads(repo, number))["open"],
+                                      lambda: pr.get("baseRefName") == rebase.default_branch(repo))
 
 
 def comment_verdict(repo, number, head, level):
@@ -868,15 +872,12 @@ def post_note(repo, number, text, path):
     comments = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments?per_page=100",
                           timeout=60) or []
     old = [comment for comment in comments if (comment.get("user") or {}).get("login") == repo["me"]
-           and comment.get("id") not in (None, new) and TRIAGE.match(comment.get("body") or "")]
+           and comment.get("id") not in (None, new) and triagenote.TRIAGE.match(comment.get("body") or "")]
     for comment in old:
         prwatch.gh(repo["host"], "api", "-X", "DELETE", f"repos/{repo['repo']}/issues/comments/{comment['id']}",
                    timeout=60)
     return f"triage note posted ({new})" + (f"; {len(old)} older note{'s' if len(old) > 1 else ''} deleted"
                                            if old else "")
-
-
-HELD = "Approval after the branch is updated"
 
 
 def update_first(pr, conflicts=None):
@@ -892,17 +893,6 @@ def update_first(pr, conflicts=None):
     if (prwatch.stale_main_of(pr.get("statusCheckRollup")) or {}).get("state") == "red":
         why.append("Stale main red")
     return "; ".join(why) or None
-
-
-def held_note(text, head, why):
-    """The triage note of a pass whose approval waits for the branch's update: its "Nothing outstanding." says so,
-    or the line is added; no note of the pass's own: the line is the note."""
-    line = f"Nothing outstanding in the code. {HELD} ({why})."
-    if not text.strip():
-        return f"**Triage — head `{head[:7]}`.** {line}"
-    if "Nothing outstanding." in text:
-        return text.replace("Nothing outstanding.", line, 1)
-    return text.rstrip() + "\n\n" + line + "\n"
 
 
 def read_mergeable(repo, number, pr):
@@ -1037,7 +1027,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     status = pass_status(config, repo, number)
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
-    refused = verdict_refused(config, repo, number, verdict)
+    refused = verdict_refused(config, repo, number, verdict, note)
     if refused:
         print(f"refused: --verdict {verdict} on {what}: {refused}. Nothing done")
         return VERDICT_REFUSED
@@ -1171,7 +1161,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 if note:
                     with open(note) as source:
                         text = source.read()
-                print(post_note(repo, number, held_note(text, head, hold) if hold else text, note or "the note"))
+                print(post_note(repo, number, triagenote.held(text, head, hold) if hold else text, note or "the note"))
             except Exception as failure:
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:

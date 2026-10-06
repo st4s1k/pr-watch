@@ -1097,6 +1097,75 @@ class ApprovalAfterUpdate(unittest.TestCase):
         self.assertNotIn("after the", started.stdout, "the last pass left something open: a full review")
 
 
+class AsksOnTheDescription(unittest.TestCase):
+    """A finding about the PR's description or title alone never holds the approval (the maintainer: "the reviewer
+    session didn't approve cause of the PR description, it's not that critical should be a blocker"): the triage note
+    says it, and end-pass refuses a change request while nothing else is open. api #215 is lena's."""
+    setUp, watch, posted, start = PassCommands.setUp, PassCommands.watch, PassCommands.posted, PassCommands.start
+    changed, note, pr215 = ReviewLevels.changed, ApprovalAfterUpdate.note, ApprovalAfterUpdate.pr215
+    ASK = "**Triage — head `2150000`.** One ask on the description.\nName the new migration V20261005_0000 in it.\n"
+
+    def code_thread(self):
+        self.box.repo("acme/api", lambda data: data.setdefault("review_threads", {}).update({"215": [
+            {"id": "PRRT_1", "isResolved": False, "resolvedBy": None, "path": "a.py",
+             "comments": {"nodes": [{"author": {"login": "octo-reviewer"}}]}}]}))
+
+    def refused(self):
+        out, _ = self.start()
+        self.assertIn("asks on the description or title alone hold nothing: as nothing outstanding", out,
+                      "start-pass's verdict line says it")
+        before = len(self.changed())
+        refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request", "--note",
+                             self.note(self.ASK))
+        self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
+        self.assertIn("refused: --verdict request on api PR 215: every open finding is on the description or the "
+                      "title", refused.stdout)
+        self.assertEqual(len(self.changed()), before, "nothing done: the lock still on, no note")
+
+    def kept_note(self):
+        [note] = [m for m in self.posted() if m["path"] == "repos/acme/api/issues/215/comments"]
+        self.assertEqual(note["input"]["body"], self.ASK.strip(), "the note keeps the ask")
+
+    def test_only_an_ask_on_the_description_refuses_request_and_approves_with_approve_by_itself_on(self):
+        self.refused()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve", "--note",
+                           self.note(self.ASK))
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("approved api PR 215 at 2150000", ended.stdout)
+        self.assertEqual(len([m for m in self.posted() if m["fields"].get("event") == "REQUEST_CHANGES"]), 1,
+                         "the lock only: never a change request for the description")
+        self.kept_note()
+
+    def test_with_approve_by_itself_off_it_ends_ready_for_approval(self):
+        self.box.edit_config(lambda c: c.update(auto_approve=False))
+        self.refused()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment", "--note",
+                           self.note(self.ASK))
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
+        self.assertEqual(verdict["fields"]["body"], "Reviewed: nothing outstanding, ready for approval.")
+        self.assertTrue(json.loads(self.box.state_file("review/api.json"))["215"].get("ready"))
+        self.kept_note()
+
+    def test_a_code_finding_next_to_it_still_allows_request(self):
+        self.code_thread()
+        self.request_stands()
+
+    def test_a_stacked_pr_keeps_its_change_request(self):
+        """A PR not into the repo's default branch is never approved: its change request stays."""
+        self.pr215(baseRefName="ABC-123")
+        self.request_stands()
+
+    def request_stands(self):
+        self.start()
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "request", "--note",
+                           self.note(self.ASK))
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertIn("verdict: the findings stand, no approval", ended.stdout)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
+        self.kept_note()
+
+
 class WatchOwner(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox(seed=False)

@@ -375,7 +375,8 @@ The end, in one call, after the findings' review is up: `end-pass` stops the loo
 dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
 wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
 nothing is outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the
-rest still happens); `request` when your findings stand; `comment` where the
+rest still happens); `request` when your findings stand (never for asks on the description or title
+alone: §4, refused); `comment` where the
 PR's settings keep the approval from the pass (below); `--no-mark` only on an early stop (a gate, an error). A pass
 that ran to its end marks, also when it found nothing new since the last pass at the same head (a reply that asks
 nothing): end it as usual, with its verdict line and note; the mark moves, so what you read is no longer news.
@@ -546,6 +547,17 @@ note, not in a private review: code style and formatting, naming, wording, the o
 description is phrased. Why: the maintainer (2026-10-03): "we try to not annoy our devs with small stuff, only
 logic and flow stuff, I close my eyes on code style sometimes, and wording, it is important that log format matches
 the ticket requested format, as well as metrics, but other namings/wordings, not as critical".
+
+**An ask on the description or the title holds nothing.** It goes in the triage note only, in words (the text has
+no line for a thread), and in the record's Findings marked "(description)" or "(title)". When it is all that is open
+(no thread of yours open, no other ask in the note), the note's first line says so:
+`**Triage — head \`abc1234\`.** One ask on the description.` ("Two asks on the title.", "… on the description and
+the title."), the ask under it, and the pass ends as with nothing outstanding: `--verdict approve` where
+start-pass's `verdict:` line allows it, else `--verdict comment` ("ready for approval"). `end-pass` refuses
+`--verdict request` then (exit 4, nothing done). A PR not into `main` keeps its change request: it is never
+approved (§5). Why: a pass held a PR with a change request for a description that did not name its new migration,
+the code right; the maintainer: "the reviewer session didn't approve cause of the PR description, it's not that
+critical should be a blocker". Your own PR (private mode): unchanged.
 
 A finding may be posted only after a pass whose sole job is to **disprove** it:
 
@@ -916,7 +928,9 @@ triage notes". So:
   fix snippet in the triage note — it points at the inline comment by file and line instead.
 - The verdict must agree with what is open. **Never approve while any ask is open**, inline or in the
   note. Open means **our threads that are still unresolved**, plus asks in the triage note; a thread the
-  author resolved is closed, whatever the reason. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
+  author resolved is closed, whatever the reason. Asks on the description or the title hold nothing (§4, "What to
+  raise"): with only them open, the note's first line says "One ask on the description." and the pass ends as with
+  nothing outstanding. If a new finding turns up on a PR already approved, withdraw the approval first (dismiss it,
   message `approval withdrawn <UTC>: <one line>`), then post the inline comment. An approval plus a note
   asking for a code change was posted once and was called out as wrong.
 - Then, after the review is posted, the triage note: which open item matters most and what goes wrong if
@@ -927,7 +941,7 @@ triage notes". So:
   commit messages go in `WORK.md` only.
 - An ask that has no line to anchor on (push again so CI runs, get a registry fixed) goes in the note
   only, in words. It is still an open ask, so no approval while it stands (an approval was removed for
-  exactly this once).
+  exactly this once); an ask on the description or the title is the one exception (above).
 - **Exactly one triage note per PR, and it is the last thing in the timeline.** Any action after it — an
   approval withdrawn, a new review, a dismissal — means repost the note and delete the old one, so the
   latest note always sits at the end. "Remove old triage, only one triage at the end, the latest triage."
@@ -1084,7 +1098,8 @@ mutation once and confirm it now goes red.
 ## Scope           PR, author, branch, base, what the ticket asked for; which sub-task owns what;
                   the reference repos' commits read, and any fetch that failed
 ## Ticket vs PR    | AC | Ticket says | PR does | Verdict |   met / partly / missed / out of scope
-## Findings        numbered, one problem each, what was posted; UNVERIFIED labelled, never posted
+## Findings        numbered, one problem each, what was posted; UNVERIFIED labelled, never posted;
+                  one on the PR's description or title marked "(description)" or "(title)"
 ## Checked and clean   what was suspected and disproved, with the evidence
 ## Todo            what is left, and who has to answer
 ```
@@ -1100,7 +1115,7 @@ zero and does not re-chase a ghost.
       and say so); `end-pass` at the end of the pass (also when it found nothing new: no `--no-mark`), and on
       every early stop after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
-      `approve` while Approve by itself is off
+      `approve` while Approve by itself is off; never `request` for asks on the description or title alone
 - [ ] `REQUEST_CHANGES` "reviewing: <step>" posted before reading the diff; status loop running,
       file rewritten at every step, progress only
 - [ ] Ticket read, or its absence stated

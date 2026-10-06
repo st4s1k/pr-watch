@@ -14,7 +14,7 @@
     "bin/setup.py": 1611,
     "bin/skillsync.py": 520,
     "bin/update.py": 1177,
-    "bin/watch-prs.py": 1359,
+    "bin/watch-prs.py": 1349,
     "dashboard/index.html": 4529,
     "dashboard/server.py": 3392,
     "dashboard/setup.html": 782

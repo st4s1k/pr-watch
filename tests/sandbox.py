@@ -66,6 +66,8 @@ OPEN = set()                                          # the sandboxes not closed
 LOOKS = {"--help", "-h", "--check", "--dry-run"}         # install.sh options that install nothing
 AUTHOR = {"GIT_AUTHOR_NAME": "Test Author", "GIT_AUTHOR_EMAIL": "author@example.com",   # the sandbox HOME has no
           "GIT_COMMITTER_NAME": "Test Author", "GIT_COMMITTER_EMAIL": "author@example.com"}   # git config
+GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main",
+       "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]   # git as a test runs it outside a sandbox's HOME
 
 # A module run alone, not by tests/run.sh (tests/parallel.py gives each job a log): notify() in this process writes
 # to a log too, never to the Mac's screen.

@@ -20,11 +20,10 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
-from sandbox import Sandbox, alive  # noqa: E402
+import repocopies  # noqa: E402
+from sandbox import GIT, Sandbox, alive  # noqa: E402
 from test_server import Client  # noqa: E402
 
-GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main",
-       "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
 HEADER = "# Changelog\n\nNewest first.\n\n"
 OLD = ("## 2029-12-31 · 1a2b3c4 · Before releases\n- **Fixed** A change from before releases.\n\n"
        "## 2029-12-30 · The first change\n- **Added** The very first thing.\n")
@@ -46,21 +45,28 @@ NEXT = section(None, None, ("Not released yet", "Something on main only."))
 
 class Copies(unittest.TestCase):
     """src: the maintainer's copy, which pushes to remote.git and has released v1.0.0; installed: a clone of the
-    remote at v1.0.0, as the setup makes one."""
+    remote at v1.0.0, as the setup makes one. The run's first test makes the three, every later one gets a copy
+    (tests/repocopies.py)."""
+    REPOS = ("src", "remote.git", "installed")
 
     def setUp(self):
         self.box = Sandbox()
+        self.src, self.remote, self.installed = (os.path.join(self.box.home, name) for name in self.REPOS)
+        self.v1 = repocopies.made(self.box.home, "update-copies", self.REPOS, self.make_repos)
+
+    def make_repos(self):
+        """src, remote.git and installed made for real; returns v1.0.0's commit."""
         home = self.box.home
-        self.src, self.remote, self.installed = (os.path.join(home, name) for name in ("src", "remote.git", "installed"))
         shutil.copytree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png",
                                                                         "dist"))
         self.git(self.src, "init", "-q")
-        self.v1 = self.commit("v1", V100, tag="v1.0.0")
+        v1 = self.commit("v1", V100, tag="v1.0.0")
         self.git(home, "clone", "-q", "--bare", self.src, self.remote)
         self.git(self.src, "remote", "add", "origin", self.remote)
         self.git(self.src, "fetch", "-q", "origin")
         self.git(self.src, "branch", "-q", "-u", "origin/main")
         self.git(home, "clone", "-q", self.remote, self.installed)
+        return v1
 
     def tearDown(self):
         self.box.close()

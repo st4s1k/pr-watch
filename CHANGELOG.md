@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.14 · 2026-10-06
 
 ### The test that a reviewing card's step count moves at once passes again
 - **Fixed** The test that the running step's count moves on the card at once, and on the lock at most every 20 s,

@@ -157,7 +157,7 @@ def how(answer):
     workflows off"; empty for a session started before it did."""
     try:
         with open(answer + ".how") as f:
-            return f.read().strip()
+            return f.readline().strip()               # its second line: the lane (board/defaultmodel.py)
     except (OSError, TypeError):
         return ""
 

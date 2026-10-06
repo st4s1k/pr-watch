@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Turns a headless Claude session's stream (claude -p --output-format stream-json --verbose) into one readable
 line per step, on the screen and in state/live.log, and writes the session's final answer to the file given (its session id
-in <file>.sid, for run-queue.sh to resume it; its own steps in <file>.live, for the dev board's Watch):
+in <file>.sid, for run-queue.sh to resume it; its own steps in <file>.live, for the dev board's Watch; the model it
+runs on, from Claude Code's init event, in <file>.model, for the board's "default (Opus 5.5)"):
 
     claude -p ... --output-format stream-json --verbose | live.py <answer file> <label>
 
@@ -63,6 +64,9 @@ def main():
             sid = event["session_id"]                                   # the network or a pause cut off
             with open(answer_file + ".sid", "w") as f:
                 f.write(sid + "\n")
+        if event.get("type") == "system" and event.get("subtype") == "init" and event.get("model"):
+            with open(answer_file + ".model", "w") as f:                # <answer file>.model: what "default" runs
+                f.write(str(event["model"]) + "\n")
         if event.get("type") == "assistant":
             for block in (event.get("message") or {}).get("content") or []:
                 if block.get("type") == "tool_use":

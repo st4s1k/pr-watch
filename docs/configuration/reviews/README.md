@@ -46,6 +46,15 @@ show in red on its My PRs card. The same switch sits next to the My PRs title; e
 
 Key `auto_rebase.on`, default `false`.
 
+### Auto-review my PRs
+
+Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off:
+none starts by itself and the ones in the queue leave it; **Review now** on a My PRs card still runs one. Automatic
+review off stops these too. The same switch sits next to the My PRs title, and in the menu-bar panel. More in
+[My PRs](../../using/my-prs/README.md#the-private-review).
+
+Key `auto_review.mine.on`, default `true`.
+
 ### What a review may do
 
 For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,

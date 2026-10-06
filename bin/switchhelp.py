@@ -33,6 +33,10 @@ SWITCHES = (
      "A PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI "
      "and may drop approvals.",
      "Nothing is rebased by itself; Rebase now on a card still does it once."),
+    ("mine_review", "Auto review for My PRs", "auto_review.mine.on",
+     "Each PR of yours gets its private review by itself: a new PR, a push, an edit of its title or description, "
+     "while Automatic review is on.",
+     "None starts by itself and the ones in the queue leave it; Review now on a card still runs one."),
     ("auto_fix", "Enable Auto-fix", "auto_fix.on",
      "Each of your PRs with open findings gets its own Auto-fix switch, off until you turn it on.",
      "No Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it."),

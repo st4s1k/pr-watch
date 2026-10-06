@@ -1,0 +1,29 @@
+"""Automatic review's settings (auto_review) as Settings' Save keeps them (bin/setup.py validate()): its switches as
+true or false, its numbers whole and checked by their rules as the page checks them, the workers per queue (empty:
+1), My PRs' Auto review (bin/minereview.py: on unless turned off), the model and effort per kind
+(bin/reviewmodels.py), and the limits (empty or 0: none). A field left out, null or empty takes its default."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import minereview  # noqa: E402
+import prwatch  # noqa: E402
+import reviewmodels  # noqa: E402
+
+
+def cleaned(raw, given, number, check):
+    """raw's auto_review cleaned. given, number and check: validate()'s own (a value or its default; a whole number
+    checked by its rule; a rule checked), which keep each broken field's error."""
+    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
+    found = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background", "open_channel")}
+    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait", "channel_hours"):
+        found[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
+    at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
+    found["at_once"] = {key: number(f"auto_review.at_once.{key}", at_once, prwatch.AUTO_DEFAULTS["at_once"])
+                        for key in prwatch.AT_ONCE_QUEUES}
+    found["mine"] = {"on": minereview.on({"auto_review": review})}
+    found.update(reviewmodels.clean(review, check))   # model and effort: the old keys, and per kind
+    for key in ("max_lines", "max_per_day"):
+        found[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
+    return found

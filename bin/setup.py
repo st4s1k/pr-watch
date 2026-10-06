@@ -55,6 +55,7 @@ import background  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
+import reviewsave  # noqa: E402
 import skillsync  # noqa: E402
 import update  # noqa: E402
 
@@ -557,18 +558,7 @@ def validate(raw, remote=True):
         clean["approval_skip_checks"] = [name.strip() for name in skips]
     else:
         errors["approval_skip_checks"] = "check names, one per line"
-    review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    cleaned_review = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background",
-                                                                                       "open_channel")}
-    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait", "channel_hours"):
-        cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
-    at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
-    cleaned_review["at_once"] = {key: number(f"auto_review.at_once.{key}", at_once, prwatch.AUTO_DEFAULTS["at_once"])
-                                 for key in prwatch.AT_ONCE_QUEUES}   # empty: 1
-    cleaned_review.update(reviewmodels.clean(review, check))   # model and effort: the old keys, and per kind
-    for key in ("max_lines", "max_per_day"):                # empty or 0: no limit
-        cleaned_review[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
-    clean["auto_review"] = cleaned_review
+    clean["auto_review"] = reviewsave.cleaned(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
     level = str(given("review_level")).strip()
     check("review_level", level)
     clean["review_level"] = level

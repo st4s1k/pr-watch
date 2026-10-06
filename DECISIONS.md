@@ -307,8 +307,9 @@ shipped is in `CHANGELOG.md`.
   consistency".
 - **A pass starts only if its switches say so at that moment; Review now starts also with its repo's Auto review
   off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
-  line; switching Auto review off (a repo's, or all) takes those PRs off the line at once, never a running pass.
-  Only automatic review off stops a Review now. Each settings.log line names who wrote it and the old → new value.
+  line; switching Auto review off (a repo's, My PRs', or all) takes those PRs off the line at once, never a running
+  pass. Only automatic review off stops a Review now. Each settings.log line names who wrote it and the old → new
+  value.
   Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
   check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
   asked for.
@@ -396,8 +397,10 @@ shipped is in `CHANGELOG.md`.
   by Auto-rebase or Rebase now, below, are the one exception; the review itself still posts nothing). No claim, lock, comment, approval or
   status; its session may only read GitHub (gh pr view/diff/checks, git's reading commands, no option of git that
   runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
-  limits, in a queue of its own (My PRs, below); with automatic review on, every PR of yours
-  is reviewed in private (a draft too, and the ones open before this rule, once), and again after each push. Copy
+  limits, in a queue of its own (My PRs, below); with automatic review on and My PRs' Auto review on (next to the
+  My PRs title, on unless turned off: off, none starts by itself and the queued ones leave; Review now still runs
+  one), every PR of yours is reviewed in private (a draft too, and the ones open before this rule, once), and again
+  after each push. Copy
   as prompt gives the findings as text for a session already open in that repo: no repo, PR or branch line, and no
   step before or after them (no fix, test, commit or push line); the card says, as a fact, that the next review
   starts after a push.
@@ -407,7 +410,8 @@ shipped is in `CHANGELOG.md`.
   prompt shouldn't instruct to do anything dangerous, it's up to the individual user's session", "should be neutral
   not commanding" (the prompts ended with commit and push). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
-  "why are my PRs not being reviewed?" (three never had a private review).
+  "why are my PRs not being reviewed?" (three never had a private review). Its own switch: "need an autoreview
+  toggle near auto rebase for my prs".
 - **The first private review goes through the ticket criterion by criterion, critical first; style is never a
   finding.** It fetches the ticket and its parent (the jira-ticket skill's fetch, one argument: it only prints) and
   writes the "Ticket vs PR" table into its findings file: each acceptance criterion met, partly, missed or out of
@@ -1285,6 +1289,8 @@ shipped is in `CHANGELOG.md`.
   And by about 0.7 KB for Base moved on a My PRs card built on another open PR (`ui/rebase/`: its grey word and
   muted line, red again on a skipped rebase, the band's count, the tour's words): the words of every card behind
   its base.
+  And by about 2 KB for My PRs' Auto review (`ui/mineswitches/`: its switch next to the title and the panel's row,
+  which Auto-rebase's now shares, its Settings field and its "?" words): a switch the maintainer asked for by name.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

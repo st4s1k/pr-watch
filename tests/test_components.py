@@ -569,15 +569,15 @@ class Components(unittest.TestCase):
         self.assertTrue(page.js("!!$('hoursHead').querySelector('.swhelp')"))
 
         panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
-        rebase = "document.querySelector('#panelRebaseSw .swhelp')"
-        panel.js(over.format(rebase))
-        self.assertEqual(panel.js(tip), [True, panel.js("switchHelp.text('auto_rebase')")])
+        last = "document.querySelector('#panelMineReviewSw .swhelp')"   # Auto-review my PRs: the last switch row
+        panel.js(over.format(last))
+        self.assertEqual(panel.js(tip), [True, panel.js("switchHelp.text('mine_review')")])
         self.assertTrue(panel.js(inside), "the panel's last switch row: its words inside the panel")
         self.assertTrue(panel.js(f"(c => (r => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === c)"
-                                 f"(c.getBoundingClientRect()))({rebase})"), "the ? lies over the row's switch: a click lands on it")
+                                 f"(c.getBoundingClientRect()))({last})"), "the ? lies over the row's switch: a click lands on it")
         panel.js(count)
-        panel.js(f"{rebase}.click(); 0")
-        self.assertEqual(panel.js("[document.querySelector('#panelRebaseSw input').checked, posts]"), [False, 0],
+        panel.js(f"{last}.click(); 0")
+        self.assertEqual(panel.js("[document.querySelector('#panelMineReviewSw input').checked, posts]"), [True, 0],
                          "a click on the row's ? does not flip the row")
         self.assertEqual(page.errors() + panel.errors(), [])
 

@@ -17,7 +17,7 @@ import pages  # noqa: E402
 import prwatch  # noqa: E402
 import switchhelp  # noqa: E402
 
-IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "auto_fix", "repo_auto_review",
+IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "mine_review", "auto_fix", "repo_auto_review",
        "repo_auto_rebase", "pr_auto_fix"]
 SWITCH = re.compile(r'<label class=(?:"|\$\{")switch\b')   # a switch's label, as the markup writes it
 CIRCLE = re.compile(r'\bCircle\}|switchHelp\.circle\(')     # the component, or its markup for a string-built part
@@ -67,7 +67,7 @@ class Words(unittest.TestCase):
         defaults = {key: row["text"].rsplit("\n", 1)[1] for key, row in switchhelp.words().items()}
         self.assertEqual(defaults, {"auto_review": "On by default.", "notifications": "On by default.",
                                     "working_hours": "Off by default.", "auto_rebase": "Off by default.",
-                                    "auto_fix": "Off by default.", "repo_auto_review": "On by default.",
+                                    "mine_review": "On by default.", "auto_fix": "Off by default.", "repo_auto_review": "On by default.",
                                     "repo_auto_rebase": "On by default.", "pr_auto_fix": "Off by default."})
 
     def test_a_changed_default_changes_the_words(self):

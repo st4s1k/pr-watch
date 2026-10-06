@@ -19,6 +19,7 @@ import devsession  # noqa: E402
 import devtell  # noqa: E402
 import conflicts  # noqa: E402
 import localreview  # noqa: E402
+import minereview  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import rebaseresults  # noqa: E402
@@ -32,15 +33,16 @@ import sessionend  # noqa: E402
 
 def hands_over(config, active):
     """True when the checks queue your PRs' private reviews by themselves: automatic review starts sessions (active:
-    background.active()), the watcher is not shut down and not in Manual (there only Check now checks; a
-    check_interval that is not a number: nothing is checked), and the dashboard is no dry run (DRY_RUN=1)."""
+    background.active()) and My PRs' Auto review is on (bin/minereview.py), the watcher is not shut down and not in
+    Manual (there only Check now checks; a check_interval that is not a number: nothing is checked), and the
+    dashboard is no dry run (DRY_RUN=1)."""
     if os.environ.get("DRY_RUN") == "1":
         return False
     try:
         manual = not prwatch.check_interval_now(config)
     except (TypeError, ValueError):
         return False
-    return bool(active) and not manual and not prwatch.off_state(config)
+    return bool(active) and minereview.on(config) and not manual and not prwatch.off_state(config)
 
 
 def handed(read):

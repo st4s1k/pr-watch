@@ -16,6 +16,7 @@ As a command (used by the shell scripts):
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-rebase <true|false> [<name>]   Auto-rebase (bin/rebase.py) on/off: everywhere, or for one repo
     prwatch.py set-auto-fix <true|false>   Enable Auto-fix on/off: each My PRs card's own Auto-fix (bin/autofix.py)
+    prwatch.py set-mine-review <true|false>   My PRs' Auto review on/off: private reviews by themselves (minereview.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
     prwatch.py auto-review               one line on automatic review: on/off, hours, limits, today's count
@@ -154,7 +155,8 @@ DEFAULTS = {
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
                  "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "", "open_channel": True,
-                 "effort": "", "channel_hours": 24, "at_once": {"prs": 1, "mine": 1}}   # model, effort: "": Claude Code's
+                 "effort": "", "channel_hours": 24, "at_once": {"prs": 1, "mine": 1},   # model, effort: "": Claude Code's
+                 "mine": {"on": True}}                 # My PRs' Auto review (bin/minereview.py)
 AT_ONCE_MOST = 4                                       # auto_review.at_once: passes at once per queue, 1 to this
 AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
@@ -2802,8 +2804,8 @@ def save_config(raw, backup=False, by=None):
     goes to settings.log, each key with its old and new value and who wrote it ("config changed: check_interval:
     60 → 300, repos.web.auto_review: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
     name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
-    lines, and Recent lists them. Automatic review switched off (for a repo, or everywhere) also takes the PRs that
-    wait for a background pass there off the line (drop_from_line)."""
+    lines, and Recent lists them. A review switch turned off (automatic review, a repo's or My PRs' Auto review) also
+    takes the PRs it stops off the review queue (bin/switchoff.py)."""
     path = config_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
@@ -2829,37 +2831,8 @@ def save_config(raw, backup=False, by=None):
         config, said = expand(raw), ", ".join(change_text(*one) for one in changed)
         said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
         log_action(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
-        off = {key for key, before, after in changed if before is not False and after is False}
-        if "auto_review.enabled" in off:
-            drop_from_line(config, None, "automatic review is off")
-        for repo in config["repos"]:
-            if f"repos.{repo['name']}.auto_review" in off:
-                drop_from_line(config, repo["name"], f"Auto review is off for {repo['name']}")
-
-
-def drop_from_line(config, name, why):
-    """The PRs waiting for a background pass (<state_dir>/background/queue.json, bin/background.py) taken off the
-    line: of repo `name` except the ones asked for with Review now (you asked: they still start), or with name None
-    every one (automatic review off: none may start). A running pass is left alone. One actions.log line per PR."""
-    path = os.path.join(config["state_dir"], "background", "queue.json")
-    if not os.path.exists(path):
-        return
-    with open(path + ".lock", "w") as lock:             # background.locked: one writer at a time
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(path) as source:
-                entries = json.load(source)
-        except (OSError, ValueError):
-            return
-        if not isinstance(entries, list):
-            return
-        gone = [entry for entry in entries if isinstance(entry, dict)
-                and (name is None or (entry.get("repo") == name and not entry.get("asked")))]
-        if gone:
-            write_json(path, [entry for entry in entries if entry not in gone])
-    for entry in gone:
-        log_action(config["state_dir"], f"{entry.get('repo')} PR {entry.get('pr')}: background review dropped from "
-                                        f"the queue: {why}")
+        import switchoff                                # here: it imports this module
+        switchoff.drop(config, {key for key, before, after in changed if before is not False and after is False})
 
 
 def read_raw():
@@ -2970,7 +2943,7 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix"):
+    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-mine-review"):
         import switches                                # the switches the pages flip (bin/switches.py)
         raw = read_raw()
         said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)

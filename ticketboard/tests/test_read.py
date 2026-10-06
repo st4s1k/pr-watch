@@ -380,24 +380,38 @@ class RealGit(unittest.TestCase):
 class Jira(unittest.TestCase):
     """The Jira card: the story, its subtasks, the tickets they link to; what is new since the board's own "seen"."""
 
-    def test_tickets_and_everything_new_since_seen(self):
+    def test_tickets_and_what_others_changed_since_seen(self):
         j = board(jira_seen={})['jira']
         self.assertTrue(j['ok'])
-        self.assertEqual([(t['key'], t['rel'], t['status'], t['assignee']) for t in j['tickets']], [
-            ('ABC-100', 'story', 'In Progress', 'dev.one'), ('ABC-101', 'subtask', 'Done', 'dev.one'),
-            ('ABC-102', 'subtask', 'In Review', 'dev.one'), ('ABC-103', 'subtask', 'Open', 'dev.one'),
-            ('ABC-200', 'linked', 'In QA', 'qa.one')])
-        self.assertEqual([(e['key'], e['who'], e['kind'], e['what']) for e in j['events']], [
-            ('ABC-102', 'rev.one', 'change', 'status: In Progress → In Review'),
-            ('ABC-102', 'qa.one', 'comment', 'QA passed on dev'),
-            ('ABC-200', 'pm.one', 'change', 'assignee: dev.two → qa.one')])
-        self.assertEqual(j['new'], 3)
+        self.assertEqual([(t['key'], t['rel'], t['status'], t['assignee'], t['closed']) for t in j['tickets']], [
+            ('ABC-100', 'story', 'In Progress', 'dev.one', False), ('ABC-101', 'subtask', 'Done', 'dev.one', True),
+            ('ABC-102', 'subtask', 'In Review', 'dev.one', False), ('ABC-103', 'subtask', 'Open', 'you', False),
+            ('ABC-200', 'linked', 'In QA', 'qa.one', False)])
+        self.assertEqual([(e['key'], e['who'], e['what'], e['at']) for e in j['events']], [
+            ('ABC-102', 'rev.one', 'status: In Progress → In Review', 'Oct 6'),
+            ('ABC-102', 'qa.one', 'comment: QA passed on dev', 'Oct 6'),
+            ('ABC-200', 'pm.one', 'assigned to qa.one', 'Oct 6'),
+            ('ABC-103', 'pm.one', 'status: Closed → Open', 'Oct 6'),       # three moves in a minute: one line
+            ('ABC-103', 'pm.one', 'assigned to you', 'Oct 6'),             # your own comment and move are left out
+        ])
+        self.assertEqual(j['new'], 5)
 
-    def test_seen_hides_what_was_seen_and_a_later_change_shows_again(self):
-        j = board(jira_seen={'ABC-102': '2026-10-06T09:05:00+0000', 'ABC-200': '2026-10-06T09:30:00+0000'})['jira']
+    def test_a_status_there_and_back_shows_every_stop_and_a_late_change_stands_alone(self):
+        e = lambda at, a, b, who='pm.one': {'at': '2026-10-06T' + at + ':00+0000', 'who': who, 'kind': 'change', 'field': 'status', 'from': a, 'to': b}
+        out = read.chains([e('10:00', 'Closed', 'Reopened'), e('10:01', 'Reopened', 'Closed'), e('10:30', 'Closed', 'Open'),
+                           e('10:31', 'Open', 'Blocked', who='qa.one')])
+        self.assertEqual([read.wording(x) for x in out], ['status: Closed → Reopened → Closed', 'status: Closed → Open',
+                                                          'status: Open → Blocked'])
+        self.assertEqual(read.wording({'kind': 'change', 'field': 'assignee', 'from': 'dev.one', 'to': ''}), 'unassigned')
+        self.assertEqual(read.wording({'kind': 'change', 'field': 'description', 'from': 'a', 'to': 'b'}), 'description changed')
+
+    def test_mark_read_hides_what_was_read_and_a_later_change_shows_again(self):
+        j = board(jira_seen={'ABC-102': '2026-10-06T09:05:00+0000', 'ABC-200': '2026-10-06T09:30:00+0000',
+                             'ABC-103': '2026-10-06T10:20:00+0000'})['jira']
         self.assertEqual(j['new'], 0)
-        j = board(jira_seen={'ABC-102': '2026-10-06T09:01:00+0000'})['jira']
-        self.assertEqual([(e['key'], e['what']) for e in j['events']], [('ABC-102', 'QA passed on dev'), ('ABC-200', 'assignee: dev.two → qa.one')])
+        j = board(jira_seen={'ABC-102': '2026-10-06T09:01:00+0000', 'ABC-103': '2026-10-06T10:20:00+0000'})['jira']
+        self.assertEqual([(e['key'], e['what']) for e in j['events']], [('ABC-102', 'comment: QA passed on dev'),
+                                                                        ('ABC-200', 'assigned to qa.one')])
 
     def test_no_credentials_says_so_and_the_main_read_skips_jira(self):
         with open(FACTS) as f:
@@ -411,7 +425,7 @@ class Jira(unittest.TestCase):
 
     def test_the_jira_read_alone(self):
         j = read.jira_only(CWD, '', TICKETS, read.FakeFacts(FACTS), None, {})
-        self.assertEqual((j['ok'], j['story'], j['new']), (True, 'ABC-100', 3))
+        self.assertEqual((j['ok'], j['story'], j['new']), (True, 'ABC-100', 5))
 
     def test_a_comment_body_s_first_line(self):
         adf = {'type': 'doc', 'content': [{'type': 'paragraph', 'content': [{'type': 'text', 'text': 'QA passed'}, {'type': 'text', 'text': ' on dev'}]},

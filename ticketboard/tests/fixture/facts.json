@@ -172,8 +172,8 @@
         "summary": "Tests",
         "type": "Sub-task",
         "status": "Open",
-        "assignee": "dev.one",
-        "updated": "2026-10-05T12:00:00+0000",
+        "assignee": "you",
+        "updated": "2026-10-06T10:20:00+0000",
         "links": []
       },
       "ABC-200": {
@@ -194,7 +194,9 @@
           "at": "2026-10-06T09:00:00+0000",
           "who": "rev.one",
           "kind": "change",
-          "what": "status: In Progress \u2192 In Review",
+          "field": "status",
+          "from": "In Progress",
+          "to": "In Review",
           "url": "https://jira.example/browse/ABC-102"
         },
         {
@@ -210,8 +212,64 @@
           "at": "2026-10-06T09:30:00+0000",
           "who": "pm.one",
           "kind": "change",
-          "what": "assignee: dev.two \u2192 qa.one",
+          "field": "assignee",
+          "from": "dev.two",
+          "to": "qa.one",
           "url": "https://jira.example/browse/ABC-200"
+        }
+      ],
+      "ABC-103": [
+        {
+          "at": "2026-10-06T10:00:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "Closed",
+          "to": "Reopened",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:00:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "Reopened",
+          "to": "In Progress",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:01:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "status",
+          "from": "In Progress",
+          "to": "Open",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:10:00+0000",
+          "who": "you",
+          "kind": "comment",
+          "what": "Picking this up",
+          "url": "https://jira.example/browse/ABC-103?focusedCommentId=7"
+        },
+        {
+          "at": "2026-10-06T10:15:00+0000",
+          "who": "you",
+          "kind": "change",
+          "field": "status",
+          "from": "Open",
+          "to": "In Progress",
+          "url": "https://jira.example/browse/ABC-103"
+        },
+        {
+          "at": "2026-10-06T10:20:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "field": "assignee",
+          "from": "dev.two",
+          "to": "you",
+          "url": "https://jira.example/browse/ABC-103"
         }
       ]
     }

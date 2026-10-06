@@ -154,4 +154,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   when another story's branch is checked out); pressing the branch's own story, or `c: back to branch`, follows the
   branch again. A pick with no board keeps the old one and says why. With no story on the branch, `/ticketboard`
   opens on the list.
+- **0.13.0 Jira card, readable** (the maintainer, on the 0.10.0 card: "I don't understand this jira board", "don't
+  understand it UX-wise"; the redesign shown and approved): the header names the story, "N new · mark read" (was
+  "seen"). Two parts under their own headings. NEW SINCE YOU LAST LOOKED: what others changed, one line each (key, the
+  change in plain words, who, the time today or the day before), newest last, the 8 newest with "+N earlier" above, so
+  the count matches; your own changes and comments are left out; one field changed several times in a row by one person
+  within 10 minutes is one line from the first value to the last (there and back lists every stop); "assigned to you".
+  TICKETS: story, open subtasks, linked tickets with status (Blocked amber) and assignee ("you", "nobody"); closed ones
+  fold into "N closed" with their keys as links.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

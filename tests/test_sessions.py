@@ -311,12 +311,17 @@ class PassCommands(unittest.TestCase):
         lock_path = f"repos/acme/api/pulls/215/reviews/{kept['marker']}"
         pushes = lambda: [m["fields"]["body"] for m in self.posted() if m["method"] == "PUT" and m["path"] == lock_path]
 
-        def shown():
+        def saved():
             try:
                 with open(self.status + ".steps.json") as source:
-                    return json.load(source).get("shown")
+                    found = json.load(source).get("shown")
+                return found if isinstance(found, dict) else None
             except (OSError, ValueError):
                 return None
+
+        def shown():                                # the running step and its count, as the card reads them
+            found = saved()
+            return {key: found.get(key) for key in ("step", "actions")} if found else None
 
         def act(count):
             with open(os.path.join(self.box.home, ".claude", "projects", "-work-api", "session-a.jsonl"), "a") as out:
@@ -330,6 +335,7 @@ class PassCommands(unittest.TestCase):
         act(3)
         self.assertTrue(self.box.wait_for(lambda: shown() == {"step": 2, "actions": 3}, timeout=3, step=0.05),
                         f"the card's count within one look: {shown()}")
+        self.assertEqual(saved()["counts"], {"2": 3}, "the card's six steps count the same")
         time.sleep(0.5)                                     # a few more looks: the clock has not moved
         self.assertEqual(len(pushes()), 1, "a count alone never pushes twice within 20 s")
 

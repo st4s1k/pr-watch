@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that Review now after an edit of your PR's title runs a full review passes again
+- **Fixed** `test_sessions.PrivateReview` failed on v1.81.3 (`0 != 1 : same head…`): its test asked that a second
+  Review now on your own PR, at a head and text already reviewed, is refused. Since "Review now on every PR card,
+  always" that press runs a full private review on purpose, as another test checks. The test now checks the edit
+  part only: after a title edit the check queued as a short pass on the text, Review now starts a full private
+  review in its place. Nothing changes in the app.
+
 ## v1.81.7 · 2026-10-06
 
 ### The test that Review now on your own PR runs a full review passes again

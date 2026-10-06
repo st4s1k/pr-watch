@@ -39,8 +39,6 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_sessions.PrivateReview.test_review_now_after_an_edit_of_the_description_starts_and_an_unchanged_one_stays_refused fails on v1.81.3.** *(S · bug)* Found by the tests job, the full suite on release v1.81.3 (2026-10-06 07:59), and it fails alone too. First error: AssertionError: 0 != 1 : same head…. Alone: `tests/run.sh test_sessions.PrivateReview.test_review_now_after_an_edit_of_the_description_starts_and_an_unchanged_one_stays_refused`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

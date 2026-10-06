@@ -3390,15 +3390,25 @@ class PrivateReview(unittest.TestCase):
         self.assertTrue(self.claude_args()[-1][0].startswith("Check the title and description of your own PR 199 "))
         self.assertTrue(self.sessions()["pr-watch-api-199"]["textOnly"], "its one more try reads the text alone too")
 
-    def test_review_now_after_an_edit_of_the_description_starts_and_an_unchanged_one_stays_refused(self):
+    def test_review_now_after_an_edit_of_the_title_starts_a_full_review_in_place_of_its_short_pass(self):
+        """Review now is a full review, also over the short pass on the text an edit put in line. An unchanged PR is
+        no longer refused: test_review_mine_refuses_another_s_pr_and_runs_a_full_review_at_a_head_already_reviewed."""
         self.reviewed_once()
-        again = self.review_mine()
-        self.assertEqual(again.returncode, 1, "same head, same description: nothing new")
         self.box.repo("acme/api", lambda data: [pr.update(title="Retry with a limit") for pr in data["prs"]
                                                 if pr["number"] == 199])
+        self.set_clock(minutes=41)
+        self.cycle()                                                        # a short pass on the text, in its wait
+        [entry] = json.loads(self.box.state_file("background/queue.json"))
+        self.assertTrue(entry.get("textOnly"), entry)
         now = self.review_mine(FAKE_CLAUDE="hang")
         self.assertEqual((now.returncode, now.stdout), (0, "api #199: review starting in the background\n"), now.stderr)
         self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
+        self.assertEqual(json.loads(self.box.state_file("background/queue.json") or "[]"), [], "its short pass left")
+        self.assertTrue(self.box.wait_for(lambda: len(self.claude_args()) == 2, step=0.1), self.claude_args())
+        prompt = self.claude_args()[-1][0]
+        self.assertTrue(prompt.startswith("Review your own PR 199 "),
+                        "a full review, not the short pass: " + prompt[:60])
+        self.assertNotIn("textOnly", self.sessions()["pr-watch-api-199"])
 
     def test_a_record_from_before_the_hash_takes_the_text_it_sees_and_reviews_nothing(self):
         """No review of every PR of yours at the update: a record without its text counts as unchanged."""

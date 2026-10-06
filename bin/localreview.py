@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Review before the push: the review that answers your session (bin/talkreview.py) reads your fixes in your checkout
+"""Review before the push: the review that answers your session (bin/threadreview.py) reads your fixes in your checkout
 before you push them, so you push once. The maintainer: "fix locally until the reviewer is satisfied".
 
 - read: your session said "fixed locally" (or Auto-fix staged it). The review reads that work in the folder your
@@ -34,7 +34,7 @@ import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
@@ -91,10 +91,10 @@ def current(record):
 
 
 def folders(config, repo_name, number):
-    """The folders your session may sit in: each where pr-watch told a session on the PR's branch (talk.seen_in(),
+    """The folders your session may sit in: each where pr-watch told a session on the PR's branch (thread.seen_in(),
     newest first), then the repo's own (Settings, or ~/Workspace/<repo>)."""
     known = dict(prwatch.repo_folders(config)).get(repo_name)
-    told = talk.of(config["state_dir"], repo_name, number).get("folders") or []
+    told = thread.of(config["state_dir"], repo_name, number).get("folders") or []
     return list(dict.fromkeys([*told, *([known] if known else [])]))
 
 

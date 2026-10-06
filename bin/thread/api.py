@@ -1,10 +1,10 @@
-"""The talk feature: each finding's talk between your session and the review, kept by pr-watch in the state folder
+"""The thread feature: each finding's thread between your session and the review, kept by pr-watch in the state folder
 (README.md beside it: what it takes, what it gives, the file it owns). It hooks nothing: the reply command, the
 carry and the My PRs card call these."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from talk import record  # noqa: E402
+from thread import record  # noqa: E402
 
 YOU, REVIEW, PR_WATCH, AGAIN = record.YOU, record.REVIEW, record.PR_WATCH, record.AGAIN
 REPLY, RESULT, MARK = record.REPLY, record.RESULT, record.MARK

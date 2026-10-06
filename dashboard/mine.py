@@ -23,8 +23,8 @@ import selfmark  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
-import talkcard  # noqa: E402
-import talkcarry  # noqa: E402
+import threadcard  # noqa: E402
+import threadcarry  # noqa: E402
 
 
 def hands_over(config, active):
@@ -61,7 +61,7 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
-    and the talk of its findings (dashboard/talkcard.py). past(repo name, number): the card's closed session;
+    and the threads of its findings (dashboard/threadcard.py). past(repo name, number): the card's closed session;
     activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on GitHub."""
     found, hands, kept = [], hands_over(config, sessions["active"]), {}
 
@@ -91,7 +91,7 @@ def cards(config, repos, sessions, past):
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
-                              talk=talkcard.of(config, repo["name"], pr["number"], record, listed),
+                              thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
     return found
 
@@ -105,13 +105,13 @@ def follows(stack, number, rebased):
 
 def mark_finding(config, request):
     """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), your session told
-    (talkcarry.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
+    (threadcarry.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
     open (sessionend.now()); (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
         return False, "which PR?"
     ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
     if ok:
-        talkcarry.marked(config, name, number, finding, request.get("mark"))
+        threadcarry.marked(config, name, number, finding, request.get("mark"))
         sessionend.now(config, name, number)              # its last open finding: the review's window ends now
     return ok, message

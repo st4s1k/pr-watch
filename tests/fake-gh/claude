@@ -22,7 +22,7 @@ hang: self-start, then it waits.
 A conflict pass ("Suggest how to resolve the conflicts ..."): conflict-start, then (pass) a suggestions file with one
 section per conflicting file and conflict-end; hang: conflict-start, then it waits.
 `claude --resume <id> ...` (a closed session opened again, its prompt first or none) and a session whose prompt is
-`pr-watch brings ...` (a review started to answer your session: bin/talkreview.py): logged, then it waits.
+`pr-watch brings ...` (a review started to answer your session: bin/threadreview.py): logged, then it waits.
 Each step is logged too ({"step", "rc"}). It waits until it is stopped, or until its sandbox is gone."""
 import json
 import os

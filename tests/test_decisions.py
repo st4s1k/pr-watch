@@ -1074,18 +1074,18 @@ class CardsFile(unittest.TestCase):
                          "failing since its first failure, its cards as of their read")
         self.assertEqual(oct(os.stat(cardread.path(config)).st_mode & 0o777), "0o600", "PR titles: this user only")
 
-    def test_a_repo_with_no_cards_yet_drops_no_talk(self):
-        """A repo added since the last check (or no cards file at all) has no cards yet: the talk of its PRs is not
-        taken for merged or closed PRs (bin/talkcarry.py forget())."""
-        import talkcarry
-        from talk import api as talk
+    def test_a_repo_with_no_cards_yet_drops_no_thread(self):
+        """A repo added since the last check (or no cards file at all) has no cards yet: the threads of its PRs are not
+        taken for merged or closed PRs (bin/threadcarry.py forget())."""
+        import threadcarry
+        from thread import api as thread
         state = temp_folder(self)
         config = {"state_dir": state}
         for repo, number in (("api", 199), ("web", 82), ("web", 81)):
-            talk.say(state, repo, number, talk.YOU, talk.REVIEW, ["f1"], "why?", prwatch.clock())
+            thread.say(state, repo, number, thread.YOU, thread.REVIEW, ["f1"], "why?", prwatch.clock())
         repos = [{"name": "api", "mine": [], "waiting": True}, {"name": "web", "mine": [{"number": 81}]}]
-        self.assertEqual(talkcarry.forget(config, repos), ["web#82: merged or closed, its talk with your session dropped"])
-        self.assertEqual(sorted(talk.read(state)), ["api#199", "web#81"])
+        self.assertEqual(threadcarry.forget(config, repos), ["web#82: merged or closed, its threads with your session dropped"])
+        self.assertEqual(sorted(thread.read(state)), ["api#199", "web#81"])
 
     def test_the_status_reads_only_events_log(self):
         folder = temp_folder(self)

@@ -2613,11 +2613,11 @@ class BackgroundSessions(unittest.TestCase):
             self.assertEqual((code, answer["message"]), (400, said))
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
-    def test_send_to_my_session_tells_the_session_on_the_branch_and_the_talk_shows_under_each_finding(self):
-        """Send to my session on a My PRs finding (dashboard/minetalk.py): owed to the Claude session on the PR's
+    def test_send_to_my_session_tells_the_session_on_the_branch_and_the_thread_shows_under_each_finding(self):
+        """Send to my session on a My PRs finding (dashboard/minethread.py): owed to the Claude session on the PR's
         branch (none here: owed, then dropped, and the toast says so); with the PR's Auto-fix on, a finding told by
         itself that waits for its answer is not sent again. What your session and the review said shows under each
-        finding (dashboard/talkcard.py), and no channel file is ever written."""
+        finding (dashboard/threadcard.py), and no channel file is ever written."""
         mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "branch": "feature/x",
                   "findings": [{"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "mark": ""},
@@ -2627,7 +2627,7 @@ class BackgroundSessions(unittest.TestCase):
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
         self.api.status()
-        send = lambda **more: self.api.call("/api/action", dict({"action": "talk-send", "repo": "api", "pr": 199}, **more))
+        send = lambda **more: self.api.call("/api/action", dict({"action": "thread-send", "repo": "api", "pr": 199}, **more))
         self.assertEqual(send(id="f9")[1]["message"], "api #199: no open finding f9")
         code, answer = send(id="f1")
         self.assertEqual((code, answer["message"]), (200, "api #199: f1 to your session; no Claude session on feature/x "
@@ -2646,12 +2646,12 @@ class BackgroundSessions(unittest.TestCase):
         code, answer = send(id="f2")
         self.assertEqual(code, 200)
         self.assertTrue(answer["message"].startswith("Already with your session since "), answer["message"])
-        talk = mine(answer["status"])["talk"]
-        self.assertEqual([(one["who"], one["text"]) for one in talk["threads"]["f1"]],
+        shown = mine(answer["status"])["thread"]
+        self.assertEqual([(one["who"], one["text"]) for one in shown["threads"]["f1"]],
                          [("API-12", "why is this a problem?"), ("review", "the call has no timeout")])
-        self.assertEqual((talk["told"], talk["waiting"], talk["tell"]),
+        self.assertEqual((shown["told"], shown["waiting"], shown["tell"]),
                          ({"f2": "2026-10-06T10:00:00Z"}, {}, {"state": "none", "branch": "feature/x"}))
-        code, answer = self.api.call("/api/action", {"action": "talk-tell", "repo": "api", "pr": 199, "do": "stop",
+        code, answer = self.api.call("/api/action", {"action": "thread-tell", "repo": "api", "pr": 199, "do": "stop",
                                                      "session": "id-API-12", "name": "API-12"})
         self.assertEqual((code, answer["message"]), (200, "Stopped telling API-12: nothing more about this PR goes to it"))
         self.assertEqual(json.load(open(tell))["api#199"]["stopped"], "id-API-12")
@@ -2674,7 +2674,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertIsNone(mine(self.api.status())["autoFix"], "Enable Auto-fix off: no switch on the card")
 
         def flip(on, number=199):
-            return self.api.call("/api/action", {"action": "talk-autofix", "repo": "api", "pr": number, "on": on})
+            return self.api.call("/api/action", {"action": "thread-autofix", "repo": "api", "pr": number, "on": on})
         self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-fix is off, next to the My PRs title")
         self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
         self.assertEqual(mine(self.api.status())["autoFix"], {"on": False}, "off until you turn it on")

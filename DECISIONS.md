@@ -330,8 +330,8 @@ shipped is in `CHANGELOG.md`.
   clean (nothing found, or every finding fixed or marked) ends at the review timer's next turn, within a minute;
   one with open findings stays `stay_open_minutes` as before and ends once its last finding is marked (at once for a
   mark on the card). It waits while someone has its window open (its terminal) and while a question of your session waits
-  for its answer (bin/talk/), its time open counting from your session's last message to it; one after it ended
-  reopens it with its memory (bin/talkreview.py). The card then says "session ended:
+  for its answer (bin/thread/), its time open counting from your session's last message to it; one after it ended
+  reopens it with its memory (bin/threadreview.py). The card then says "session ended:
   nothing to answer", with Reopen terminal; actions.log names each end of a finished pass's window and why
   (bin/sessionend.py). Other people's PRs keep their time open: a pass ready for your approval may be asked why.
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
@@ -444,27 +444,37 @@ shipped is in `CHANGELOG.md`.
   for my prs after I fix something it always finds something else to fix" (one PR went 2 → 3 → 2 → 0 → 2 new → 0 →
   2 new); and "I wonder if recheck rule is too limiting, hiding issues": the recheck reads the code around the change
   too, and a real defect is raised wherever it is.
-- **Each finding's talk is pr-watch's: your session answers with one command, the review the same way, and the card
+- **Each finding's thread is pr-watch's: your session answers with one command, the review the same way, and the card
   shows it under the finding.** Channels retired (2026-10-06). The Claude session on the PR's branch answers a
-  finding with `pr-watch-ctl.sh reply <repo> <pr> <id>[,<id>…]|all "<text>"` (bin/talkreply.py), named in every
+  finding with `pr-watch-ctl.sh reply <repo> <pr> <id>[,<id>…]|all "<text>"` (bin/threadreply.py), named in every
   message pr-watch sends it; run in a window pr-watch started it is the review's answer. pr-watch keeps each message
-  in `<state_dir>/talk.json` (bin/talk/, a feature) and gives it at once (bin/talkcarry.py): your session's to the
-  review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
-  message its first, else a new session with its record: bin/talkreview.py; while a pass of the PR runs it waits for
+  in `<state_dir>/talk.json` (bin/thread/, a feature) and gives it at once (bin/threadcarry.py): your session's to
+  the review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
+  message its first, else a new session with its record: bin/threadreview.py; while a pass of the PR runs it waits for
   that pass; nobody, or typed and not sent: the card says why), the review's to your session through Claude Code's
-  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one plain line per message,
-  "<who> · <time> · <text>", newest last, folded past 3. Waiting means a question: a message that asks something
+  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one plain line per reply,
+  "<who> · <time> · <text>", newest last, folded past 3. Waiting means a question: a reply that asks something
   (a question, a request, "fixed locally") waits for the review's answer, and its finding says "waiting for the
   review's answer since 22:27", once late (5 min) with why ("the review's session runs but did not answer (busy):
   Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. Gone: channel files, join, watch,
   leave, close, acks, the registry, `channel_hours`, `auto_review.open_channel`, the channel box and its sides line,
   Open channel; the first update without them closes each channel an older version opened, with a last message in it
-  saying why (bin/channelsgone.py). A PR's talk goes when it is merged or closed. Only on the Mac.
+  saying why (bin/channelsgone.py). A PR's threads go when it is merged or closed. Only on the Mac.
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what
   do channels do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session
-  on the PR's branch, then "yes queue it" to: no channel box, no Open channel, no join line, each finding's talk under
+  on the PR's branch, then "yes queue it" to: no channel box, no Open channel, no join line, each finding's thread under
   it, Send to channel becomes "Send to my session". A channel needed a side that "listens", through a Monitor, which
   Claude Code ends after 30 min at most; and "noted, ready to push" once raised a false "no answer from review" alarm.
+- **A finding's replies are its thread; one message in it is a reply.** Every word on the page, the tour, the docs
+  and the code's own names say so (bin/thread/, bin/threadreply.py, dashboard/threadcard.py, `pr.thread` on a card);
+  "talk" is gone. Saved data reads as before: the files keep their names (`<state_dir>/talk.json`, a push reading's
+  `<pr>.talk.*`), since a pass running across an update on the version it started on (bin/jobfiles.py) still writes
+  talk.json at its end, and a reading begun before it reads on; a reopened window's flag is `"thread"`, and `"talk"`,
+  as an older version wrote it, counts the same. A review window left open across the update cannot answer (its
+  allowed list names the scripts as they were): it closes after its time open for questions, or with End session,
+  and the next reply opens it again with the new names.
+  Why: the maintainer (2026-10-06): "is "talk" really the best professional term for what we're doing in pr watch?",
+  then "ok" to "thread", GitHub's own word (a review thread), and Slack's.
 - **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
   while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off by default.** `auto_fix.on` is Enable
   Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/autofix.py; each flip a
@@ -509,7 +519,7 @@ shipped is in `CHANGELOG.md`.
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
   pr-watch might not have them, or not want them".
-- **A finding's debate settles in its talk; the author's word wins.** When the session that fixes says a finding
+- **A finding's debate settles in its thread; the author's word wins.** When the session that fixes says a finding
   is irrelevant or will not be done, with a reason, the review agrees (not relevant, that reason under it) or answers
   once with its case; a second no is the author's call: not relevant, "author's call: <reason>", never raised again
   at later heads, as a resolved thread is on others' PRs. One it says it fixed is done once the review sees the fix
@@ -546,8 +556,8 @@ shipped is in `CHANGELOG.md`.
   on?" (by what the channel holds, not by the switch): a channel opened by itself held f1, the card still offered
   Send, and a press sent f1 a second time. Auto-fix off: "if it's off no messaging", and a press is yours.
 - **A push the review answering your session reads counts as that head's review.** The review answering your
-  session reads a push it announces (`talkread.py start`, in its window), writes its findings as a private review does and records
-  them (`talkread.py end`): fixed, new and still open, and the private review
+  session reads a push it announces (`threadread.py start`, in its window), writes its findings as a private review does and records
+  them (`threadread.py end`): fixed, new and still open, and the private review
   queued for that head leaves the queue ("already read by the review answering your session"). Its start and findings files are its own
   (`<pr>.talk.*`), so a private review of the PR never deletes its draft; while it reads (a pass's time limit at
   most, and only while its session runs in its window), no private review of the PR starts and Review now says why; it
@@ -795,7 +805,7 @@ shipped is in `CHANGELOG.md`.
   every edit at the next update (or macOS blocked the write), and the kept copies only helped someone who went looking.
   The state folder is outside the app, survives updates and an uninstall that keeps settings.
 - **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
-  finding's talk itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
+  finding's thread itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
   up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.
   Its registry and the channels other sessions opened stay in `<state_dir>/channels/`; only pr-watch's own PR
   channels were closed, once.

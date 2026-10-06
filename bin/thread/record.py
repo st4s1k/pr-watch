@@ -1,5 +1,7 @@
-"""Each PR's talk, <state_dir>/talk.json: what your session and the review say about its findings, and what pr-watch
-tells your session, one message after the other; how far each side was given its messages.
+"""Each PR's threads, <state_dir>/talk.json: what your session and the review reply about its findings, and what
+pr-watch tells your session, one message after the other; how far each side was given its messages. The file keeps
+the name it had before threads: a pass running across an update on the version it started on (bin/jobfiles.py) still
+writes it at its end, and what an older version kept reads on.
 
     {"<repo>#<PR>": {"log": [message, …], "given": {"review": n, "you": n}, "giving": when a run took it,
                      "told": {finding id: when it went to your session}, "folders": [folder, …],
@@ -19,7 +21,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import files  # noqa: E402
 from core.clock import STAMP, parse_stamp  # noqa: E402
 
-FILE = "talk.json"                                     # in the state folder
+FILE = "talk.json"                                     # in the state folder: its name before threads, kept
 YOU, REVIEW, PR_WATCH = "you", "review", "pr-watch"    # who says it
 REPLY, RESULT, MARK = "reply", "result", "mark"        # the kinds of message: only a reply shows under a finding
 FOLDERS = 5                                            # the folders kept where your session sits, newest first
@@ -42,7 +44,7 @@ def pr_of(key):
 
 
 def read(state_dir):
-    """{"<repo>#<PR>": its talk}; {} when there is none, or the file does not read."""
+    """{"<repo>#<PR>": its threads}; {} when there is none, or the file does not read."""
     try:
         with open(path(state_dir)) as source:
             data = json.load(source)
@@ -56,15 +58,15 @@ def of(state_dir, repo_name, number):
 
 
 def change(state_dir, repo_name, number, update):
-    """update(talk) changes one PR's talk in place, under the file's lock (the page's presses, the timer's turns and
-    the sessions' reply commands write side by side); its answer is returned. The file is written only when the talk
-    changed (the page redraws when it does: dashboard/watched.py), and a talk left empty goes."""
+    """update(entry) changes one PR's threads in place, under the file's lock (the page's presses, the timer's turns
+    and the sessions' reply commands write side by side); its answer is returned. The file is written only when they
+    changed (the page redraws when it does: dashboard/watched.py), and an entry left empty goes."""
     with files.locked(path(state_dir)):
         data, key = read(state_dir), key_of(repo_name, number)
         before = json.dumps(data, sort_keys=True)
-        talk = data.setdefault(key, {})
-        answer = update(talk)
-        if not talk:
+        entry = data.setdefault(key, {})
+        answer = update(entry)
+        if not entry:
             del data[key]
         if json.dumps(data, sort_keys=True) != before:
             files.write_json(path(state_dir), data)
@@ -78,10 +80,10 @@ def stamp(moment):
 # ---------- what is said ----------
 
 def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None):
-    """One message at the end of the PR's talk; returns it."""
+    """One message at the end of the PR's threads; returns it."""
     message = {"at": stamp(at), "from": sender, "to": to, "ids": [str(one) for one in ids], "text": str(text).strip(),
                "kind": kind, "who": who or sender}
-    change(state_dir, repo_name, number, lambda talk: talk.setdefault("log", []).append(message))
+    change(state_dir, repo_name, number, lambda entry: entry.setdefault("log", []).append(message))
     return message
 
 
@@ -91,21 +93,21 @@ def asks(text):
     return any(re.search(pattern, text, re.I) for pattern in ASKS)
 
 
-def threads(talk):
+def threads(entry):
     """{finding id: [{"who", "at", "text"}, …]}: the replies that name it, oldest first."""
     found = {}
-    for message in talk.get("log") or []:
+    for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
             for one in message.get("ids") or []:
                 found.setdefault(one, []).append({key: message.get(key) for key in ("who", "at", "text")})
     return found
 
 
-def waiting(talk):
+def waiting(entry):
     """{finding id: since when}: the findings whose last reply is your session's and asks something, so it waits for
     the review's answer."""
     last = {}
-    for message in talk.get("log") or []:
+    for message in entry.get("log") or []:
         if message.get("kind") == REPLY:
             for one in message.get("ids") or []:
                 last[one] = message
@@ -114,75 +116,75 @@ def waiting(talk):
 
 # ---------- what goes to each side ----------
 
-def due(talk, side):
+def due(entry, side):
     """(the messages to `side` not given to it yet, where they end): the run gives them, then given() moves past."""
-    log = talk.get("log") or []
-    start = (talk.get("given") or {}).get(side, 0)
+    log = entry.get("log") or []
+    start = (entry.get("given") or {}).get(side, 0)
     return [message for message in log[start:] if message.get("to") == side], len(log)
 
 
 def given(state_dir, repo_name, number, side, upto):
     """`side` has had the messages up to `upto` (never back)."""
-    def move(talk):
-        if upto > (talk.get("given") or {}).get(side, 0):
-            talk.setdefault("given", {})[side] = upto
+    def move(entry):
+        if upto > (entry.get("given") or {}).get(side, 0):
+            entry.setdefault("given", {})[side] = upto
     change(state_dir, repo_name, number, move)
 
 
 def claim(state_dir, repo_name, number, now, again=AGAIN):
-    """True for the one run that takes the PR's talk now (two turns side by side start one); a run that said nothing
+    """True for the one run that takes the PR's threads now (two turns side by side start one); a run that said nothing
     by `again` (its process died) is taken again."""
-    def take(talk):
-        if talk.get("giving") and now < parse_stamp(talk["giving"]) + again:
+    def take(entry):
+        if entry.get("giving") and now < parse_stamp(entry["giving"]) + again:
             return False
-        talk["giving"] = stamp(now)
+        entry["giving"] = stamp(now)
         return True
     return change(state_dir, repo_name, number, take)
 
 
 def release(state_dir, repo_name, number):
-    change(state_dir, repo_name, number, lambda talk: talk.pop("giving", None))
+    change(state_dir, repo_name, number, lambda entry: entry.pop("giving", None))
 
 
 def told(state_dir, repo_name, number, ids, at):
     """These findings went to your session at `at`: each waits for its answer (unanswered())."""
     if ids:
         change(state_dir, repo_name, number,
-               lambda talk: talk.setdefault("told", {}).update({str(one): stamp(at) for one in ids}))
+               lambda entry: entry.setdefault("told", {}).update({str(one): stamp(at) for one in ids}))
 
 
 def untold(state_dir, repo_name, number, ids):
     """These findings did not reach your session after all (its message was not delivered): Send is back for them."""
-    def forget(talk):
+    def forget(entry):
         for one in ids:
-            (talk.get("told") or {}).pop(str(one), None)
+            (entry.get("told") or {}).pop(str(one), None)
     if ids:
         change(state_dir, repo_name, number, forget)
 
 
-def unanswered(talk):
+def unanswered(entry):
     """{finding id: when it went}: the findings told to your session that no reply of it named since."""
-    replies = [message for message in talk.get("log") or [] if message.get("kind") == REPLY
+    replies = [message for message in entry.get("log") or [] if message.get("kind") == REPLY
                and message.get("from") == YOU]
-    return {one: at for one, at in (talk.get("told") or {}).items()
+    return {one: at for one, at in (entry.get("told") or {}).items()
             if not any(one in message.get("ids", []) and message["at"] >= at for message in replies)}
 
 
 def nobody(state_dir, repo_name, number, why):
     """Why the review does not have your session's last messages, in the card's words ("" once it has): the card
     says it."""
-    change(state_dir, repo_name, number, lambda talk: talk.update(nobody=why) if why else talk.pop("nobody", None))
+    change(state_dir, repo_name, number, lambda entry: entry.update(nobody=why) if why else entry.pop("nobody", None))
 
 
 def seen_in(state_dir, repo_name, number, folder):
     """Your session sits in `folder`: kept newest first, where the review may read your fixes before a push."""
-    def keep(talk):
-        talk["folders"] = [folder, *[one for one in talk.get("folders") or [] if one != folder]][:FOLDERS]
+    def keep(entry):
+        entry["folders"] = [folder, *[one for one in entry.get("folders") or [] if one != folder]][:FOLDERS]
     change(state_dir, repo_name, number, keep)
 
 
 def drop(state_dir, keys):
-    """The talk of these PRs ("<repo>#<PR>": merged or closed) goes. Returns the keys dropped."""
+    """The threads of these PRs ("<repo>#<PR>": merged or closed) go. Returns the keys dropped."""
     if not keys or not os.path.exists(path(state_dir)):
         return []
     with files.locked(path(state_dir)):

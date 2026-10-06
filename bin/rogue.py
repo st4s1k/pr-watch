@@ -118,12 +118,12 @@ def records(config):
 
 def overdue(config, record, now):
     """A pass's window past its time limit and its time open for questions; one someone has open (sessionend.busy()),
-    or one your session talks to (sessionend.talked(): its time open counts from your last message), stays."""
+    or one your session replies to (sessionend.replied(): its time open counts from your last message), stays."""
     try:
         late = prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"]) + int(record["stay"]))
     except (KeyError, TypeError, ValueError):
         return False
-    last = sessionend.talked(config, record)[0]
+    last = sessionend.replied(config, record)[0]
     late = max(late, last + timedelta(minutes=int(record["stay"]))) if last else late
     return now > late + GRACE and not sessionend.busy(config, record, record.get("name"), background.SERVER,
                                                       background.tmux)

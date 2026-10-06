@@ -1,17 +1,17 @@
 #!/usr/bin/python3
 """A push the review answering your session reads counts as that head's review. The review that answers your session
-(bin/talkreview.py) reads a push your session announces and records that reading as the private review of the head,
+(bin/threadreview.py) reads a push your session announces and records that reading as the private review of the head,
 as a pass's end does (bin/selfreview.py: fixed, new and still open findings, by id; with the PR's Auto-fix on the
-result goes to your session), in files of its own (readsnow.TALK: <pr>.talk.start.json and <pr>.talk.new.json), so a
+result goes to your session), in files of its own (readsnow.THREAD: <pr>.talk.start.json and <pr>.talk.new.json), so a
 private review of the PR never deletes its draft, nor it theirs. While it reads, no private review of the PR starts
 and the one queued for that head is not shown (bin/readsnow.py); once it records, the queued pass for that head leaves
 the queue ("already read by the review answering your session"); ended with --none, nothing is recorded and that pass
 runs as before.
 
-    talkread.py start <repo> <pr>           the PR's head, the earlier findings, what to read and the file to write;
+    threadread.py start <repo> <pr>         the PR's head, the earlier findings, what to read and the file to write;
                                             exit 3 when it is not run in a review's window, a private review of the
                                             PR runs, or its head is reviewed already
-    talkread.py end <repo> <pr> [--none]    that file read into the record (exit 1 and why when it does not read: fix
+    threadread.py end <repo> <pr> [--none]  that file read into the record (exit 1 and why when it does not read: fix
                                             it and run it again; 3 when the review moved meanwhile); --none: nothing
                                             recorded
 """
@@ -40,8 +40,8 @@ RUNS = "a private review of {name} runs now: it reads the push"
 
 
 def start(config, repo, number):
-    """`talkread.py start`: the reading of the PR's head begins, printed for the session; its exit code."""
-    name, started = f"{repo['name']} PR {number}", selfreview.start_path(config, repo["name"], number, readsnow.TALK)
+    """`threadread.py start`: the reading of the PR's head begins, printed for the session; its exit code."""
+    name, started = f"{repo['name']} PR {number}", selfreview.start_path(config, repo["name"], number, readsnow.THREAD)
     tmux = os.environ.get("PR_WATCH_BACKGROUND") or ""
     session = background.session_at(config, tmux) if tmux else None
     if not session:
@@ -50,10 +50,10 @@ def start(config, repo, number):
     if runs(config, repo, number):
         print("refused: " + RUNS.format(name=name))
         return 3
-    code = selfstart.start_info(config, repo, number, who=readsnow.TALK, more={
+    code = selfstart.start_info(config, repo, number, who=readsnow.THREAD, more={
         "tmux": tmux, "session": session, "at": background.stamp(prwatch.clock())})
     if code == 0 and runs(config, repo, number):          # one started while gh answered: it reads the PR
-        selfreview.drop(started, selfreview.draft_path(config, repo["name"], number, readsnow.TALK))
+        selfreview.drop(started, selfreview.draft_path(config, repo["name"], number, readsnow.THREAD))
         print("refused: " + RUNS.format(name=name))
         return 3
     if code == 0:
@@ -70,12 +70,12 @@ def start(config, repo, number):
 
 
 def end(config, repo, number, none=False):
-    """`talkread.py end`: the reading recorded as the review of its head (not with none), and the private review
+    """`threadread.py end`: the reading recorded as the review of its head (not with none), and the private review
     queued for that head off the queue. Returns (exit code, message)."""
     if not none and runs(config, repo, number):          # that pass records its own: never two records
-        selfreview.end(config, repo, number, True, readsnow.TALK)
+        selfreview.end(config, repo, number, True, readsnow.THREAD)
         return 3, "nothing recorded: " + RUNS.format(name=f"{repo['name']} PR {number}")
-    code, said = selfreview.end(config, repo, number, none, readsnow.TALK, {"readIn": READ_IN}, READ_IN)
+    code, said = selfreview.end(config, repo, number, none, readsnow.THREAD, {"readIn": READ_IN}, READ_IN)
     if code == 0 and not none:
         said += "".join(f"; {line}" for line in drop_queued(config, repo["name"], number))
     return code, said

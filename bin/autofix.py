@@ -2,8 +2,8 @@
 """Auto-fix, per PR: a switch on each My PRs card with open findings (or with its own on), shown while Enable Auto-fix
 (auto_fix.on, the switch next to My PRs' title) is on; off by default. On, pr-watch sends that PR's open findings (none
 marked Done, Not relevant, Left as is or fixed locally) to the Claude session on its branch now
-(dashboard/minetalk.py), then each new wave of that PR by itself (bin/talkcarry.py, bin/devtell.py, the hook:
-bin/talkhint.py), to fix them, run the repo's tests and stage the change; never a commit or a push. Off, nothing goes
+(dashboard/minethread.py), then each new wave of that PR by itself (bin/threadcarry.py, bin/devtell.py, the hook:
+bin/threadhint.py), to fix them, run the repo's tests and stage the change; never a commit or a push. Off, nothing goes
 to your sessions by itself for that PR; Send to my session still tells them, to read. Kept per PR in
 <state_dir>/autofix.json ({"<repo>#<PR>": true}); each flip a settings.log line.
 
@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 FILE = "autofix.json"                                  # in the state folder
 SAID = "config changed: auto_fix of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
@@ -45,7 +45,7 @@ def active(config, repo_name, number, kept=None):
     """True when pr-watch tells the session on this PR's branch each new finding by itself: Enable Auto-fix on, and
     the PR's own Auto-fix on (kept: read(), when several PRs are asked at once)."""
     return findingwords.auto_fix(config) and \
-        (read(config) if kept is None else kept).get(talk.key_of(repo_name, number)) is True
+        (read(config) if kept is None else kept).get(thread.key_of(repo_name, number)) is True
 
 
 def card(config, repo_name, number):
@@ -55,7 +55,7 @@ def card(config, repo_name, number):
 
 def put(config, repo_name, number, on, by):
     """The PR's Auto-fix set, under its file's lock, and said in settings.log when it changed; True when it did."""
-    key = talk.key_of(repo_name, number)
+    key = thread.key_of(repo_name, number)
     with files.locked(path(config)):
         kept = read(config)
         if kept.get(key, False) is on:

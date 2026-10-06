@@ -21,7 +21,7 @@ import selfcarry  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
-import talkcarry  # noqa: E402
+import threadcarry  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 FULL, OLD, NEW = "1110000" + "1" * 33, "3b57126" + "3" * 33, "4440000" + "4" * 33
@@ -220,7 +220,7 @@ class Record(Base):
                            {"head": NEW, "summary": "one line", "pass": "full", "findings": [
                                {"file": "src/retry.py", "line": 4, "problem": "The retry never stops.",
                                 "earlier": "f1"}], "fixed": []})
-        with mock.patch.object(talkcarry, "reviewed"):        # the record alone: nothing goes to your session here
+        with mock.patch.object(threadcarry, "reviewed"):      # the record alone: nothing goes to your session here
             code, said = selfreview.end(self.config, API, 5)
         self.assertEqual(code, 0, said)
         return selfreview.read(self.config, "api", 5)

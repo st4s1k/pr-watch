@@ -1,4 +1,4 @@
-"""The talk on a My PRs card (bin/talk/): under each finding what your session and the review said about it; the
+"""The threads on a My PRs card (bin/thread/): under each finding what your session and the review said about it; the
 findings whose last word is your session's question, waiting for the review's answer, and why when it is late; the
 findings told to your session that wait for its answer (with the PR's Auto-fix on: Send does not send them again);
 and which Claude session on the PR's branch pr-watch tells (bin/devtell.py), while the PR's Auto-fix is on or
@@ -14,29 +14,29 @@ import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
-import talkreview  # noqa: E402
-from talk import api as talk  # noqa: E402
+import threadreview  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 LATE = timedelta(minutes=5)                            # a question with no answer by then says why
 
 
 def late_why(config, repo_name, number, entry, since, now):
     """Why the review has not answered yet, or "" while it is not late."""
-    if talk.due(entry, talk.REVIEW)[0]:                  # not given yet: an older why is not this one's
-        return "it reaches the review once its pass ends" if talkreview.busy(config, repo_name, number) \
+    if thread.due(entry, thread.REVIEW)[0]:              # not given yet: an older why is not this one's
+        return "it reaches the review once its pass ends" if threadreview.busy(config, repo_name, number) \
             else "on its way to the review"
     if entry.get("nobody"):
         return entry["nobody"]
     if now < prwatch.parse_stamp(since) + LATE:
         return ""
-    state = talkreview.answering(config, repo_name, number)
+    state = threadreview.answering(config, repo_name, number)
     return f"the review's session runs but did not answer ({state}): Open terminal shows it" if state \
         else "the review's session ended: your session's next message opens it again"
 
 
 def waiting(config, repo_name, number, entry, now):
-    """{finding id: {"since", "why"}} of the findings waiting for the review's answer (talk.waiting())."""
-    found = talk.waiting(entry)
+    """{finding id: {"since", "why"}} of the findings waiting for the review's answer (thread.waiting())."""
+    found = thread.waiting(entry)
     if not found:
         return {}
     why = late_why(config, repo_name, number, entry, min(found.values()), now)
@@ -44,11 +44,11 @@ def waiting(config, repo_name, number, entry, now):
 
 
 def of(config, repo_name, number, review, listed, now=None):
-    """The card's talk, or None when there is nothing to show: {"threads": {id: [{who, at, text}]}, "waiting": {id:
+    """The card's threads, or None when there is nothing to show: {"threads": {id: [{who, at, text}]}, "waiting": {id:
     {since, why}}, "told": {id: when}, "tell": the telling line}. listed(): Claude Code's session list, read once for
     all cards and only when a card needs it."""
-    entry, auto = talk.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
-    shown = {"threads": talk.threads(entry), "told": talk.unanswered(entry) if auto else {},
+    entry, auto = thread.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
+    shown = {"threads": thread.threads(entry), "told": thread.unanswered(entry) if auto else {},
              "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock())}
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again

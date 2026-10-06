@@ -24,8 +24,8 @@ import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
-import talkhint  # noqa: E402
-from talk import api as talk  # noqa: E402
+import threadhint  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 4, 9, 30, tzinfo=timezone.utc)
 RETRY = "".join(f"retry line {n}\n" for n in range(1, 51))
@@ -118,7 +118,7 @@ class ReadsTheLocalWork(Base):
         self.assertEqual((self.finding("f1")["mark"], self.finding("f1")["why"]), ("fixed locally", "the loop has a bound"))
 
     def test_the_review_session_may_run_the_read_and_no_git_in_another_folder(self):
-        tools = selfreview.talk_tools(lambda path: [path])
+        tools = selfreview.thread_tools(lambda path: [path])
         here = os.path.join(REPO, "bin", "localreview.py")
         self.assertIn(f"Bash({here} *)", tools)
         self.assertFalse([rule for rule in tools if "git -C" in rule], "the folder is read by pr-watch's command only")
@@ -150,8 +150,8 @@ class ReadsTheLocalWork(Base):
         git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
         self.config["auto_fix"] = {"on": True}            # the hook speaks only with Auto-fix on, and the PR's own
         autofix.put(self.config, "api", 199, True, "test")
-        self.assertTrue(talkhint.line(self.config, "s-1", tree, T0))
-        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["folders"], [tree])
+        self.assertTrue(threadhint.line(self.config, "s-1", tree, T0))
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["folders"], [tree])
         with open(os.path.join(tree, "src", "retry.py"), "w") as out:
             out.write(RETRY)
         code, text = localreview.read(self.config, "api", 199)

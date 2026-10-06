@@ -39,6 +39,10 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **test_sessions.Background.test_review_now_in_the_queue_outlasts_a_check_with_nothing_new_and_starts fails on v1.81.4.** *(S · bug)* Found by the tests job, the full suite on release v1.81.4 (2026-10-06 08:26), and it fails alone too. First error: AssertionError: 'pr-watch-api-203' not found in ['pr-w…. Alone: `tests/run.sh test_sessions.Background.test_review_now_in_the_queue_outlasts_a_check_with_nothing_new_and_starts`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+2. **test_sessions.PrivateReview.test_review_mine_refuses_another_s_pr_and_runs_a_full_review_at_a_head_already_reviewed fails on v1.81.4.** *(S · bug)* Found by the tests job, the full suite on release v1.81.4 (2026-10-06 08:26), and it fails alone too. First error: AssertionError: 'api #199: its review…. Alone: `tests/run.sh test_sessions.PrivateReview.test_review_mine_refuses_another_s_pr_and_runs_a_full_review_at_a_head_already_reviewed`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -180,4 +180,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   name carries the story's key, a subtask's key or its code, else by its branch: sessions sharing a folder share its
   branch. A pick holds until the next pick or `c: back to branch` (0.1.0's "ends when another story's branch is
   checked out" is gone): with two sessions in one folder, a checkout may be the other session's.
+- **0.16.0 TypeScript, components** (asked by the pr-watch session, the maintainer's yes; the create-mod skill's
+  shape): TypeScript and TSX; `model.ts` types read.py's JSON, `state.ts` holds what the module keeps; the layout is
+  pure files in `rows/`, one per card, put together by `lines.ts`; the drawing is components (`Pane`, `Card`, `Line`,
+  `Segment`) behind `ui/context.ts`; the talks (`talk.ts`), the channels (`channels.ts`) and the Jira read (`jira.ts`)
+  have hooks of their own, their buttons reached through `ui.press` and `ui.input` hooks matched by element key;
+  `register.tsx` keeps the board's own events. Files of at most 300 lines; tests split per area with a kit, the pure
+  files tested without stubs, widths checked at 80 to 140 columns; `check.sh` runs the tests, tsc, validate and the
+  reader's tests. No change in look: the pane's drawn trees, old and new, are the same in six scenarios but for the
+  press handles. Found on the way: at 60 columns (the pane's floor) the subtasks card overflows (it needs about 76).
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

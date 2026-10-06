@@ -1,0 +1,179 @@
+// The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
+import { expect, test } from 'claude-code/testing'
+import { allRows, board } from '../hooks/lines.ts'
+import type { BoardData } from '../hooks/model.ts'
+import { BOARD, callTool, command, has, hasNot, mount, NOT_A_SERVICE, opened, opens, said, start, stubs } from './kit.ts'
+
+test('it starts only in an interactive session in a service repo', async ($, on) => {
+  const { calls } = stubs(on, { probe: NOT_A_SERVICE })
+  await start($)
+  await start($, false)
+  expect(calls.registered).toEqual([])
+  expect(calls.tools).toEqual([])
+  // the non-interactive start never even asks read.py
+  expect(calls.runs.length).toBe(1)
+})
+
+test('in a service repo it adds the command and the tool, and a status line', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  await start($)
+  expect(calls.registered).toEqual(['ticketboard'])
+  expect(calls.tools).toEqual(['open'])
+  await clock.advance(1000)
+  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
+})
+
+test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, on) => {
+  const { calls } = stubs(on)
+  await start($)
+  expect(await command($)).toEqual({})
+  expect(calls.opened).toEqual(['ticketboard'])
+  for (const columns of [80, 95]) {
+    const ui = await mount($, columns)
+    await has(ui, 'ABC-100')
+    await has(ui, '11 of 18 steps')
+    await has(ui, '61%')
+    await has(ui, /^approved\s*$/)
+    expect(await ui.find({ key: 'pr-353' })).toBeDefined()
+    await has(ui, /^CI running\s*$/)
+    await has(ui, /^drafted\s*$/)
+    await has(ui, /^waits #353\s*$/)
+    await hasNot(ui, /^Hand over/)
+    await has(ui, 'CI on PR #152 finishes, then review (ABC-102)')
+    await ui.unmount()
+  }
+})
+
+test('a press on a row opens its steps under it, and closes them again', async ($, on) => {
+  stubs(on)
+  const ui = await opened($)
+  await ui.press({ key: 'row-ABC-102' })
+  await has(ui, /^Hand over/)
+  await has(ui, 'PR #152 into feature/ABC-99 · CI running')
+  await has(ui, 'after #150 merges')
+  await ui.press({ key: 'row-ABC-102' })
+  await hasNot(ui, /^Hand over/)
+})
+
+test('colours: green done, blue now, amber waiting', async ($, on) => {
+  stubs(on)
+  const ui = await opened($)
+  expect((await ui.find({ type: 'Text', text: /^drafted\s*$/ }))?.props.color).toBe('warning')
+  expect((await ui.find({ type: 'Text', text: /^CI running\s*$/ }))?.props.color).toBe('permission')
+  expect((await ui.find({ type: 'Text', text: 'needs 0.1.60' }))?.props.color).toBe('warning')
+})
+
+test('the Desktop app draws the same board', async ($, on) => {
+  stubs(on)
+  const ui = await opened($, 95, 'desktop')
+  await has(ui, /^CI running\s*$/)
+  await has(ui, '61%')
+})
+
+test('the buttons open WORK.md and the channel; there is no story-wide PR button', async ($, on) => {
+  const { calls } = stubs(on)
+  const ui = await opened($)
+  for (const key of ['work', 'chan-abc-101-schema-open']) await ui.press({ key })
+  expect(opens(calls).length).toBe(2)
+  expect(opens(calls)[0]).toMatch(/ABC-100\/WORK\.md$/)
+  expect(opens(calls)[1]).toMatch(/CHANNEL-INVOICES-PLATFORM\.md$/)
+  expect(await ui.find({ key: 'pr' })).toBeUndefined()
+})
+
+test('each PR number opens its PR: in its row, in the opened steps, in the stack', async ($, on) => {
+  const { calls } = stubs(on)
+  const ui = await opened($)
+  await ui.press({ key: 'pr-353' })
+  await ui.press({ key: 'row-ABC-102' })
+  await ui.press({ key: 'pr-ABC-102-152' })
+  await ui.press({ key: 'pr-stack-149' })
+  expect(opens(calls)).toEqual([
+    'https://github.example/acme/acme-platform/pull/353',
+    'https://github.example/acme/acme-invoices/pull/152',
+    'https://github.example/acme/acme-invoices/pull/149',
+  ])
+})
+
+test('Refresh reads again at once, past the gh cache', async ($, on) => {
+  const { calls } = stubs(on)
+  const ui = await opened($)
+  await ui.press({ key: 'refresh' })
+  expect(calls.runs.at(-1)).toContain('--fresh')
+})
+
+test('the pane counts down to the next GitHub check, then asks GitHub', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  const ui = await opened($)
+  await clock.advance(1000)
+  await has(ui, '↻ 29s')
+  const fresh = () => calls.runs.filter((r) => r.includes('--fresh')).length
+  await clock.advance(9000)
+  expect(fresh()).toBe(0)                       // the 10 s read is a local one
+  await has(ui, '↻ 20s')
+  await clock.advance(20000)
+  expect(fresh()).toBe(1)
+  await has(ui, '↻ 30s')
+})
+
+test('/ticketboard KEY pins the story', async ($, on) => {
+  const { calls } = stubs(on)
+  await start($)
+  await command($, 'abc-100')
+  const read = calls.runs.find((r) => r.includes('--json')) || []
+  expect(read.slice(-2)).toEqual(['--key', 'ABC-100'])
+})
+
+test('the tool opens the board for the key it is given', async ($, on) => {
+  const { calls } = stubs(on)
+  on('tool.call', () => ({ result: 'claude code answered' }) as never)
+  await start($)
+  const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-100' })
+  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
+  expect(calls.opened).toEqual(['ticketboard'])
+})
+
+test('in a narrow terminal the tool says to type /ticketboard', async ($, on) => {
+  const { calls } = stubs(on, { placed: false })
+  on('tool.call', () => ({ result: 'claude code answered' }) as never)
+  await start($)
+  const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-100' })
+  expect(out.result).toMatch(/Tell the user to type \/ticketboard/)
+  expect(calls.toasts).toEqual(['Ticket board for ABC-100 is ready: type /ticketboard'])
+})
+
+test('the tool says what is missing when there is no story folder yet', async ($, on) => {
+  const { calls } = stubs(on, { board: { ok: false, service: 'acme-invoices', why: 'no story folder for ABC-500' } })
+  on('tool.call', () => ({ result: 'claude code answered' }) as never)
+  await start($)
+  const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-500' })
+  expect(out.result).toMatch(/^No ticket board for ABC-500: no story folder for ABC-500\. It needs the story folder/)
+  expect(calls.opened).toEqual([])
+})
+
+test('only what runs moves: the CI running dot spins, nothing else is repainted', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  await opened($)
+  await clock.advance(250)
+  expect([...new Set(calls.blits)]).toEqual(['spin-ABC-102'])
+})
+
+test('nothing spins when nothing runs', async ($, on) => {
+  const quiet: BoardData = { ...BOARD, subtasks: BOARD.subtasks.map((s) => (s.group === 'running' ? { ...s, group: 'waiting', tone: 'amber' as const } : s)) }
+  const { calls, clock } = stubs(on, { board: quiet })
+  await opened($)
+  await clock.advance(1000)
+  expect(calls.blits).toEqual([])
+})
+
+test('bars are the thin ━, one unbroken line (block characters show seams)', async ($, on) => {
+  stubs(on)
+  const ui = await opened($)
+  const bar = await ui.find({ type: 'Raster' })                          // the first painted thing: the story bar
+  expect(bar?.props.rows).toBe(1)
+  const words = new Uint32Array(Uint8Array.from(atob(String(bar?.props.cells)), (c) => c.charCodeAt(0)).buffer)
+  const chars = Array.from({ length: words.length / 3 }, (_, i) => String.fromCodePoint(words[i * 3] || 32))
+  expect(new Set(chars)).toEqual(new Set(['━']))
+  const row = allRows(board(BOARD, 95, [])).find((r) => r.key === 'sub-ABC-102')
+  expect(row?.segs.filter((x) => 't' in x && /^[━─]+$/.test(x.t)).length).toBe(6)
+  expect(said(row)).toMatch(/━━ ━━ ━━ ━━ ━━ ──/)
+})

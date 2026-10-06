@@ -9,18 +9,18 @@ import type { ClientKeyEvent, ClientPointerEvent, ClientSurface } from 'claude-c
 
 export const MIN = 0
 export const MAX = 50
-export const SWITCH = 5                                // "[on] " or "[off]"
+const SWITCH = 5                                       // "[on] " or "[off]"
 export const WIDTH = SWITCH + 9                        // then " 15 % ▲▼ ": the % next to its number (the maintainer: "the
-export const UP = SWITCH + 6                           // percentage should be near the numbers, not after the arrows"),
+const UP = SWITCH + 6                                  // percentage should be near the numbers, not after the arrows"),
 export const DOWN = SWITCH + 7                         // no box behind it ("I don't like ... the background box")
-export const HOLD_MS = 1500                            // how long after a press the box keeps its own value
+const HOLD_MS = 1500                                   // how long after a press the box keeps its own value
 const clamp = (n: number) => Math.max(MIN, Math.min(MAX, n))
 
 type Value = { points: number; on: boolean }
 type State = { own: Value | null; typed: string | null; quiet: number }   // own: the value pressed last, while it holds
 
 // What the box shows: the switch, the number (or what is being typed, a _ where the next digit goes) and its arrows
-export function face(points: number, typed: string | null, on = true) {
+function face(points: number, typed: string | null, on = true) {
   const number = typed != null ? (typed + (typed.length < 2 ? '_' : '')).padStart(2) : String(points).padStart(2)
   return { toggle: on ? '[on] ' : '[off]', box: ' ' + number + ' % ', arrows: '▲▼ ' }
 }

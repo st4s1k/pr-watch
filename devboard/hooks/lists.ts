@@ -12,8 +12,7 @@ export const LISTS: { next: List<QueueItem>; bugs: List<QueueItem>; released: Li
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down' },
 }
-export const LIST_KEYS = Object.keys(LISTS) as ListKey[]
-export const isList = (key: string): key is ListKey => key in LISTS
+export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
 // Each list's length and window: what the wheel and the keys move within
 export type Lengths = Record<ListKey, { n: number; rows: number }>

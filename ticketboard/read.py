@@ -13,6 +13,7 @@ and come from facts: the branch exists, WORK.md's boxes, a draft folder, the PR 
 Tests: --tickets DIR replaces the tickets folder, --facts FILE answers git and gh from a JSON file, --now HH:MM.
 """
 import argparse
+import base64
 import fcntl
 import hashlib
 import json
@@ -24,6 +25,9 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import urllib.parse
+import urllib.request
 
 KEY = re.compile(r'\b([A-Z][A-Z0-9]+-\d+)\b')
 STEPS = ['Branch', 'Code', 'Tests', 'Verify', 'Hand over', 'Merged']
@@ -108,6 +112,76 @@ class Facts:
         raw = self._gh(['api', 'graphql', '--hostname', host, '-f', 'query=' + PR_QUERY, '-F', 'owner=' + owner,
                         '-F', 'name=' + name, '-F', 'number=' + number], repo)
         return pr_info(raw or {})
+
+    def _jira(self, path, params):
+        """One Jira REST read, cached JIRA_CACHE_S seconds; raises JiraError when it cannot be had."""
+        os.makedirs(self.cache, exist_ok=True)
+        name = hashlib.sha1(json.dumps(['jira', path, sorted(params.items())]).encode()).hexdigest()
+        cached = os.path.join(self.cache, name + '.json')
+        try:
+            if not self.fresh and time.time() - os.path.getmtime(cached) < JIRA_CACHE_S:
+                with open(cached) as f:
+                    return json.load(f)
+        except (OSError, ValueError):
+            pass
+        site, auth = jira_login()
+        url = site + path + ('?' + urllib.parse.urlencode(params) if params else '')
+        request = urllib.request.Request(url, headers={'Authorization': auth, 'Accept': 'application/json'})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                value = json.load(response)
+        except Exception as failure:
+            raise JiraError('Jira: ' + str(failure)[:120])
+        tmp = cached + '.tmp'
+        with open(tmp, 'w') as f:
+            json.dump(value, f)
+        os.replace(tmp, cached)
+        return value
+
+    def jira_site(self):
+        return jira_login()[0]
+
+    def jira_issues(self, keys):
+        """Each issue's summary, type, status, assignee, last change and the keys it links to."""
+        if not keys:
+            return []
+        found = self._jira('/rest/api/3/search/jql', {'jql': 'key in (%s)' % ','.join(sorted(keys)),
+                                                      'fields': 'summary,issuetype,status,assignee,updated,issuelinks',
+                                                      'maxResults': len(keys)})
+        out = []
+        for i in found.get('issues', []):
+            f = i.get('fields', {})
+            links = [(l.get('outwardIssue') or l.get('inwardIssue') or {}).get('key') for l in f.get('issuelinks', [])]
+            out.append({'key': i['key'], 'summary': f.get('summary', ''), 'type': (f.get('issuetype') or {}).get('name', ''),
+                        'status': (f.get('status') or {}).get('name', ''),
+                        'assignee': (f.get('assignee') or {}).get('displayName', ''), 'updated': f.get('updated', ''),
+                        'links': [k for k in links if k]})
+        return out
+
+    def jira_events(self, key):
+        """An issue's changes and comments: {at, who, kind, what, url}, oldest first."""
+        me = self._jira('/rest/api/3/myself', {}).get('accountId')
+        site = self.jira_site()
+        who = lambda a: 'you' if (a or {}).get('accountId') == me else (a or {}).get('displayName', '?')
+        events, start = [], 0
+        while True:
+            page = self._jira('/rest/api/3/issue/%s/changelog' % key, {'startAt': start, 'maxResults': 100})
+            for h in page.get('values', []):
+                for item in h.get('items', []):
+                    field = item.get('field', '')
+                    what = field + ' changed' if field in ('description', 'summary', 'Acceptance Criteria', 'environment') \
+                        else '%s: %s → %s' % (field, item.get('fromString') or '-', item.get('toString') or '-')
+                    events.append({'at': h.get('created', ''), 'who': who(h.get('author')), 'kind': 'change', 'what': what,
+                                   'url': site + '/browse/' + key})
+            if page.get('isLast', True) or not page.get('values'):
+                break
+            start += len(page['values'])
+        comments = self._jira('/rest/api/3/issue/%s/comment' % key, {'orderBy': '-created', 'maxResults': 30})
+        for c in comments.get('comments', []):
+            events.append({'at': c.get('updated') or c.get('created', ''), 'who': who(c.get('author')), 'kind': 'comment',
+                           'what': adf_first_line(c.get('body')),
+                           'url': site + '/browse/%s?focusedCommentId=%s' % (key, c.get('id', ''))})
+        return sorted(events, key=lambda e: e['at'])
 
     def default_branch(self, repo):
         """The repo's default branch, as origin names it (origin/HEAD); main when it cannot tell."""
@@ -218,6 +292,18 @@ class FakeFacts:
 
     def default_branch(self, repo):
         return self.f.get('default_branch', {}).get(os.path.basename(repo or ''), 'main')
+
+    def jira_site(self):
+        return 'https://jira.example'
+
+    def jira_issues(self, keys):
+        j = self.f.get('jira')
+        if j is None:
+            raise JiraError('no Jira credentials')
+        return [i for k, i in j.get('issues', {}).items() if k in keys]
+
+    def jira_events(self, key):
+        return self.f.get('jira', {}).get('events', {}).get(key, [])
 
     def sessions_dir(self):
         return os.path.join(self.base, self.f.get('sessions_dir', '/nowhere'))
@@ -1109,6 +1195,116 @@ def short(key):
     return key.split('-')[-1]
 
 
+JIRA_CACHE_S = 120          # Jira is asked at most every 2 minutes
+
+
+class JiraError(Exception):
+    pass
+
+
+def jira_login():
+    """The Jira site and a Basic header, from ~/.config/jira/credentials and jira_site (the jira-ticket skill's own)."""
+    path = os.environ.get('JIRA_CREDENTIALS', os.path.expanduser('~/.config/jira/credentials'))
+    values = {}
+    try:
+        with open(path) as f:
+            for line in f:
+                if '=' in line and not line.lstrip().startswith('#'):
+                    k, v = line.strip().split('=', 1)
+                    values[k] = v.strip().strip('"').strip("'")
+    except OSError:
+        raise JiraError('no Jira credentials')
+    site = (config('jira_site') or values.get('JIRA_SITE', '')).rstrip('/')
+    if not site or not values.get('JIRA_EMAIL') or not values.get('JIRA_TOKEN'):
+        raise JiraError('no Jira credentials')
+    return site, 'Basic ' + base64.b64encode((values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN']).encode()).decode()
+
+
+def adf_first_line(node):
+    """A Jira comment body (Atlassian document format) as its first line of text."""
+    parts = []
+
+    def walk(n):
+        if isinstance(n, dict):
+            if n.get('type') == 'text':
+                parts.append(n.get('text', ''))
+            elif n.get('type') in ('hardBreak', 'paragraph') and parts and not parts[-1].endswith('\n'):
+                parts.append('\n')
+            for c in n.get('content', []) or []:
+                walk(c)
+        elif isinstance(n, list):
+            for c in n:
+                walk(c)
+    walk(node if not isinstance(node, str) else {'type': 'text', 'text': node})
+    text = ''.join(parts).strip()
+    return next((l.strip() for l in text.splitlines() if l.strip()), '')[:160]
+
+
+def when(iso):
+    """A Jira time as a datetime, or None."""
+    try:
+        return datetime.strptime(re.sub(r'\.\d+', '', iso.strip()), '%Y-%m-%dT%H:%M:%S%z')
+    except (ValueError, AttributeError):
+        return None
+
+
+def jira_card(facts, story_key, sub_keys, seen, synced):
+    """The story, its subtasks and the tickets they link to: status and assignee, and what changed since the board's
+    "seen" for that ticket (the person presses it), else since the story's last Jira sync. Read only."""
+    try:
+        own = facts.jira_issues([story_key] + list(sub_keys))
+        linked = sorted({k for i in own for k in i['links']} - {i['key'] for i in own})[:12]
+        others = facts.jira_issues(linked) if linked else []
+    except JiraError as failure:
+        return {'ok': False, 'why': str(failure), 'tickets': [], 'events': [], 'new': 0}
+    rel = lambda i: 'story' if i['key'] == story_key else 'subtask' if i['key'] in sub_keys else 'linked'
+    order = {'story': 0, 'subtask': 1, 'linked': 2}
+    tickets = sorted(own + others, key=lambda i: (order[rel(i)], i['key']))
+    def news(t):
+        base = when(seen.get(t['key'], '')) or when(synced)
+        if base and when(t['updated']) and when(t['updated']) <= base:
+            return []
+        try:
+            return [dict(e, key=t['key'], at=when(e['at']).astimezone().strftime('%m-%d %H:%M'), sort=e['at'])
+                    for e in facts.jira_events(t['key']) if when(e['at']) and (not base or when(e['at']) > base)]
+        except JiraError:
+            return []
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        events = [e for found in pool.map(news, tickets) for e in found]
+    events.sort(key=lambda e: when(e.pop('sort')))
+    return {'ok': True, 'why': '', 'new': len(events), 'events': events[-30:],
+            'tickets': [{'key': t['key'], 'rel': rel(t), 'summary': t['summary'], 'status': t['status'],
+                         'assignee': t['assignee'], 'updated': t['updated'],
+                         'url': facts.jira_site() + '/browse/' + t['key']} for t in tickets]}
+
+
+SLACK = re.compile(r'https://[\w.-]+\.slack\.com/archives/[A-Z0-9]+/p\d+(?:\?[^\s)>\]`]*)?')
+
+
+def slack_links(folder):
+    """Slack thread links in the story folder's notes (WORK.md, SLACK-*.md, JIRA-*.md), each with its file and the words
+    around it. No Slack access: the links only."""
+    out, seen = [], set()
+    try:
+        files = sorted(f for f in os.listdir(folder) if f == 'WORK.md' or re.match(r'^(SLACK|JIRA)-.*\.md$', f))
+    except OSError:
+        return []
+    for f in files:
+        try:
+            with open(os.path.join(folder, f)) as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            for url in SLACK.findall(line):
+                if url in seen:
+                    continue
+                seen.add(url)
+                words = plain(re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', line.replace(url, ''))).strip(' -*:()[]<>')
+                out.append({'url': url, 'file': f, 'what': words[:80]})
+    return out
+
+
 def list_sessions(facts, state, story_repos):
     """The other Claude sessions on this Mac, from Claude Code's session files: live ones only, not headless ones, not
     PR Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since when;
@@ -1156,7 +1352,9 @@ def list_sessions(facts, state, story_repos):
     return out, me
 
 
-def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state=''):
+def locate(cwd, key, tickets, facts, pin_head=None):
+    """The story this session is on: its folder, WORK.md, exports, story and subtask keys (build's first half, and all
+    the Jira read needs)."""
     root = facts.root(cwd)
     if not root:
         return {'ok': False, 'why': 'not a git repository: ' + cwd}
@@ -1195,16 +1393,27 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     story_key = (work or {}).get('key') or next((k for k, x in xmls.items() if x['subtasks']), '') or \
         (xmls.get(used, {}).get('parent') if xmls.get(used, {}).get('type', '').lower().startswith('sub') else used)
     sx = xmls.get(story_key, {})
-    chans = channels(folder)
-    people = {}
-    for c in chans:
-        people.update(c['people'])
-
     rows = (work or {}).get('table') or [{'subtask': k, 'title': xmls.get(k, {}).get('summary', '')}
                                          for k in sx.get('subtasks', [])]
     order = (work or {}).get('order') or []
     subs_keys = [r.get('subtask', '') for r in rows]
     subs_keys = [k for k in order if k in subs_keys] + [k for k in subs_keys if k not in order]
+    return {'ok': True, 'root': root, 'service': service, 'head': head, 'pinned': pinned, 'folder': folder, 'used': used,
+            'work_path': work_path, 'work_text': work_text, 'work': work, 'xmls': xmls, 'story_key': story_key, 'sx': sx,
+            'rows': rows, 'order': order, 'subs_keys': subs_keys}
+
+
+def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state='', jira_seen=None):
+    at = locate(cwd, key, tickets, facts, pin_head)
+    if not at['ok']:
+        return at
+    root, service, head, pinned, folder, used = at['root'], at['service'], at['head'], at['pinned'], at['folder'], at['used']
+    work_path, work_text, work, xmls = at['work_path'], at['work_text'], at['work'], at['xmls']
+    story_key, sx, rows, order, subs_keys = at['story_key'], at['sx'], at['rows'], at['order'], at['subs_keys']
+    chans = channels(folder)
+    people = {}
+    for c in chans:
+        people.update(c['people'])
     by_key = {r.get('subtask'): r for r in rows}
     current_key = next((k for k in KEY.findall(head)), '')
     in_progress = set((work or {}).get('progress', {}))
@@ -1288,10 +1497,39 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         # counted, not listed
         'joined': [c for c in joined_all if c['state'] == 'open'],
         'sessions': sessions_all, 'me': me_session,
+        'jira': jira_card(facts, story_key, list(subs_keys), jira_seen or {}, xml_updated(folder, story_key))
+        if jira_seen is not None else None,         # None: the board reads Jira apart (--jira), on its own timer
+        'slack': slack_links(folder),
         'joined_ended': sum(1 for c in joined_all if c['state'] != 'open'),
         'buttons': {'work': work_path if work else '', 'channel': newest['file'] if newest else ''},
         'status': status,
     }
+
+
+def xml_updated(folder, key):
+    """The <updated> of a ticket's Jira export in the story folder: when it was last synced."""
+    try:
+        with open(os.path.join(folder, key + '.xml'), encoding='utf-8', errors='replace') as f:
+            text = f.read()
+    except OSError:
+        return ''
+    m = re.search(r'<item>.*?<updated>(.*?)</updated>', text, re.S)
+    if not m:
+        return ''
+    try:
+        import email.utils
+        return email.utils.parsedate_to_datetime(m.group(1).strip()).strftime('%Y-%m-%dT%H:%M:%S%z')
+    except (TypeError, ValueError):
+        return ''
+
+
+def jira_only(cwd, key, tickets, facts, pin_head, seen):
+    """Only the Jira card, for the board's own 2-minute Jira read: a cold Jira (about 15 s) never holds up the board."""
+    at = locate(cwd, key, tickets, facts, pin_head)
+    if not at['ok']:
+        return {'ok': False, 'why': at.get('why', '')}
+    card = jira_card(facts, at['story_key'], list(at['subs_keys']), seen or {}, xml_updated(at['folder'], at['story_key']))
+    return dict(card, story=at['story_key'])
 
 
 def probe(cwd, tickets, facts):
@@ -1322,15 +1560,20 @@ def main(argv=None):
     p.add_argument('--fresh', action='store_true', help='ask gh again, not the cache')
     p.add_argument('--joined', default='[]', help='the channels this session joined: JSON [{file|name, alias?}]')
     p.add_argument('--state-dir', default=None, help="pr-watch's state folder (its channels registry)")
+    p.add_argument('--jira-seen', default=None, help='the board\'s own seen record: JSON {key: Jira updated}')
+    p.add_argument('--jira', action='store_true', help='only the Jira card (the board reads it on its own timer)')
     a = p.parse_args(argv)
     facts = FakeFacts(a.facts) if a.facts else Facts(a.fresh)
     tickets = os.path.abspath(a.tickets) if a.tickets else tickets_dir()
     if a.probe:
         out = probe(a.cwd, tickets, facts)
+    elif a.jira:
+        out = jira_only(a.cwd, a.key.strip().upper(), tickets, facts, a.pin_head, json.loads(a.jira_seen or '{}'))
     else:
         state = a.state_dir if a.state_dir is not None else config('state_dir')
         out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'), a.pin_head,
-                    json.loads(a.joined or '[]'), registries(tickets, state), state)
+                    json.loads(a.joined or '[]'), registries(tickets, state), state,
+                    json.loads(a.jira_seen) if a.jira_seen is not None else None)
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1 if sys.stdout.isatty() else None)
     sys.stdout.write('\n')
 

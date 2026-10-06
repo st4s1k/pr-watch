@@ -17,7 +17,7 @@ const pane = (columns: number) => ({
   props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset: 0, bodyRows: 45 }, view: {} },
 }) as const
 
-function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown>, sendFails?: string } = {}) {
+function stubs(on, opts: { probe?: object, board?: object | (() => object), placed?: boolean, store?: Map<string, unknown>, sendFails?: string, jira?: object } = {}) {
   const calls = { sends: [] as { to: unknown, text: string }[], commands: [] as string[], prompts: [] as string[], blits: [] as string[], runs: [] as string[][], registered: [] as string[], tools: [] as string[], status: [] as (string | undefined)[], toasts: [] as string[], opened: [] as string[] }
   const clock = mock.clock(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -32,7 +32,8 @@ function stubs(on, opts: { probe?: object, board?: object | (() => object), plac
   on('process.run', ($, e) => {
     calls.runs.push([...e.argv])
     const board = typeof opts.board === 'function' ? opts.board() : opts.board
-    const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--json') ? (board || BOARD) : null
+    const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--jira') ? (opts.jira || { ...BOARD.jira, story: 'ABC-100' })
+      : e.argv.includes('--json') ? (board || BOARD) : null
     return { value: { exitCode: 0, stdout: answer ? JSON.stringify(answer) : '', stderr: '' } }
   })
   on('ui.status', ($, e) => {
@@ -500,6 +501,30 @@ test('bars are the thin ━, one unbroken line (block characters show seams)', a
   expect(row.segs.filter((x) => x.t && /^[━─]+$/.test(x.t)).length).toBe(6)
 })
 
+test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { calls, clock } = stubs(on, { store: saved })
+  await start($)
+  await clock.advance(3000)                                                 // the first Jira read, a moment after start
+  const jiraRead = calls.runs.find((r) => r.includes('--jira'))
+  expect(jiraRead).toBeDefined()
+  expect(jiraRead.includes('--json')).toBe(false)                         // apart from the board's own read
+  expect(calls.status.at(-1)).toMatch(/ · 3 new on Jira$/)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await has(ui, /QA passed on dev/)
+  await has(ui, /^In QA/)
+  await ui.press({ key: 'jira-seen' })
+  expect(saved.get('jiraSeen')).toEqual(Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated])))
+  const again = calls.runs.filter((r) => r.includes('--jira')).at(-1)
+  expect(JSON.parse(again[again.indexOf('--jira-seen') + 1])['ABC-102']).toBe('2026-10-06T09:05:00+0000')
+})
+
+test('the jira card says why when Jira cannot be read', () => {
+  const rows = allRows(board(BOARD, 95, [], '', { jira: { ok: false, why: 'no Jira credentials', tickets: [], events: [], new: 0 } }))
+  expect(rows.find((r) => r.key === 'jira-h').segs.map((x) => x.t).join('')).toMatch(/^JIRA +no Jira credentials$/)
+})
+
 test('a long legend drops the step count, then planning, before it would overflow', () => {
   const legend = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged'].map((label) => ({ label, count: 1, tone: 'amber' }))
   for (const columns of [60, 80, 95]) {
@@ -527,7 +552,7 @@ test('every line fits its card at 80 and 95 columns, collapsed and opened', () =
 
 test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:sessions', 'card:channels', 'row:buttons'])
+    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:jira', 'card:sessions', 'card:channels', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

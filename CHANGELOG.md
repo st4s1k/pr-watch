@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finding about the PR description alone never holds the approval
+- **Changed** On others' PRs, an ask on the description or the title holds nothing: the triage note says it (its
+  first line "One ask on the description.") and the review record marks it, and with nothing else open the review
+  approves (auto approve) or says "ready for approval" (manual approve), never a change request for a description
+  edit. A PR not into the default branch keeps its change request: it is never approved.
+- **Changed** `end-pass` refuses `--verdict request` (exit 4, nothing done) when the note's first line says every
+  ask is on the description or the title, no thread of the reviewer's is open and the PR is into the default
+  branch; start-pass's verdict line says the rule. Your own PRs: unchanged.
+- **Changed** The pr-review skill's "What to raise", verdict, triage and record parts say it.
+
 ## v1.81.9 · 2026-10-06
 
 ### The test that a queued Review now outlasts a check with nothing new: already fixed

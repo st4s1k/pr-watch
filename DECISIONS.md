@@ -952,6 +952,15 @@ shipped is in `CHANGELOG.md`.
   waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo
   and per author, like every setting above.
   Why: the maintainer: "I want automatic approval to be togglable, off by default, global and per repo".
+- **A finding about the PR's description or title alone never holds the approval.** On others' PRs it is said in the
+  triage note (its first line "One ask on the description.") and the review record, never as a thread; with nothing
+  else open the pass ends as with nothing outstanding: an approval with Approve by itself on, else "ready for
+  approval". end-pass refuses `--verdict request` (exit 4, nothing done) when the note's first line says so, no
+  thread of the reviewer's is open and the PR is into the repo's default branch (a stacked PR is never approved, so
+  its change request stays); start-pass's verdict line says it. Your own PRs: unchanged.
+  Why: a pass found the code right and held a PR with a change request because its description did not name the new
+  migration; the maintainer: "the reviewer session didn't approve cause of the PR description, it's not that
+  critical should be a blocker".
 - **The approval is said in two words: auto approve and manual approve.** A rule's box offers those and "as above",
   and shows only where a review can approve (Full review or "as above"); a value on a Comments only or Not reviewed
   rule is dropped on Save.

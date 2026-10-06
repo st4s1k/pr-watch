@@ -168,12 +168,14 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 ## Behind main, or conflicts
 
 A branch behind its base says so in red: *"Behind main (a718468): 3 commits of main are not in this branch."* (the
-repo's Stale main check is red, or the base's head is not in the branch), or *"Conflicts with main."* (with the files,
-once Auto-rebase or the conflict check has tried it). A PR built on another open PR stays quiet when that PR moves
-and nothing conflicts: grey **Base moved**, folded with the others, its line muted: *"Base moved: 1 commit of
-feature/x (#72) is not in this branch."* Rebasing it on every push of that PR is churn; the rebase that counts comes
-when that PR merges, and Auto-rebase does it. A conflict with it is red **Conflicts**; a rebase of it that skipped
-stays red. A base branch no open PR has is named in red: **Behind release** (a long name cut, whole in its hover).
+repo's Stale main check is red, or the base's head is not in the branch), or *"Conflicts with main."* (with the
+files, once Auto-rebase or the conflict check has tried it). When the Stale main check is red, **Behind main**
+opens the PR, where **Update branch** is; its hover is the check's words. A PR built on another open PR stays
+quiet when that PR moves and nothing conflicts: grey **Base moved**, folded with the others, its line muted: *"Base
+moved: 1 commit of feature/x (#72) is not in this branch."* Rebasing it on every push of that PR is churn; the
+rebase that counts comes when that PR merges, and Auto-rebase does it. A conflict with it is red **Conflicts**; a
+rebase of it that skipped stays red. A base branch no open PR has is named in red: **Behind release** (a long name
+cut, whole in its hover).
 
 - **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
   writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest

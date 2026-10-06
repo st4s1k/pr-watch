@@ -224,8 +224,9 @@ OUTSIDE = "notify only (outside "                      # outside the working hou
 
 def stale_main_of(rollup):
     """The repo's own "Stale main" check on a PR's head (a commit status, or a check run, of that name: a workflow in
-    the repo, not pr-watch), from gh pr list's statusCheckRollup: {"state": red|pending|green, "text", "url"}, or
-    None when the repo has none on this head. It is never CI: red means the author must update the branch."""
+    the repo, not pr-watch), from gh pr list's statusCheckRollup: {"state": red|pending|green, "text", "at"}, or
+    None when the repo has none on this head. It is never CI: red means the author must update the branch. No link:
+    the workflow on main posts its own, a run of main (a card links the PR's page, where Update branch is)."""
     for item in rollup or []:
         if str(item.get("context") or item.get("name") or "").strip().lower() != STALE_MAIN:
             continue
@@ -236,7 +237,6 @@ def stale_main_of(rollup):
         else:
             state = "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
         return {"state": state, "text": (item.get("description") or "")[:200] or None,
-                "url": item.get("targetUrl") or item.get("detailsUrl"),
                 "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
     return None
 

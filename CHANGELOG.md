@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The Stale main pill opens the PR, where Update branch is, not the run on main
+- **Fixed** A red Stale main pill opened the repo's Stale main run on main (a green run of main's push, nothing about
+  the PR): it now opens the PR's page, where GitHub's Update branch is, and its hover is the check's words ("main
+  moved to 4343fdb: update this branch so the checks run on it"). The same on your own cards' red "Behind main" line,
+  and so on the phone. A green Stale main has no link.
+
 ## v1.91.4 · 2026-10-07
 
 ### Thread, not talk: a finding's replies are its thread

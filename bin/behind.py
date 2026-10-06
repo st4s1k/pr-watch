@@ -124,7 +124,7 @@ def behind_main(pr, branch, main, behind=0, forked=None, base_pr=None):
     """An own PR whose branch lacks its base's head, for its My PRs line and prompt: {"branch": the base, "main": the
     default branch's short sha (None for another base), "forked": the short sha the branch left its base at (when
     compare was asked), "behind": how many of the base's commits it lacks (0: not known), "pr": the PR whose branch
-    the base is, "conflicts", "url": the Stale main run}, or None.
+    the base is, "conflicts"}, or None. A red Stale main links the PR's page on the card (ui/stalemain), not its run.
     Behind: the repo's Stale main check is red, or (without that workflow) the base's head is not in the branch;
     conflicts: GitHub says the PR conflicts with its base."""
     stale = pr.get("staleMain") or {}
@@ -133,5 +133,4 @@ def behind_main(pr, branch, main, behind=0, forked=None, base_pr=None):
     if not (conflicts or stale.get("state") == "red" or behind > 0):
         return None
     return {"branch": base, "main": main[:7] if base == branch else None, "forked": forked[:7] if forked else None,
-            "behind": behind, "pr": base_pr, "conflicts": conflicts,
-            "url": stale.get("url") if stale.get("state") == "red" else None}
+            "behind": behind, "pr": base_pr, "conflicts": conflicts}

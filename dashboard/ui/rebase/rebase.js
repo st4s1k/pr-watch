@@ -2,7 +2,7 @@
 // A card behind its base: its word and red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
 // skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt. The heading's and the panel
 // caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
-// push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act and toast.
+// push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act, toast; staleMain.
 const rebaseUi = (() => {
   const {html, render} = htmPreact;
   const short = key => key.replace("#", " #");
@@ -104,7 +104,8 @@ const rebaseUi = (() => {
     const m = pr.behindMain, quiet = moved(pr);
     if (!m) return "";
     const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : quiet ? "Base moved" : `Behind ${b}`, files = conflictFiles(pr);
-    return `<div class="behind${quiet ? " moved" : ""}"><span>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" title="The repo's Stale main check on GitHub">${what}</a>` : what}${m.conflicts
+    const staleLink = staleMain.link(pr);
+    return `<div class="behind${quiet ? " moved" : ""}"><span>${staleLink ? `<a href="${esc(staleLink.url)}" target="_blank" rel="noopener" title="${esc(staleLink.title)}">${what}</a>` : what}${m.conflicts
       ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
       + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
   }

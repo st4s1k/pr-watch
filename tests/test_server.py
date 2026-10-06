@@ -184,7 +184,7 @@ class Dashboard(unittest.TestCase):
     def test_links_need_no_new_calls(self):
         d = self.data
         self.assertEqual(pr(d, "web", 80)["ci"]["failing"][0]["url"], "https://github.com/acme/web/actions/runs/80")
-        self.assertEqual(pr(d, "web", 80)["staleMain"]["url"], "https://github.com/acme/web/actions/runs/8000")
+        self.assertNotIn("url", pr(d, "web", 80)["staleMain"], "its run on main says nothing of the PR: the card links the PR")
         self.assertTrue(pr(d, "api", 214)["lock"]["url"].endswith("/pull/214#pullrequestreview-71401"))
         held = next(item for item in d["timeline"] if "(old Stale-main guard)" in item["short"])
         self.assertEqual((held["short"], held["url"]), ("web #80 held (old Stale-main guard)",

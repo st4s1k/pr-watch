@@ -874,8 +874,8 @@ class StaleMain(unittest.TestCase):
     def test_a_red_status_is_its_own_pill_and_reason_not_ci_red(self):
         found = prwatch.stale_main_of([{"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
                                        "conclusion": "SUCCESS"}, self.RED])
-        self.assertEqual((found["state"], found["url"], found["at"]),
-                         ("red", self.RED["targetUrl"], self.RED["createdAt"]))
+        self.assertEqual((found["state"], found["at"]), ("red", self.RED["createdAt"]))
+        self.assertNotIn("url", found, "the status's link is a run of main: never the card's (the maintainer, 2026-10-07)")
         self.assertIn("update the branch", found["text"])
         card = self.card([self.RED])
         self.assertEqual(server.turn_of(card), "author")
@@ -932,8 +932,9 @@ class MineBehindMain(unittest.TestCase):
 
     def test_the_stale_main_check_red_or_main_not_in_the_branch_or_conflicts(self):
         line = lambda **kw: dict({"branch": "main", "main": MAIN[:7], "forked": None, "behind": 0, "pr": None,
-                                  "conflicts": False, "url": None}, **kw)
-        self.assertEqual(behind.behind_main(self.own([self.RED]), "main", MAIN, 0), line(url=self.RED["targetUrl"]))
+                                  "conflicts": False}, **kw)
+        self.assertEqual(behind.behind_main(self.own([self.RED]), "main", MAIN, 0), line(),
+                         "no link of the status's own: a run of main; the card links the PR's page")
         self.assertEqual(behind.behind_main(self.own(), "main", MAIN, 3, "b" * 40), line(forked="b" * 7, behind=3),
                          "a repo without the workflow: compare also says where the branch left main")
         self.assertEqual(behind.behind_main(self.own(mergeable="CONFLICTING"), "main", MAIN, 0), line(conflicts=True))
@@ -942,12 +943,12 @@ class MineBehindMain(unittest.TestCase):
         self.assertIsNone(behind.behind_main(self.own([dict(self.RED, state="PENDING")]), "main", MAIN, 0),
                           "the check still runs: no line yet")
         self.assertEqual(behind.behind_main(self.own([self.RED], base="release"), "develop", MAIN, 0),
-                         line(branch="release", main=None, url=self.RED["targetUrl"]),
+                         line(branch="release", main=None),
                          "another base: named, and the default branch's sha is not its")
         self.assertEqual(behind.behind_main(self.own(mergeable="CONFLICTING"), "develop", MAIN, 0)["branch"], "main",
                          "the PR's own base, not the repo's default branch")
         self.assertEqual(behind.behind_main(self.own([self.RED], base="feature/x-1"), "main", MAIN, 1, "d" * 40, 72),
-                         line(branch="feature/x-1", main=None, forked="d" * 7, behind=1, pr=72, url=self.RED["targetUrl"]),
+                         line(branch="feature/x-1", main=None, forked="d" * 7, behind=1, pr=72),
                          "a PR on another PR's branch: how many of that branch's commits it lacks, and that PR")
 
     def test_the_base_head_comes_from_the_read_main_or_the_pr_whose_branch_it_is(self):

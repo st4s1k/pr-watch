@@ -726,7 +726,8 @@ class Pages(unittest.TestCase):
 
     def test_my_prs_says_a_branch_behind_main_with_a_prompt_that_states_it(self):
         """An own PR whose branch lacks its base's head: a red line under the status ("Behind main (a0a0a0a): 3 commits
-        of main are not in this branch."; "Behind main" links the repo's Stale main run), and Copy as prompt, whose
+        of main are not in this branch."; "Behind main" links the PR's page, where Update branch is, its hover the
+        Stale main status's words; never the status's run on main, the maintainer 2026-10-07), and Copy as prompt, whose
         text states the branch's state only: no fetch, rebase, test or push step. Conflicts say so (with the files
         Auto-rebase met); a repo without the workflow is asked compare main...head, which also gives the branch's base;
         an up-to-date PR has no line. A PR on another PR's branch names that branch and that PR, never main ("1 commit
@@ -737,16 +738,19 @@ class Pages(unittest.TestCase):
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
-        run = "https://github.com/acme/api/actions/runs/1990"
+        run, here = "https://github.com/acme/api/actions/runs/1990", "https://github.com/acme/api/pull/199"
+        said = "main moved to a0a0a0a: update this branch so the checks run on it"
         own = lambda change: box.repo("acme/api", lambda d: change(next(p for p in d["prs"] if p["number"] == 199)))
         own(lambda pr: pr.update(statusCheckRollup=[{"__typename": "StatusContext", "context": "Stale main",
-                                                     "state": "FAILURE", "targetUrl": run}]))
+                                                     "state": "FAILURE", "targetUrl": run, "description": said}]))
         box.repo("acme/api", lambda d: d.update(merge_base={"1990000000000000000000000000000000000199": "f" * 40}))
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         line = "(e => e && [e.querySelector('span').textContent, (e.querySelector('a') || {}).href || null])(document.querySelector('#mine-api-199 .behind'))"
-        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): main has commits that are not in this branch.", run],
+        self.assertEqual(page.js(line), ["Behind main (a0a0a0a): main has commits that are not in this branch.", here],
                          "the check says so, compare counts none: no number")
+        self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind a').title"), said, "the status's words")
+        self.assertNotIn(run, page.js("document.getElementById('mine-api-199').outerHTML"), "the run on main: nowhere")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-199'))")[1:3],
                          ["byline", "behind"], "under the byline, before the rest")
         self.assertEqual(page.js("(c => [c.className, c.querySelector('.state').textContent])(document.getElementById('mine-api-199'))"),
@@ -831,7 +835,7 @@ class Pages(unittest.TestCase):
                          "quiet: folded, it does not need you")
         page.click("#mine-api-199 .top .tag")
         self.assertEqual(page.wait(f"(l => l && l)({line})"),
-                         ["Base moved: 1 commit of feature/x-1 (#212) is not in this branch.", run])
+                         ["Base moved: 1 commit of feature/x-1 (#212) is not in this branch.", here])
         self.assertEqual(page.js("document.querySelector('#mine-api-199 .behind').className"), "behind moved", "its line muted")
         self.assertNotIn("main", page.js("document.querySelector('#mine-api-199 .behind').textContent"))
         self.assertIn(f"/compare/{stacked}...{new_head}", " ".join(" ".join(c.get("args") or []) for c in compares()),
@@ -3585,17 +3589,25 @@ class Pages(unittest.TestCase):
 
     def test_a_card_shows_the_repos_stale_main_check_as_a_red_pill_not_ci_red(self):
         """The Stale-main check is the repo's own workflow: web #80 (its status red in the fixture) shows a red Stale
-        main pill linking its run, apart from the PR's own CI pill; no Unblock, no Held pill. Red, as its check blocks the
-        merge (the maintainer: "why not red? dev ops made this check merge blocking")."""
+        main pill linking the PR's page, where GitHub's Update branch is, its hover the status's words, apart from the
+        PR's own CI pill; no Unblock, no Held pill. Red, as its check blocks the merge (the maintainer: "why not red?
+        dev ops made this check merge blocking"). Never the status's own link: the workflow on main posts it, so it
+        opened a green run of main's push, nothing about the PR (the maintainer, 2026-10-07). A green one: no pill."""
         page = self.page()
         card = page.js("(c => [[...c.querySelectorAll('.pill')].map(p => [p.textContent.trim(), p.className, p.getAttribute('href')]),"
                        " !!c.querySelector('[data-unblock]')])(document.getElementById('pr-web-80'))")
-        self.assertEqual(card[0][0], ["Stale main", "pill red", "https://github.com/acme/web/actions/runs/8000"])
+        self.assertEqual(card[0][0], ["Stale main", "pill red", "https://github.com/acme/web/pull/80"])
         self.assertFalse([pill for pill in card[0] if pill[0].startswith("Held")], card[0])
         self.assertEqual([pill[1:] for pill in card[0] if pill[0] == "test"],
                          [["pill red", "https://github.com/acme/web/actions/runs/80"]], "its own CI run, not the Stale main check")
         self.assertFalse(card[1])
-        self.assertIn("update the branch", page.js("document.querySelector('#pr-web-80 .pill').title"))
+        self.assertEqual(page.js("document.querySelector('#pr-web-80 .pill').title"),
+                         "main moved to b0b0b0b; checks ran on c0c0c0c: update the branch", "the status's words")
+        self.assertNotIn("actions/runs/8000", page.js("document.getElementById('pr-web-80').outerHTML"),
+                         "the run on main is nowhere on the card")
+        green = page.js("(p => cardOf(Object.assign({}, p, {staleMain: {state: 'green', text: 'checks ran on main'}})))"
+                        "(allPrs().find(p => p.repo === 'web' && p.number === 80))")
+        self.assertNotIn("Stale main", green, "a green Stale main: no pill, no link")
         self.assertEqual(page.js("(c => c.querySelector('.why').textContent.split(' · ')[0])(document.getElementById('pr-web-80'))"),
                          "Author must fix: changes requested by anna")
         self.assertEqual(page.errors(), [])

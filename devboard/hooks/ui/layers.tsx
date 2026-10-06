@@ -4,7 +4,7 @@
 // their line; a block on the board lifts them over its hit layer, to the room the line keeps for them, so they take
 // their own clicks.
 import type { RenderChildren, RenderElement } from 'claude-code'
-import { asNode, placeAll, type Node } from '../layout.ts'
+import { asNode, inFlow, natural, placeAll, type Node } from '../layout.ts'
 import { Card, type CardProps } from './Card.tsx'
 import { drawing } from './context.ts'
 import { Line, type LineProps } from './Line.tsx'
@@ -20,24 +20,23 @@ export function HitLayer({ key }: { key: string }) {
   )
 }
 
-const lifts = (n: Node) => n.type === 'Button' || n.type === 'Client'
+const lifted = (n: Node) => n.type === 'Button' || n.type === 'Client'
+const holdsLifted = (n: Node): boolean => lifted(n) || inFlow(n).some(holdsLifted)
 
 // The same tree with each Button and Client in it swapped for blank room as wide
 function emptied(n: Node): RenderElement {
   const { el } = drawing()
-  if (n.type === 'Button') return <el.Box key={String(n.props?.key)} width={n.props?.label ? String(n.props.label).length + 4 : 4} />
-  if (n.type === 'Client') return <Words seg={{ t: ' '.repeat(Number(n.props?.width) || 0) }} />
-  const kids = n.children || []
-  if (n.type !== 'Box' || !kids.some((k) => typeof k !== 'string' && holds(k))) return n as RenderElement
-  return h(el.Box, { ...n.props }, ...kids.map((k) => (typeof k === 'string' ? k : emptied(k)))) as RenderElement
+  if (n.type === 'Button') return <el.Box key={String(n.props?.key)} width={natural(n)} />
+  if (n.type === 'Client') return <Words seg={{ t: ' '.repeat(natural(n)) }} />
+  if (!holdsLifted(n)) return n as RenderElement
+  return h(el.Box, { ...n.props }, ...(n.children || []).map((k) => (typeof k === 'string' ? k : emptied(k)))) as RenderElement
 }
-const holds = (n: Node): boolean => lifts(n) || (n.children || []).some((k) => typeof k !== 'string' && holds(k))
 
 // A card or a line on the board, `width` wide: what it draws, its hit layer over it, and over that what takes its
 // own clicks, each where its room is
 function block(key: string, width: number, grow: boolean, content: RenderElement) {
   const { Box } = drawing().el
-  const over = placeAll(asNode(content), width).filter((p) => lifts(p.node)).map((p) =>
+  const over = placeAll(asNode(content), width).filter((p) => lifted(p.node)).map((p) =>
     <Box key={(p.node.type === 'Button' ? 'tb-' : 'tg-') + String(p.node.props?.key)} position="absolute" top={p.top} left={p.left}>
       {p.node as RenderElement}
     </Box>)

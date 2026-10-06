@@ -23,6 +23,7 @@ import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import rebaseresults  # noqa: E402
 import rebasestack  # noqa: E402
+import recency  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
@@ -61,7 +62,8 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), and its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is
-    off). past(repo name, number): the card's closed session. Nothing of it is on GitHub."""
+    off). past(repo name, number): the card's closed session; activeAt: when the PR last moved (recency.py), the
+    order within its group. Nothing of it is on GitHub."""
     found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
     watched = channelsides.watches(listed)
     by_name = {repo["name"]: repo for repo in config["repos"]}
@@ -88,7 +90,7 @@ def cards(config, repos, sessions, past):
                               follows=follows(stack, pr["number"], rebased),
                               channel=channel_of(config, repo["name"], pr["number"], listed, watched,
                                                  (record or {}).get("branch")),
-                              autoFix=autofix.card(config, repo["name"], pr["number"])))
+                              autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
     return found
 
 

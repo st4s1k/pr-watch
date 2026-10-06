@@ -13,8 +13,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind feature/x**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
   itself** or **Not reviewed yet**, green **Nothing found**.
-- The ones that need you come first, open; the rest are one line each. A click on the first line (or its **›**)
-  opens or folds a card; it stays so until the card's word changes.
+- The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
+  is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
+  changes.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 

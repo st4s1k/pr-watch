@@ -1341,9 +1341,9 @@ function renderTabs() {
 
 // ---------- cards: one colour per card, set by whose turn it is ----------
 function ageHtml(pr) {
-  const s = secondsSince(pr.since);
+  const s = secondsSince(pr.activeAt);                  // when the PR last moved: its band's order
   if (s === null) return "";
-  return ` <span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.since)}">· ${span(s)}</span>`;
+  return ` <span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.activeAt)}">· ${span(s)}</span>`;
 }
 function lockHtml(pr) {
   const lock = pr.lock || {};
@@ -1519,9 +1519,8 @@ function renderPrs() {
   if (state.loading) { $("prs").innerHTML = `<div class="empty">${state.watcher.checking ? '<div class="spin" style="display:inline-block;font-size:28px">◌</div><br>' : ""}${noCardsText()}</div>`; return; }
   if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
-  const by = t => prs.filter(p => p.turn === t);
-  const me = by("me").sort((a, b) => a.lines - b.lines || a.number - b.number);   // smallest first, like the watcher
-  const reviewing = by("reviewing"), author = by("author"), done = by("done");
+  const by = t => recency.newestFirst(prs.filter(p => p.turn === t));   // every band newest first, the repos mixed
+  const me = by("me"), reviewing = by("reviewing"), author = by("author"), done = by("done");
   const band = (cls, title, list, empty) => `<div class="band ${cls}"><h2>${title} <span class="n">${list.length || ""}</span></h2>`
     + (list.length ? list.map(cardOf).join("") : `<div class="clear">${empty}</div>`) + "</div>";
   const ready = by("ready"), skipped = by("skipped");
@@ -1597,7 +1596,7 @@ function mineOpen(pr, s) {                              // what needs you is ope
 }
 function renderMine() {
   const prs = state.myPrs || [], want = flashWanted && flashWanted.mine ? `${flashWanted.repo}#${flashWanted.pr}` : "";
-  const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);   // stable: the server's order within
+  const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // newest first within
   if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
     if (hit) mineFold[want] = {kind: hit.s.kind + " " + hit.s.word, open: true}; }
   const count = k => shown.filter(x => k(x.s)).length;
@@ -2940,7 +2939,7 @@ function panelPr(pr, right, acts, group) {              // one line: repo, title
     + `<span class="pn${right.colour ? " " + right.colour : ""}">${right.html}</span>`
     + `<span class="pacts">${acts}${GITHUB_LINK(pr)}</span></div>`;
 }
-function panelLists() {                                 // the four tiles' lists, as the dashboard orders them
+function panelLists() {                                 // the four tiles' lists: Your turn smallest first
   const prs = allPrs(), bg = state.background || {}, key = p => `${p.repo}#${p.number}`;
   const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number)   // smallest first
     .concat(prs.filter(p => p.turn === "ready"));       // ready for your approval: yours to approve
@@ -4302,7 +4301,7 @@ const TOUR = [[
   {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away and brings fresh cards: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks, and the cards are as of the last one: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
-  {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
+  {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
   {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
@@ -4388,7 +4387,7 @@ function tourTargets(step, real) {                      // the step's elements o
 // actions taken out, gone when the tour moves on or ends. Real data wins.
 const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the payment call", lines: 42, url: "#",
   author: "alex-kim", authorName: "Alex Kim", turn: "me", reason: "new PR", head: "abc1234",
-  since: new Date(Date.now() - 7200e3).toISOString(), ci: {state: "red",
+  activeAt: new Date(Date.now() - 7200e3).toISOString(), ci: {state: "red",
   failing: [{name: "test", required: true, url: "#"}, {name: "PR Size Labeler", required: false, url: "#"}]}});
 function tourSampleCard() {                             // a Your turn card, with both of a card's buttons
   const card = fromHtml(cardOf(tourPr())), top = card.querySelector(".top");

@@ -24,7 +24,7 @@ import prwatch  # noqa: E402
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
-               "headRefName,statusCheckRollup,isCrossRepository")
+               "headRefName,statusCheckRollup,isCrossRepository,updatedAt")
 CHECKS = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) { commits(last: 1) { nodes { commit {
     statusCheckRollup { contexts(first: 100) { nodes { __typename
@@ -222,7 +222,7 @@ def read_repo(repo, pool, why, before, state_dir):
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
              "mergeable": pr.get("mergeable"), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
-             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName")}
+             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt")}
             for pr in listed if pr["author"]["login"] == repo["me"]]
     reads = {pr["number"]: (pool.submit(gh, host, "api", f"repos/{repo['repo']}/pulls/{pr['number']}/reviews?per_page=100"),
                             pool.submit(checks_of, repo, pr["number"])) for pr in others}
@@ -246,7 +246,7 @@ def read_repo(repo, pool, why, before, state_dir):
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
             "ci": ci_of(reads[pr["number"]][1].result()), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
-            "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch}))
+            "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch, "updatedAt": pr.get("updatedAt")}))
     for pr in mine:
         lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
         pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))

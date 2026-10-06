@@ -719,6 +719,15 @@ shipped is in `CHANGELOG.md`.
   folds a card until its word changes; a `#my-prs/<repo>/<n>` link always opens it.
   Why: the maintainer: "myprs are too crammed, it's blending everything together color-wise as well", then on the
   mockup: "I want all of them to be collapsible".
+- **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
+  repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
+  is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it
+  moves on a label or pr-watch's own review too: nothing else the check reads gives a push's or a comment's time),
+  its open change request, a required check or Stale main turning red, and a thread resolved that the watcher
+  logged (updatedAt does not count it). The watcher's other events.log lines are never read for it: each is stamped
+  when a check saw it (a first look logs every open PR as new). A card with no known time goes last, with no age.
+  My PRs keeps its colour groups, newest first inside each; the review queue keeps its own order (what starts next).
+  Why: the maintainer: "sort pr cards by recency, newest on top, not by tab order".
 - **A session that ends early says why; each pass works in a folder of its own.** A review session's window
   stays after Claude Code ends, so its error shows the exit status and the last lines of its screen; a private
   review's error never speaks of a claim or a lock. A pass in pr-watch's own clone (a private review or not) runs in a
@@ -1211,6 +1220,8 @@ shipped is in `CHANGELOG.md`.
   the tour's words): every card and the panel's queued row must say it the moment the queue changes.
   And by about 6.4 KB for a reviewing card's steps (`ui/cardsteps/`: the six steps, What the review did, the finished
   fold, the tour's words): every reviewing card shows them the moment the pass moves, and a finished card at once.
+  And by about 0.5 KB for every band newest first (`ui/recency/`: the sort by each PR's last activity, shared by the
+  bands and My PRs' groups, and the tour's words): the bands are drawn in that order at once.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

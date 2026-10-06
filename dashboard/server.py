@@ -286,6 +286,7 @@ import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
 import refs  # noqa: E402
+import runlocks  # noqa: E402
 import settingsread  # noqa: E402
 import setup  # noqa: E402
 import intervals  # noqa: E402
@@ -421,15 +422,7 @@ def watcher(config=None):
         slow = {"every": prwatch.after_hours_every(config), "next": prwatch.next_check(config),
                 "from": prwatch.working_hours(config)["from"]}
     ago = int((datetime.now(timezone.utc) - utc(latest)).total_seconds()) if latest else None
-    checking = False                                      # a cycle holds this lock while it runs
-    try:
-        with open(os.path.join(WATCH_DIR, ".pr-watchd.lock"), "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(lock, fcntl.LOCK_UN)
-    except BlockingIOError:
-        checking = True
-    except OSError:
-        pass
+    checking = runlocks.taken(WATCH_DIR, runlocks.CHECK)   # a check holds this lock while it checks
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
             "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,

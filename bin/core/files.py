@@ -1,5 +1,6 @@
-"""Files: PR Watch's own files written whole or not at all, and one writer at a time (locked()). A feature's tests give
-it a temporary state folder (tests/kit.py), so the real files are the stand-in here."""
+"""Files: PR Watch's own files written whole or not at all, one writer at a time (locked()), and the lock files that
+say what runs (held(), taken()). A feature's tests give it a temporary state folder (tests/kit.py), so the real files
+are the stand-in here."""
 import contextlib
 import fcntl
 import json
@@ -43,6 +44,36 @@ class locked:
     def __exit__(self, *exc):
         fcntl.flock(self.handle, fcntl.LOCK_UN)
         self.handle.close()
+
+
+@contextlib.contextmanager
+def held(path, wait=0):
+    """`with held(path, wait) as mine:` holds the lock file `path` (flock) while the block runs; mine is False when
+    another holds it still after `wait` s (0: one try), and the block then runs without it."""
+    with open(path, "w") as handle:
+        end = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    yield False
+                    return
+                time.sleep(0.2)
+        yield True
+
+
+def taken(path):
+    """True while another holds the lock file `path` (False when its folder is not there: nothing ran)."""
+    try:
+        with open(path, "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)      # let go when the file closes
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def write_json(path, data):

@@ -90,6 +90,7 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
 import prwatch  # noqa: E402
+import runlocks  # noqa: E402
 import skillsync  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
@@ -100,6 +101,8 @@ NOT_READY = "its download is not on the release yet"   # listed at the look, its
 MARKS = ("betas", "fullReleases")                      # a checkout's marks of its release tags (ghreleases.marks)
 ETAG_FILE = ".release-etag"                            # the release list's ETag at the last quick look (quick_check)
 RELEASE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+CHECK_RUNS = {"ok": False, "retry": True,           # a swap's answer when a check still runs after runlocks.SWAP_WAIT
+              "message": f"not updated: a PR check still ran after {runlocks.SWAP_WAIT / 60:g} min; nothing was changed"}
 
 
 def now():
@@ -385,13 +388,16 @@ def install_app(config, info, how, jobs="ask"):
         if answer:
             return answer
         step = "swap"
-        shutil.rmtree(old, ignore_errors=True)
-        os.rename(APP, old)
-        try:
-            os.rename(fresh, APP)
-        except OSError:
-            os.rename(old, APP)
-            raise
+        with runlocks.held(config["state_dir"], runlocks.CHECK, runlocks.SWAP_WAIT) as between_checks:
+            if not between_checks:
+                return dict(CHECK_RUNS)
+            shutil.rmtree(old, ignore_errors=True)
+            os.rename(APP, old)
+            try:
+                os.rename(fresh, APP)
+            except OSError:
+                os.rename(old, APP)
+                raise
     except (OSError, subprocess.SubprocessError, RuntimeError) as failure:
         why = prwatch.one_line(getattr(failure, "stderr", None) or failure, 240)
         return refused(why, step, detail=f"{step}: {getattr(failure, 'stderr', None) or failure}")
@@ -641,14 +647,7 @@ def status(config):
 def installing_now(config):
     """True while an update runs (apply holds .update.lock): its "installing" mark is true only then, not one an
     update left that stopped half-way."""
-    try:
-        with open(os.path.join(config["state_dir"], ".update.lock"), "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # released when the file closes
-    except BlockingIOError:
-        return True
-    except OSError:                                # no state folder yet: nothing runs
-        return False
-    return False
+    return runlocks.taken(config["state_dir"], runlocks.UPDATE)
 
 
 def log_action(config, line):
@@ -664,10 +663,8 @@ def apply(config, how="updated", jobs="ask"):
     automatic update). `jobs`: what to do when the release changes job files while jobs run (hold())."""
     dry = os.environ.get("DRY_RUN") == "1"
     os.makedirs(config["state_dir"], exist_ok=True)
-    with open(os.path.join(config["state_dir"], ".update.lock"), "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    with runlocks.held(config["state_dir"], runlocks.UPDATE) as mine:
+        if not mine:
             return {"ok": False, "retry": True, "busy": True, "message": "an update is already running"}
         try:
             info = local_state(config, fetch(config))
@@ -716,16 +713,18 @@ def fast_forward(config, info, how):
     """apply() for a git checkout: fast-forwards to the newest release and re-applies with the new code."""
     old, new, release = info["local"], info["remote"], info["newVersion"]
     span = f"{info['version']} -> {release}"
-    try:
-        kept = keep_skill_edits(config, REPO_DIR, sorted(set(changed_files("skills"))
-                                                         & set(git("diff", "--name-only", old, new, "--", "skills")
-                                                               .splitlines())), revert=True)
-    except (OSError, RuntimeError) as failure:
-        return {"ok": False, "message": f"not updated: your edits to the skills could not be kept ({failure})"}
-    try:
-        git("merge", "--ff-only", "--quiet", new)
-    except RuntimeError as failure:
-        return {"ok": False, "message": f"not updated: {prwatch.one_line(failure, 240)}"}
+    with runlocks.held(config["state_dir"], runlocks.CHECK, runlocks.SWAP_WAIT) as between_checks:
+        if not between_checks:                     # never under a running check: it would import the new code
+            return dict(CHECK_RUNS)
+        try:
+            kept = keep_skill_edits(config, REPO_DIR, sorted(set(changed_files("skills")) & set(
+                git("diff", "--name-only", old, new, "--", "skills").splitlines())), revert=True)
+        except (OSError, RuntimeError) as failure:
+            return {"ok": False, "message": f"not updated: your edits to the skills could not be kept ({failure})"}
+        try:
+            git("merge", "--ff-only", "--quiet", new)
+        except RuntimeError as failure:
+            return {"ok": False, "message": f"not updated: {prwatch.one_line(failure, 240)}"}
     # Re-apply with the code that just arrived: the new update.py knows what the new version needs.
     result = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "reapply", old, new],
                             capture_output=True, text=True, timeout=180, env=dict(os.environ))

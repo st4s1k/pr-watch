@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-An update never swaps the files under a running watcher check.
+The review answers your session itself, never asks for a go-ahead in its window.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,16 +43,7 @@ An update never swaps the files under a running watcher check.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
-   v1.91.0 replaced bin/ while a watcher check ran on the old code; that check then imported channeljoin, which the
-   release had removed: "background failed: No module named 'channeljoin'" (an error record, health's background
-   red for a cycle); the next checks ran on the new code. Any release that removes or renames a module can do it.
-   Fix: bin/update.py takes the watcher's own lock (.pr-watchd.lock, as a check holds it) around the swap, so the swap
-   waits for the running check (seconds) and no check starts mid-swap; a check that finds the code changed under it
-   (its version file moved) ends quietly and the next one runs. Tests: an update while a check holds the lock waits
-   for it; a check started on an older version that sees the version change mid-run reports nothing.
-
-2. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
+1. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
    private review on PR #74: your session reported f1 fixed locally; the review checked the staged change, agreed
    ("The local fix closes f1 ... Ready to push") and then ended its turn with "Send it to API-018 and mark f1?" in its
    own window, which nobody reads: no reply, no mark, and the card said "waiting for the review's answer · the
@@ -64,7 +55,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    says "the review asks: <its question>" with Open terminal, not "did not answer". Tests: a review that agrees runs the
    reply and the mark; an idle review whose last words are a question shows "the review asks: …".
 
-3. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
+2. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
    card: your session's reply on f1 pasted its whole staged diff, and the card showed it as one paragraph, newlines and
    code fences lost, several screens long (the maintainer: "this doesn't even fit in my screen"). Fix: a reply on a
    finding (the review's or your session's) keeps its lines and renders its markdown as the card renders a finding

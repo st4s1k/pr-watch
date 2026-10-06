@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### An update never swaps the files under a running watcher check
+- **Fixed** An update swaps the code only between two PR checks: the swap (the app's, or a checkout's fast-forward)
+  waits for a running check, and no check starts during it. A check that ran on still after 5 min leaves the code as
+  it was; the automatic update tries again in 30 min. On v1.91.0 a check met the new code halfway and reported
+  "background failed: No module named 'channeljoin'".
+- **Fixed** A check that still meets new code under it (an older release's update, a pull by hand) ends quietly with
+  one line in actions.log, no error record; the next check runs on the new code and does not announce its PRs again.
+- **Changed** The watcher's update step runs after its check has let go of the check's lock; the page's "checking"
+  and Shut down's wait read the same lock files through one module.
+
 ## v1.91.5 · 2026-10-07
 
 ### The Stale main pill opens the PR, where Update branch is, not the run on main

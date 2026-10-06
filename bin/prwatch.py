@@ -103,6 +103,7 @@ from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh,
 from core.host import Host  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402,F401
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
+import runlocks  # noqa: E402
 from errors import api as errors_api  # noqa: E402
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
@@ -1095,22 +1096,13 @@ def set_off(config, since=None, by="shut down"):
 
 
 def wait_idle(config, seconds):
-    """Waits up to `seconds` for a running check (and an update step) to end: each holds its lock file for its whole
-    run. Shut down writes its marker first, so a check that runs skips what is left of it (off_meanwhile) and ends
-    soon; stopping it in the middle could leave a review started with no record, or an update half applied.
-    Returns True when none runs."""
+    """Waits up to `seconds` for a running check (and an update) to end: each holds its lock file while it runs
+    (bin/runlocks.py). Shut down writes its marker first, so a check that runs skips what is left of it
+    (off_meanwhile) and ends soon; stopping it in the middle could leave a review started with no record, or an
+    update half applied. Returns True when none runs."""
     end = time.time() + seconds
     while True:
-        busy = False
-        for name in (".pr-watchd.lock", ".update.lock"):
-            try:
-                with open(os.path.join(config["state_dir"], name)) as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    fcntl.flock(lock, fcntl.LOCK_UN)
-            except BlockingIOError:
-                busy = True
-            except OSError:                             # no lock file: nothing of that kind ran here yet
-                pass
+        busy = any(runlocks.taken(config["state_dir"], name) for name in (runlocks.CHECK, runlocks.UPDATE))
         if not busy or time.time() >= end:
             return not busy
         time.sleep(0.5)

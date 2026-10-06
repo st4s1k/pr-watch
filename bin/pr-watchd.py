@@ -10,8 +10,7 @@ Usage:
     PR_WATCH_TICK=1 pr-watchd.py              a start of the LaunchAgent (its plist sets it): a cycle only when due
     DRY_RUN=1 pr-watchd.py                    print what it would do; post, log, notify and write nothing
 
-Each cycle, for every repo, for every open PR into the default branch that is not the reviewer's own
-("me") and not a draft:
+Each cycle, for each repo, each open PR into the default branch that is not the reviewer's own ("me") nor a draft:
 
 1. Watch. `watch-prs.py check <repo>` lists the PRs that need a review pass (new, pushed, answered, a
    comment of the reviewer's resolved by someone else; main moving on is not news). A
@@ -73,7 +72,7 @@ Flags in <state_dir>, toggled by pr-watch-ctl.sh: .pr-watchd.no-notify (no notif
 .pr-watchd.check-now (Check now asked for a check; the start that checks takes it once it holds the lock. One
 pressed during a start, a check or the update step alone, has that start check again right after: launchd starts
 no second copy of a job that runs; in Manual only such a start checks PRs).
-Each cycle writes its start time to .pr-watchd.last, holds .pr-watchd.lock while it runs, writes its end to
+Each cycle writes its start time to .pr-watchd.last, holds .pr-watchd.lock while it checks, writes its end to
 .pr-watchd.done (also after a failure: the next check is due check_interval after it), and health.json: startedAt,
 finishedAt, lastGoodAt (the last cycle in which every GitHub call worked), badSince, per repo ok / open PRs / the
 numbers of the PRs waiting for a review pass (a repo that failed keeps the last good list) / error / failures in a
@@ -84,10 +83,9 @@ A check gives up on a host at once: its first call to each host (who gh is logge
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (core.github.OUT_OF_REACH). The next check tries again.
 A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: one actions.log line and one
-errors.log record (failed(), failure_line(), log_recoveries()).
+errors.log record (failed(), failure_line(), log_recoveries()); none after an update swapped the code (codeswap).
 Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
 """
-import fcntl
 import json
 import os
 import re
@@ -106,7 +104,9 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 
 import background  # noqa: E402
 import cardread  # noqa: E402
+import codeswap  # noqa: E402
 import mineevent  # noqa: E402
+import runlocks  # noqa: E402
 import startsoon  # noqa: E402
 import update  # noqa: E402
 
@@ -320,6 +320,7 @@ def failed(repo, step, failure):
     failure_line: once per (repo, step, message), then "still failing" at most every 30 min; and counted in
     errors.log every cycle, with its severity, fix hint and link (prwatch.failure_advice). Acknowledged there, it
     stays so until the step works again (log_recoveries), however far apart the checks are."""
+    codeswap.end_if_swapped()                          # a module an update took away under this check: no failure
     text = prwatch.one_line(failure)
     before = HEALTH["previous"].get(repo["name"]) or {}
     entry = HEALTH["repos"][repo["name"]]
@@ -474,16 +475,12 @@ def main():
         # version for good.
         if not dry_run:
             mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # after hours: again 5 min later
-        check_for_update()
     elif quiet_only(asked):                            # no check due: a start alone, or the quick look is due
         if startsoon.due(CONFIG, prwatch.clock()):
             start_between_checks()
-        check_for_update()
     else:
-        with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
+        with runlocks.held(STATE, runlocks.CHECK) as mine:
+            if not mine:
                 return                                 # a check runs: it takes Check now's flag at its end
             if not dry_run:
                 try:
@@ -495,7 +492,7 @@ def main():
             finally:                                   # also after a failure: the next start is due an interval
                 if not dry_run:                        # after this end, not at the next tick
                     mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))
-            check_for_update()
+    check_for_update()                                 # the check's lock let go: an update it starts swaps the code
     if not dry_run and check_now():
         # Check now pressed during this start: launchd starts no second copy of a job that runs (in Manual the next
         # start is 5 min away), so it checks right after, as a new start (this one's per-check state is spent)
@@ -523,14 +520,13 @@ def start_between_checks():
     """Step 4's start alone: a PR whose quiet wait just ended, or the next for a worker that came free, starts now
     while its queue has a free slot. Nothing is checked on GitHub, so nothing leaves the line; a running check does it."""
     mark(prwatch.QUIET_FILE, prwatch.clock().strftime(prwatch.STAMP))   # once per end (startsoon.due)
-    with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    with runlocks.held(STATE, runlocks.CHECK) as mine:
+        if not mine:
             return
         try:
             background.start_now(CONFIG)
         except Exception as failure:                   # the next check tries again, and says it there
+            codeswap.end_if_swapped()
             prwatch.log_action(STATE, f"background start between two checks failed: {prwatch.one_line(failure)}")
 
 
@@ -558,6 +554,8 @@ def check_prs():
             RAN_OK.add(f"{repo['name']} watch")
             read_cards(repo, reported[repo["name"]], looked)
             QUEUED.extend([] if dry_run else startsoon.after_look(CONFIG, repo, reported[repo["name"]], WAITS))
+            if not dry_run:                            # at once: a check that ends early (codeswap) announced them
+                write_json(reported_file, reported)
         except Exception as failure:
             failed(repo, "watch", failure)
             # the menu bar keeps its last good count, as the dashboard keeps its cards
@@ -582,8 +580,6 @@ def check_prs():
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     run_rebases()
     log_recoveries()
-    if not dry_run:
-        write_json(reported_file, reported)
     write_health(started)
 
 
@@ -622,6 +618,7 @@ def run_background(current):
         said = background.tick(CONFIG, needs, fresh={(repo["name"], number) for repo, number, *_ in WAITS})
         RAN_OK.add("background")
     except Exception as failure:
+        codeswap.end_if_swapped()
         text = prwatch.one_line(failure)
         line = failure_line(HEALTH["failing"], HEALTH["was_failing"], "background", text, now())
         if line:
@@ -660,6 +657,7 @@ def run_conflicts():
                 prwatch.log_action(STATE, line)
             prwatch.recovered(conflicts.SOURCE, f"{name}: conflict check failed", state_dir=STATE, repo=name)
         except Exception as failure:                   # one record while it goes on, closed once it works again
+            codeswap.end_if_swapped()
             prwatch.report(conflicts.SOURCE, "warning", f"{name}: conflict check failed",
                            detail=f"{prwatch.one_line(failure)}\n{traceback.format_exc()}", fix_hint="Nothing was "
                            "posted; reviews go on. It is tried again at the next check.", state_dir=STATE, at=now(),
@@ -687,6 +685,7 @@ def run_rebases():
             rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=off_meanwhile,
                             forget=name not in FULL_LIST)
         except Exception as failure:
+            codeswap.end_if_swapped()
             prwatch.report(rebase.SOURCE, "error", f"{name}: auto-rebase failed: {prwatch.one_line(failure)}",
                            detail=traceback.format_exc(), fix_hint="Nothing was pushed. It is tried again at the next "
                            "check.", state_dir=STATE, at=now(), repo=name)
@@ -733,6 +732,7 @@ def check_for_update():
             notify(f"Update available: {release}", group="pr-watch-update",
                    subtitle="Open the dashboard to read what changed")
     except Exception as failure:                       # an update problem must never break the PR checks
+        codeswap.end_if_swapped()
         if dry_run:
             print(f"UPDATE failed: {failure}")
         else:
@@ -766,4 +766,4 @@ def run_auto_update():
 
 
 if __name__ == "__main__":
-    main()
+    codeswap.run(main, lambda line: print(line) if dry_run else prwatch.log_action(STATE, line))

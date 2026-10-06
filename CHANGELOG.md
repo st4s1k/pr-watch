@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.5 · 2026-10-06
 
 ### Tests: the fake gh a third cheaper, no 10 s wait for Chrome, larger parts for shared setups
 - **Changed** A fake gh call takes a third less CPU (36 ms, was 53): its code is a module,

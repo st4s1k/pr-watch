@@ -13,7 +13,7 @@ import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 
-EVENTS = {                                             # what selfreview.news() saw: its event's words, what it queues
+EVENTS = {                                             # what selfnews.news() saw: its event's words, what it queues
     "new": ("new PR", "private review"),
     "pushed": ("pushed {head}", "private review"),
     "edited": ("title or description edited", "short pass on the title and description"),

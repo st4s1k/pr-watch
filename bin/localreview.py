@@ -30,6 +30,7 @@ import devsession  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import selfcarry  # noqa: E402
+import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
 
@@ -231,9 +232,9 @@ def record_at(config, repo, number, head, record):
 
 
 def news(config, repo, number, head, text=None):
-    """selfreview.news() for the watcher, after landed(): a push of the work the review read
+    """selfnews.news() for the watcher, after landed(): a push of the work the review read
     before it is no news."""
-    return None if landed(config, repo, number, head) else selfreview.news(config, repo, number, head, text)
+    return None if landed(config, repo, number, head) else selfnews.news(config, repo, number, head, text)
 
 
 def main():

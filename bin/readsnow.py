@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import channel  # noqa: E402
 import prwatch  # noqa: E402
+import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 
 CHANNEL = "channel"                                    # the channel's review: its own start and findings files
@@ -76,7 +77,7 @@ def entry_reads(config, entry):
     record = selfreview.read(config, entry.get("repo"), entry.get("pr")) or {}
     if record.get("head"):
         return record.get("pushSeen") or record["head"], record.get("textSeen")
-    return load(selfreview.seen_path(config, entry.get("repo"), entry.get("pr")), {}).get("head"), None
+    return load(selfnews.seen_path(config, entry.get("repo"), entry.get("pr")), {}).get("head"), None
 
 
 def open_channel(config, repo_name, number):

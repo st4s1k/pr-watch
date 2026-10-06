@@ -1065,8 +1065,8 @@ class Unbuilt(unittest.TestCase, App):
         """The app's paths have spaces (the scripts in the bundle, the state in Application Support): the session
         runs in its clone there, and the commands its prompt gives (start-pass, claim, mark, release) run as given."""
         state = os.path.join(self.support, "state")
+        self.box.background_on()                          # before the copy: your own api #199 counts as seen there too
         shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
-        self.box.background_on()
         self.configure()
         cycle = self.py("pr-watchd.py", env={"PR_WATCH_NOW": "2026-09-25T10:00:00Z", "PR_WATCH_BEAT": "3600"})
         self.assertEqual(cycle.returncode, 0, cycle.stderr)

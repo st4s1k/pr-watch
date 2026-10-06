@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Two panel switch tests no longer read settings.log too early
+- **Fixed** test_rebase_now_asks_first_and_the_one_switch_in_the_panel failed now and then under load. The menu-bar
+  panel's Auto-rebase switch saves config.json first and writes the settings.log line after it. The test read the log
+  as soon as config.json changed. It now waits for the switch's answer first, as the dashboard's switch tests already
+  do. test_my_prs_auto_review_switch_next_to_auto_rebase_and_in_the_panel had the same gap for the panel's Auto-review
+  my PRs switch and gets the same wait. Their assertions are unchanged.
+
 ## v1.89.0 · 2026-10-06
 
 ### pr-watch-ctl.sh lists and acknowledges error records

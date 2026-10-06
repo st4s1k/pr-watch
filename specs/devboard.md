@@ -88,6 +88,8 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
   with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in
-  a test.
+  a test. `devboard/check.sh` runs every check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7,
+  the native compiler, updated to its latest release once a day when online, before a check and never during one),
+  the plugin check and the readers' unittest; a failed type check names the TypeScript version that raised it.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

@@ -1,0 +1,59 @@
+#!/bin/bash
+# check.sh [--no-update] [tests] [types] [plugin] [readers]: the dev board's checks in one, all four unless some are
+# named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native compiler),
+# the plugin check (claude plugin validate) and its readers' tests (Python's unittest, tests/test_*.py).
+# Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
+# typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
+# next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
+# raised it. Exits 0 when every check passed. --no-update: no look at npm.
+set -u
+D=$(cd "$(dirname "$0")" && pwd)    # the board's folder (devboard/)
+T=$(dirname "$D")                   # the tools root
+MARK="$T/state/.tsc-updated"
+
+tsc_version() { tsc --version 2>/dev/null | awk '{print $NF}'; }
+
+update_tsc() {                      # at most once a day; offline or a failed install keeps the tsc there is
+  [ -n "$(find "$MARK" -mtime -1 2>/dev/null)" ] && return 0
+  local latest have
+  latest=$(npm view typescript version --fetch-timeout=10000 --fetch-retries=0 2>/dev/null) || return 0
+  [ -n "$latest" ] || return 0
+  have=$(tsc_version)
+  if [ "$latest" != "$have" ]; then
+    npm install -g "typescript@$latest" --silent >/dev/null 2>&1 || { echo "tsc: the update to $latest failed: $have stays"; return 0; }
+    echo "tsc updated: ${have:-none} -> $(tsc_version)"
+  fi
+  mkdir -p "$(dirname "$MARK")" && touch "$MARK"
+}
+
+run_check() {                       # run_check <name> <command...>: its output kept, its end shown when it fails
+  local name=$1 out rc; shift
+  out=$("$@" 2>&1); rc=$?
+  if [ $rc = 0 ]; then echo "ok    $name"; return 0; fi
+  echo "FAIL  $name$( [ "$name" = types ] && echo " (TypeScript $(tsc_version))")"
+  printf '%s\n' "$out" | tail -25 | sed 's/^/      /'
+  return 1
+}
+
+update=1; picked=()
+for a in "$@"; do
+  case "$a" in
+    --no-update) update="" ;;
+    tests|types|plugin|readers) picked+=("$a") ;;
+    *) sed -n '2,9p' "$0"; exit 2 ;;
+  esac
+done
+[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers)
+[ -n "$update" ] && update_tsc
+
+failed=""
+for c in "${picked[@]}"; do
+  case "$c" in
+    tests) run_check tests claude plugin test "$D" ;;
+    types) run_check types tsc -p "$D" --noEmit ;;
+    plugin) run_check plugin claude plugin validate "$D" ;;
+    readers) run_check readers /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
+  esac || failed="$failed $c"
+done
+[ -z "$failed" ] && { echo "ALL BOARD CHECKS PASSED (TypeScript $(tsc_version))"; exit 0; }
+echo "FAILED:$failed"; exit 1

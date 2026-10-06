@@ -10,15 +10,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Model and effort are dropdowns; effort has its default, named.** *(M · feature)* Pinned: first (the maintainer,
-   2026-10-07: "I hoped the pickers for the model and effor would be dropdowns, and why isn't the effort showing
-   default as well?"). The runner lines' model and effort are Claude Code's own Select, in the line (a floating one
-   lets the board's words show through its list); effort gains "default" ("default (xhigh)"), no --effort: Claude
-   Code's own, as the session's start message says it (its init event's effort), before any session its settings.
-2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+1. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+2. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -52,3 +47,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* 5d8f3ed: Watch is a
   card of its own: wide, under the two top columns across the full width (both open: side by side); narrow, under its In
   flight card; the top columns end at their own height, no card stretches.
+- **Model and effort are dropdowns; effort has its default, named.** *(M · feature)* 4d90d8f: The runner lines'
+  model and effort are Claude Code's own Select, in the line (a click opens it, ↑ ↓ Enter pick); effort gains
+  "default", no --effort, named from the session's init event ("default (xhigh)"), before any from Claude Code's
+  settings.

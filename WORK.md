@@ -49,6 +49,10 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 5. **test_sessions.Background.test_a_pass_that_ends_between_checks_frees_its_worker_for_the_next_at_the_next_tick fails on v1.81.7.** *(S · bug)* Found by the tests job, the full suite on release v1.81.7 (2026-10-06 08:51), and it fails alone too. First error: AssertionError: '2026-09-25T10:02:10Z' != '2…. Alone: `tests/run.sh test_sessions.Background.test_a_pass_that_ends_between_checks_frees_its_worker_for_the_next_at_the_next_tick`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
+6. **test_app.Unbuilt.test_a_background_review_runs_from_inside_the_app fails on v1.81.11.** *(S · bug)* Found by the tests job, the full suite on release v1.81.11 (2026-10-06 09:16), and it fails alone too. First error: ValueError: too many values to unpack (expected 1). Alone: `tests/run.sh test_app.Unbuilt.test_a_background_review_runs_from_inside_the_app`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+7. **test_sessions.Background.test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since fails on v1.81.11.** *(S · bug)* Found by the tests job, the full suite on release v1.81.11 (2026-10-06 09:16), and it fails alone too. First error: AssertionError: None is not true. Alone: `tests/run.sh test_sessions.Background.test_a_failed_session_leaves_the_lock_of_a_session_that_claimed_since`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

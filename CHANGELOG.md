@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.1 · 2026-10-06
 
 ### The test that a queued review waits while every worker is busy passes again
 - **Fixed** The test that a new PR waits in the queue while its one worker is busy read the wrong moment: the test

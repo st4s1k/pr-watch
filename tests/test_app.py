@@ -1195,8 +1195,9 @@ class Unbuilt(unittest.TestCase, App):
 
     def test_a_running_checkout_is_imported_and_its_watcher_moves_to_the_app(self):
         """The app's first setup next to a checkout that runs: Import takes its config.json and keeps its state
-        folder (review marks, logs, your own team presets); the app's dashboard stays its own in that shared folder;
-        the setup's Install moves the watcher to the app, and the checkout's dashboard then says where it runs."""
+        folder (review marks, logs, your own team presets); the app's dashboard stays its own in that shared folder,
+        and draws the cards the checkout's check read there, as the checkout's dashboard does; the setup's Install
+        moves the watcher to the app, and the checkout's dashboard then says where it runs."""
         os.remove(self.config)
         self.box.edit_config(lambda c: c.pop("state_dir", None))   # the checkout's default: ~/.pr-watch
         shared = os.path.join(self.box.home, ".pr-watch")
@@ -1243,6 +1244,8 @@ class Unbuilt(unittest.TestCase, App):
         self.assertEqual(health(app), ("amber", f"runs {REPO}, with its settings, not this copy"))
         _, base, other = self.box.start_server(env=quiet)  # the checkout's dashboard: its own, not the app's
         self.assertNotEqual(other, token)
+        drawn = [api.call("/api/status")[1]["fetchedAt"] for api in (app, Client(base, other))]
+        self.assertTrue(drawn[0] and drawn[0] == drawn[1], f"one read, the checkout's check's, drawn by both: {drawn}")
         left = f"watcher runs {REPO}: left there; Run it from here moves it"   # only Install moves it
         code, answer = app.call("/api/action", {"action": "interval", "seconds": 300})
         self.assertEqual((code, answer["message"]), (200, f"checking every 5 min saved here; {left}"))

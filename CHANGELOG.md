@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test of importing a running checkout into the app passes again
+- **Fixed** The test of the app's first setup next to a running checkout failed since "One reader of GitHub", for
+  the same reason as the test of the dashboard inside the app: the tests read the cards before the app's server
+  started on its setup page, with no config yet. The fix there clears it; nothing else in that test changed.
+- **Changed** That test also checks that the app's dashboard, in the state folder it shares with the checkout, shows
+  the cards the checkout's check read there, as the checkout's dashboard does.
+
 ## v1.78.0 · 2026-10-06
 
 ### Auto-fix per PR: a switch on each My PRs card; Enable Auto-fix only shows them

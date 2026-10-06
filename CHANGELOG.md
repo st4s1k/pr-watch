@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### "Default" in Settings says what it is
+- **Changed** Settings → Reviews → Model per review: each Default choice names what Claude Code uses,
+  "Default (Opus 5.5)" and "Default (high)", and "Default (Claude Code's)" when PR Watch cannot tell. The model comes
+  from the env `ANTHROPIC_MODEL`, else `model` in Claude Code's settings.json, else the model a background session ran
+  on. The effort comes from `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`. Both are read each time Settings opens.
+- **Changed** What a review may do: its Default reads "Default (Full review)".
+
 ## v1.90.1 · 2026-10-06
 
 ### The full suite runs in about 13 min

@@ -3,7 +3,8 @@ review", auto_review.models.<kind> = {"model", "effort"}. A kind left out, or a 
 the old single auto_review.model and auto_review.effort when set (for every kind, as before), else DEFAULTS: Opus
 everywhere, Sonnet for your private recheck (the trial: a miss there is cheap and visible, the next pass of your PR
 reads that code again; Activity's numbers of the week judge it, dashboard/modelweek.py). OWN is Claude Code's own: no
---model or --effort, so the session runs with what Claude Code uses when you open it. Save keeps each kind's value,
+--model or --effort, so the session runs with what Claude Code uses when you open it; Settings says what that is,
+"Default (Opus 5.5)", "Default (high)" (own_name(), bin/claudedefaults.py). Save keeps each kind's value,
 as every field of Settings keeps its default once saved: from then on the old keys and DEFAULTS no longer reach it,
 and the trial ends by its list. No field shows the old keys any more: Save keeps one only while it is one of OLD's
 choices, and drops one written by hand that is not (nothing in Settings could fix it).
@@ -36,8 +37,16 @@ LABELS = dict(KINDS)
 TRIAL = "mine_recheck"                                 # Sonnet by default, the trial (its line in Settings says so)
 EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
 OLD = {"model": ["sonnet", "opus"], "effort": [value for value, _ in EFFORTS]}   # the single keys': "" Claude Code's
-CHOICES = {"model": [["opus", "Opus"], ["sonnet", "Sonnet"], [OWN, "Claude Code's default"]],
-           "effort": [[OWN, "Claude Code's default"], *EFFORTS]}
+UNKNOWN = "Claude Code's"                              # OWN's words when PR Watch cannot tell what it is
+
+
+def own_name(said=""):
+    """OWN's choice in words: "Default (Opus 5.5)", "Default (high)"; "Default (Claude Code's)" when not known."""
+    return f"Default ({said or UNKNOWN})"
+
+
+CHOICES = {"model": [["opus", "Opus"], ["sonnet", "Sonnet"], [OWN, own_name()]],
+           "effort": [[OWN, own_name()], *EFFORTS]}
 DEFAULTS = {kind: {"model": "sonnet" if kind == TRIAL else "opus", "effort": OWN} for kind, _ in KINDS}
 PRIVATE = {"full": "mine_first", "recheck": "mine_recheck", "description": "description"}   # selfrecheck.kind()'s
 
@@ -58,12 +67,14 @@ def said(choices):
     return ", ".join(values[:-1]) + " or " + values[-1]
 
 
-def rules():
+def rules(own=None):
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
-    label, and the trial's says so ("trial")."""
+    label, and the trial's says so ("trial"). own: {field: what Claude Code's own is, in words}
+    (bin/claudedefaults.py own()), shown in OWN's choice: "Default (Opus 5.5)"."""
     found = {}
     for kind, label in KINDS:
         for field, choices in CHOICES.items():
+            choices = [[value, own_name((own or {}).get(field)) if value == OWN else name] for value, name in choices]
             found[f"auto_review.models.{kind}.{field}"] = dict(
                 {"match": one_of(choices), "choices": choices, "rule": said(choices)},
                 **({"label": label} if field == "model" else {}), **({"trial": True} if kind == TRIAL else {}))

@@ -101,7 +101,7 @@ keeps it up while someone looks at it.
                            refused while shut down.
     GET  /api/config       config.json as saved (paths not expanded), the defaults of the keys it leaves out, the
                            rules Settings checks as you type (the ones Save applies), and what is wrong in it now
-                           ("errors", as Save would say it, GitHub not asked)
+                           ("errors", as Save would say it, GitHub not asked): dashboard/settingsread.py
     POST /api/config       {"config": {...}, "check": true|false}: validates every field (each repo readable
                            with gh on its host, and gh logged in as "me" there; a field left out, null or empty
                            takes its default and is saved with it); check=true stops there.
@@ -288,6 +288,7 @@ import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
 import refs  # noqa: E402
+import settingsread  # noqa: E402
 import setup  # noqa: E402
 import intervals  # noqa: E402
 import skillsync  # noqa: E402
@@ -394,15 +395,6 @@ def utc(text):
 
 def config_exists():
     return os.path.exists(prwatch.config_path())
-
-
-def config_problems(raw):
-    """What Settings marks red when it opens: config.json checked as Save checks it, GitHub not asked. {} for a
-    shape Settings never writes (the Errors panel's Config line names it)."""
-    try:
-        return setup.validate(raw, remote=False)[0] if isinstance(raw, dict) else {}
-    except Exception:
-        return {}
 
 
 def repos_config():
@@ -2805,13 +2797,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/summary":
             self.send(200, menu_summary())
         elif path == "/api/config":
-            broken = prwatch.config_broken()            # a typo by hand: Settings says it, with Undo last save
-            raw = prwatch.read_raw() if config_exists() and not broken else None
-            self.send(200, {"config": prwatch.hours_moved(raw), "broken": broken, "path": prwatch.config_path(), "home": HOME,
-                            "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
-                            "defaults": setup.page_defaults(raw), "rules": setup.RULES,
-                            "rowRules": setup.ROW_RULES, "permissionRules": setup.rules(settings_now()),
-                            "errors": config_problems(raw)})
+            self.send(200, settingsread.answer(settings_now()))
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(settings_now())})
         elif path == "/api/presets":

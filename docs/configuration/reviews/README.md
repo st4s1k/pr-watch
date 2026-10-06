@@ -60,6 +60,7 @@ Key `auto_review.mine.on`, default `true`.
 For PRs you may not approve, or do not want reviewed. **Full review**: comments, the short lock while it reviews,
 and its verdict. **Comments only**: the review holds the merge while it runs (its lock), then leaves only
 comments: never an approval or a change request. **Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
+The list's Default says which: "Default (Full review)".
 
 Key `review_level`, default `full` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
 
@@ -159,9 +160,12 @@ Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass and the channel session. Model: Opus, Sonnet or Claude Code's default (what Claude Code uses when you open it).
-Effort: Claude Code's default, or Low to Max. Opus or a higher effort finds more in large or tricky code; Sonnet or a
-lower effort uses less of your plan.
+pass and the channel session. Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
+or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
+else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
+(high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`), "Default (Claude Code's)" when PR Watch cannot
+tell; read as Settings opens. Opus or a higher effort finds more in large or tricky code; Sonnet or a lower effort
+uses less of your plan.
 
 - Defaults: Opus everywhere, Claude Code's effort; **your private recheck on Sonnet**, a trial: a miss there is cheap
   and visible (the next pass reads that code again). Its row says so, with a link to Activity's numbers of the week.

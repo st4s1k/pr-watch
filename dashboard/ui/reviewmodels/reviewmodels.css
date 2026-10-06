@@ -1,6 +1,6 @@
-/* Settings → Reviews, "Model per review" (ui/reviewmodels/reviewmodels.js): the block's name and help across, then a
-   row per kind laid out as a field, its label left and its two lists side by side (each a field of its own, with its
-   red line under it), their captions over them; one column under 620 px of its own width */
+/* Settings → Reviews, "Model per review" (reviewmodels.js): the block's name and help across, then a row per kind
+   laid out as a field, its label left and its two lists side by side (each a field, its red line under it), their
+   captions over them; one column under 620 px of its own width */
 @layer components {
   .field.models { display: block; container-type: inline-size; }
   .field.models > .help { margin: 2px 0 6px; }
@@ -10,7 +10,7 @@
   .field.models .mpart .err { max-width: 200px; }
   .field.models .mhead, .field.models .mpick { display: flex; flex-wrap: wrap; gap: 6px 10px; }
   .field.models .mhead { margin-left: 194px; color: var(--muted); font-size: 12px; }
-  .field.models .mhead span, .field.models .mpick select { width: 200px; }   /* "Claude Code's default" whole */
+  .field.models .mhead span, .field.models .mpick select { width: 200px; }   /* "Default (Claude Code's)" whole */
   .field.models .mrow:last-child { padding-bottom: 0; }
   .field.models .mtrial a { white-space: nowrap; }
   @container (max-width: 620px) { .field.models .mhead { display: none; } .field.models .mrow { grid-template-columns: 1fr; }

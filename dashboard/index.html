@@ -3215,7 +3215,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     if (kind === "checkbox") {
       input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${value ? "checked" : ""}><span class="track"></span></label>`;
     } else if (kind === "select") {                     // the choices come with the rules (setup.RULES); empty: Default
-      const choices = [["", "Default"], ...((cfgRules[key] || {}).choices || [])];
+      const listed = (cfgRules[key] || {}).choices || [], named = (listed.find(([v]) => v === fallback) || [])[1], choices = [["", named ? `Default (${named})` : "Default"], ...listed];
       if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
       input = `<select id="${id}" data-key="${key}" ${told}>${choices.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
     } else if (kind === "time") {                       // presets, or a number in min / h (common.js); the value in seconds

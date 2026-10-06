@@ -4,8 +4,8 @@
 The item file holds the item's text as in WORK.md (bold title, then "*(<size> · <kind>)*", the maintainer's words,
 Spec: ...). The place is counted on the queue as the runner will see it at its next look: WORK.md of the build in
 progress (../pr-watch-dev), without the item being built, with the inbox's pending removals and items applied.
-Rule (DECISIONS): size ascending (S, M, L, XL), then kind (bug, behaviour, feature, docs, polish); a new item goes
-after the ones of its own size and kind. Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
+The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: size ascending,
+then kind; a new item goes after the ones of its own size and kind). Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
 import glob
 import os
 import re
@@ -14,19 +14,13 @@ import sys
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(T, "runner"))
+import groom  # noqa: E402   the list's order: the runner's and this, one function
 import paths  # noqa: E402
 import queuefile  # noqa: E402
 DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
-SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
-TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
+TAG = queuefile.TAG
 
 
-def rank(text):
-    m = TAG.search(text)
-    if not m:
-        sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
-    last = text.lstrip().startswith("**Move-out:")      # after every visible item (the maintainer, 2026-10-06:
-    return last, SIZES.index(m.group(1)), KINDS.index(m.group(2))   # "yes reorder the queue, move-outs last")
 
 
 def title(text):
@@ -127,8 +121,9 @@ def main():
         return
     lane = queuefile.lane_of(text.split("\n", 1)[0])
     inbox = lane_paths(lane)[1]
-    items, mine = queue(lane), rank(text)
-    place = 1 + sum(1 for i in items if rank(i) <= mine)
+    if groom.rank(text) is None:
+        sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
+    place, items = groom.place(queue(lane), text)      # the list as the runner keeps it: its neighbours there
     before = title(items[place - 2]) if place > 1 else "(top)"
     after = title(items[place - 1]) if place <= len(items) else "(end)"
     print(f"{'bugs ' if lane == 'bugs' else ''}place {place} of {len(items) + 1}: after {before!r}, before {after!r}")

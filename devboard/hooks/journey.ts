@@ -6,7 +6,7 @@ export type JourneyCell = { role: 'gap' | 'done' | 'failed' | 'fill' | 'now' | '
 export type Weighed = Pick<Stage, 'state' | 'fraction' | 'weight'>
 
 // One segment per stage, one space between; done full, the running one filled to its fraction with a "now" tick
-// after the fill, waiting ones a track
+// after the fill, waiting ones a track; a held one (it waits for the maintainer) a track with the tick at its start
 export function journeyShape(stages: Weighed[], columns: number): JourneyCell[] {
   const n = stages.length
   const room = Math.max(n * 2, columns - (n - 1))
@@ -28,6 +28,7 @@ export function journeyShape(stages: Weighed[], columns: number): JourneyCell[] 
       else if (x.state === 'failed') cells.push({ role: 'failed', stage: s })
       else if (x.state === 'running' && i < filled) cells.push({ role: 'fill', stage: s, i, len: filled })
       else if (x.state === 'running' && i === filled) cells.push({ role: 'now', stage: s })
+      else if (x.state === 'held' && i === 0) cells.push({ role: 'now', stage: s })
       else cells.push({ role: 'track', stage: s })
     }
   })

@@ -7,7 +7,11 @@ Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
   health, errorwatch and errorstore), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
-  (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`).
+  (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`);
+  `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done);
+  `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
+  below).
+- `work.md`: the tools' own queue (built by hand, never through PR Watch's queue), on the dev board's Tools card.
 - `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
   item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
   bug runner's apart (its "[bugs] " lines, its processes under tmux pr-watch-bugs, each session's notes from its own
@@ -15,30 +19,44 @@ Layout:
   (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
   Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
-  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card), on
+  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card),
+  `progresstools.py` (work.md's queue and the tools item in flight, `state/tools-flight.json`), on
   `progressbase.py` (what they share), and
-  `boardstate.py` (Stuck, the development folders, costs; read only).
+  `boardstate.py` (Stuck, the development folders, costs; read only); `suitelog.py <tag>` (a release's suite log, for
+  the board's Suite log pane).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
-  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, …).
+  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
-- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: the runner's
+- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
+  the runners' session settings, a line each (the runner's sessions, the bug runner's: model, effort, workflows, each
+  a button that moves it on: the model through Claude Code's own list, /config's model row; the effort low to max;
+  workflows on and off; written to `state/sessions.json`), the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
-  the stages Build, Check, Push, Release, the build's cost against the usual one), Bugs in flight under it (the bug
+  the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
+  runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
+  restarts, red only when it stopped; the bug runner's and the tools' In flight the same), Bugs in flight under it (the bug
   runner's item, a stage a line, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
-  queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
+  queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
+  "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
+  with its first error lines, then the whole log, scrollable; `board/suitelog.py` reads it), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
-  latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
-  cost) · Waiting. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
-  or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
+  latest last), Queue · Bugs · Tools (each list as its runner works it, its counts in its title, "1 building · 29
+  waiting"; its first row the item being built: a spinner, its title in blue with a light along it, "building"; the
+  rest numbered from 1; Tools: work.md's queue, the tools item being built first), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and what the
+  weekly groom asks you about), Tools in flight at the bottom
+  (the tools item being built, from `state/tools-flight.json`: Build, Check (tests and the type check), Merge (into
+  the live folder) and Live (the board after /reload-plugins, the runner after its next restart), the last two held
+  while they wait for you; one line when nothing builds). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Queue, Bugs,
+  Tools or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
   Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
@@ -48,12 +66,15 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.1.0): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.4.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
-  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there (`tests/*.test.ts`, `tests/kit.tsx`), and
-  `python3 -m unittest discover -s tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node
+  ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
+  `tests/*.test.ts`, `tests/kit.tsx`; the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check;
+  the readers' `python3 -m unittest discover -s tests -p 'test_*.py'`; name some to run only those). Before them, once
+  a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
+  failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
@@ -104,6 +125,12 @@ After READY the records are acknowledged in PR Watch (`errorwatch.py --settle`, 
 outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
 board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
 shipping, fixed in vX.Y.Z or parked, from the bug runner's lines).
+Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
+so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
+its own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
+starts and keeps them to its end: `--model` (none for default) and `--effort`; with workflows on, a build's prompt
+allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header) and at
+the end of its queue.log line ("· opus · xhigh · workflows off").
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
@@ -115,8 +142,18 @@ change would conflict.
   build's base (a "WORK.md: queued ..." commit that ships with the next item); no stop needed. Position by the rule
   in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the queue as it will be
   when the runner next looks (the item being built has removed itself by then).
-- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop (also to move one: drop it,
-  then add it again at the new place).
+- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
+  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
+- Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
+  of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
+  kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
+  list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
+  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); the feature runner does the tools' own work.md too
+  (committed in the tools' git, never over an edit in progress or a merge). `queue-add.py` places a new item by the
+  same order. Once a week (`state/.groomed`) the feature runner starts one short `groom` session: it drops only what
+  it proves shipped or duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue
+  (`groom.py drop`: through the inbox for WORK.md, straight from work.md for the tools), and asks you about the rest
+  (`groom.py ask`): `state/groom.json`, on the dev board's Waiting on the side ("Groom") and in /progress.
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).

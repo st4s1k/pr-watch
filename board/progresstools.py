@@ -1,5 +1,5 @@
-"""progresstools.py: the dev tools' own queue and the item in flight, for the dev board's Tools and Tools in flight
-cards. The queue is work.md's "## Queue (in order)" at the tools root, built by hand, never through PR Watch's queue
+"""progresstools.py: the dev tools' own queue and the item in flight, for the dev board's Dev tools fold (its In flight
+and Queue). The queue is work.md's "## Queue (in order)" at the tools root, built by hand, never through PR Watch's queue
 (the maintainer, 2026-10-07: "so it's like a queue, let's add a card for it and an in flight at the bottom"). What is
 built now is state/tools-flight.json, which whoever builds writes at each stage (runner/tools-flight.py): its item,
 size, kind, stage (build, check, merge, live, done), since when, a note and the branch it is built on.
@@ -121,7 +121,7 @@ def flight(record):
 
 
 def tools():
-    """{"queue": {next, count}, "flight": the item in flight or None}: the Tools and Tools in flight cards."""
+    """{"queue": {next, count}, "flight": the item in flight or None}: the dev board's Dev tools fold."""
     record = read_flight()
     return {"queue": queue(work_text((record or {}).get("branch", "")), record), "flight": flight(record)}
 

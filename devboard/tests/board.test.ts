@@ -10,12 +10,12 @@ import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, op
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
 
-test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Queue, Bugs and Tools; Released beside Waiting', () => {
+test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Queue beside Bugs; Released beside Waiting', () => {
   const b = board(SHIPPING, 140)
   expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
-  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['bug-flight', 92, true]])
-  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, true]])
-  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['queue', 46], ['bugs', 46], ['tools', 46]])
+  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['bug-flight', 92, false]])   // each column ends at its own
+  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false]])          // height: no card stretches
+  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['queue', 69], ['bugs', 70]])
   expect(shape(must(b, 'row-lists')).map(([k, w]) => [k, w])).toEqual([['released', 69], ['waiting', 70]])
   expect(blocks(must(b, 'stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
@@ -25,8 +25,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['tools', 95], ['released', 95], ['waiting', 95],
-      ['sessions', 95]])
+    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
@@ -44,14 +43,14 @@ test('narrow: the week in full when it runs ahead of the calendar or near the ga
   expect(isCard(must(board(near, 95), 'usage'))).toBe(true)
 })
 
-test('every line fits: 60, 80, 110 and 140 columns, every state, folds open and shut', () => {
-  for (const cols of [60, 80, 95, 110, 140]) {
+for (const cols of [60, 80, 95, 110, 140]) {
+  test('every line fits at ' + cols + ' columns, every state, folds open and shut', () => {
     for (const d of EVERY) {
-      for (const ui of [{}, { sessions: true, log: true }, { watch: true, watchBugs: true }]) fits(board(d, cols, ui), cols)
+      for (const ui of [{}, { sessions: true, log: true }, { watch: true }, { watch: true, watchBugs: true, tools: true }]) fits(board(d, cols, ui), cols)
       fits(board({ ...d, stuck: STUCK }, cols), cols)
     }
-  }
-})
+  })
+}
 
 test('banners: red when the runner stopped, amber when it stops after this item, none when it runs', async ($, on) => {
   const red = must(board(STOPPED, 80), 'banner')
@@ -133,15 +132,30 @@ test('Show opens the sessions in two groups with End on the runner\'s own, none 
   expect((await ui.find({ type: 'Text', text: /^build session: READY/ }))?.props.color).toBe('success')
 })
 
-test('Watch: each In flight card opens its runner\'s session steps under it, read only; Hide folds them', () => {
+test('Watch: a card of its own, its runner\'s session and last steps, read only; Hide folds it', () => {
   expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Watch'])
   const open = board(WATCHED, 80, { watch: true, watchBugs: true })
   expect(labels(open, 'f-h')).toEqual(['Hide'])
-  expect(said(must(open, 'w--h'))).toMatch(/^── build session · 12 min · 1\.40 M units ─+$/)
+  expect(said(must(open, 'w--h'))).toBe('WATCH · RUNNER  build session · 12 min · 1.40 M units')
   expect(said(must(open, 'w--1'))).toBe('20:54 edit   tests/fakes/gh.py')
-  expect(said(must(open, 'w-bugs-none'))).toBe('No Claude session runs for it now.')
+  expect(said(must(open, 'w-bugs-h'))).toBe('WATCH · BUG RUNNER  no Claude session runs for it now')
   expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
   for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
+})
+
+test('wide: Watch under the two top columns across the full width; both open, side by side', () => {
+  const one = blocks(board(WATCHED, 140, { watch: true })).map((c) => [keyOf(c), c.props?.width])
+  expect(one.slice(one.findIndex(([k]) => k === 'row-top'), one.findIndex(([k]) => k === 'row-top') + 3))
+    .toEqual([['row-top', undefined], ['watch-card', 140], ['row-queues', undefined]])
+  const both = board(WATCHED, 140, { watch: true, watchBugs: true })
+  expect(shape(must(both, 'row-watch')).map(([k, w]) => [k, w])).toEqual([['watch-card', 69], ['watch-card-bugs', 70]])
+  expect(find(board(WATCHED, 140, { watchBugs: true }), 'row-watch')).toBeUndefined()
+})
+
+test('narrow: each Watch under its own In flight card', () => {
+  const order = blocks(board(WATCHED, 95, { watch: true, watchBugs: true })).map(keyOf)
+  expect(order.indexOf('watch-card')).toBe(order.indexOf('flight') + 1)
+  expect(order.indexOf('watch-card-bugs')).toBe(order.indexOf('bug-flight') + 1)
 })
 
 test('Waiting on the side: what the weekly groom asks you about, else what it dropped and when', () => {

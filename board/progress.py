@@ -27,6 +27,7 @@ from progressbase import BOARD, JSON, LOG, REPO, S, T, TEST, TJ, now, paths, pro
 from progresserrors import errors  # noqa: E402
 from progressflight import build_minutes, built_waiting, flight, shipping, size_kind  # noqa: E402
 from progresslists import held, queue, release_subjects, releases, sessions, usage  # noqa: E402
+import defaultmodel  # noqa: E402
 import progresstools  # noqa: E402
 import settings  # noqa: E402   runner/settings.py: the runners' session settings (state/sessions.json)
 from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, releasing, rerunning,  # noqa: E402
@@ -119,6 +120,7 @@ def main():
         data["errors"], data["errors_counts"] = errors(log)   # the Errors card: what the runner's triage made of each
     data["tools"] = progresstools.tools()                 # the tools' own queue (work.md) and its item in flight
     data["settings"] = settings.read()                    # each runner's sessions: model, effort, workflows
+    data["default_model"] = defaultmodel.words(os.path.join(T, "sessions"))   # and which model "default" is
     if data["building"]:
         data["building"]["expected"] = build_minutes(items)
         data["building"]["size"], data["building"]["kind"] = size_kind(data["building"]["item"])

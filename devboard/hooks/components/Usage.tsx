@@ -61,11 +61,11 @@ const paceWords = (u: Week) => {
 // Calm: not ahead of the calendar, and not within two points of where builds pause
 export const calm = (u: Week) => aheadOf(u) <= 0 && (u.calendar == null || u.week < u.calendar + u.gate_points - 2)
 
-export function Usage({ usage: u, width, grow }: { usage?: Week | null; width: number; grow?: boolean }) {
+export function Usage({ usage: u, width }: { usage?: Week | null; width: number }) {
   const iw = inside(width)
   if (!u) {
     return (
-      <BoardCard key="usage" width={width} grow={grow}>
+      <BoardCard key="usage" width={width}>
         <Eyebrow key="u-h" width={iw} title="Usage this week" />
         <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave nothing', c: 'warning' }]} />
       </BoardCard>
@@ -75,7 +75,7 @@ export function Usage({ usage: u, width, grow }: { usage?: Week | null; width: n
   const kv = (key: string, k: string, v: TextSeg[]) => <Line key={key} width={iw} segs={[{ t: k, c: 'inactive' }]} right={v} />
   const resets = u.window_resets && u.window_resets !== 'none open' ? ' · resets ' + u.window_resets : ''
   return (
-    <BoardCard key="usage" width={width} grow={grow}>
+    <BoardCard key="usage" width={width}>
       <Eyebrow key="u-h" width={iw} title="Usage this week" />
       <Line key="u-pct" width={iw} segs={[{ t: about + u.week + ' %', b: true }, { t: '  ' }, { t: paceWords(u), c: weekTone(u), b: true }]} />
       <Painted key="week" columns={iw} draw={{ kind: 'usage', usage: u }} />

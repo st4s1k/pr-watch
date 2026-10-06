@@ -414,6 +414,25 @@ class Components(unittest.TestCase):
                            " prs[1].background.progress || null]; })()")
         self.assertEqual(followed, [True, False, 3, None], "your private reviews' cards follow the stream, once a change")
 
+    def test_what_the_review_did_wraps_only_its_what_and_why(self):
+        """Item: "What the review did: the Step column breaks one letter per line." Its header read "S/T/E/P" and each
+        step "Ti/c/k/et", every row five lines tall: every cell could break anywhere, so the table squeezed the step
+        to one letter. The step and × columns never wrap; what it did and why do."""
+        page = self.dashboard()
+        long = "fetch the parent story and every sub-task it names, then read each one in full " * 3
+        lock = {"steps": [dict(name="Ticket", what="reads the story", state="working")],
+                "did": [["Ticket", long, long, 12], ["Lock", "pr-watch bookkeeping", "to keep the lock current", 1]]}
+        lines = page.js(f"(() => {{ const d = document.createElement('div'); d.style.width = '360px';"
+                        f" document.body.append(d); d.innerHTML = cardSteps.running('api#1', {json.dumps(lock)});"
+                        " d.querySelector('.csdid').closest('details').open = true;"
+                        " const count = cell => { const r = document.createRange(); r.selectNodeContents(cell);"
+                        " return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size; };"
+                        " const rows = [...d.querySelectorAll('.csdid tr')].map(tr => [...tr.cells].map(count));"
+                        " d.remove(); return rows; })()")
+        self.assertEqual([[row[0], row[-1]] for row in lines], [[1, 1]] * 3, "the step and × on one line, header too")
+        self.assertGreater(lines[1][1], 1, "what it did wraps")
+        self.assertGreater(lines[1][2], 1, "why wraps")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

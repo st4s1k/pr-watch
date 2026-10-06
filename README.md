@@ -25,7 +25,7 @@ Layout:
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
-  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, …).
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
@@ -58,8 +58,11 @@ Layout:
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
-  ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there (`tests/*.test.ts`, `tests/kit.tsx`), and
-  `python3 -m unittest discover -s tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node
+  ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
+  `tests/*.test.ts`, `tests/kit.tsx`; the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check;
+  the readers' `python3 -m unittest discover -s tests -p 'test_*.py'`; name some to run only those). Before them, once
+  a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
+  failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).

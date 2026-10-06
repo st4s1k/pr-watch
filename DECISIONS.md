@@ -944,6 +944,14 @@ shipped is in `CHANGELOG.md`.
   one stopped answering is said, not held.
   Why: the same "ok"; a limit on the clock fails on a busy Mac, a flake of its own; the counts are the same on any
   Mac.
+- **A test run compiles Python once: every process of the run reads one bytecode cache.** tests/run.sh compiles the
+  standard library and bin/, dashboard/ and tests/ into a folder of the run (`tests/bytecode.py`,
+  PYTHONPYCACHEPREFIX); the sandboxes and the fake launchd pass it on, and nothing writes into it afterwards. A part
+  holds 6 tests. "== budget" says the tests' minutes, never held.
+  Why: the maintainer: "man tests take long...", then "yeah but 44 min for the full suite? even our services run
+  under 15 min". Apple's python3 keeps its cache in HOME and each sandbox has a fresh one, so every process (each fake
+  gh call, each watcher cycle) compiled again all it imported: a fake gh call took 145 ms (54 with the cache), a
+  background review test 7.5 s (3.0).
 - **A test part sets up from copies: install.sh runs once per starting state for the whole run, and a part starts one
   Chrome with a private window per test.** `box.install()` (tests/installs.py): the first sandbox that starts a given
   way installs, every later one gets a copy with every path moved to its own folder; a copy that names another

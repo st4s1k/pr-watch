@@ -20,6 +20,9 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 - **Side by side**: each test class runs in parts of a few tests, one job per part, as many jobs at once as the Mac
   has CPU cores minus one (`TEST_JOBS` sets another number). Each job's output comes whole, in a fixed order; a failed
   one's at the end.
+- **Compiled once**: Python modules are compiled once at the start of a run, into a folder of the run that every test
+  process reads (`tests/bytecode.py`). Each sandbox has a fresh HOME, and Apple's python3 keeps its bytecode cache
+  in HOME: without the shared folder, each process compiled everything it imported again.
 - **Sandboxes**: each test runs in a new temporary HOME (`tests/sandbox.py`), with dashboard ports of its own.
   `box.install()` is `./install.sh --no-app --no-wait` with the watcher loaded but not run: the first sandbox of a run
   that starts a given way runs it, every other one that starts the same way gets a copy of what it did, every path
@@ -38,7 +41,8 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 - **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
   mock keychain); without Chrome they are skipped. Each part starts one Chrome; each test's page is a private window
   of its own (a browser context: its own cookies, storage and cache), so no test sees what an earlier one left.
-- **The budget**: `tests/run.sh` counts the installs, dashboard starts and Chrome starts (`tests/budget.py`) and, after
+- **The budget**: `tests/run.sh` says the tests' minutes, then counts the installs, dashboard starts and Chrome
+  starts (`tests/budget.py`) and, after
   a full run, holds them to `"suite"` in `tests/architecture.json`: more fails, fewer says how to lower it
   (`python3 tests/budget.py --lower <installs> <dashboard starts> <Chrome starts>`).
 - **A busy Mac**: a test waits for what it checks, never for a time. `box.wait_for(...)` and `page.wait(...)` return

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Tests: one bytecode cache per run, about half the time per test
+- **Changed** Every Python process of a test run reads one bytecode cache, compiled once at the run's start
+  (`tests/bytecode.py`). Each sandbox's fresh HOME had none, so each fake gh call, watcher cycle and dashboard
+  compiled again all it imported: a fake gh call now takes 54 ms (was 145), a background review test 3.0 s (was
+  7.5), a part of page tests 42 s (was 80).
+- **Changed** Test parts hold 6 tests (were 3): fewer class setups per run.
+- **Added** The "== budget" line of `tests/run.sh` says the tests' minutes first.
+
 ## v1.79.1 · 2026-10-06
 
 ### The slow-check schedule test passes every time

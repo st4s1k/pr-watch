@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-The full suite runs in under 15 min at 4 jobs.
+The first private review goes through the ticket criterion by criterion, critical first.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -48,14 +48,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The full suite runs in under 15 min at 4 jobs.** *(M · behaviour)* The maintainer: "man tests take long...", then
-   "yeah but 44 min for the full suite? even our services run under 15 min". Five classes are 56 % of its 46 min
-   (test_pages.Pages, test_sessions.Background and PrivateReview, test_update.AutoUpdate, test_server.Changes; 15 to 31 s
-   per test, 6 s alone). Measure at normal priority, fewer setups (larger parts), then cut where those classes' seconds go
-   (shared sandboxes, the loops driven by the injectable clock, checks of words moved to plain functions); every
-   assertion stays. Done at three full runs under 15 min. Ahead of its size (the maintainer's complaint, 2026-10-06).
-   Spec: `~/Workspace/pr-watch-tools/specs/suite-15min.md`.
-2. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
+1. **The first private review goes through the ticket criterion by criterion, critical first.** *(S · behaviour)* The
    maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket would be
    caught in the first review run". Today private mode reads the ticket only when its files are already in
    tickets_dir (never fetched) and skips the skill's §8, so the "Ticket vs PR" table (each AC: met / partly / missed /
@@ -73,7 +66,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    card lists critical first and its word counts them ("2 findings · 1 critical"). Rechecks keep the table up to date for the ACs the change touches. Tests: the first pass's
    prompt asks for the table and severities; a findings file with the table shows it on the card; a missed AC is a
    critical finding.
-3. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
+2. **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** *(S · behaviour)*
    The maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr
    watch, but for my prs after I fix something it always finds something else to fix". Others' PRs: after the first
    pass, the pr-review skill rechecks (what changed since its last pass, and whether its comments were answered; a
@@ -91,7 +84,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    findings checked against the ones settled: a Not relevant one stays settled), and by itself when the PR changed
    a lot since its last full review (40 % of its lines or more). The card says "recheck since 3b57126". Tests: a second pass's
    prompt names the range and the recheck rule; a first pass's does not; self-start prints the range.
-4. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
+3. **Review now on every PR card, always: a press runs a full review, on others' PRs and on yours.** *(M · feature)*
    The maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
    and mine PRs, on the PR card". Today Review now shows only when something is new since the last pass and refuses
    otherwise ("Review now follows the rules of an event", DECISIONS). Now every PR card (each repo's tab, All, My PRs,
@@ -105,7 +98,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    review", with the maintainer's words; the tour and docs follow. Tests: a card reviewed at its head with nothing new
    shows Review now; pressing it queues a pass marked full; the pass's prompt is the full one, not the recheck; My PRs
    and others' cards both.
-5. **A queued review starts at once while its queue has a free worker; Go first shows only when every worker is busy.** *(S · behaviour)*
+4. **A queued review starts at once while its queue has a free worker; Go first shows only when every worker is busy.** *(S · behaviour)*
    Seen 2026-10-05: with 4 My PRs workers free, a private review showed "Queued" with Go first until the check ended
    (billing #73: queued 16:35:45, started 16:35:51); on others' PRs the wait was longer (billing #57: seen
    16:13:08, started 16:13:48, while the check read the other repos). Today a pass the check queues starts only at
@@ -119,7 +112,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    shows only while every worker of that queue is busy; with a free one the row says "starting". Tests (fake gh,
    injectable clock): with a free worker a queued pass starts before the check's cycle ends; with every worker busy
    it waits and shows Go first; a pass held by the author's wait stays queued without Go first's start.
-6. **A finding about the PR description alone never holds the approval.** *(S · behaviour)* Seen 2026-10-05 on
+5. **A finding about the PR description alone never holds the approval.** *(S · behaviour)* Seen 2026-10-05 on
    billing #56: the pass at a99af51 found the code right (both earlier threads fixed and resolved); its one ask was
    the description (it did not mention the new migration V20261005_0000), and it ended with `end-pass --verdict
    request`: a change request on the PR for a description edit. The maintainer: "the reviewer session didn't approve
@@ -132,7 +125,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    section and "What to raise" say it; DECISIONS gets the rule with the maintainer's words. Tests: a record whose
    only open finding is on the description: end-pass refuses request, accepts approve (Approve by itself on) and
    comment (off); the triage note keeps the ask; a code finding next to it still allows request.
-7. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
+6. **A reviewing card shows the review's steps and what it did, live, as the GitHub status does.** *(S · feature)* The
    maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then "yep" to
    the mockup (`~/Workspace/pr-watch-tools/specs/cardsteps-accepted.png`, right). Today the card has "Reviewing · 2/6
    Ticket", the six-segment bar and an action count; the steps table and "What the review did" exist only in the
@@ -146,7 +139,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    tour's reviewing-card stop names the list. Tests: a running pass's card shows six rows with the current one
    spinning and counts that match steps.json; a private review's card shows them too; the finished card folds to its
    one line; a skipped step shows its reason.
-8. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
+7. **PR cards newest first, in every band, not by repo.** *(S · feature)* The maintainer: "sort pr cards by recency,
    newest on top, not by tab order". Today renderPrs() keeps the server's order (repo by repo, the tabs' order) in
    Reviewing now, Ready for your approval, Author's turn, Quiet and Not reviewed, and sorts Your turn smallest first.
    Now every band, on All and on each repo's tab, lists its cards by their last activity, newest on top: the latest
@@ -155,7 +148,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    (its colour groups) and orders each group the same way. The review queue keeps its own order (it is what starts
    next, not what changed). Tests: two repos' PRs in one band interleave by last activity; a push moves a card to the
    top of its band; My PRs' groups stay, newest first inside each.
-9. **Sessions: every session PR Watch starts, live or ended, and any rogue one.** *(M · feature)* The
+8. **Sessions: every session PR Watch starts, live or ended, and any rogue one.** *(M · feature)* The
    maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and which ones
    have been closed and what was their job and so on". A Sessions sheet (a tab of the Logs sheet when that item
    ships, else beside Activity; the panel gets a count): one row per Claude session PR Watch started (a review pass,
@@ -171,27 +164,27 @@ item says its size and kind after its title; a new item goes in by the same rule
    the timer show as such (ps shows the server as "tmux new-session -s pr-watch-billing-72", the name of the first
    window it ever made: not a session). Tests: a start and an end write sessions.log; a window with no record shows
    as rogue and End it closes it; a record without a window shows as ended with "its window is gone". No Channels tab: channels retire (specs/channels-leave.md; the maintainer agreed to the grooming that dropped it). Confirmed: "I want to keep track / log of all sessions, to see if there are any rogue ones active".
-10. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
-    maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
-    risks?", then "yes and I want it configurable in settings" to: Sonnet only where a miss is cheap and visible,
-    Opus everywhere else, measured for a week. Today Settings → Reviews has one `auto_review.model` and one
-    `auto_review.effort` for every background session. Now one row per kind, each a model (Claude Code's default,
-    Opus, Sonnet) and an effort (default, low … max) dropdown, in Settings → Reviews under "Model per review": full
-    review of others' PRs, their recheck, your first private review, your private recheck, description-only pass,
-    conflict pass, failing-test pass, channel session; `auto_review.models.<kind>` = {model, effort}, the old single
-    key still read as the default for every kind. Defaults: Opus everywhere, except your private recheck = Sonnet (the
-    trial; one line under the row says so and links the week's numbers). Each session's model shows on its card and
-    in the Sessions sheet with its usage; Activity gets a weekly line per kind and model: passes, findings per pass,
-    later findings that a recheck missed, and the share of the 5-hour window each used, so the trial can be judged.
-    Builds of pr-watch itself are not part of this (they stay Opus). Tests: a recheck of your PR starts with --model
-    sonnet and the others with opus by default; changing a row changes the next session's flags; the old single key
-    still applies where no row is set.
-11. **A question circle next to each switch says what it does.** *(S · feature)* The maintainer: "tooltip question circles
+9. **Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks.** *(S · feature)* The
+   maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
+   risks?", then "yes and I want it configurable in settings" to: Sonnet only where a miss is cheap and visible,
+   Opus everywhere else, measured for a week. Today Settings → Reviews has one `auto_review.model` and one
+   `auto_review.effort` for every background session. Now one row per kind, each a model (Claude Code's default,
+   Opus, Sonnet) and an effort (default, low … max) dropdown, in Settings → Reviews under "Model per review": full
+   review of others' PRs, their recheck, your first private review, your private recheck, description-only pass,
+   conflict pass, failing-test pass, channel session; `auto_review.models.<kind>` = {model, effort}, the old single
+   key still read as the default for every kind. Defaults: Opus everywhere, except your private recheck = Sonnet (the
+   trial; one line under the row says so and links the week's numbers). Each session's model shows on its card and
+   in the Sessions sheet with its usage; Activity gets a weekly line per kind and model: passes, findings per pass,
+   later findings that a recheck missed, and the share of the 5-hour window each used, so the trial can be judged.
+   Builds of pr-watch itself are not part of this (they stay Opus). Tests: a recheck of your PR starts with --model
+   sonnet and the others with opus by default; changing a row changes the next session's flags; the old single key
+   still applies where no row is set.
+10. **A question circle next to each switch says what it does.** *(S · feature)* The maintainer: "tooltip question circles
     near the toggles explaining what they do" ("not last not top"). Every switch on the dashboard and the menu-bar panel
     (Automatic review, Notifications, each repo's Auto review, Auto-rebase and Auto-fix on the My PRs title, Working hours)
     gets a small "?" after its label; hover, focus or a tap shows what it does when on, when off, and its default, from
     one table next to Settings' help in bin/setup.py. Spec: `~/Workspace/pr-watch-tools/specs/switch-help.md`.
-12. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
+11. **Your own rebase that changes no patch keeps the private review, as Auto-rebase's does.** *(S · behaviour)* Seen
     2026-10-03 17:44: the maintainer's session rebased billing #73 onto #72's new head (03bd572), head 6bc7a0c ->
     b538b40, right after a clean review of 6bc7a0c; the push queued and started a full private review of the same
     patches (and its start ended the review session still open for questions). Today only Auto-rebase's own push
@@ -200,7 +193,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     the card), no pass, one actions.log line; changed patches -> a push as always. The maintainer's ask: "I wish to
     automate what can be automated". Tests: a hand rebase with unchanged patches queues nothing and the card says
     carried over; a rebase that also changes a patch queues a pass.
-13. **A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict.** *(S · feature)*
+12. **A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict.** *(S · feature)*
     Asked 2026-10-04: a PR stacked on another open PR, when its base PR moves: red "needs you", or quiet grey "base
     moved"? The maintainer, 2026-10-05: "ok" to grey, red only when the move makes a conflict (rebasing on every push
     of the base PR is churn; the rebase that counts comes when the base merges, and Auto-rebase does that one). Today
@@ -211,7 +204,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     that base: red "Conflicts" as today. Behind main: red as today. DECISIONS gets the rule with the maintainer's words;
     the My PRs doc and the gallery's states follow. Tests: behind its base PR with no conflict gives grey "Base moved"
     and a folded card; with a conflict red "Conflicts"; behind main still red "Behind main".
-14. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
+13. **My PRs gets its own Auto review switch, next to Auto-rebase.** *(S · feature)* The maintainer: "need an autoreview
     toggle near auto rebase for my prs". A switch "Auto review" next to the My PRs title, beside Auto-rebase, and a row
     "Auto-review my PRs" in the menu-bar panel next to "Auto-rebase my PRs" (`auto_review.mine.on`, on unless off, so
     today's behaviour stays). Off: no private review starts by itself (a new PR, a push, an edit of the title or
@@ -221,7 +214,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Reviews shows it; DECISIONS: "Your own PRs get a private review" says "with automatic review on and My PRs' Auto
     review on"; the tour and docs (My PRs, the panel) follow. Tests: off, a new own PR and a push queue nothing and
     the queued one leaves; Review now still runs; on again, the next push is reviewed.
-15. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
+14. **Up to 8 workers per review queue; above 4 the question says what each one costs.** *(S · feature)* The
     maintainer: "also why is max workers 4?" (no reason was written down: the builder chose 1 to 4 in the spec on
     2026-10-02 as a cautious cap), then "want that" to: up to 8, and above 4 the raise question also says roughly what
     each extra worker costs. `auto_review.at_once.prs` and `.mine`: 1 to 8 (setup.RULES; the ring's ▲ greys at 8
@@ -235,8 +228,8 @@ item says its size and kind after its title; a new item goes in by the same rule
     one arc per worker up to 8. The queue-preempt dialog's "Add a worker" follows the same cap. DECISIONS: "Each review
     queue ... 1 to 4" becomes 1 to 8, with the maintainer's words. Tests: 8 accepted, 9 refused with the rule; a raise
     from 4 to 5 asks even in the quiet time and shows the cost line; the ring draws 8 arcs.
-16. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
-17. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
+15. **Conditional GitHub reads: an unchanged answer is a 304.** *(M · behaviour)* The rest of "Push, not poll" (the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"): the watcher's and the dashboard's REST reads of GitHub (a PR's reviews, the repo, main's head) send If-None-Match with the ETag of the last answer, through prwatch.gh (the one place that starts gh), kept per address in the state folder; a 304 reuses the kept answer and is not counted against the API limit. GraphQL has no ETag: unchanged. The fake gh learns ETags. Spec: `~/Workspace/pr-watch-tools/specs/pushnotpoll.md` (the ETag bullet).
+16. **Auto-rebase has one switch, not one per repo.** *(S · polish)* The maintainer, after v1.64.0: "no need for
     autorebase per repo", "just my prs autorebase that's it, cause I can rebase only my prs, at least I have the right
     only for that" (it never touched others' PRs; a switch per repo read as if it might). Take out each repo's Auto-rebase switch (Repos next to Auto review, Settings → Repos & rules,
     `repos[].auto_rebase`): the switch next to the My PRs title (and the panel's "Auto-rebase my PRs" row) alone turns
@@ -246,24 +239,24 @@ item says its size and kind after its title; a new item goes in by the same rule
     (Repos, Settings → Repos & rules, My PRs) and their pictures follow. Tests: no Auto-rebase switch in Repos or in
     Settings; a config with `repos[].auto_rebase.on: false` is rebased when the global switch is on, and the key is
     gone after a Save.
-18. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
+17. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
     want to see next to default in parenthesis what is the default" (Review with and Effort both read "Default"). The
     model from Claude Code's settings, else the one pr-watch's last background session ran with; the effort from
     `effortLevel` in Claude Code's settings; "Default (Claude Code's)" when neither is known. Spec:
     `~/Workspace/pr-watch-tools/specs/default-says-value.md`.
-19. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+18. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
     overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
     now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
     Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
     Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-20. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+19. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
     be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
     confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
     sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
     does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
     `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-21. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
+20. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
     tests fail, comment with an investigation result and fix suggestion". Like the conflict pass (finding it is code,
     the session is short): when the check finds a required test check red at a PR's head (others' PRs and yours), it
     queues one short session per (head, check), after the full reviews in its queue. The session reads the failing
@@ -286,7 +279,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     A failing check that is not required (trivy in audit mode) gets the same reading, said as "does not block the merge".
     Tests: a red required check queues one pass per head; a green rerun deletes the comment; a flaky red
     (attempt 2 green) says flaky and suggests no code change; a private one writes to the card only.
-22. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
+21. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
     to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
     with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
     shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
@@ -317,21 +310,21 @@ item says its size and kind after its title; a new item goes in by the same rule
     Tests add: the button shows only for a merged PR whose branch exists in the repo; Cancel deletes nothing; Delete
     makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
     no button; a fork's branch gets none.
-23. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+22. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
     coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
     button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
     whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
     fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
     width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
     the update button shown the words show when they fit; at 700 px the icon alone.
-24. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+23. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-25. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+24. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -365,7 +358,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     an event" change their "never stopped". Tests: with 1 worker busy, Go first on a queued PR pauses the running one
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
-26. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
+25. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
     theme somewhere in the queue, dark light, and segregate colored themes by dark and light, or maybe have them in
     the picker same row, for the same theme with different modes", picked B, then for Settings "figure out an elegant
     solution ... don't take too much vertical space, don't stack them vertically", then "ok, but its big change and
@@ -383,7 +376,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     family and mode in the gallery's contrast check; Auto follows the OS for each family; an old ui.json id still
     loads; no cut tile name at 600 px.
 
-27. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
+26. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
     The maintainer: "not represented intuitively, maybe we should group them and be able to drag them in the
     list, and validate if the rule order is valid ... autoreview can be a rule ... the toggle is just a heuristic, a
     shortcut", "how can we guarantee they are not contradictory?". Rules in Everyone, Each repo, Authors, Repo + author
@@ -393,7 +386,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     a repos × authors grid of what each PR gets, the deciding rule on hover. Replaces "Settings → Repos & rules: each rule
     reads as a sentence". Confirmed: "lgtm" (looks: specs/rules-groups-accepted.png, specs/rules-grid-accepted.png).
     Spec: `~/Workspace/pr-watch-tools/specs/rules-model.md`.
-28. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
+27. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
     The maintainer, after the dev board's web mockup: "why does devboard spring night look nicer than the pr-watch
     style?", "it's more than that", then "the light effect as well, shining progress bars and icons". Same features,
     places and words; only the look changes, in every theme: regular weight by default (bold only for a card's title, a

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.90.2 · 2026-10-06
 
 ### "Default" in Settings says what it is
 - **Changed** Settings → Reviews → Model per review: each Default choice names what Claude Code uses,

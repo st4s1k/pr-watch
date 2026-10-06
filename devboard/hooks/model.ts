@@ -4,7 +4,8 @@
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
 
-export type StageState = 'done' | 'running' | 'waits' | 'failed'
+// held: waits for the maintainer (the tools' Merge and Live)
+export type StageState = 'done' | 'running' | 'waits' | 'failed' | 'held'
 
 // One stage of an item's journey: Build, Check, Push, Release
 export type Stage = {
@@ -138,6 +139,12 @@ export type ErrorRow = {
 }
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number }
 
+// The tools' own queue (work.md, built by hand) and the item in flight there (state/tools-flight.json, which whoever
+// builds writes with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage
+// began ("00:14 · 12 min"), `branch` what it is built on
+export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string }
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null }
+
 export type BoardData = {
   now: string
   runner: Runner
@@ -159,4 +166,5 @@ export type BoardData = {
   tests_job?: TestsJob | null
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
+  tools?: Tools | null
 }

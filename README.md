@@ -7,7 +7,9 @@ Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
   health, errorwatch and errorstore), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
-  (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`).
+  (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`);
+  `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done).
+- `work.md`: the tools' own queue (built by hand, never through PR Watch's queue), on the dev board's Tools card.
 - `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
   item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
   bug runner's apart (its "[bugs] " lines, its processes under tmux pr-watch-bugs, each session's notes from its own
@@ -15,13 +17,14 @@ Layout:
   (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
   Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
-  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card), on
+  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card),
+  `progresstools.py` (work.md's queue and the tools item in flight, `state/tools-flight.json`), on
   `progressbase.py` (what they share), and
   `boardstate.py` (Stuck, the development folders, costs; read only).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
+  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
@@ -35,10 +38,13 @@ Layout:
   queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
-  latest last), Next up · Bugs (the item each runner builds in blue with a light along it), Released (with each item's
-  cost) · Waiting. Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs
-  or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
+  latest last), Next up · Bugs · Tools (the item each runner builds in blue with a light along it; Tools: work.md's
+  queue, the tools item being built first), Released (with each item's cost) · Waiting, Tools in flight at the bottom
+  (the tools item being built, from `state/tools-flight.json`: Build, Check (tests and the type check), Merge (into
+  the live folder) and Live (the board after /reload-plugins, the runner after its next restart), the last two held
+  while they wait for you; one line when nothing builds). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs,
+  Tools or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
   Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
@@ -48,7 +54,7 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.1.0): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir

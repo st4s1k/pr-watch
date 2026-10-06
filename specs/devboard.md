@@ -69,6 +69,14 @@ when the maintainer says so ("let's not rush with deleting stuff").
     in vX.Y.Z, parked; else done). × on each finished one (`errorwatch.py --clear <id>`), Clear done
     (`--clear-done`).
 
+11. **Tools** and **Tools in flight** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an
+    in flight at the bottom"): work.md's queue, the tools' own (built by hand, never through PR Watch's queue), as a
+    list beside Next up and Bugs, its first row the item being built; at the bottom, that item and its stages, a line
+    each: Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
+    /reload-plugins, the runner after its next restart). Whoever builds writes `state/tools-flight.json` at each stage
+    (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
+    line.
+
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
 <test>" or "builds paused by the gate until <time>".

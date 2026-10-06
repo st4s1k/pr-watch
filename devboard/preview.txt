@@ -67,82 +67,95 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │                                                                   │ │ + 3 in inbox/bugs: Coming back to the window never blurs the card… │
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs             ● live · 02:10 · every 5 s [ Close ]
-● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
+◆ pr-watch dev  what the development flow runs   ● live · 00:26 · every 5 s [ Pause ] [ Close ]
+● runner: running   ● bug runner: running   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ IN FLIGHT                                                                                   │
-│ One reader of GitHub: the page shows what the check read                                    │
-│ M · behaviour    7571317    29.9 M units · 732 replies (usual 5.4 M)   release ~02:15       │
+│ IN FLIGHT                                                                         [ Watch ] │
+│ Channels retire: pr-watch carries each finding's talk itself, shown under the finding       │
+│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:30       │
 │                                                                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │
-│ ✓ Build   41 min          01:28 – 02:09 · ready                                             │
-│ ✓ Check   02:09           scripts parse                                                     │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━ │
+│ ✓ Build   80 min          22:53 – 00:13 · ready                                             │
+│ ✓ Check   00:14           scripts parse                                                     │
 │ ◌ Push    –               after the check                                                   │
-│ ◌ Release –               next minor, v1.78.0                                               │
-│ ● Built, next to ship: One reader of GitHub: the page shows what the check read             │
+│ ◌ Release –               next minor, v1.92.0                                               │
+│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itself, …  6 of ~24 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS IN FLIGHT  building                                                                    │
-│ Settings: a wrong field turns only itself red, and its red goes the moment it is fixed      │
-│ S · bug   3.14 M of a usual 14.0 M   release ~02:19                                         │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━ ━━━ ━━━━━━ ━━━━━━━━━ │
-│ ⠋ Build   18 of ~22 min   ready ~02:14                                                      │
-│ ◌ Check   –               seconds after the build                                           │
-│ ◌ Push    –               after the check                                                   │
-│ ◌ Release –               after the push                                                    │
+│ BUGS IN FLIGHT  running                                                           [ Watch ] │
+│ Nothing builds or ships now.                                                                │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TESTS JOB  the full suite on each release                                                   │
-│ ⠋ v1.77.1  running                                                             9 of ~29 min │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ ends ~02:29 · ~1180 tests                                                                   │
+│ TESTS JOB  waits for the next release                                                       │
+│ ✕ v1.90.3 failed                                                   12 min · yesterday 23:32 │
+│ nothing named · see the suite log                                                           │
+│ v1.91.0 waits                                                                               │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ USAGE THIS WEEK                                                                             │
-│ 22 %  11 % ahead                                                                            │
-│ ━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━┇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┊━ ━ ━ ━ ━ ━ ━ ━ ━ ━ │
-│ ━ used   ┃ calendar 11 %   ┇ builds pause at 33 %   ┊ off from 78 %                         │
+│ 61 %  37 % ahead                                                                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ ━ used   ┃ calendar 24 %   gate off: builds never pause                                     │
 │                                                                                             │
-│ Resets                                                                         Mon 12 08:00 │
-│ Gate                                                    [on]  22 ▲▼ % ahead · off from 78 % │
+│ Resets                                                                         Mon 12 07:59 │
+│ Gate   [off] 22 % ▲▼ builds never pause                                                     │
 │                                                                                             │
-│ 5-hour window                                                           16 % · resets 06:20 │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ 5-hour window                                                           39 % · resets 02:19 │
+│ ─────────────────────────────────────────────────────────────────────────────────────────── │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ NEXT UP  1–4 of 52                                                              [ ▲ ] [ ▼ ] │
-│  1  One reader of GitHub: the page shows what the check read                  M · behaviour │
-│  2  The first private review goes through the ticket criterion by criterion…  S · behaviour │
-│  3  After the first private review, a pass on your PR is a recheck, as on o…  S · behaviour │
-│  4  Review now on every PR card, always: a press runs a full review, on oth…  M · feature   │
+│ NEXT UP  1–4 of 43                                                              [ ▲ ] [ ▼ ] │
+│  1  Channels retire: pr-watch carries each finding's talk itself, shown und…   ·            │
+│  2  Thread, not talk: a finding's replies are its thread                      S · polish    │
+│  3  A review and your session settle each finding together; the card ends c…  L · behaviour │
+│  4  Plugin architecture, not lego: ARCHITECTURE.md and DECISIONS say what i…  S · docs      │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ BUGS  2 queued for the bug runner                                                           │
-│  1  Settings: a wrong field turns only itself red, and its red goes the moment it…  S · bug │
-│  2  Renaming a repo renames it in the rules at once, and its rules follow it        S · bug │
+│ BUGS  1–4 of 7                                                                  [ ▲ ] [ ▼ ] │
+│  1  A run by test name works again: tests/parallel.py listing() no longer calls s…  S · bug │
+│  2  end-pass approves again when dismissing the lock dropped the earlier approval   S · bug │
+│  3  Every tracked file is in a job group again (test_jobfiles.Groups)               S · bug │
+│  4  The Stale main pill opens the PR, where Update branch is, not the run on main   S · bug │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ RELEASED  2 new since you last looked · 1–3 of 10                               [ ▲ ] [ ▼ ] │
-│ ● v1.77.1  01:55                                                               14.0 M units │
-│ │ Coming back to the window never blurs the cards                                           │
-│ ○ v1.77.0  01:31                                                               31.7 M units │
-│ │ pr-watch tells the Claude session on your PR's branch each new finding                    │
-│ ○ v1.76.3  00:35                                                               2.43 M units │
-│ │ A finished pass's head is in past.json the moment its end shows                           │
+│ TOOLS  1–4 of 10                                                                [ ▲ ] [ ▼ ] │
+│  1  Tools card and Tools in flight on the dev board                          M · feature    │
+│  2  The type check runs with the board's checks                              S · behaviour  │
+│  3  Queue, not Next up                                                       S · polish     │
+│  4  A green pulsing border on the In flight cards that are working           S · polish     │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ RELEASED  1–3 of 10                                                             [ ▲ ] [ ▼ ] │
+│ ● v1.90.3  yesterday 23:09                                                     5.45 M units │
+│ │ A review can mark a finding fixed locally: bin/localreview.py has its run bit (it was 10… │
+│ ○ v1.90.2  yesterday 22:56                                                     6.05 M units │
+│ │ "Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)"             │
+│ ○ v1.90.1  yesterday 22:34                                                     1.55 M units │
+│ │ The full suite runs in about 13 min; check.budget fails on v1.89.1: already fixed in v1.… │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ WAITING ON THE SIDE                                                                         │
-│ Inbox        27   Auto-fix per PR: a Fix button on the card; the switch only enables it. ·… │
-│ Flaky         5   last 10-05 23:19 · test_the_session_is_kept_closed_and_reopened_with_its… │
-│ Parked        0   nothing waits for you                                                     │
+│ Inbox        31   Thread, not talk: a finding's replies are its thread. · A review and you… │
+│ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_and_the_one_switch_in_the_… │
+│ Parked        2   Up to 8 workers: the "% of a 5-hour window" in the question past 4. · Th… │
 │ Doctors   0 / 3   00:37 left for the maintainer: no result line                             │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 1 idle · runner 2 · PR Watch 0                          [ Show ] [ Log ] │
+│ TOOLS IN FLIGHT  work.md, built by hand                                                     │
+│ Tools card and Tools in flight on the dev board                                             │
+│ M · feature    tools-batch1    this stage since 00:14 · 12 min                              │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
+│ ⠋ Build   12 min          the reader and the cards                                          │
+│ ◌ Check   –               tests and the type check                                          │
+│ ◌ Merge   –               into the live folder                                              │
+│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ SESSIONS  1 busy · 0 idle · runner 1                                       [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 95 columns, widest line 95
-status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min · week 22 %
+status: push after the check · v1.90.3 tests failed · week 61 %
 
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
 ◆ pr-watch dev  what the development flow runs             ● live · 02:10 · every 5 s [ Close ]
@@ -199,55 +212,59 @@ GATE    [on]  15 ▲▼ % ahead · off from 85 %
 │ + 3 in inbox/bugs: Coming back to the window never blurs the cards. · Settings: a wrong fi… │
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                          ● live · 02:10 · every 5 s [ Close ]
-● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
+◆ pr-watch dev  what the development flow runs                                                ● live · 00:26 · every 5 s [ Pause ] [ Close ]
+● runner: running   ● bug runner: running   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
-│ IN FLIGHT                                                                                │ │ TESTS JOB  the full suite on each release   │
-│ One reader of GitHub: the page shows what the check read                                 │ │ ⠋ v1.77.1  running             9 of ~29 min │
-│ M · behaviour    7571317    29.9 M units · 732 replies (usual 5.4 M)   release ~02:15    │ │ ━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│                                                                                          │ │ ends ~02:29 · ~1180 tests                   │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ IN FLIGHT                                                                      [ Watch ] │ │ TESTS JOB  waits for the next release       │
+│ Channels retire: pr-watch carries each finding's talk itself, shown under the finding    │ │ ✕ v1.90.3 failed   12 min · yesterday 23:32 │
+│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:30    │ │ nothing named · see the suite log           │
+│                                                                                          │ │ v1.91.0 waits                               │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
-│ │ ✓ Build           │ │ ✓ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 22 %  11 % ahead                            │
-│ │ 41 min            │ │ 02:09             │ │ –                 │ │ –                 │  │ │ ━━━━━┃━━━━━━━━┇━━━━━━━━━━━━━━━━━━━┊ ━ ━ ━ ━ │
-│ │ 01:28 – 02:09     │ │ scripts parse     │ │ after the check   │ │ next minor,       │  │ │ ━ used   ┃ calendar 11 %                    │
-│ │ ready             │ │                   │ │                   │ │ v1.78.0           │  │ │ ┇ builds pause at 33 %   ┊ off from 78 %    │
+│ │ ✓ Build           │ │ ✓ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 61 %  37 % ahead                            │
+│ │ 80 min            │ │ 00:14             │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ │ 22:53 – 00:13     │ │ scripts parse     │ │ after the check   │ │ next minor,       │  │ │ ━ used   ┃ calendar 24 %                    │
+│ │ ready             │ │                   │ │                   │ │ v1.92.0           │  │ │ gate off: builds never pause                │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
-│ ● Built, next to ship: One reader of GitHub: the page shows what the check read          │ │ Resets                         Mon 12 08:00 │
-╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate    [on]  22 ▲▼ % ahead · off from 78 % │
+│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itsel…  6 of ~24 min │ │ Resets                         Mon 12 07:59 │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate   [off] 22 % ▲▼ builds never pause     │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
-│ BUGS IN FLIGHT  building                                                                 │ │ 5-hour window           16 % · resets 06:20 │
-│ Settings: a wrong field turns only itself red, and its red goes the moment it is fixed   │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ S · bug   3.14 M of a usual 14.0 M   release ~02:19                                      │ │                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━ ━━━ ━━━━━━ ━━━━━━━━━ │ │                                             │
-│ ⠋ Build   18 of ~22 min   ready ~02:14                                                   │ │                                             │
-│ ◌ Check   –               seconds after the build                                        │ │                                             │
-│ ◌ Push    –               after the check                                                │ │                                             │
-│ ◌ Release –               after the push                                                 │ │                                             │
+│ BUGS IN FLIGHT  running                                                        [ Watch ] │ │ 5-hour window           39 % · resets 02:19 │
+│ Nothing builds or ships now.                                                             │ │ ─────────────────────────────────────────── │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
+╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
+│ NEXT UP  1–4 of 43             [ ▲ ] [ ▼ ] │ │ BUGS  1–4 of 7                 [ ▲ ] [ ▼ ] │ │ TOOLS  1–4 of 10               [ ▲ ] [ ▼ ] │
+│  1  Channels retire: pr-wa…   ·            │ │  1  A run by test name works aga…  S · bug │ │  1  Tools card and Tools …  M · feature    │
+│  2  Thread, not talk: a fi…  S · polish    │ │  2  end-pass approves again when…  S · bug │ │  2  The type check runs w…  S · behaviour  │
+│  3  A review and your sess…  L · behaviour │ │  3  Every tracked file is in a j…  S · bug │ │  3  Queue, not Next up      S · polish     │
+│  4  Plugin architecture, n…  S · docs      │ │  4  The Stale main pill opens th…  S · bug │ │  4  A green pulsing borde…  S · polish     │
+╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ NEXT UP  1–4 of 52                                    [ ▲ ] [ ▼ ] │ │ BUGS  2 queued for the bug runner                                  │
-│  1  One reader of GitHub: the page shows what the…  M · behaviour │ │  1  Settings: a wrong field turns only itself red, and i…  S · bug │
-│  2  The first private review goes through the tic…  S · behaviour │ │  2  Renaming a repo renames it in the rules at once, and…  S · bug │
-│  3  After the first private review, a pass on you…  S · behaviour │ │                                                                    │
-│  4  Review now on every PR card, always: a press …  M · feature   │ │                                                                    │
-╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
-╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ RELEASED  2 new since you last looked · 1–3 of 10     [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
-│ ● v1.77.1  01:55                                     14.0 M units │ │ Inbox        27   Auto-fix per PR: a Fix button on the card; the … │
-│ │ Coming back to the window never blurs the cards                 │ │ Flaky         5   last 10-05 23:19 · test_the_session_is_kept_clo… │
-│ ○ v1.77.0  01:31                                     31.7 M units │ │ Parked        0   nothing waits for you                            │
-│ │ pr-watch tells the Claude session on your PR's branch each new… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
-│ ○ v1.76.3  00:35                                     2.43 M units │ │                                                                    │
-│ │ A finished pass's head is in past.json the moment its end shows │ │                                                                    │
+│ RELEASED  1–3 of 10                                   [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
+│ ● v1.90.3  yesterday 23:09                           5.45 M units │ │ Inbox        31   Thread, not talk: a finding's replies are its t… │
+│ │ A review can mark a finding fixed locally: bin/localreview.py … │ │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_a… │
+│ ○ v1.90.2  yesterday 22:56                           6.05 M units │ │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in … │
+│ │ "Default" in Settings says what it is: "Default (Opus 5.5)", "… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
+│ ○ v1.90.1  yesterday 22:34                           1.55 M units │ │                                                                    │
+│ │ The full suite runs in about 13 min; check.budget fails on v1.… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 1 idle · runner 2 · PR Watch 0                                                                       [ Show ] [ Log ] │
+│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
+│ Tools card and Tools in flight on the dev board                                                                                          │
+│ M · feature    tools-batch1    this stage since 00:14 · 12 min                                                                           │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
+│ ⠋ Build   12 min          the reader and the cards                                                                                       │
+│ ◌ Check   –               tests and the type check                                                                                       │
+│ ◌ Merge   –               into the live folder                                                                                           │
+│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ SESSIONS  1 busy · 0 idle · runner 1                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min · week 22 %
+status: push after the check · v1.90.3 tests failed · week 61 %
 
 === 140 columns, example data, Next up selected (clicked) ===
 ┃ NEXT UP  1–4 of 52                                    [ ▲ ] [ ▼ ] ┃ │ BUGS  1–4 of 6                                         [ ▲ ] [ ▼ ] │
@@ -258,6 +275,39 @@ status: push after the check · bug build 18/~22 min · tests v1.77.1 9/~29 min 
 ┃                                                                   ┃ │ + 3 in inbox/bugs: Coming back to the window never blurs the card… │
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+
+=== Tools in flight and the Tools card, 140 columns: building (live), then held ===
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
+│ Tools card and Tools in flight on the dev board                                                                                          │
+│ M · feature    tools-batch1    this stage since 00:14 · 12 min                                                                           │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
+│ ⠋ Build   12 min          the reader and the cards                                                                                       │
+│ ◌ Check   –               tests and the type check                                                                                       │
+│ ◌ Merge   –               into the live folder                                                                                           │
+│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+-- held: built and checked, it waits for the layout switch
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
+│ Tools card and Tools in flight on the dev board                                                                                          │
+│ M · feature    tools-batch1    this stage since 00:24 · 3 min                                                                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
+│ ✓ Build   58 min          built                                                                                                          │
+│ ✓ Check   9 min           passed                                                                                                         │
+│ ‖ Merge   –               waits for the layout switch                                                                                    │
+│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+-- the Tools card, its place in a 140-column pane (the item in flight is no queue item once it waits to merge)
+╭────────────────────────────────────────────╮
+│ TOOLS  1–4 of 9                [ ▲ ] [ ▼ ] │
+│  1  The type check runs w…  S · behaviour  │
+│  2  Queue, not Next up      S · polish     │
+│  3  A green pulsing borde…  S · polish     │
+│  4  Queue grooming by its…  M · behaviour  │
+╰────────────────────────────────────────────╯
 
 === The gate on the Usage card: on (pauses at calendar + points), no pause (the pause point at or past where it turns off), off ===
 -- on

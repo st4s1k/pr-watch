@@ -9,7 +9,12 @@
   3. neither: "" (the board says "not known yet")
 
 A model in words: claude-opus-5-5 → "Opus 5.5", claude-haiku-4-5-20251001 → "Haiku 4.5", opus → "Opus", a [1m] after
-it → " 1M"."""
+it → " 1M".
+
+Which effort "default" is, the same way ("default (xhigh)"; the maintainer, 2026-10-07: "why isn't the effort showing
+default as well?"): the effort the latest session of that lane run with no --effort, on the lane's model, ran at
+(live.py keeps it from the init event in <answer>.effort); before any, Claude Code's own setting for that model:
+settings.json's modelSettings.<model id>.effortLevel, then its effortLevel; neither: "" (not known yet)."""
 import glob
 import json
 import os
@@ -33,38 +38,75 @@ def name(model):
     return words + (f" {big.group(1)}M" if big and words else "")
 
 
-def from_sessions(lane, folder):
-    """The model the latest session of <lane> ("runner" or "bugs") that ran on the default ran on; "" for none."""
+def from_sessions(lane, folder, part="model", model="default"):
+    """What the latest session of <lane> ("runner" or "bugs") run on the default kept of it, "" for none: part "model",
+    the model one run with no --model ran on; part "effort", the effort one run with no --effort on <model> ran at."""
     for how in sorted(glob.glob(os.path.join(folder, "*.how")), reverse=True)[:LOOKED]:
         try:
             with open(how) as f:
                 lines = f.read().splitlines()
-            if len(lines) < 2 or not lines[0].startswith("default ·") or lines[1].strip() != lane:
+            ran = [x.strip() for x in lines[0].split(" · ")] if lines else []
+            if len(lines) < 2 or lines[1].strip() != lane or len(ran) < 2 or ran[0] != model:
                 continue
-            with open(how[:-4] + ".model") as f:
-                model = f.read().strip()
+            if part == "effort" and ran[1] != "default":
+                continue
+            with open(how[:-4] + "." + part) as f:
+                kept = f.read().strip()
         except OSError:
             continue
-        if model:
-            return model
+        if kept:
+            return kept
     return ""
 
 
 def from_settings(claude_dir, env):
     """Claude Code's own model: ANTHROPIC_MODEL in its settings.json "env", then in <env>, then its "model"."""
-    try:
-        with open(os.path.join(claude_dir, "settings.json")) as f:
-            kept = json.load(f)
-    except (OSError, ValueError):
-        kept = {}
-    kept = kept if isinstance(kept, dict) else {}
+    kept = settings_json(claude_dir)
     block = kept.get("env") if isinstance(kept.get("env"), dict) else {}
     return next((v.strip() for v in (block.get("ANTHROPIC_MODEL"), env.get("ANTHROPIC_MODEL"), kept.get("model"))
                  if isinstance(v, str) and v.strip()), "")
 
 
+def settings_json(claude_dir):
+    try:
+        with open(os.path.join(claude_dir, "settings.json")) as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        kept = {}
+    return kept if isinstance(kept, dict) else {}
+
+
+def effort_setting(claude_dir, model_id):
+    """Claude Code's own effort for <model id>: its settings.json modelSettings.<id>.effortLevel, then effortLevel."""
+    kept = settings_json(claude_dir)
+    per = kept.get("modelSettings") if isinstance(kept.get("modelSettings"), dict) else {}
+    for key in (model_id, re.sub(r"\[\w+\]$", "", model_id)):
+        one = per.get(key) if key else None
+        if isinstance(one, dict) and isinstance(one.get("effortLevel"), str):
+            return one["effortLevel"]
+    return kept.get("effortLevel") if isinstance(kept.get("effortLevel"), str) else ""
+
+
+def claude_dir_of(claude_dir):
+    return claude_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+
+
 def words(sessions_folder, claude_dir=None, env=None):
     """{"": the runner's default in words, "bugs": the bug runner's}; "" where it is not known yet."""
-    claude_dir = claude_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    claude_dir = claude_dir_of(claude_dir)
     own = name(from_settings(claude_dir, os.environ if env is None else env))
     return {key: name(from_sessions(lane, sessions_folder)) or own for key, lane in (("", "runner"), ("bugs", "bugs"))}
+
+
+def efforts(sessions_folder, settings, claude_dir=None, env=None):
+    """{"": which effort the runner's "default" is, "bugs": the bug runner's}, for the model each lane is set to
+    (settings: runner/settings.py's read); "" where it is not known yet."""
+    claude_dir = claude_dir_of(claude_dir)
+    out = {}
+    for key, lane in (("", "runner"), ("bugs", "bugs")):
+        model = ((settings or {}).get(key) or {}).get("model") or "default"
+        seen = from_sessions(lane, sessions_folder, "effort", model)
+        model_id = from_sessions(lane, sessions_folder, "model", model) or (
+            from_settings(claude_dir, os.environ if env is None else env) if model == "default" else "")
+        out[key] = seen or (effort_setting(claude_dir, model_id) if model_id else "")
+    return out

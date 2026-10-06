@@ -35,7 +35,7 @@ let isOpen = false
 let data = null         // progress.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
-let folds = { sessions: false, log: false }
+let folds = { sessions: false, log: false, notify: false }
 const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
 let tops = { next: 0, bugs: 0, released: 0 }   // each list's first row shown: its ▲ ▼ move it, and once selected the wheel and keys
 const hex = (c) => '#' + [c.r, c.g, c.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')   // a palette colour as Ink takes it
@@ -56,6 +56,14 @@ let frame = 0
 // row): each once. It lives in $.state, so a reload of the module does not say it again; the releases that shipped
 // before the session are noted without a toast.
 const told = atom({ plugin: 'devboard', key: 'told' }, [])
+// The notifications the toasts made, kept until dismissed ({ key, text, at }); noteList mirrors it for the render
+const kept = atom({ plugin: 'devboard', key: 'notes' }, [])
+let noteList = []
+async function dismiss($, key) {
+  await update($, kept, (old) => old.filter((n) => key !== '*' && n.key !== key))
+  noteList = await readState($, kept)
+  $.ui.invalidate('ui.render')
+}
 
 // The cells of one painted node at a frame, row after row: a bar as thick as its rows (paint.js thick())
 function cells(draw, columns, n) {
@@ -119,10 +127,18 @@ function refresh($) {
 async function tell($) {
   if (!data) return
   const said = await readState($, told)
+  noteList = await readState($, kept)
   const fresh = notes(data).filter((n) => !said.includes(n.key))
   if (!fresh.length) return
   const first = !said.includes('baseline')
-  for (const n of fresh) if (!(first && n.quiet)) $.ui.toast(n.text)
+  const at = await $.clock.now()
+  const shown = fresh.filter((n) => !(first && n.quiet))
+  for (const n of shown) $.ui.toast(n.text)
+  if (shown.length) {
+    await update($, kept, (old) => [...old, ...shown.map((n) => ({ key: n.key, text: n.text, at }))])
+    noteList = await readState($, kept)
+    $.ui.invalidate('ui.render')
+  }
   await update($, told, (old) => [...old, ...(first ? ['baseline'] : []), ...fresh.map((n) => n.key)])
 }
 
@@ -348,6 +364,12 @@ export function register(on) {
         folds = { ...folds, sessions: !folds.sessions }
         $.ui.invalidate('ui.render')
       },
+      'n-fold': () => {
+        letGo($)
+        folds = { ...folds, notify: !folds.notify }
+        $.ui.invalidate('ui.render')
+      },
+      'n-all': () => dismiss($, '*'),
       ...Object.fromEntries(Object.entries(LIST_OF).map(([button, [key, dir]]) =>   // where a surface draws no Client
         [button, async () => { await select($, key); moveList($, key, dir * LISTS[key].rows) }])),
       log: () => {
@@ -399,7 +421,7 @@ export function register(on) {
           let left = at.left + x.w - buttonsWidth(x.buttons) + 1
           for (const b of x.buttons || []) {
             out.push(Box({ key: 'tb-' + b.key, position: 'absolute', top: at.top, left, children: [Button({
-              key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key] })] }))
+              key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : b.dismiss ? () => dismiss($, b.dismiss) : press[b.key] })] }))
             left += width(b.label) + 5
           }
           let col = at.left
@@ -443,7 +465,7 @@ export function register(on) {
         default: {
           const buttons = (n.buttons || []).map((b) => (layers
             ? Box({ key: b.key, width: width(b.label) + 4 })   // its room: the Button is drawn over the hit layer (top())
-            : Button({ key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : press[b.key] })))
+            : Button({ key: b.key, label: b.label, onPress: b.end ? () => (letGo($), endSession($, b.end)) : b.dismiss ? () => dismiss($, b.dismiss) : press[b.key] })))
           const line = Box({
             key: n.key,
             flexDirection: 'row',
@@ -454,7 +476,7 @@ export function register(on) {
         }
       }
     }
-    laid = board(data, cols - 2 * PAD_X, { ...folds, tops, selected }, problem)
+    laid = board(data, cols - 2 * PAD_X, { ...folds, tops, selected, notes: noteList }, problem)
     const rows = height(laid) + 2 * PAD_Y
     const tree = Box({                          // room around the board: two columns each side, a line above and below
       key: 'root', flexDirection: 'column', width: cols,

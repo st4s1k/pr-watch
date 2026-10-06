@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { board, gateWords, notes, statusLine, WIDE } from '../hooks/words.js'
+import { board, gateWords, notes, notifications, noteTone, statusLine, WIDE } from '../hooks/words.js'
 import { journeyCells, journeyShape, nowAt, PALETTES, paletteFor, usageCells } from '../hooks/paint.js'
 import { buttonsWidth, segsWidth } from '../hooks/text.js'
 import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.js'
@@ -938,4 +938,21 @@ test('a build at twice its usual cost toasts once, for either runner', () => {
   expect(costly[0].text).toBe('Big item. has cost 12.0 M, twice a usual build (5.0 M)')
   const both = notes({ ...d, bugs: { flight: { item: 'Big bug.', units: 11 }, usual_build: 5 } }).filter((n) => n.key.startsWith('costly:'))
   expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
+})
+
+test('notifications: folded to one line; open, newest first, coloured by kind, × on each and Mark all as seen', () => {
+  const list = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }, { key: 'stopped:01:00:', text: 'Runner stopped: x', at: 3000 },
+    { key: 'costly:Big', text: 'Big has cost 12.0 M', at: 2000 }]
+  expect(notifications([], 120, true)).toEqual([])
+  const folded = notifications(list, 120, false)[0]
+  expect(folded.children.length).toBe(1)
+  expect(folded.children[0].buttons.map((b) => b.label)).toEqual(['Show'])
+  const open = notifications(list, 120, true)[0]
+  expect(open.children[0].buttons.map((b) => b.label)).toEqual(['Hide', 'Mark all as seen'])
+  const rows = open.children.slice(1)
+  expect(rows.map((r) => r.segs.slice(1).map((x) => x.t).join(''))).toEqual(['● Runner stopped: x', '● Big has cost 12.0 M', '● Released v1.78.0'])
+  expect(rows.map((r) => r.segs[2].c)).toEqual(['error', 'warning', 'success'])   // newest first, coloured by kind
+  expect(rows[0].segs[0].t).toMatch(/^\d\d:\d\d  $/)
+  expect(rows.map((r) => r.buttons[0].dismiss)).toEqual(['stopped:01:00:', 'costly:Big', 'release:v1.78.0'])
+  expect([noteTone('stopped:x'), noteTone('costly:x'), noteTone('release:x'), noteTone('other')]).toEqual(['error', 'warning', 'success', 'permission'])
 })

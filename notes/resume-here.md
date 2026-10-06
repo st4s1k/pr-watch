@@ -152,3 +152,49 @@ runner: nice + utility QoS, a failed build pushes its queue changes (save_queue)
 - Usage: the maintainer is on Max 20x (upgraded from 5x): the week binds, the 5-hour window never runs out; report
   the week only. The free "Full reset" card (expires Oct 22) does not move the weekly reset: keep it for a week that
   runs out with days left.
+
+## Hand-over, 2026-10-06 03:00 (end of the long 2026-10-05/06 session)
+
+- **Runner now (run-queue.sh, README):** shipping never waits for tests: an item ships after a parse check
+  (syntax_check) and is released at once; a tests job (tmux pr-watch-tests) runs the full suite on each new release
+  tag and queues real failures as S · bug items; a bug runner (tmux pr-watch-bugs, LANE=bugs) works WORK.md's
+  "## Bugs (in order)" beside the feature runner; pushes and releases take turns (.ship.lock); WORK.md and
+  tests/architecture.json merge by themselves (runner/workmd-merge.py, ratchet-merge.py, also in pr-watch's git
+  config); .test-later: builders write tests and run none; no utility QoS clamp. Usage gate: gate.json (points, on),
+  off from 100 − points; set from the devboard's Gate row.
+- **Devboard 0.6.10** (pr-watch-tools/devboard, committed): bug lane, tests job card, click-to-scroll lists with a blue
+  edge, gate switch and box, thin ━ bars, Next up/Bugs read each runner's own list (progress.py lane_list).
+- **Queue (top):** Auto-fix per PR (one-press Fix, building), then "Auto-fix on each My PRs card is a toggle", "Beta
+  updates" (spec beta-updates.md; after it ships: the runner publishes pre-releases and the tests job promotes them,
+  then the maintainer turns Beta on), "The full suite runs in under 15 min". Move-outs are last.
+- **Channels:** Connect (v1.77.0) tells the branch's session each new finding; channels retire later
+  (specs/channels-leave.md, not queued until the maintainer says Connect works); then tell the ticket-board session
+  (memory channels-retire-signal).
+- **Not yet done:** DECISIONS needs the "move-outs last" rule and "two runners" lines (pending: commit when no WORK.md
+  push races); grooming proposals waiting for the maintainer's yes (see the session's last message): rewrite #13
+  "Sessions and channels" without its Channels tab, park the 26 move-outs until builders run tests again.
+- CLAUDE.md no longer @includes WORK.md and DECISIONS.md (165 KB): read their parts on demand.
+
+## Hand-over update, 2026-10-06 03:30 (before /clear)
+
+- **Runners:** feature (pr-watch-queue) is building "Auto-fix per PR: a Fix button" since 02:10 (long: check it
+  first); bug runner (pr-watch-bugs) works the tests job's bug items (v1.77.1/.2 failures); tests job and watchdog up.
+  Releases so far tonight up to v1.77.5. A WORK.md clash session cost 20.4 M before the merge drivers existed.
+- **Inbox, applied at the feature runner's next look:** 01 Auto-fix toggle per PR (finishes the one being built), 02
+  Beta updates (then: runner publishes pre-releases, the tests job promotes them, the maintainer turns Beta on), 11
+  "Sessions" (the old #13 without its Channels tab), 29 "Rules in four groups…" (L feature, replaces "rules as
+  sentences"; spec specs/rules-model.md, looks specs/rules-groups-accepted.png (flipped: most specific on top, higher
+  wins) and specs/rules-grid-accepted.png), and 26 removals parking every move-out (texts in parked/move-outs/; WORK.md
+  Later and DECISIONS say so, pushed 4253933).
+- **Rules model, settled with the maintainer:** the most specific rule wins (Everyone < a repo < a group < a login <
+  repo + group < repo + login); every switch is a rule (repo Auto review and the global Automatic review too, no hard
+  stop: "I don't want to worry about global rules when I set a specific rule"; stop all = Shut down or Manual); higher
+  wins in the list; no drag between groups at all (a rule's words decide its group); Save checks: never applies,
+  disagrees with, changes nothing; an effective settings grid with the deciding rule on hover.
+- **Process, settled:** show a mockup or three lines and queue only after a yes (memory settle-before-queue);
+  queue-add refuses a visible item without a Confirmed: line; CLAUDE.md no longer @includes WORK.md/DECISIONS.md
+  (pushed c3e51d5); builders read only the decisions their item touches; move-outs parked until builders run tests.
+- **Devboard 0.7.0:** notifications card (folded, newest first, coloured, × and Mark all as seen), cost toast at 2× a
+  usual build, thin ━ bars, Gate row "Gate [on] 22 % ▲▼ ahead · off from 78 %", lists from each runner's own queue.
+- **Pending for later:** channels retire after the maintainer uses Connect (specs/channels-leave.md, then tell the
+  ticket-board session: memory channels-retire-signal); the runner side of Beta updates after that item ships.

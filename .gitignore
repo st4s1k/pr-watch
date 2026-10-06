@@ -26,3 +26,5 @@ shots/
 *.bak*
 .DS_Store
 .idea/
+.shipped-bugs
+.bugs-idle

@@ -30,6 +30,10 @@ Each part is a button that moves it to its next value (a dropdown's drawn width 
 fit the line, the board's rule); the lines sit right under the board's top. `runner/settings.py` reads the file for
 `session()`; a bad or missing value is the default. The errors loop's triage and the watchdog's doctors take the
 runner's line. Live at the runner's next restart (session() is in run-queue.sh); the board at /reload-plugins.
+"default" says which model it is (the maintainer: "devboard default should mention which default"): "default (Opus
+5.5)", from the model the lane's latest session on the default ran on (live.py keeps it from Claude Code's init event
+in <answer>.model), else Claude Code's own setting (ANTHROPIC_MODEL in settings.json's env or the environment, else
+its "model"), else "default (not known yet)".
 
 ## The trial
 

@@ -94,7 +94,8 @@ $(workflows_note)"
   while :; do
     ready
     out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
-    echo "${model:-default} · ${effort:-xhigh} · workflows ${flows:-off}" > "$out.how"   # the dev board's Watch names it
+    printf '%s\n%s\n' "${model:-default} · ${effort:-xhigh} · workflows ${flows:-off}" "${LANE:-runner}" > "$out.how"   # the
+    # dev board's Watch names it; with the lane, its "default (Opus 5.5)" finds the model live.py saw (<answer>.model)
     (cd "$REPO" && sh -c 'echo $$ > "$0"; exec "$@"' "$out.pid" \
        claude -p "$prompt" ${sid:+--resume "$sid"} ${model:+--model "$model"} --permission-mode auto --effort "${effort:-xhigh}" \
        --output-format stream-json --verbose \
@@ -108,7 +109,7 @@ $(workflows_note)"
     prompt="You were cut off mid-work ($( [ -f "$S/PAUSED" ] && echo "the maintainer paused the runners" || echo "the network or Claude's servers dropped")); it is back now. A step of yours may have been stopped halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from where you were. End as your task says, with its one last line."
     [ -f "$S/PAUSED" ] || sleep 60  # the API dropped with the network up: not at once
   done
-  say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage/usage.py" --since "$start") · $(cat "$out.how")"
+  say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage/usage.py" --since "$start") · $(head -1 "$out.how")"
 }
 
 workflows_note() {                  # the build prompt's words when the dev board turned workflows on for this lane

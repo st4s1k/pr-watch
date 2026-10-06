@@ -92,7 +92,8 @@ card. The two top columns end at their own height: no card stretches to match th
 
 The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
 and the bug runner's, their model, effort and workflows, each a button that moves it on (the model through Claude
-Code's own list, /config's model row, never typed in; the effort low, medium, high, xhigh, max; workflows on, off),
+Code's own list, /config's model row, never typed in, "default" saying which model it is: "default (Opus 5.5)",
+board/defaultmodel.py; the effort low, medium, high, xhigh, max; workflows on, off),
 shown at once and written to `state/sessions.json` after the last of a run of presses. Buttons, not dropdowns: a
 Select's drawn width in the terminal cannot be known to fit the line. Watch's header says what the running session
 runs on.

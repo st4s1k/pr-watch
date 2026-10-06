@@ -181,4 +181,5 @@ export type BoardData = {
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
   settings?: Settings | null
+  default_model?: { '': string; bugs: string } | null   // which model "default" is, in words ("Opus 5.5"); "" not known yet
 }

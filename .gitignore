@@ -37,3 +37,4 @@ PAUSED
 .errors-told.json.lock
 .progress-releases.json
 .progress-releases.json.tmp
+*.tmp

@@ -33,7 +33,7 @@ def release_subjects(tag):
     if sha not in _released:
         prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{tag}^")
         _released[sha] = run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{tag}").splitlines()
-        tmp = RELEASED + ".tmp"
+        tmp = f"{RELEASED}.{os.getpid()}.tmp"          # the board's read and /progress may write at once
         with open(tmp, "w") as f:
             json.dump({k: v for k, v in _released.items() if k != "@tags"}, f)
         os.replace(tmp, RELEASED)
@@ -120,9 +120,10 @@ def cost(pid):
         fresh[path] = kept[path]
         total += kept[path][1]
     others = {p: v for p, v in kept.items() if p not in fresh and os.path.exists(p)}
-    with open(COSTS + ".tmp", "w") as out:
+    tmp = f"{COSTS}.{os.getpid()}.tmp"                 # the board's read and /progress may write at once
+    with open(tmp, "w") as out:
         json.dump({**dict(list(others.items())[-20:]), **fresh}, out)
-    os.replace(COSTS + ".tmp", COSTS)
+    os.replace(tmp, COSTS)
     return round(total / 1e6, 2)
 
 

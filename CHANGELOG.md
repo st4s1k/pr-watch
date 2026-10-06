@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.88.0 · 2026-10-06
 
 ### The full suite, fifth cut: a stopped server no longer holds a test for 60 s
 - **Fixed** A test that stopped a dashboard it had started itself waited 60 s for it to end, every run: the check

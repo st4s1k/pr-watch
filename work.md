@@ -10,21 +10,17 @@ for the dev board's Tools in flight card: `runner/tools-flight.py build --item "
 
 ## Queue (in order)
 
-1. **The suite log in its own pane.** *(M · feature)* The maintainer: "is there a way to see the suite log in
-   devboard? as a popup if it is supported maybe?" (no popup in the API: a second pane is the closest). "Log" on a
-   failed Tests job card opens a focused pane "Suite log · vX.Y.Z", Escape closes it: what failed first (each failed
-   test or check with its first error lines), then the whole log, scrollable.
-2. **The runners' session settings: model, effort, workflows.** *(M · feature)* specs/session-settings.md: Claude
+1. **The runners' session settings: model, effort, workflows.** *(M · feature)* specs/session-settings.md: Claude
    Code's own model list read live, efforts low to max, a workflows switch (the parallel review), per runner;
    the trial on the next L item. Changes run-queue.sh: live at the next restart.
-3. **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* The
+2. **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* The
    maintainer: "I don't like the expanded layout look, usage occupies so much empty space"; the mockup accepted
    ("ok", 2026-10-07). Watch under the two top columns (both open: side by side; narrow: under its card); no card
    stretches to match the other column.
-4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+3. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -47,3 +43,6 @@ Built on branch tools-batch1; each merges into the live folder after the layout 
   top, then size, kind, move-outs last); the runner sorts its list at every apply (each move in queue.log), the tools'
   work.md too, and queue-add.py places by it; a weekly groom session drops what it proves shipped or duplicated and asks
   about the rest (Waiting on the side). Live at the next runner restart.
+- **The suite log in its own pane.** *(M · feature)* Log on a failed Tests job card opens a focused pane "Suite log ·
+  vX.Y.Z" (Escape or Close closes it): what failed first, each failed test or check with its first error lines, then the
+  whole log, scrollable (board/suitelog.py).

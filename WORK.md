@@ -75,41 +75,52 @@ item says its size and kind after its title; a new item goes in by the same rule
    one test), larger parts for classes with a class setup. Every assertion stays.
    Confirmed: "yeah but 44 min for the full suite? even our services run under 15 min" (the item this finishes).
    Spec: `~/Workspace/pr-watch-tools/specs/suite-15min.md`.
-3. **A channel's repo side says when its sessions are on another branch than the PR's.** *(S · polish)* The
-   maintainer, on billing #69's card (2026-10-06): "why is nothing happening". The box said "billing: busy" and,
-   under it, "No Claude session on feature/API-3853-voided-paid-bet: the next one you open there is told at its first
-   prompt": API-013 (busy) and API-018 (idle) ran in the billing folder, on feature/API-3853-reopened-acca, so the
-   finding waited for nobody while the side read as busy. The "yes" was to this look:
-   `review: idle · billing: API-013, API-018 on feature/API-3853-reopened-acca, not this PR's branch` and, under
-   it, `The finding waits for a session on feature/API-3853-voided-paid-bet; the first one you open there gets it.`
-   Spec: the repo's side (bin/channelsides.py, dashboard/ui/channel/channel.js SIDE) knows each session's branch (the
-   git branch of its folder); when none of its sessions is on the PR's head branch, the side reads
-   "<alias>: <names> on <branch>, not this PR's branch" (several branches: "on other branches", each in the title)
-   instead of busy or idle; one on the PR's branch: busy or idle as today. The Telling line's "none" case (TELL.none)
-   reads "The finding waits for a session on <branch>; the first one you open there gets it." ("findings" when
-   several are open). Delivery is unchanged (DECISIONS: "pr-watch tells the Claude session on your PR's branch").
-   The tour and docs (My PRs' channel box) follow if they show these lines. Tests: a side whose two sessions sit on
-   another branch shows their names, that branch and "not this PR's branch", not "busy"; one on the PR's branch shows
-   busy or idle; the none line says "waits for a session on <branch>".
-   Confirmed: "yes" (2026-10-06, to the two lines above).
-4. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
+3. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I
    want to see next to default in parenthesis what is the default" (Review with and Effort both read "Default"). The
    model from Claude Code's settings, else the one pr-watch's last background session ran with; the effort from
    `effortLevel` in Claude Code's settings; "Default (Claude Code's)" when neither is known. Spec:
    `~/Workspace/pr-watch-tools/specs/default-says-value.md`.
-5. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+4. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
    overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
    now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
    Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
    Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
-6. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+5. **Next to Auto-fix, the card says the finding waits for a session on the PR's branch.** *(S · polish)* The maintainer, on
+   billing #69's card (2026-10-06): "why is nothing happening". The line "No Claude session on
+   feature/API-3853-voided-paid-bet: the next one you open there is told at its first prompt" read as if nothing was
+   going on, beside "billing: busy" (sessions open in the folder, on another branch). TELL.none
+   (dashboard/ui/channel/channel.js, and wherever the card draws who pr-watch tells) reads "The finding waits for a
+   session on <branch>; the first one you open there gets it." ("The 2 findings wait" when several are open); when a
+   session is open in the repo's folder on another branch, it adds "<names> on <their branch>". This replaces the
+   queued "A channel's repo side says when its sessions are on another branch", cut down because channels retire.
+   Where: next to the Auto-fix switch, as its note (in place of "The next private review starts after an edit of
+   the PR." while something waits), and no longer in the channel box; with Auto-fix off, no such note. The
+   maintainer: "autofix why did I toggle it? what's the point?" (it sat on with nothing on the branch), then
+   "yes" to moving the line next to the switch.
+   Tests: the note next to Auto-fix names the branch and what waits, and the channel box does not; a session on another branch is named with its branch.
+   Confirmed: "yes" (2026-10-06, to the line "The finding waits for a session on feature/API-3853-voided-paid-bet; the
+   first one you open there gets it."), then "yes queue it" to Channels retire, which cut the rest.
+6. **Health's Check again says it is checking, then what came of it.** *(S · polish)* The maintainer (2026-10-06): "when
+   I'm in errors view, I press check, get no visual feedback, that it's checking or what, mystery to me". Today
+   `loadHealth(true)` (dashboard/index.html, Errors → Health, `#healthAgain`) shows nothing while it runs and redraws
+   nothing when no check changed. Spec: pressed, the button is disabled and reads "<spinner>Checking…", the rows dim;
+   on the answer, a line next to the Health heading says "Checked 15:12 · nothing changed", or "Checked 15:12 · 1
+   changed: Review skills" (amber, the changed checks' names, compared by id with the list before) and each changed
+   row is lit (amber-bg) for about 4 s; no answer: "Check failed: the dashboard did not answer" (red), the old rows
+   kept. The same wherever Health's Check again is drawn (the menu-bar panel's errors view, if it has one). Look,
+   accepted: `~/Workspace/pr-watch-tools/mockups/stageline/stageline.png`, column A, 2 to 4. The tour and docs (Errors
+   → Health) follow if they show the button. Tests: a press disables the button with "Checking…" and dims the rows;
+   an unchanged answer shows the time and "nothing changed"; a changed check is named and its row lit; a failed
+   answer says so and keeps the rows.
+   Confirmed: "yes" (2026-10-06, to the mockup's column A and its two lines).
+7. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
    be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
    confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
    sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
    does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
    `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-7. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
+8. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
    tests fail, comment with an investigation result and fix suggestion". Like the conflict pass (finding it is code,
    the session is short): when the check finds a required test check red at a PR's head (others' PRs and yours), it
    queues one short session per (head, check), after the full reviews in its queue. The session reads the failing
@@ -132,7 +143,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    A failing check that is not required (trivy in audit mode) gets the same reading, said as "does not block the merge".
    Tests: a red required check queues one pass per head; a green rerun deletes the comment; a flaky red
    (attempt 2 green) says flaky and suggests no code change; a private one writes to the card only.
-8. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
+9. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
    to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
    with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
    shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
@@ -163,21 +174,71 @@ item says its size and kind after its title; a new item goes in by the same rule
    Tests add: the button shows only for a merged PR whose branch exists in the repo; Cancel deletes nothing; Delete
    makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
    no button; a fork's branch gets none.
-9. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
-   coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
-   button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
-   whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
-   fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
-   width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
-   the update button shown the words show when they fit; at 700 px the icon alone.
-10. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+10. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+    coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
+    button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
+    whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
+    fit on the header's one row (measured: a ResizeObserver on the header, or a container query on the header's own
+    width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
+    the update button shown the words show when they fit; at 700 px the icon alone.
+11. **A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session.**
+    *(M · feature)* The maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knows only
+    its private review's findings; others' PRs get a "Changes requested" mark from bin/cardread.py), then "and yes
+    queue comment fixing" to these three lines: what you'll see: a teammate's open comment on your PR shows on its My
+    PRs card as a finding, marked "from <login>", with the same status menu and Copy as prompt; a change request turns
+    the card amber with "Changes requested by …". What happens by itself: each check reads the PR's open comment
+    threads; with Auto-fix on, a new comment is sent to the session on your branch, like a finding. What stays:
+    pr-watch never answers or resolves a teammate's comment on GitHub; you or your session do. Spec: at each check,
+    for each PR of yours, the unresolved review threads whose first comment is not yours (GraphQL reviewThreads, as
+    bin/watch-prs.py THREAD_LIST reads them; only when the PR's updated time moved, so a quiet PR costs no read), and
+    the latest review state per reviewer (CHANGES_REQUESTED). Each thread is a finding of its own group "From
+    reviewers" under the private review's: "from <login>", path:line (a link to the thread on GitHub), its comments
+    (the last 3, older folded), "outdated" when GitHub says so; your reply last: "answered, waits for <login>"
+    (muted, not counted); resolved on GitHub: it leaves the card. The status menu marks it here only. Copy as prompt
+    and Copy all as prompt include it with its URL and the path:line. The card's state counts these with the private
+    review's open findings ("2 findings"); a change request outranks it: amber "Changes requested by <login>" until
+    that reviewer approves or dismisses. Auto-fix: a new thread or a new comment on one goes to the session on the
+    branch (bin/devtell.py's templates: who, where, the text, the URL), as a finding does; nothing is sent for your
+    own comments. DECISIONS: "Teammates' comments on your PRs show on My PRs and go to your session", with the
+    maintainer's words. The tour (My PRs) and docs follow. Tests: an open thread by another login shows "from
+    <login>" with path:line and its text; one by you does not; a resolved one leaves; your reply last shows
+    "answered" and is not counted; CHANGES_REQUESTED turns the card amber with the login; with Auto-fix on, a new
+    comment is told once, an unchanged PR is not read again.
+    Confirmed: "and yes queue comment fixing" (2026-10-06, to the three lines above).
+12. **Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result; switching Auto review on checks at once.** *(M · feature)* The maintainer (2026-10-06): "when I toggle Auto-review, no idea what's
+    going on, what is being prepared, what are the stages of autoreview, at what stage am I now? a line with points
+    stages would be nice in the PR card". Today a switch flip only writes the setting (dashboard/server.py
+    REPO_ACTIONS → the ctl): nothing starts until the next check, and the card shows the six steps
+    (ui/cardsteps/) only once the pass runs. Spec: on every card automatic review handles (My PRs and others' PRs),
+    under the first line, five points joined by a line: done green ✓, the current one blue with the page's spinner,
+    waiting hollow; under each its name and a few words. 1 "Next check": "in 3 min · or Check now" (Manual: "Check
+    now"), done "seen 15:10". 2 "Queue": the queue's own words (mineLineText: "2nd · after orders #147", "starts
+    next", "starts at 09:00", quiet after a push), done "waited 3 min". 3 "Get code": from the start (background.start:
+    the fetch or first clone into its checkout folder, the reviewer's session starting) to the Lock step: "fetching
+    05cea1e", "starting the reviewer", done the short head. 4 "Review": "3/6 · reading the code" from the lock's step
+    and WORK words (bin/reviewsteps.py), done its time ("6 min"); the six steps still fold open under the card as
+    today. 5 "Result": "1 finding" amber, "Nothing found" green, a failed pass red with why. The line stays through the
+    result until the next pass; a PR automatic review does not handle (its repo's switch off, over a limit) shows no
+    line, its why as today. One module builds each card's stages from what the status already has (watcher's next
+    check, queue entry, background record, lock or progress, last review), plus a "preparing" mark background.start
+    writes until the Lock step. Behaviour: switching Automatic review, a repo's Auto review or My PRs' Auto review on
+    starts a check at once, as Check now does (also from the panel and the phone; a check running: one more right
+    after it); off starts nothing. DECISIONS: "A PR card shows its review's stages" and "Turning automatic review on
+    checks at once", with the maintainer's words. Look, accepted: `~/Workspace/pr-watch-tools/mockups/stageline/
+    stageline.png`, column B, 1 to 5. The tour (the My PRs and review queue stops) and docs (My PRs, Reviews) follow,
+    with their pictures. Tests: each of the five stages drawn from a fixed status (the current one, the done ones'
+    words); no line on a PR its repo's switch keeps from review; a repo's Auto review switched on starts a check, off
+    starts none; Get code shows while the preparing mark is there and ends at Lock.
+    Confirmed: "yes" (2026-10-06, to the mockup's column B, its words and "switching Auto review on starts a check at
+    once").
+13. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-11. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+14. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -211,7 +272,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     an event" change their "never stopped". Tests: with 1 worker busy, Go first on a queued PR pauses the running one
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
-12. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
+15. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
     theme somewhere in the queue, dark light, and segregate colored themes by dark and light, or maybe have them in
     the picker same row, for the same theme with different modes", picked B, then for Settings "figure out an elegant
     solution ... don't take too much vertical space, don't stack them vertically", then "ok, but its big change and
@@ -229,9 +290,50 @@ item says its size and kind after its title; a new item goes in by the same rule
     family and mode in the gallery's contrast check; Auto follows the OS for each family; an old ui.json id still
     loads; no cut tile name at 600 px.
 
-13. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
+16. **A PR card's actions in one bar at its foot; each finding's two on one row under it.** *(M · polish)* The
+    maintainer (2026-10-06), on billing #69's card: "buttons are all over the place": 9 controls in 6 places
+    (Review now on the title line, Reopen terminal and Export in a fact line, Copy and Close in the channel box, Copy
+    as prompt and the mark select on the finding's right, Auto-fix and Copy all as prompt at the foot). Spec: one bar
+    at the card's foot, above it a 1 px line: the Auto-fix switch left; right: Review now (the primary button), Copy
+    all as prompt, and ⋯, a menu with the rare ones (Reopen terminal, Export, and any other card action of that kind).
+    The menu floats over what is below it, as the header's interval menu does: the card keeps its height; near the
+    window's bottom it opens upward; Escape or a click outside closes it; arrow keys move in it. Each finding: its
+    text and code first, then one row: who was told and when on the left (muted), the mark select and Copy as prompt
+    on the right. No button stays on the title line or in a fact line. Others' PRs' cards follow the same rule with
+    their own actions. On a phone the bar wraps under the switch. Look, accepted ("yeah", A over B, then the menu
+    floating, not growing the card): `~/Workspace/pr-watch-tools/mockups/cardactions/cardactions.png`, column A (the
+    channel box is gone there because Channels retire is queued; while it is still on the card, its Copy and Close
+    stay in it). The tour and docs (My PRs, their pictures) follow. Tests: a card's actions are in its foot bar and
+    none on its title line; ⋯ opens a menu that does not change the card's height and closes on Escape; each finding
+    has its select and Copy as prompt on one row under its text.
+    Confirmed: "yeah" to A (2026-10-06), and the ⋯ menu floats over the cards below, as asked ("should the popup
+    expand the card?": no).
+17. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
     Confirmed: "yes queue it"
-14. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
+18. **Channels retire: pr-watch carries each finding's talk itself, shown under the finding.** *(L · behaviour)* The
+    maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what do channels
+    do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session on the PR's
+    branch (v1.77.0; actions.log: billing #62, platform #358, orders #153 each told, answered within about 1 min,
+    closed with every ack), then "yes queue it" to these three lines: what you'll see: no channel box, no Open
+    channel, no join line; each finding's talk shows under it on the card; Send to channel becomes "Send to my
+    session". What happens by itself: pr-watch tells the session on your PR's branch, as now; your session answers
+    with one pr-watch command, and pr-watch passes it to the review. What stays: Auto-fix, the picker when several
+    sessions are on the branch, Stop telling / Tell again; the open-channel skill stays installed until the maintainer
+    says delete it. Spec: `~/Workspace/pr-watch-tools/specs/channels-leave.md` (the idea, the DECISIONS to change:
+    "Open channel on a My PRs card", "A channel never leaves a side waiting on nobody", "open-channel ships with
+    pr-watch", "Send to channel", "Review before the push" and "A private review with nothing left to answer ends its
+    session by itself", their channel lines). The answer command: e.g. `pr-watch reply billing 62 f1 "fixed
+    locally"`, said in each message pr-watch sends (bin/devtell.py's templates); pr-watch types it into the review's
+    window as the channel's messages are today, and the review's answer goes back the same way. The talk under a
+    finding: one plain line per message, "<who> · <time> · <text>", newest last, folded past 3. Gone: channel files,
+    join, watch, leave, close, acks, the registry, channel_hours, auto-open, the channel box and its sides line;
+    pr-watch stops installing, merging or backing up open-channel; an open channel at the update is closed with a
+    last message saying why. The tour, docs and pictures lose the channel parts and show the talk. Not this item: the
+    message to the ticket-board session when it ships (the pr-watch session sends it). Tests: a finding told, a reply
+    by the command reaches the review and shows under the finding; no channel file is written; Send to my session
+    tells the session; an old channel is closed at the update; open-channel is not installed by a fresh install.
+    Confirmed: "yes queue it" (2026-10-06, to the three lines above).
+19. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
     The maintainer: "not represented intuitively, maybe we should group them and be able to drag them in the
     list, and validate if the rule order is valid ... autoreview can be a rule ... the toggle is just a heuristic, a
     shortcut", "how can we guarantee they are not contradictory?". Rules in Everyone, Each repo, Authors, Repo + author
@@ -241,7 +343,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     a repos × authors grid of what each PR gets, the deciding rule on hover. Replaces "Settings → Repos & rules: each rule
     reads as a sentence". Confirmed: "lgtm" (looks: specs/rules-groups-accepted.png, specs/rules-grid-accepted.png).
     Spec: `~/Workspace/pr-watch-tools/specs/rules-model.md`.
-15. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
+20. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
     The maintainer, after the dev board's web mockup: "why does devboard spring night look nicer than the pr-watch
     style?", "it's more than that", then "the light effect as well, shining progress bars and icons". Same features,
     places and words; only the look changes, in every theme: regular weight by default (bold only for a card's title, a

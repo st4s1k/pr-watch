@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.78.1 · 2026-10-06
 
 ### The test of importing a running checkout into the app passes again
 - **Fixed** The test of the app's first setup next to a running checkout failed since "One reader of GitHub", for

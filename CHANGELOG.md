@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.91.3 · 2026-10-07
 
 ### Every tracked file is in a job group again
 - **Fixed** ARCHITECTURE.md is one of the app's files, as the other docs are: an update that changes only it

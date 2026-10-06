@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.91.6 · 2026-10-07
 
 ### An update never swaps the files under a running watcher check
 - **Fixed** An update swaps the code only between two PR checks: the swap (the app's, or a checkout's fast-forward)

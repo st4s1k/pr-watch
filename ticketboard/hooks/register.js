@@ -25,7 +25,6 @@ const COLOUR = { green: 'success', blue: 'permission', amber: 'warning', red: 'e
 let reader = ''         // read.py's path, set once the session is a service repo
 let cwd = ''
 let pinned = ''         // a key given to /ticketboard or the tool; '' follows the checked-out branch
-let pinHead = null      // the branch checked out when it was pinned: another story's branch ends the pin
 let known = false       // a story was found: only then do the timers read
 let isOpen = false
 let data = null         // read.py's last answer
@@ -61,7 +60,7 @@ let frame = 0
 
 // Top-level, so validate can follow $ into them
 async function read($, fresh) {
-  const asked = pinned + '|' + pinHead                     // what this read is for; a pin made meanwhile wins
+  const asked = pinned                                     // what this read is for; a pin made meanwhile wins
   checking = Boolean(fresh)
   try {
     const rows = await $.config.list()
@@ -75,14 +74,12 @@ async function read($, fresh) {
     if (fresh) argv.push('--fresh')
     if (joined.length) argv.push('--joined', JSON.stringify(joined))
     if (pinned) argv.push('--key', pinned)
-    if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
     const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
-    if (asked !== pinned + '|' + pinHead) return            // started before a new pin: its story is not the one asked for
+    if (asked !== pinned) return                            // started before a new pin: its story is not the one asked for
     data = JSON.parse(r.stdout)
     problem = ''
     if (pinned && data.ok && !data.pinned) pinned = ''
-    if (pinned && data.ok && pinHead === null) pinHead = data.branch
     if (data.ok) known = true
   } catch (err) {
     problem = 'could not read the board: ' + err.message
@@ -96,13 +93,12 @@ async function read($, fresh) {
 
 // Jira on its own: at most every 2 minutes (read.py caches its answers), never holding up the board's own read
 async function readJira($) {
-  const asked = pinned + '|' + pinHead
+  const asked = pinned
   try {
     const argv = ['/usr/bin/python3', reader, '--jira', '--cwd', cwd, '--jira-seen', JSON.stringify(jiraSeen)]
     if (pinned) argv.push('--key', pinned)
-    if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
     const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
-    if (asked !== pinned + '|' + pinHead) return
+    if (asked !== pinned) return
     jira = r.exitCode === 0 ? JSON.parse(r.stdout) : { ok: false, why: 'Jira read failed: ' + (r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode), tickets: [], events: [], new: 0 }
   } catch (err) {
     jira = { ok: false, why: 'Jira read failed: ' + (err.message || String(err)), tickets: [], events: [], new: 0 }
@@ -254,26 +250,24 @@ async function typed($, sid, value) {
   }
 }
 
+// A pick holds until the next pick or back to branch: sessions sharing one folder switch its branch, so a checkout
+// may be another session's
 function pin(key) {
   pinned = key
-  pinHead = null                               // the read sets it to the branch checked out now
 }
 
 // Show a story picked in the Stories view; '' or the checked-out branch's own story follows the branch again. A
 // story with no board keeps the view and the pick as they were, and says why.
 async function pick($, key) {
   const s = ((data && data.stories) || []).find((x) => x.key === key)
-  const before = { pinned, pinHead }
-  if (!key || (s && s.this)) {
-    pinned = ''
-    pinHead = null
-  } else pin(key)
+  const before = pinned
+  if (!key || (s && s.this)) pinned = ''
+  else pin(key)
   jira = null                                  // the last story's, until the new one is read
   await read($, false)
   if (!data || !data.ok) {
     $.ui.toast('No board for ' + (key || 'the branch') + ': ' + (problem || (data && data.why) || 'nothing read'))
-    pinned = before.pinned
-    pinHead = before.pinHead
+    pinned = before
     await read($, false)
     return
   }
@@ -477,15 +471,14 @@ export function register(on) {
       $.ui.toast('/ticketboard takes a ticket key, such as ABC-123')
       return {}
     }
-    const before = { pinned, pinHead }
+    const before = pinned
     if (key) pin(key)
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (key) refreshJira($)
     if (!data || !data.ok) {
       $.ui.toast('No ticket board: ' + (problem || (data && data.why) || 'nothing read'))
       if (key) {
-        pinned = before.pinned
-        pinHead = before.pinHead
+        pinned = before
         await read($, false)
       }
       if (!data || !(data.stories || []).length) return {}
@@ -500,13 +493,12 @@ export function register(on) {
     if (!reader) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
     const key = String(e.key || '').trim().toUpperCase()
     if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
-    const before = { pinned, pinHead }
+    const before = pinned
     pin(key)
     await read($, false)                       // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
     refreshJira($)
     if (!data || !data.ok) {
-      pinned = before.pinned
-      pinHead = before.pinHead
+      pinned = before
       return {
         result: 'No ticket board for ' + key + ': ' + (problem || (data && data.why) || 'nothing read') +
           '. It needs the story folder with the Jira export (ticket-workflow step 1). Call again once it exists.',

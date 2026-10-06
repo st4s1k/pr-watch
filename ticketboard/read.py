@@ -1449,48 +1449,79 @@ def slack_links(folder):
 CLOSED = {'closed', 'done', "won't do", 'resolved', 'cancelled', 'canceled'}
 
 
+def story_index(tickets):
+    """Every ticket export under the tickets folder, walked once: {key: the story folder it belongs to}, as
+    story_folder finds it (the XML's folder, or the nearest one above it with a WORK.md)."""
+    out = {}
+    for dirpath, dirnames, filenames in os.walk(tickets):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        for f in filenames:
+            if f.endswith('.xml') and KEY.fullmatch(f[:-4]) and f[:-4] not in out:
+                d = dirpath
+                while d.startswith(tickets) and d != tickets and not os.path.exists(os.path.join(d, 'WORK.md')):
+                    d = os.path.dirname(d)
+                out[f[:-4]] = d if d.startswith(tickets) and d != tickets else dirpath
+    return out
+
+
 def story_list(tickets, service, head, shown, local, sessions):
-    """This repo's stories for the board's Stories view: every ticket-named folder under tickets/<service> with a
-    WORK.md or a story's own export (not an epic, not a subtask; `_external/` and `no-ticket/` are not looked in). Each
-    with its title (the export's, else WORK.md's heading), its Jira status as last synced, its subtasks, the local branches of it or its subtasks, and the
-    other sessions sitting on those branches. The checked-out branch's story first, then the most recently committed,
-    then the newest key; closed ones after."""
+    """The stories of this repo's local branches, for the board's Stories view: each branch's key leads to its story
+    folder (a subtask's export sits in its story's), one row per story with its branches; the story shown is listed
+    too when no branch has it. Each row: title (the export's, else WORK.md's heading), Jira status as last synced,
+    subtasks, branches, and the other sessions on it: a session whose name carries the story's key, a subtask's key or
+    its code (API-013) is on that story; any other one is on the story of its checked-out branch. The checked-out
+    branch's story first, then by the newest commit; closed ones after. Returns (rows, branches with no story folder)."""
     head_keys = set(KEY.findall(head or ''))
-    rank = {}
-    for i, b in enumerate(local):
-        for k in KEY.findall(b):
-            rank.setdefault(k, i)
+    index = story_index(tickets)
+    folders, nofolder = {}, []
+    for b in local:
+        keys = KEY.findall(b)
+        if not keys:
+            continue
+        folder = next((index[k] for k in keys if k in index), None)
+        if folder:
+            folders.setdefault(folder, []).append(b)
+        else:
+            nofolder.append(b)
+    if shown and shown in index and index[shown] not in folders:
+        folders[index[shown]] = []
     out = []
-    for dirpath, dirnames, filenames in os.walk(os.path.join(tickets, service)):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith(('.', '_')))
-        name = os.path.basename(dirpath)
-        if not KEY.fullmatch(name):
-            continue
-        x = read_xml(os.path.join(dirpath, name + '.xml')) if name + '.xml' in filenames else None
-        kind = ((x or {}).get('type') or '').lower()
-        if kind == 'epic' or kind.startswith('sub') or not (x or 'WORK.md' in filenames):
-            continue
-        dirnames[:] = []                                   # a story's own folders (drafts, stashes) are not stories
+    for rank, (folder, branches) in enumerate(folders.items()):
+        name = os.path.basename(folder)
+        try:
+            files = os.listdir(folder)
+        except OSError:
+            files = []
+        x = read_xml(os.path.join(folder, name + '.xml')) if name + '.xml' in files else None
         h1 = ''
-        if not x and 'WORK.md' in filenames:
+        if 'WORK.md' in files:
             try:
-                with open(os.path.join(dirpath, 'WORK.md')) as f:
+                with open(os.path.join(folder, 'WORK.md')) as f:
                     h1 = next((l[2:].strip() for l in f if l.startswith('# ')), '')
             except OSError:
                 pass
+        key = name if KEY.fullmatch(name) else (KEY.findall(h1) or [name])[0]
         title = plain((x or {}).get('summary', '')) or plain(re.sub(r'^[A-Z][A-Z0-9]+-\d+\s*[—–-]\s*', '', h1))
-        keys = {name} | set((x or {}).get('subtasks') or []) | {f[:-4] for f in filenames if f.endswith('.xml') and KEY.fullmatch(f[:-4])}
-        branches = [b for b in local if keys & set(KEY.findall(b))]
+        code = (re.match(r'([A-Z][A-Z0-9]*-\d+):', title) or [None, ''])[1]
+        keys = {key} | set((x or {}).get('subtasks') or []) | {f[:-4] for f in files if f.endswith('.xml') and KEY.fullmatch(f[:-4])}
         status = (x or {}).get('status', '')
-        out.append({'key': name, 'title': title, 'status': status, 'kind': kind,
-                    'subtasks': len((x or {}).get('subtasks') or []), 'branches': len(branches),
-                    'sessions': [s['name'] for s in sessions if s.get('repo') == service and keys & set(KEY.findall(s.get('branch') or ''))],
-                    'this': bool(keys & head_keys), 'shown': name == shown, 'closed': status.lower() in CLOSED,
-                    'rank': min([rank[k] for k in keys if k in rank], default=len(local))})
-    out.sort(key=lambda s: (s['closed'], not s['this'], s['rank'], -int(s['key'].split('-')[1])))
-    for s in out:
-        del s['rank']
-    return out
+        out.append({'key': key, 'title': title, 'status': status, 'kind': ((x or {}).get('type') or '').lower(),
+                    'subtasks': len((x or {}).get('subtasks') or []), 'branches': branches, 'keys': keys,
+                    'names': keys | ({code} if code else set()), 'sessions': [],
+                    'this': bool(keys & head_keys), 'shown': key == shown, 'closed': status.lower() in CLOSED,
+                    'rank': rank if branches else len(local)})
+    # Sessions: by name first (several sessions share one folder, so one branch), else by their branch
+    says = lambda text, k: re.search(r'(?<![\w-])' + re.escape(k) + r'(?!\d)', text or '')
+    for sess in sessions:
+        named = [r for r in out if any(says(sess.get('name'), k) for k in r['names'])]
+        on = named or [r for r in out if sess.get('repo') == service and r['keys'] & set(KEY.findall(sess.get('branch') or ''))]
+        for r in on:
+            if sess['name'] not in r['sessions']:
+                r['sessions'].append(sess['name'])
+    out.sort(key=lambda r: (r['closed'], not r['this'], r['rank'], -int((re.findall(r'\d+', r['key']) or ['0'])[-1])))
+    for r in out:
+        del r['rank'], r['keys'], r['names']
+    return out, nofolder
 
 
 def list_sessions(facts, state, story_repos):
@@ -1540,7 +1571,7 @@ def list_sessions(facts, state, story_repos):
     return out, me
 
 
-def locate(cwd, key, tickets, facts, pin_head=None):
+def locate(cwd, key, tickets, facts):
     """The story this session is on: its folder, WORK.md, exports, story and subtask keys (build's first half, and all
     the Jira read needs)."""
     root = facts.root(cwd)
@@ -1548,9 +1579,8 @@ def locate(cwd, key, tickets, facts, pin_head=None):
         return {'ok': False, 'why': 'not a git repository: ' + cwd}
     service = os.path.basename(root)
     head = facts.head(root)
-    # A pinned key holds until another branch with a story of its own is checked out
-    if key and pin_head is not None and head != pin_head and any(story_folder(tickets, k) for k in KEY.findall(head)):
-        key = ''
+    # A picked key holds until the next pick: sessions sharing one folder switch its branch, so a checkout may be
+    # another session's
     pinned = bool(key)
     keys = [key] if key else []
     if not keys:
@@ -1591,13 +1621,14 @@ def locate(cwd, key, tickets, facts, pin_head=None):
             'rows': rows, 'order': order, 'subs_keys': subs_keys}
 
 
-def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), state='', jira_seen=None):
-    at = locate(cwd, key, tickets, facts, pin_head)
+def build(cwd, key, tickets, facts, now, joined=(), regs=(), state='', jira_seen=None):
+    at = locate(cwd, key, tickets, facts)
     if not at['ok']:
         # No story to draw: the repo's stories still, to pick one from
         if at.get('root'):
-            at = dict(at, stories=story_list(tickets, at['service'], at['head'], '', facts.local(at['root']),
-                                             list_sessions(facts, state, {at['service']})[0]))
+            stories, loose = story_list(tickets, at['service'], at['head'], '', facts.local(at['root']),
+                                        list_sessions(facts, state, {at['service']})[0])
+            at = dict(at, stories=stories, no_story=loose)
             del at['root'], at['head']
         return at
     root, service, head, pinned, folder, used = at['root'], at['service'], at['head'], at['pinned'], at['folder'], at['used']
@@ -1687,6 +1718,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     story_repos = {service} | {os.path.basename(s['repo']) for s in subs if s['repo']}
     sessions_all, me_session = list_sessions(facts, state, story_repos)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
+    stories, no_story = story_list(tickets, service, head, story_key, facts.local(root), sessions_all)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
         short(s['key']) + (' ' + s['part'] if s['id'] != s['key'] else '') + ' ' + s['brief']
         for s in subs if s['group'] not in ('merged', 'to do')])
@@ -1712,7 +1744,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         # counted, not listed
         'joined': [c for c in joined_all if c['state'] == 'open'],
         'sessions': sessions_all, 'me': me_session,
-        'stories': story_list(tickets, service, head, story_key, facts.local(root), sessions_all),
+        'stories': stories, 'no_story': no_story,
         'jira': jira_card(facts, story_key, list(subs_keys), jira_seen or {}, xml_updated(folder, story_key))
         if jira_seen is not None else None,         # None: the board reads Jira apart (--jira), on its own timer
         'slack': slack_links(folder),
@@ -1739,9 +1771,9 @@ def xml_updated(folder, key):
         return ''
 
 
-def jira_only(cwd, key, tickets, facts, pin_head, seen):
+def jira_only(cwd, key, tickets, facts, seen):
     """Only the Jira card, for the board's own 2-minute Jira read: a cold Jira (about 15 s) never holds up the board."""
-    at = locate(cwd, key, tickets, facts, pin_head)
+    at = locate(cwd, key, tickets, facts)
     if not at['ok']:
         return {'ok': False, 'why': at.get('why', '')}
     card = jira_card(facts, at['story_key'], list(at['subs_keys']), seen or {}, xml_updated(at['folder'], at['story_key']))
@@ -1769,7 +1801,6 @@ def main(argv=None):
     p.add_argument('--probe', action='store_true')
     p.add_argument('--cwd', default=os.getcwd())
     p.add_argument('--key', default='')
-    p.add_argument('--pin-head', default=None, help='the branch checked out when --key was pinned')
     p.add_argument('--tickets', default='')
     p.add_argument('--facts', default='')
     p.add_argument('--now', default='')
@@ -1784,10 +1815,10 @@ def main(argv=None):
     if a.probe:
         out = probe(a.cwd, tickets, facts)
     elif a.jira:
-        out = jira_only(a.cwd, a.key.strip().upper(), tickets, facts, a.pin_head, json.loads(a.jira_seen or '{}'))
+        out = jira_only(a.cwd, a.key.strip().upper(), tickets, facts, json.loads(a.jira_seen or '{}'))
     else:
         state = a.state_dir if a.state_dir is not None else config('state_dir')
-        out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'), a.pin_head,
+        out = build(a.cwd, a.key.strip().upper(), tickets, facts, a.now or time.strftime('%H:%M'),
                     json.loads(a.joined or '[]'), registries(tickets, state), state,
                     json.loads(a.jira_seen) if a.jira_seen is not None else None)
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1 if sys.stdout.isatty() else None)

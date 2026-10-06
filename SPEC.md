@@ -171,4 +171,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   key (`feature/KEY-x`, `fix/KEY`), else its first PR's. `push only after platform #358 merges` names the repo. The
   Branches card keys nodes by repo and branch (the same name in two repos). "Not listed" in the Next card: a branch
   with a story key in a repo beside this one that no row reads, found from each `.git` folder (~50 ms, no git process).
+- **0.15.0 stories of the local branches; a pick holds** (the maintainer: "by stories in the repo, I mean local
+  branches, may belong to different stories, I have two sessions API-018 and API-013 in billing repo, I want to be
+  able to switch ticketboard view to API-013 in the API-013 session from that page", "it was just an example"): this
+  replaces 0.12.0's list of every story folder. One row per story of a local branch (a subtask's export leads to its
+  story's folder, one walk of the tickets folder), its branches under it; the story shown is listed even with no
+  branch; branches whose key has no export go on one "No story folder" line. A session is listed on a story when its
+  name carries the story's key, a subtask's key or its code, else by its branch: sessions sharing a folder share its
+  branch. A pick holds until the next pick or `c: back to branch` (0.1.0's "ends when another story's branch is
+  checked out" is gone): with two sessions in one folder, a checkout may be the other session's.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

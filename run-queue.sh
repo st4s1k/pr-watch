@@ -11,6 +11,8 @@
 #   run-queue.sh park <sha|-> <why> [title]   an item out of the queue, under Waiting for the maintainer; the queue goes on
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
 #   run-queue.sh stop-tests   end the tests job (start starts it); its state: tests-job.json
+#   run-queue.sh pause|resume the dev board's Pause and Resume: the Claude sessions stop now and go on at Resume
+#   run-queue.sh health       the health loop (start starts it): health.json every 30 s
 # Per item: the usage gate (usage.py --gate, its numbers in gate.json; paused, it looks again every 30 min); a session builds and commits
 # the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
@@ -31,6 +33,12 @@
 # by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
 # any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h), then starts it again.
 # One line per step in queue.log, with each session's cost.
+# Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
+# "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require
+# claude let them finish"): no Claude session starts while PAUSED exists (the dev board's Pause) or the health check
+# (runner/health.py: GitHub, Claude's servers, Claude's login; health.json, kept by tmux pr-watch-health) is red; a
+# session the network or a Pause cut off goes on in the same session once it is green (or at Resume). Suites, parse
+# checks and git steps go on; a push waits for GitHub as before; a pause the maintainer pressed waits for Resume.
 set -u
 T=$(cd "$(dirname "$0")" && pwd)
 W="$HOME/Workspace"
@@ -59,13 +67,36 @@ first_item() {                      # the first queue item's bold title, from WO
     | sed -E 's/^1\. \*\*([^*]+)\*\*.*/\1/'
 }
 
-session() {                         # session <prompt file or text> <label>: runs one headless session, prints its last line
-  local start out; start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  mkdir -p "$T/sessions"; out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
-  (cd "$REPO" && claude -p "$1" --permission-mode auto --effort xhigh --output-format stream-json --verbose \
-     2>>"$out.err" | /usr/bin/python3 "$T/runner/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
-  RESULT=$(grep -E '^(READY|WAITING|FAILED) ' "$out" | tail -1); LAST_OUT=$out
+session() {                         # session <prompt file or text> <label>: runs one headless session, prints its last line.
+  local start out prompt=$1 sid="" cuts=0   # It starts once ready; one the network or a Pause cut off goes on in the same
+  start=$(date -u +%Y-%m-%dT%H:%M:%SZ); mkdir -p "$T/sessions"   # session when it is green again (at most 6 times)
+  while :; do
+    ready
+    out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
+    (cd "$REPO" && sh -c 'echo $$ > "$0"; exec "$@"' "$out.pid" \
+       claude -p "$prompt" ${sid:+--resume "$sid"} --permission-mode auto --effort xhigh --output-format stream-json --verbose \
+       2>>"$out.err" | /usr/bin/python3 "$T/runner/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
+    rm -f "$out.pid"                                                                  # (the pid: Pause ends it)
+    RESULT=$(grep -E '^(READY|WAITING|FAILED) ' "$out" | tail -1); LAST_OUT=$out
+    [ -n "$RESULT" ] && break
+    { [ -f "$T/PAUSED" ] || offline; } && [ "$cuts" -lt 6 ] && [ -s "$out.sid" ] || break
+    cuts=$((cuts + 1)); sid=$(head -1 "$out.sid")
+    say "  $2 session cut off ($( [ -f "$T/PAUSED" ] && echo "paused by you" || echo "the network, the API or the login")): it goes on in the same session when it is green"
+    prompt="You were cut off mid-work ($( [ -f "$T/PAUSED" ] && echo "the maintainer paused the runners" || echo "the network or Claude's servers dropped")); it is back now. A step of yours may have been stopped halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from where you were. End as your task says, with its one last line."
+    [ -f "$T/PAUSED" ] || sleep 60  # the API dropped with the network up: not at once
+  done
   say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage.py" --since "$start")"
+}
+
+ready() {                           # returns once a Claude session may start: not paused by the maintainer (PAUSED, the dev
+  local why said=""                 # board's Pause) and the health check green (runner/health.py: GitHub, Claude's servers,
+  while :; do                       # Claude's login; health.json, kept fresh by tmux pr-watch-health)
+    if [ -f "$T/PAUSED" ]; then why="paused by you: no Claude session starts until Resume"
+    elif ! why=$(/usr/bin/python3 "$T/runner/health.py" --cached 90); then why="paused: ${why#red: }; goes on by itself when green"
+    else [ -n "$said" ] && say "resumed: nothing paused, the health check is green"; return 0; fi
+    [ "$why" = "$said" ] || say "$why"; said=$why
+    sleep 30
+  done
 }
 
 limited() {                         # the last session stopped on the account's usage limit (the week's or the 5 h window's)
@@ -73,7 +104,7 @@ limited() {                         # the last session stopped on the account's 
 }
 
 offline() {                         # the last session died on the network, the API or its login (no network, VPN off, an
-  tail -3 "$LAST_OUT" 2>/dev/null \
+  tail -q -n 3 "$LAST_OUT" "$LAST_OUT.err" 2>/dev/null \
     | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network\\|not logged in"
 }                                   # outage; "Not logged in" after the VPN dropped, 2026-10-06: the maintainer "retry on it too")
 
@@ -272,7 +303,9 @@ tests_job() {                       # the tests job: the full suite on each new 
   while :; do
     quiet_git -C "$REPO" fetch -q --tags origin
     tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-    if [ -n "$tag" ] && [ "$tag" != "$(cat "$T/.tested-tag" 2>/dev/null)" ]; then
+    if [ -n "$tag" ] && [ "$tag" != "$(cat "$T/.tested-tag" 2>/dev/null)" ] && [ -f "$T/PAUSED" ]; then
+      tests_state paused "$tag"     # the dev board's Pause: a suite that runs finishes, a new one waits for Resume
+    elif [ -n "$tag" ] && [ "$tag" != "$(cat "$T/.tested-tag" 2>/dev/null)" ]; then
       sha=$(git -C "$REPO" rev-list -n1 "$tag")
       say "tests $tag: the full suite, beside the builds"; tests_state running "$tag"
       if suite "$sha"; then
@@ -401,6 +434,7 @@ loop() {                            # item N+1 builds on item N while N's suite 
     if [ "$item" = "$last" ]; then tries=$((tries + 1)); else last="$item"; tries=1; fi
     [ "$tries" -gt 2 ] && { finish; say "no progress on \"$item\" twice: stopping"; exit 1; }
     quiet_git -C "$REPO" pull -q --ff-only
+    ready                           # paused, or the health check red: nothing new starts
     say "start: $item${ship_pid:+ (while the item before is tested)}"
     session "$(cat "$T/runner-prompt.md")
 
@@ -483,6 +517,8 @@ case "${1:-}" in
   start)
     tmux has-session -t pr-watch-watchdog 2>/dev/null \
       || tmux new-session -d -s pr-watch-watchdog "nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
+    tmux has-session -t pr-watch-health 2>/dev/null \
+      || tmux new-session -d -s pr-watch-health "$T/run-queue.sh health"   # health.json every 30 s: the runners and the dev board read it
     tmux has-session -t pr-watch-tests 2>/dev/null \
       || tmux new-session -d -s pr-watch-tests "nice -n 10 caffeinate -i $T/run-queue.sh tests"   # the full suite on each release
     tmux has-session -t pr-watch-bugs 2>/dev/null || { rm -f "$T/STOP-bugs"
@@ -493,6 +529,12 @@ case "${1:-}" in
     echo "started: tmux attach -t pr-watch-queue (log: $LOG)" ;;
   stop) touch "$STOP" "$T/STOP-bugs"; echo "both runners stop after the item each runs now" ;;
   stop-bugs) touch "$T/STOP-bugs"; echo "the bug runner stops after the item it runs now" ;;
+  pause)                            # the dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on
+    date '+%Y-%m-%dT%H:%M:%S' > "$T/PAUSED"
+    for f in "$T"/sessions/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; done
+    say "paused by you: the Claude sessions stop now and go on at Resume"; echo "paused" ;;
+  resume) rm -f "$T/PAUSED"; say "resume pressed"; echo "resumed (each runner goes on once the health check is green)" ;;
+  health) while :; do /usr/bin/python3 "$T/runner/health.py" >/dev/null; sleep 30; done ;;
   status)
     tmux has-session -t pr-watch-queue 2>/dev/null && echo "running" || echo "not running"
     tmux has-session -t pr-watch-bugs 2>/dev/null && echo "bug runner: running" || echo "bug runner: not running"
@@ -510,5 +552,5 @@ case "${1:-}" in
     case "$RESULT" in READY*) ship "$(echo "$RESULT" | awk '{print $2}')" && loop ;; *) say "stopping: the fix session did not finish"; exit 1 ;; esac ;;
   push) push_and_release "$2" ;;                  # a commit whose suite already passed
   loop) loop ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

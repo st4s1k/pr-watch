@@ -90,6 +90,22 @@ function asText(draw, columns) {
   return [{ t: GLYPH.repeat(used), c: 'permission' }, { t: GLYPH.repeat(columns - used), d: true }]
 }
 
+// Pause and Resume (run-queue.sh pause | resume): Pause stops the runners' Claude sessions now, kept, and starts none
+// until Resume; Resume lets them go on once the health check is green. The board shows it at once, the next read after.
+async function pauseOrResume($) {
+  const verb = data && data.pause && data.pause.by === 'you' ? 'resume' : 'pause'
+  try {
+    const r = await $.process.run(['/bin/bash', tools + '/run-queue.sh', verb], { cwd: tools, timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
+    const at = await $.clock.now()
+    if (data) data = { ...data, pause: verb === 'pause' ? { by: 'you', since: new Date(at).toTimeString().slice(0, 5), waiting_for: [] } : null }
+    $.ui.invalidate('ui.render')
+  } catch (err) {
+    $.ui.toast('Could not ' + verb + ': ' + err.message)
+  }
+  await refresh($)
+}
+
 // Top-level, so validate can follow $ into them
 async function read($) {
   try {
@@ -370,6 +386,7 @@ export function register(on) {
         $.ui.invalidate('ui.render')
       },
       'n-all': () => dismiss($, '*'),
+      pause: () => (letGo($), pauseOrResume($)),
       ...Object.fromEntries(Object.entries(LIST_OF).map(([button, [key, dir]]) =>   // where a surface draws no Client
         [button, async () => { await select($, key); moveList($, key, dir * LISTS[key].rows) }])),
       log: () => {

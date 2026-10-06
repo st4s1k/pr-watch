@@ -67,7 +67,8 @@ the review that found them joins it once its pass has ended. Nothing to copy, an
 pr-watch carries each message to the side it is for.
 
 - **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), sends nothing itself: on,
-  each card gets its own **Auto-fix** switch, at its foot, off until you turn it on.
+  each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on; one you
+  turned on stays there, also with nothing open, until you turn it off.
 - A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself (the channel box says
   *"Auto-fix off for this PR: nothing is sent by itself"*), so you read its findings and mark what you do not want
   first; **Send to channel** is yours and still tells the session on the branch, which lists the findings and asks
@@ -75,7 +76,7 @@ pr-watch carries each message to the side it is for.
   locally) go to the session on the PR's branch now (while its review runs, or with nothing open, the next ones
   will), then each new review's findings by itself; the session fixes them in your checkout, runs the repo's tests,
   stages the change (`git add`) and says so in the channel with the staged diff. It never commits or pushes: both
-  stay yours. Next to the switch the card says *"on · sent to API-12 at 12:41 (f1, f3)"*. Each flip is a line in
+  stay yours. Under the switch the card says *"sent to API-12 at 12:41 (f1, f3)"*. Each flip is a line in
   Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as you left it.
 - **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
   the repo (its git origin) on the PR's branch, never one pr-watch started. One: with the PR's Auto-fix on, it is

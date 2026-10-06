@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-fix on each My PRs card is a toggle that stays on for that PR
+- **Changed** A My PRs card shows its own **Auto-fix** switch when it has open findings, or while its Auto-fix is
+  on (so you can turn it off), not on every reviewed card.
+- **Changed** What it sent sits under the switch: "sent to API-12 at 12:41 (f1, f3)", without "on ·".
+
 ## v1.78.3 · 2026-10-06
 
 ### The test that the unit tests leave the temp folder clean passes again

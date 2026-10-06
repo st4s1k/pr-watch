@@ -251,6 +251,28 @@ class Components(unittest.TestCase):
                                  ".map(o => [o.value, o.label])"), [["", "Any repo"], ["shop2", "shop2"], ["api", "api"]],
                          "the renamed repo once, under its new name")
 
+    def test_a_cards_auto_fix_shows_with_open_findings_or_while_it_is_on(self):
+        """Item: "Auto-fix on each My PRs card is a toggle that stays on for that PR". With Enable Auto-fix on (the
+        server sends autoFix), a card with open findings has its own switch; with none (all marked Done, Not relevant
+        or fixed locally) only while it is on, so it can be turned off; never with Enable Auto-fix off, nor
+        on the phone (local false)."""
+        page = self.dashboard()
+
+        def slot(on, local, open_ones):
+            pr = {"repo": "api", "number": 199, "autoFix": None if on is None else {"on": on}}
+            return page.js(f"autofixUi.slot({json.dumps(pr)}, {json.dumps(local)}, {json.dumps(open_ones)})")
+
+        shown = '<span class="fixslot" data-autofix-card="api#199"></span>'
+        self.assertEqual(slot(False, True, True), shown, "off, with open findings: there, to turn on")
+        self.assertEqual(slot(False, True, False), "", "off, nothing open: no switch")
+        self.assertEqual(slot(True, True, False), shown, "on, nothing open: there, to turn off")
+        self.assertEqual(slot(None, True, True), "", "Enable Auto-fix off")
+        self.assertEqual(slot(True, False, True), "", "the phone")
+        marked = json.dumps([{"id": mark, "mark": mark} for mark in ("done", "not relevant", "fixed locally")])
+        self.assertEqual(page.js(f"[anyOpen(null), anyOpen({{}}), anyOpen({{findings: {marked}}}),"
+                                 f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
+                         [False, False, False, True], "open: a finding not marked yet")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

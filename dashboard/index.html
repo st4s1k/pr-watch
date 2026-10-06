@@ -1561,9 +1561,8 @@ function flashCard() {                                  // #api/209, #my-prs/api
 const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
 const codeShown = new Set();                            // "api#199 <head> f2": its folded code box opened with Show all
 const fixedShown = new Set();                           // "api#199 <head>": its Fixed since list opened; a new head starts folded
-function withFindings() {                               // the tab's badge, in PRs as on the other tabs: open findings at their head
-  return (state.myPrs || []).filter(p => p.current && p.review && (p.review.findings || []).some(f => !f.mark)).length;
-}
+function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   // a review with a finding not marked yet
+function withFindings() { return (state.myPrs || []).filter(p => p.current && anyOpen(p.review)).length; }  // tab badge
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
 // are too crammed, it's blending everything together color-wise as well")
 function mineState(pr) {                                // {kind, word, colour, rank, needs, when}
@@ -1671,7 +1670,7 @@ function mineCard(pr, s = mineState(pr)) {
   const button = mineButton(pr, s, open);
   const whenText = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `#${pr.number} · <span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when);
-  const findings = r && !running ? findingsHtml(pr) : "", fix = autofixUi.slot(pr, LOCAL_PAGE && !!r), copyAll = r && !running && (r.findings || []).some(f => !f.mark)
+  const findings = r && !running ? findingsHtml(pr) : "", fix = autofixUi.slot(pr, LOCAL_PAGE && !!r, anyOpen(r)), copyAll = !running && anyOpen(r)
     ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
       + channelUi.sendAllButton(pr, LOCAL_PAGE) + (LOCAL_PAGE && (!pr.channel || pr.channel.left || pr.channel.closed) ? `<button class="linkbtn" data-chan-open="${esc(key)}" title="A channel with these findings: copies its join line for a session open in this repo, and the review that found them joins to answer">Open channel</button>` : "") : "";
   return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">
@@ -3007,7 +3006,7 @@ function panelLists() {                                 // the four tiles' lists
     return panelPr(pr, {html: esc(place)}, (pr.stub ? "" : moveButtons(k, ends[group] || [])) + go, pr.stub ? "" : group);
   };
   const mineRow = ({pr, s}) => {
-    const r = pr.review, open = r && pr.current && (r.findings || []).some(f => !f.mark);
+    const r = pr.review, open = pr.current && anyOpen(r);
     const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
       : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
     return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
@@ -4346,7 +4345,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now puts it ahead in the queue for a review; on a card already queued, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card has its own Auto-fix. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

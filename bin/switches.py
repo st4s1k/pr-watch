@@ -22,7 +22,8 @@ SWITCHES = {"set-auto-review": ("auto_review", "enabled", "Automatic review", re
             "set-auto-rebase": ("auto_rebase", "on", "Auto-rebase", repo_rebase,
                                 ": your PRs behind main are rebased at the next check"),
             "set-auto-fix": ("auto_fix", "on", "Enable Auto-fix", None,
-                             ": each of your PRs gets its own Auto-fix switch, off until you turn it on")}
+                             ": each of your PRs with open findings gets its own Auto-fix switch, off until you"
+                             " turn it on")}
 
 
 def flip(raw, action, on, name=None):

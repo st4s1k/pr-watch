@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### My PRs has its own Auto review switch, next to Auto-rebase
+
+- **Added** An **Auto review** switch next to **Auto-rebase** on the My PRs title, an **Auto-review my PRs** row in
+  the menu-bar panel, and the same in Settings → Reviews (`auto_review.mine.on`, on by default). Off, no private
+  review of your PRs starts by itself (a new PR, a push, an edit of the title or description), the queued ones
+  leave the queue at once, and a running one goes on. **Review now** on a card still runs one. On again, the PRs
+  new or pushed meanwhile go in the queue at the next check. Automatic review off still stops them all. Each flip
+  is a settings.log line.
+- **Changed** A My PRs card says **Review now** starts its next review while the switch is off, not that it
+  starts by itself.
+
 ## v1.85.5 · 2026-10-06
 
 ### A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict

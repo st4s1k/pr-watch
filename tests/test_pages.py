@@ -664,7 +664,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6Auto-rebase?Enable Auto-fix?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebase?Auto review?Enable Auto-fix?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
@@ -979,12 +979,42 @@ class Pages(unittest.TestCase):
         self.assertTrue(box.wait_for(lambda: "repos.api.auto_rebase" in box.state_file("settings.log")
                                      and "(dashboard: Repos switch)" in box.state_file("settings.log")), box.state_file("settings.log"))
         panel = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
-        self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"), ["autoSw", "notifySw", "panelRebaseSw"])
+        self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"),
+                         ["autoSw", "notifySw", "panelRebaseSw", "panelMineReviewSw"])
         self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase my PRs?", "its name, then its ?")
         self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
         panel.click("#panelRebaseSw input")
         self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
         self.assertIn("auto_rebase.on: false → true (panel: Auto-rebase switch)", box.state_file("settings.log"))
+        self.assertEqual(box.mutations(), [])
+        self.assertEqual(page.errors() + panel.errors(), [])
+
+    def test_my_prs_auto_review_switch_next_to_auto_rebase_and_in_the_panel(self):
+        """Item: "My PRs gets its own Auto review switch, next to Auto-rebase". On by default, right after Auto-rebase
+        in the title; a click saves auto_review.mine.on at once, logged as the switch; the panel's "Auto-review my
+        PRs" row after Auto-rebase my PRs shows it and flips it back (Settings → Reviews: the sections' layout test)."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!$('mineReview')")
+        self.assertEqual(page.js("[$('mineReview').checked, $('mineReviewSw').parentElement.tagName,"
+                                 " $('mineReviewSw').previousElementSibling.id, $('mineReviewSw').textContent.trim()]"),
+                         [True, "H2", "rebaseSw", "Auto review?"], "on by default, in the title after Auto-rebase")
+        page.click("#mineReview")
+        mine = lambda: (json.loads(box.read("config.json")).get("auto_review") or {}).get("mine")
+        self.assertEqual(box.wait_for(lambda: mine() == {"on": False} and mine()), {"on": False},
+                         page.js("$('toastText').textContent"))
+        page.wait("state.mineReview.on === false && !locks.size")
+        self.assertIn("auto_review.mine.on: true → false (dashboard: My PRs Auto review switch)", box.state_file("settings.log"))
+        self.assertFalse(page.js("$('mineReview').checked"))
+        panel = self.page(f"{base}/panel?t={token}", box=box, ready="!!state && document.body.classList.contains('panel')")
+        self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id).slice(-2)"), ["panelRebaseSw", "panelMineReviewSw"])
+        self.assertEqual(panel.js("[$('panelMineReviewSw').textContent.trim(), $('panelMineReviewSw').querySelector('input').checked]"),
+                         ["Auto-review my PRs?", False], "its name, then its ?; off, as saved")
+        panel.click("#panelMineReviewSw input")
+        self.assertTrue(box.wait_for(lambda: mine() == {"on": True}), mine())
+        self.assertIn("auto_review.mine.on: false → true (panel: My PRs Auto review switch)", box.state_file("settings.log"))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
 
@@ -1243,7 +1273,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2Auto-rebase?Enable Auto-fix?", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebase?Auto review?Enable Auto-fix?", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -2866,7 +2896,7 @@ class Pages(unittest.TestCase):
             "general": ["title", "themeField", "github_host", "me"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "auto_rebase.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
@@ -6871,7 +6901,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("Math.max(...[...document.querySelectorAll('.pr')].map(r => r.offsetHeight))"), 26, "one line a row")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot .mi')].filter(e => e.getClientRects().length)"
                                  ".map(e => e.textContent.trim().replace(/\\s+/g, ' ').replace(/\\d+$/, ''))"),
-                         ["Automatic review?", "Notifications?", "Auto-rebase my PRs?", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
+                         ["Automatic review?", "Notifications?", "Auto-rebase my PRs?", "Auto-review my PRs?", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
         self.assertTrue(page.js("$('panelQuitRow').hidden"), "a browser has no app to quit")
         self.assertEqual(page.js("[$('panelDash').getAttribute('href'), $('panelSettings').getAttribute('href')]"),
                          [f"/?t={self.token}", f"/?t={self.token}#settings"])

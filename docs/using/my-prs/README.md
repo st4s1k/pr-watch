@@ -25,6 +25,11 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
+- **Auto review**, next to **Auto-rebase** on the **My PRs** title (on by default; also in Settings → Reviews, and
+  as **Auto-review my PRs** in the menu-bar panel), turns that off for your PRs alone: no private review starts by
+  itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.
+  On again, each PR of yours new or pushed meanwhile goes in the queue at the next check. Automatic review off stops
+  them too.
 - After the first review, a push gets a recheck, as others' PRs do: it reads what changed since the last review and
   the code around it, checks each earlier finding (fixed, still there, or no longer true), and raises a new one
   elsewhere only for a real defect (wrong behaviour, data loss, a race, security). A finding you marked Done or Not

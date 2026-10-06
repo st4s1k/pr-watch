@@ -146,7 +146,7 @@ import sys
 import time
 import traceback
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -158,6 +158,7 @@ import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
+import minereview  # noqa: E402
 import passcard  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
@@ -173,6 +174,7 @@ import sessionend  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 import startsoon  # noqa: E402
+import switchoff  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel
 PREFIX = "pr-watch-"
@@ -1120,36 +1122,22 @@ def start_next(config, needs, now, skip=()):
 
 def switched_off(config, repo, entry, now):
     """The switches read again just before a pass starts (config: config.json as it is now; repo: its entry there,
-    or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review off
-    unless you asked for it with Review now, the repo no longer watched); None when it stays in line (outside the
-    working hours unless you asked for it with Review now, Shut down)."""
+    or None): "" when it starts; a reason when it leaves the line (automatic review off, its repo's Auto review or for
+    a private review My PRs' Auto review off unless you asked for it with Review now, the repo no longer watched);
+    None when it stays in line (outside the working hours unless you asked for it with Review now, Shut down)."""
     if repo is None:
         return "its repo is no longer watched"
     on, why = active(config)
     if not on:
-        return why + (off_since(config, "auto_review.enabled") if why == "automatic review is off" else "")
+        return why + (switchoff.since(config, "auto_review.enabled") if why == "automatic review is off" else "")
     if not repo.get("auto_review", True) and not entry.get("asked"):
-        return f"Auto review is off for {repo['name']}" + off_since(config, f"repos.{repo['name']}.auto_review")
+        return f"Auto review is off for {repo['name']}" + switchoff.since(config, f"repos.{repo['name']}.auto_review")
+    if minereview.stopped(config, entry):
+        return minereview.OFF + switchoff.since(config, minereview.KEY)
     if prwatch.off_state(config) or (
             not entry.get("asked") and not prwatch.working_hours(config, now.astimezone())["active"]):
         return None
     return ""
-
-
-def off_since(config, key):
-    """" since 17:43": when settings.log last says `key` went off; "" when it does not say."""
-    try:
-        with open(os.path.join(config["state_dir"], prwatch.SETTINGS_LOG)) as log:
-            lines = log.read().splitlines()
-    except OSError:
-        return ""
-    line = next((line for line in reversed(lines) if key in line), "")
-    if f"{key}: true → false" not in line:
-        return ""
-    try:
-        return f" since {prwatch.when(line.split(' ', 1)[0], datetime.now(timezone.utc))}"   # the log's own clock
-    except ValueError:
-        return ""
 
 
 def not_started(config, failing, repo, entry, failure, now, every=False):
@@ -1237,7 +1225,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
         on, why = active(config)                          # off: what waits is dropped (a session you open follows)
         if not on:
             said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"
-                      f"{off_since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
+                      f"{switchoff.since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
                      for entry in entries]
         entries = [entry for entry in entries if on and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
@@ -1263,7 +1251,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
                     entries.remove(entry)
                     if entry.get("why") == "auto":            # its repo's Auto review is off
                         name = repo["name"]
-                        since = off_since(config, f"repos.{name}.auto_review")
+                        since = switchoff.since(config, f"repos.{name}.auto_review")
                         said.append((f"{name} PR {entry['pr']}: background review not started: Auto review is off "
                                      f"for {name}{since}", None))
                 if decision == "start" and (repo["name"], entry["pr"]) not in claims:   # claimed: reviewed by hand

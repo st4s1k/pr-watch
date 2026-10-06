@@ -93,7 +93,7 @@ const pageShell = (() => {
   </div>`;
 
   const panelFoot = () => html`<div class="pmenu" id="panelFoot" role="group" aria-label="More">
-    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw"><input type="checkbox" data-rebase-switch="" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label></div>
+    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw"><input type="checkbox" data-switch="auto-rebase" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label><label class="switch" id="panelMineReviewSw"><input type="checkbox" data-switch="mine-review" aria-label="Auto-review my PRs"/><span class="track"></span><span>Auto-review my PRs<${switchHelp.Circle} id="mine_review"/></span></label></div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
       <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>

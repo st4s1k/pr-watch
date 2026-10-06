@@ -2,7 +2,8 @@
 means for the My PRs queue (bin/background.py). One never reviewed in private (new), one pushed since its review (a
 private review), or one whose title or description alone was edited at the head reviewed (a short pass on the text:
 bin/selfdescribe.py) goes in line, decided as an event: the working hours, the size and daily limits, its repo's Auto
-review; counted when "auto" (once in line)."""
+review; counted when "auto" (once in line). With automatic review or My PRs' Auto review off (bin/minereview.py) none
+does, and nothing is marked seen: on again, the next check queues what came meanwhile."""
 import os
 import sys
 
@@ -10,6 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import localreview  # noqa: E402
+import minereview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 
@@ -26,7 +28,7 @@ def seen(config, repo, number, head, lines, text=None):
     that changed no patch, bin/pushcarry.py) or with another title or description (`text`: an edit) goes in line.
     Once per head; a new one whose review runs or was asked for is left as it is, one in line takes the new head.
     Returns what to log."""
-    if not background.active(config)[0]:
+    if not background.active(config)[0] or not minereview.on(config):
         return []
     what = localreview.news(config, repo, number, head, text)
     if not what:

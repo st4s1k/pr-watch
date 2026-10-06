@@ -3795,6 +3795,71 @@ class PrivateReview(unittest.TestCase):
         self.cycle()                                                        # Manual: no check by itself
         self.assertEqual(self.box.state_file("background/queue.json") or "[]", "[]")
 
+    def queue_left(self):
+        return [entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json") or "[]")]
+
+    def test_my_prs_auto_review_off_queues_no_new_pr_nor_push_and_on_again_reviews_them(self):
+        """The maintainer: "need an autoreview toggle near auto rebase for my prs" (auto_review.mine.on, on unless
+        off). Off: a new PR of yours and a push queue nothing, and its card offers Review now; on again, the next
+        check queues what came meanwhile, and the next push is reviewed."""
+        self.box.edit_config(lambda c: c["auto_review"].update(mine={"on": False}))
+        self.box.mine_unseen()
+        self.cycle()
+        self.assertEqual((self.started(), self.record(), self.queue_left()), ([], None, []))
+        self.assertFalse(self.starts_by_itself(), "its card offers Review now")
+        pushed = "1991" + "0" * 36
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=pushed) for pr in data["prs"] if pr["number"] == 199])
+        self.set_clock(minutes=3)
+        self.cycle()
+        self.assertEqual((self.started(), self.queue_left()), ([], []), "a push neither")
+        said = self.box.state_file("actions.log")
+        self.assertNotIn("api PR 199: new PR", said)
+        self.assertNotIn("api PR 199: pushed", said)
+        on = self.box.run([CTL, "mine-review-on"])
+        self.assertEqual(on.returncode, 0, on.stderr)
+        self.assertIn("config changed: auto_review.mine.on: false → true (pr-watch-ctl)", self.box.state_file("settings.log"))
+        self.set_clock(minutes=6)
+        self.cycle()
+        self.assertIn("api PR 199: new PR: private review queued", self.box.state_file("actions.log"))
+        self.assertTrue(self.reviewed(pushed), self.box.state_file("actions.log"))
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid="1992" + "0" * 36) for pr in data["prs"]
+                                                if pr["number"] == 199])
+        self.set_clock(minutes=40)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("api PR 199: pushed 1992000: private review queued", self.box.state_file("actions.log"))
+
+    def test_turning_my_prs_auto_review_off_empties_your_queue_at_once_and_review_now_still_runs(self):
+        """Off: the private reviews in line leave at once, one line each, the flip in settings.log; Review now on the
+        card still runs a full one."""
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))
+        self.box.mine_unseen()
+        self.cycle()
+        self.assertEqual((self.queue_left(), self.started()), ([199], []), "it waits until you stop pushing")
+        off = self.box.run([CTL, "mine-review-off"])
+        self.assertEqual(off.returncode, 0, off.stderr)
+        self.assertEqual(self.queue_left(), [], "no cycle needed")
+        self.assertIn("api PR 199: background review dropped from the queue: Auto review is off for My PRs",
+                      self.box.state_file("actions.log"))
+        self.assertIn("config changed: auto_review.mine.on: true → false (pr-watch-ctl)", self.box.state_file("settings.log"))
+        self.assertEqual(json.loads(self.box.read("config.json"))["auto_review"]["mine"], {"on": False})
+        now = self.review_mine(FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #199: review starting in the background\n"), now.stderr)
+        self.assertTrue(self.box.wait_for(lambda: "pr-watch-api-199" in self.sessions(), step=0.1), "Review now runs")
+
+    def test_a_private_review_in_line_when_the_switch_went_off_by_hand_leaves_at_its_start(self):
+        """The start step reads the switch again just before a pass starts: config.json edited by hand (no save to
+        drop it) leaves the entry in line; its start drops it and says why."""
+        self.box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))
+        self.box.mine_unseen()
+        self.cycle()
+        self.assertEqual(self.queue_left(), [199])
+        self.box.edit_config(lambda c: c["auto_review"].update(mine={"on": False}))
+        self.set_clock(minutes=6)                                           # its wait is over
+        self.cycle()
+        self.assertEqual((self.started(), self.queue_left()), ([], []))
+        self.assertIn("api PR 199: private review not started: Auto review is off for My PRs",
+                      self.box.state_file("actions.log"))
+
 
 class AtOnce(unittest.TestCase):
     """The maintainer: "just like horizontal scaling with pods, I want to choose how many agents work at the same

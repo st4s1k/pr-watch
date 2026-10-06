@@ -1,9 +1,8 @@
 // ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase.py, bin/rebasenow.py) ----------
 // A card behind its base: its word and red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
 // skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt. The heading's and the panel
-// caption's Rebase all behind, the last run's summary, the switches (data-rebase-switch: next to My PRs, the panel's
-// row). RebaseAsk: the question before a push, in the Shut down dialog's technical layout. The page's esc, when, ICON,
-// state, ask, act and toast.
+// caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
+// push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act and toast.
 const rebaseUi = (() => {
   const {html, render} = htmPreact;
   const short = key => key.replace("#", " #");
@@ -126,19 +125,11 @@ const rebaseUi = (() => {
     rebasenow: b => press([b.dataset.rebasenow], b),
     rebaseall: b => press(b.dataset.rebaseall.split(" "), b),
   };
-  function switches() {                                 // every Auto-rebase switch on the page shows the state, and flips it
-    document.querySelectorAll("[data-rebase-switch]").forEach(box => {
-      box.checked = !!(state.autoRebase || {}).on;
-      box.onchange = () => { const on = box.checked;    // shown at once; the answer carries the state
-        act(on ? "auto-rebase-on" : "auto-rebase-off", box.closest(".switch"), {}, () => state.autoRebase = Object.assign({}, state.autoRebase, {on})); };
-    });
-  }
-
   const fact = (key, more = {}) => Object.assign({key, branch: "feature/x", head: "4f1a2b3", base: "main", main: "302518f", behind: 3, approvals: [], check: "", follow: []}, more);
   return Object.assign(part("rebase", {draw, frame: "panel rbask-frame", states: {
     "one, approvals and a check": {prs: [fact("api#199", {approvals: ["lena", "james"], check: "tests/run.sh", follow: [{key: "api#200", branch: "feature/x-part-2"}]})]},
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "built on a rebased PR": {prs: [fact("api#200", {branch: "feature/x-part-2", base: "feature/x", main: "472b1ff", behind: 1, builtOn: 199})]},
     "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
-  }}), {press, urgent, cardState, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons, switches});
+  }}), {press, urgent, cardState, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons});
 })();

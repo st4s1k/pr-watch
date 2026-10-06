@@ -620,8 +620,7 @@ def after_update(repo, pr, mark, where=None):
             return None                               # not a rebase (or not told): a full review, no line
         same = rangediff.compare(rebase.git, where, bases[0][1].strip(), old, bases[1][1].strip(), head)[0] \
             if not any(code for code, _, _ in bases) else None
-        merges = rebase.git(where, "rev-list", "--merges", f"{main}..{head}", timeout=30)
-        if same and (merges[0] or merges[1]):
+        if same and rangediff.merges(rebase.git, where, main, head) is not False:
             return f"after the update: the branch was updated with a merge commit {since}: a full review"
     except Exception:
         if not held:

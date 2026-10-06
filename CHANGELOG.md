@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your own rebase that changes no patch keeps the private review
+- **Changed** A push to a PR of yours that only rebased it (by hand, or by a session) keeps its private review when
+  `git range-diff` finds each patch the same and no merge commit came, as Auto-rebase's own push already did: the
+  review moves to the new head, findings and marks kept, their lines moved, the card says "carried over from …
+  after a rebase on …", one line in the actions log, and no private review is queued. A rebase that also changes a
+  patch is a push as always.
+- **Changed** A PR built on another one, rebased onto that PR's new head, is compared from the base commit its
+  review read, kept with the review from now on; so the PR below's old commits are not taken for its own.
+
 ## v1.85.1 · 2026-10-06
 
 ### Settings' Model per review and the panel's Working hours row fit their boxes again

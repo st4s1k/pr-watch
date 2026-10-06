@@ -1,8 +1,9 @@
 #!/usr/bin/python3
-"""A private review that holds after pr-watch's own rebase of your PR (bin/rebase.py): its record (bin/selfreview.py)
-moves to the new head when the patches are unchanged (carry()), or keeps what the rebase did so the next pass reads
-only what changed (rebased(); selfstart.after_rebase() says it at self-start). move() is the record's move to a new
-head with no pass, also for a push of the work the review read before it (bin/localreview.py)."""
+"""A private review that holds after a rebase of your PR, pr-watch's own (bin/rebase.py) or yours (bin/pushcarry.py):
+its record (bin/selfreview.py) moves to the new head when the patches are unchanged (carry()), or keeps what
+pr-watch's rebase did so the next pass reads only what changed (rebased(); selfstart.after_rebase() says it at
+self-start). move() is the record's move to a new head with no pass, also for a push of the work the review read
+before it (bin/localreview.py)."""
 import os
 import sys
 
@@ -14,10 +15,12 @@ from filelock import locked  # noqa: E402
 
 
 def carry(config, repo, number, old, new, main, base, moved):
-    """pr-watch's Auto-rebase pushed `new` for `old` with the PR's patches unchanged (git range-diff): the review of
-    `old` holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
-    (moved(path, line)), its link at the new head; the watcher sees the head it expects and queues nothing. Only a
-    record of `old` moves (one of an older head still has its pass to come). Returns True when it moved."""
+    """`new` was pushed for `old` with the PR's patches unchanged (git range-diff), on `main` (the commit of the base
+    branch `base` it sits on): by pr-watch's Auto-rebase, or a rebase of yours (bin/pushcarry.py). The review of `old`
+    holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
+    (moved(path, line)), its link at the new head, "baseHead" `main`; the watcher sees the head it expects and queues
+    nothing. Only a record of `old` moves (one of an older head still has its pass to come). Returns True when it
+    moved."""
     path = selfreview.record_path(config, repo["name"], number)
     with locked(path):
         record = selfreview.read(config, repo["name"], number)
@@ -28,6 +31,7 @@ def carry(config, repo, number, old, new, main, base, moved):
                 item["mark"] = ""
                 item.pop("why", None)
         record.pop("local", None)
+        record["baseHead"] = main                      # where the PR's commits start now: the next rebase's compare
         move(repo, record, new, lambda item: moved(item["file"], int(item["line"])),
              {"from": old, "main": main, "base": base})
         prwatch.write_json(path, record)

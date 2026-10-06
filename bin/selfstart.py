@@ -3,8 +3,9 @@ the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no t
 to fetch it and its parent, or the table of its criteria an earlier review made), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
 and the range it reads; for a pass on the title and description alone (bin/selfdescribe.py), the new text in their
-place. The head, the title-and-description hash, the branch, the title, "ticket" (its key) or "noTicket", "pass" (full
-or recheck) and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which self-end records."""
+place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
+read against), "ticket" (its key) or "noTicket", "pass" (full or recheck) and "textOnly" go into <pr>.start.json (a
+session's own: bin/channelread.py), which self-end records."""
 import os
 import sys
 
@@ -47,8 +48,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     what = f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                        "number,title,body,state,author,headRefOid,headRefName,baseRefName,additions,deletions,"
-                        "changedFiles,url", timeout=60)
+                        "number,title,body,state,author,headRefOid,headRefName,baseRefName,baseRefOid,additions,"
+                        "deletions,changedFiles,url", timeout=60)
     except RuntimeError as failure:
         print(f"not started: {what} not read: {prwatch.one_line(failure)}")
         return 1
@@ -79,6 +80,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     whole = kind == "full" and not (text_only or who)    # a first review, Review now's, or a PR that changed a lot
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
+        **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/pushcarry.py
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({selfdescribe.KEY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck

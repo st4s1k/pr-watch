@@ -35,6 +35,7 @@ export const look = {
   surface: '',
   frame: 0,
   moving: [] as Moving[],
+  pulsing: false,                     // an In flight card's border pulses: tick draws the pane again
 }
 
 // What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls

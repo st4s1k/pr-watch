@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll } from './hooks/layout.ts'
+import { hex, PALETTES } from './hooks/palette.ts'
 
 const [file, cols, ...flags] = process.argv.slice(2)
 const W = Number(cols)
@@ -48,6 +49,7 @@ test('preview', async ($, on) => {
 }
 
 const len = (s) => [...s].length
+const SELECTED = new Set(Object.values(PALETTES).map((p) => hex(p.blue)))   // a selected list's edge: drawn heavy
 const padTo = (s, w) => s + ' '.repeat(Math.max(0, w - len(s)))
 const kids = (n) => (n.children || []).filter((c) => typeof c !== 'string')
 const absolute = (n) => kids(n).filter((c) => c.props?.position === 'absolute')
@@ -100,7 +102,7 @@ function render(n, w, h = 0, onItsOwn = true) {
   const room = Math.max(h, height(n)) - 2 * frame(n).y
   const body = isRow(n) ? renderRow(n, inner, room) : renderColumn(n, inner, room)
   while (body.length < room) body.push('')
-  const [tl, hz, tr, vt, bl, br] = String(n.props.borderColor || '').startsWith('#') ? [...'┏━┓┃┗┛'] : [...'╭─╮│╰╯']
+  const [tl, hz, tr, vt, bl, br] = SELECTED.has(String(n.props.borderColor || '')) ? [...'┏━┓┃┗┛'] : [...'╭─╮│╰╯']
   const out = x ? [tl + hz.repeat(own - 2) + tr, ...body.map((l) => vt + ' ' + padTo(l, inner) + ' ' + vt), bl + hz.repeat(own - 2) + br] : body
   return out.map((l) => padTo(l, own))
 }

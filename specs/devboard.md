@@ -79,6 +79,12 @@ when the maintainer says so ("let's not rush with deleting stuff").
     (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for the maintainer. Nothing in flight: one
     line.
 
+The In flight cards' edges (2026-10-07; the maintainer: "I want a greeen pulsating border on the in flights that are
+actually working"): the runner's, the bug runner's and the tools' pulse green while that runner works (a Claude
+session of its own, or a stage running; a build a pause cut off does not count), steady green with reduced motion
+(and in the Desktop app), calm while waiting, grey while restarting, red only when it really stopped (the bug
+runner's amber while it is off). A border is no Raster: the pane is drawn again 4 times a second while one pulses.
+
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
 <test>" or "builds paused by the gate until <time>".

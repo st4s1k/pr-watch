@@ -15,7 +15,7 @@
 #                   auto-rebase-on [repo] | auto-rebase-off [repo]   Auto-rebase (bin/rebase.py): your PRs behind main rebased
 #                                        and pushed by the watcher's check; on starts a check at once (not while
 #                                        off, nor in Manual)
-#                   auto-fix-on | auto-fix-off           Auto-fix: a session that joins its PR's channel (bin/channelhint.py)
+#                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/autofix.py)
 #                                        fixes, tests and stages the findings; never commits or pushes
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window

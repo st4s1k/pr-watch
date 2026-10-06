@@ -20,6 +20,7 @@ import background  # noqa: E402
 import channel  # noqa: E402
 import channelauto  # noqa: E402
 import channelfile  # noqa: E402
+import autofix  # noqa: E402
 import channelhint  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
@@ -174,11 +175,15 @@ class TheHookSaysIt(Base):
             subprocess.run(["git", *args], check=True, capture_output=True)
         self.review(FINDINGS)
         self.config["auto_fix"] = {"on": True}            # off, pr-watch tells your sessions nothing by itself
+        autofix.put(self.config, "api", 199, True, "test")    # and the PR's own, on its card
 
     def test_the_line_comes_once_to_a_session_on_that_branch(self):
         self.config["auto_fix"] = {"on": False}
-        self.assertEqual(channelhint.line(self.config, "s-1", self.clone, T0), "", "Auto-fix off: no line")
+        self.assertEqual(channelhint.line(self.config, "s-1", self.clone, T0), "", "Enable Auto-fix off: no line")
         self.config["auto_fix"] = {"on": True}
+        autofix.put(self.config, "api", 199, False, "test")
+        self.assertEqual(channelhint.line(self.config, "s-1", self.clone, T0), "", "the PR's own Auto-fix off: no line")
+        autofix.put(self.config, "api", 199, True, "test")
         line = channelhint.line(self.config, "s-1", self.clone, T0)
         self.assertEqual(line, "api #199: 2 open findings of the private review in channel api-199; join it with "
                                "/open-channel join api-199 api · auto-fix on: fix, test, stage; never commit or push; "
@@ -215,6 +220,19 @@ class TheHookSaysIt(Base):
         for finding in ("f1", "f2"):
             selfmark.mark(self.config, "api", 199, finding, "done")
         self.assertEqual(channelhint.line(self.config, "s-9", self.clone, T0), "", "nothing left open: no line")
+
+
+class AutoFixPerPr(Base):
+
+    def test_with_the_setting_off_a_pr_whose_own_auto_fix_is_on_still_opens_its_channel(self):
+        """Item: "Auto-fix per PR": its new findings go to your session by themselves, so they need a channel."""
+        self.config["auto_review"] = {"open_channel": False}
+        self.config["auto_fix"] = {"on": True}
+        self.review(FINDINGS)
+        self.assertIsNone(channel.opened(self.config, "api", 199), "the setting off and the PR's Auto-fix off: none")
+        autofix.put(self.config, "api", 199, True, "test")
+        self.review(FINDINGS, head="b" * 40)
+        self.assertEqual(channel.opened(self.config, "api", 199)["name"], "api-199")
 
 
 class TheDebateSettles(Base):

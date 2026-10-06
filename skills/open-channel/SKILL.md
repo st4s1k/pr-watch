@@ -112,8 +112,8 @@ Watch retires them).
    <name>; join it with /open-channel join <name> <alias> · auto-fix …`). PR Watch's hook says it once per channel
    to a session open in that repo on that PR's branch. Join it at once, as above with that alias, without asking,
    once per channel per session. **Or told by a message** from pr-watch (Claude Code's session messaging, starting
-   `pr-watch, <repo> #N (<branch>), channel <name>`): with Auto-fix on, pr-watch tells the session on the PR's branch
-   the open findings, then each new message for it. Do what it says (its auto-fix line as below), answer in the
+   `pr-watch, <repo> #N (<branch>), channel <name>`): with the PR's own Auto-fix on (its card's switch), pr-watch
+   tells the session on the PR's branch the open findings, then each new message for it. Do what it says (its auto-fix line as below), answer in the
    channel file it names, as your alias, and start no watch: pr-watch brings the next message, and types yours into
    the review's window. Read the log first: a message from your alias that you did not write means another
    session on this branch joined first and fixes the findings: tell your user "<that session> joined channel <name>
@@ -134,7 +134,7 @@ Watch retires them).
    answers once with its case; if you still say no, your word wins and it is not raised again. A mark your user sets
    on the PR Watch card is final; pr-watch says so in the channel. **Why:** the maintainer: "I don't want to
    maintain two windows, intellij and pr watch UI", "I want an auto-fix toggle if it is going to fix review findings
-   automatically", "no no push, just staged".
+   automatically", "no no push, just staged", then "autofix should be per PR".
 6. **Watch the channel**, unless its header says **No watch** (PR Watch carries its PR channels: it types each
    message to the review into its window and brings each one to you as a message; a watch there only burns turns)
    and pr-watch's line to you did not say `watch it` (a Claude Code that takes no session messages).

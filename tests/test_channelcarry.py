@@ -18,6 +18,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import autofix  # noqa: E402
 import channel  # noqa: E402
 import channelcarry  # noqa: E402
 import channelfile  # noqa: E402
@@ -57,6 +58,7 @@ class Carry(unittest.TestCase):
             {"id": "f2", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": ""}]}
         self.save_review()
         self.record = channel.open_channel(self.config, self.config["repos"][0], 199, "Retry", self.review, "/r", T0)
+        autofix.put(self.config, "api", 199, True, "test")    # the PR's own Auto-fix, on its card
         self.found = [session("API-12")]
         self.sent = []
         self.answer = ("sent", "")
@@ -184,6 +186,39 @@ class Carry(unittest.TestCase):
         self.assertNotIn("f1 · ", text)
         self.assertIn("Auto-fix is off: list these findings to your user", text)
         self.assertNotIn("git add", text)
+
+    def test_the_prs_own_auto_fix_off_tells_nothing_by_itself_and_a_send_press_still_goes(self):
+        """Item: "Auto-fix per PR": Enable Auto-fix on, the PR's own Auto-fix off (the default)."""
+        autofix.put(self.config, "api", 199, False, "test")
+        self.run_once()
+        channeltalk.result(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent, [], "its Auto-fix off: no message by itself")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "off")
+        with mock.patch.object(channelhint, "channel_on_branch", return_value=(channel.opened(self.config, "api", 199),
+                                                                                self.review)), \
+                mock.patch.object(channelhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
+                mock.patch.object(devsession, "branch_of", return_value=BRANCH):
+            self.assertEqual(channelhint.line(self.config, "id-API-12", "/work/api", T0), "", "and no hook line")
+        devtell.owe(self.config, "api", 199, ["f1"])          # a Send press
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertIn("Auto-fix is off: list these findings to your user", self.sent[0][1])
+
+    def test_turning_the_prs_auto_fix_on_sends_its_open_findings_also_to_a_session_told_before(self):
+        """The card's switch on (dashboard/minechannel.py): the open findings owed to the session on the branch, to
+        fix, though a Send told it before; then each new message by itself."""
+        autofix.put(self.config, "api", 199, False, "test")
+        devtell.owe(self.config, "api", 199, ["f2"])          # a Send press while it was off
+        self.run_once()
+        self.assertIn("Auto-fix is off", self.sent[0][1])
+        autofix.put(self.config, "api", 199, True, "test")
+        devtell.owe(self.config, "api", 199, ["f1", "f2"])    # what turning it on owes
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertIn("sent from its My PRs card, 2 findings of the private review at 1111111.", self.sent[1][1])
+        self.assertIn("Auto-fix is on: fix each finding in this checkout", self.sent[1][1])
+        channeltalk.marked(self.config, "api", 199, "f2", "not relevant", T0)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertIn("f2 marked not relevant on the card by the person: final", self.sent[2][1], "then by itself")
 
     def test_a_flip_of_auto_fix_changes_the_next_send(self):
         self.config["auto_fix"] = {"on": False}

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-fix per PR: a switch on each My PRs card; Enable Auto-fix only shows them
+- **Changed** The Auto-fix switch next to the My PRs title is now **Enable Auto-fix**: it sends nothing by itself.
+  On, each My PRs card gets its own **Auto-fix** switch at its foot, off until you turn it on. Before, every new wave
+  of findings went to your Claude session at once, with no time to read them and dismiss some.
+- **Added** A card's **Auto-fix** on sends that PR's open findings (none marked Done, Not relevant, Left as is or
+  fixed locally) to the Claude session on its branch now, to fix, test and stage (never a commit or a push), then
+  each new wave of that PR by itself. The card says "on · sent to API-12 at 12:41 (f1, f3)". Off stops the sends for
+  that PR; **Send to channel** still sends one to read. Kept per PR in the state folder; each flip is a line in
+  Activity. Not in the menu-bar panel, not on the phone.
+- **Changed** With a PR's own Auto-fix on, its next review opens the PR's channel for the new findings also when
+  "Open a channel for findings by itself" is off.
+
 ## v1.77.6 · 2026-10-06
 
 ### The tests start the app's own dashboard on its setup page again

@@ -1801,6 +1801,8 @@ class Background(unittest.TestCase):
         self.box.git(clone, "checkout", "-q", "-b", "feature/retry")
         self.box.git(clone, "commit", "-q", "--allow-empty", "-m", "work")
         self.box.edit_config(lambda c: c.update(session_list=True, auto_fix={"on": True}))   # off: no line at all
+        with open(os.path.join(self.box.state, "autofix.json"), "w") as out:   # nor with the PR's own Auto-fix off
+            json.dump({"api#199": True}, out)
         os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump({"repo": "api", "pr": 199, "head": "a" * 40, "branch": "feature/retry", "findings": [

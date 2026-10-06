@@ -3,13 +3,14 @@
 most, and only a turn of that session starts it again): what the side that fixes writes to the review (or to all) is
 typed into the review's window (bin/paneinput.py; a review that left joins again and reads the log), and what the
 review and pr-watch write to that side goes to the Claude session on the PR's branch through Claude Code's messaging
-(bin/devsession.py, bin/devtell.py): with Auto-fix on, the open findings when a session is first told, then each new
-message; Auto-fix off, only the findings you send from the card (Send to channel). The one told stays the one told
+(bin/devsession.py, bin/devtell.py): with the PR's Auto-fix on (bin/autofix.py), the open findings when a session is
+first told (or you turn it on), then each new message; off, only the findings you send from the card (Send to
+channel). The one told stays the one told
 while it is on the branch, unless you pick another. Only the channels pr-watch opened since ("carried" in their
 record; their file says so in place of the watch).
 
 - due(): the channels' turn: a channel with a message past its cursor, something owed (Stop telling, a Send) or,
-  with Auto-fix on, a session on the branch to tell gets one run (claimed once: two turns side by side start one).
+  with the PR's Auto-fix on, a session on the branch to tell gets one run (claimed once: two turns side by side start one).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
 
@@ -24,6 +25,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import autofix  # noqa: E402
 import channel  # noqa: E402
 import channelauto  # noqa: E402
 import channelfile  # noqa: E402
@@ -76,10 +78,11 @@ def due(config, now, start=None, found=None, look=None):
         return listed["found"] or []
     try:
         devtell.settle(config, now)
-        auto, tells = channelwords.auto_fix(config), devtell.read(config)
+        fixing, tells = autofix.read(config), devtell.read(config)
         for record in list(channel.records(config).values()):
             if not record.get("carried") or record.get("closed") or not claimable(record, now):
                 continue
+            auto = autofix.active(config, record["repo"], record["pr"], fixing)
             tell = tells.get(channel.key_of(record["repo"], record["pr"])) or {}
             new = channelfile.messages(record["file"])[record.get("carry", 0):]
             owed = bool(new or tell.get("owed") or tell.get("findings"))
@@ -128,10 +131,10 @@ def review_side(config, record, items, now, type_into=None, join=None):
 
 def plan(config, record, tell, new, sessions):
     """What goes to your side now, or None: (the session, what it is told in a few words, the message, the part of the
-    telling it settles: "findings" or "owed"). In order: the findings a Send press owes (whatever the switch says),
-    the line owed to one you stopped telling, then with Auto-fix on the open findings for a session told the first
-    time, else the new messages for your side. sessions: devsession.on_branch()'s. Writes and sends nothing."""
-    auto, told = channelwords.auto_fix(config), (tell.get("told") or {}).get("session")
+    telling it settles: "findings" or "owed"). In order: the findings a press owes (Send, or the PR's Auto-fix turned
+    on: whatever the switch says now), the line owed to one you stopped telling, then with the PR's Auto-fix on the
+    open findings for a session told the first time, else the new messages for your side. sessions: devsession.on_branch()'s. Writes and sends nothing."""
+    auto, told = autofix.active(config, record["repo"], record["pr"]), (tell.get("told") or {}).get("session")
     review = selfreview.read(config, record["repo"], record["pr"]) or {}
     branch = review.get("branch") or ""
     sessions = devsession.ordered(sessions, tell.get("pick"), told)

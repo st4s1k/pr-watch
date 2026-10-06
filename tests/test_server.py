@@ -2608,7 +2608,9 @@ class BackgroundSessions(unittest.TestCase):
         line in the answer: the page copies it) and the review joins; a second press sends nothing; Send all sends the
         open ones not sent yet; the card shows each one sent until the channel answers it."""
         mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
-        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # off: below
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # and the PR's own Auto-fix on; off: below
+        with open(os.path.join(self.box.state, "autofix.json"), "w") as out:
+            json.dump({"api#199": True}, out)
         self.api.status()
         record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "findings": [
             {"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "since": "new", "mark": ""},
@@ -2644,6 +2646,42 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Stopped telling API-12: nothing more about this PR goes to it"))
         self.assertEqual(json.load(open(os.path.join(self.box.state, "channels", "tell.json")))["api#199"]["stopped"],
                          "id-API-12")
+        self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
+
+    def test_a_cards_own_auto_fix_shows_with_enable_auto_fix_and_sends_its_open_findings_when_turned_on(self):
+        """Item: "Auto-fix per PR". Each My PRs card has its own Auto-fix, shown only while Enable Auto-fix is on, off
+        by default; turned on, its open findings are owed to the session on the branch at once (a channel opened for
+        them); off again, nothing more by itself. Each flip is a settings.log line, the state kept in the state
+        folder."""
+        mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "branch": "feature/x",
+                  "findings": [{"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "mark": ""},
+                               {"id": "f2", "file": "b.py", "line": 5, "problem": "Two.", "fix": "", "mark": "done"}],
+                  "fixed": []}
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        self.assertIsNone(mine(self.api.status())["autoFix"], "Enable Auto-fix off: no switch on the card")
+
+        def flip(on, number=199):
+            return self.api.call("/api/action", {"action": "channel-autofix", "repo": "api", "pr": number, "on": on})
+        self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-fix is off, next to the My PRs title")
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
+        self.assertEqual(mine(self.api.status())["autoFix"], {"on": False}, "off until you turn it on")
+        code, answer = flip(True)
+        self.assertEqual((code, answer["message"]), (200, "api #199: Auto-fix on: f1 goes to its Claude session now, then "
+                                                          "each new finding; no Claude session on feature/x to tell"))
+        self.assertEqual((mine(answer["status"])["autoFix"], answer["name"]), ({"on": True}, "api-199"))
+        self.assertEqual(json.load(open(os.path.join(self.box.state, "autofix.json"))), {"api#199": True})
+        self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
+                      self.box.state_file("settings.log"))
+        code, answer = flip(False)
+        self.assertEqual((code, answer["message"]), (200, "api #199: Auto-fix off: nothing goes to its Claude session "
+                                                          "by itself"))
+        self.assertEqual(mine(answer["status"])["autoFix"], {"on": False})
+        self.assertIn("auto_fix of api #199: true → false", self.box.state_file("settings.log"))
+        code, answer = flip(True, 9999)
+        self.assertEqual((code, answer["message"]), (400, "api #9999 is not one of your open PRs"))
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):

@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what its channel has for it, through
-Claude Code's session messaging: with Auto-fix on, the open findings when it is first found, then each new message
-the review or pr-watch writes to your side (bin/channelcarry.py); Auto-fix off, only what you send from the card. The
+Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings when it is first
+found or when you turn it on, then each new message the review or pr-watch writes to your side (bin/channelcarry.py);
+off, only what you send from the card. The
 message is built here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT,
 HELD and Claude Code's notice (a message held for an approval: the two sides run in different permission modes), or
 FAILED and why. It has SendMessage and ListAgents and nothing else (ToolSearch loads them when deferred; no MCP
@@ -22,6 +23,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import autofix  # noqa: E402
 import channel  # noqa: E402
 import channelfile  # noqa: E402
 import channelwords  # noqa: E402
@@ -222,11 +224,11 @@ def press(config, repo_name, number, do, session, name=None):
 
 
 def card(config, repo_name, number, branch, sessions):
-    """The channel box's telling: {state, branch, name, session, busy, since, told, sessions}. state: "off" (Auto-fix
-    off: nothing by itself), "none" (no session on the branch), "telling", "stopped" (Stop telling), "no messaging" (a
+    """The channel box's telling: {state, branch, name, session, busy, since, told, sessions}. state: "off" (the PR's
+    Auto-fix off: nothing by itself), "none" (no session on the branch), "telling", "stopped" (Stop telling), "no messaging" (a
     Claude Code without it: the hook tells it at its next prompt). sessions: the picker's rows, each with its latest
     request, only when several are on the branch (sessions: devsession.on_branch(); ordered as the run orders them)."""
-    tell, auto = of(config, repo_name, number), channelwords.auto_fix(config)
+    tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     sessions = devsession.ordered(sessions, tell.get("pick"), (tell.get("told") or {}).get("session"))
     shown = {"state": "off" if not auto else "none", "branch": branch or "its branch"}
     if not sessions:

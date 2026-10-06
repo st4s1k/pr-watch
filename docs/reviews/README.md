@@ -61,8 +61,8 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
 - It runs in every Claude session you start, and speaks only when the session's folder is a clone of a watched repo:
   its git `origin`, https or ssh, on github.com or your Enterprise host; a subfolder or a worktree counts. Anywhere else
   it prints nothing.
-- At each prompt it says only one thing, once per channel: on the branch of a PR of yours whose private review has a
-  channel open, one line telling the session to join it (`bin/channelhint.py`; [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves)).
+- At each prompt it says only one thing, once per channel: on the branch of a PR of yours whose own Auto-fix is on
+  and whose private review has a channel open, one line telling the session to join it (`bin/channelhint.py`; [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)).
   Otherwise nothing. pr-watch's own review sessions never hear it.
 - Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git

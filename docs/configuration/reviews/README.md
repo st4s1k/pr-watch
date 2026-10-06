@@ -129,11 +129,13 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 ### Open a channel for findings by itself
 
 A private review of your PR that leaves open findings opens its channel by itself, and the review joins it to
-answer. With **Auto-fix** on, next to the **My PRs** title, pr-watch tells the Claude session open on the PR's
-branch each new finding, and it fixes them (and stages them, never a commit or a push); off, nothing is sent by
-itself and **Send to channel** on a finding tells it. Off: **Open channel** on the card, as before. More in [My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves).
+answer. With a PR's own **Auto-fix** on (its card's switch, there while **Enable Auto-fix** next to the **My PRs**
+title is on), pr-watch tells the Claude session open on the PR's branch each new finding, and it fixes them (and
+stages them, never a commit or a push); off, nothing is sent by itself and **Send to channel** on a finding tells it.
+Off: **Open channel** on the card, as before. More in [My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr).
 
-Key `auto_review.open_channel`, default `true`. The Auto-fix switch is `auto_fix.on`, default `false`.
+Key `auto_review.open_channel`, default `true`. Enable Auto-fix is `auto_fix.on`, default `false`; each PR's own
+Auto-fix is kept in the state folder (`autofix.json`), off by default.
 
 ### Channel closes after (h)
 

@@ -658,7 +658,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6Auto-rebaseAuto-fix", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebaseEnable Auto-fix", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
@@ -836,8 +836,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_auto_fix_switch_next_to_the_title_saves_at_once_and_logs_the_flip(self):
-        """Item: "Findings reach your Claude session in the repo by themselves". Auto-fix (off by default) sits next
-        to Auto-rebase on the My PRs title; a flip saves auto_fix.on at once, one settings.log line."""
+        """Item: "Findings reach your Claude session in the repo by themselves", then "Auto-fix per PR". Enable
+        Auto-fix (off by default) sits next to Auto-rebase on the My PRs title; a flip saves auto_fix.on at once, one
+        settings.log line."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -846,7 +847,7 @@ class Pages(unittest.TestCase):
         box_js = "document.querySelector('[data-autofix-switch]')"
         self.assertEqual(page.js(f"[{box_js}.checked, {box_js}.closest('h2') === $('rebaseSw').parentElement,"
                                  f" {box_js}.closest('.switch').textContent, !!{box_js}.closest('.switch').title]"),
-                         [False, True, "Auto-fix", True], "off by default, next to Auto-rebase, its hover says what it does")
+                         [False, True, "Enable Auto-fix", True], "off by default, next to Auto-rebase, its hover says what it does")
         fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
         page.click("[data-autofix-switch]")
         self.assertEqual(box.wait_for(fixing), {"on": True}, page.js("$('toastText').textContent"))
@@ -988,7 +989,10 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # off, Send stays: it tells your session
+        # Enable Auto-fix and the PR's own Auto-fix on; off, Send stays: it tells your session
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))
+        with open(os.path.join(box.state, "autofix.json"), "w") as out:
+            json.dump({"api#199": True}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         page.js("window.copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true,"
@@ -1013,6 +1017,69 @@ class Pages(unittest.TestCase):
         self.assertEqual(len(page.js("copied")), 1)
         self.assertEqual(page.errors(), [])
 
+    def test_a_cards_own_auto_fix_sends_its_open_findings_to_the_session_on_the_branch(self):
+        """Item: "Auto-fix per PR". The maintainer: "autofix should be per PR ... so that I would have some time to
+        review the findings", then "the button on the card should say Auto-fix", "can be a toggle". With Enable
+        Auto-fix on, each card has its own Auto-fix, off: nothing went by itself. Turned on, the two open findings
+        (not the one marked Not relevant) go to the Claude session on the PR's branch (a fake claude), to fix; the
+        card says what was sent; settings.log has the flip."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "summary": "",
+                  "branch": "feature/retry", "findings": [
+                      {"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "",
+                       "since": "new", "mark": ""},
+                      {"id": "f2", "file": "src/retry.py", "line": 7, "problem": "Tabs.", "fix": "", "since": "new",
+                       "mark": "not relevant"},
+                      {"id": "f3", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "",
+                       "since": "new", "mark": ""}], "fixed": []}
+        os.makedirs(os.path.join(box.state, "self-review", "api"))
+        with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        clone = os.path.join(box.home, "code", "api")    # your checkout on the PR's branch, a session open in it
+        box.git(box.home, "init", "-q", clone)
+        box.git(clone, "remote", "add", "origin", "git@github.com:acme/api.git")
+        box.git(clone, "checkout", "-q", "-b", "feature/retry")
+        box.git(clone, "commit", "-q", "--allow-empty", "-m", "work")   # a branch git can name
+        sleeper = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(sleeper.kill)
+        os.makedirs(os.path.join(box.home, ".claude", "sessions"))
+        with open(os.path.join(box.home, ".claude", "sessions", f"{sleeper.pid}.json"), "w") as out:
+            json.dump({"pid": sleeper.pid, "sessionId": "id-api-12", "cwd": clone, "name": "API-12", "status": "idle",
+                       "peerProtocol": 1, "messagingSocketPath": os.path.join(box.home, "api-12.sock")}, out)
+        told, fake = os.path.join(box.home, "told.txt"), os.path.join(box.home, "claude-fake")
+        # the messenger's run writes what it was asked to send and says SENT; the review that joins the new channel
+        # runs the same fake claude, and writes nothing
+        with open(fake, "w") as out:
+            out.write(f"#!/bin/sh\ncase \"$*\" in *messenger*) printf '%s\\n' \"$@\" >> '{told}' ;; esac\necho SENT\n")
+        os.chmod(fake, 0o755)
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}, session_list=True))
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1", "PR_WATCH_CLAUDE": fake})
+        switch = "document.querySelector('.minecard [data-autofix-pr=\"api#199\"]')"
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready=f"!!{switch}")
+        self.assertEqual(page.js(f"[{switch}.checked, {switch}.closest('.switch').textContent, "
+                                 f"!!{switch}.closest('.foot'), !!{switch}.closest('.switch').title]"),
+                         [False, "Auto-fix", True, True], "off by default, in the card's foot, its hover says what it does")
+        self.assertFalse(os.path.exists(told), "nothing goes by itself")
+        page.click('.minecard [data-autofix-pr="api#199"]')
+        page.wait("$('toastText').textContent.startsWith('api #199: Auto-fix on: f1, f3 go to its Claude session now')")
+        sent = box.wait_for(lambda: os.path.exists(told) and open(told).read())
+        self.assertIn("sent from its My PRs card, 2 findings of the private review at 1990000.", sent)
+        self.assertIn("f1 · src/retry.py:42\nThe retry never stops.", sent)
+        self.assertIn("f3 · src/db.py:9\nThe connection leaks.", sent)
+        self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
+        self.assertIn("Auto-fix is on: fix each finding in this checkout", sent)
+        self.assertIn("never commit, never push", sent)
+        page.wait("/^on · sent to API-12 at \\d\\d:\\d\\d \\(f1, f3\\)$/.test("
+                  "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
+        self.assertTrue(page.js(f"{switch}.checked"))
+        self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
+                      box.state_file("settings.log"))
+        self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True}, "kept in the state folder")
+        self.assertEqual([m for m in box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
+        self.assertEqual(page.errors(), [])
+
     def test_open_channel_on_a_my_prs_card_shows_its_join_line_who_joined_and_close(self):
         """The maintainer: "press open channel and get a line to copy with copy button, and already copied when I
         press open channel". Open channel next to Copy all as prompt; a press opens the channel, and the card shows it
@@ -1028,7 +1095,10 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # pr-watch tells the session on the branch
+        # Enable Auto-fix and the PR's own Auto-fix on: pr-watch tells the session on the branch
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))
+        with open(os.path.join(box.state, "autofix.json"), "w") as out:
+            json.dump({"api#199": True}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
@@ -1156,7 +1226,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2Auto-rebaseAuto-fix", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebaseEnable Auto-fix", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])

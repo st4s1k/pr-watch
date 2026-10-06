@@ -8,8 +8,8 @@ PR's channel (bin/channel.py), as Open channel on the card does, while auto_revi
   once its pass has ended. The turn only claims the join (once, under the channels' lock) and starts this script's
   join in a process of its own: the turn runs under the sessions' lock, which the join takes too, and the page's read
   runs the turn as well (channeljoin.join_channel(): typed into its window, else reopened with its memory).
-A Claude session open in a clone of that repo, on that PR's branch, hears of it from pr-watch's hook
-(bin/channelhint.py) and joins by the open-channel skill's rule; the auto_fix switch says what it does then.
+With the PR's own Auto-fix on (bin/autofix.py), a Claude session open in a clone of that repo, on that PR's branch,
+hears of it from pr-watch's hook (bin/channelhint.py) and joins by the open-channel skill's rule.
 
     channelauto.py join <repo> <pr>    the review joins its PR's channel (what due_joins() starts)
 """
@@ -22,6 +22,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import autofix  # noqa: E402
 import channel  # noqa: E402
 import channeltalk  # noqa: E402
 import channelwords  # noqa: E402
@@ -38,7 +39,8 @@ def on(config):
 
 def reviewed(config, repo, number, record, now=None):
     """A private review recorded `record`: its result goes into the PR's open channel; with none open, the setting on
-    and a finding left open, the channel opens by itself. Returns the record of the channel it opened, or None. Never
+    (or the PR's own Auto-fix: bin/autofix.py, its new findings go by themselves) and a finding left open, the channel
+    opens by itself. Returns the record of the channel it opened, or None. Never
     raises: the review is recorded already, and its pass must end."""
     try:
         return open_after(config, repo, number, record, now)
@@ -50,7 +52,8 @@ def reviewed(config, repo, number, record, now=None):
 
 
 def open_after(config, repo, number, record, now):
-    if channeltalk.result(config, repo["name"], number, record, now) or not on(config) \
+    if channeltalk.result(config, repo["name"], number, record, now) \
+            or not (on(config) or autofix.active(config, repo["name"], number)) \
             or not channelwords.open_findings(record):
         return None
     if not (channel.opened(config, repo["name"], number) or {"closed": True}).get("closed"):

@@ -9,6 +9,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
+import autofix  # noqa: E402
 import background  # noqa: E402
 import channel  # noqa: E402
 import channelsend  # noqa: E402
@@ -58,9 +59,9 @@ def cards(config, repos, sessions, past):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
-    the cards' read never reads the descriptions), its pass running or in line, and "startsByItself" (the check that
-    read it queues it: no Review now). past(repo name, number): the card's closed session. Nothing of it is on
-    GitHub."""
+    the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
+    read it queues it: no Review now), and its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is
+    off). past(repo name, number): the card's closed session. Nothing of it is on GitHub."""
     found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
     watched = channelsides.watches(listed)
     by_name = {repo["name"]: repo for repo in config["repos"]}
@@ -86,7 +87,8 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               channel=channel_of(config, repo["name"], pr["number"], listed, watched,
-                                                 (record or {}).get("branch"))))
+                                                 (record or {}).get("branch")),
+                              autoFix=autofix.card(config, repo["name"], pr["number"])))
     return found
 
 

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.87.8 · 2026-10-06
 
 ### The full suite, fourth cut: test_update's repos are made once per run
 - **Changed** test_update's update and release tests (70) no longer copy this repo, commit it and clone it twice for

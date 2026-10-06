@@ -439,6 +439,11 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 ## Later (parked, not in the queue)
 
+- **The move-outs (26 items, no visible change).** Parked 2026-10-06 until builders run tests again: restructuring
+  code with no test run is the likeliest way to break things silently (the maintainer: "yes"). Their texts:
+  `~/Workspace/pr-watch-tools/parked/move-outs/`; moving them into `inbox/` with their numbers puts them back, in their
+  order (parents first).
+
 - **Public copy on the maintainer's public GitHub.** A separate public repository with no mention of internal
   projects, hosts, orgs or teams. Not now. When done: publish from a filtered export (never this repo's history),
   check it with the company-string check, and ask the maintainer what the public copy ships in place of

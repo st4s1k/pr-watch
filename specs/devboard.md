@@ -58,7 +58,8 @@ when the maintainer says so ("let's not rush with deleting stuff").
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
-   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log).
+   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the weekly groom
+   (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when.
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
    opens.

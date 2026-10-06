@@ -143,3 +143,11 @@ test('Watch: each In flight card opens its runner\'s session steps under it, rea
   expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
   for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
 })
+
+test('Waiting on the side: what the weekly groom asks you about, else what it dropped and when', () => {
+  const groom = { when: 'Mon 03:10', dropped: 2, asks: [{ list: 'queue', title: 'Maybe shipped', why: 'v1.89.0?' }] }
+  const asked = must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom } }, 95), 'groom')
+  expect(said(asked)).toMatch(/^Groom +1 +asks: Maybe shipped$/)
+  expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom: { ...groom, asks: [] } } }, 95), 'groom'))).toMatch(/0 +2 dropped Mon 03:10$/)
+  expect(said(must(board(RUNNING, 95), 'groom'))).toMatch(/no weekly look yet$/)
+})

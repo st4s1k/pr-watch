@@ -25,11 +25,10 @@ ORDER = [kind for kind, _ in reviewmodels.KINDS]
 
 def grouped(config, since):
     """{(kind, model, effort): the sessions' rows} of the sessions started since `since`, each once."""
-    groups, seen = {}, set()
-    for row in sessionhistory.book(config):
-        if row.get("kind") in ORDER and row["startedAt"] >= since and row.get("session") not in seen:
-            seen.add(row.get("session"))
-            groups.setdefault((row["kind"], row.get("model"), row.get("effort")), []).append(row)
+    groups = {}
+    for row in sessionhistory.each_once(row for row in sessionhistory.book(config)
+                                        if row.get("kind") in ORDER and row["startedAt"] >= since):
+        groups.setdefault((row["kind"], row.get("model"), row.get("effort")), []).append(row)
     return groups
 
 

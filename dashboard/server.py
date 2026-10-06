@@ -69,11 +69,11 @@ keeps it up while someone looks at it.
                            {"action": "queue-order", "order": ["web#78", "api#12", ...]}: your own order of the
                            review queue (the Review queue's drag, Move up / down: bin/background.py reorder()), or
                            {"action": "queue-order", "reset": true}: back to the automatic order, or
-                           {"action": "at-once", "queue": "prs"|"mine", "n": 1-4, "ack": true}: how many passes of
+                           {"action": "at-once", "queue": "prs"|"mine", "n": 1-8, "ack": true}: how many passes of
                            that queue (PR reviews, My PRs) run side by side (auto_review.at_once); a higher number
-                           answers {"ask": {title, sub, most, quietUntil}} and saves nothing until it comes again
-                           with "ack" (the page's warning, OK), unless an OK before keeps it quiet (1 d, 1 w, then
-                           4 w); a Settings save that raises one asks the same way, or
+                           answers {"ask": dashboard/workerask.py question()} and saves nothing until it comes again
+                           with "ack" (the page's question, its yes), unless a yes before keeps it quiet (1 d, 1 w,
+                           then 4 w; past 4 it always asks); a Settings save that raises one asks the same way, or
                            {"action": "channel-open"|"-send"|"-autofix"|"-close"|"-tell", "repo": "<short
                            name>", "pr": <number>, …}: a channel press on a My PRs card (dashboard/minechannel.py:
                            Open channel, Send to channel, its Auto-fix, Close, the box's Stop telling, Tell again,
@@ -216,9 +216,9 @@ the page: GET / without the token answers with a redirect to the address with it
 it was turned on in, the listener stops; back there it starts again.
 
 /api/status also carries "background" ({"active", "why", "failing", "wanted", "running", "runs", "atOnce",
-"raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since} while no PR can start (not logged
-in), the passes that run ["web#77"] (and per queue: {"prs": [...], "mine": [...]}), how many of each queue run at
-once, and until when a higher number saves without the usage warning;
+"atOnceMost", "raiseQuiet"}: whether the watcher starts the review sessions itself, {why, since} while no PR can start
+(not logged in), the passes that run ["web#77"] (and per queue: {"prs": [...], "mine": [...]}), how many of each queue
+run at once and at most, and until when a higher number saves without the question;
 each PR has its "background" session {name, phase reviewing|open, startedAt, endsAt, closesAt, asking, attach}
 (asking: since when a pass with no claim may wait for an answer; progress: what its status file says, which the
 card's lock shows ahead of GitHub's copy: the lock then has "actions" and "local") and its "queued" entry {why auto|hours, at, asked,
@@ -281,6 +281,7 @@ import support  # noqa: E402
 import looks  # noqa: E402
 import recency  # noqa: E402
 import mine  # noqa: E402
+import workerask  # noqa: E402
 import modelweek  # noqa: E402
 import minechannel  # noqa: E402
 import minereview  # noqa: E402
@@ -896,7 +897,7 @@ def status():
     quiet = prwatch.raise_quiet(config)                  # a higher number saves without the warning until then
     data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
                           "running": sessions["running"], "runs": sessions["runs"], "atOnce": sessions["atOnce"],
-                          "raiseQuiet": stamp(quiet) if quiet else None,
+                          "atOnceMost": prwatch.AT_ONCE_MOST, "raiseQuiet": stamp(quiet) if quiet else None,
                           "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     hosts = {repo["name"]: repo["host"] for repo in config["repos"]}
@@ -1450,22 +1451,10 @@ def reload_agent(old_label, config, move=False):
     return [f"watcher reloaded ({config['label']}, {f'every {every} s' if every else 'manual'})"]
 
 
-def raise_ask(config, raised):
-    """The usage warning more workers (reviews at once) ask first (raised: prwatch.at_once_raised()), or None
-    while an OK given before keeps it quiet (1 day, then 1 week, then 4 weeks: prwatch.raise_ok())."""
-    if not raised or prwatch.raise_quiet(config):
-        return None
-    most = sum(dict({queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES},
-                    **{queue: new for queue, (_, new) in raised.items()}).values())
-    again = prwatch.clock() + prwatch.raise_next_quiet(config)
-    return {"title": "More workers?",
-            "sub": f"More workers use more of your Claude usage: up to {most} sessions run at the same time.",
-            "most": most, "quietUntil": stamp(again)}
-
-
 def set_at_once(request, by):
-    """The Review queue's workers (▲ ▼ on each queue's head): auto_review.at_once[queue] in config.json, 1 to 4. A higher number asks first
-    (raise_ask(): the answer has "ask" and nothing is saved) unless the request says OK ("ack"); a lower one never
+    """The Review queue's workers (▲ ▼ on each queue's head): auto_review.at_once[queue] in config.json, 1 to
+    prwatch.AT_ONCE_MOST. A higher number asks first (workerask.question(): the answer has "ask" and nothing is
+    saved) unless the request says yes ("ack"); a lower one never
     asks. It applies at the next start: a pass that runs is never stopped. Returns the answer."""
     queue, number = request.get("queue"), request.get("n")
     if queue not in prwatch.AT_ONCE_QUEUES or isinstance(number, bool) or not isinstance(number, int) \
@@ -1483,7 +1472,7 @@ def set_at_once(request, by):
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
     at_once = dict(review.get("at_once") if isinstance(review.get("at_once"), dict) else {}, **{queue: number})
     raised = prwatch.at_once_raised(config, {"at_once": at_once})
-    ask = raise_ask(config, raised)
+    ask = workerask.question(config, raised)
     if ask and request.get("ack") is not True:
         return {"ok": False, "ask": ask, "message": "asks first: more workers use more usage"}
     if DRY_RUN:
@@ -1491,7 +1480,7 @@ def set_at_once(request, by):
     raw["auto_review"] = dict(review, at_once=at_once)
     prwatch.save_config(raw, by=by)
     use_settings(prwatch.load())
-    if ask:                                               # OK on the warning: quiet for a while that grows
+    if ask:                                               # yes to the question: quiet for a while that grows
         prwatch.raise_ok(config)
     return {"ok": True, "message": said + ("; a review that runs goes on" if not raised else "")}
 
@@ -1501,7 +1490,7 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
     if broken and by != "dashboard: Undo last save":     # Settings showed no form of it: a Save would write defaults
         return {"ok": False, "errors": {"_": f"{broken}: Undo last save, or fix it by hand first"}, "config": raw}
     before = None if check_only or by == "dashboard: Undo last save" or not config_exists() else settings_now()
-    ask = before and raise_ask(before, prwatch.at_once_raised(before, raw))   # more reviews at once: asks first
+    ask = before and workerask.question(before, prwatch.at_once_raised(before, raw))   # more workers: asks first
     if ask and not (request or {}).get("ack"):
         return {"ok": False, "ask": ask, "errors": {}, "config": raw}
     errors, clean = setup.validate(raw)
@@ -1522,7 +1511,7 @@ def apply_config(raw, check_only, request=None, remote=False, by=None):
         return {"ok": True, "errors": {}, "config": clean, "applied": ["dry run: nothing written"]}
     existed = config_exists()
     prwatch.save_config(clean, backup=True, by=by or ("phone: Settings" if remote else "dashboard: Settings"))
-    if ask:                                               # OK on the warning: quiet for a while that grows
+    if ask:                                               # yes to the question: quiet for a while that grows
         prwatch.raise_ok(before)
     use_settings(prwatch.load())
     applied = ["config.json saved" + (" (previous version: config.json.bak)" if existed else "")]

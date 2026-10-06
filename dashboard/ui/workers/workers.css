@@ -1,0 +1,17 @@
+/* A review queue's workers (ui/workers/workers.js): a ring with the number, one arc per worker, "workers" and "N busy",
+   ▲ ▼ greyed at an end; the question's cost line. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .rline .lhead .wtitle { font-size: 13px; font-weight: 700; color: var(--text); }
+  .wctl { display: inline-flex; align-items: center; gap: 8px; }
+  .wring { position: relative; width: 40px; height: 40px; flex: none; }
+  .wring svg { width: 40px; height: 40px; display: block; }
+  .wring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 750; color: var(--text); }
+  .wlab { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.2; }
+  .wlab small { font-size: 11px; font-weight: 450; }
+  .warrows { display: flex; flex-direction: column; }
+  .warrows button { width: 22px; height: 18px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; line-height: 1; }
+  .warrows button:hover:not([aria-disabled="true"]) { color: var(--blue); }
+  .warrows button[aria-disabled="true"] { opacity: .35; }
+  .costline { margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: var(--grey-bg); font-size: 13px; color: var(--text); }
+  .costline small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+}

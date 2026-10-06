@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Up to 8 workers per review queue; past 4 the question says what each one takes
+- **Changed** Each review queue (PR reviews, My PRs) takes 1 to 8 workers, up from 4: ▲ greys at 8 ("8 at most"),
+  and the ring keeps one arc per worker.
+- **Changed** The question before more workers reads as an action: "Add another PR-review worker?" (or My PRs),
+  "5 reviews would run at the same time, each using your Claude usage.", Cancel or Add a worker.
+- **Added** Past 4 it asks every time, also in its quiet time, and says how much memory each review of that queue
+  took on this Mac: the average peak of its last 10 ("not known yet" with fewer than 3). Its share of your 5-hour
+  window is not shown: PR Watch cannot read that window.
+
 ## v1.86.0 · 2026-10-06
 
 ### My PRs has its own Auto review switch, next to Auto-rebase

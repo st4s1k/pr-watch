@@ -9,10 +9,12 @@ The **Review queue** panel, above Repos. Two queues: **PR reviews** (other peopl
 reviews of yours). Each has its own workers: one worker is one review running.
 
 - **Workers**: on each queue's head, a ring with the number, one arc per worker (blue busy, grey free), then
-  "workers" and how many are busy. **▲** adds one, **▼** takes one away, 1 to 4, default 1; at an end its arrow is
+  "workers" and how many are busy. **▲** adds one, **▼** takes one away, 1 to 8, default 1; at an end its arrow is
   greyed and its hover says why. More workers: more reviews done in the same time, and more usage at the same time
-  (one Claude session per worker). ▲ asks first; after an OK it asks again only after 1 day, then 1 week, then 4
-  weeks. ▼ never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
+  (one Claude session per worker). ▲ asks first ("Add another PR-review worker?", Cancel or Add a worker); after a
+  yes it asks again only after 1 day, then 1 week, then 4 weeks. Past 4 it asks every time and says how much memory
+  each review of that queue took on this Mac. ▼ never asks and stops nothing that runs. The same in ⚙ Settings →
+  Reviews.
 - A queued PR starts at once while its queue has a free worker: the check starts it right after it read its repo
   (not at the end of the whole check), and between two checks the next tick (every 10 s) starts the next one when a
   pass ends, a Stop or a time limit frees a worker. With every worker busy it waits, and its card has **Go first**.

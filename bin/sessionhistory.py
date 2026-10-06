@@ -3,8 +3,9 @@
 
     {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay", "kind", "model",
      "effort"}                                                kind, model, effort: bin/reviewmodels.py (none before)
-    {"at", "event": "end", "tmux", "why", "detail"}           why: "finished: 2 findings", "Stop from the dashboard",
-                                                              "time limit", "died: exit 1", "channel closed", …
+    {"at", "event": "end", "tmux", "why", "detail",          why: "finished: 2 findings", "Stop from the dashboard",
+     "peakMB"}                                                "time limit", "died: exit 1", "channel closed", …;
+                                                              peakMB: the most memory its pass took (sessionmemory)
     {"at", "event": "move", "tmux", "to"}                     its window took its PR's channel name (channeljoin.hold())
     {"at", "event": "found", "session", "head", "found", "missed", "by"}   a private pass's reviewed head, its new
                                                               findings, and how many of them the pass before it ("by",
@@ -82,7 +83,8 @@ def started(config, record, now=None, job=None):
 def ended(config, record, why, now=None, detail=""):
     """The session of `record` ended (None: there was none), and why."""
     if record:
-        write(config, {"event": "end", "tmux": tmux_of(record), "why": why, "detail": detail}, now)
+        peak = {"peakMB": record["peakMB"]} if record.get("peakMB") else {}
+        write(config, {"event": "end", "tmux": tmux_of(record), "why": why, "detail": detail, **peak}, now)
 
 
 def moved(config, name, to, now=None):
@@ -134,7 +136,8 @@ def lines(config):
 
 def book(config):
     """Every session the log knows, oldest first: {"tmux" (its window now), "session", "repo", "pr", "job", "head",
-    "limit", "stay", "kind", "model", "effort", "startedAt", "endedAt" (None while it has no end), "why", "detail"},
+    "limit", "stay", "kind", "model", "effort", "startedAt", "endedAt" (None while it has no end), "why", "detail",
+    "peakMB" (with its end: the most memory its pass took, or None)},
     and on a pass with a "found" line "reviewed" (its head), "found" and "missed" (its own) and "missedLater" (what
     later passes found that it missed)."""
     sessions, open_by_tmux, passes = [], {}, {}
@@ -152,7 +155,7 @@ def book(config):
                 older.update(endedAt=line["at"], why=f"replaced by a newer {line.get('job') or 'session'}")
             row = {key: line.get(key) for key in ("tmux", "session", "repo", "pr", "job", "head", "limit", "stay",
                                                   "kind", "model", "effort")}
-            sessions.append(dict(row, startedAt=line["at"], endedAt=None, why="", detail=""))
+            sessions.append(dict(row, startedAt=line["at"], endedAt=None, why="", detail="", peakMB=None))
             open_by_tmux[name] = sessions[-1]
             passes.setdefault(line.get("session"), sessions[-1])   # a reopened session has its pass's id
         elif line["event"] == "move" and name in open_by_tmux and line.get("to"):
@@ -163,8 +166,18 @@ def book(config):
             open_by_tmux[line["to"]] = row
         elif line["event"] == "end" and name in open_by_tmux:
             open_by_tmux.pop(name).update(endedAt=line["at"], why=line.get("why") or "ended",
-                                          detail=line.get("detail") or "")
+                                          detail=line.get("detail") or "", peakMB=line.get("peakMB"))
     return sessions
+
+
+def each_once(rows):
+    """The rows of `rows` (book()'s) whose session came in none before: a session reopened later has its pass's id,
+    so each pass counts once."""
+    seen = set()
+    for row in rows:
+        if row.get("session") not in seen:
+            seen.add(row.get("session"))
+            yield row
 
 
 def held_in(books):

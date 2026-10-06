@@ -309,7 +309,7 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
 }
 
 tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds
-  local tag sha rc
+  local tag sha rc newest
   while :; do
     quiet_git -C "$REPO" fetch -q --tags origin
     tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
@@ -324,7 +324,14 @@ tests_job() {                       # the tests job: the full suite on each new 
       elif [ $rc = 0 ]; then
         say "tests $tag: passed"; tests_state passed "$tag"
       else
-        tests_state failed "$tag"; queue_bugs "$tag" "$SUITE_LOG"
+        tests_state failed "$tag"
+        quiet_git -C "$REPO" fetch -q --tags origin
+        newest=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+        if [ "$newest" != "$tag" ]; then   # a newer release came out meanwhile, maybe with the fix: its run decides
+          say "tests $tag: failed; $newest is out already: its run queues what still fails"
+        else
+          queue_bugs "$tag" "$SUITE_LOG"
+        fi
       fi
       echo "$tag" > "$T/.tested-tag"
     else

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test of a lock's age across checks passes again
+- **Fixed** The test that a lock's text change keeps its age from one check to the next failed since "One reader
+  of GitHub", where it was written and never run: its lock text had no colour dot, so the cards' read did not take
+  it for a lock (a lock is known only by its exact format, so a finding saying "reviewing" never is one). The test
+  now uses a real lock's text; the code and the assertions are unchanged.
+
 ## v1.78.1 · 2026-10-06
 
 ### The test of importing a running checkout into the app passes again

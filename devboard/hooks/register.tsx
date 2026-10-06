@@ -6,7 +6,8 @@
 // so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box.
 // Motion (the light along a running stage and the item being built, spinners, a busy session's dot) is repainted
 // with $.ui.blit at about 8 frames a second, only while something moves and the pane is open, and never with
-// /config's reduced motion on; the pane itself redraws only on a new read.
+// /config's reduced motion on; the pane itself redraws on a new read, and 4 times a second while an In flight card's
+// border pulses (a border is no Raster: it moves only when the pane is drawn again).
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -29,6 +30,7 @@ const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
 const FRAME_MS = 125
+const PULSE_EVERY = 2                          // frames between two drawings of a pulsing border: 4 a second
 const KEEP = 'Keep it running'
 const END = 'End it'
 
@@ -148,10 +150,11 @@ async function dismiss($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render')
 }
 
-// One frame: only what moves is repainted, never the pane
+// One frame: only what moves is repainted, and the pane while a border pulses
 async function tick($: EngineInterface) {
-  if (!board.isOpen || look.surface !== 'terminal' || !look.moving.length || look.reducedMotion) return
+  if (!board.isOpen || look.surface !== 'terminal' || look.reducedMotion || (!look.moving.length && !look.pulsing)) return
   look.frame += 1
+  if (look.pulsing && look.frame % PULSE_EVERY === 0) $.ui.invalidate('ui.render')
   const palette = paletteFor(look.theme)
   for (const m of look.moving) {
     if (m.draw.kind === 'dot' && look.frame % 4) continue           // a busy dot changes twice a second
@@ -241,13 +244,15 @@ export function register(on: On) {
     view.paneOffset = e.props?.scroll?.offset || 0
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
-      palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moving: [] }
+      palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
+      moving: [], pulsing: false }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
       view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes }} />)
     view.laid = asNode(laid)
     view.laidCols = width
     look.moving = context.moving
+    look.pulsing = context.pulsing
     return drawWith(context, () => <Pane board={laid} width={cols} />)
   })
 }

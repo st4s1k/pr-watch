@@ -147,9 +147,14 @@ const STOPPED = {
 }
 
 // The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
-function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string, still?: boolean, mv?: string } = {}) {
+function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string, still?: boolean, mv?: string, errors?: object[], submit?: string } = {}) {
   const calls = { runs: [] as string[][], status: [] as string[], registered: [] as string[], toasts: [] as string[], asked: [] as string[], blits: [] as string[],
-    writes: [] as string[][] }
+    writes: [] as string[][], prompts: [] as string[] }
+  on('prompt.submit', ($, e) => {
+    if (opts.submit) throw new Error(opts.submit)
+    calls.prompts.push(e.text)
+    return { text: e.text }
+  })
   on('fs.write', ($, e) => {
     calls.writes.push([e.path, e.text])
     return { value: undefined }
@@ -166,6 +171,10 @@ function stubs(on, answers, opts: { ask?: string, fail?: string, theme?: string,
   on('process.run', ($, e) => {
     calls.runs.push([...e.argv])
     if (e.argv[0] === '/bin/kill') return { value: { exitCode: 0, stdout: '', stderr: '' } }
+    if (String(e.argv[1]).endsWith('/errorwatch.py')) {
+      const out = e.argv[2] === '--take' ? JSON.stringify(calls.runs.filter((a) => a[2] === '--take').length === 1 ? opts.errors || [] : []) : '1'
+      return { value: { exitCode: 0, stdout: out, stderr: '' } }
+    }
     if (e.argv[0] === '/bin/mv') return { value: { exitCode: opts.mv ? 1 : 0, stdout: '', stderr: opts.mv || '' } }
     if (opts.fail) return { value: { exitCode: 1, stdout: '', stderr: opts.fail } }
     const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
@@ -989,4 +998,48 @@ test('a failed check that is no test is named on the tests job card', () => {
     failed: [{ test: 'check.no-personal-or-company-strings-in-tracked-files', error: '', queued: true, already: false }], queued: 1 }
   const card = find(board({ ...SHIPPING, tests_job: j }, 140), 'tests')
   expect(texts(card).join('|')).toMatch(/1 failed → 1 bug item queued\|  no-personal-or-company-strings/)
+})
+
+const WATCHED = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
+  steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
+
+test('Watch: each In flight card opens its runner\'s session steps under it, read only; Hide folds them', () => {
+  expect(find(board(WATCHED, 80), 'f-h').buttons.map((b) => b.label)).toEqual(['Watch'])
+  const open = board(WATCHED, 80, { watch: true, watchBugs: true })
+  expect(find(open, 'f-h').buttons.map((b) => b.label)).toEqual(['Hide'])
+  expect(texts(find(open, 'w--h')).join('')).toMatch(/^── build session · 12 min · 1\.40 M units ─+$/)
+  expect(texts(find(open, 'w--1')).join('')).toBe('20:54 edit   tests/fakes/gh.py')
+  expect(texts(find(open, 'w-bugs-none')).join('')).toBe('No Claude session runs for it now.')
+  expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
+  for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
+})
+
+const ERR = { id: 'abc123', severity: 'warning', source: 'background reviews', message: 'Background review of x #1: a step was refused: git log',
+  detail: 'git -C /w log --oneline -3', fixHint: 'The session went on without it.', link: 'https://example.test/pull/1', failingSince: '2026-10-06T17:52:29Z', count: 1 }
+
+test('new PR Watch errors go to this session as a prompt of their own, then are acknowledged, only while the board is open', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR] })
+  await start($)
+  await clock.advance(30000)
+  expect(calls.runs.some((a) => String(a[1]).endsWith('/errorwatch.py'))).toBe(false)     // closed: nothing taken
+  await $.command.run({ command: 'devboard', args: '' })
+  await $.ui.mount({ ...pane(80), surface: 'terminal' })
+  await clock.advance(30000)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toMatch(/^The dev board: PR Watch wrote 1 new error record \(now acknowledged in its Errors panel\)\./)
+  expect(calls.prompts[0]).toMatch(/- \[warning\] background reviews: Background review of x #1: a step was refused: git log \(since 17:52 UTC, 1×\)\n  detail: git -C \/w log --oneline -3\n  fix hint: The session went on without it\.\n  link: https:\/\/example\.test\/pull\/1/)
+  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--ack', 'abc123']])
+  expect(calls.toasts).toContain('Dev board: 1 new PR Watch error handed to this session.')
+  await clock.advance(30000)
+  expect(calls.prompts.length).toBe(1)                                                     // nothing new: nothing sent
+})
+
+test('a hand-over that fails acknowledges nothing and makes them new again', async ($, on) => {
+  const { calls, clock } = stubs(on, [SHIPPING], { errors: [ERR], submit: 'the session is closing' })
+  await start($)
+  await $.command.run({ command: 'devboard', args: '' })
+  await $.ui.mount({ ...pane(80), surface: 'terminal' })
+  await clock.advance(30000)
+  expect(calls.runs.filter((a) => a[2] === '--ack')).toEqual([])
+  expect(calls.runs.filter((a) => a[2] === '--untake')).toEqual([['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--untake', 'abc123']])
 })

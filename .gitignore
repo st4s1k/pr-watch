@@ -32,3 +32,6 @@ shots/
 health.json
 health.json.tmp
 PAUSED
+.errors-told.json
+.errors-told.json.tmp
+.errors-told.json.lock

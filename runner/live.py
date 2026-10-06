@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Turns a headless Claude session's stream (claude -p --output-format stream-json --verbose) into one readable
-line per step, on the screen and in live.log, and writes the session's final answer to the file given:
+line per step, on the screen and in live.log, and writes the session's final answer to the file given (its session id
+in <file>.sid, for run-queue.sh to resume it; its own steps in <file>.live, for the dev board's Watch):
 
     claude -p ... --output-format stream-json --verbose | live.py <answer file> <label>
 
@@ -41,11 +42,13 @@ def what(tool, given):
 def main():
     answer_file, label = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "session"
     live = open(LIVE, "a", buffering=1)
+    own = open(answer_file + ".live", "a", buffering=1)
 
     def say(kind, text):
         line = f"{time.strftime('%H:%M')} {kind:<6} {short(text)}"
         print(line, flush=True)
         live.write(line + "\n")
+        own.write(line + "\n")
 
     say("start", f"{label} session")
     answer, sid = "", ""

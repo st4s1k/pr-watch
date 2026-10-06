@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### end-pass approves again when dismissing the lock dropped the earlier approval
+- **Fixed** A pass that approves a PR you approved earlier at the same head now approves again. Before, end-pass said
+  "already approved at this head" and posted nothing, but the pass's own lock, dismissed after that approval, is the
+  review GitHub counted, so the PR asked for a review. Now end-pass reads your latest approval, change request or
+  dismissal (a comment counts for nothing, as on GitHub) and posts the approval before the triage note.
+
 ## v1.91.1 · 2026-10-07
 
 ### A run by test name works again

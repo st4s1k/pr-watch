@@ -102,6 +102,7 @@ from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh,
                          gh_text, give_up, out_of_reach, reach)
 from core.host import Host  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402,F401
+from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from errors import api as errors_api  # noqa: E402
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
@@ -214,7 +215,6 @@ GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-
 # reviewing the footer I found ...") is not one.
 LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
 FINISHED_HEAD = re.compile(r"###[ \t]+[^\w\s]+[ \t]+reviewed:")
-DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states GitHub counts; COMMENTED is not one
 # The old guard's plain comment on a PR your own change request blocked ("note"), hidden at its end: the sweep
 # after an update folds it away.
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
@@ -1408,14 +1408,10 @@ def _running(pid, group):
     return False
 
 
-def by_time(reviews):
-    return sorted(reviews, key=lambda r: (r.get("submitted_at") or "", r["id"]))
-
-
 def standing_hold(reviews, me):
     """The old guard's request that blocks the PR now, or None. GitHub counts only a reviewer's latest decisive
     review (APPROVED, CHANGES_REQUESTED, DISMISSED): it blocks when it is one of the guard's requests."""
-    decisive = [r for r in by_time(reviews) if r["user"]["login"] == me and r["state"] in DECISIVE]
+    decisive = decisive_of(reviews, me)
     if decisive and decisive[-1]["state"] == "CHANGES_REQUESTED" and is_guard_ask(decisive[-1]):
         return decisive[-1]
     return None
@@ -1426,8 +1422,7 @@ def open_finding(reviews, login):
     review, with the old Stale-main guard's holds left out (standing or dismissed: they say nothing about the
     code), is a CHANGES_REQUESTED that is not a review lock. A hold posted on top of it, or dismissed on top
     of it, does not hide it."""
-    decisive = [r for r in by_time(reviews) if r["user"]["login"] == login and r["state"] in DECISIVE
-                and not is_guard_ask(r)]
+    decisive = [r for r in decisive_of(reviews, login) if not is_guard_ask(r)]
     last = decisive[-1] if decisive else None
     return last if last and last["state"] == "CHANGES_REQUESTED" and not is_lock(last) else None
 

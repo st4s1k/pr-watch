@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-end-pass approves again when dismissing the lock dropped the earlier approval.
+Every tracked file is in a job group again (test_jobfiles.Groups).
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,25 +43,12 @@ end-pass approves again when dismissing the lock dropped the earlier approval.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **end-pass approves again when dismissing the lock dropped the earlier approval.** *(S · bug)* Found by a background
-   review on 2026-10-06 23:15 (a repo's PR #81; the dev board handed the Errors record to the dev session: the review
-   tried to write its workaround into the installed pr-review skill, which is refused, rightly). end-pass --verdict
-   approve printed "already approved at this head: nothing more posted", yet the PR's reviewDecision was
-   REVIEW_REQUIRED: the review approved again by hand and reposted the triage note last. Why: bin/watch-prs.py
-   approval_problem() returns ALREADY when our latest non-dismissed review is an approval at this head, but GitHub
-   counts a reviewer's latest review, and the pass's own "reviewing" lock (a REQUEST_CHANGES, dismissed at the end) is
-   later than that approval, so dismissing it leaves no approval that counts (the skill's §5: "Dismissing the marker
-   also drops an earlier approval"). Fix: ALREADY only when our latest review of any state is that approval (or read
-   reviewDecision after the dismissal); else post the approval again and keep the triage note last. Tests: an approval
-   at the head, then a lock dismissed after it: end-pass posts the approval again and the note stays last; an approval
-   with nothing after it: nothing posted, as today.
-
-2. **Every tracked file is in a job group again (test_jobfiles.Groups).** *(S · bug)* Fails on v1.90.2 and v1.90.3 in the
+1. **Every tracked file is in a job group again (test_jobfiles.Groups).** *(S · bug)* Fails on v1.90.2 and v1.90.3 in the
    full run (the rerun could not run: see "A run by test name works again"): "None not found in ('jobs', 'app') : add
    it to JOB_PATHS or APP_PATHS" for a file the plugin foundation (8cb5cb3) added. Fix: put each new file in its group
    (bin/jobfiles.py JOB_PATHS or APP_PATHS) as the test asks. Alone: `tests/run.sh test_jobfiles.Groups`.
 
-3. **The Stale main pill opens the PR, where Update branch is, not the run on main.** *(S · bug)* The maintainer
+2. **The Stale main pill opens the PR, where Update branch is, not the run on main.** *(S · bug)* The maintainer
    (2026-10-07), on a PR card's red "Stale main" pill: clicking it opened the repo's Stale Main Check run on main
    (a green run of main's push, nothing about this PR). The status's own link points there (the workflow on main
    posts it), so pr-watch must not use it: the pill opens the PR's page (GitHub's Update branch button), on every
@@ -69,7 +56,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    update this branch so the checks run on it"). A green Stale main keeps no link. Tests: a red Stale main's pill
    links to the PR's URL with the status's words as its title; the run's URL appears nowhere on the card.
 
-4. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
+3. **An update never swaps the files under a running watcher check.** *(S · bug)* 2026-10-06 21:21:29Z: the update to
    v1.91.0 replaced bin/ while a watcher check ran on the old code; that check then imported channeljoin, which the
    release had removed: "background failed: No module named 'channeljoin'" (an error record, health's background
    red for a cycle); the next checks ran on the new code. Any release that removes or renames a module can do it.

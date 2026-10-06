@@ -871,8 +871,8 @@ What GitHub allows, tested on Enterprise 3.17:
   `<watch-prs.py> hide <repo> <pr> <review id>` does it, with the REST id.
 - **Dismissing the marker also drops an earlier approval of yours.** The dismissed review becomes your
   latest, so `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`; the old approval does not come
-  back. On a PR you approved in an earlier round, re-approve at the end if nothing is outstanding.
-  Seen once.
+  back. Seen once. `end-pass --verdict approve` knows it: on a PR you approved in an earlier round at the
+  same head, it approves again, before the triage note. Do not approve by hand after end-pass.
 - The dismissal **message is required and permanent** — it lands in a `review_dismissed` timeline event
   with no edit or delete API, and a dismissed review cannot be re-dismissed. Write the timestamped line
   the first time; there is no second chance at it.

@@ -154,6 +154,7 @@ import rangediff  # noqa: E402
 import rebase  # noqa: E402
 import refs  # noqa: E402
 import selfreview  # noqa: E402
+import reviewdecision  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
 import ticketkey  # noqa: E402
@@ -808,12 +809,11 @@ MARK_HINT = "Nothing to do: the next check may start another pass on this head b
 
 
 def approval_problem(repo, number, pr, head):
-    """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there
-    (end-pass run again)."""
+    """Why no approval may go up now, or None: its head moved since the pass read it, or ours is already there and
+    counts (end-pass run again; not when the pass's own lock was dismissed after it: bin/reviewdecision.py)."""
     if pr["headRefOid"] != head:
         return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
-    mine = [review for review in cardread.reviews_of(repo, number) if review["user"]["login"] == repo["me"]
-            and review["state"] != "DISMISSED"]
+    mine = reviewdecision.decisive_of(cardread.reviews_of(repo, number), repo["me"])
     if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
         return ALREADY
     return None

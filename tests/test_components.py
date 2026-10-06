@@ -308,6 +308,67 @@ class Components(unittest.TestCase):
         only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
         self.assertIn('class="aclist"', page.js(f"findingsUi.html({json.dumps(only)})"), "nothing found, the table stays")
 
+    def test_a_reviewing_card_lists_its_steps_and_what_the_review_did_and_folds_them_when_it_ends(self):
+        """Item: "A reviewing card shows the review's steps and what it did, live, as the GitHub status does"
+        (ui/cardsteps/): six rows, a spinner on the current one, each count, a skipped one's why; the fold of what the
+        review did; a skipped step's bar segment grey; once the review ended, one line "Reviewed · 4 steps done, 2
+        skipped", opened by a click."""
+        page = self.dashboard()
+        step = lambda name, what, state, actions=None, why=None: dict(name=name, what=what, state=state,  # noqa: E731
+                                                                      actions=actions, why=why)
+        none = "no ticket named in the branch, title or description"
+        lock = {"step": 3, "of": 6, "steps": [
+            step("Lock", "holds the merge while the review runs", "done", 3),
+            step("Ticket", "reads the story and its acceptance criteria", "skipped", why=none),
+            step("Code", "reads every changed file at the PR head", "working", 4),
+            step("Find", "looks for problems and tries to disprove each one", "waiting"),
+            step("Comments", "posts one comment per problem, on its line, with a fix", "waiting"),
+            step("Verdict", "posts the verdict and takes the lock off", "waiting")],
+            "did": [["Lock", "pr-watch bookkeeping (start of pass)", "to keep the lock and the status current", 3],
+                    ["Code", "read `values.yaml` at the PR head", "to see the new affinity defaults", 4]]}
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = cardSteps.running('api#158', "
+                        f"{json.dumps(lock)}); return [[...d.querySelectorAll('.cstep')].map(e => [e.className,"
+                        " e.querySelector('.cswhat').textContent, e.querySelector('.csstate').textContent]),"
+                        " !!d.querySelector('.cs-working .csmark svg.spin'), d.querySelector('.csfold summary').textContent,"
+                        " d.querySelector('.csfold').open, [...d.querySelectorAll('.csdid tbody tr')].map(e => e.textContent),"
+                        " d.querySelector('.csdid code').textContent]; })()")
+        self.assertEqual(drawn[0], [["cstep cs-done", "holds the merge while the review runs", "done · 3 actions"],
+                                    ["cstep cs-skipped", none, "skipped"],
+                                    ["cstep cs-working", "reads every changed file at the PR head", "working · 4 actions"],
+                                    ["cstep cs-waiting", "looks for problems and tries to disprove each one", "waiting"],
+                                    ["cstep cs-waiting", "posts one comment per problem, on its line, with a fix", "waiting"],
+                                    ["cstep cs-waiting", "posts the verdict and takes the lock off", "waiting"]])
+        self.assertEqual(drawn[1:], [True, "What the review did · 7 actions", False,
+                                     ["Lockpr-watch bookkeeping (start of pass)to keep the lock and the status current3",
+                                      "Coderead values.yaml at the PR headto see the new affinity defaults4"],
+                                     "values.yaml"])
+        self.assertEqual(page.js(f"cardSteps.bar({json.dumps(lock)})"), '<i class="done"></i><i class="skip"></i>'
+                         '<i class="now"></i><i class=""></i><i class=""></i><i class=""></i>', "a skipped step grey")
+        self.assertEqual(page.js("cardSteps.bar({step: 2, of: 6})"), '<i class="done"></i><i class="now"></i>'
+                         + '<i class=""></i>' * 4, "a lock read from GitHub: its step alone")
+        self.assertEqual(page.js("cardSteps.running('api#1', {step: 2, of: 6})"), "", "a pass run elsewhere: its line only")
+        done = {"title": "4 steps done, 2 skipped", "did": lock["did"], "steps": [
+            dict(one, state="skipped" if one["state"] == "skipped" or one["name"] == "Comments" else "done")
+            for one in lock["steps"]]}
+        folded = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = cardSteps.finished('api#158',"
+                         f" {json.dumps(done)}); const f = d.firstElementChild; return [f.tagName, f.open,"
+                         " f.querySelector('summary').textContent, f.querySelectorAll('.cstep').length,"
+                         " f.querySelectorAll('.cs-skipped').length]; })()")
+        self.assertEqual(folded, ["DETAILS", False, "Reviewed · 4 steps done, 2 skipped", 6, 2])
+        self.assertEqual(page.js("cardSteps.finished('api#1', null)"), "", "no finished pass here: nothing")
+        shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0];"
+                        f" Object.assign(pr, {{turn: 'reviewing', lock: {json.dumps(lock)}}}); renderPrs();"
+                        " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`);"
+                        " return [card.querySelectorAll('.csteps .cstep').length, card.querySelectorAll('.lockbox .bar i.skip').length]; })()")
+        self.assertEqual(shown, [6, 1], "a reviewing card on the page lists them under its line")
+        mine = [{"repo": "api", "number": 199, "background": {"phase": "reviewing", "progress": {"step": 2}}},
+                {"repo": "api", "number": 7, "background": {"phase": "open"}}]
+        followed = page.js(f"(() => {{ const prs = {json.dumps(mine)}, cards = {{'api#199': {{lock: {json.dumps(lock)}}},"
+                           " 'api#7': {lock: {step: 1}}}; const first = cardSteps.follow(prs, cards),"
+                           " again = cardSteps.follow(prs, cards); return [first, again, prs[0].background.progress.step,"
+                           " prs[1].background.progress || null]; })()")
+        self.assertEqual(followed, [True, False, 3, None], "your private reviews' cards follow the stream, once a change")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

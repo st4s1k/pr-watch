@@ -201,10 +201,6 @@ pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size:
 .lockbox.slow .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
 .owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
 header { gap: 12px; }
-.bar { display: inline-flex; gap: 3px; }
-.bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
-.bar i.done { background: var(--green); } .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
-.lockbox.slow .bar i.now { background: var(--amber); animation: none; } .lockbox.stuck .bar i.now { background: var(--red); animation: none; }
 @keyframes pulse { 50% { opacity: .45; } }
 .lockbox .waiting { color: var(--muted); width: 100%; }
 .bgline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }   /* a background session */
@@ -1357,7 +1353,7 @@ function lockHtml(pr) {
   // a lock seen only on GitHub (a pass run by hand elsewhere) is as fresh as the check that read it: quiet until then
   const quiet = !lock.local && pr.readAt ? Math.max(0, age - (secondsSince(pr.readAt) ?? 0)) : age;
   const level = asking ? "slow" : !lock.changedAt ? "ok" : quiet >= L.lockStuck ? "stuck" : quiet >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
-  const segs = Array.from({length: lock.of || 6}, (_, i) => `<i class="${lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : ""}"></i>`).join("");
+  const segs = cardSteps.bar(lock);                     // a skipped step grey (ui/cardsteps/)
   let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : pr.liveLock ? "Reviewing now"
     : asking ? "May be waiting for your answer" : "Starting in the background";
   if (level === "slow" && !asking) what = `Reviewing · no update ${span(quiet)}`;
@@ -1445,7 +1441,8 @@ function cardOf(pr) {
     <div class="top"><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>${acts}</div>
     ${byline(pr)}
-    ${pr.turn === "reviewing" ? lockHtml(pr) : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr)}
+    ${pr.turn === "reviewing" ? lockHtml(pr) + cardSteps.running(key, pr.lock)
+    : why + (asked ? queuedHtml(pr) : said) + bgHtml(pr) + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed)}
     ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel
@@ -1677,7 +1674,8 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span><span class="mwhen">${whenText}</span>${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${pr.channel ? `<div class="chan" data-chan="${esc(pr.repo)}#${pr.number}"></div>` : ""}${findings}${hint || copyAll || fix ? `<div class="foot">${fix}${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
+    ? `<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${running ? cardSteps.running(key, b.progress)
+      : cardSteps.finished(key, (b || pr.past || {}).reviewed)}${pr.channel ? `<div class="chan" data-chan="${esc(pr.repo)}#${pr.number}"></div>` : ""}${findings}${hint || copyAll || fix ? `<div class="foot">${fix}${hint}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -1769,7 +1767,7 @@ function lineWhy(pr, running, again) {                  // in the words the card
   const parts = [];
   if (running) {
     const b = pr.background, lock = pr.lock || b.progress || {};
-    parts.push(b.conflict ? "Suggesting how to resolve its conflicts" : "Reviewing now");   // a private review has no steps: begun (its self-start) is all
+    parts.push(b.conflict ? "Suggesting how to resolve its conflicts" : "Reviewing now");   // a private review's steps: from its self-start on
     if (lock.step || !b.begun) parts.push(lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
     if (b.startedAt) parts.push(`since ${when(b.startedAt)}`);
   } else {
@@ -2488,6 +2486,7 @@ function bindButtons(root) {                            // a card's or a panel r
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
     export: b => exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
+  cardSteps.bind(root);                                 // the folds of a card's steps stay as you left them
 }
 async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
@@ -2887,6 +2886,7 @@ const HEARD = {
       if (!card || pr.turn !== "reviewing" || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
+    moved = cardSteps.follow(state.myPrs || [], live.cards) || moved;   // your private reviews' steps too
     if (moved) { patchedAt = Date.now(); const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
   },
   errors: e => {
@@ -4303,7 +4303,7 @@ const TOUR = [[
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you, smallest first. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
   {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on they are reviewed in their own queue once you stop pushing; Review now does not wait, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind its base (main, or the PR it builds on), or a conflict; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order.",

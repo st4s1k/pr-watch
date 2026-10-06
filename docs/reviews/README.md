@@ -341,6 +341,12 @@ While a session runs, it follows the watcher live with a background monitor on `
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 
+**The same on the card.** The status loop writes each step's count and the rows of What the review did into
+`<status>.steps.json` as they change, and `--final` the finished steps (also with no lock: `-`); the reviewing card
+reads them there (`bin/passcard.py`), never from GitHub. A private review has no lock: `self-start` writes its status
+file and starts the loop with `-` (Lock, Comments and Verdict skipped), its session rewrites the file at each step,
+and `self-end` keeps the finished steps (`bin/passloop.py`).
+
 ## Automatic review: on, off, or limited
 
 Not everyone has a large usage plan. So you decide how much the coding agent does by itself:

@@ -1,0 +1,24 @@
+/* A reviewing card's steps and what the review did (ui/cardsteps/cardsteps.js), and its step bar: a skipped step grey */
+@layer components {
+  .bar { display: inline-flex; gap: 3px; }
+  .bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
+  .bar i.done { background: var(--green); } .bar i.skip { background: var(--grey); }
+  .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
+  .lockbox.slow .bar i.now { background: var(--amber); animation: none; } .lockbox.stuck .bar i.now { background: var(--red); animation: none; }
+  .csteps { display: grid; grid-template-columns: 16px max-content 1fr max-content; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; }
+  .cstep { display: contents; }
+  .cstep .csmark { color: var(--muted); text-align: center; }
+  .cstep .csname { font-weight: 650; }
+  .cstep .cswhat { color: var(--muted); overflow-wrap: anywhere; }
+  .cstep .csstate { color: var(--muted); text-align: right; white-space: nowrap; }
+  .cs-done .csmark, .cs-done .csstate { color: var(--green); }
+  .cs-working .csmark, .cs-working .csname, .cs-working .csstate { color: var(--blue); }
+  .csteps .csfold { grid-column: 1 / -1; margin-top: 6px; }
+  .csfold { margin: 0 0 8px; font-size: 13px; }
+  .csfold > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+  .csfold[open] > .csteps { margin-top: 6px; }
+  .csdid { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
+  .csdid th { text-align: left; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .csdid th, .csdid td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  .csdid th:last-child, .csdid td:last-child { text-align: right; }
+}

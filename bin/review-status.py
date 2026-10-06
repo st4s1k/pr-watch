@@ -5,9 +5,9 @@ Usage (run in the background, keep the task id):
     review-status.py <repo> <pr> <marker-review-id> <status-file> [session-dir]
     review-status.py --final <repo> <pr> <marker-review-id> <status-file> [session-dir]
 
-<marker-review-id>      the lock's review id; "-" for a pass without a lock (a Comments-only pass an older version
-                        started): the loop only keeps the card's counts (steps.json) and posts nothing, --final
-                        posts nothing.
+<marker-review-id>      the lock's review id; "-" for a pass without a lock (a private review, a lock already off):
+                        the loop only keeps the card's counts (steps.json), reads and posts nothing, --final only
+                        saves the card's finished steps.
 
 <repo>                  owner/repo, host/owner/repo, or a short name from config.json.
 
@@ -44,20 +44,20 @@ When to push:
   - otherwise on a heartbeat that refreshes the "Updated" time:
     60 s, + 10 s per check running, + 30 s while a Maven build runs here, at most 180 s.
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
-The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes the running step's
-count into <status-file>.steps.json ("shown") as soon as it changes: the dashboard's card follows it as it changes.
+The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes each step's count and
+the rows of "What the review did" into <status-file>.steps.json ("shown") as soon as they change: the dashboard's
+card follows them (bin/passcard.py).
 Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
 --final pushes the finished body once, every step done, one line with the rest folded, prints the time it
 finished and exits. Run it after stopping the loop and right before the lock is dismissed:
 the lock is taken off in the last step, so the loop itself can never show that step done. The step
-counts come from <status-file>.steps.json, which the loop keeps. FINAL=1 does the same (older callers).
+counts come from <status-file>.steps.json, which the loop keeps; the card's finished steps go there too
+("finished", not with DRY_RUN=1). FINAL=1 does the same (older callers).
 """
 import glob
 import json
 import os
-import re
-import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -69,9 +69,12 @@ no_lock = marker == "-"                                 # a pass without a lock 
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import passloop  # noqa: E402
 import prwatch  # noqa: E402
 import reviewsteps  # noqa: E402
-from reviewsteps import REVIEW_STEPS, DONE, WORKING, coloured, plural, step_state  # noqa: E402
+from reviewsteps import REVIEW_STEPS, DONE, WORKING, coloured, plural  # noqa: E402
+from reviewactions import (MAX_ROWS, SessionLog, actions_fold, card_did, count_tool_calls, counts, fold,  # noqa: E402
+                           per_step)
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
 else:
@@ -92,38 +95,6 @@ dry_run = os.environ.get("DRY_RUN") == "1"
 PHASE_NAMES = {"Find": "Looking for problems", "Verify": "Checking each finding", "Critic": "Looking for gaps"}
 
 
-def tool_calls(lines, seen=None, refused=None):
-    """[(tool name, its input, the session's folder, its id)] of every tool call in these log lines, each once (a
-    call's line can be written again: it is known by its id). The ids of the calls the session's why hook refused
-    (background.py why) go into `refused`: they never ran."""
-    seen = set() if seen is None else seen
-    refused = set() if refused is None else refused
-    calls, said = [], prwatch.WHY_ASKED                   # words json writes as they are: no dash in them
-    for line in lines:
-        if '"tool_use"' not in line and said not in line:
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        content = (row.get("message") or {}).get("content")
-        for block in content if isinstance(content, list) else []:
-            if isinstance(block, dict) and block.get("type") == "tool_result":
-                text = json.dumps(block.get("content"))
-                if said in text and (block.get("is_error") or "PreToolUse" in text):   # the hook's refusal
-                    refused.add(block.get("tool_use_id"))
-            if isinstance(block, dict) and block.get("type") == "tool_use":
-                if block.get("id") is not None and block["id"] in seen:
-                    continue
-                seen.add(block.get("id"))
-                calls.append((block.get("name") or "", block.get("input") or {}, row.get("cwd") or "", block.get("id")))
-    return calls
-
-
-def count_tool_calls(lines):
-    return len(tool_calls(lines))
-
-
 def agent_calls(agent_file):
     try:
         with open(agent_file) as lines:
@@ -132,261 +103,10 @@ def agent_calls(agent_file):
         return 0
 
 
-class SessionLog:
-    """The session's own tool calls (`listed`), reading only what was appended since the last look."""
-
-    def __init__(self, path):
-        self.path, self.offset, self.listed, self.seen, self.refused = path, 0, [], set(), set()
-
-    def calls(self):
-        if not self.path:
-            return 0
-        try:
-            with open(self.path, errors="replace") as log:
-                log.seek(self.offset)
-                chunk = log.read()
-        except OSError:
-            return len(self.listed)
-        complete = chunk[:chunk.rfind("\n") + 1]
-        self.offset += len(complete.encode())
-        self.listed += tool_calls(complete.splitlines(), self.seen, self.refused)
-        return len(self.listed)
-
-
-# ---------- what the review did: every action of the pass, in plain words, per step ----------
-BOOK = "bookkeeping"
-HOME = os.path.expanduser("~").rstrip("/")
-USER = os.path.basename(HOME)
-TICKET_FILE = re.compile(r"/([A-Z][A-Z0-9]+-\d+)\.xml$")
-PASS_END = re.compile(r"watch-prs\.py['\"]?\s+(?:release|end-pass)\b|review-status\.py['\"]?\s+--final\b")
-FINDING_CHECK = re.compile(r"\b(?:verify|verifies|disprove|finding|critic)", re.I)
-VERDICT = re.compile(r"\b(?:bugs?|buggy|broken|breaks|leaks?|leaking|wrong|incorrect|missing|vulnerab\w*|unsafe|insecure"
-                     r"|flaw\w*)\b", re.I)             # a suspicion said as a fact: only a verified comment says it
-WHY = prwatch.WHY                                      # "<what it does> — to <why>", as the skill asks
-TICKET_WHY = "to know what the PR must do"
-BOOK_WHY = "to keep the lock and the status current"
-LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
-MAX_ROWS = 15
 BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
 POLL = max(0.05, float(os.environ.get("PR_WATCH_STATUS_POLL") or 5))   # seconds between two looks at the local files
 MILESTONE_PUSH = 15                                    # a detail, waiting or workflow change pushes at most this often
 COUNT_PUSH = 20                                        # a count that moved, alone, pushes the lock at most this often
-_TOPLEVEL = {}
-
-
-def checkout_root(folder):
-    """The top of the git checkout a session runs in (its folder itself when it is none); never the home folder or
-    one above it, where every path of this Mac would look repo-relative."""
-    folder = os.path.normpath(folder or "/")
-    if folder not in _TOPLEVEL:
-        found = prwatch.outside(["git", "-C", folder, "rev-parse", "--show-toplevel"], timeout=30)
-        top = found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else folder
-        _TOPLEVEL[folder] = None if (HOME + "/").startswith(top.rstrip("/") + "/") else top
-    return _TOPLEVEL[folder]
-
-
-def repo_path(path, roots):
-    """A path inside the checkout, repo-relative; None for any other (it would name this Mac's folders)."""
-    path = os.path.normpath(str(path or ""))
-    for root in roots:
-        if path.startswith(root.rstrip("/") + "/"):
-            return path[len(root.rstrip("/")) + 1:]
-    return None
-
-
-def plain(said, roots):
-    """The session's own words for a command, with this Mac's paths and user name taken out."""
-    if not said:
-        return ""
-    said = LOCAL_PATH.sub(lambda found: repo_path(found.group(0).replace("~", HOME, 1), roots) or "a local file", said)
-    if len(USER) > 2:
-        said = re.sub(re.escape(USER), "…", said, flags=re.I)
-    said = " ".join(said.split())[:90]
-    return said[:1].lower() + said[1:]
-
-
-def described(said, roots):
-    """(what it did, why) from the session's "<what it does> — to <why>": the why is what the review wanted to know,
-    dropped when it reads as a verdict (an old description has none: an empty why)."""
-    what, why = (WHY.split(said, 1) + [""])[:2]
-    why = "" if VERDICT.search(why) else why
-    return plain(what, roots), plain(why, roots)
-
-
-def posted(command):
-    """What a command that writes on GitHub posted, in fixed words (never the text it posted: a finding's text
-    belongs on its line)."""
-    if "event=APPROVE" in command:
-        return "approve the PR"
-    if "/replies" in command:
-        return "reply to a comment"
-    if re.search(r"\bresolve\b|resolveReviewThread", command):
-        return "resolve a thread"
-    if re.search(r"-X\s*DELETE", command):
-        return "delete an old comment"
-    if re.search(r"issues/\d+/comments", command):
-        return "post the triage note"
-    if re.search(r"pulls/\d+/reviews\b", command):
-        return "post the review with its comments"
-    if re.search(r"pulls/\d+/comments", command):
-        return "post a comment on a line"
-    return None
-
-
-def action(name, given, roots):
-    """(kind, what it did, why) for one tool call; the why is "" when nothing says it. Kinds: read, search, check,
-    post, helper, ticket, and BOOK for pr-watch's own bookkeeping (setup lookups, claim, lock, status, review notes,
-    end of pass)."""
-    kind, what, *why = act(name, given, roots)
-    return kind, what, BOOK_WHY if kind == BOOK else (why[0] if why else "")
-
-
-def act(name, given, roots):
-    """(kind, what it did) or (kind, what it did, why) for one tool call."""
-    if name in ("Read", "NotebookRead"):
-        path = str(given.get("file_path") or given.get("notebook_path") or "")
-        key = TICKET_FILE.search(path)
-        if key:
-            return "ticket", f"read the ticket {key.group(1)}", TICKET_WHY
-        inside = repo_path(path, roots)
-        if inside:
-            return "read", f"read `{inside}`"
-        if "/tool-results/" in path:
-            return "check", "read a long command output again"
-        return BOOK, "review notes"
-    if name in ("Grep", "Glob"):
-        pattern, folder = str(given.get("pattern") or ""), given.get("path") or ""
-        where = repo_path(folder, roots) if folder else ""
-        if where is None and os.path.normpath(folder) not in roots or LOCAL_PATH.search(pattern) or HOME in pattern:
-            return BOOK, "review notes"
-        verb = "searched the code for" if name == "Grep" else "looked for files named"
-        return "search", f'{verb} "{pattern[:60]}"' + (f" in {where}" if where else "")
-    if name in ("Agent", "Task"):
-        said = str(given.get("description") or "").strip()
-        if not said or FINDING_CHECK.search(said):
-            return "helper", "a helper agent: checks one finding" if said else "a helper agent"
-        what, why = described(said, roots)
-        return "helper", "a helper agent: " + what, why
-    if name == "Workflow":
-        return "helper", "a workflow of helper agents"
-    if name == "Skill":
-        if "jira" in str(given.get("skill")):
-            return "ticket", "used the jira-ticket skill", TICKET_WHY
-        return BOOK, "session"
-    if name in ("WebFetch", "WebSearch"):
-        return "check", "looked something up on the web"
-    if name != "Bash":
-        return BOOK, "status" if name in ("Write", "Edit", "MultiEdit", "TaskStop") else "session"
-    command, said = str(given.get("command") or ""), str(given.get("description") or "").strip()
-    for pattern, what in ((r"watch-prs\.py['\"]?\s+start-pass\b", "start of pass"),
-                          (r"watch-prs\.py['\"]?\s+claim\b", "claim"),
-                          (r"watch-prs\.py['\"]?\s+(?:release|mark|end-pass)\b", "end of pass"),
-                          (r"watch-prs\.py['\"]?\s+(?:hide|tidy)\b|/dismissals|minimizeComment|REQUEST_CHANGES",
-                           "lock"),
-                          (r"review-status\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
-                          (r"config\.sh|gh\s+repo\s+view|gh\s+auth\b", "setup")):
-        if re.search(pattern, command):
-            return BOOK, what
-    if re.search(r"watch-prs\.py['\"]?\s+threads\b", command):
-        return "check", "read the review threads"
-    if re.search(r"watch-prs\.py['\"]?\s+resolve\b", command) or prwatch.gh_writes(command):
-        return "post", posted(command) or "post on the PR"
-    if said and FINDING_CHECK.search(said):
-        return "check", "checked a finding"               # the session's words may carry the finding: not shown
-    if said:
-        return "check", *described(said, roots)
-    if re.search(r"gh pr diff|git diff", command):
-        return "check", "read the diff"
-    if "gh pr checks" in command:
-        return "check", "read the CI checks"
-    return "check", "ran a command"
-
-
-def pass_start(calls, before):
-    """Where this pass began in the session log, before its loop started at `before`: the pr-review skill loaded, or
-    else its first settings lookup, or else its start-pass, claim or lock; never before the last pass that ended in the session.
-    A session a person opened holds their own work too, and may review one PR after another."""
-    command = lambda index: str(calls[index][1].get("command") or "") if calls[index][0] == "Bash" else ""
-    anchor = next((index for index in range(before - 1, -1, -1)
-                   if re.search(r"watch-prs\.py['\"]?\s+(?:claim|start-pass)\b|REQUEST_CHANGES", command(index))), None)
-    if anchor is None:
-        return before
-    ended = max((index + 1 for index in range(anchor) if PASS_END.search(command(index))), default=0)
-    skill = [index for index in range(ended, anchor)
-             if calls[index][0] == "Skill" and "pr-review" in str(calls[index][1].get("skill"))]
-    lookup = [index for index in range(ended, anchor) if re.search(r"config\.sh", command(index))]
-    if skill:
-        return skill[-1]
-    return lookup[0] if lookup else anchor
-
-
-def per_step(calls, starts, refused=()):
-    """{step: [(kind, what it did, why)]}: each call in the step it happened in, but the `refused` ones (they never
-    ran). Step 1 begins where the pass did (the loop starts after the lock, so it never saw step 1 begin); a call in a
-    step the status never named counts in the step before it."""
-    begins = dict(starts)
-    begins[1] = pass_start(calls, min(begins.values(), default=len(calls)))
-    order = sorted(begins)
-    roots = {root for root in {checkout_root(folder) for _, _, folder, _ in calls if folder} if root}
-    steps = {number: [] for number in begins}
-    for index, (name, given, _, key) in enumerate(calls):
-        if index < begins[1] or key in refused:
-            continue
-        step = max(number for number in order if index >= begins[number] or number == 1)
-        steps[step].append(action(name, given, roots))
-    if not steps[1]:
-        del steps[1]                        # no claim or lock in the log before the loop: step 1 is not known
-    return steps
-
-
-def cell_text(text):
-    """Text for a table cell that renders as written: a backslash or pipe cannot break the row, HTML or math cannot
-    start, and "@Transactional" is no mention of a GitHub user."""
-    return (str(text).replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
-            .replace("$", "&#36;").replace("@", "@\u2060").replace("\n", " "))
-
-
-def actions_table(done, limit):
-    """One step's actions: "What it did | Why | ×", repeats of the same what and why merged, pr-watch's bookkeeping
-    one row, at most `limit` rows then "and N more". The × column adds up to the step's count. No row of the review's
-    own with a why (an older pass, a step of only bookkeeping): no Why column, so its heading never squeezes."""
-    rows, book = {}, {}
-    for kind, text, why in done:
-        if kind == BOOK:
-            book[text] = book.get(text, 0) + 1
-        else:
-            rows[(text, why)] = rows.get((text, why), 0) + 1
-    whys = any(why for _, why in rows)
-    row = lambda text, why, count: f"| {text} | {why} | {count} |" if whys else f"| {text} | {count} |"
-    lines = ["| What it did | Why | × |", "|---|---|---|"] if whys else ["| What it did | × |", "|---|---|"]
-    listed = list(rows.items())
-    shown = listed if len(listed) <= limit else listed[:max(0, limit - 1)]
-    lines += [row(cell_text(text), cell_text(why), count) for (text, why), count in shown]
-    rest = listed[len(shown):]
-    if rest:
-        lines.append(row(f"and {len(rest)} more", "…", sum(count for _, count in rest)))
-    if book:
-        lines.append(row(f"pr-watch bookkeeping ({', '.join(book)})", BOOK_WHY, sum(book.values())))
-    return "\n".join(lines)
-
-
-def fold(summary, inner, is_open=False):
-    """A fold GitHub keeps: each level indented with <dl><dd> (a quote block greys the text), a <br> gap first."""
-    return (f"<details{' open' if is_open else ''}><summary>{summary}</summary>\n<dl><dd>\n<br>\n\n{inner}\n\n"
-            f"</dd></dl>\n</details>")
-
-
-def actions_fold(steps, current=None, limit=MAX_ROWS):
-    """The folded "What the review did": one fold per step that had actions, the running step's open."""
-    parts = []
-    for number, (name, _) in enumerate(REVIEW_STEPS, start=1):
-        if not steps.get(number):
-            continue
-        state = coloured(step_state(number, steps, current), "orange" if number == current else "green")
-        parts.append(fold(f"<b>{number}. {name}</b> · {state}", actions_table(steps[number], limit),
-                          is_open=number == current))
-    total = sum(len(done) for done in steps.values())
-    return fold(f"<b>What the review did</b> ({plural(total, 'action')})", "\n\n".join(parts)) if parts else ""
 
 
 def within_limit(build):
@@ -550,19 +270,9 @@ def pr_state():
                            timeout=60).stdout.strip()
 
 
-def pass_record():
-    """What start-pass kept of this pass ({session, repo, pr, marker, ...}), or {} for a loop a session started."""
-    try:
-        with open(status + ".pass.json") as source:
-            record = json.load(source)
-        return record if isinstance(record, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
 def where():
     """"api PR 215" for the records, and the PR's link."""
-    name = pass_record().get("repo") or repo
+    name = passloop.pass_record(status).get("repo") or repo
     return f"{name} PR {pr}", f"https://{os.environ.get('GH_HOST') or 'github.com'}/{repo}/pull/{pr}", name
 
 
@@ -606,7 +316,7 @@ def give_up(minutes):
         os.remove(status)                               # the card and "a review is running" end with it
     except OSError:
         pass
-    session = pass_record().get("session")
+    session = passloop.pass_record(status).get("session")
     if session:                                         # the claim, the watcher told, the dismissed lock folded away
         released = prwatch.outside([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                                  "watch-prs.py"), "release", name, str(pr), session],
@@ -648,19 +358,21 @@ def load_starts():
     return {int(step): calls for step, calls in saved["starts"].items()}
 
 
-def save_starts(starts, shown=None):
-    """`shown`: {step, actions} the running lock shows now; the dashboard's reviewing card reads it, so the page and
-    the lock count the same."""
+def save_starts(starts, shown=None, finished=None):
+    """`shown`: {step, actions, counts, did} the running lock shows now; the dashboard's reviewing card reads it, so the
+    page and the lock count the same. `finished`: the card's steps once the pass ended (reviewsteps.finished_card(),
+    with "did"), kept until the next pass on the PR (start-pass, self-start)."""
     try:                                    # whole or not at all: the dashboard reads it at each change
         with open(status + ".steps.json.tmp", "w") as out:
-            json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {})), out)
+            json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {}),
+                           **({"finished": finished} if finished else {})), out)
         os.replace(status + ".steps.json.tmp", status + ".steps.json")
     except OSError:
         pass
 
 
-def final_body(moment):
-    """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
+def final_steps():
+    """(actions per step, where each step began) of the pass that ends: the loop's saved starts, the session's log."""
     began = load_starts()
     saved = bool(began)                     # no saved step starts: which step an action was in is not known
     log = SessionLog(transcript)
@@ -671,23 +383,30 @@ def final_body(moment):
             began[current] = calls_now
     except OSError:
         pass
-    steps = per_step(log.listed, began, log.refused) if transcript and saved else {}
+    return (per_step(log.listed, began, log.refused) if transcript and saved else {}), began
+
+
+def final_body(moment, steps, began):
+    """One line, the rest folded: the steps table, and under it the folded "What the review did"."""
     table, skipped = reviewsteps.final_table(steps, began, reviewsteps.skipped(status))
-    title = (f"all {len(REVIEW_STEPS)} steps done" if not skipped
-             else f"{len(REVIEW_STEPS) - skipped} steps done, {skipped} skipped")
     total = sum(len(done) for done in steps.values())
     summary = f"<b>Steps and what the review did</b> ({plural(total, 'action')})" if total else "<b>Steps</b>"
-    return within_limit(lambda limit: f"### {DONE} reviewed: {title} · Finished {clock(moment)}\n\n" + fold(
-        summary, table + (f"\n\n{actions_fold(steps, None, limit)}" if total else "")))
+    head = f"### {DONE} reviewed: {reviewsteps.done_words(skipped)} · Finished {clock(moment)}\n\n"
+    return within_limit(lambda limit: head + fold(summary, table + (f"\n\n{actions_fold(steps, None, limit)}"
+                                                                    if total else "")))
 
 
 if final:
     moment = datetime.now(timezone.utc)
-    body = final_body(moment)
+    steps, began = final_steps()
+    body = final_body(moment, steps, began)
+    if not dry_run:                                     # the card's finished steps, also with no lock to update
+        save_starts(began, finished=dict(reviewsteps.finished_card(counts(steps), began, reviewsteps.skipped(status)),
+                                         did=card_did(steps)))
     if dry_run:
         print(body)
     elif no_lock:
-        print(f"no lock to update (a pass an older version started); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
+        print(f"no lock to update (a private review, or one with its lock off); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     elif pr_state() not in ENDED:                       # no answer: try the push all the same
         prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
                         timeout=120)
@@ -713,7 +432,8 @@ while os.path.exists(status):
     steps = (per_step(session_log.listed, {step: at for step, at in calls_at_start.items() if step <= current},
                       session_log.refused)
              if transcript and current is not None and current in calls_at_start else {})
-    shown = {"step": current, "actions": len(steps.get(current, []))} if steps else None
+    shown = {"step": current, "actions": len(steps.get(current, [])), "counts": counts(steps),
+             "did": card_did(steps)} if steps else None
     if current is not None and (saved_shown is False or shown != saved_shown):   # the card follows every action
         save_starts(calls_at_start, shown)
         saved_shown = shown
@@ -752,7 +472,7 @@ while os.path.exists(status):
             print(body)
             print(f"(next heartbeat {wait}s, running={running})")
             break
-        state = pr_state()
+        state = "OPEN" if no_lock else pr_state()      # no lock: the card's counts only, no GitHub read
         what, link, name = where()
         unread = f"{what}: the review's lock is not refreshed: GitHub did not answer"
         if state and misses >= MISSES:                  # it answers again

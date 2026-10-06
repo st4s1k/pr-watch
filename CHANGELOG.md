@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that the unit tests leave the temp folder clean passes again
+- **Fixed** The test that a run of the unit tests leaves nothing in the temp folder failed since "One reader of
+  GitHub" only because one of those unit tests failed: the test of a lock's age across checks, fixed just before
+  this. Nothing else in them writes outside their own folder. The test's checks are unchanged.
+- **Changed** When the unit tests it runs fail, the test's message now starts with their names, not a row of dots,
+  so the bug the tests job files names the real cause.
+
 ## v1.78.2 · 2026-10-06
 
 ### The test of a lock's age across checks passes again

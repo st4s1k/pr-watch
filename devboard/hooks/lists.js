@@ -113,8 +113,7 @@ export function waiting(d, w) {
   ])
 }
 
-// One session: its dot (a busy one pulses), its name, its state and age; under it what it waits for, else its folder,
-// and input typed into it and not sent, in amber
+// One session: its dot (a busy one pulses), its name, its state and age; under it what it waits for, else its folder
 function session(key, w, s, more = {}) {
   const dot = s.state === 'busy' ? { paint: 'dot', key: 'dot-' + key, color: 'success' }
     : { t: '●', ...(s.state === 'idle' ? { d: true } : s.state === 'running' ? { c: 'success' } : { c: 'warning' }) }
@@ -122,7 +121,6 @@ function session(key, w, s, more = {}) {
   const rows = [line(key, w, [dot, { t: ' ' + s.name, ...(more.bold ? { b: true } : {}) }],
     { right: s.state || age ? [{ t: (s.state || '') + age, c: 'inactive' }] : undefined, buttons: more.buttons })]
   if (s.detail || s.folder) rows.push(line(key + '-f', w, [{ t: '  ' + (s.detail || s.folder), d: true }]))
-  if (s.unsent) rows.push(line(key + '-u', w, [{ t: '  ✎ typed, not sent: ', c: 'warning' }, { t: s.unsent, c: 'warning' }]))
   return rows
 }
 
@@ -136,16 +134,16 @@ function group(key, w, title, count, rows, empty) {
 
 export function sessions(d, w, ui, wide) {
   const iw = inside(w)
-  const s = d.sessions || { runner: [], other: [], reviews: [] }
+  const s = d.sessions || { runner: [], other: [] }   // the installed PR Watch's own sessions are no development: not here
   const count = (state) => s.other.filter((o) => o.state === state).length
   const rest = s.other.length - count('busy') - count('idle')
   const head = eyebrow('ses-h', iw, 'Sessions',
     count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') +
-    ' · runner ' + s.runner.length + ' · PR Watch ' + s.reviews.filter((r) => r.kind !== 'timer').length,
+    ' · runner ' + s.runner.length,
     { buttons: [{ key: 'show', label: ui.sessions ? 'Hide' : 'Show' }, { key: 'log', label: ui.log ? 'Hide log' : 'Log' }] })
   if (!ui.sessions) return card('sessions', w, [head])
-  const cols = wide ? 3 : 1
-  const gw = wide ? Math.floor((iw - 2 * 2) / 3) : iw
+  const cols = wide ? 2 : 1
+  const gw = wide ? Math.floor((iw - 2) / 2) : iw
   const order = { busy: 0, blocked: 1, idle: 2 }
   const others = [...s.other].sort((a, b) => (order[a.state] ?? 1) - (order[b.state] ?? 1) || a.minutes - b.minutes)
   const shownOthers = others.slice(0, 8)
@@ -156,8 +154,6 @@ export function sessions(d, w, ui, wide) {
       { bold: true, buttons: [{ key: 'end-' + r.pid, label: 'End', end: r }] })),
       d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
         ? 'The tests job runs without a Claude session.' : 'No runner session now.'),
-    group('g-reviews', gw, 'PR Watch', s.reviews.filter((r) => r.kind !== 'timer').length,
-      s.reviews.flatMap((r, i) => session('rv' + i, gw, r)), 'No PR Watch sessions.'),
     group('g-yours', gw, 'Your pr-watch sessions', s.other.length, [
       ...shownOthers.flatMap((o) => session('s-' + (o.pid || o.name), gw, o)),
       ...(others.length > shownOthers.length ? [line('more', gw, [{ t: (others.length - shownOthers.length) + ' more', d: true }])] : []),

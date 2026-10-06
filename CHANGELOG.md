@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A review can mark a finding fixed locally
+- **Fixed** A review answering on a PR's channel could not mark a finding "fixed locally": the read of your local
+  work (bin/localreview.py) was committed without its run bit and refused to start, so the finding stayed open.
+  A test now checks that every script a review session runs is executable.
+
 ## v1.90.2 · 2026-10-06
 
 ### "Default" in Settings says what it is

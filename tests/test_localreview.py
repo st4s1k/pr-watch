@@ -126,6 +126,16 @@ class ReadsTheLocalWork(Base):
         self.assertFalse([rule for rule in tools if "git -C" in rule], "the folder is read by pr-watch's command only")
         self.assertIn("localreview.py", background.OWN_STEPS, "its description needs no why")
 
+    def test_the_read_runs_as_the_session_runs_it_a_command_not_python3(self):
+        self.fix_locally()                     # without its run bit it does not start (a session gets exit 126)
+        path = os.path.join(self.tmp, "config.json")
+        prwatch.write_json(path, self.config)
+        done = subprocess.run([os.path.join(REPO, "bin", "localreview.py"), "read", "api", "199"], capture_output=True,
+                              text=True, env=dict(os.environ, PR_WATCH_CONFIG=path))
+        self.assertEqual(done.returncode, 0, done.stderr or done.stdout)
+        self.assertIn("lines changed: src/db.py 4-5; src/retry.py 42", done.stdout)
+        self.assertEqual(self.record()["local"]["head"], self.head)
+
     def test_no_read_in_a_folder_on_another_branch_or_without_the_head_or_with_no_channel(self):
         git(self.clone, "checkout", "-q", "main")
         code, text = localreview.read(self.config, "api", 199)

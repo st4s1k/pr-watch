@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.93.0 · 2026-10-07
 
 ### A reply on a finding reads as written: its lines, its code, a long one folded.
 - **Fixed** A reply under a finding on a My PRs card keeps its lines, its lists and its code blocks, instead of one

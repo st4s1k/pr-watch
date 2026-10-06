@@ -5,7 +5,8 @@ The maintainer, 2026-10-06: "I want a separate queue for the bugs, given that we
 item is a block: "N. **title** ..." and its following lines; a list ends at the next "## " header. The tools' work.md
 has a Queue the same.
 
-    lane_of(text)          "bugs" for an item tagged *(<size> · bug)*, else "queue"
+    lane_of(text)          "bugs" for an item tagged *(<size> · bug)*, else "queue" (its tag wherever it sits: a long
+                           title puts it on the item's second line)
     read(text, lane)       (head, intro, items, tail); items are lists of lines
     write(head, intro, items, tail, lane)   the text with the list renumbered (a waiting list keeps its "- ")
     ensure_bugs(text)      the text with an empty Bugs list before the Queue when it has none

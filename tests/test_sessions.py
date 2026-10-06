@@ -519,6 +519,23 @@ class PassCommands(unittest.TestCase):
         self.assertEqual((self.claim_files(), self.box.state_file("review/api.json")), ([], ""))
         self.assertIn("released api PR 215", stopped.stdout)
 
+    def test_start_pass_full_is_review_now_s_full_review_at_a_head_reviewed(self):
+        """Item: Review now runs a full review, also at a head reviewed with nothing new since (bin/fullreview.py):
+        start-pass --full says so in place of since:, and keeps the rules for the earlier comments."""
+        os.makedirs(os.path.join(self.box.state, "review"), exist_ok=True)
+        with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
+            json.dump({"215": {"head": HEAD, "at": "2026-09-25T09:00:00Z", "ready": True, "clean": True}}, out)
+        wrong = self.watch("start-pass", "api", "215", "session-a", "--fast")
+        self.assertEqual((wrong.returncode, wrong.stderr),
+                         (1, "usage: watch-prs.py start-pass <repo> <pr> <session> [--full]\n"))
+        self.assertEqual(self.posted(), [], "nothing posted")
+        started = self.watch("start-pass", "api", "215", "session-a", "--full")
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertIn("pass: a full review (Review now): review the whole PR and its ticket as a first review, also at "
+                      "a head reviewed before; the earlier threads keep their rules: a resolved one is never raised "
+                      "again, and each old comment is kept honest", started.stdout)
+        self.assertNotIn("this pass is for what came since", started.stdout, "no since: line")
+
     def test_a_pass_that_finds_nothing_new_still_marks_and_the_pr_leaves_your_turn(self):
         """Item: a second pass at the head the first had marked found nothing new and ended with --no-mark; the mark
         stayed before the reply it read, and the card sat in Your turn with Review now, waiting on nothing. A pass
@@ -2422,20 +2439,12 @@ class Background(unittest.TestCase):
 
     def test_review_now_says_why_it_waits_or_does_not_start(self):
         self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}, max_lines=100))
-        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC
-        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))   # main moved after 203's approval
-        for number in (203, 203):                                           # the orders case: at once, at any hour
-            nothing = self.review_now(number, TZ="UTC")
-            self.assertEqual((nothing.returncode, nothing.stderr),
-                             (1, "api #203: nothing new since the last pass at 2030000\n"))
-        self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([], [], 0), "nothing queued, nothing counted")
         self.set_clock()                                                    # 10:00 UTC, in the hours
-        refused = {number: self.review_now(number, TZ="UTC") for number in (209, 199, 212, 203)}
+        refused = {number: self.review_now(number, TZ="UTC") for number in (209, 199, 212)}
         self.assertEqual([(found.returncode, found.stderr) for found in refused.values()],
                          [(1, "api #209: no review: it has 291 lines, over automatic review's limit of 100 "
                               "(⚙ Settings)\n"),
-                          (1, "api #199 is your own PR: no review\n"), (1, "api #212 is a draft: no review\n"),
-                          (1, "api #203: nothing new since the last pass at 2030000\n")])
+                          (1, "api #199 is your own PR: no review\n"), (1, "api #212 is a draft: no review\n")])
         self.box.edit_config(lambda c: c["auto_review"].update(max_lines=None, max_per_day=1))
         with open(os.path.join(self.box.state, "review-count.json"), "w") as out:   # today, here and in UTC
             json.dump({datetime.now().date().isoformat(): 1, datetime.now(timezone.utc).date().isoformat(): 1}, out)
@@ -2452,6 +2461,65 @@ class Background(unittest.TestCase):
         self.assertEqual(self.review_now(209, TZ="UTC").stderr, "api #209: session c1c2c3c4 reviews it now\n",
                          "a session you opened reviews it")
         self.assertEqual((self.queued(), self.box.tmux(), self.counted()), ([], [], counted), "none counted")
+
+    def prompt_for(self, number):
+        """The prompt of the last background pass started on api #<number>."""
+        return [arg for args in self.box.tmux() if args[0] == "new-session" for arg in args
+                if str(arg).startswith(f"Review PR {number} ")][-1]
+
+    def test_review_now_on_a_pr_reviewed_at_its_head_runs_a_full_review(self):
+        """Item: "I want a review button everywhere, so that I could manually trigger a full review, for others' and
+        mine PRs, on the PR card". api #203 is reviewed at its head with nothing new since (main moved after its
+        approval): Review now runs a pass at once, at any hour, counted, and its start-pass says it is a full one."""
+        self.box.edit_config(lambda c: c["auto_review"].update(hours={"from": "08:00", "to": "19:00"}))
+        self.set_clock(minutes=11 * 60)                                     # 21:00 UTC, outside the hours
+        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))
+        check = self.box.run(WATCH + ["check", "api", "203"], env={"PR_WATCH_NOW": self.clock})
+        self.assertNotIn("PR 203 ", check.stdout, "nothing new since its last pass")
+        now = self.review_now(203, TZ="UTC", FAKE_CLAUDE="hang")
+        self.assertEqual((now.returncode, now.stdout), (0, "api #203: review starting in the background\n"), now.stderr)
+        self.assertEqual((self.started(), self.counted()), (["pr-watch-api-203"], 1))
+        record = self.sessions()["pr-watch-api-203"]
+        self.assertTrue(record.get("asked"))
+        self.assertIn(f"start-pass api 203 {record['session']} --full (it claims", self.prompt_for(203))
+        self.assertIn("api PR 203: background review asked for from the terminal", self.box.state_file("actions.log"))
+
+    def test_review_now_in_the_queue_outlasts_a_check_with_nothing_new_and_starts(self):
+        """Pressed while the worker was busy: the check that runs before its turn finds nothing new on api #203, and
+        it stays in the queue (a Review now needs nothing new); its turn starts it as a full review."""
+        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))
+        self.box.put_state("background/queue.json", [{"repo": "api", "pr": 203, "lines": 8, "why": "auto",
+                                                      "at": "2026-09-25T09:59:00Z", "asked": True}])
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("pr-watch-api-203", self.started())
+        self.assertEqual([line for line in self.said() if line.startswith("api PR 203") and "not started" in line], [])
+        self.assertIn(" --full (it claims", self.prompt_for(203), "a full review")
+
+    def test_a_review_now_stopped_at_its_time_limit_is_tried_once_more_as_a_full_review(self):
+        """Its one more try waits in the queue through checks that find nothing new on api #203, and is full too."""
+        self.box.edit_config(lambda c: c["auto_review"].update(session_minutes=10))
+        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))
+        now = self.review_now(203, FAKE_CLAUDE="hang")
+        self.assertEqual(now.returncode, 0, now.stderr)
+        self.set_clock(minutes=10)
+        self.cycle(FAKE_CLAUDE="hang")                                      # stopped; 215, new, starts meanwhile
+        retry = [entry for entry in json.loads(self.box.state_file("background/queue.json")) if entry["pr"] == 203]
+        self.assertEqual([(entry.get("retried"), entry.get("full")) for entry in retry], [(True, True)])
+        self.stop(215)
+        self.set_clock(minutes=11)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started().count("pr-watch-api-203"), 2, self.started())
+        self.assertIn(" --full (it claims", self.prompt_for(203), "its one more try: a full review")
+
+    def test_go_first_alone_on_a_pr_reviewed_at_its_head_does_not_start_it(self):
+        """Go first only moves a pass ahead: in the queue at a head reviewed since, with nothing new, it leaves the
+        queue as before."""
+        self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))
+        self.box.put_state("background/queue.json", [{"repo": "api", "pr": 203, "lines": 8, "why": "auto",
+                                                      "at": "2026-09-25T09:59:00Z", "asked": True, "front": True}])
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertNotIn("pr-watch-api-203", self.started())
+        self.assertNotIn(203, self.queued())
 
     def test_a_step_the_session_was_refused_is_in_the_errors_panel_once(self):
         """Seen live: a background session was refused six steps (don't-ask mode), and nothing told the person."""
@@ -2898,14 +2966,20 @@ class PrivateReview(unittest.TestCase):
         folder = os.path.join(self.box.state, "claims")
         return [name for name in os.listdir(folder) if name.startswith("api.199.")] if os.path.isdir(folder) else []
 
-    def test_review_mine_refuses_another_s_pr_and_a_head_already_reviewed(self):
+    def test_review_mine_refuses_another_s_pr_and_runs_a_full_review_at_a_head_already_reviewed(self):
+        """Item: Review now on every card, a full review also of a head reviewed with nothing new since."""
         theirs = self.review_mine(209)
         self.assertEqual((theirs.returncode, theirs.stderr), (1, "api #209 is not yours: no private review\n"))
         self.review_mine()
         self.assertTrue(self.reviewed(MINE))
+        self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
         again = self.review_mine()
-        self.assertEqual(again.stderr, "api #199: already reviewed at 1990000; a new push or an edit of its description "
-                                       "gets a new review\n")
+        self.assertEqual((again.returncode, again.stdout), (0, "api #199: review starting in the background\n"),
+                         again.stderr)
+        self.assertTrue(self.box.wait_for(lambda: len(self.claude_args()) == 2, step=0.1), self.claude_args())
+        prompt = self.claude_args()[-1][0]
+        self.assertTrue(prompt.startswith("Review your own PR 199 "), "a full review, not a recheck: " + prompt[:60])
+        self.assertNotIn("--recheck", prompt)
         public = self.box.run([CTL, "review-now", "api", "199"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(public.stderr, "api #199 is your own PR: no review\n", "the public pass stays refused")
 

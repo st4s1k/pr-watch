@@ -561,6 +561,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{soon}({{startsByItself: true}})"),
                          ["Starts by itself #199", False],
                          "the next read queues it: it says so, no Review now (item: \"why do I have to do it manually?\")")
+        reviewed = "{current: true, review: {head: state.myPrs[0].head, reviewedAt: '2026-09-25T10:00:00Z', summary: '', fixed: [], findings: []}}"
+        self.assertTrue(page.js(f"{soon}({reviewed})[1]"), "reviewed at its head, nothing new: Review now is still there")
         self.assertEqual(page.js(f"{soon}({{startsByItself: false}})"), ["Not reviewed yet #199", True],
                          "automatic review off, Manual or a limit: Review now stays")
         self.assertRegex(page.js(f"{line}({waits.replace('auto', 'hours')})"), r"^Queued #199 · starts at ",
@@ -667,7 +669,10 @@ class Pages(unittest.TestCase):
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
         self.assertEqual(page.js("setMine(), [...document.querySelectorAll('.minecard .acts')].map(a => [a.closest('.card').id, a.textContent])"),
-                         [["mine-api-3", "Stop"], ["mine-api-5", "Review now"]], "a folded card keeps its button")
+                         [["mine-api-1", "Review now"], ["mine-api-2", "Review now"], ["mine-api-3", "Stop"],
+                          ["mine-api-5", "Review now"], ["mine-api-6", "Review now"]],
+                         "a folded card keeps its button; Review now on every card no review runs on or waits for "
+                         "(greyed here: reviews are off)")
         self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => getComputedStyle(document.getElementById(id)).marginBottom)"),
                          ["16px", "8px"], "16 px between open cards, 8 px between folded ones")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
@@ -4927,7 +4932,8 @@ class Pages(unittest.TestCase):
 
     def test_review_now_on_a_card_says_what_happens(self):
         """Seen live: a PR whose background pass was stopped had no way back from the dashboard but a new event.
-        Review now is on each Your turn card while reviews run in the background; what stops it is said on the card."""
+        Review now is on every card no review runs on, also in Author's turn (web #77, #80, #81: nothing new since
+        their passes): a full review; what stops it is said on the card."""
         box = Sandbox()                                   # its own server: api #215 and #209 wait, nothing runs
         self.addCleanup(box.close)
         box.background_on()
@@ -4937,7 +4943,9 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server(env={"FAKE_CLAUDE": "hang"})
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
         buttons = "[...document.querySelectorAll('[data-revnow]')].map(b => b.closest('.card').id)"
-        self.assertEqual(page.js(buttons), ["pr-api-215", "pr-api-209"], "on the Your turn cards only")
+        self.assertEqual(page.js(buttons), ["pr-api-215", "pr-api-209", "pr-web-77", "pr-web-80", "pr-web-81"],
+                         "on every card no review runs on: Your turn, and Author's turn too (item: a full review)")
+        self.assertIn("A full review of this PR", page.js("document.querySelector('#pr-web-77 [data-revnow]').title"))
         page.click("#pr-api-215 [data-revnow]")
         said = "api #215: no review: it has 2 lines, over automatic review's limit of 1 (⚙ Settings)"
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
@@ -4958,7 +4966,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(box.wait_for(lambda: "pr-watch-api-215" in box.state_file("background/sessions.json")))
         page.js("load()")
         page.wait("document.querySelector('#pr-api-215.card.reviewing') !== null")
-        self.assertEqual(page.js(buttons), ["pr-api-209"], "not on a card being reviewed")
+        self.assertEqual(page.js(buttons), ["pr-api-209", "pr-web-77", "pr-web-80", "pr-web-81"], "not on a card being reviewed")
         for theme in ("light", "dark"):                   # a quiet link, readable on the card
             page.js(f"applyTheme('{theme}')")
             colour = page.js("getComputedStyle(document.querySelector('#pr-api-209 [data-revnow]')).color")
@@ -4969,7 +4977,7 @@ class Pages(unittest.TestCase):
         box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": just}])  # 209 waits in line
         page.js("load()")
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === 'review: next in the background'")
-        self.assertEqual(page.js("[...document.querySelectorAll('[data-revnow]')].map(b => b.textContent)"), ["Go first"],
+        self.assertEqual(page.js("[...document.querySelectorAll('[data-revnow]')].map(b => b.textContent)"), ["Go first"] + ["Review now"] * 3,
                          "a card already in line: Go first")
         waited = (datetime.now(timezone.utc) - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
         box.put_state("background/queue.json",   # in line 20 min: it goes first
@@ -4981,7 +4989,7 @@ class Pages(unittest.TestCase):
                       [{"repo": "api", "pr": 209, "lines": 291, "why": "hours", "at": "2026-09-25T22:00:00Z"}])
         page.js("load()")
         page.wait("((document.querySelector('#pr-api-209 .pills .note') || {}).textContent || '').startsWith('review: at ')")
-        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the hours")
+        self.assertEqual(page.js(buttons), ["pr-api-209", "pr-web-77", "pr-web-80", "pr-web-81"], "Review now does not wait for the hours")
         box.edit_config(lambda c: c["auto_review"].update(quiet_minutes=5))   # 209's last event 2 min ago
         last = datetime.now(timezone.utc) - timedelta(minutes=2, seconds=5)
         box.put_state("background/queue.json", [{"repo": "api", "pr": 209, "lines": 291, "why": "auto", "at": last.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -4991,7 +4999,7 @@ class Pages(unittest.TestCase):
         page.wait("(document.querySelector('#pr-api-209 .pills .note') || {}).textContent === "
                   f"'waits: 2 of your 3 comments unanswered · starts by ' + when('{by}') + ' at the latest'")
         self.assertRegex(page.js("document.querySelector('#pr-api-209 .pills .note').textContent"), r"starts by " + NEAR + r" at")
-        self.assertEqual(page.js(buttons), ["pr-api-209"], "Review now does not wait for the author")
+        self.assertEqual(page.js(buttons), ["pr-api-209", "pr-web-77", "pr-web-80", "pr-web-81"], "Review now does not wait for the author")
         self.assertEqual(page.js(f"quietText('{by}', 1, 1)"), page.js(f"'waits: your comment unanswered · starts by ' + when('{by}') + ' at the latest'"))
         manual = f"(was => {{ state.watcher.interval = 0; const t = quietText('{by}', 2, 3); state.watcher.interval = was; return t; }})(state.watcher.interval)"
         self.assertEqual(page.js(manual), page.js(f"'waits: 2 of your 3 comments unanswered · starts at a Check now once all are answered, or from ' + when('{by}')"), "Manual")
@@ -5081,7 +5089,8 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-215') !== null")
         buttons = "[...document.querySelectorAll('#prs .acts .revnow')].map(b => [b.closest('.card').id, b.textContent, b.disabled])"
-        self.assertEqual(page.js(buttons), [["pr-api-215", "Go first", False]], "none on the card being reviewed")
+        web = [[f"pr-web-{n}", "Review now", False] for n in (77, 80, 81)]   # Author's turn: a full review
+        self.assertEqual(page.js(buttons), [["pr-api-215", "Go first", False]] + web, "none on the card being reviewed")
         self.assertEqual(page.js("document.querySelector('#pr-api-215 .acts .revnow').title"),
                          "Review this one next, ahead of the others in the queue")
         page.click("#pr-api-215 [data-revnow]")
@@ -5090,7 +5099,7 @@ class Pages(unittest.TestCase):
                          "review that runs now")
         page.wait("(document.querySelector('#pr-api-215 .bgline.queued') || {}).textContent === "
                   "'Review queued · you sent it to the front · starts after api #209'")
-        self.assertEqual(page.js(buttons), [["pr-api-215", "Queued", True]])
+        self.assertEqual(page.js(buttons), [["pr-api-215", "Queued", True]] + web)
         self.assertNotIn("passEndedAt", json.loads(box.state_file("background/sessions.json"))["pr-watch-api-209"])
         page.js("location.hash = '#my-prs'")
         page.wait("!!document.querySelector('.minecard [data-revmine]')")
@@ -6865,13 +6874,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("asked.pop()"), ["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}])
         page.js("(p => { p.turn = 'ready'; p.head = 'abc1234'; })(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209)); renderPanel(); 0")
         self.assertEqual(page.js(f"[{row}(209).querySelector('.pn').textContent, [...{row}(209).querySelectorAll('.pacts > *')].map(b => b.textContent)]"),
-                         ["ready", ["Approve", "GitHub ↗"]], "ready for your approval: Approve")
+                         ["ready", ["Approve", "Review now", "GitHub ↗"]], "ready for your approval: Approve, and a full review")
         page.js(f"{row}(209).querySelector('[data-approve]').click(); 0")
         page.wait("asked.length === 1")
         self.assertEqual(page.js("asked.pop()"), ["/api/approve", {"repo": "api", "pr": 209, "head": "abc1234"}], "Approve: the card's")
         page.js("state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209).background = {phase: 'open'}; renderPanel(); 0")
         self.assertEqual(page.js(f"[...{row}(209).querySelectorAll('.pacts > *')].map(b => [b.textContent, b.title])"),
-                         [["Approve", page.js(f"{row}(209).querySelector('[data-approve]').title")], ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."],
+                         [["Approve", page.js(f"{row}(209).querySelector('[data-approve]').title")],
+                          ["Review now", page.js(f"{row}(209).querySelector('[data-revnow]').title")],
+                          ["End session", "The review is done; this ends its session early. Nothing changes on GitHub."],
                           ["GitHub ↗", page.js(f"{row}(209).querySelector('.pacts a').title")]], "its review done, its session open")
         page.js(f"{row}(209).querySelector('[data-bg]').click(); 0")
         page.wait("asked.length === 1")

@@ -59,8 +59,8 @@ keeps it up while someone looks at it.
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
                            says it would), or
                            {"action": "review-now", "repo": "<short name>", "pr": <number>}: Review now, that PR in
-                           line for a background pass, decided as its event would be, at any hour (the working hours
-                           never hold it; with nothing new since its last pass, over the size or the daily limit
+                           line for a full review (bin/fullreview.py), also with nothing new since its last pass, at
+                           any hour (the working hours never hold it; over the size or the daily limit
                            it does not start: the message says so), and started at once when its queue has a free slot
                            and the watcher is not shut down; a PR in line already is sent to the front (Go first), or
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
@@ -1171,8 +1171,8 @@ class Turn:
 
 
 def review_now(name, number, turn=None, mine=False):
-    """Review now on a card: the PR in line for a background pass (bin/background.py review_now: nothing new since
-    its last pass, its size and daily limit say why it does not start; the working hours never hold it). Only that:
+    """Review now on a card: the PR in line for a full review (bin/background.py review_now: its size and daily
+    limit say why it does not start; the working hours never hold it). Only that:
     several cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is
     the start step to run once the answer is sent (start_review), when it may start now: a first clone or a fetch
     takes a while, and the page shows the pass once it runs. turn: its Turn, taken as the request came in.

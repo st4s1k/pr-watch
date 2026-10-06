@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Review now on every PR card, always: a press runs a full review, on others' PRs and on yours
+- **Changed** Review now is on every PR card no review runs on or waits for (each repo's tab, All, Author's turn,
+  Ready for your approval, My PRs, the menu-bar panel's rows), also on a PR reviewed at its head with nothing new
+  since. A press runs a full review: the whole PR and its ticket, as a first review. On others' PRs earlier comments
+  keep their rules (a resolved thread is never raised again); on yours, findings marked Done or Not relevant stay
+  settled and the ticket's criteria are checked again. It stays queued through checks that find nothing new, and
+  its one more try after the time limit is a full review too. Automatic passes stay rechecks; Go first only moves a
+  pass ahead. The daily limit counts a press, and a limit that stops it says so on the card at once.
+
 ## v1.81.2 · 2026-10-06
 
 ### The install-copy test passes every time

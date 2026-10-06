@@ -183,6 +183,13 @@ that PR, with the claim and release steps and the session's id.
 - `pr-watch-ctl.sh review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
 
+**Review now is a full review** (`bin/fullreview.py`), on every card no review runs on or waits for, others' PRs and
+yours, also at a head reviewed before with nothing new since. On others' PRs its prompt starts `start-pass` with
+`--full`, which prints `pass: a full review (Review now)` in place of `since:` or `after the update:`: the pass reads
+the whole PR and its ticket as a first review, and the skill's rules for earlier comments stay (a resolved thread is
+never raised again, old comments are kept honest). Before it starts, the start step asks only that the PR is still
+open and one to review. The passes that start by themselves stay rechecks. Go first only moves a pass ahead.
+
 **Cost.** Each pass uses your Claude usage like a session you open; a session waiting for questions uses none. The
 limits below (hours, size, per day) and the switch keep it in check.
 
@@ -245,11 +252,13 @@ makes theirs wait, and theirs never make yours wait.
   `git range-diff origin/<base> old new` after a rebase). The pass reads the range and the code it calls and that
   calls it, checks each earlier finding, raises a new one elsewhere only for a real defect, and never raises again one
   marked Done or Not relevant. The record keeps `fullHead` (the last full review) and `recheck`; the card says
-  "recheck since 3b57126". A full review again: **Review now** (an asked entry), and by itself when 40 % or more of
-  the PR's lines changed since `fullHead` (GitHub's compare, measured when the head only added commits; a rebase is
-  not measured), and with a merge commit since the last review (it can hold any edit and range-diff skips it, as in
-  `after_update()` for others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves
-  `fullHead` with the record.
+  "recheck since 3b57126". A full review again: **Review now** (an asked entry, also at a head reviewed: its
+  findings marked Done or Not relevant stay settled), and by itself when 40 % or more of the PR's lines changed since
+  `fullHead` (GitHub's compare, measured when the head only added commits; a rebase is not measured), and with a
+  merge commit since the last review (it can hold any edit and range-diff skips it, as in `after_update()` for
+  others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves `fullHead` with the record.
+  A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
+  table in place of the old one.
 
 ### Conflict passes: a suggested resolution
 

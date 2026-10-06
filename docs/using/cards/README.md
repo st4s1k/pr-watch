@@ -46,10 +46,13 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
 
 ## Its buttons
 
-- **Review now**, on a card in Your turn: reviews it in the background now. It goes ahead of the PRs that only came
-  in (several: in the order you press them) and starts at once when no other review runs. It runs at any hour. With
-  nothing new since its last pass, or over the size or the daily limit, it does not start, and the card says why at
-  once. On a Comments only PR it reads **Review now · comments only**.
+- **Review now**, on every card no review runs on or waits for (Your turn, Ready for your approval, Waiting on the
+  author): a full review in the background now, the whole PR and its ticket as a first review, also at a head reviewed
+  before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
+  ahead of the PRs that only came in (several: in the order you press them), starts at once when no other review
+  runs, and runs at any hour. The daily limit counts it; over the size or the daily limit it does not start, and the
+  card says why at once. On a Comments only PR it reads **Review now · comments only**. The passes that start by
+  themselves stay rechecks of what came since.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").
 - **Go first**, on a card already queued: sends it to the front of the [Review queue](../review-queue/README.md).

@@ -57,7 +57,7 @@ opens a small panel: the controls, four counts and their PRs, each with its butt
 | Check slower at night | The same menu: **Working hours** on, their times, and how often inside and outside them. |
 | Stop the PR checks for a while | Pick **manual** in the interval's menu: only **Check now** checks. Updates still run. |
 | Turn the watcher off | The red power button (**Shut down**, it asks first): no checks, reviews or updates, also after a restart, until the green one (**Power on**). Quitting the app stops everything too; opening it again powers it on. |
-| Review one PR now | **Review now** on its card in **Your turn**: a Claude Code pass in the background. A queued card has **Go first**. |
+| Review one PR now | **Review now** on its card, on every card no review runs on: a full review in the background, the whole PR and its ticket, also of a PR reviewed at its head. A queued card has **Go first**. |
 | See what reviews next | **Review queue**, above Repos: PR reviews and My PRs, each with the passes running now, then the PRs in the order they start, and why. |
 | Run more reviews at once | The workers on each queue's head: a ring with the number, ▲ ▼ to change it, 1 to 4: more done in the same time, more usage. ▲ asks first. |
 | Choose what reviews next | Drag a queued row by its handle (⋮⋮), or **Move up** / **Move down**: your order wins; **Reset to automatic order** goes back. |

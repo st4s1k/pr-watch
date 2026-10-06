@@ -73,6 +73,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         os.remove(draft)                                  # an older pass's, never read
     ticket, rebase = ticketkey.in_pr(config, pr), None if text_only else after_rebase(old, pr["headRefOid"])
     kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and not (text_only or who) else ("full", [])
+    whole = kind == "full" and not (text_only or who)    # a first review, Review now's, or a PR that changed a lot
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
@@ -84,7 +85,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     print(ticketkey.ticket_line(ticket))
-    for line in selfcriteria.start_lines(ticket, old, fetch=not (text_only or who)):   # its criteria, one by one
+    for line in selfcriteria.start_lines(ticket, old, fetch=not (text_only or who), again=whole):   # one by one
         print(line)
     for key in ("tickets_dir", "jira_site"):
         if config.get(key):
@@ -106,7 +107,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     else:
         print(f"{earlier}, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
               "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; "
-              + (selfrecheck.SETTLED if kind == "recheck" else "one marked not relevant was left as is on purpose: "
+              + (selfrecheck.SETTLED if kind == "recheck" or whole and not recheck   # a recheck, Review now's
+                 else "one marked not relevant was left as is on purpose: "
                  "never raise it as a new finding"))
         for item in findings:
             print(finding_line(item))

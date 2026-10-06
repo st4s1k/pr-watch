@@ -70,7 +70,8 @@ user is leaving themselves comments".
   outside the changed lines only for a real defect (wrong behaviour, data loss, a race, security), wherever it is;
   anything minor only in the changed lines. The `pass:` line says a full review instead when the PR changed a lot
   since its last full review (40 % of its lines or more) or a merge commit came since the last review: review it
-  all as a first review. Review now on the card always starts a full review. Why: the maintainer, "how come in
+  all as a first review. Review now on the card always starts a full review, also at a head reviewed before (no
+  `--recheck`): findings marked done or not relevant stay settled. Why: the maintainer, "how come in
   github it is easy to reach the nothing outstanding stage from the pr watch, but for my prs after I fix something
   it always finds something else to fix": each push got a fresh full review that found what the last one did not
   look at.
@@ -186,7 +187,8 @@ grep -n "PR $PR" "$TICKETS"/*/*/*/WORK.md "$TICKETS"/*/*/WORK.md 2>/dev/null | t
 
 A live `reviewing` lock of `$ME` on the current head means another session holds the pass; a record of
 the same head means it is done, unless `start-pass` prints `since:`: pr-watch started this pass for what came after
-that record (a reply, a review, a resolved thread), so read that and end as usual, also when it asks for nothing. Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
+that record (a reply, a review, a resolved thread), so read that and end as usual, also when it asks for nothing; or
+`pass: a full review`: the person pressed Review now for the whole PR again (§5). Why: two sessions once claimed the same PR twenty seconds apart; the second lock sat on a PR the first had already approved and had to be dismissed by hand.
 If you find this only after claiming, stop your status loop first, then dismiss your own lock with
 `duplicate review pass withdrawn <UTC>`, fold it away (`"$PRW/bin/watch-prs.py" hide <repo> "$PR" <lock id>`),
 and check `reviewDecision` is unchanged.
@@ -329,7 +331,11 @@ the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, 
 key the branch, title or description names; `none`: there is no ticket to read, step 2 is skipped from the start
 and the status file says `3 reading the code`: never write `2`, and review the PR against its description), its reviews (your
 stale change requests among them, §7), its threads, and `since:` when this head was reviewed already (the pass is
-for what came since, not a duplicate: §1). Exit 3: stop, nothing was posted; any other non-zero exit:
+for what came since, not a duplicate: §1). With `pass: a full review` (Review now: the prompt's start-pass has
+`--full`) there is no `since:`: review the whole PR and its ticket as a first review, also at a head reviewed before,
+and keep §7 for the earlier threads: a resolved one is never raised again, each old comment kept honest. Why: the
+maintainer, "I want a review button everywhere, so that I could manually trigger a full review, for others' and mine
+PRs, on the PR card". Exit 3: stop, nothing was posted; any other non-zero exit:
 stop and say why. The re-check before every post is a call of its own; post only after it printed `OPEN`. Then the
 reference repos and the ticket.
 <!-- one plain command per Bash call -->

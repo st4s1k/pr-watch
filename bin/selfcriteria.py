@@ -3,7 +3,8 @@ table a pass writes into its findings file ("acs": each acceptance criterion met
 where in the code and the test it is met), kept in the record the My PRs card shows folded under the findings
 ("AC 6 of 7 met · 1 partly"), and each finding's severity, critical or minor. The first review gets the ticket and
 its parent (the jira-ticket skill's fetch, which only prints: start_lines()) and goes through every criterion before
-any detail; a recheck writes again only the rows of the criteria its change touches, the others stay (table()).
+any detail, and so does a full review (Review now's: bin/fullreview.py), which makes the table again; a recheck
+writes again only the rows of the criteria its change touches, the others stay (table()).
 Every criterion partly met or missed is a finding about its code ("ac"), critical (mark_critical(), check()).
 
 Why: the maintainer, "convergence is preferable, but I would hope all the critical issues related to the ticket would
@@ -63,11 +64,12 @@ def row(item, clip, locate):
             **({"test": test} if test else {})}
 
 
-def table(old, draft, clip, locate, keep=False):
+def table(old, draft, clip, locate, keep=False, again=False):
     """The record's "acs": the draft's rows over the earlier ones, by "ac" (a recheck writes only the ones its change
     touches; a new one goes last); a draft without "acs", or keep (a pass on the title and description alone): the
     earlier table as it is. The earlier table only of the same ticket ("ticket": the key self-start read): another
-    one's starts again. clip and locate as row(). Raises ValueError for a row that is not one."""
+    one's starts again, and so does a full review's (again: it went through every criterion). clip and locate as
+    row(). Raises ValueError for a row that is not one."""
     same = (old.get("ticket") or None) == (draft.get("ticket") or None)
     rows = [dict(item) for item in (old.get("acs") or [] if same else []) if isinstance(item, dict) and item.get("ac")]
     given = draft.get("acs")
@@ -75,6 +77,7 @@ def table(old, draft, clip, locate, keep=False):
         return rows
     if not isinstance(given, list):
         raise ValueError(ROW)
+    rows = [] if again else rows
     at = {item["ac"]: place for place, item in enumerate(rows)}
     for item in given:
         new = row(item, clip, locate)
@@ -119,15 +122,15 @@ def fetch_starts(spelled):
     return [FETCH] + spelled(os.path.join(os.path.expanduser("~"), FETCH[2:]))
 
 
-def start_lines(ticket, record, fetch=True):
-    """What self-start prints after its ticket line: with a ticket and no table of it yet, how to read it and its
-    parent (not with fetch false: a pass on the title and description alone, or the channel's reading of a push, reads
-    no ticket); with its table, the rows, for a recheck to keep up to date. ticket: ticketkey.in_pr()'s (key, where),
-    or None."""
+def start_lines(ticket, record, fetch=True, again=False):
+    """What self-start prints after its ticket line: with a ticket and no table of it yet, or again (a full review:
+    the table made again, table()), how to read it and its parent (not with fetch false: a pass on the title and
+    description alone, or the channel's reading of a push, reads no ticket); with its table, the rows, for a recheck to
+    keep up to date. ticket: ticketkey.in_pr()'s (key, where), or None."""
     record = record or {}
     if not ticket:
         return []
-    rows = record.get("acs") or [] if record.get("ticket") == ticket[0] else []
+    rows = record.get("acs") or [] if record.get("ticket") == ticket[0] and not again else []
     if rows:
         return ([f"acceptance criteria, at {str(record.get('head'))[:7]} (ac, verdict, what it asks): write again in "
                  "\"acs\" only the rows the change touches; the others stay as they are"]

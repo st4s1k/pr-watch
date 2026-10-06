@@ -2486,10 +2486,11 @@ class Background(unittest.TestCase):
 
     def test_review_now_in_the_queue_outlasts_a_check_with_nothing_new_and_starts(self):
         """Pressed while the worker was busy: the check that runs before its turn finds nothing new on api #203, and
-        it stays in the queue (a Review now needs nothing new); its turn starts it as a full review."""
+        it stays in the queue (a Review now needs nothing new); its turn starts it as a full review. The entry is as
+        a press leaves it (background.review_now()): asked and marked full, which Go first alone is not."""
         self.box.repo("acme/api", lambda data: data.update(main_sha="7" * 40))
         self.box.put_state("background/queue.json", [{"repo": "api", "pr": 203, "lines": 8, "why": "auto",
-                                                      "at": "2026-09-25T09:59:00Z", "asked": True}])
+                                                      "at": "2026-09-25T09:59:00Z", "asked": True, "full": True}])
         self.cycle(FAKE_CLAUDE="hang")
         self.assertIn("pr-watch-api-203", self.started())
         self.assertEqual([line for line in self.said() if line.startswith("api PR 203") and "not started" in line], [])

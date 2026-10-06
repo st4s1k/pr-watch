@@ -28,6 +28,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    without a Claude turn.
 4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
+5. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
+   there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
+   the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
+   ui.close): test what the close does as a plain function instead.
 
 ## Done
 

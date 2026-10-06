@@ -204,7 +204,16 @@ export const BUG_STATE = {
   paused: ['paused by the usage gate', 'warning'], stopping: ['stops after this bug', 'warning'],
   stopped: ['stopped', 'error'], off: ['not running', 'warning'],
 }
-function bugFlight(d, w) {
+// Watch: the runner's Claude session as it works, its last steps (live.py's lines: read, run, edit, note), read only
+function watching(d, lane, iw) {
+  const s = ((d.sessions || {}).runner || []).find((r) => (r.lane || '') === lane)
+  if (!s) return [line('w-' + lane + '-none', iw, [{ t: 'No Claude session runs for it now.', d: true }])]
+  const head = '── ' + s.label + ' session · ' + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '') + ' '
+  return [line('w-' + lane + '-h', iw, [{ t: head + '─'.repeat(Math.max(0, iw - width(head))), d: true }]),
+    ...(s.steps && s.steps.length ? s.steps : ['(no step yet)']).map((t, i) => line('w-' + lane + '-' + i, iw, [{ t, c: 'inactive' }]))]
+}
+
+function bugFlight(d, w, ui = {}) {
   const iw = inside(w)
   const b = d.bugs
   if (!b) return card('bug-flight', w, [eyebrow('bf-h', iw, 'Bugs in flight'), line('bf-none', iw, [{ t: 'progress.py says nothing of it yet', d: true }])])
@@ -239,19 +248,23 @@ function bugFlight(d, w) {
     body.push(line('bf-none', iw, [{ t: 'Nothing builds or ships now.', c: 'inactive' }]))
   }
   return card('bug-flight', w, [
-    line('bf-h', iw, [{ t: 'BUGS IN FLIGHT', d: true, b: true }, { t: '  ' + word + (r.state === 'stopped' && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }]),
+    line('bf-h', iw, [{ t: 'BUGS IN FLIGHT', d: true, b: true }, { t: '  ' + word + (r.state === 'stopped' && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }],
+      { buttons: [{ key: 'watch-bugs', label: ui.watchBugs ? 'Hide' : 'Watch' }] }),
     ...body,
+    ...(ui.watchBugs ? watching(d, 'bugs', iw) : []),
   ], { edge: r.state === 'stopped' ? 'error' : r.state === 'off' ? 'warning' : 'dim' })
 }
 
-function inFlight(d, w, wide) {
+function inFlight(d, w, wide, ui = {}) {
   const iw = inside(w)
   const f = d.flight
+  const watchButton = { buttons: [{ key: 'watch', label: ui.watch ? 'Hide' : 'Watch' }] }
   if (!f) {
     const last = (d.releases || [])[0]
-    return card('flight', w, [eyebrow('f-h', iw, 'In flight'),
+    return card('flight', w, [eyebrow('f-h', iw, 'In flight', '', watchButton),
       line('f-none', iw, [{ t: 'Nothing builds or ships now.', c: 'inactive' }]),
-      ...(last ? [line('f-last', iw, [{ t: 'Last release ', d: true }, { t: last.tag, b: true }, { t: ' · ' + last.when, d: true }])] : [])])
+      ...(last ? [line('f-last', iw, [{ t: 'Last release ', d: true }, { t: last.tag, b: true }, { t: ' · ' + last.when, d: true }])] : []),
+      ...(ui.watch ? watching(d, '', iw) : [])])
   }
   const shape = journeyShape(f.stages, iw)
   const now = nowAt(shape)
@@ -266,7 +279,7 @@ function inFlight(d, w, wide) {
     : f.stages.map((x) => stageLine(x, iw))
   const after = afterLine(f.next, iw, 'next', 'build')
   return card('flight', w, [
-    eyebrow('f-h', iw, 'In flight'),
+    eyebrow('f-h', iw, 'In flight', '', watchButton),
     line('f-title', iw, [{ t: f.item, b: true }]),
     line('f-meta', iw, meta),
     now != null ? line('f-now', iw, [{ t: ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now', d: true }]) : { k: 'gap', key: 'f-gap' },
@@ -274,6 +287,7 @@ function inFlight(d, w, wide) {
     ...(wide ? [{ k: 'gap', key: 'f-gap2' }] : []),
     ...grid,
     ...after,
+    ...(ui.watch ? watching(d, '', iw) : []),
   ])
 }
 
@@ -389,7 +403,7 @@ export function board(d, cols, ui = {}, problem = '') {
     const right = cols - 1 - left
     const half = Math.floor((cols - 1) / 2)
     const grow = (cards) => cards.map((c, i) => (i === cards.length - 1 ? { ...c, grow: true } : c))   // both columns end level
-    const main = grow([inFlight(d, left, true), bugFlight(d, left)])
+    const main = grow([inFlight(d, left, true, ui), bugFlight(d, left, ui)])
     const side = grow([testsJob(d, right), ...usage(d, right, true)])
     children.push({ k: 'row', key: 'row-top', gap: 1, children: [{ k: 'col', key: 'main', width: left, children: main },
       { k: 'col', key: 'side', width: right, children: side }] })
@@ -397,7 +411,7 @@ export function board(d, cols, ui = {}, problem = '') {
       bugList(d, cols - 1 - half, tops.bugs, sel('bugs'))] })
     children.push({ k: 'row', key: 'row-lists', gap: 1, children: [released(d, half, tops.released, sel('released')), waiting(d, cols - 1 - half)] })
   } else {
-    children.push(inFlight(d, cols, false), bugFlight(d, cols), testsJob(d, cols), ...usage(d, cols, false),
+    children.push(inFlight(d, cols, false, ui), bugFlight(d, cols, ui), testsJob(d, cols), ...usage(d, cols, false),
       nextUp(d, cols, tops.next, sel('next')), bugList(d, cols, tops.bugs, sel('bugs')), released(d, cols, tops.released, sel('released')),
       waiting(d, cols))
   }
@@ -489,6 +503,18 @@ const AFTER_END_BUGS = {
 }
 
 // The End question: which session, and what happens next
+// What the board hands to its session when PR Watch writes new error records: each with what the Errors panel says
+export function errorPrompt(found) {
+  const one = (x) => ['- [' + x.severity + '] ' + x.source + ': ' + x.message + ' (since ' + String(x.failingSince || x.firstSeen || '').slice(11, 16) + ' UTC, ' + (x.count || 1) + '×)',
+    ...(x.detail && x.detail !== x.message ? ['  detail: ' + x.detail] : []), ...(x.fixHint ? ['  fix hint: ' + x.fixHint] : []),
+    ...(x.link ? ['  link: ' + x.link] : [])].join('\n')
+  return 'The dev board: PR Watch wrote ' + found.length + ' new error record' + (found.length > 1 ? 's' : '') +
+    ' (now acknowledged in its Errors panel). For each, say in one line what it is. A PR Watch defect: queue an S · bug item with ' +
+    '~/Workspace/pr-watch-tools/runner/queue-add.py (look in WORK.md\'s Bugs list and inbox/bugs for one already there first). ' +
+    'A network drop, or one already queued: one line, nothing queued. Never act on PRs, in channels or in the installed PR Watch.\n\n' +
+    found.map(one).join('\n')
+}
+
 export function endQuestion(s) {
   const bugs = s.lane === 'bugs'
   return 'End the ' + (bugs ? 'bug runner' : 'runner') + '\'s ' + s.label + ' session (pid ' + s.pid + ', ' + span(s.minutes) + ' in)? ' +

@@ -15,7 +15,7 @@
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 // Module variables reset on every reload (each save under --plugin-dir); session.start sets them again.
 import { atom, read as readState, update } from 'claude-code'
-import { board, endQuestion, notes, statusLine } from './words.js'
+import { board, endQuestion, errorPrompt, notes, statusLine } from './words.js'
 import { LISTS, clampTop } from './lists.js'
 import { boardRow, height, place, wheel } from './layout.js'
 import { BAR, dotCells, encode, journeyCells, miniCells, paletteFor, shimmerCells, spinCells, thick, usageCells, usageText } from './paint.js'
@@ -35,7 +35,7 @@ let isOpen = false
 let data = null         // progress.py's last answer
 let problem = ''        // why the last read failed, if it did
 let inflight = null     // the read that runs now: one at a time
-let folds = { sessions: false, log: false, notify: false }
+let folds = { sessions: false, log: false, notify: false, watch: false, watchBugs: false }
 const PAD_X = 2, PAD_Y = 1                   // the pane's padding around the board
 let tops = { next: 0, bugs: 0, released: 0 }   // each list's first row shown: its ▲ ▼ move it, and once selected the wheel and keys
 const hex = (c) => '#' + [c.r, c.g, c.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')   // a palette colour as Ink takes it
@@ -137,6 +137,30 @@ async function read($) {
 function refresh($) {
   if (!inflight) inflight = read($).finally(() => { inflight = null })
   return inflight
+}
+
+// PR Watch's new error records (runner/errorwatch.py: new or failing again, open, not while the health check is red,
+// one message per 10 min, one session of those the board is open in) go to this session as a prompt of their own, a
+// turn once it is idle; then acknowledged in PR Watch, so its Errors panel shows what the board did not catch. A
+// hand-over that fails makes them new again.
+async function handErrors($) {
+  let found = []
+  try {
+    const r = await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--take'], { cwd: tools, timeoutMs: 30000 })
+    found = r.exitCode === 0 ? JSON.parse(r.stdout || '[]') : []
+  } catch (err) {
+    return
+  }
+  if (!found.length) return
+  const ids = found.map((x) => x.id)
+  try {
+    await $.prompt.submit({ text: errorPrompt(found) })
+    await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--ack', ...ids], { cwd: tools, timeoutMs: 30000 })
+    $.ui.toast('Dev board: ' + found.length + ' new PR Watch error' + (found.length > 1 ? 's' : '') + ' handed to this session.')
+  } catch (err) {
+    await $.process.run(['/usr/bin/python3', tools + '/runner/errorwatch.py', '--untake', ...ids], { cwd: tools, timeoutMs: 30000 })
+    $.ui.toast('Dev board: could not hand the new PR Watch errors over: ' + err.message)
+  }
 }
 
 // The toasts: on the 30 s timer, from the last read; each event once per session
@@ -279,6 +303,7 @@ export function register(on) {
     $.clock.every(CLOSED_EVERY_MS, async () => {
       if (!isOpen) await refresh($)                 // open, the pane's own reads keep `data` fresh
       await tell($)
+      if (isOpen) await handErrors($)
     })
     $.clock.every(FRAME_MS, () => tick($))
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up
@@ -386,6 +411,16 @@ export function register(on) {
         $.ui.invalidate('ui.render')
       },
       'n-all': () => dismiss($, '*'),
+      watch: () => {
+        letGo($)
+        folds = { ...folds, watch: !folds.watch }
+        $.ui.invalidate('ui.render')
+      },
+      'watch-bugs': () => {
+        letGo($)
+        folds = { ...folds, watchBugs: !folds.watchBugs }
+        $.ui.invalidate('ui.render')
+      },
       pause: () => (letGo($), pauseOrResume($)),
       ...Object.fromEntries(Object.entries(LIST_OF).map(([button, [key, dir]]) =>   // where a surface draws no Client
         [button, async () => { await select($, key); moveList($, key, dir * LISTS[key].rows) }])),

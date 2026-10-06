@@ -493,8 +493,8 @@ def cost(pid):
 
 def sessions(table, tree):
     """The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug
-    runner's), the other Claude Code sessions in pr-watch's folders (claude agents --json; the rest only counted), and
-    the installed PR Watch's review windows (its own tmux server)."""
+    runner's) and the other Claude Code sessions in pr-watch's development folders (claude agents --json; the rest,
+    the installed PR Watch's reviews among them, only counted)."""
     labels = {}
     for pid, ppid, _, command in table:
         m = re.search(r"live\.py (\S+) (\S+)$", command)
@@ -508,14 +508,12 @@ def sessions(table, tree):
     except ValueError:
         agents = []
     home = os.path.expanduser("~")
-    sd = BOARD.state_dir()
-    ours, taken = BOARD.pr_watch(sd, agents, now)                      # PR Watch's own, named from its records
-    rest = [a for a in agents if str(a.get("pid", "")) not in mine and a.get("sessionId") not in taken]
+    rest = [a for a in agents if str(a.get("pid", "")) not in mine]
     other = [{"name": a.get("name", ""), "folder": (a.get("cwd") or "").replace(home, "~"), "kind": a.get("kind", ""),
               "state": a.get("status") or a.get("state") or "", "pid": str(a.get("pid", "")),
               "minutes": int((now.timestamp() * 1000 - a.get("startedAt", now.timestamp() * 1000)) // 60000)}
-             for a in rest if BOARD.related(a.get("cwd"), sd)]
-    return own, other, ours, len(rest) - len(other)
+             for a in rest if BOARD.related(a.get("cwd"))]
+    return own, other, len(rest) - len(other)
 
 
 ITEM = re.compile(r"^(?:\d+\. )?\*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*", re.M)
@@ -763,7 +761,7 @@ def main():
     data["testing"] = testing(mine, durations)
     data["rerunning"] = rerunning(mine)
     data["releasing"] = releasing(table, tree)
-    own, other, reviews, elsewhere = sessions(table, tree) if JSON else ([], [], [], 0)
+    own, other, elsewhere = sessions(table, tree) if JSON else ([], [], 0)
     data["building"] = building(items, table, own, tree)
     tested = run("git", "-C", TEST, "rev-parse", "HEAD")[:7] if data["testing"] else ""
     data["waiting"] = built_waiting(items, data["building"], tested)
@@ -797,7 +795,7 @@ def main():
     data["bugs"]["queue"] = {"next": data["queue"].pop("bugs"), "count": 0}
     data["bugs"]["queue"]["count"] = len(data["bugs"]["queue"]["next"])
     if JSON:
-        data["sessions"] = {"runner": own, "other": other, "reviews": reviews, "elsewhere": elsewhere}
+        data["sessions"] = {"runner": own, "other": other, "elsewhere": elsewhere}
         data["releases"] = releases([l for l in log if " released v" in l and stamp(l)][-10:])[::-1]   # the board scrolls them
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
     if data["building"]:
@@ -820,7 +818,7 @@ def main():
             prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{r['tag']}^")
             spent = [by_subject.get(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{r['tag']}").splitlines()]
             r["cost"] = round(sum(c for c in spent if c), 2) if any(spent) else None
-        data["stuck"] = BOARD.stuck(data, BOARD.state_dir(), reviews, now)
+        data["stuck"] = BOARD.stuck(data, now)
         print(json.dumps(data))
     else:
         print("\n".join(text(data, start)))

@@ -73,11 +73,6 @@ const RUNNING = {
       { name: 'devboard', folder: '~/Workspace/pr-watch-tools', kind: 'background', state: 'blocked', pid: '', minutes: 24009 },
     ],
     elsewhere: 2,
-    reviews: [
-      { name: 'review accounts #159', kind: 'review', tmux: 'pr-watch-accounts-159', state: 'idle', detail: 'open for questions until 12:45',
-        folder: '~/w/accounts-159', minutes: 15, unsent: '', quiet: 3 },
-      { name: "PR Watch's review timer", kind: 'timer', tmux: 'pr-watch-timer', state: 'running', detail: '', folder: '', minutes: null, unsent: '', quiet: 1 },
-    ],
   },
   queue: {
     next: [
@@ -135,14 +130,14 @@ const STOPPING = {
 }
 const STUCK = [
   { key: 'stopped:00:37:x', tone: 'error', what: 'runner stopped: the build session did not finish', since: '00:37', minutes: null },
-  { key: 'channel:billing-72:1215:orders', tone: 'warning', what: 'channel billing-72: orders → review has no answer: fixed?', since: '12:15', minutes: 17 },
+  { key: 'bugs-off', tone: 'warning', what: '1 bug waits: the bug runner is not running', since: '', minutes: null },
 ]
 const STOPPED = {
   ...RUNNING,
   stuck: STUCK,
   building: null,
   flight: null,
-  sessions: { runner: [], other: [{ name: 'ORD-20', folder: '~/w', kind: 'interactive', state: 'idle', pid: '1', minutes: 5 }], reviews: [] },
+  sessions: { runner: [], other: [{ name: 'ORD-20', folder: '~/w', kind: 'interactive', state: 'idle', pid: '1', minutes: 5 }] },
   runner: {
     running: false, last: '00:37 watchdog: left for the maintainer: no result line', paused: null, stopping: false,
     stopped: { item: "The tests never show a notification on the Mac's screen.", why: 'the build session did not finish', said: "You've hit your weekly limit", time: '00:37' },
@@ -579,16 +574,14 @@ test('a failed tests job run shows in red: its tests and the bug items queued, i
   expect(find(card, 't-f0').segs.at(-1).t).toBe('already queued')
 })
 
-test('Show opens the sessions in three groups with End on the runner\'s own; Log opens the log', async ($, on) => {
+test('Show opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {
   stubs(on, [RUNNING])
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'end-99104' })).toBeUndefined()
   await ui.press({ key: 'show' })
-  for (const t of ['Runners', 'PR Watch', 'Your pr-watch sessions']) await has(ui, t)
+  for (const t of ['Runners', 'Your pr-watch sessions']) await has(ui, t)
+  expect(await ui.find({ type: 'Text', text: 'PR Watch' })).toBeUndefined()
   await has(ui, /^\+ 2 other Claude sessions on this Mac$/)
-  await has(ui, ' review accounts #159')
-  await has(ui, '  open for questions until 12:45')
-  await has(ui, " PR Watch's review timer")
   expect(await ui.find({ key: 'end-99104' })).toBeDefined()
   await has(ui, ' pr-watch-64')
   await has(ui, '  ~/Workspace/pr-watch')
@@ -682,14 +675,7 @@ test('Stuck: one green line when calm; else a card, red first, each with its age
   const ui = await opened($, 95)
   await has(ui, 'STUCK')
   await has(ui, 'runner stopped: the build session did not finish')
-  await has(ui, 'channel billing-72: orders → review has no answer: fixed?')
-  await has(ui, 'since 12:15 · 17 min')
-})
-
-test('a PR Watch session with input typed and not sent shows it in amber', () => {
-  const typed = { ...RUNNING, sessions: { ...RUNNING.sessions, reviews: [{ ...RUNNING.sessions.reviews[0], unsent: '[Pasted text #1]' }] } }
-  const row = find(board(typed, 140, { sessions: true }), 'rv0-u')
-  expect(row.segs.map((x) => [x.t, x.c])).toEqual([['  ✎ typed, not sent: ', 'warning'], ['[Pasted text #1]', 'warning']])
+  await has(ui, '1 bug waits: the bug runner is not running')
 })
 
 test('cost: the build so far against the usual build, amber at twice it; each release its cost', () => {
@@ -712,7 +698,7 @@ test('toasts: a stop, a failed test, a new release and a Stuck row, each once; r
   expect(calls.toasts).toEqual([
     'Runner stopped: the build session did not finish',
     'Test failed: test_uninstall_from_settings: AssertionError: 1 != 0 : its server stopped',
-    'Stuck: channel billing-72: orders → review has no answer: fixed?',
+    'Stuck: 1 bug waits: the bug runner is not running',
   ])
   await clock.advance(30000)
   expect(calls.toasts.length).toBe(3)

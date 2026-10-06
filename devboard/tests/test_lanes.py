@@ -89,10 +89,10 @@ class Lanes(unittest.TestCase):
         spec.loader.exec_module(bs)
         base = {"runner": {"running": True}, "watchdog": {"running": True, "doctors": 0, "doctors_max": 3}, "failing": [], "testing": None}
         stop = {"item": "A bug.", "why": "the build session did not finish", "time": "01:40"}
-        rows = bs.stuck(dict(base, bugs={"runner": {"state": "stopped", "stopped": stop}, "queue": {"count": 1}}), "", [], None)
+        rows = bs.stuck(dict(base, bugs={"runner": {"state": "stopped", "stopped": stop}, "queue": {"count": 1}}), None)
         self.assertEqual([(r["key"], r["tone"], r["what"]) for r in rows],
                          [("bugs-stopped:01:40:A bug.", "error", "bug runner stopped: the build session did not finish")])
-        off = lambda n: bs.stuck(dict(base, bugs={"runner": {"state": "off", "stopped": None}, "queue": {"count": n}}), "", [], None)
+        off = lambda n: bs.stuck(dict(base, bugs={"runner": {"state": "off", "stopped": None}, "queue": {"count": n}}), None)
         self.assertEqual([r["what"] for r in off(2)], ["2 bugs wait: the bug runner is not running"])
         self.assertEqual(off(0), [])
 

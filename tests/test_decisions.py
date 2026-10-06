@@ -1074,13 +1074,18 @@ class CardsFile(unittest.TestCase):
                          "failing since its first failure, its cards as of their read")
         self.assertEqual(oct(os.stat(cardread.path(config)).st_mode & 0o777), "0o600", "PR titles: this user only")
 
-    def test_a_repo_with_no_cards_yet_closes_no_channel(self):
-        """A repo added since the last check (or no cards file at all) has no cards yet: its open channels are not
-        taken for merged or closed PRs."""
-        records = {"api-199": {"repo": "api", "pr": 199}, "web-82": {"repo": "web", "pr": 82}}
+    def test_a_repo_with_no_cards_yet_drops_no_talk(self):
+        """A repo added since the last check (or no cards file at all) has no cards yet: the talk of its PRs is not
+        taken for merged or closed PRs (bin/talkcarry.py forget())."""
+        import talkcarry
+        from talk import api as talk
+        state = temp_folder(self)
+        config = {"state_dir": state}
+        for repo, number in (("api", 199), ("web", 82), ("web", 81)):
+            talk.say(state, repo, number, talk.YOU, talk.REVIEW, ["f1"], "why?", prwatch.clock())
         repos = [{"name": "api", "mine": [], "waiting": True}, {"name": "web", "mine": [{"number": 81}]}]
-        with mock.patch.object(server.channel, "records", lambda config: records):
-            self.assertEqual(server.gone_channels({}, repos), {"web-82"})
+        self.assertEqual(talkcarry.forget(config, repos), ["web#82: merged or closed, its talk with your session dropped"])
+        self.assertEqual(sorted(talk.read(state)), ["api#199", "web#81"])
 
     def test_the_status_reads_only_events_log(self):
         folder = temp_folder(self)
@@ -1740,9 +1745,8 @@ class Config(unittest.TestCase):
         self.assertEqual(config["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
-                                                 "max_wait": 900, "model": "", "effort": "", "channel_hours": 24,
-                                                 "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True},
-                                                 "open_channel": True})
+                                                 "max_wait": 900, "model": "", "effort": "",
+                                                 "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True}})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:

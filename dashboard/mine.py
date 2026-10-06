@@ -10,15 +10,9 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
-import background  # noqa: E402
-import channel  # noqa: E402
-import channelsend  # noqa: E402
-import channelsides  # noqa: E402
-import channeltalk  # noqa: E402
-import devsession  # noqa: E402
-import devtell  # noqa: E402
 import conflicts  # noqa: E402
 import localreview  # noqa: E402
+import presence  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
@@ -29,6 +23,8 @@ import selfmark  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import talkcard  # noqa: E402
+import talkcarry  # noqa: E402
 
 
 def hands_over(config, active):
@@ -64,11 +60,15 @@ def cards(config, repos, sessions, past):
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
-    read it queues it: no Review now), and its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is
-    off). past(repo name, number): the card's closed session; activeAt: when the PR last moved (recency.py), the
-    order within its group. Nothing of it is on GitHub."""
-    found, hands, listed = [], hands_over(config, sessions["active"]), channelsides.listing(config)
-    watched = channelsides.watches(listed)
+    read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
+    and the talk of its findings (dashboard/talkcard.py). past(repo name, number): the card's closed session;
+    activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on GitHub."""
+    found, hands, kept = [], hands_over(config, sessions["active"]), {}
+
+    def listed():                                         # Claude Code's session list: once, and only if a card needs it
+        if "sessions" not in kept:
+            kept["sessions"] = presence.sessions()
+        return kept["sessions"]
     by_name = {repo["name"]: repo for repo in config["repos"]}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
@@ -91,8 +91,7 @@ def cards(config, repos, sessions, past):
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
-                              channel=channel_of(config, repo["name"], pr["number"], listed, watched,
-                                                 (record or {}).get("branch")),
+                              talk=talkcard.of(config, repo["name"], pr["number"], record, listed),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
     return found
 
@@ -104,37 +103,15 @@ def follows(stack, number, rebased):
     return push["number"] if push else None
 
 
-def channel_of(config, repo_name, number, listed, watched=None, branch=None):
-    """The card's channel (bin/channel.py), the findings sent to it that wait for an answer (bin/channelsend.py),
-    with each side busy, idle or gone (bin/channelsides.py; listed: Claude Code's session list, watched: the channel
-    files watched now, each read once for all cards), else whether the review's session that joined still runs (a new
-    pass in its tmux name is another session); for a channel pr-watch carries, which session on the PR's branch it
-    tells (bin/devtell.py; branch: the one its private review read)."""
-    found = channel.state_of(config, repo_name, number)
-    if found and not found.get("closed"):                # a closed one is a note: why, and who did not ack
-        tmux, session = found.pop("tmux"), found.pop("session")
-        if found.pop("carried") and not found.get("closing"):
-            found["tell"] = devtell.card(config, repo_name, number, branch,
-                                         devsession.on_branch(config, repo_name, branch, listed, {session}))
-        found["sides"] = channelsides.of(config, repo_name, number, listed, watched)
-        found["sent"] = channelsend.waiting(config, repo_name, number)   # Send to channel: not answered yet
-        if found.get("joined") and not found["sides"]:
-            found["answering"] = bool(tmux and session) and background.session_at(config, tmux) == session \
-                and background.alive(tmux)
-    elif found:
-        found.pop("tmux"), found.pop("session")
-    return found
-
-
 def mark_finding(config, request):
-    """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), and the PR's open channel told
-    (channeltalk.marked()), and its finished review's window ended when that left nothing open (sessionend.now());
-    (ok, message)."""
+    """mark-finding: a finding's box on its card (selfmark.mark(), by hand: final), your session told
+    (talkcarry.marked(), with the PR's Auto-fix on), and its finished review's window ended when that left nothing
+    open (sessionend.now()); (ok, message)."""
     name, number, finding = str(request.get("repo") or ""), request.get("pr"), str(request.get("id") or "")
     if not any(repo["name"] == name for repo in config["repos"]) or not isinstance(number, int):
         return False, "which PR?"
     ok, message = selfmark.mark(config, name, number, finding, request.get("mark"), by_hand=True)
     if ok:
-        channeltalk.marked(config, name, number, finding, request.get("mark"))
+        talkcarry.marked(config, name, number, finding, request.get("mark"))
         sessionend.now(config, name, number)              # its last open finding: the review's window ends now
     return ok, message

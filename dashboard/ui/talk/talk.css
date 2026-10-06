@@ -1,0 +1,9 @@
+/* Talk: what your session and the review said about a finding, under it (ui/talk/talk.js). Flat selectors: the
+   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .finding .talk { margin-top: 4px; font-size: var(--text-s); color: var(--muted); overflow-wrap: anywhere; }
+  .finding .talk .tline { margin-top: 2px; }
+  .finding .talk .tmore summary { cursor: pointer; }
+  .finding .talk .twait { margin-top: 2px; color: var(--amber); }
+  .finding .fside .linkbtn.fsent { color: var(--muted); }
+}

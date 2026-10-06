@@ -25,8 +25,8 @@ EXECUTABLE = "100755"
 
 def named_scripts():
     """The repo paths of the scripts a session runs: those its allowed tools name (a review's, and a private pass's
-    with its channel's: selfreview.allowed_tools()), its PreToolUse hook (background.hook_settings()),
-    jobfiles.scripts() and background.OWN_STEPS (its prompts')."""
+    with what it needs to answer your session: selfreview.allowed_tools()), its PreToolUse hook
+    (background.hook_settings()), jobfiles.scripts() and background.OWN_STEPS (its prompts')."""
     tools = (background.allowed_tools(CONFIG, "/own", BIN)
              + selfreview.allowed_tools(CONFIG, "api", background.spelled, BIN, 1))
     hooks = json.loads(background.hook_settings(BIN))["hooks"]["PreToolUse"]
@@ -51,7 +51,7 @@ class RunBits(unittest.TestCase):
 
     def test_every_script_a_session_runs_is_executable_in_git(self):
         named = named_scripts()
-        for path in ("bin/localreview.py", "bin/selfmark.py", "bin/channel.py", "bin/channelread.py",
+        for path in ("bin/localreview.py", "bin/selfmark.py", "bin/talkreply.py", "bin/talkread.py",
                      "bin/watch-prs.py", "bin/review-status.py", "bin/refs.py", "bin/background.py",
                      "skills/pr-review/config.sh"):
             self.assertIn(path, named)

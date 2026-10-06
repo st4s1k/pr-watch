@@ -210,10 +210,9 @@ class Phone(unittest.TestCase):
         for action in ({"action": "reveal-logs"}, {"action": "reveal-log", "name": "events"}):
             code, answer = self.lan("/api/action", action)
             self.assertEqual((code, answer["message"]), (400, "Finder opens only on the Mac itself."), action)
-        for action in ("channel-open", "channel-send", "channel-autofix", "channel-close",
-                       "channel-tell"):                  # it starts and types into sessions
+        for action in ("talk-send", "talk-autofix", "talk-tell"):   # it tells your sessions
             code, answer = self.lan("/api/action", {"action": action, "repo": "api", "pr": 199})
-            self.assertEqual((code, answer["message"]), (400, "Channels open and close only on the Mac itself."))
+            self.assertEqual((code, answer["message"]), (400, "Your sessions are told only from the Mac itself."))
         code, answer = self.lan("/api/action", {"action": "support-bundle"})
         self.assertEqual(code, 200, answer)
         self.assertTrue(answer["message"].startswith("Support bundle saved on the Mac: pr-watch-support-"), answer)

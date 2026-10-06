@@ -46,7 +46,7 @@ SWITCHES = (
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change, never a commit or a push.",
-     "Nothing is sent by itself; Send to channel still tells the session, which asks you before it changes anything."),
+     "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
 )
 
 

@@ -24,6 +24,7 @@ import fullreview  # noqa: E402
 from listrules import one_of  # noqa: E402
 
 OWN = "default"                                        # Claude Code's own: no flag
+ANSWERS = "channel"                                    # the review answering your session: its key from channels
 KINDS = (                                              # (key, its row in Settings), in Settings' order
     ("full", "Full review of others' PRs"),
     ("recheck", "Recheck of others' PRs"),
@@ -31,7 +32,7 @@ KINDS = (                                              # (key, its row in Settin
     ("mine_recheck", "Your private recheck"),
     ("description", "Description-only pass"),
     ("conflict", "Conflict pass"),
-    ("channel", "Channel session"),
+    (ANSWERS, "Answering your session"),
 )
 LABELS = dict(KINDS)
 TRIAL = "mine_recheck"                                 # Sonnet by default, the trial (its line in Settings says so)

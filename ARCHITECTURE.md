@@ -12,7 +12,7 @@ a test kit, in seconds. The rule is in [DECISIONS.md](DECISIONS.md) ("PR Watch i
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-                 errors · (the rest, one by one)
+             errors · talk · (the rest, one by one)
                            |
          ----------------- core -------------------
           clock · files · log · github · host · fakes
@@ -32,7 +32,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | Module | Job | Its stand-in for tests |
 |---|---|---|
 | `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it | `fakes.Clock` |
-| `files.py` | a file written whole or not at all | the kit's own state folder |
+| `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
@@ -109,7 +109,8 @@ maps to no test runs everything. The tests job runs everything.
 
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
-(`HOST`, `FEATURES`): core's services and each feature registered. A new feature goes into `FEATURES` there.
+(`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
+there; one that hooks nothing (`talk`) is used through its api alone.
 
-Next, one move-out per feature (largest first): reviews, my-prs, channels, rebase, cards, settings, updates, health;
+Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates, health;
 then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.

@@ -16,8 +16,8 @@ def cleaned(raw, given, number, check):
     """raw's auto_review cleaned. given, number and check: validate()'s own (a value or its default; a whole number
     checked by its rule; a rule checked), which keep each broken field's error."""
     review = raw.get("auto_review") if isinstance(raw.get("auto_review"), dict) else {}
-    found = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background", "open_channel")}
-    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait", "channel_hours"):
+    found = {key: bool(given(key, review, prwatch.AUTO_DEFAULTS)) for key in ("enabled", "background")}
+    for key in ("session_minutes", "stay_open_minutes", "quiet_minutes", "max_wait"):
         found[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS)
     at_once = review.get("at_once") if isinstance(review.get("at_once"), dict) else {}
     found["at_once"] = {key: number(f"auto_review.at_once.{key}", at_once, prwatch.AUTO_DEFAULTS["at_once"])

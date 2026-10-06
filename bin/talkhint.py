@@ -1,0 +1,105 @@
+#!/usr/bin/python3
+"""What a Claude session in your repo hears when its PR's own Auto-fix is on and pr-watch has not told it yet
+(through Claude Code's messaging: bin/devtell.py): pr-watch's one hook in ~/.claude/settings.json
+(bin/session-start.sh) runs this at a session's start and at each prompt, and prints the PR's open findings with the
+command that answers them, as devtell's first message says it. Nothing to set: the session's folder gives the repo
+(its git origin, a watched repo, with "Show waiting PRs when you start Claude" on) and its branch the PR (the head
+branch its private review read). Once per review head per session (heard.json in the state folder); a session on
+another branch, or in another folder, hears nothing. With Enable Auto-fix off, or the PR's own off, nobody hears
+anything (pr-watch tells your sessions nothing by itself).
+
+    talkhint.py <session id> <folder>    prints the findings, or nothing
+"""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import autofix  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
+import findingwords  # noqa: E402
+import presence  # noqa: E402
+import prwatch  # noqa: E402
+import selfreview  # noqa: E402
+from core import files  # noqa: E402
+from talk import api as talk  # noqa: E402
+
+HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session id: when}}
+FROM = " (from pr-watch's hook)"
+
+
+def pr_on_branch(config, repo, branch, fixing):
+    """(number, its private review) of the PR of `repo` whose own Auto-fix is on (fixing: autofix.read()) and whose
+    head branch is `branch`, or None."""
+    for key in fixing:
+        name, number = talk.pr_of(key)
+        review = selfreview.read(config, name, number) if name == repo["name"] else None
+        if review and review.get("branch") == branch:
+            return number, review
+    return None
+
+
+def first_time(config, key, session, now):
+    """True the first time this session hears of this review head; the heard list keeps only the heads asked of."""
+    path = os.path.join(config["state_dir"], HEARD)
+    with files.locked(path):
+        heard = read(path)
+        if session in heard.get(key, {}):
+            return False
+        pr = key.split(" ")[0]                            # an older head of the same PR: heard no more
+        heard = {kept: value for kept, value in heard.items() if isinstance(value, dict)
+                 and (kept == key or kept.split(" ")[0] != pr)}
+        heard.setdefault(key, {})[session] = now.strftime(prwatch.STAMP)
+        prwatch.write_json(path, heard)
+    return True
+
+
+def read(path):
+    try:
+        with open(path) as source:
+            data = json.load(source)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def line(config, session, folder, now=None):
+    """The findings for this session in `folder`, or "" (nothing open on its branch, or heard already). No PR's
+    Auto-fix on: no git call (every prompt of every session asks)."""
+    fixing = autofix.read(config) if findingwords.auto_fix(config) else {}
+    if not fixing:
+        return ""
+    repo = prwatch.session_repo(config, folder)
+    branch = devsession.branch_of(folder) if repo else ""
+    found = pr_on_branch(config, repo, branch, fixing) if branch else None
+    if not found:
+        return ""
+    number, review = found
+    now = now or prwatch.clock()
+    if not findingwords.open_findings(review) or devtell.told_it(config, repo["name"], number, session) \
+            or not first_time(config, f"{talk.key_of(repo['name'], number)} {review.get('head')}", session, now):
+        return ""
+    talk.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
+    if presence.messaging(session):                       # pr-watch tells it each new message from now on
+        devtell.heard(config, repo["name"], number, session, now)
+    return devtell.first(repo["name"], number, review, branch, True) + FROM
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    session = re.sub(r"[^A-Za-z0-9._-]", "_", sys.argv[1])[:128]
+    try:                                                  # every prompt of every session runs it: silent on any failure
+        said = line(prwatch.load(), session, sys.argv[2])
+    except (Exception, SystemExit):                       # SystemExit: no config yet
+        return
+    if said:
+        print(said)
+
+
+if __name__ == "__main__":
+    main()

@@ -5,7 +5,7 @@ rebase changed since the last review, and the earlier findings; for a recheck (b
 and the range it reads; for a pass on the title and description alone (bin/selfdescribe.py), the new text in their
 place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
 read against), "ticket" (its key) or "noTicket", "pass" (full or recheck) and "textOnly" go into <pr>.start.json (a
-session's own: bin/channelread.py), which self-end records."""
+session's own: bin/talkread.py), which self-end records."""
 import os
 import sys
 
@@ -41,7 +41,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours, or (a pass
     on the title and description alone: text_only) not at the head reviewed, the review of its code queued in its place.
     recheck: a pass after the first review, a recheck unless the PR changed a lot (bin/selfrecheck.py).
-    who: a session's own start and findings files (bin/channelread.py), more: fields of its start file; such a reading
+    who: a session's own start and findings files (bin/talkread.py), more: fields of its start file; such a reading
     records only a head (and title and description) not reviewed yet (exit 3 for one that is), and only over the
     review it began on ("over", self-end). session: the pass's own (self-start): its steps begin, for its card
     (bin/passloop.py, with no lock; Lock, Comments and Verdict skipped: reviewsteps.PRIVATE)."""

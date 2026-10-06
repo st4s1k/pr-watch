@@ -110,7 +110,7 @@ def full(begun):
 
 def fields(old, begun, head):
     """The record's "fullHead" and "recheck" after a pass (begun: its start file's KEY): a full pass is the new full
-    review; any other (a recheck, a pass on the text, the channel's reading of a push) keeps the earlier one, and a
-    record from before them was a full review at its head."""
+    review; any other (a recheck, a pass on the text, the answering review's reading of a push) keeps the earlier
+    one, and a record from before them was a full review at its head."""
     last = head if full(begun) else old.get("fullHead") or old.get("head")
     return {**({"fullHead": last} if last else {}), **({"recheck": True} if begun.get(KEY) == "recheck" else {})}

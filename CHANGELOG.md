@@ -6,6 +6,27 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Channels retire: pr-watch carries each finding's talk itself, shown under the finding
+- **Changed** No more channels: no channel box, no Open channel, no join line to copy. pr-watch tells the Claude
+  session on your PR's branch each finding, as before, and carries the talk itself: your session answers a finding
+  with one command, `pr-watch-ctl.sh reply <repo> <pr> <id> "<text>"` (every message pr-watch sends says it), pr-watch
+  types it into the review's window (reopened with its memory when it has ended), and the review's answer comes back
+  the same way.
+- **Added** Under each finding on a My PRs card, what your session and the review said about it: one line per
+  message, "who · time · text", newest last, the older ones folded past 3. A question waits for the review's answer
+  and says so ("waiting for the review's answer since 22:27"), and why once it is late; "noted, ready to push" asks
+  nothing, so nobody waits.
+- **Changed** Send to channel is now **Send to my session** (Send all to my session at the card's foot): it tells the
+  session on the PR's branch at once, also with the PR's Auto-fix off. Which session is told is one line on the card,
+  "Telling API-12 (busy) · told 22:32 · Stop telling", with the picker when several are on the branch. The Auto-fix
+  line says "sent to API-12 at 22:32".
+- **Changed** The first update without channels closes each one pr-watch had opened for your PRs, with a last message
+  in it saying why. The open-channel skill no longer comes with pr-watch: a copy you have stays installed, untouched,
+  until you delete it. Settings → Reviews loses "Open a channel for findings by itself" and "Channel closes after
+  (h)"; the model row "Channel session" is now "Answering your session".
+
 ## v1.90.3 · 2026-10-06
 
 ### A review can mark a finding fixed locally

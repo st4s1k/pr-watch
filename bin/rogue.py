@@ -4,8 +4,7 @@
   - a Claude Code process started with this install's settings (its hook, `background.py why`, in its own jobs folder)
     whose session no record holds, outside every window;
   - a record whose window is gone;
-  - a window older than its time limit plus its time open for questions (one its PR's channel holds, or someone has
-    open, stays).
+  - a window older than its time limit plus its time open for questions (one someone has open stays).
 Each is a red row on the Sessions sheet with End it, and together one warning in Errors once a check finds it again
 (a window that closes as the check looks, a process that ends a moment after its window, is no warning), marked
 recovered when none is left. PR Watch's own tmux server and the timer are said as such, never rogue: ps shows the
@@ -21,7 +20,6 @@ from datetime import datetime, timedelta, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
-import channel  # noqa: E402
 import sessionend  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
@@ -119,14 +117,16 @@ def records(config):
 
 
 def overdue(config, record, now):
-    """A pass's window past its time limit and its time open for questions; one its PR's channel holds, or someone
-    has open (sessionend.busy()), stays."""
+    """A pass's window past its time limit and its time open for questions; one someone has open (sessionend.busy()),
+    or one your session talks to (sessionend.talked(): its time open counts from your last message), stays."""
     try:
         late = prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"]) + int(record["stay"]))
     except (KeyError, TypeError, ValueError):
         return False
-    return now > late + GRACE and not channel.holds(config, record.get("name"), record.get("session")) \
-        and not sessionend.busy(config, record, record.get("name"), background.SERVER, background.tmux)
+    last = sessionend.talked(config, record)[0]
+    late = max(late, last + timedelta(minutes=int(record["stay"]))) if last else late
+    return now > late + GRACE and not sessionend.busy(config, record, record.get("name"), background.SERVER,
+                                                      background.tmux)
 
 
 def rogues(config, found, now):

@@ -1,0 +1,156 @@
+"""The talk presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
+PR's Auto-fix switch (bin/autofix.py), and the telling line's Stop telling, Tell again and a session picked
+(bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
+PR's branch goes at once (bin/talkcarry.py, in a thread of its own)."""
+import os
+import sys
+import threading
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
+import autofix  # noqa: E402
+import background  # noqa: E402
+import devsession  # noqa: E402
+import devtell  # noqa: E402
+import findingwords  # noqa: E402
+import presence  # noqa: E402
+import prwatch  # noqa: E402
+import selfreview  # noqa: E402
+import talkcarry  # noqa: E402
+from talk import api as talk  # noqa: E402
+
+ACTIONS = ("talk-send", "talk-autofix", "talk-tell")
+
+
+class Refused(Exception):
+    """What the press cannot do, in the toast's words."""
+
+
+def yours(config, repos, request):
+    """(repo, number, pr) of the press (repos: the cards the last check read, each with "mine"); Refused when it is not
+    an open PR of yours."""
+    name, number = str(request.get("repo") or ""), request.get("pr")
+    repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
+    if repo is None or not isinstance(number, int):
+        raise Refused("which PR?")
+    pr = next((pr for entry in repos if entry.get("name") == name for pr in entry.get("mine") or []
+               if pr.get("number") == number), None)
+    if pr is None:
+        raise Refused(f"{name} #{number} is not one of your open PRs")
+    return repo, number, pr
+
+
+def open_ids(config, repos, request):
+    """(repo, number, the ids of its open findings) of the press; Refused when it is not an open PR of yours with open
+    findings, or its review runs now."""
+    repo, number, _ = yours(config, repos, request)
+    name = repo["name"]
+    review = selfreview.read(config, name, number) or {}
+    ids = [str(item["id"]) for item in findingwords.open_findings(review) if item.get("id")]
+    if not ids:
+        raise Refused(f"{name} #{number}: no open findings to send")
+    live = background.listing(config)["sessions"].get(f"{name}#{number}")
+    if live and live.get("phase") == "reviewing":
+        raise Refused(f"{name} #{number}: its review runs now; send once it is done")
+    return repo, number, ids
+
+
+def send(config, repos, request):
+    """Send to my session (an "id": that finding; none: every open one): (ok, message). The findings go to the session
+    on the PR's branch (also with the PR's Auto-fix off: a press is yours), but one told by itself that waits for its
+    answer (Auto-fix on) is not sent again."""
+    try:
+        repo, number, ids = open_ids(config, repos, request)
+    except Refused as why:
+        return False, str(why)
+    name = repo["name"]
+    asked = ids if request.get("id") is None else [str(request["id"])]
+    if not set(asked) <= set(ids):
+        return False, f"{name} #{number}: no open finding {', '.join(asked)}"
+    waiting = talk.unanswered(talk.of(config["state_dir"], name, number)) \
+        if autofix.active(config, name, number) else {}
+    fresh = [one for one in asked if one not in waiting]
+    if not fresh:
+        return True, f"Already with your session since {prwatch.when(min(waiting[one] for one in asked))}"
+    devtell.owe(config, name, number, fresh)
+    kept = [one for one in asked if one in waiting]
+    return True, f"{name} #{number}: {', '.join(fresh)} to your session" \
+        + (f" ({', '.join(kept)} there already)" if kept else "") + hears(config, name, number)
+
+
+def auto_fix(config, repos, request):
+    """A PR's own Auto-fix switch (bin/autofix.py; "on": true or false): (ok, message). On, its open findings go to
+    the Claude session on its branch now, then each new wave by itself; off, nothing more by itself. While its review
+    runs, or with nothing open, only the switch moves: what comes next goes by itself."""
+    try:
+        repo, number, _ = yours(config, repos, request)
+    except Refused as why:
+        return False, str(why)
+    name, on = repo["name"], request.get("on") is True
+    if not findingwords.auto_fix(config):
+        return False, f"{name} #{number}: Enable Auto-fix is off, next to the My PRs title"
+    autofix.put(config, name, number, on, "dashboard: its My PRs card")
+    if not on:
+        return True, f"{name} #{number}: Auto-fix off: nothing goes to its Claude session by itself"
+    try:
+        _, _, ids = open_ids(config, repos, request)
+    except Refused:
+        return True, f"{name} #{number}: Auto-fix on: each new finding goes to the Claude session on its branch"
+    devtell.owe(config, name, number, ids)
+    return True, f"{name} #{number}: Auto-fix on: {', '.join(ids)} {'goes' if len(ids) == 1 else 'go'} to its Claude " \
+        "session now, then each new finding" + hears(config, name, number)
+
+
+def hears(config, name, number):
+    """Who on the PR's branch is told (the telling line's first), in the toast's words."""
+    tell, branch = devtell.of(config, name, number), (selfreview.read(config, name, number) or {}).get("branch")
+    there = devsession.ordered(devsession.on_branch(config, name, branch, presence.sessions()),
+                               tell.get("pick"), (tell.get("told") or {}).get("session"))
+    if not there:
+        return f"; no Claude session on {branch or 'its branch'} to tell"
+    who = there[0]["name"] or "its Claude session"
+    return f"; telling {who}" if there[0]["messaging"] else f"; {who} takes no session messages: Copy as prompt"
+
+
+def carry(config, name, number):
+    """What a press changed goes to the sessions now, in a thread of its own (a send takes up to a minute or two)."""
+    threading.Thread(target=talkcarry.pressed, args=(config, name, number), daemon=True).start()
+
+
+PRESSES = {"talk-send": send, "talk-autofix": auto_fix}   # on a PR of yours
+
+
+def mac_only(body, remote):
+    """An answer as the page gets it: the phone's status (alone, or with an action's answer) has no picker of your
+    sessions, whose rows show what you typed in them."""
+    if not remote or not isinstance(body, dict):
+        return body
+    if isinstance(body.get("status"), dict):
+        return dict(body, status=mac_only(body["status"], remote))
+    if not any((pr.get("talk") or {}).get("tell") for pr in body.get("myPrs") or []):
+        return body
+    strip = lambda tell: {key: value for key, value in tell.items() if key != "sessions"}   # noqa: E731
+    return dict(body, myPrs=[dict(pr, talk=dict(pr["talk"], tell=strip(pr["talk"]["tell"])))
+                             if (pr.get("talk") or {}).get("tell") else pr for pr in body["myPrs"]])
+
+
+def action(config, repos, request, remote):
+    """One talk press (ACTIONS) on a PR of the last read (repos): (HTTP code, its answer). It tells your sessions: on
+    the Mac only. A Send goes to the session on the PR's branch at once (a press is yours: also with the PR's Auto-fix
+    off), and so do the open findings when its Auto-fix goes on."""
+    if remote:
+        return 400, {"ok": False, "message": "Your sessions are told only from the Mac itself."}
+    act, name = request.get("action"), str(request.get("repo") or "")
+    if act in PRESSES:
+        ok, message = PRESSES[act](config, repos, request)
+        if ok:
+            carry(config, name, request["pr"])
+        return 200 if ok else 400, {"ok": ok, "message": message}
+    try:
+        number = int(request.get("pr"))
+    except (TypeError, ValueError):
+        return 400, {"ok": False, "message": "which PR?"}
+    ok, message = devtell.press(config, name, number, request.get("do"), request.get("session"), request.get("name"))
+    if ok:
+        carry(config, name, number)
+    return 200 if ok else 400, {"ok": ok, "message": message}

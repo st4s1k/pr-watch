@@ -6,8 +6,9 @@
 # session follows the events (the watch owner, <state_dir>/watch-owner.json); an open session waits in the
 # background and takes over when the owner stops.
 # This hook only reads the owner file: bin/watch-events.sh writes it. It also runs at each prompt (UserPromptSubmit):
-# then it says only, once per channel, that the private review of the PR on this folder's branch has a channel open
-# (bin/channelhint.py); a session's start says it too, after the list.
+# then it says only, once per review head, the open findings of the PR on this folder's branch when that PR's own
+# Auto-fix is on and pr-watch has not told this session yet (bin/talkhint.py); a session's start says it too, after
+# the list.
 # While the watcher starts the review sessions itself (bin/background.py active), no session follows the events:
 # a session opened by hand reviews only when asked, and a background session (PR_WATCH_BACKGROUND, the tmux
 # session's name) only the PR its prompt names.
@@ -19,8 +20,8 @@ SESSION= CWD= EVENT=
 [ -t 0 ] || { read -r SESSION; read -r CWD; read -r EVENT; } < <("$PY" -c 'import json, sys
 hook = json.load(sys.stdin)
 for key in ("session_id", "cwd", "hook_event_name"): print(str(hook.get(key) or "").replace("\n", " "))' 2>/dev/null)
-if [ "$EVENT" = UserPromptSubmit ]; then             # each prompt: only the channel's line, and never in pr-watch's own
-  [ -n "${PR_WATCH_BACKGROUND:-}" ] || "$PY" -B "$HERE/channelhint.py" "${SESSION:-pid-$PPID}" "${CWD:-$PWD}" 2>/dev/null
+if [ "$EVENT" = UserPromptSubmit ]; then             # each prompt: only the findings, and never in pr-watch's own
+  [ -n "${PR_WATCH_BACKGROUND:-}" ] || "$PY" -B "$HERE/talkhint.py" "${SESSION:-pid-$PPID}" "${CWD:-$PWD}" 2>/dev/null
   exit 0
 fi
 # Run as the user-level hook (~/.claude/settings.json, --watched-only), it starts every Claude session: it speaks only
@@ -77,4 +78,4 @@ echo "Before a pass: $SHOWN/watch-prs.py claim <repo> <pr> <head> $SESSION (exit
 echo "any other failure: stop and tell the person)."
 echo "After a pass: $SHOWN/watch-prs.py mark <repo> <pr> <head the pass read>, then release <repo> <pr> $SESSION."
 echo "A pass that stops early after its claim (merged, closed, another pass found) releases too."
-"$PY" -B "$HERE/channelhint.py" "$SESSION" "${CWD:-$PWD}" 2>/dev/null
+"$PY" -B "$HERE/talkhint.py" "$SESSION" "${CWD:-$PWD}" 2>/dev/null

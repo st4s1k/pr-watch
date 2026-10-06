@@ -1,7 +1,7 @@
 """The Sessions sheet: every Claude session PR Watch started, live or ended (bin/sessionhistory.py's sessions.log),
 and any rogue one (bin/rogue.py), one row each, live first, then the ended ones, newest first. Each row: its PR, its
-job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27; holding its
-channel; ended), its model (bin/reviewmodels.py), its actions and its use of your Claude usage (units, from its own
+job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27; ended), its
+model (bin/reviewmodels.py), its actions and its use of your Claude usage (units, from its own
 session file: bin/sessionfile.py), and the buttons that apply: Open terminal, Stop or End session, Export (the page's
 own), End it on a red row. Also the count on the Sessions button and the menu-bar panel (badge()), and Export
 (export()).
@@ -16,7 +16,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
-import channel  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
@@ -26,7 +25,7 @@ import sessionhistory  # noqa: E402
 import sessionlog  # noqa: E402
 
 PER_PAGE = 50
-WINDOW = re.compile(r"^pr-watch-(.+)-(\d+)(?:-reopened|-channel)?$")   # a review window's name: its repo and PR
+WINDOW = re.compile(r"^pr-watch-(.+)-(\d+)(?:-reopened)?$")   # a review window's name: its repo and PR
 
 
 def plus(text, minutes):
@@ -37,31 +36,29 @@ def plus(text, minutes):
 
 
 def live_state(config, row, found):
-    """(state, until, channel name, its record's kind) of a session the log has not ended: "running", "open" (idle,
-    open for questions until), "channel" (its PR's channel holds it), or "ended" when no record holds it any more."""
+    """(state, until, its record's kind) of a session the log has not ended: "running", "open" (idle, open for
+    questions until), or "ended" when no record holds it any more."""
     name, session = row["tmux"], row.get("session")
     record = found["sessions"].get(name)
     if record and record.get("session") == session:
         if not record.get("passEndedAt"):
-            return "running", None, None, "sessions"
-        return "open", plus(record["passEndedAt"], record.get("stay")), None, "sessions"
+            return "running", None, "sessions"
+        return "open", plus(record["passEndedAt"], record.get("stay")), "sessions"
     record = found["reopened"].get(name)
     if record and record.get("session") == session:
-        if channel.holds(config, name, session):
-            return "channel", None, (channel.opened(config, row.get("repo"), row.get("pr")) or {}).get("name"), "reopened"
         stay = background.minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]
-        return "open", plus(record.get("lastInput") or record.get("openedAt"), stay), None, "reopened"
-    return "ended", None, None, None
+        return "open", plus(record.get("lastInput") or record.get("openedAt"), stay), "reopened"
+    return "ended", None, None
 
 
 def buttons(row, kind, exportable, found):
     """What a row's buttons do: term (Open terminal), end ("review-stop" or "review-close", the card's own), export,
-    endIt (a red row's). The card's buttons act on its PR's pass first: a reopened or channel window gets none while a
-    pass of its PR is held (they would open or end that pass), and a channel's own window closes with its channel."""
+    endIt (a red row's). The card's buttons act on its PR's pass first: a reopened window gets none while a pass of
+    its PR is held (they would open or end that pass)."""
     live = row["state"] != "ended" and not row["rogue"] and bool(row.get("repo") and row.get("pr"))
     if kind == "reopened" and background.session_name(row["repo"], row["pr"]) in found["sessions"]:
         live = False
-    end = "" if not live or row["state"] == "channel" else "review-stop" if row["state"] == "running" else "review-close"
+    end = "" if not live else "review-stop" if row["state"] == "running" else "review-close"
     if kind == "reopened" and row["tmux"] != background.reopened_name(row["repo"], row["pr"]):
         end = ""
     return {"term": live, "end": end, "export": (row.get("repo"), row.get("pr"), row.get("session")) in exportable,
@@ -73,10 +70,10 @@ def from_book(config, found, exportable, flagged):
     flagged: the rogue ones by window, each taken by its row."""
     rows = []
     for row in sessionhistory.book(config):
-        row, kind = dict(row, state="ended", rogue="", until=None, channel=None, own="", pid=None,
+        row, kind = dict(row, state="ended", rogue="", until=None, own="", pid=None,
                          model=reviewmodels.word(row)), None   # its model in words: "Sonnet", "Opus · high effort"
         if not row["endedAt"]:
-            row["state"], row["until"], row["channel"], kind = live_state(config, row, found)
+            row["state"], row["until"], kind = live_state(config, row, found)
             if not kind:
                 row["why"] = sessionhistory.NO_RECORD
             mark = flagged.pop(row["tmux"], None) if kind else None
@@ -102,12 +99,12 @@ def from_scan(flagged, found):
                      "pr": mark.get("pr") or (int(named.group(2)) if named else None), "job": "",
                      "head": None, "startedAt": mark.get("since"), "endedAt": None, "why": "", "detail": "",
                      "state": "ended" if mark["why"] == sessionhistory.GONE else "running", "until": None,
-                     "channel": None, "rogue": mark["why"], "own": "",
+                     "rogue": mark["why"], "own": "",
                      "can": {"term": False, "end": "", "export": False, "endIt": True}})
     for part in rogue.own(found) if found else []:
         rows.append({"tmux": part.get("tmux"), "pid": part.get("pid"), "session": None, "repo": None, "pr": None,
                      "job": "", "head": None, "startedAt": part.get("since"), "endedAt": None, "why": "",
-                     "detail": "", "state": "running", "until": None, "channel": None, "rogue": "",
+                     "detail": "", "state": "running", "until": None, "rogue": "",
                      "own": part["own"], "can": {"term": False, "end": "", "export": False, "endIt": False}})
     return rows
 

@@ -4,9 +4,8 @@
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
 ended. No such folder (another Claude Code version): sessions() is None and nobody shows a presence.
 
-The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. watched(): the
-channel files a review's watch (channel.py watch <file>, run by its Monitor) looks at now, from ps. transcript(): the
-log Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
+The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log
+Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
 """
 import glob
 import json
@@ -36,21 +35,6 @@ def started(pids):
         words = line.split()
         if len(words) > 1 and words[0].isdigit():
             found[int(words[0])] = " ".join(words[1:])
-    return found
-
-
-def watched():
-    """The channel files a watch (channel.py watch <file>) looks at now, real paths, from one ps call; None when ps
-    cannot tell."""
-    shown = prwatch.outside(["ps", "-axww", "-o", "args="], timeout=5, env=dict(os.environ, LC_ALL="C"))
-    if shown.returncode != 0:
-        return None
-    found = set()
-    for line in shown.stdout.splitlines():
-        words = line.split()
-        for at, word in enumerate(words[:-2]):
-            if os.path.basename(word) == "channel.py" and words[at + 1] == "watch":
-                found.add(os.path.realpath(" ".join(words[at + 2:])))
     return found
 
 

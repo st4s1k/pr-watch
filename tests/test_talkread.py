@@ -1,7 +1,7 @@
-"""A push the channel's review reads counts as that head's review (bin/channelread.py): the review answering on a PR's
-channel records its reading of a pushed head as that head's private review, in files of its own, and the private
-review queued for that head leaves the queue. No sandbox: a temporary state folder, gh's answer given, the clock
-given."""
+"""A push the review answering your session reads counts as that head's review (bin/talkread.py): the review records
+its reading of a pushed head as that head's private review, in files of its own, and the private review queued for
+that head leaves the queue. No sandbox: a temporary state folder, gh's answer given, the clock given, its window's
+tmux answers given."""
 import io
 import os
 import shutil
@@ -16,20 +16,22 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
-import channel  # noqa: E402
-import channeljoin  # noqa: E402
-import channelread  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfcarry  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
+import talkread  # noqa: E402
+import talkreview  # noqa: E402
+from talk import api as talk  # noqa: E402
 
 T0 = datetime(2026, 10, 5, 14, 0, tzinfo=timezone.utc)
 OLD, NEW = "a" * 40, "b" * 40
 PR = {"number": 199, "title": "Retry the upload", "body": "Bounds the retry.", "state": "OPEN", "author": {"login": "me"},
       "headRefOid": NEW, "headRefName": "feature/retry", "baseRefName": "main", "additions": 9, "deletions": 1,
       "changedFiles": 2, "url": "https://github.com/acme/api/pull/199"}
+WINDOW, SESSION = "pr-watch-api-199-reopened", "s-review"   # the review's window, answering your session
+READ_IN = talkread.READ_IN
 FINDINGS = [{"file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
             {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "with connect() as db:"}]
 
@@ -42,12 +44,18 @@ class Base(unittest.TestCase):
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "repos": [self.repo], "session_list": True, "title": "PR Watch"}
-        os.makedirs(channel.folder(self.config))
         os.makedirs(selfreview.folder(self.config, "api"))
         os.makedirs(background.home(self.config))
         self.at(T0)
-        self.write_pass(OLD, FINDINGS)                    # the first private review: the channel opens by itself
-        self.name = channel.opened(self.config, "api", 199)["name"]
+        self.write_pass(OLD, FINDINGS)                    # the first private review
+        prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {
+            "repo": "api", "pr": 199, "session": SESSION, "private": True, "talk": True}})
+        talk.say(self.config["state_dir"], "api", 199, talk.YOU, talk.REVIEW, ["f1"], "pushed: please read it", T0)
+        self.alive = True                                 # its window runs
+        for patch in (mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": WINDOW}),
+                      mock.patch.object(background, "alive", side_effect=lambda name: self.alive and name == WINDOW)):
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def at(self, moment):
         patch = mock.patch.dict(os.environ, {"PR_WATCH_NOW": moment.strftime(prwatch.STAMP)})
@@ -66,11 +74,11 @@ class Base(unittest.TestCase):
     def start(self, pr=None):
         out = io.StringIO()
         with mock.patch.object(prwatch, "gh", return_value=dict(pr or PR)), redirect_stdout(out):
-            code = channelread.start(self.config, self.repo, 199)
+            code = talkread.start(self.config, self.repo, 199)
         return code, out.getvalue()
 
     def draft(self, findings, fixed):
-        prwatch.write_json(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL),
+        prwatch.write_json(selfreview.draft_path(self.config, "api", 199, readsnow.TALK),
                            {"head": NEW, "summary": "the push", "findings": findings, "fixed": fixed})
 
     def queued(self, head=NEW, **more):
@@ -100,26 +108,23 @@ class RecordsThePushItReads(Base):
         code, said = self.start()
         self.assertEqual(code, 0, said)
         self.assertIn(f"git diff {OLD[:7]}..{NEW[:7]}", said)
-        self.assertIn(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL), said)
+        self.assertIn(selfreview.draft_path(self.config, "api", 199, readsnow.TALK), said)
         self.assertIn('"earlier" (the id of the earlier finding it is', said, "how to write the file")
-        self.assertIn("channelread.py end api 199", said)
+        self.assertIn("talkread.py end api 199", said)
         self.draft([dict(FINDINGS[1], earlier="f2"), {"file": "src/retry.py", "line": 44, "problem": "The bound is "
                     "off by one.", "fix": "range(3)"}], ["f1"])
-        code, said = channelread.end(self.config, self.repo, 199)
+        code, said = talkread.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, said)
         record = self.record()
-        self.assertEqual((record["head"], record["previousHead"], record["readIn"]), (NEW, OLD, self.name))
+        self.assertEqual((record["head"], record["previousHead"], record["readIn"]), (NEW, OLD, READ_IN))
         self.assertEqual([(item["id"], item["since"]) for item in record["findings"]], [("f2", "earlier"), ("f3", "new")])
         self.assertEqual([item["id"] for item in record["fixed"]], ["f1"])
         self.assertEqual([entry["head"] for entry in self.queue()], ["c" * 40], "only the pass for that head leaves")
-        self.assertIn(f"api PR 199: private review not started: already read in channel {self.name} at {NEW[:7]}",
+        self.assertIn(f"api PR 199: private review not started: already read by the {READ_IN} at {NEW[:7]}",
                       self.actions())
-        self.assertIn(f"api PR 199: reading in channel {self.name} at {NEW[:7]}: 2 findings (1 new, 1 fixed)",
-                      self.actions())
-        with open(channel.opened(self.config, "api", 199)["file"]) as chat:
-            self.assertIn(f"at {NEW[:7]}: 1 new, 1 fixed, 1 still open", chat.read(), "the result goes into the channel")
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL)))
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL)))
+        self.assertIn(f"api PR 199: {READ_IN} at {NEW[:7]}: 2 findings (1 new, 1 fixed)", self.actions())
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
 
     def test_it_reads_the_push_and_never_fetches_the_ticket(self):
         """The first private review fetches the ticket (bin/selfcriteria.py); the reading of a push reads only what the
@@ -128,14 +133,14 @@ class RecordsThePushItReads(Base):
         self.assertEqual(code, 0, said)
         self.assertIn("ticket: ABC-7 (named in the title)", said)
         self.assertNotIn("jira-fetch.sh", said)
-        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL), {})["ticket"],
+        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.TALK), {})["ticket"],
                          "ABC-7")
 
     def test_its_files_are_its_own_a_private_reviews_draft_stays(self):
         prwatch.write_json(selfreview.draft_path(self.config, "api", 199), {"head": NEW, "findings": []})
         self.assertEqual(self.start()[0], 0)
         self.assertTrue(os.path.exists(selfreview.draft_path(self.config, "api", 199)), "the pass's draft is not touched")
-        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL), {})["head"], NEW)
+        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.TALK), {})["head"], NEW)
         self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199)), "no private pass began")
 
     def test_while_it_reads_its_head_is_not_shown_and_no_private_review_of_the_pr_starts(self):
@@ -148,27 +153,26 @@ class RecordsThePushItReads(Base):
         self.assertIn("api#199", background.slots(self.config, {})[2], "no private review of the PR starts meanwhile")
         self.assertEqual(readsnow.of_pass(self.config, {"repo": "api", "pr": 199, "private": True,
                                                         "passEndedAt": "x"}), (None, None),
-                         "a stopped pass never takes the channel's head off with it")
+                         "a stopped pass never takes the reading's head off with it")
 
     def test_ended_with_nothing_recorded_the_queued_pass_shows_and_starts_again(self):
         self.queued()
         self.assertEqual(self.start()[0], 0)
-        code, said = channelread.end(self.config, self.repo, 199, none=True)
+        code, said = talkread.end(self.config, self.repo, 199, none=True)
         self.assertEqual(code, 0, said)
         self.assertEqual(self.record()["head"], OLD)
         self.assertEqual(len(self.queue()), 1)
         self.assertTrue(background.shown(self.config, self.queue()[0], {}, {}, {"api": self.repo}))
         self.assertNotIn("api#199", background.slots(self.config, {})[2])
 
-    def test_its_reading_lasts_a_passs_time_limit_and_only_while_its_channel_is_open(self):
-        self.assertFalse(channeljoin.pending(self.config, "api", 199))
+    def test_its_reading_lasts_a_passs_time_limit_and_only_while_its_session_runs_in_its_window(self):
         self.assertEqual(self.start()[0], 0)
-        self.assertEqual(readsnow.channel_reads(self.config, "api", 199)[0], NEW)
-        self.assertTrue(channeljoin.pending(self.config, "api", 199), "its channel does not close before the result")
-        self.assertIsNone(readsnow.channel_reads(self.config, "api", 199, T0 + timedelta(minutes=30))[0])
-        channel.close(self.config, "api", 199, "closed from the dashboard")
-        self.assertIsNone(readsnow.channel_reads(self.config, "api", 199)[0])
-
+        self.assertEqual(readsnow.talk_reads(self.config, "api", 199)[0], NEW)
+        self.assertEqual(readsnow.talk_busy(self.config), {"api#199"})
+        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199, T0 + timedelta(minutes=30))[0])
+        prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {
+            "repo": "api", "pr": 199, "session": "s-newer", "private": True}})   # another session in that window
+        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199)[0])
 
     def test_a_queued_pass_from_before_heads_were_kept_leaves_and_one_for_another_text_stays(self):
         prwatch.write_json(background.home(self.config, "queue.json"),   # an entry from before heads were kept
@@ -176,15 +180,14 @@ class RecordsThePushItReads(Base):
         self.queued(text="edited", textOnly=True)        # an edit of the description after the push: still to read
         self.assertEqual(self.start()[0], 0)
         self.draft([], ["f1", "f2"])
-        self.assertEqual(channelread.end(self.config, self.repo, 199)[0], 0)
+        self.assertEqual(talkread.end(self.config, self.repo, 199)[0], 0)
         self.assertEqual([entry.get("text") for entry in self.queue()], ["edited"])
 
-    def test_a_session_that_left_its_channel_reads_nothing_any_more(self):
-        channel.joined(self.config, "api", 199, "reopened", "pr-watch-api-199-channel", None, "s9")
+    def test_a_session_whose_window_ended_reads_nothing_any_more(self):
         self.assertEqual(self.start()[0], 0)
-        self.assertEqual(readsnow.channel_reads(self.config, "api", 199)[0], NEW)
-        channel.left(self.config, "api", 199, "s9", T0)
-        self.assertIsNone(readsnow.channel_reads(self.config, "api", 199)[0], "the queued review may start")
+        self.assertEqual(readsnow.talk_reads(self.config, "api", 199)[0], NEW)
+        self.alive = False
+        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199)[0], "the queued review may start")
 
     def test_a_push_of_work_read_before_it_moves_the_review_first_and_the_reading_is_of_the_text(self):
         def landed(config, repo, number, head, record):   # localreview.landed(): the record moves to the push
@@ -196,18 +199,18 @@ class RecordsThePushItReads(Base):
         self.assertEqual(code, 0, said)
         self.assertIn(f"they changed since the review of {NEW[:7]}, the code did not", said)
         self.draft([dict(FINDINGS[1], earlier="f2")], ["f1"])
-        code, said = channelread.end(self.config, self.repo, 199)
+        code, said = talkread.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, said)
         self.assertEqual((self.record()["head"], self.record()["text"]), (NEW, selfreview.text_hash(PR)))
 
 
 class Refuses(Base):
 
-    def test_no_reading_without_an_open_channel(self):
-        channel.close(self.config, "api", 199, "closed from the dashboard")
-        code, said = self.start()
+    def test_no_reading_outside_a_review_window(self):
+        with mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": ""}):
+            code, said = self.start()
         self.assertEqual(code, 3)
-        self.assertIn("has no open channel", said)
+        self.assertIn("only by the review answering your session, in its window", said)
 
     def test_no_reading_while_a_private_review_of_the_pr_runs(self):
         prwatch.write_json(background.home(self.config, "sessions.json"), {background.session_name("api", 199): {
@@ -215,25 +218,25 @@ class Refuses(Base):
         code, said = self.start()
         self.assertEqual(code, 3)
         self.assertIn("a private review of api PR 199 runs now", said)
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL)))
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
 
     def test_nothing_recorded_while_a_private_review_of_the_pr_runs(self):
         self.assertEqual(self.start()[0], 0)
         self.draft([], ["f1", "f2"])
         prwatch.write_json(background.home(self.config, "sessions.json"), {background.session_name("api", 199): {
             "repo": "api", "pr": 199, "private": True, "session": "s1", "head": NEW}})
-        code, said = channelread.end(self.config, self.repo, 199)
+        code, said = talkread.end(self.config, self.repo, 199)
         self.assertEqual(code, 3, said)
         self.assertIn("a private review of api PR 199 runs now", said)
         self.assertEqual(self.record()["head"], OLD)
 
-    def test_review_now_on_the_head_it_reads_says_the_channel_reads_it(self):
+    def test_review_now_on_the_head_it_reads_says_the_review_answering_your_session_reads_it(self):
         self.assertEqual(self.start()[0], 0)
         with mock.patch.object(background, "active", return_value=(True, "")), \
                 mock.patch.object(prwatch, "gh", return_value=dict(PR)):
             ok, said, start = background.review_mine(dict(self.config, check_interval=60), self.repo, 199)
         self.assertEqual((ok, start), (False, False))
-        self.assertIn(f"the review in its channel reads {NEW[:7]} now", said)
+        self.assertIn(f"the review answering your session reads {NEW[:7]} now", said)
         self.assertEqual(self.queue(), [])
 
     def test_review_now_on_a_newer_push_queues_it_for_after_the_reading(self):
@@ -252,10 +255,10 @@ class Refuses(Base):
             return dict(PR)
         out = io.StringIO()
         with mock.patch.object(prwatch, "gh", side_effect=view), redirect_stdout(out):
-            self.assertEqual(channelread.start(self.config, self.repo, 199), 3)
+            self.assertEqual(talkread.start(self.config, self.repo, 199), 3)
         self.assertIn("a private review of api PR 199 runs now", out.getvalue())
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL)))
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL)))
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
 
     def test_no_reading_of_a_head_reviewed_already(self):
         code, said = self.start(dict(PR, headRefOid=OLD))
@@ -268,23 +271,23 @@ class Refuses(Base):
         self.draft([], ["f1", "f2"])
         self.assertTrue(selfcarry.carry(self.config, self.repo, 199, OLD, "d" * 40, "e" * 40, "main",
                                         lambda path, line: line))
-        code, said = channelread.end(self.config, self.repo, 199)
+        code, said = talkread.end(self.config, self.repo, 199)
         self.assertEqual(code, 3, said)
         self.assertIn("its review moved to ddddddd", said)
         self.assertEqual(self.record()["head"], "d" * 40)
         self.assertEqual(len(self.queue()), 1, "the queued pass stays")
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
 
 
 class TheReviewIsToldHow(Base):
 
-    def test_the_join_names_the_reading_and_its_list_allows_it(self):
-        text = channeljoin.join_text(self.config, channel.opened(self.config, "api", 199))
-        here = os.path.join(REPO, "bin", "channelread.py")
+    def test_what_it_is_told_names_the_reading_and_its_list_allows_it(self):
+        text = talkreview.text_of(self.config, "api", 199, talk.of(self.config["state_dir"], "api", 199)["log"])
+        here = os.path.join(REPO, "bin", "talkread.py")
         self.assertIn(f"{here} start api 199", text)
         self.assertIn(f"{here} end api 199", text)
-        self.assertIn(f"Bash({here} *)", selfreview.channel_tools(self.config, lambda path: [path]))
-        self.assertIn("channelread.py", background.OWN_STEPS, "its description needs no why")
+        self.assertIn(f"Bash({here} *)", selfreview.talk_tools(lambda path: [path]))
+        self.assertIn("talkread.py", background.OWN_STEPS, "its description needs no why")
 
 
 if __name__ == "__main__":

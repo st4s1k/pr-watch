@@ -1,4 +1,4 @@
-"""Review before the push (bin/localreview.py): the review that answers on a PR's channel reads the fixes in your
+"""Review before the push (bin/localreview.py): the review that answers your session reads the fixes in your
 checkout, read only, marks them fixed locally, and a push of exactly that change needs no new pass. The maintainer:
 "fix locally until the reviewer is satisfied". No sandbox: temporary folders, git clones of our own, the clock given."""
 import hashlib
@@ -16,9 +16,6 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import autofix  # noqa: E402
 import background  # noqa: E402
-import channel  # noqa: E402
-import channelhint  # noqa: E402
-import channeltalk  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
@@ -26,6 +23,9 @@ import pushcarry  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
+import sessionend  # noqa: E402
+import talkhint  # noqa: E402
+from talk import api as talk  # noqa: E402
 
 T0 = datetime(2026, 10, 4, 9, 30, tzinfo=timezone.utc)
 RETRY = "".join(f"retry line {n}\n" for n in range(1, 51))
@@ -63,16 +63,14 @@ class Base(unittest.TestCase):
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me", "folder": self.clone}
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "repos": [self.repo], "session_list": True, "title": "PR Watch"}
-        os.makedirs(channel.folder(self.config))
         os.makedirs(selfreview.folder(self.config, "api"))
         prwatch.write_json(selfreview.start_path(self.config, "api", 199),
                            {"head": self.head, "text": selfreview.text_hash(PR), "branch": "feature/retry",
                             "title": PR["title"]})
         prwatch.write_json(selfreview.draft_path(self.config, "api", 199),
                            {"head": self.head, "summary": "one line", "findings": FINDINGS, "fixed": []})
-        code, message = selfreview.end(self.config, self.repo, 199)      # the channel opens by itself
+        code, message = selfreview.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, message)
-        self.assertIsNotNone(channel.opened(self.config, "api", 199))
 
     def write(self, path, text):
         with open(os.path.join(self.clone, path), "w") as out:
@@ -99,7 +97,7 @@ class Base(unittest.TestCase):
 
 class ReadsTheLocalWork(Base):
 
-    def test_fixed_locally_is_read_read_only_in_the_folder_the_channel_names_and_then_marked(self):
+    def test_fixed_locally_is_read_read_only_in_your_folder_and_then_marked(self):
         ok, said = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "the loop has a bound")
         self.assertFalse(ok, "not before the review read the local work")
         self.assertIn("localreview.py read api 199", said)
@@ -120,7 +118,7 @@ class ReadsTheLocalWork(Base):
         self.assertEqual((self.finding("f1")["mark"], self.finding("f1")["why"]), ("fixed locally", "the loop has a bound"))
 
     def test_the_review_session_may_run_the_read_and_no_git_in_another_folder(self):
-        tools = selfreview.channel_tools(self.config, lambda path: [path])
+        tools = selfreview.talk_tools(lambda path: [path])
         here = os.path.join(REPO, "bin", "localreview.py")
         self.assertIn(f"Bash({here} *)", tools)
         self.assertFalse([rule for rule in tools if "git -C" in rule], "the folder is read by pr-watch's command only")
@@ -136,7 +134,7 @@ class ReadsTheLocalWork(Base):
         self.assertIn("lines changed: src/db.py 4-5; src/retry.py 42", done.stdout)
         self.assertEqual(self.record()["local"]["head"], self.head)
 
-    def test_no_read_in_a_folder_on_another_branch_or_without_the_head_or_with_no_channel(self):
+    def test_no_read_in_a_folder_on_another_branch_or_not_a_clone(self):
         git(self.clone, "checkout", "-q", "main")
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 1)
@@ -145,10 +143,6 @@ class ReadsTheLocalWork(Base):
         git(self.clone, "checkout", "-q", "feature/retry")
         self.repo["folder"] = self.tmp
         self.assertIn("is not a clone of api", localreview.read(self.config, "api", 199)[1])
-        self.repo["folder"] = self.clone
-        channel.close(self.config, "api", 199, "Close on the card", T0)
-        channel.due(self.config, T0.replace(hour=10))
-        self.assertIn("no channel open", localreview.read(self.config, "api", 199)[1])
 
     def test_the_folder_of_a_session_the_hook_told_is_read_first(self):
         tree = os.path.join(self.tmp, "api-retry")
@@ -156,8 +150,8 @@ class ReadsTheLocalWork(Base):
         git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
         self.config["auto_fix"] = {"on": True}            # the hook speaks only with Auto-fix on, and the PR's own
         autofix.put(self.config, "api", 199, True, "test")
-        self.assertTrue(channelhint.line(self.config, "s-1", tree, T0))
-        self.assertEqual(channel.opened(self.config, "api", 199)["folders"], [tree])
+        self.assertTrue(talkhint.line(self.config, "s-1", tree, T0))
+        self.assertEqual(talk.of(self.config["state_dir"], "api", 199)["folders"], [tree])
         with open(os.path.join(tree, "src", "retry.py"), "w") as out:
             out.write(RETRY)
         code, text = localreview.read(self.config, "api", 199)
@@ -176,13 +170,13 @@ class ReadsTheLocalWork(Base):
         added = self.finding("f3")
         self.assertEqual((added["line"], added["since"], added["mark"], added["local"]), (5, "new", "", True))
 
-    def test_nothing_left_but_fixed_locally_closes_the_channel_saying_ready_to_push(self):
+    def test_nothing_left_but_fixed_locally_says_ready_to_push(self):
         self.fix_locally()
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
-        self.assertEqual(channeltalk.nothing_left(self.record()), "", "f2 is still open")
+        self.assertEqual(sessionend.nothing_open(self.record()), "", "f2 is still open")
         selfmark.mark(self.config, "api", 199, "f2", "fixed locally", "closed with a with")
-        self.assertEqual(channeltalk.nothing_left(self.record()),
+        self.assertEqual(sessionend.nothing_open(self.record()),
                          f"ready to push: f1, f2 fixed locally against {self.head[:7]}, nothing left open; a push of "
                          "exactly that change needs no new review")
 

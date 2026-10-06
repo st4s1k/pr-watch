@@ -25,7 +25,8 @@
 #                                        with Settings, nothing of the page behind it
 #     activity.png            1240x900   Activity, nothing of the page behind it
 #     logs.png                1240x480   the Logs window at the actions log
-#     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open
+#     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the talk of
+#                                        your session and the review under one
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
 #     review-queue.png        the Review queue alone: a Review now, a new PR, your own in private
 #     phone.png               390x844    the dashboard on a phone
@@ -401,6 +402,12 @@ try:
                             "fix": "for attempt in range(3):", "since": "earlier", "mark": "", "link": link + "#L42"},
                            {"id": "f3", "file": "src/retry.py", "line": 50, "problem": "The wait does not grow.",
                             "fix": "time.sleep(2 ** attempt)", "since": "new", "mark": "", "link": link + "#L50"}]}, file)
+        with open(os.path.join(support, "state", "talk.json"), "w") as file:   # your session and the review, given
+            said = {"at": CHECK, "ids": ["f2"], "kind": "reply"}
+            json.dump({"api#199": {"given": {"review": 2, "you": 2}, "log": [
+                dict(said, **{"from": "you", "to": "review", "who": "API-12", "text": "is three tries enough here?"}),
+                dict(said, **{"from": "review", "to": "you", "who": "review", "text": "yes: the client retries too"})]}},
+                      file)
         fresh(f"{url}&theme={THEME}#my-prs")
         shot("my-prs", 1240, None, "document.querySelectorAll('.minecard .finding').length === 2", header=False,
              clip=part("#prs"))

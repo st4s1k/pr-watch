@@ -137,30 +137,11 @@ once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 
-### Open a channel for findings by itself
-
-A private review of your PR that leaves open findings opens its channel by itself, and the review joins it to
-answer. With a PR's own **Auto-fix** on (its card's switch, there while **Enable Auto-fix** next to the **My PRs**
-title is on, on a card with open findings or with its own on), pr-watch tells the Claude session open on the PR's branch each new finding, and it fixes them (and
-stages them, never a commit or a push); off, nothing is sent by itself and **Send to channel** on a finding tells it.
-Off: **Open channel** on the card, as before. More in [My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr).
-
-Key `auto_review.open_channel`, default `true`. Enable Auto-fix is `auto_fix.on`, default `false`; each PR's own
-Auto-fix is kept in the state folder (`autofix.json`), off by default.
-
-### Channel closes after (h)
-
-A channel (opened by itself, or with **Open channel** on a My PRs card) lets the session that fixes your PR ask the
-review about its findings, and the review stays open to answer. The channel closes after this many hours with no new message (also with **Close** on
-the card, when the PR is merged or closed, or when no finding is left open), and the review's session closes with it.
-
-Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 or more.
-
 ### Model per review
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass and the channel session. Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
+pass and the session that answers yours (the review's session, reopened for a question your session asks). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
 or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
 else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
 (high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`), "Default (Claude Code's)" when PR Watch cannot
@@ -174,7 +155,8 @@ uses less of your plan.
 - Each session's model shows on its card and in Sessions; Activity has a line per kind and model for the week.
 
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
-`description`, `conflict`, `channel`; default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
+`description`, `conflict`, `channel` (the session that answers yours; its key kept from when it answered on a
+channel); default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
 opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.
 

@@ -1,7 +1,7 @@
 """What a finished private pass of your PR found, for Activity's numbers of the week (dashboard/modelweek.py): one
 "found" line in sessions.log (bin/sessionhistory.py found()) with the head it reviewed, its new findings, and how many
 of them the PR's code pass before it missed: the latest that recorded its review, whatever moved the record since (an
-Auto-rebase carried it to a new head, the channel's review read a push). Missed: a new finding on a file the PR did
+Auto-rebase carried it to a new head, the answering review read a push). Missed: a new finding on a file the PR did
 not change since the head that pass reviewed (git diff --name-only in the pass's folder: a rebase's changes from main
 count as changed, the safe side), so that pass read the same code and did not raise it; at the same head, every new
 finding on a file. A finding about the title or description counts

@@ -1,6 +1,7 @@
-"""Files: PR Watch's own files written whole or not at all. A feature's tests give it a temporary state folder
-(tests/kit.py), so the real files are the stand-in here."""
+"""Files: PR Watch's own files written whole or not at all, and one writer at a time (locked()). A feature's tests give
+it a temporary state folder (tests/kit.py), so the real files are the stand-in here."""
 import contextlib
+import fcntl
 import json
 import os
 import random
@@ -23,6 +24,25 @@ def write_text(path, text):
         with contextlib.suppress(OSError):
             os.remove(tmp)
         raise
+
+
+class locked:
+    """`with locked(path):` holds <path>.lock (flock) while it reads, changes and writes `path`. The watcher, the
+    dashboard and the review sessions all change the same state files; without the lock a writer that read a file
+    before another saved it would write it back without that change."""
+
+    def __init__(self, path):
+        self.lock_path = path + ".lock"
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(os.path.abspath(self.lock_path)), exist_ok=True)
+        self.handle = open(self.lock_path, "w")
+        fcntl.flock(self.handle, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.handle, fcntl.LOCK_UN)
+        self.handle.close()
 
 
 def write_json(path, data):

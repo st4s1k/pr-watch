@@ -5,10 +5,10 @@ it waits for): the jobs it waits for now, and its next try the moment one of the
     jobwait.py retry      one try of the waiting update now (start() runs it, in its own session)
 
 The Update button's hover and its dialog name the jobs that run at that moment (live()), never the list written
-when the wait began: a channel closed since is not named, and with none left the dialog says "nothing runs now:
+when the wait began: a pass ended since is not named, and with none left the dialog says "nothing runs now:
 installing" and installs. Where a job ends (a pass's end, also one run by hand: background.ended(); a Stop or End
-session: background.end(); a pass stopped or a session gone between two checks: the review timer's turn; a channel
-closed: channel.close()) and where a wait is written (a job may have ended meanwhile: update.wait_auto()), ended()
+session: background.end(); a pass stopped or a session gone between two checks: the review timer's turn) and where a
+wait is written (a job may have ended meanwhile: update.wait_auto()), ended()
 starts the next try at once when a job the wait named runs no more: it installs, or writes the jobs still running.
 Not at the next look, up to 5 min later. Two jobs that end together try one after the other, each on what runs then.
 """

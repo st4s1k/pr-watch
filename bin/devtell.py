@@ -1,21 +1,23 @@
 #!/usr/bin/python3
-"""pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what its channel has for it, through
-Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings when it is first
-found or when you turn it on, then each new message the review or pr-watch writes to your side (bin/channelcarry.py);
-off, only what you send from the card. The
-message is built here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT,
-HELD and Claude Code's notice (a message held for an approval: the two sides run in different permission modes), or
-FAILED and why. It has SendMessage and ListAgents and nothing else (ToolSearch loads them when deferred; no MCP
-server; safe mode: no CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a repo, and ends
-within SEND_LIMIT s: no session of pr-watch stays open for it.
+"""pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what the PR's talk has for it (bin/talk/),
+through Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings when it is
+first found or when you turn it on, then each new review's result, a mark you set on the card and each answer of the
+review (bin/talkcarry.py); off, only what you send from the card (Send to my session). Every message says how to
+answer: one pr-watch command (bin/talkreply.py), which pr-watch types into the review's window. The message is built
+here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude
+Code's notice (a message held for an approval: the two sides run in different permission modes), or FAILED and why.
+It has SendMessage and ListAgents and nothing else (ToolSearch loads them when deferred; no MCP server; safe mode: no
+CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no
+session of pr-watch stays open for it.
 
-Each PR's telling, <state_dir>/channels/tell.json: {"<repo>#<PR>": {pick: the session picked on the card, stopped:
-the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told:
-{session, name, at, what, status, notice, log}}}. A message sent that its session's log did not take within
-DELIVERY s is "not delivered" (settle()).
+Each PR's telling, <state_dir>/tell.json: {"<repo>#<PR>": {pick: the session picked on the card, stopped: the one you
+stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told: {session, name, at,
+what, status, notice, log}}}. A message sent that its session's log did not take within DELIVERY s is "not
+delivered" (settle()).
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 from datetime import timedelta
@@ -24,25 +26,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autofix  # noqa: E402
-import channel  # noqa: E402
-import channelfile  # noqa: E402
-import channelwords  # noqa: E402
 import devsession  # noqa: E402
+import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
+from core import files  # noqa: E402
+from talk import api as talk  # noqa: E402
 
-SOURCE = "channels"                                    # in the Errors panel
-FILE = "tell.json"                                     # in the channels folder
+SOURCE = "my PRs"                                      # in the Errors panel
+FILE = "tell.json"                                     # in the state folder
 SEND_LIMIT = 120                                       # s a send may take
 DELIVERY = 120                                         # s for a sent message to reach its session's log
 TOOK = ("sent", "delivered", "held", "prompt")         # told: its hook's line is not needed
 TOOLS = ("SendMessage", "ListAgents", "ToolSearch")    # all the messenger has
-HEAD = "pr-watch, {repo} #{pr} ({branch}), channel {name}"
-ANSWER = ("Answer in the channel file {file}: append `### [<YYYY-MM-DD HH:MM>] {alias} → review: <what>` with your text "
-          "under it (the open-channel skill's format), each finding by its id. No watch: pr-watch brings each new "
-          "message here, and types yours into the review's window.")
-CLOSED = "The channel is closed: nothing to answer, and no ack is needed."
+CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-watch-ctl.sh reply …
+HEAD = "pr-watch, {repo} #{pr} ({branch})"
+ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>\" (several: f1,f3). pr-watch types "
+          "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
+          "review's answer; \"noted\" asks nothing.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
           "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
@@ -53,7 +55,7 @@ PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message 
 
 
 def path(config):
-    return os.path.join(channel.folder(config), FILE)
+    return os.path.join(config["state_dir"], FILE)
 
 
 def read(config):
@@ -66,61 +68,85 @@ def read(config):
 
 
 def of(config, repo_name, number):
-    return read(config).get(channel.key_of(repo_name, number)) or {}
+    return read(config).get(talk.key_of(repo_name, number)) or {}
 
 
 def change(config, repo_name, number, changes):
-    """One PR's telling updated with `changes` (None removes a field), under the channels' lock."""
-    with channel.locked(config):
+    """One PR's telling updated with `changes` (None removes a field), under its file's lock."""
+    with files.locked(path(config)):
         data = read(config)
-        kept = data.setdefault(channel.key_of(repo_name, number), {})
+        kept = data.setdefault(talk.key_of(repo_name, number), {})
         kept.update(changes)
-        data[channel.key_of(repo_name, number)] = {key: value for key, value in kept.items() if value is not None}
+        data[talk.key_of(repo_name, number)] = {key: value for key, value in kept.items() if value is not None}
         prwatch.write_json(path(config), data)
 
 
 def told_it(config, repo_name, number, session):
-    """True when pr-watch told this session about the PR's channel (a message it took, or held for its approval)."""
+    """True when pr-watch told this session about the PR (a message it took, or held for its approval)."""
     told = of(config, repo_name, number).get("told") or {}
     return told.get("session") == session and told.get("status") in TOOK
 
 
 def heard(config, repo_name, number, session, now):
-    """The hook told this session at its prompt, the first told about this PR: pr-watch carries the next messages to
+    """The hook told this session at its prompt, the first told about this PR: pr-watch brings the next messages to
     it, not the findings again."""
     if not of(config, repo_name, number).get("told"):
-        change(config, repo_name, number, {"told": {"session": session, "at": channel.stamp(now),
+        change(config, repo_name, number, {"told": {"session": session, "at": now.strftime(prwatch.STAMP),
                                                     "what": "at its prompt", "status": "prompt"}})
+
+
+def drop(config, keys):
+    """The telling of PRs merged or closed ("<repo>#<PR>") goes."""
+    with files.locked(path(config)):
+        data = read(config)
+        if set(keys) & set(data):
+            prwatch.write_json(path(config), {key: value for key, value in data.items() if key not in keys})
+
+
+def who(config, repo_name, number):
+    """Your side's name under a finding: the session pr-watch tells about the PR, else "your session"."""
+    return (of(config, repo_name, number).get("told") or {}).get("name") or "your session"
 
 
 # ---------- the words ----------
 
-def head(record, branch):
-    return HEAD.format(repo=record["repo"], pr=record["pr"], branch=branch or "its branch", name=record["name"])
+def head(repo_name, number, branch):
+    return HEAD.format(repo=repo_name, pr=int(number), branch=branch or "its branch")
 
 
-def answer(record):
-    return ANSWER.format(file=record["file"], alias=record["repo"])
+def command(repo_name, number):
+    """The reply command as your session runs it: `<pr-watch-ctl.sh> reply <repo> <pr>`, then the id and the text."""
+    return f"{shlex.quote(CTL)} reply {repo_name} {int(number)}"
 
 
-def first(record, review, branch, auto, ids=None):
+def answer(repo_name, number):
+    return ANSWER.format(command=command(repo_name, number))
+
+
+def first(repo_name, number, review, branch, auto, ids=None):
     """The open findings (ids: those alone, sent from the card), for a session told the first time."""
-    findings = [item for item in channelwords.open_findings(review) if ids is None or str(item.get("id")) in ids]
+    findings = [item for item in findingwords.open_findings(review) if ids is None or str(item.get("id")) in ids]
     count = ("" if ids is None else "sent from its My PRs card, ") + \
         f"{len(findings)} {'open ' if ids is None else ''}finding{'' if len(findings) == 1 else 's'}"
-    return (f"{head(record, branch)}: {count} of the private review at {str(review.get('head') or '')[:7]}.\n\n"
-            f"{channelwords.by_id(findings)}\n\n{channelwords.ASK[auto]}\n\n{answer(record)}")
+    return (f"{head(repo_name, number, branch)}: {count} of the private review at {str(review.get('head') or '')[:7]}."
+            f"\n\n{findingwords.by_id(findings)}\n\n{findingwords.ASK[auto]}\n\n{answer(repo_name, number)}")
 
 
-def carried(record, branch, messages, auto):
-    """Messages of the channel to your side, each as the file has it."""
-    closed = channelfile.word(messages[-1][2]) == "close"
-    return (f"{head(record, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for you.\n\n"
-            f"{channelwords.as_text(messages)}\n\n" + (CLOSED if closed else f"{channelwords.ASK[auto]}\n\n{answer(record)}"))
+def message_text(message):
+    """One message of the talk as a session reads it: "review (f1): …"."""
+    ids = message.get("ids") or []
+    return f"{message.get('who') or message.get('from')}{' (' + ', '.join(ids) + ')' if ids else ''}: {message['text']}"
 
 
-def stopped(record, branch):
-    return STOP.format(head=head(record, branch))
+def carried(repo_name, number, branch, messages, auto):
+    """The talk's messages to your side: the review's answers, a review's result, a mark set on the card."""
+    return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
+            "you.\n\n" + "\n\n".join(message_text(one) for one in messages)
+            + f"\n\n{findingwords.ASK[auto]}\n\n{answer(repo_name, number)}")
+
+
+def stopped(repo_name, number, branch):
+    return STOP.format(head=head(repo_name, number, branch))
 
 
 # ---------- the send ----------
@@ -145,7 +171,7 @@ def send(config, target, text):
                                                         cwd=target["cwd"], message=text),
                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
                             "--strict-mcp-config", "--safe-mode",
-                            *reviewmodels.flags(reviewmodels.of(config, "channel"))], timeout=SEND_LIMIT,
+                            *reviewmodels.flags(reviewmodels.of(config, reviewmodels.ANSWERS))], timeout=SEND_LIMIT,
                            cwd=config["state_dir"],
                            stdin=subprocess.DEVNULL)
     return verdict(done)
@@ -159,12 +185,17 @@ def size(session):
         return None
 
 
-def record_told(config, record, target, now, what, status, notice, log):
-    """What was told, on the card; a held one is an info in Errors (Claude Code's rule), a failed one a warning."""
-    repo_name, number, name = record["repo"], record["pr"], target["name"] or "the session"
+def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
+    """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder is where the
+    review may read your fixes. A held one is an info in Errors (Claude Code's rule), a failed one a warning."""
+    name = target["name"] or "the session"
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
-                                                "at": channel.stamp(now), "what": what, "status": status,
-                                                "notice": notice or None, "log": log}})
+                                                "at": now.strftime(prwatch.STAMP), "what": what, "status": status,
+                                                "notice": notice or None, "log": log, "ids": list(ids) or None}})
+    if status in TOOK:
+        talk.told(config["state_dir"], repo_name, number, ids, now)
+        if target.get("cwd"):
+            talk.seen_in(config["state_dir"], repo_name, number, target["cwd"])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
                                             f"messaging: {status}" + (f": {notice}" if notice else ""))
     group = f"tell {repo_name}#{int(number)}"
@@ -180,18 +211,23 @@ def record_told(config, record, target, now, what, status, notice, log):
 
 
 def settle(config, now):
-    """A message sent DELIVERY s ago: "delivered" once its session's log grew since, else "not delivered"."""
+    """A message sent DELIVERY s ago: "delivered" once its session's log grew since, else "not delivered" (the findings
+    it told wait for no answer: Send is back for them)."""
     due = lambda told: told.get("status") == "sent" and told.get("log") is not None \
         and now >= prwatch.parse_stamp(told["at"]) + timedelta(seconds=DELIVERY)   # noqa: E731
     if not any(due(tell.get("told") or {}) for tell in read(config).values()):
         return
-    with channel.locked(config):                          # a run may tell meanwhile: only the record read here moves
+    lost = []
+    with files.locked(path(config)):                      # a run may tell meanwhile: only the record read here moves
         data = read(config)
-        for tell in data.values():
+        for key, tell in data.items():
             told = tell.get("told") or {}
             if due(told):
                 told["status"] = "delivered" if (size(told["session"]) or 0) > told["log"] else "not delivered"
+                lost += [(key, told.get("ids") or [])] if told["status"] == "not delivered" else []
         prwatch.write_json(path(config), data)
+    for key, ids in lost:
+        talk.untold(config["state_dir"], *talk.pr_of(key), ids)
 
 
 # ---------- the card ----------
@@ -204,9 +240,9 @@ PRESSES = {"pick": "{name} is the session told from now on",
 def owe(config, repo_name, number, ids, paid=False):
     """A Send press on the card: these findings go to the session on the branch (also with Auto-fix off); paid: they
     went (or nobody is there to take them), and leave the list (a press meanwhile keeps its own)."""
-    with channel.locked(config):
+    with files.locked(path(config)):
         data = read(config)
-        kept, given = data.setdefault(channel.key_of(repo_name, number), {}), {str(one) for one in ids}
+        kept, given = data.setdefault(talk.key_of(repo_name, number), {}), {str(one) for one in ids}
         owed = set(kept.pop("findings", None) or [])
         owed = owed - given if paid else owed | given
         if owed:
@@ -215,7 +251,7 @@ def owe(config, repo_name, number, ids, paid=False):
 
 
 def press(config, repo_name, number, do, session, name=None):
-    """A session picked on the channel box, Stop telling, or Tell again: (ok, message)."""
+    """A session picked on the card, Stop telling, or Tell again: (ok, message)."""
     if do not in PRESSES or not session:
         return False, "which session?"
     changes = {"pick": {"pick": session, "stopped": None, "owed": None},
@@ -226,10 +262,11 @@ def press(config, repo_name, number, do, session, name=None):
 
 
 def card(config, repo_name, number, branch, sessions):
-    """The channel box's telling: {state, branch, name, session, busy, since, told, sessions}. state: "off" (the PR's
-    Auto-fix off: nothing by itself), "none" (no session on the branch), "telling", "stopped" (Stop telling), "no messaging" (a
-    Claude Code without it: the hook tells it at its next prompt). sessions: the picker's rows, each with its latest
-    request, only when several are on the branch (sessions: devsession.on_branch(); ordered as the run orders them)."""
+    """The card's telling line: {state, branch, name, session, busy, since, told, sessions}. state: "off" (the PR's
+    Auto-fix off: nothing by itself), "none" (no session on the branch), "telling", "stopped" (Stop telling), "no
+    messaging" (a Claude Code without it: the hook tells it at its next prompt). sessions: the picker's rows, each
+    with its latest request, only when several are on the branch (sessions: devsession.on_branch(); ordered as the run
+    orders them)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     sessions = devsession.ordered(sessions, tell.get("pick"), (tell.get("told") or {}).get("session"))
     shown = {"state": "off" if not auto else "none", "branch": branch or "its branch"}

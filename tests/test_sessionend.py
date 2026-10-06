@@ -1,7 +1,7 @@
 """A review session with nothing left to answer ends by itself (bin/sessionend.py): a clean private review's window
-ends at the turn after its end, one with open findings when its last finding is marked, one a channel holds stays,
-and each end is a line in actions.log with its why. No sandbox: a temporary state folder, tmux's answers given (a
-window runs until it is killed), the clock fixed."""
+ends at the turn after its end, one with open findings when its last finding is marked, and each end is a line in
+actions.log with its why. No sandbox: a temporary state folder, tmux's answers given (a window runs until it is
+killed), the clock fixed."""
 import os
 import shutil
 import subprocess
@@ -15,13 +15,13 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import background  # noqa: E402
-import channel  # noqa: E402
 import jobwait  # noqa: E402
 import mine  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+from talk import api as talk  # noqa: E402
 
 STARTED, ENDED, NEXT_TURN = "2026-10-04T09:50:00Z", "2026-10-04T10:00:00Z", "2026-10-04T10:01:00Z"
 NAME = "pr-watch-api-215"
@@ -176,23 +176,19 @@ class OpenFindings(Finished):
 
 class Kept(Finished):
 
-    def test_a_session_a_channel_holds_stays(self):
-        self.review()
-        channel.save(self.config, {"api#215": {"name": "api-215", "repo": "api", "pr": 215, "tmux": NAME,
-                                               "session": "s-1", "file": os.path.join(self.state, "c.md")}})
-        self.assertEqual(self.turn(), [STAYS])
-        self.assertEqual(self.turn("2026-10-04T10:45:00Z"), [], "past its 30 min too: it ends with its channel")
+    def test_a_window_your_session_talks_to_stays_while_its_question_waits_its_time_counting_from_your_message(self):
+        """Your session's question about a finding is typed into the pass's window (bin/talkreview.py): while it waits
+        for its answer, nothing left does not end the window, and its 30 min open count from your last message."""
+        def say(sender, text, at):
+            to = talk.REVIEW if sender == talk.YOU else talk.YOU
+            talk.say(self.state, "api", 215, sender, to, ["f1"], text, prwatch.parse_stamp(at))
+        self.review("done")                               # nothing left open
+        say(talk.YOU, "fixed locally, can you read it?", "2026-10-04T10:20:00Z")
+        self.assertEqual(self.turn(), [STAYS], "a question waits for its answer: nothing left does not end it")
+        self.assertEqual(self.turn("2026-10-04T10:45:00Z"), [], "its 30 min count from your last message")
         self.assertEqual(self.windows, {NAME})
-
-    def test_a_channel_not_joined_yet_keeps_it_until_the_channel_closes(self):
-        self.review("")                                   # its findings opened the channel; the review joins it soon
-        channel.save(self.config, {"api#215": {"name": "api-215", "repo": "api", "pr": 215, "auto": True,
-                                               "file": os.path.join(self.state, "c.md")}})
-        self.turn()
-        self.assertTrue(mine.mark_finding(self.config, {"repo": "api", "pr": 215, "id": "f1", "mark": "done"})[0])
-        self.assertEqual(self.windows, {NAME}, "the join would type into it; the channel closes for nothing left first")
-        channel.save(self.config, {"api#215": {"name": "api-215", "repo": "api", "pr": 215, "closed": NEXT_TURN}})
-        self.assertEqual(self.turn(), [ENDED_MARKED])
+        say(talk.REVIEW, "read it: fixed locally", "2026-10-04T10:46:00Z")
+        self.assertEqual(self.turn("2026-10-04T10:47:00Z"), [ENDED_MARKED], "answered: nothing left to answer")
 
     def test_a_pass_that_recorded_nothing_keeps_its_time(self):
         self.review(at="2026-10-04T09:00:00Z")            # an earlier pass's clean record: this one ended --none

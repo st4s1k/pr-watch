@@ -1,9 +1,9 @@
 #!/usr/bin/python3
-"""Review before the push: the review that answers on your PR's channel (bin/channeljoin.py) reads your fixes in your
-checkout before you push them, so you push once. The maintainer: "fix locally until the reviewer is satisfied".
+"""Review before the push: the review that answers your session (bin/talkreview.py) reads your fixes in your checkout
+before you push them, so you push once. The maintainer: "fix locally until the reviewer is satisfied".
 
-- read: the side that fixes said "fixed locally" (or Auto-fix staged it). The review reads that work in the folder the
-  channel names (folders()), against the head it reviewed: git status, the commits since that head, and the diff, with
+- read: your session said "fixed locally" (or Auto-fix staged it). The review reads that work in the folder your
+  session sits in (folders()), against the head it reviewed: git status, the commits since that head, and the diff, with
   `git -C <that folder>` and nothing that writes (no optional locks: not even the index's stat cache). It keeps the
   diff's patch id (git patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head",
   "patch", "folder", "lines" (per file, the lines the work changed: [[first, last], …]), "at"}. Only after a read may
@@ -26,7 +26,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import channel  # noqa: E402
 import devsession  # noqa: E402
 import prwatch  # noqa: E402
 import pushcarry  # noqa: E402
@@ -35,6 +34,7 @@ import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
+from talk import api as talk  # noqa: E402
 
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
@@ -90,41 +90,40 @@ def current(record):
     return bool(local.get("patch")) and local.get("head") == (record or {}).get("head")
 
 
-def folders(record, config):
-    """The folders the PR's channel names for the side that fixes: each where pr-watch's hook told a session on the
-    PR's branch (channel.told(), newest first), then the repo's own (Settings, or ~/Workspace/<repo>)."""
-    known = dict(prwatch.repo_folders(config)).get(record["repo"])
-    return list(dict.fromkeys([*(record.get("folders") or []), *([known] if known else [])]))
+def folders(config, repo_name, number):
+    """The folders your session may sit in: each where pr-watch told a session on the PR's branch (talk.seen_in(),
+    newest first), then the repo's own (Settings, or ~/Workspace/<repo>)."""
+    known = dict(prwatch.repo_folders(config)).get(repo_name)
+    told = talk.of(config["state_dir"], repo_name, number).get("folders") or []
+    return list(dict.fromkeys([*told, *([known] if known else [])]))
 
 
-def checkout(config, record, review):
-    """(the top of the first folder the channel names that is a clone of the PR's repo, on the PR's branch, with the
-    head reviewed in it, None), else (None, why not)."""
+def checkout(config, repo_name, number, review):
+    """(the top of the first of folders() that is a clone of the PR's repo, on the PR's branch, with the head reviewed
+    in it, None), else (None, why not)."""
     whys, clones = [], dict(config, session_list=True)   # the origin check, whatever the hook's switch says
-    for folder in folders(record, config):
+    for folder in folders(config, repo_name, number):
         repo, (code, top) = prwatch.session_repo(clones, folder), git(folder, "rev-parse", "--show-toplevel")
         branch = devsession.branch_of(folder) if repo and not code else ""
-        if not repo or repo["name"] != record["repo"] or code:
-            whys.append(f"{folder} is not a clone of {record['repo']}")
+        if not repo or repo["name"] != repo_name or code:
+            whys.append(f"{folder} is not a clone of {repo_name}")
         elif branch != review.get("branch"):
             whys.append(f"{folder} is on {branch or 'no branch'}, not on the PR's {review.get('branch')}")
         elif git(folder, "cat-file", "-e", f"{review['head']}^{{commit}}")[0]:
             whys.append(f"{folder} has no {review['head'][:7]}, the head reviewed (a git fetch there brings it)")
         else:
             return top.strip(), None
-    return None, "; ".join(whys) or (f"no folder is known for {record['repo']}: set it in Settings → Repos & rules, "
+    return None, "; ".join(whys) or (f"no folder is known for {repo_name}: set it in Settings → Repos & rules, "
                                       "or open the session there with pr-watch's hook on")
 
 
 def read(config, repo_name, number):
     """`localreview.py read`: (exit code, what the review reads) of your local work on the PR, against the head it
     reviewed; keeps the work's patch id and changed lines in the record."""
-    record, review = channel.opened(config, repo_name, number), selfreview.read(config, repo_name, number) or {}
-    if not record or record.get("closed"):
-        return 1, f"{repo_name} #{number}: no channel open: the local work is read only through it"
+    review = selfreview.read(config, repo_name, number) or {}
     if not review.get("head"):
         return 1, f"{repo_name} #{number}: no private review to read the local work against"
-    folder, why = checkout(config, record, review)
+    folder, why = checkout(config, repo_name, number, review)
     if not folder:
         return 1, f"{repo_name} #{number}: the local work was not read: {why}"
     head = review["head"]

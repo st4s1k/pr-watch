@@ -74,9 +74,9 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
     ("already reviewed at 7a39580", once in actions.log) and leaves the queue (not a Review now: bin/fullreview.py);
   - a push to the head a pass of that PR that runs now reads (its claim's head; a private review's, from its
-    self-start; the channel's review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
+    self-start; the answering review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
     review already reads it". It stays in queue.json, so it runs after that pass only if that pass ends by itself
-    with nothing recorded (self-end --none, end-pass --no-mark, channelread.py end --none); a pass that records
+    with nothing recorded (self-end --none, end-pass --no-mark, talkread.py end --none); a pass that records
     drops it at its start; one stopped (Stop, its time limit twice) or that died takes it off with it (not tried
     again). A newer head is queued and shown, again after that pass;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
@@ -153,7 +153,6 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import channel  # noqa: E402
 import claudelogin  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
@@ -215,8 +214,8 @@ ask questions. This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "channel.py", "selfmark.py", "localreview.py",
-             "channelread.py")   # pr-watch's own: a description needs no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "talkreply.py", "selfmark.py", "localreview.py",
+             "talkread.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -1020,10 +1019,10 @@ def slots(config, sessions):
             busy[queue_of(record)] += 1
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
-    runs |= readsnow.channel_busy(config)                 # the channel's review reads a push of it: none starts
-    for name, record in load(home(config, "reopened.json"), {}).items():   # your folder: a reopened session holds it
-        if isinstance(record, dict) and channel.holds(config, name, record.get("session")):
-            continue                                      # too, but not one that only answers on its channel
+    runs |= readsnow.talk_busy(config)                    # the review answering your session reads a push of it
+    for record in load(home(config, "reopened.json"), {}).values():   # your folder: a reopened session holds it
+        if isinstance(record, dict) and record.get("talk"):
+            continue                                      # too, but not one that only answers your session
         repo = repo_of(config, record) if isinstance(record, dict) else None
         if repo and repo.get("folder") and record.get("where") == repo["folder"]:
             folders.setdefault(repo["folder"], f"{record.get('repo')}#{record.get('pr')}")
@@ -1573,11 +1572,6 @@ def reopened_name(repo_name, number):
     return session_name(repo_name, number) + REOPENED
 
 
-def channel_name(repo_name, number):
-    """The window of the review that answers on the PR's channel (channeljoin.hold())."""
-    return session_name(repo_name, number) + "-channel"
-
-
 def held_copies(config):
     """The pass folders reopened sessions work in: no sweep or close of their pass removes them."""
     return {record.get("copy") for record in load(home(config, "reopened.json"), {}).values()
@@ -1630,12 +1624,9 @@ def reopen(config, repo_name, number, now=None, first=None):
     <id>` in its own folder, with the allowed list and the hook it had, in tmux reopened_name(). One already open of
     that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest can
     start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes again;
-    a fetch for that folder holds no lock. first: its first message (Open channel's join line). A session an open
-    channel has as its other side (join_channel(), also a new one) is used as it is. Returns the tmux name; raises
-    Nothing saying why not."""
+    a fetch for that folder holds no lock. first: its first message (what your session said, bin/talkreview.py: the
+    window answers your session). Returns the tmux name; raises Nothing saying why not."""
     now, name = now or prwatch.clock(), reopened_name(repo_name, number)
-    if alive(channel_name(repo_name, number)):          # the review that answers on its channel: Open terminal opens it
-        return channel_name(repo_name, number)
     path = home(config, "reopened.json")
     record = latest(config, repo_name, number)
     live = load(home(config, "sessions.json"), {}).get(session_name(repo_name, number))
@@ -1644,9 +1635,8 @@ def reopen(config, repo_name, number, now=None, first=None):
     with locked(path):
         records = load(path, {})
         older = records.get(name) if isinstance(records.get(name), dict) else None
-        if older and not older.get("pending") and alive(name) \
-                and (record and older.get("session") == record.get("session")
-                     or channel.holds(config, name, older.get("session"))):
+        if older and not older.get("pending") and alive(name) and record \
+                and older.get("session") == record.get("session"):
             records[name]["lastInput"] = stamp(now)
             prwatch.write_json(path, records)
             return name
@@ -1680,7 +1670,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
-        flags, choice = reviewmodels.chosen(config, "channel" if first else record.get("kind") or "full")   # a join
+        flags, choice = reviewmodels.chosen(config, reviewmodels.ANSWERS if first else record.get("kind") or "full")
         tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
                     "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
@@ -1700,7 +1690,8 @@ def reopen(config, repo_name, number, now=None, first=None):
     with locked(path):
         records = load(path, {})
         records.pop(key, None)
-        records[name] = dict(fields, **choice, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
+        records[name] = dict(fields, **choice, tmux=name, openedAt=stamp(now), lastInput=stamp(now),
+                             **({"talk": True} if first else {}))
         prwatch.write_json(path, records)
         sessionhistory.started(config, records[name], now, "reopened session")
     sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
@@ -1741,11 +1732,11 @@ def touched(config, name, now=None):
 
 
 def settle_reopened(config, now):
-    """Closes each reopened session stay_open_minutes after its last input (never while an open channel has it as its
-    other side), or once Claude Code in it ended, and removes its folder; the channels' turn first
-    (channeljoin.settle_channels()). Returns what to log."""
-    import channeljoin                                    # here, not at the top: it imports this module
-    path, said = home(config, "reopened.json"), channeljoin.settle_channels(config, now)
+    """Closes each reopened session stay_open_minutes after its last input, or once Claude Code in it ended, and
+    removes its folder; the talk's turn first (talkcarry.due(): what your sessions and the reviews say). Returns what
+    to log."""
+    import talkcarry                                      # here, not at the top: it imports this module
+    path, said = home(config, "reopened.json"), [(line, None) for line in talkcarry.due(config, now)]
     if not os.path.exists(path):
         return said
     stay = minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]   # 0: you opened it
@@ -1765,9 +1756,8 @@ def settle_reopened(config, now):
                 last = prwatch.parse_stamp(record.get("lastInput") or record["openedAt"])
             except (KeyError, TypeError, ValueError, AttributeError):
                 last = None
-            if (channel.holds(config, name, record.get("session")) or last and now < last + timedelta(minutes=stay)) \
-                    and alive(name):
-                continue                                  # the other side of an open channel stays
+            if last and now < last + timedelta(minutes=stay) and alive(name):
+                continue
             sessionhistory.ended(config, dict(record, tmux=name), f"its {stay} min open for questions are over"
                                  if alive(name) else "its Claude Code ended", now)
             if server_of(name):
@@ -1815,7 +1805,7 @@ def reopened_of(config, repo_name, number):
 READ_GIT = {"log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "ls-tree", "grep", "cat-file",
             "range-diff", "merge-base", "describe", "shortlog", "rev-list", "name-rev", "reflog", "fetch", "help",
             "version", "for-each-ref", "show-ref", "whatchanged", "diff-tree", "diff-files", "diff-index"}
-EDITS = channel.EDITS                                  # the tools that change a file
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")   # the tools that change a file
 GH_READS, GH_READ_VERBS = {"auth", "search", "help", "version", "browse"}, {"view", "diff", "checks", "list", "status"}
 
 
@@ -1860,8 +1850,6 @@ def newer_refusal(config, session, tmux_name=None):
     if not reopened:
         return ""
     mine = reopened[0]
-    if channel.holds(config, mine.get("tmux"), mine.get("session")):
-        return ""                                         # the review that answers on its channel: it marks findings
     key = (mine.get("repo"), str(mine.get("pr")))
     newer = None
     for record in load(home(config, "sessions.json"), {}).values():
@@ -2046,9 +2034,10 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "not yours"
         return False, f"{short} is {what}: no private review", False
-    reading = readsnow.channel_reads(config, repo["name"], number)[0]   # bin/channelread.py
+    reading = readsnow.talk_reads(config, repo["name"], number)[0]   # bin/talkread.py
     if readsnow.already_read((reading, None), pr["headRefOid"]):
-        return False, f"{short}: the review in its channel reads {reading[:7]} now; its result comes there", False
+        return False, f"{short}: the review answering your session reads {reading[:7]} now; its result goes there", \
+            False
     lines = pr["additions"] + pr["deletions"]
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)
@@ -2284,7 +2273,7 @@ def listing(config):
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
     folders, held = slots(config, records)[1:]           # a folder of yours: one pass at a time; held: a PR whose
-    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # pass, or channel, runs
+    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # a pass runs
     entries = [entry for entry in in_order(load(home(config, "queue.json"), []), config)   # none for the head a
                if shown(config, entry, records, claims, by_name)]   # pass reads now, or one reviewed already
     ordered = any(placed(entry) for entry in entries)     # your order: each one's index in it, for the page
@@ -2342,8 +2331,7 @@ def main():
         if not refused and changes(call) and os.environ.get("PR_WATCH_CONFIG"):
             try:                                          # the newer session wins: no change from an older one
                 config = prwatch.load()
-                refused = "" if channel.answer_edit(config, call) else \
-                    newer_refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
+                refused = newer_refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
             except Exception:                             # settings that do not read: never block on them
                 refused = ""
         if refused:

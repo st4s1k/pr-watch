@@ -31,7 +31,7 @@
 # codesign (the real one, able to name a team). No notification reaches the Mac's screen either: each job's
 # notifications go to a log of its own, and tests/noscreen (first on its PATH) refuses osascript and
 # terminal-notifier and fails the job.
-#   tests/run.sh                 everything (about 36 min at TEST_JOBS=4, 2026-10-05)
+#   tests/run.sh                 everything (about 13 min at TEST_JOBS=4, 2026-10-06)
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes; a feature's own:
 #                                errors.tests.test_plugin)
 #   tests/run.sh --changed <path>...   the tests that cover those files (tests/changed.py: a feature's own, those of

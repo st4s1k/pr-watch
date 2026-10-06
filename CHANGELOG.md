@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### What the review did: the Step column stays on one line
+- **Fixed** On a reviewing card, the "What the review did" table no longer breaks its Step column one letter per
+  line ("S/T/E/P", "Ti/c/k/et"), every row five lines tall. The step and its × count never wrap; What it did and
+  Why still do.
+
 ## v1.83.0 · 2026-10-06
 
 ### Sessions: every session PR Watch starts, live or ended, and any rogue one

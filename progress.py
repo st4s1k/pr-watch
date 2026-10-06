@@ -406,6 +406,25 @@ def paused(log):
     return {"until": m.group(1) if m else "", "next_look": f"{stamp(log[-1]) + datetime.timedelta(minutes=30):%H:%M}"}
 
 
+def held():
+    """The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the dev board's Pause; it waits for Resume)
+    or by the health check (health.json: GitHub, Claude's servers or Claude's login not answering; it goes on by itself
+    once green). {"by": "you" | "network", "since": "HH:MM", "waiting_for": [what does not answer]}, or None. A
+    health.json older than 5 min (the health loop off) says nothing."""
+    try:
+        h = json.load(open(os.path.join(T, "health.json")))
+        fresh = (now - datetime.datetime.fromisoformat(h["at"])).total_seconds() < 300
+    except (OSError, ValueError, KeyError):
+        h, fresh = {}, False
+    red = h.get("failing") or [] if fresh and not h.get("green") else []
+    try:
+        since = open(os.path.join(T, "PAUSED")).read().strip()[11:16]
+        return {"by": "you", "since": since or f"{now:%H:%M}", "waiting_for": red}
+    except OSError:
+        pass
+    return {"by": "network", "since": (h.get("red_since") or "")[11:16], "waiting_for": red} if red else None
+
+
 def usage():
     line = ""
     if JSON:                                          # the pane reads every 5 s; usage.py's numbers move slower
@@ -759,6 +778,7 @@ def main():
                         "since": [f"{l[11:].split('watchdog: ', 1)[1]} ({l[11:16]})" for l in said_by
                                   if stamp(l) and stamp(l) > start]}
     data["usage"] = usage()
+    data["pause"] = held()
     data["runner"]["stopping"] = running and os.path.exists(os.path.join(T, "STOP"))
     data["bugs"] = bug_runner(bug_lines, table, tree, own, items)
     data["queue"] = queue(data["building"]["item"] if data["building"] else None,
@@ -861,6 +881,11 @@ def text(d, start):
     lines.append(bug_words(d["bugs"]))
     if d["inbox"]:
         lines.append("Inbox (joins the queue at the next build): " + "; ".join(d["inbox"]))
+    p = d["pause"]
+    if p:
+        lines.append((f"Paused by you since {p['since']}: no Claude session starts until Resume" if p["by"] == "you" else
+                      f"Paused since {p['since']}: no network, it goes on by itself when the health check is green")
+                     + (f" (not answering: {', '.join(p['waiting_for'])})" if p["waiting_for"] else "") + ".")
     r = d["runner"]
     if not r["running"]:
         lines.append(f"The runner is NOT running. Last line: {r['last']}")

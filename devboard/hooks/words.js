@@ -16,7 +16,8 @@ function header(d, cols, problem) {
   const rows = [line('head', cols, [{ t: '◆ ', c: 'success' }, { t: 'pr-watch dev', b: true },
     { t: '  what the development flow runs', d: true }],
   { right: [{ t: '●', c: problem ? 'error' : 'success' }, { t: ' live · ', c: 'inactive' }, { t: d ? d.now : '…' },
-    { t: ' · every 5 s', c: 'inactive' }], buttons: [{ key: 'close', label: 'Close' }] })]
+    { t: ' · every 5 s', c: 'inactive' }],
+  buttons: [...(d ? [{ key: 'pause', label: d.pause && d.pause.by === 'you' ? 'Resume' : 'Pause' }] : []), { key: 'close', label: 'Close' }] })]
   if (problem) rows.push(line('problem', cols, [{ t: '✕ ' + problem, c: 'error' }]))
   return rows
 }
@@ -33,7 +34,8 @@ function states(d) {
     { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]
 }
 
-// The banner: red when the runner stopped, amber when it stops after this item or the gate holds it; else one line
+// The banner: red when the runner stopped, amber when it is paused (by you, or the health check red: no network), stops
+// after this item or the gate holds it; else one line
 function banner(d, cols) {
   const r = d.runner
   const iw = inside(cols)
@@ -50,6 +52,18 @@ function banner(d, cols) {
       line('b-side', iw, side),
       ...(d.watchdog.last ? [line('b-wd', iw, [{ t: d.watchdog.last, c: 'inactive' }])] : []),
     ], { edge: 'error' })]   // no fill: its grey words were light on light (the maintainer, 2026-10-06)
+  }
+  const p = d.pause
+  if (p) {                          // run-queue.sh ready: no Claude session starts; tests and git steps go on
+    const mine = p.by === 'you'
+    const first = [chip('‖', 'warning'), { t: ' ' },
+      { t: (mine ? 'Paused by you' : 'Paused: no network') + (p.since ? ' since ' + p.since : '') + '.', c: 'warning', b: true },
+      ...(mine ? [{ t: ' No Claude session starts until ', c: 'inactive' }, { t: 'Resume' }, { t: '.', c: 'inactive' }]
+        : [{ t: ' Goes on when the health check is green.', c: 'inactive' }])]
+    const waits = (p.waiting_for || []).length ? [line('b-waits', iw, [{ t: 'Not answering: ' + p.waiting_for.join(', ') + '.' }])] : []
+    return [card('banner', cols, [line('b1', iw, first), ...waits,
+      line('b2', iw, [{ t: 'Tests and git steps go on; a cut-off session goes on where it stopped.', c: 'inactive' }]),
+      line('b-side', iw, side)], { edge: 'warning' })]
   }
   const amber = r.paused
     ? [chip('◐', 'warning'), { t: ' ' }, { t: 'Builds are paused by the usage gate', c: 'warning', b: true },
@@ -128,7 +142,8 @@ function testsJob(d, w) {
     ], { edge: 'warning' })
   }
   return card('tests', w, [
-    head(j.state === 'idle' ? 'waits for the next release' : 'the full suite on each release'),
+    head(j.state === 'idle' ? 'waits for the next release' : j.state === 'paused' ? 'paused: ' + j.tag + ' waits for Resume'
+      : 'the full suite on each release', j.state === 'paused' ? 'warning' : undefined),
     ...(result.length ? result : [line('t-none', iw, [{ t: 'Nothing tested yet.', d: true }])]),
     ...(j.next ? [line('t-next', iw, [{ t: j.next + ' waits', c: 'inactive' }])] : []),
   ])
@@ -398,7 +413,8 @@ export function statusLine(d) {
     const failed = (d.failing || [])[0]
     return '✕ runner stopped: ' + cut(s.item || 'no item', 45) + ', ' + cut(failed ? shortTest(failed.test) : s.why || 'see /devboard', 50)
   }
-  const parts = r.paused ? ['◐ paused by the usage gate' + (r.paused.until ? ' until about ' + r.paused.until : '')]
+  const parts = d.pause ? [d.pause.by === 'you' ? '‖ paused by you' : '‖ paused: no network']
+    : r.paused ? ['◐ paused by the usage gate' + (r.paused.until ? ' until about ' + r.paused.until : '')]
     : r.stopping ? ['‖ stops after this item'] : []
   const f = d.flight
   const run = f && f.stages.find((x) => x.state === 'running')

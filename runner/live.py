@@ -48,12 +48,16 @@ def main():
         live.write(line + "\n")
 
     say("start", f"{label} session")
-    answer = ""
+    answer, sid = "", ""
     for raw in sys.stdin:
         try:
             event = json.loads(raw)
         except ValueError:
             continue
+        if event.get("session_id") and event["session_id"] != sid:   # <answer file>.sid: run-queue.sh resumes a session
+            sid = event["session_id"]                                   # the network or a pause cut off
+            with open(answer_file + ".sid", "w") as f:
+                f.write(sid + "\n")
         if event.get("type") == "assistant":
             for block in (event.get("message") or {}).get("content") or []:
                 if block.get("type") == "tool_use":

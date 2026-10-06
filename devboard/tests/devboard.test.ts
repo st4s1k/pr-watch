@@ -956,3 +956,38 @@ test('notifications: folded to one line; open, newest first, coloured by kind, �
   expect(rows.map((r) => r.buttons[0].dismiss)).toEqual(['stopped:01:00:', 'costly:Big', 'release:v1.78.0'])
   expect([noteTone('stopped:x'), noteTone('costly:x'), noteTone('release:x'), noteTone('other')]).toEqual(['error', 'warning', 'success', 'permission'])
 })
+
+// Paused (run-queue.sh ready, 2026-10-06): by you (Pause, until Resume) or by the health check (no network, until green)
+const BY_YOU = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
+const NO_NET = { ...SHIPPING, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub', "Claude's servers"] } }
+
+test('paused: an amber banner says by whom and until when, the top button says Resume or Pause, the status line too', () => {
+  for (const [d, button] of [[BY_YOU, 'Resume'], [NO_NET, 'Pause'], [SHIPPING, 'Pause']] as const) {
+    expect(find(board(d, 80), 'head').buttons.map((b) => b.label)).toEqual([button, 'Close'])
+  }
+  const mine = find(board(BY_YOU, 80), 'banner')
+  expect(mine.edge).toBe('warning')
+  expect(texts(mine).join('')).toMatch(/^ ‖  Paused by you since 17:42\. No Claude session starts until Resume\.Tests and git/)
+  const net = texts(find(board(NO_NET, 80), 'banner')).join('')
+  expect(net).toMatch(/Paused: no network since 17:40\. Goes on when the health check is green\.Not answering: GitHub, Claude's servers\.Tests/)
+  expect(net).toMatch(/a cut-off session goes on where it stopped\./)
+  expect(statusLine(BY_YOU)).toMatch(/^‖ paused by you · /)
+  expect(statusLine(NO_NET)).toMatch(/^‖ paused: no network · /)
+  for (const cols of [80, 140]) fits(board(NO_NET, cols), cols)
+})
+
+test('Pause runs run-queue.sh pause and the banner shows at once', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING])
+  const ui = await opened($)
+  await ui.press({ key: 'pause' })
+  expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause']])
+  expect(calls.toasts).toEqual([])
+})
+
+test('Resume runs run-queue.sh resume', async ($, on) => {
+  const { calls } = stubs(on, [BY_YOU])
+  const ui = await opened($)
+  await has(ui, /Paused by you since 17:42\./)
+  await ui.press({ key: 'pause' })
+  expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume']])
+})

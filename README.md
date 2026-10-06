@@ -106,6 +106,12 @@ change would conflict.
   which settles it (rebase, fix, ship through `run-queue.sh push`, or park) and ends READY <sha>, READY - or FAILED;
   the watchdog then starts the runner again or leaves it for the maintainer. All of it in queue.log; /progress names
   parked items and flaky tests.
+- Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
+  healthcheck is green", "operations that don't require claude let them finish"): `runner/health.py` checks GitHub,
+  Claude's servers and Claude's login (`health.json`, every 30 s from tmux `pr-watch-health`); while it is red, or
+  while `PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
+  session the network or a Pause cut off goes on in the same session (`claude --resume`, its id from `runner/live.py`)
+  once it is green. Suites, parse checks and git steps go on; Pause lets a running suite finish and starts no new one.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`).
 - Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped).

@@ -141,4 +141,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   the main read (a cold Jira is ~15 s); answers cached 2 minutes. "seen" is kept in `$.store` for every session. The
   status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
   file; reading replies needs a Slack token, the maintainer's call.
+- **The branch decides the story** (2026-10-06, kept after a look at "API-013 shows API-018's board"): the board
+  follows the branch checked out in the session's folder. Two sessions in one checkout show the same story; the fix is
+  one session per worktree (ticket-workflow step 7), not a session-name or pin rule in the board.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

@@ -145,16 +145,28 @@ the card, when the PR is merged or closed, or when no finding is left open), and
 
 Key `auto_review.channel_hours`, default `24`. Rule: a whole number of hours, 1 or more.
 
-### Review with
+### Model per review
 
-The Claude model background reviews run with. Sonnet: cheaper and faster, fine for most PRs. Opus: uses more of
-your plan, for large or tricky ones. Default: the model Claude Code uses when you open it.
+Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
+your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
+pass and the channel session. Model: Opus, Sonnet or Claude Code's default (what Claude Code uses when you open it).
+Effort: Claude Code's default, or Low to Max. Opus or a higher effort finds more in large or tricky code; Sonnet or a
+lower effort uses less of your plan.
 
-Key `auto_review.model`, default `""` (Claude Code's own). Rule: Default, sonnet or opus.
+- Defaults: Opus everywhere, Claude Code's effort; **your private recheck on Sonnet**, a trial: a miss there is cheap
+  and visible (the next pass reads that code again). Its row says so, with a link to Activity's numbers of the week.
+- A recheck that self-start turns into a full review (most of the PR changed, a merge commit) keeps the recheck's
+  model: the kind is decided as the session starts.
+- Each session's model shows on its card and in Sessions; Activity has a line per kind and model for the week.
 
-### Effort
+Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
+`description`, `conflict`, `channel`; default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
+opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
+each kind's value, as every setting keeps its default once saved.
 
-How hard Claude thinks before it answers. Lower: faster, uses less of your plan. Higher: finds more in tricky PRs,
-uses more. Default: Claude Code's own.
+The older single keys, which Settings no longer shows, are still read until the first Save: set, each is every kind's
+default, which Save then keeps per kind. A value that is none of their choices is dropped on Save.
 
-Key `auto_review.effort`, default `""` (Claude Code's own). Rule: Default, low, medium, high, xhigh or max.
+Key `auto_review.model`, default `""` (none: the defaults above): sonnet or opus.
+
+Key `auto_review.effort`, default `""` (none: Claude Code's own): low, medium, high, xhigh or max.

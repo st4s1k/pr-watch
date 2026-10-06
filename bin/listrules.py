@@ -18,6 +18,13 @@ REPO_OK = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 NAME_OK = re.compile(r"^[A-Za-z0-9_-]+$")
 GROUP_OK = re.compile(r"^[^\s@,][^,]{0,59}$")
 LOGIN_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}(\[bot\])?$")
+
+
+def one_of(choices):
+    """The pattern a list's value matches ([value, label] choices): only those values."""
+    return "^(" + "|".join(re.escape(value) for value, _ in choices) + ")$"
+
+
 # "rule": what the row says under it, each {} a value (the group, the rule's number, the login); "match": the pattern
 # the value matches; "keys": a rule row sets at least one of them
 ROW_RULES = {

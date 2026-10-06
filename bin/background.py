@@ -92,8 +92,8 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     leaves the queue with one line ("not started: Auto review is off for web since 17:43"). A PR asked for with Review
     now starts with its repo's Auto review off (you asked for it); automatic review off stops it too. The session:
         tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
-            --name "review <repo> #<pr>" --permission-mode dontAsk [--model <auto_review.model>]
-            [--effort <auto_review.effort>] --allowedTools <the fixed list: gh, git,
+            --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviewmodels.py]
+            --allowedTools <the fixed list: gh, git,
             reading files, the skill, pr-watch's scripts, the skills' helpers, writing only in tickets_dir and the
             session's own folder, rm only there>
     (dontAsk: what is not on the list is refused, nothing waits for a person; so is a compound command, and the
@@ -159,11 +159,13 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
 import passcard  # noqa: E402
+import passfound  # noqa: E402
 import passloop  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
+import reviewmodels  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
@@ -764,6 +766,8 @@ def start(config, repo, entry, where, now, session=None):
     conflict = entry.get("conflict") if isinstance(entry.get("conflict"), dict) else None   # conflicts.py's short pass
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
     kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
+    flags, choice = reviewmodels.chosen(config, reviewmodels.kind_of(entry, private and kind, not private and latest(
+        config, repo["name"], number)))                   # its kind's model and effort (Settings → Reviews)
     prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
@@ -774,30 +778,20 @@ def start(config, repo, entry, where, now, session=None):
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
                 "--name", f"{'conflict pass' if conflict else 'private review' if private else 'review'} {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", "--settings", hook_settings(here), *chosen(config), "--allowedTools", *tools,
+                "--permission-mode", "dontAsk", "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
                 *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private and not conflict else []),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
-                 "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where},
+                 "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where, **choice},
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
                 **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
                 **({"conflict": conflict} if conflict else {}))          # a conflict pass: no claim, no lock
-
-
-def chosen(config):
-    """--model and --effort, each only when Settings chose one (empty: Claude Code's own)."""
-    settings, given = config["auto_review"], []
-    for key in ("model", "effort"):
-        value = str(settings.get(key) or "").strip()
-        if value:
-            given += [f"--{key}", value]
-    return given
 
 
 def prompt_of(config, repo, number, session, own, here, flag=""):
@@ -891,19 +885,22 @@ def repo_of(config, record):
 
 def ended(config, session, now=None, head=None):
     """`watch-prs.py release` calls this: when `session` is a background session, its pass is over, and its window
-    stays open for questions. head: the one its claim held (what a reopened session says it reviewed). Then, also
-    for a pass run by hand, an update that waited for the pass tries now (jobwait.ended())."""
-    path = home(config, "sessions.json")
+    stays open for questions. head: the one its claim held (what a reopened session says it reviewed). A private
+    pass's findings go to Activity's numbers (bin/passfound.py). Then, also for a pass run by hand, an update that
+    waited for the pass tries now (jobwait.ended())."""
+    path, over = home(config, "sessions.json"), None
     with locked(path) if os.path.exists(path + ".lock") else contextlib.nullcontext():   # none: no session started yet
         sessions = load(path, {})
         for record in sessions.values():
             if record.get("session") == session and not record.get("passEndedAt"):
-                record["passEndedAt"] = stamp(now or prwatch.clock())
+                record["passEndedAt"], over = stamp(now or prwatch.clock()), record
                 if head:
                     record["head"] = head
                 save_sessions(config, sessions)
                 startsoon.freed(config)                   # its worker takes the next (the tick, between checks)
                 break
+    if over and over.get("private") and not over.get("conflict"):
+        passfound.record(config, over)
     jobwait.ended(config)
 
 
@@ -1551,7 +1548,7 @@ def tell(config, said):
 # always a new session: the hook refuses any change from an older one (newer_refusal()).
 
 PAST_KEPT = 5
-PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "startedAt", "passEndedAt")
+PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "startedAt", "passEndedAt", "kind")
 REOPENED = "-reopened"
 
 
@@ -1697,12 +1694,13 @@ def reopen(config, repo_name, number, now=None, first=None):
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
+        flags, choice = reviewmodels.chosen(config, "channel" if first else record.get("kind") or "full")   # a join
         tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
         done = tmux("new-session", "-d", "-s", name, "-c", record["where"], "-e", f"PR_WATCH_BACKGROUND={name}",
                     "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}",
                     "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],
                     "--permission-mode", "dontAsk",
-                    "--settings", hook_settings(here), *chosen(config), "--allowedTools", *tools,
+                    "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
                     *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private else []))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
@@ -1716,7 +1714,7 @@ def reopen(config, repo_name, number, now=None, first=None):
     with locked(path):
         records = load(path, {})
         records.pop(key, None)
-        records[name] = dict(fields, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
+        records[name] = dict(fields, **choice, tmux=name, openedAt=stamp(now), lastInput=stamp(now))
         prwatch.write_json(path, records)
         sessionhistory.started(config, records[name], now, "reopened session")
     sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
@@ -2286,7 +2284,7 @@ def listing(config):
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
-                "session": record.get("session"),
+                "session": record.get("session"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
                 **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status")))
                    else {}),

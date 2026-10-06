@@ -14,7 +14,8 @@ key in `config.json`, its default and its rule.
 
 - [General](general/README.md): the title, the theme, your GitHub host and login.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
-- [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, model and effort.
+- [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
+  per kind of review.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, rules per repo or author, groups, team presets.
 - [Jira & references](jira-and-references/README.md): the Jira site and team, the tickets folder, reference repos.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.

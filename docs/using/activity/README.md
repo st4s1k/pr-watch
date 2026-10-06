@@ -13,6 +13,13 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Settings changes**, with the keys they changed.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
+**Models this week**, on top: a line per kind of session and the model it ran with (⚙ Settings → Reviews → Model per
+review), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
+someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
+a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
+use. It is how the trial of Sonnet for your private rechecks is judged against Opus. PR Watch cannot read your plan's
+5-hour window: units weigh tokens as the plan does, so the shares compare.
+
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings
 or **What's new** at the release an update installed.
 
@@ -30,7 +37,8 @@ One row per session: a review pass, a private review or recheck, a conflict pass
 review. Each row says its PR, its job and its head, then what it is now: **running**, **idle, open for questions
 until 18:27**, **holding channel billing-73**, or **ended** with when and why (**finished: 2 findings**, **replaced by
 a newer review**, **channel closed**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is
-gone**). Then when it started, how many actions it took and how much of your Claude usage it used, in units from its
+gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took
+and how much of your Claude usage it used, in units from its
 own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
 
@@ -46,5 +54,6 @@ Each check looks for them; one found again at the next check is one warning in [
 recovered once none is left. PR Watch's own tmux server and the review timer show as such, never as rogue: `ps` shows
 the server as `tmux new-session -s pr-watch-billing-72`, the name of the first window it ever made, not a session.
 
-It is read from `sessions.log` in the state folder (one line per start and per end), the records of the sessions that
+It is read from `sessions.log` in the state folder (one line per start and per end, and one per private pass with
+what it found), the records of the sessions that
 run, `tmux` and `ps`.

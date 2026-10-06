@@ -1,5 +1,10 @@
 /* Shared by the pages: the server inlines it into the <head> of each page that has the COMMON_JS slot
-   (index.html, setup.html). The page's own script comes after it, so the names here are the page's too. */
+   (index.html, setup.html, logs.html, gallery.html). The page's own script comes after it, so the names here are the
+   page's too. */
+
+function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
+  return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
 
 // ---------- theme: set here, before the page paints ----------
 // pr-watch keeps the theme (<state_dir>/ui.json): the server puts it into UI_SAVED in every page it serves, so a page

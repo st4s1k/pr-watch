@@ -281,6 +281,7 @@ import support  # noqa: E402
 import looks  # noqa: E402
 import recency  # noqa: E402
 import mine  # noqa: E402
+import modelweek  # noqa: E402
 import minechannel  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
@@ -2074,8 +2075,8 @@ def setup_state():
     config = settings_now()
     email, token, mode = setup.jira_saved()
     return {"configured": config_exists(), "config": prwatch.hours_moved(raw), "checks": setup.checks(raw),
-            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS, errors=prwatch.ERRORS_DEFAULTS),
-            "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR, "home": HOME, "configPath": prwatch.config_path(),
+            "defaults": setup.page_defaults(raw), "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR,
+            "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
                      "mode": mode},
@@ -2457,7 +2458,7 @@ def activity(kind="", repo="", page="1"):
     pages = max(1, -(-len(shown) // ACTIVITY_PER_PAGE))
     at = min(max(1, int(page) if str(page).isdigit() else 1), pages)
     return {"items": shown[(at - 1) * ACTIVITY_PER_PAGE:at * ACTIVITY_PER_PAGE], "page": at, "pages": pages,
-            "total": len(shown), "kinds": kinds, "repos": repos, "path": WATCH_DIR}
+            "total": len(shown), "kinds": kinds, "repos": repos, "path": WATCH_DIR, "models": modelweek.lines(config)}
 
 
 # ---------- Open on your phone: a second listener on this Mac's local network (bin/phone.py) ----------
@@ -2833,8 +2834,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = prwatch.read_raw() if config_exists() and not broken else None
             self.send(200, {"config": prwatch.hours_moved(raw), "broken": broken, "path": prwatch.config_path(), "home": HOME,
                             "hasBackup": os.path.exists(prwatch.config_path() + ".bak"),
-                            "defaults": dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS,
-                                             errors=prwatch.ERRORS_DEFAULTS), "rules": setup.RULES,
+                            "defaults": setup.page_defaults(raw), "rules": setup.RULES,
                             "rowRules": setup.ROW_RULES, "permissionRules": setup.rules(settings_now()),
                             "errors": config_problems(raw)})
         elif path == "/api/refs":

@@ -45,14 +45,16 @@ def links(page):
 def settings():
     """Settings as the page draws it: its sections [(id, name, folder)] (SECTIONS, in the sidebar's order; the folder
     is the name: "Repos & rules" is repos-and-rules) and its fields {key: section} (FIELDS, and the parts drawn
-    apart: the repos, rules and groups, the phone switch)."""
+    apart: the repos, rules and groups, the phone switch; and the old single model and effort, which no field shows
+    and Save still checks: Model per review reads them as every kind's default)."""
     text = read("dashboard/index.html")
     listed, fields = (text.split(f"const {name} = [", 1)[1].split("];", 1)[0] for name in ("SECTIONS", "FIELDS"))
     sections = [(id_, name, re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-"))
                 for id_, name in re.findall(r'^  \["(\w+)", "([^"]+)", "', listed, flags=re.M)]
     keys = dict(re.findall(r'^  \["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', fields, flags=re.M))
     assert len(keys) == fields.count('\n  ["'), "a row of FIELDS the pattern does not read"
-    keys.update(repos="repos", rules="repos", groups="repos", phone_access="phone")
+    keys.update({"repos": "repos", "rules": "repos", "groups": "repos", "phone_access": "phone",
+                 "auto_review.model": "reviews", "auto_review.effort": "reviews"})
     return sections, keys
 
 
@@ -183,6 +185,8 @@ class Docs(unittest.TestCase):
         word for word: change a default or a rule, and its page must say so too."""
         sections, keys = settings()
         rules, defaults = config_rules()
+        kinds = {key: rule for key, rule in rules.items() if key.startswith("auto_review.models.")}
+        rules = {key: rule for key, rule in rules.items() if key not in kinds}   # Model per review: one line for all
         self.assertGreaterEqual(len(keys), 35)
         self.assertLessEqual(set(rules), set(keys), "every key in RULES is a field")
         pages = {id_: read(f"docs/configuration/{folder}/README.md") for id_, _, folder in sections}
@@ -200,6 +204,9 @@ class Docs(unittest.TestCase):
                 if key in rules:
                     self.assertIn(f"Rule: {rules[key]['rule']}.", pages[section].split(f"Key `{key}`", 1)[1]
                                   .split("\n\n", 1)[0].replace("\n", " "))
+        per_kind = pages["reviews"].split("Key `auto_review.models.<kind>`", 1)[1].split("\n\n", 1)[0].replace("\n", " ")
+        for rule in {rule["rule"] for rule in kinds.values()}:
+            self.assertIn(rule, per_kind, "each kind's rules, on the Reviews page's one line for them")
 
     def test_every_part_of_the_dashboard_has_its_page_and_its_picture(self):
         """docs/using/<part>/README.md per part of the dashboard, nothing else there; each shows at least one picture

@@ -28,6 +28,7 @@ import paneinput  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
+import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
 import sessionhistory  # noqa: E402
 
@@ -227,14 +228,14 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     where = background.checkout(config, repo)
     if background.server_of(name):
         background.close_reopened(config, name, "replaced by a newer channel review") or background.kill(name)
-    session = str(uuid.uuid4())
+    session, (flags, choice) = str(uuid.uuid4()), reviewmodels.chosen(config, "channel")
     here = jobfiles.link(config, session)
     done = background.tmux(
         "new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
         "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={background.pane_path(claude)}",
         "-e", background.NO_BYTECODE, claude, prompt, "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · channel", "--permission-mode", "dontAsk",
-        "--settings", background.hook_settings(here), *background.chosen(config),
+        "--settings", background.hook_settings(here), *flags,
         "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
         "--disallowedTools", *selfreview.denied_tools(background.spelled))
     if done.returncode != 0:
@@ -243,7 +244,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     with background.locked(path):
         records = background.load(path, {})
         records[name] = {"session": session, "name": background.session_name(repo_name, number), "repo": repo_name,
-                         "pr": int(number), "where": where, "private": True, "fresh": True, "tmux": name,
+                         "pr": int(number), "where": where, "private": True, "fresh": True, "tmux": name, **choice,
                          "openedAt": background.stamp(now), "lastInput": background.stamp(now)}
         prwatch.write_json(path, records)
         sessionhistory.started(config, records[name], now, "channel review")

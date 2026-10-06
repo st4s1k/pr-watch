@@ -207,9 +207,22 @@ def lane_list(head, folder, inbox, building):
     return [dict(i, n=n, building=bool(now) and n == 1) for n, i in enumerate(out, 1)]
 
 
+def groom():
+    """The weekly groom (run-queue.sh groom_week, runner/groom.py: state/groom.json): when it looked, how many items it
+    dropped, and what it asks the maintainer about; None before its first look."""
+    try:
+        with open(paths.state("groom.json")) as f:
+            r = json.load(f)
+        at = datetime.datetime.fromisoformat(r["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return {"when": when(at), "dropped": len(r.get("dropped") or []),
+            "asks": [{k: a.get(k, "") for k in ("list", "title", "why")} for a in r.get("asks") or []]}
+
+
 def queue(building_item, building_bug=None):
     """The feature runner's Queue and the bug runner's Bugs, each as its runner works it (lane_list), the item each
-    builds first and marked; what waits for the maintainer (main's); the last flaky tests."""
+    builds first and marked; what waits for the maintainer (main's); the last flaky tests; the weekly groom."""
     W = os.path.expanduser("~/Workspace")
     items = lane_list("Queue", os.path.join(W, "pr-watch-dev"), os.path.join(T, "inbox"), building_item)
     bugs = lane_list("Bugs", os.path.join(W, "pr-watch-bugs"), os.path.join(T, "inbox", "bugs"), building_bug)
@@ -222,5 +235,5 @@ def queue(building_item, building_bug=None):
         flaky = [l.split(None, 3) for l in open(paths.FLAKY).read().splitlines() if l.strip()][-5:]
     except OSError:
         flaky = []
-    return {"next": items, "count": len(items), "parked": parked, "bugs": bugs,  # all of it: the board scrolls
+    return {"next": items, "count": len(items), "parked": parked, "bugs": bugs, "groom": groom(),  # all of it: the board scrolls
             "flaky": [{"time": f"{f[0]} {f[1]}", "commit": f[2], "test": f[3]} for f in flaky if len(f) == 4]}

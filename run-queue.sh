@@ -34,6 +34,10 @@
 # by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
 # any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h), then starts it again.
 # One line per step in queue.log, with each session's cost.
+# Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
+# (runner/groom.py: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
+# feature runner the tools' work.md too; once a week one short groom session drops what it proves shipped or there
+# twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
 # Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require
 # claude let them finish"): no Claude session starts while PAUSED exists (the dev board's Pause) or the health check
@@ -396,7 +400,7 @@ park() {                            # park <sha|-> <why> [title]: the item leave
   if [ "$sha" != "-" ]; then
     for c in $(git -C "$REPO" rev-list --reverse origin/main.."$sha"); do
       case "$(git -C "$REPO" log -1 --format=%s "$c")" in
-        "WORK.md: queued"*|"Skills: edits from other sessions"*)
+        "WORK.md: queued"*|"WORK.md: groomed"*|"Skills: edits from other sessions"*)
           git -C "$P" "${CL[@]}" cherry-pick "$c" >/dev/null 2>&1 && continue
           if [ -z "$(git -C "$P" status --porcelain)" ]; then git -C "$P" cherry-pick --skip >/dev/null 2>&1   # already there
           else git -C "$P" cherry-pick --abort 2>/dev/null; say "  park: could not keep $(git -C "$REPO" log -1 --format='%h %s' "$c" | cut -c1-70)"; fi ;;
@@ -431,8 +435,9 @@ ship() {                            # ship <sha>: the parse check, one fix sessi
   local rc; ship_lock; push_only "$sha" && release_cut; rc=$?; ship_unlock; return $rc
 }
 
-apply_inbox() {                     # apply_inbox <commit>: queue items from inbox/<position>-<name>.item on top of it,
-  local q="$QWT" f pos titles=""    # one commit the next item builds on; prints that commit (or <commit>)
+apply_inbox() {                     # apply_inbox <commit>: on top of it, one commit the next item builds on: the queue
+  local q="$QWT" f pos titles="" moved msg   # items from inbox/<position>-<name>.item and the removals, then its list
+  # in its order (runner/groom.py: Pinned items, the queue rule; each move in queue.log); prints that commit (or <commit>)
   [ -d "$q" ] || git -C "$REPO" worktree add -q --detach "$q" "$1" >/dev/null 2>&1 || { echo "$1"; return; }
   git -C "$q" checkout -q --detach "$1" && git -C "$q" reset -q --hard "$1" || { echo "$1"; return; }
   mkdir -p "$INBOX/done"
@@ -447,8 +452,40 @@ apply_inbox() {                     # apply_inbox <commit>: queue items from inb
       titles="$titles; $(sed -n '1s/^\*\*\([^*]*\)\*\*.*/\1/p' "$f")"; mv "$f" "$INBOX/done/"
     else mv "$f" "$INBOX/done/$(basename "$f").failed"; fi
   done
-  [ -n "$titles" ] && git -C "$q" commit -qam "WORK.md: queued ${titles#; }" && { git -C "$q" rev-parse HEAD; return; }
+  moved=$(/usr/bin/python3 "$T/runner/groom.py" sort "$q/WORK.md" "$(echo "$SECTION" | tr 'A-Z' 'a-z')" 2>>"$LOG")
+  [ -n "$moved" ] && printf '%s\n' "$moved" | while IFS= read -r f; do say "  groomed: $f" >/dev/null; done   # stdout: the commit
+  msg=${titles:+queued ${titles#; }}
+  [ -n "$moved" ] && msg="${msg:+$msg; }groomed: $(printf '%s\n' "$moved" | wc -l | tr -d ' ') moved by the queue rule"
+  [ -n "$msg" ] && git -C "$q" commit -qam "WORK.md: $msg" && { git -C "$q" rev-parse HEAD; return; }
   echo "$1"
+}
+
+groom_tools() {                     # the tools' own queue (work.md) kept in the same order, committed in the tools' git;
+  local moved m                     # never over an edit in progress there (work.md changed, not committed) or a merge
+  [ "$LANE" = bugs ] && return 0
+  git -C "$T" diff --quiet HEAD -- work.md 2>/dev/null || return 0
+  [ -e "$(git -C "$T" rev-parse --git-path MERGE_HEAD)" ] && return 0
+  moved=$(/usr/bin/python3 "$T/runner/groom.py" sort "$T/work.md" queue 2>>"$LOG") || return 0
+  [ -n "$moved" ] || return 0
+  printf '%s\n' "$moved" | while IFS= read -r m; do say "  groomed the tools' queue: $m"; done
+  git -C "$T" commit -q -m "work.md: groomed by the runner (the queue rule)" -- work.md 2>>"$LOG" \
+    || git -C "$T" checkout -q HEAD -- work.md 2>/dev/null
+}
+
+groom_prompt() {                    # the weekly groom session's task
+  printf '%s' "Once a week the pr-watch queue runner grooms its lists, and you are that short session, started by the runner; nobody is watching. The lists: WORK.md's \"## Queue (in order)\", \"## Bugs (in order)\" and \"## Waiting for the maintainer\" on origin/main (git -C $REPO fetch -q origin, then git -C $REPO show origin/main:WORK.md), the inbox's pending items ($T/inbox/*.item, $T/inbox/bugs/*.item), and the dev tools' own queue ($T/work.md, its \"## Queue (in order)\"). For each item decide: shipped (what it asks is on main already: its code and tests, CHANGELOG.md, a release; git -C $REPO log --oneline -300, grep the code; a tools item: git -C $T log and the files in $T), duplicated (another item in any of these lists asks the same; keep the one with the maintainer's words or the fuller spec), or neither. Drop only what you prove: $T/runner/groom.py drop <queue|bugs|waiting|tools> \"<title start>\" \"<the proof in a few words: the commit, the release or the other item>\". What you suspect and cannot prove: $T/runner/groom.py ask <list> \"<title start>\" \"<why, in a few words>\"; the maintainer answers it. Leave everything else as it is: never reorder (the runner does, by the rule), never change an item's words, never touch code, commit or push. Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>."
+}
+
+groom_week() {                      # once a week (the feature runner): one short session drops what it proves shipped or
+  [ "$LANE" = bugs ] && return 0    # duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue,
+  [ -n "$(find "$S/.groomed" -mtime -7 2>/dev/null)" ] && return 0   # and asks about the rest (state/groom.json: the
+  touch "$S/.groomed"               # dev board's Waiting on the side); its removals reach WORK.md through the inbox
+  /usr/bin/python3 "$T/runner/groom.py" begin
+  say "groom: the weekly look for what shipped or is there twice"
+  session "$(groom_prompt)" groom
+  say "groom: $(/usr/bin/python3 "$T/runner/groom.py" summary)"
+  git -C "$T" diff --quiet HEAD -- work.md 2>/dev/null \
+    || git -C "$T" commit -q -m "work.md: the weekly groom dropped what shipped or was there twice" -- work.md 2>>"$LOG" || true
 }
 
 next_item() {                       # the first queue item as of <commit> (the item being tested removed itself there)
@@ -484,12 +521,12 @@ loop() {                            # item N+1 builds on item N while N's suite 
     if ! /usr/bin/python3 "$T/usage/usage.py" --gate 2>>"$LOG"; then
       finish; say "paused by the usage gate; looking again in 30 min"; sleep 1800; continue
     fi
+    groom_week                      # once a week: what shipped or is there twice leaves the lists
     quiet_git -C "$REPO" fetch -q origin
     base_used=${base:-$(git -C "$REPO" rev-parse origin/main)}
-    if compgen -G "$INBOX/*.item" >/dev/null || compgen -G "$INBOX/remove-*.txt" >/dev/null; then                   # new items: in the next item's base
-      local before=$base_used; base_used=$(apply_inbox "$base_used")
-      [ "$base_used" != "$before" ] && say "queued from the inbox: $(git -C "$REPO" log -1 --format=%s "$base_used" | cut -c17-)"
-    fi
+    local before=$base_used; base_used=$(apply_inbox "$base_used")   # new items, removals, the list's order: in the
+    [ "$base_used" != "$before" ] && say "$(git -C "$REPO" log -1 --format=%s "$base_used")"   # next item's base
+    groom_tools
     local item; item=$(next_item "$base_used")
     if [ -z "$item" ] && [ "$LANE" = bugs ]; then  # no bug waits: look again in 5 min, from main
       finish; base=""; [ -f "$S/.bugs-idle" ] || { say "no bugs queued: waiting for one"; touch "$S/.bugs-idle"; }
@@ -548,7 +585,7 @@ watch() {                           # the watchdog: a stop that is not the maint
   local line n seen now tries       # gets one doctor session, at most 3 in 12 h, then the runner starts again; a doctor
   local stops='^[0-9-]{10} [0-9:]{5} ([^ ].*)?(stopping|stopped \(STOP|the queue is empty)'   # is no build: no usage gate,
   touch "$S/.watchdog-tries"        # only the account's limit; what stopped before it started is settled by whoever started it
-  last_stop() { grep -n -E "$stops" "$LOG" | grep -v -E '^[0-9]+:[0-9-]{10} [0-9:]{5} (watchdog|errors): ' | tail -1; }   # not its own words, nor an error record's
+  last_stop() { grep -n -E "$stops" "$LOG" | grep -v -E '^[0-9]+:[0-9-]{10} [0-9:]{5} ((watchdog|errors|groom): |(\[bugs\] )? +groomed)' | tail -1; }   # not its own words, an error record's or a groomed title
   last_stop | cut -d: -f1 > "$S/.watchdog-seen"
   while :; do                       # (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are
     sleep 60                        # resolved, problems like these, when I clear the session and go to sleep")

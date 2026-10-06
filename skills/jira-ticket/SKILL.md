@@ -205,6 +205,21 @@ each step; the ids are one team's project on 2026-10-06, another project's may d
 on the **story**, one comment per change, because they change the story's behaviour. **Why:** 2026-10-06, two
 follow-up PRs on a closed subtask: "open PRs is PENDING (code review), but the comments should be in main ticket".
 
+## 4d. Edit a ticket's description (our own subtasks)
+
+```bash
+~/.claude/skills/jira-ticket/jira-description.py <site> ABC-123 get <ticket folder>/ABC-123-description-before-<date>.json
+# edit a copy of that JSON: replace one list item, append one, add a reference line
+~/.claude/skills/jira-ticket/jira-description.py <site> ABC-123 put <new.json> [--dry-run]
+```
+
+Edit the ADF that Jira holds, never re-render the whole text from our markdown: the Jira text may differ from our
+`ABC-123.md` in places nobody noticed, and a full re-render silently undoes them. Change only the blocks that must
+change, build new list items with `jira-comment.py`'s `inline()` (bold, `code`, links), keep the `get` file as the
+backup, then `get` again and compare block by block: only the intended blocks may differ. Keep the local `ABC-123.md`
+in step. Only subtasks we wrote; a story belongs to its author (a difference goes in a comment). **Why:** the
+maintainer, 2026-10-07: "you can edit jira yourself", after an acceptance-criteria fix had waited a week for a paste.
+
 ## 5. WORK.md
 
 One `WORK.md` per ticket folder. It is the running record of *this* piece of work, not a copy of

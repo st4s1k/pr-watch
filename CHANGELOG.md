@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.78.3 · 2026-10-06
 
 ### The test that the unit tests leave the temp folder clean passes again
 - **Fixed** The test that a run of the unit tests leaves nothing in the temp folder failed since "One reader of

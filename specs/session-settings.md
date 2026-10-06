@@ -1,0 +1,34 @@
+# The runners' session settings on the dev board: model, effort, workflows
+
+The maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions",
+"it's the model and effort for the spawned sessions for build test and so on", "all available models, known not
+guessed", then on the parallel review: "yes and it should be a part of the dashboard session configuration alonside
+model, effort, and workflows toggle". To build after the night's merges (the new layout and the runner's error
+triage).
+
+## What you see
+
+One line under the board's top, per runner: "runner: default · xhigh · workflows off" and "bug runner: default ·
+xhigh · workflows off", each part a button. Model: Claude Code's own list, read live from its config row `model`
+(`$.config.list()`: default, opus, sonnet, haiku, fable, best, opusplan and the [1m] ones on 2026-10-06), never typed
+in. Effort: low, medium, high, xhigh, max (`claude --help`). Workflows: on or off. Watch's header names what the
+running session runs on.
+
+## What happens by itself
+
+- The board writes state/sessions.json ({"": {model, effort, workflows}, "bugs": {...}}); the runner reads it before
+  each session it starts (build, fix, rebase, doctor, triage by its lane) and passes --model (none for default) and
+  --effort; a session already running keeps its settings.
+- Workflows on: the build prompt allows one workflow, for its review step only: 3-4 reviewers at once (correctness,
+  clean code, docs and tour, tests), then one that verifies their findings; the maintainer's opt-in is written into
+  the prompt. Off: the review as today, one reviewer.
+- Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
+
+## The trial
+
+Workflows on for the feature runner's next L item; its minutes and units against the last L items' (Channels retire:
+about 60 min, 15 M units). Kept on when the time saved is worth the units; the maintainer decides.
+
+## Stays
+
+Defaults as today: Claude Code's default model, effort xhigh, workflows off. Usage gate as today.

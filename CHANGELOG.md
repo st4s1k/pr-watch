@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.90.0 · 2026-10-06
 
 ### Lego foundation: a small host with hook points, features as plugins, a test kit, tests by changed files
 - **Added** ARCHITECTURE.md: three layers, calls go down only. Core (`bin/core/`) is the only part that touches the

@@ -168,6 +168,7 @@ A story's status comment follows the user's status template when they have one (
 ```bash
 ~/.claude/skills/jira-ticket/jira-comment.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" ABC-123 <file>
 ~/.claude/skills/jira-ticket/jira-comment.py <site> ABC-123 <file> --update <comment id>   # edit it in place
+~/.claude/skills/jira-ticket/jira-comment.py <site> ABC-123 <file> --reply-to <comment id> # answer someone's comment
 ~/.claude/skills/jira-ticket/jira-comment.py <site> ABC-123 <file> --dry-run                # print the document only
 ```
 
@@ -179,6 +180,15 @@ the status, the comment id and the link; open the link so the user sees it. Jira
 status comment. Why v3: a REST v2 body is wiki markup,
 so backticks show as literal characters. The token is read inside the script, never put on a command line.
 2026-10-05, the maintainer: "update the ticket with what we did".
+
+**Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira here has no comment threads, so
+a reply is a new comment that opens with a mention of the author and a link to their comment:
+`jira-comment.py <site> ABC-123 <file> --reply-to <their comment id>`. Never edit or delete a comment once posted,
+because the reader has read it, maybe reacted to it. A correction goes as a short new reply to their comment, saying
+what changed. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
+within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have been a reply to QA message, not a new
+message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
+claims had gone stale within minutes of posting (one ticket reassigned, one deployed).
 
 ## 4c. Move a ticket's status (only when the user asks)
 

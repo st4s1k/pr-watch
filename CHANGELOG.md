@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The install-copy test passes every time
+- **Fixed** test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder failed now and then in full runs.
+  A copied install keeps the times the real install wrote, and the test read each time from its own sandbox's
+  start. On a busy Mac the two sandboxes started a second apart, so one time read +0s in one and +1s in the
+  other. Both sandboxes now share one start. Nothing changes in the app.
+
 ## v1.81.1 · 2026-10-06
 
 ### After the first private review, a pass on your PR is a recheck: it converges

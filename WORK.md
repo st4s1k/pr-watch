@@ -39,8 +39,6 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder passes every time.** *(S · bug)* Flaky: it failed in the full run of 8af9429 on 2026-10-06 07:12 and passed alone. First error: AssertionError: {'Lib[3442 chars]tart+0s}}", "args": ["auth…. DECISIONS "A flaky test is a bug": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: `tests/run.sh test_harness.InstallCopies.test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder`.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -192,3 +192,6 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **A link written as `#N` opens that PR.** Use `…/pull/N`, never a file view pinned to a commit
   (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
   2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".
+- **A Jira comment that names a Slack decision links the Slack message.** "Decided: two colleagues on 30 Sep, in
+  this [Slack thread](url)", not "(Slack thread, his message)". One link per thread or post it relies on. **Why:**
+  2026-10-06, comments on a story for two PRs: "link slack there in the comments".

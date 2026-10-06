@@ -50,15 +50,19 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* The first cut shipped (one
-   bytecode cache per run, parts of 6): a background review test 7.5 → 3.0 s, a part of page tests 80 → 42 s;
-   test_pages.Pages 1,471 → about 730 s and test_sessions.Background 1,009 → 476 s of work. Not yet timed whole: a
-   builder's own full run was refused (2026-10-06, auto mode: "Interfere With Workloads"), so the tests job's runs
-   are the measure (its minutes per release in queue.log; "== budget" now says the tests' minutes first). Three
-   releases in a row under 15 min: done; write the minutes into tests/run.sh, docs/development/README.md and WORK.md's
-   rules. Else cut next, class by class: the cards' read each dashboard start makes (1.3 s, 42 fake gh calls; once per
-   starting state, as tests/installs.py does for install.sh), the longest jobs first (test_pages.Pictures: minutes,
-   one test), larger parts for classes with a class setup. Every assertion stays.
+1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* Two cuts shipped. The first
+   (one bytecode cache per run, parts of 6) left the tests job's runs at 18 to 23 min (v1.85.0 to v1.87.1, about
+   5,400 s of work for 1,449 tests). The second (the release whose notes say "the fake gh a third cheaper"): a fake gh
+   call 53 → 36 ms of CPU (a module read compiled, started with -S, lazy imports; a watcher cycle 27 % faster);
+   Chrome killed at a part's end instead of a 10 s wait for it to quit after a page (34 per run); parts of 12 for the
+   six classes with a setUpClass. Measured at 4 jobs, load 75 to 83: test_pages.Pages 1,405 → 497 s of work,
+   test_components.Components 82 → 15 s, test_native.Page 65 → 11 s. The tests job's runs from that release on are
+   the measure (queue.log). Three in a row under 15 min: done; write the minutes into tests/run.sh,
+   docs/development/README.md and WORK.md's rules. Else cut next (also with fewer than three runs since: the goal in
+   DECISIONS is 10 min): a watcher cycle reads each PR's reviews 4 times (108 fake gh calls per cycle: a change to
+   the watcher, good for GitHub's limits too), the cards' read each dashboard start makes (42 calls; a copy per
+   starting state would carry another sandbox's times into the cards unless they are moved), the longest jobs
+   (test_pages.Pictures 186 s in one test, test_app.Built 220 s). Every assertion stays.
    Confirmed: "yeah but 44 min for the full suite? even our services run under 15 min" (the item this finishes).
    Spec: `~/Workspace/pr-watch-tools/specs/suite-15min.md`.
 2. **"Default" in Settings says what it is: "Default (Opus 5.5)", "Default (high)".** *(S · polish)* The maintainer: "I

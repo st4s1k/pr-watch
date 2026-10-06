@@ -66,8 +66,8 @@ else
 fi
 
 echo "== syntax"
-for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/gh tests/fake-gh/launchctl tests/fake-gh/swiftc \
-            tests/fake-gh/codesign tests/fake-gh/tmux tests/fake-gh/claude; do
+for file in bin/*.py dashboard/server.py tests/*.py tests/fake-gh/*.py tests/fake-gh/gh tests/fake-gh/launchctl \
+            tests/fake-gh/swiftc tests/fake-gh/codesign tests/fake-gh/tmux tests/fake-gh/claude; do
   "$PY" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh docs/development/*.sh tests/run.sh \

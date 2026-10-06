@@ -1087,8 +1087,10 @@ shipped is in `CHANGELOG.md`.
   Mac.
 - **A test run compiles Python once: every process of the run reads one bytecode cache.** tests/run.sh compiles the
   standard library and bin/, dashboard/ and tests/ into a folder of the run (`tests/bytecode.py`,
-  PYTHONPYCACHEPREFIX); the sandboxes and the fake launchd pass it on, and nothing writes into it afterwards. A part
-  holds 6 tests. "== budget" says the tests' minutes, never held.
+  PYTHONPYCACHEPREFIX); the sandboxes and the fake launchd pass it on, and nothing writes into it afterwards. The fake
+  gh's code is a module (tests/fake-gh/fakegh.py) that its command starts with -S, importing only what a call uses.
+  A part holds 6 tests, 12 for a class with its own setUpClass (it runs once per part); a part's Chrome is killed at
+  its end. "== budget" says the tests' minutes, never held.
   Why: the maintainer: "man tests take long...", then "yeah but 44 min for the full suite? even our services run
   under 15 min". Apple's python3 keeps its cache in HOME and each sandbox has a fresh one, so every process (each fake
   gh call, each watcher cycle) compiled again all it imported: a fake gh call took 145 ms (54 with the cache), a

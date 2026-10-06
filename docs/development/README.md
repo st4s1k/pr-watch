@@ -17,9 +17,9 @@ tests/run.sh test_server          # one module; also e.g. test_install.Installer
 TEST_JOBS=1 tests/run.sh          # one job at a time
 ```
 
-- **Side by side**: each test class runs in parts of a few tests, one job per part, as many jobs at once as the Mac
-  has CPU cores minus one (`TEST_JOBS` sets another number). Each job's output comes whole, in a fixed order; a failed
-  one's at the end.
+- **Side by side**: each test class runs in parts of 6 tests (12 for a class with a shared `setUpClass`, which runs
+  once per part), one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another
+  number). Each job's output comes whole, in a fixed order; a failed one's at the end.
 - **Compiled once**: Python modules are compiled once at the start of a run, into a folder of the run that every test
   process reads (`tests/bytecode.py`). Each sandbox has a fresh HOME, and Apple's python3 keeps its bytecode cache
   in HOME: without the shared folder, each process compiled everything it imported again.
@@ -29,7 +29,9 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
   moved to its own folder (`tests/installs.py`; a copy that names another folder fails the install).
   `tests/test_install.py` still installs from scratch.
 - **The fake gh** (`tests/fake-gh/`) answers from the JSON in `tests/fixtures/`, and writes every change it would make
-  (reviews, dismissals, logins, releases) to a log instead of sending it.
+  (reviews, dismissals, logins, releases) to a log instead of sending it. Its code is a module, `fakegh.py`, which the
+  `gh` command starts without site-packages: read compiled, importing only what a call uses (a third less CPU per call;
+  a watcher cycle makes about a hundred calls).
 - **Other fakes** there: `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open`, `brew`, `tmux`, and
   `claude` (it plays a background review pass: done, hung, waiting at a question, or failed; or a Claude Code that is
   not logged in). `codesign` is the real one, but can name a signing team.
@@ -39,8 +41,9 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
   naming what it would have shown.
 - **The app**: `tests/test_app.py` builds the real app with `/usr/bin/swiftc` (skipped without it).
 - **The pages**: `tests/test_pages.py` runs the dashboard pages in headless Google Chrome (its own profile folder, a
-  mock keychain); without Chrome they are skipped. Each part starts one Chrome; each test's page is a private window
-  of its own (a browser context: its own cookies, storage and cache), so no test sees what an earlier one left.
+  mock keychain); without Chrome they are skipped. Each part starts one Chrome, killed at its end (on its own it takes
+  10 s to quit once a page has run); each test's page is a private window of its own (a browser context: its own
+  cookies, storage and cache), so no test sees what an earlier one left.
 - **The budget**: `tests/run.sh` says the tests' minutes, then counts the installs, dashboard starts and Chrome
   starts (`tests/budget.py`) and, after
   a full run, holds them to `"suite"` in `tests/architecture.json`: more fails, fewer says how to lower it

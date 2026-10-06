@@ -1,6 +1,6 @@
 # Fixture "default"
 
-What the fake gh answers (see `tests/fake-gh/gh`). `{{now-5m}}` style placeholders (in `config.template.json` and `state-seed/` too) are filled in when the
+What the fake gh answers (see `tests/fake-gh/fakegh.py`). `{{now-5m}}` style placeholders (in `config.template.json` and `state-seed/` too) are filled in when the
 sandbox copies the fixtures (`{{now}}`, `{{now-<N>m}}`, `{{now-<N>h}}`, `{{hhmm-<N>m}}` = HH:MM UTC).
 
 | Repo | PR | Meant to show |

@@ -110,6 +110,33 @@ class Parallel(unittest.TestCase):
                 os.environ.pop("PR_WATCH_NOTIFIER_LOG")
                 prwatch.notify({"state_dir": state}, "api #199: a test notification")
 
+    class Fixture(unittest.TestCase):
+        """A class with a fixture shared by its tests, for the part sizes below."""
+
+        @classmethod
+        def setUpClass(cls):
+            pass
+
+        def test_nothing(self):
+            pass
+
+    def test_a_class_with_a_shared_fixture_gets_larger_parts(self):
+        """The full suite: three tests job runs under 15 min. A setUpClass runs once per part (test_pages.Pages: an
+        install copied, a dashboard started with the cards' read before it, a quiet stream waited for): 24 parts of 6
+        became 12 of 12."""
+        self.assertTrue(parallel.shared(self.Fixture("test_nothing")))
+        self.assertFalse(parallel.shared(self.Leaves("test_leaves_a_file")))
+        listed = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "--list", "test_stream.Server",
+                                 "test_harness.Ports"], capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertEqual({line["class"]: line["shared"] for line in map(json.loads, listed.stdout.splitlines())},
+                         {"tests.test_stream.Server": True, "tests.test_harness.Ports": False})
+        tests = [{"id": f"tests.test_a.{name}.test_{n}", "class": f"tests.test_a.{name}", "shared": name == "Pages"}
+                 for name in ("Pages", "Slow") for n in range(13)]
+        self.assertEqual([(label, len(ids)) for label, ids in parallel.plan(tests, part=6, shared_part=12)], [
+            ("test_a.Pages 1/2", 7), ("test_a.Pages 2/2", 6),
+            ("test_a.Slow 1/3", 5), ("test_a.Slow 2/3", 4), ("test_a.Slow 3/3", 4)])
+
     def test_each_class_is_cut_into_parts_dealt_out_in_turn(self):
         listed = [{"id": f"tests.test_a.Slow.test_{n}", "class": "tests.test_a.Slow"} for n in range(7)]
         listed += [{"id": "tests.test_a.Fast.test_x", "class": "tests.test_a.Fast"},
@@ -699,6 +726,20 @@ class PrivateWindows(unittest.TestCase):
         self.assertEqual({k: v for k, v in self.counts().items() if v}, {"pages": 2, "chrome_starts": 1,
                                                                          "chrome_restarts": 1})
 
+    def test_chrome_ends_at_once_after_a_page_ran(self):
+        """The full suite: three tests job runs under 15 min. Once a page had run, Chrome answered Browser.close and
+        then took 10 s to end: every test process that opened a page ended 10 s late. Its folder is thrown away, so
+        it is killed, helpers and all."""
+        page = self.page()
+        proc, folder = page.chrome.proc, page.chrome.folder
+        started = time.time()
+        browser.close_shared()
+        self.assertLess(time.time() - started, 3)
+        self.assertIsNotNone(proc.poll(), "Chrome ended")
+        self.assertFalse(os.path.exists(folder))
+        self.assertTrue(self.box.wait_for(lambda: not subprocess.run(["pgrep", "-g", str(proc.pid)], capture_output=True,
+                                                                     text=True).stdout.split()), "no helper of it left")
+
     def test_a_page_closes_with_its_sandbox(self):
         box = Sandbox()
         self.addCleanup(box.close)
@@ -814,6 +855,29 @@ class Bytecode(unittest.TestCase):
         loaded = box.run([box.env["PR_WATCH_LAUNCHCTL"], "bootstrap", f"gui/{os.getuid()}", plist])
         self.assertEqual(loaded.returncode, 0, loaded.stderr)
         self.assertEqual(box.wait_for(lambda: os.path.exists(said) and box.read("prefix.txt")), folder)
+
+    def test_a_fake_gh_call_reads_its_code_compiled_and_imports_only_what_it_uses(self):
+        """The full suite: three tests job runs under 15 min. The cards' read makes about forty fake gh calls; each
+        compiled the whole fake again (a script is never read from a cache) and imported subprocess, shutil, hashlib,
+        datetime and site for the few calls that use them. tests/fake-gh/gh only starts fakegh.py, a module, with -S."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        made = subprocess.run([sys.executable, os.path.join(TESTS, "bytecode.py"), folder], capture_output=True,
+                              text=True)
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        with mock.patch.dict(os.environ, {bytecode.PREFIX: folder}):
+            box = Sandbox()
+        self.addCleanup(box.close)
+        call = box.run([os.path.join(sandbox.FAKE_BIN, "gh"), "pr", "list", "-R", "acme/api", "--json", "number"],
+                       env={"PYTHONPROFILEIMPORTTIME": "1", "PYTHONVERBOSE": "1"})
+        self.assertEqual(call.returncode, 0, call.stderr)
+        self.assertIn(215, [pr["number"] for pr in json.loads(call.stdout)])
+        self.assertRegex(call.stderr, r"code object from '" + re.escape(folder) + r"/.*fakegh\.cpython-\d+\.pyc'",
+                         "read from the run's folder")
+        imported = {line.rsplit("|", 1)[-1].strip() for line in call.stderr.splitlines()
+                    if line.startswith("import time:")}
+        self.assertIn("fakegh", imported)
+        self.assertEqual(imported & {"site", "subprocess", "shutil", "hashlib", "datetime"}, set())
 
     def test_outside_a_run_a_sandbox_names_no_cache_folder(self):
         with mock.patch.dict(os.environ):

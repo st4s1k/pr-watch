@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Tests: the fake gh a third cheaper, no 10 s wait for Chrome, larger parts for shared setups
+- **Changed** A fake gh call takes a third less CPU (36 ms, was 53): its code is a module,
+  `tests/fake-gh/fakegh.py`, read compiled from the run's cache, started without site-packages, importing only what
+  the call uses. A watcher cycle, about a hundred calls, takes 27 % less time.
+- **Fixed** A test process that opened a page no longer ends 10 s late: its Chrome, which took 10 s to quit after a
+  page had run, is killed with its helpers.
+- **Changed** A test class with its own setUpClass runs in parts of 12 tests (were 6): test_pages.Pages sets up 12
+  times, not 24. At 4 jobs its tests took 497 s of work (were 1,405).
+
 ## v1.87.4 · 2026-10-06
 
 ### Auto-rebase has one switch, not one per repo

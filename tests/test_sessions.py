@@ -2214,7 +2214,8 @@ class Background(unittest.TestCase):
     def pass_now(self):
         """The fake Claude Code of a cycle run with FAKE_CLAUDE="pass-later" does its pass now, and the pass is over: a
         pass that ended between two checks. With "pass" it would end during the check that started it (right after its
-        repo's look: bin/startsoon.py), and that check's end may read the session's log before the test wrote it."""
+        repo's look: bin/startsoon.py), and that check's end may read the session's log before the test wrote it, or
+        start the next PR in line on the worker it freed."""
         self.go_on("pass")
         self.assertTrue(self.pass_over("pr-watch-api-215"), "its pass ended")
 
@@ -2443,8 +2444,8 @@ class Background(unittest.TestCase):
 
     def test_a_recheck_in_the_open_window_is_ended_when_the_window_closes(self):
         self.new_pr(220, 5)
-        self.cycle()
-        self.assertTrue(self.pass_over("pr-watch-api-215"))
+        self.cycle(FAKE_CLAUDE="pass-later")
+        self.pass_now()                                                     # it ends between two checks: 220 waits
         recheck = self.box.run(["bash", "-c", ON_EVENT, "on-event", self.sessions()["pr-watch-api-215"]["session"]],
                                env={"PR_WATCH_NOW": self.clock})            # "recheck", asked in the open window
         self.assertEqual((recheck.returncode, len(self.locks()), len(self.dismissals())), (0, 2, 1), recheck.stderr)

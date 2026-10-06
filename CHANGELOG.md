@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a recheck in an open window ends with the window passes again
+- **Fixed** The test that a recheck asked in a review's open window is ended when the window closes lost its second
+  PR: since "A queued review starts at once while its queue has a free worker" the first PR's pass ends in the middle
+  of the check, the second PR starts in that same check, and both windows closed together 30 minutes later, before
+  the test could close the second one itself. The test's first pass now ends when the test says, between two checks,
+  so the second PR starts at the next check, as the test means. The app is unchanged.
+
 ## v1.82.2 · 2026-10-06
 
 ### The test that a failed session is cleaned up and the next PR starts passes again

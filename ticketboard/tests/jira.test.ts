@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
-import { BOARD, cardOf, command, has, hasNot, mount, said, start, stubs } from './kit.ts'
+import { BOARD, cardOf, command, fits, has, hasNot, mount, said, start, stubs } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
   const saved = new Map<string, unknown>()
@@ -32,7 +32,7 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   expect(JSON.parse(again[again.indexOf('--jira-seen') + 1] || '{}')['ABC-102']).toBe('2026-10-06T09:05:00+0000')
 })
 
-test('the jira card: every row fits, the newest 8 changes show with how many earlier, closed tickets fold', () => {
+test('the jira card: every row fits, the newest 8 changes show with how many earlier, closed subtasks fold', () => {
   const events = Array.from({ length: 11 }, (_, i) => ({ key: 'ABC-' + (100 + i), at: '11:' + String(10 + i), who: 'someone with a long name ' + i,
     kind: 'change', what: 'status: Ready to Test → Reopened '.repeat(3), url: 'https://jira.example/browse/ABC-1' }))
   const tickets: JiraTicket[] = [...BOARD.jira.tickets, ...Array.from({ length: 9 }, (_, i) => ({ key: 'ABC-30' + i, rel: 'linked', summary: '', status: 'Closed',
@@ -42,7 +42,8 @@ test('the jira card: every row fits, the newest 8 changes show with how many ear
     for (const r of rows) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
     expect(rows.filter((r) => r.key.startsWith('jira-ev-')).length).toBe(8)
     expect(said(rows.find((r) => r.key === 'jira-earlier'))).toBe('  +3 earlier')
-    expect(said(rows.find((r) => r.key === 'jira-closed')).trim()).toMatch(/^10 closed/)
+    expect(said(rows.find((r) => r.key === 'jira-closed'))).toMatch(/^ {2}├─ 1 closed +ABC-101$/)
+    expect(rows.filter((r) => /^jira-t-ABC-30/.test(r.key)).length).toBe(9)      // a closed link shows, its word says why
   }
   const quiet = cardOf(board(BOARD, 95, [], '', { jira: { ...BOARD.jira, new: 0, events: [] } }), 'jira')
   expect(quiet.map((r) => r.key)).not.toContain('jira-new-h')
@@ -52,4 +53,27 @@ test('the jira card: every row fits, the newest 8 changes show with how many ear
 test('the jira card says why when Jira cannot be read', () => {
   const rows = allRows(board(BOARD, 95, [], '', { jira: { ok: false, why: 'no Jira credentials', tickets: [], events: [], new: 0 } }))
   expect(said(rows.find((r) => r.key === 'jira-h'))).toMatch(/^JIRA +no Jira credentials$/)
+})
+
+test('the tickets as a tree: the story, its open subtasks with their links, the closed ones folded, then the story\'s links in Jira\'s words', () => {
+  const t = (key: string, rel: string, status: string, more: Partial<JiraTicket> = {}): JiraTicket =>
+    ({ key, rel, status, assignee: 'you', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, ...more })
+  const tickets = [t('API-3339', 'story', 'Pending'), t('API-3894', 'subtask', 'Closed', { via: 'API-3339' }),
+    t('API-3895', 'subtask', 'Pending', { via: 'API-3339' }), t('API-3896', 'subtask', 'Pending', { via: 'API-3339' }),
+    t('API-3897', 'subtask', 'Closed', { via: 'API-3339' }),
+    t('JS-18', 'linked', 'In Progress', { via: 'API-3339', how: 'implements', assignee: '' }),
+    t('API-3326', 'linked', 'Closed', { via: 'API-3339', how: 'blocked by', assignee: 'someone' }),
+    t('API-4000', 'linked', 'Open', { via: 'API-3896', how: 'relates to', assignee: 'someone' })]
+  const rows = cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets } }), 'jira')
+  const tree = rows.slice(rows.findIndex((r) => r.key === 'jira-t-h') + 1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())
+  expect(tree).toEqual([
+    '  API-3339  story  Pending  you',
+    '  ├─ API-3895  Pending  you',
+    '  ├─ API-3896  Pending  you',
+    '  │  ╰─ relates to  API-4000  Open  someone',
+    '  ├─ 2 closed  API-3894  API-3897',
+    '  ├─ implements  JS-18  In Progress  nobody',
+    '  ╰─ blocked by  API-3326  Closed  someone',
+  ])
+  fits({ ...BOARD, jira: { ok: true, new: 0, events: [], tickets } })
 })

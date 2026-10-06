@@ -153,12 +153,19 @@ class Facts:
         out = []
         for i in found.get('issues', []):
             f = i.get('fields', {})
-            links = [(l.get('outwardIssue') or l.get('inwardIssue') or {}).get('key') for l in f.get('issuelinks', [])]
+            links, how = [], {}
+            for l in f.get('issuelinks', []):
+                other = (l.get('outwardIssue') or l.get('inwardIssue') or {}).get('key')
+                if other:
+                    # Jira's own words, read from this issue: "implements", "is blocked by", "relates to"
+                    words = (l.get('type') or {}).get('outward' if l.get('outwardIssue') else 'inward') or 'linked'
+                    links.append(other)
+                    how.setdefault(other, re.sub(r'^is\s+', '', words))
             out.append({'key': i['key'], 'summary': f.get('summary', ''), 'type': (f.get('issuetype') or {}).get('name', ''),
                         'status': (f.get('status') or {}).get('name', ''),
                         'assignee': 'you' if me and (f.get('assignee') or {}).get('accountId') == me
                         else (f.get('assignee') or {}).get('displayName', ''), 'updated': f.get('updated', ''),
-                        'links': [k for k in links if k]})
+                        'links': links, 'how': how})
         return out
 
     def jira_events(self, key):
@@ -1395,6 +1402,12 @@ def jira_card(facts, story_key, sub_keys, seen, synced):
     rel = lambda i: 'story' if i['key'] == story_key else 'subtask' if i['key'] in sub_keys else 'linked'
     order = {'story': 0, 'subtask': 1, 'linked': 2}
     tickets = sorted(own + others, key=lambda i: (order[rel(i)], i['key']))
+    # Each linked ticket hangs under the first of the story's own tickets that links it, the story first, with the link's
+    # words from that side ("implements JS-18", "blocked by API-3326")
+    via = {}
+    for i in tickets:
+        for k in i['links'] if rel(i) != 'linked' else []:
+            via.setdefault(k, (i['key'], (i.get('how') or {}).get(k, 'linked')))
     today = datetime.fromtimestamp(facts.now_ms() / 1000).astimezone().date()
 
     def shown_at(dt):
@@ -1409,6 +1422,10 @@ def jira_card(facts, story_key, sub_keys, seen, synced):
             found = [e for e in facts.jira_events(t['key']) if when(e['at']) and (not base or when(e['at']) > base)]
         except JiraError:
             return []
+        if rel(t) == 'linked':
+            # Another team's ticket: its status, its assignee and its comments; not its field moves (a roadmap's Rank and
+            # Roadmap, labels). The maintainer, 2026-10-07, on JS-18's three roadmap lines in API-018's card.
+            found = [e for e in found if e['kind'] == 'comment' or e.get('field') in ('status', 'assignee')]
         return [{'key': t['key'], 'at': shown_at(when(e['at'])), 'who': e['who'], 'kind': e['kind'], 'what': wording(e),
                  'url': e['url'], 'sort': e['at']} for e in chains(found) if e['who'] != 'you']
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -1416,6 +1433,8 @@ def jira_card(facts, story_key, sub_keys, seen, synced):
     events.sort(key=lambda e: when(e.pop('sort')))
     return {'ok': True, 'why': '', 'new': len(events), 'events': events[-30:],
             'tickets': [{'key': t['key'], 'rel': rel(t), 'summary': t['summary'], 'status': t['status'],
+                         'via': via.get(t['key'], ('', ''))[0] if rel(t) == 'linked' else (story_key if rel(t) == 'subtask' else ''),
+                         'how': via.get(t['key'], ('', ''))[1] if rel(t) == 'linked' else '',
                          'assignee': t['assignee'], 'updated': t['updated'], 'closed': t['status'].lower() in CLOSED,
                          'url': facts.jira_site() + '/browse/' + t['key']} for t in tickets]}
 

@@ -72,9 +72,10 @@ limited() {                         # the last session stopped on the account's 
   tail -5 "$LAST_OUT" "$LAST_OUT.err" 2>/dev/null | grep -q -i "usage limit\\|hit your .*limit\\|limit reached\\|rate limit"
 }
 
-offline() {                         # the last session died on the network or the API (no network, VPN off, an outage)
-  tail -3 "$LAST_OUT" 2>/dev/null | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network"
-}
+offline() {                         # the last session died on the network, the API or its login (no network, VPN off, an
+  tail -3 "$LAST_OUT" 2>/dev/null \
+    | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network\\|not logged in"
+}                                   # outage; "Not logged in" after the VPN dropped, 2026-10-06: the maintainer "retry on it too")
 
 named() {                           # named <suite log>: each failed test and its first error line, in queue.log
   /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
@@ -199,7 +200,7 @@ rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<s
   esac
   git -C "$F" rebase --abort 2>/dev/null
   offline || return 1
-  say "  the network or the API is down: the rebase again in $((wait / 60)) min"
+  say "  the network, the API or the login is down: the rebase again in $((wait / 60)) min"
   sleep "$wait"; wait=$(( wait * 2 > 3600 ? 3600 : wait * 2 )); quiet_git -C "$REPO" fetch -q origin
   done
 }
@@ -433,7 +434,7 @@ Your item: $item" build
           tries=$((tries - 1)); sleep 1800; continue
         fi
         if offline; then
-          say "  the network or the API is down: the same item again in $((wait_net / 60)) min"
+          say "  the network, the API or the login is down: the same item again in $((wait_net / 60)) min"
           git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
           tries=$((tries - 1)); sleep "$wait_net"; wait_net=$(( wait_net * 2 > 3600 ? 3600 : wait_net * 2 )); continue
         fi

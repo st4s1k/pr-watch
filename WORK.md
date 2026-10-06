@@ -47,6 +47,8 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 3. **test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged fails on v1.84.0.** *(S · bug)* Found by the tests job, the full suite on release v1.84.0 (2026-10-06 12:07), and it fails alone too. First error: AssertionError: Lists differ: [('Settings changed: auto_review.…. Alone: `tests/run.sh test_server.Activity.test_everything_done_under_your_name_newest_first_filtered_and_paged`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
+4. **test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces fails on v1.85.0.** *(S · bug)* Found by the tests job, the full suite on release v1.85.0 (2026-10-06 14:30), and it fails alone too. First error: AssertionError: Lists differ: ['pm-off'] != []. Alone: `tests/run.sh test_pages.Pages.test_manual_is_the_picker_s_and_the_panel_s_menu_has_the_dashboard_s_pieces`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

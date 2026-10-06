@@ -1,0 +1,80 @@
+// The story card (key and title with the countdown, its facts, the bar with its share, the legend) and the planning
+// card (steps 1–6, while they are not all done). Pure.
+import type { BarPart, BoardData, StepState, Tone } from '../model.ts'
+import { blank, card, fit, label, pad, spin, spread, T, tone, widthOf, type CardNode, type Row, type Seg, type TextSeg } from './text.ts'
+
+export const STEP_MARK: Record<StepState, [string, Tone | null]> = { done: ['✓', 'green'], now: ['◐', 'blue'], failed: ['✗', 'red'], todo: ['○', null] }
+
+// What the story card's corner says: a refresh running, the countdown to the next GitHub check, or the read's time
+export type Corner = { checking?: boolean; left?: number | null }
+
+export function storyCard(data: BoardData, w: number, problem: string, corner: Corner): CardNode {
+  const st = data.story
+  const story: Row[] = []
+  const when: Seg[] = corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })]
+    : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })]
+  const titleW = w - st.key.length - 2 - widthOf(when) - 2
+  story.push({ key: 'title', segs: spread([T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
+  const meta = [st.code, st.kind, data.subtasks.length + ' subtasks', data.branch ? 'on ' + data.branch : '',
+    data.pinned ? 'pinned' : ''].filter(Boolean).join('  ·  ')
+  story.push({ key: 'meta', segs: [T(fit(meta, w), { d: true })] })
+  if (problem) story.push({ key: 'problem', segs: [T(fit(problem, w), { c: 'red' })] })
+  story.push(blank('s1'))
+  const b = data.bar
+  const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
+  const barW = Math.max(10, w - 2 - 4)
+  story.push({
+    key: 'bar',
+    segs: [{ paint: { key: 'bar', kind: 'bar', columns: barW, parts: b.segments || [], total: b.total }, alt: barAlt(b.segments || [], b.total, barW) },
+      T('  '), T(pct.padStart(4), { b: true })],
+  })
+  story.push({ key: 'legend', segs: legendRow(data, w) })
+  return card('story', story)
+}
+
+// The legend; with no room left, the step count goes first (the percentage says it), then planning
+function legendRow(data: BoardData, w: number): Seg[] {
+  const legend: Seg[] = []
+  const items = data.legend.map((l) => [T('● ', tone(l.tone)), T(`${l.count} ${l.label}`), T('   ')])
+  let used = 0
+  items.forEach((it, i) => {
+    const iw = widthOf(it)
+    const more = items.length - i
+    if (legend.length === i * 3 && used + iw <= w - (more > 1 ? 9 : 0)) {
+      legend.push(...it)
+      used += iw
+    } else if (legend.length === i * 3) legend.push(T(`+${more} more`, { d: true }), T('   '))
+  })
+  const plan = [T(data.planning.done ? '✓ ' : '○ ', data.planning.done ? { c: 'green' } : { d: true }), T('planning', { d: true })]
+  const steps = [T(`${data.bar.done} of ${data.bar.total} steps`, { d: true })]
+  return widthOf(legend) + widthOf(plan) + 1 + widthOf(steps) <= w ? spread([...legend, ...plan], steps, w)
+    : widthOf(legend) + widthOf(plan) <= w ? [...legend, ...plan] : legend
+}
+
+// Planning, while steps 1–6 are not all done
+export function planningCard(data: BoardData, w: number): CardNode {
+  const plan: Row[] = [{ key: 'plan-h', segs: [label('PLANNING', 10)] }]
+  data.planning.steps.forEach((p, i) => {
+    const [m, c] = STEP_MARK[p.state] || STEP_MARK.todo
+    const last = i === data.planning.steps.length - 1
+    plan.push({
+      key: 'plan-' + p.name,
+      segs: [T(last ? '╰─ ' : '├─ ', { d: true }), T(m, tone(c)), T(' '),
+        T(pad(p.name, 14), p.state === 'todo' ? { d: true } : {}), T(fit(p.fact, w - 20), { d: true })],
+    })
+  })
+  return card('planning', plan)
+}
+
+// The story bar as text, for a surface with no Raster: each part in its colour, then the track
+export function barAlt(parts: BarPart[], total: number, width: number): TextSeg[] {
+  const segs: TextSeg[] = []
+  let used = 0
+  for (const s of parts) {
+    const n = Math.min(width - used, Math.round((s.steps / Math.max(1, total)) * width))
+    if (n > 0) segs.push(T('━'.repeat(n), { c: s.tone }))
+    used += Math.max(0, n)
+  }
+  if (width - used > 0) segs.push(T('━'.repeat(width - used), { d: true }))
+  return segs
+}

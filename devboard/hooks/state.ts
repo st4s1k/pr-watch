@@ -9,7 +9,7 @@ import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
 
-export type Fold = 'sessions' | 'log' | 'notify' | 'watch' | 'watchBugs'
+export type Fold = 'sessions' | 'log' | 'notify' | 'errors' | 'watch' | 'watchBugs'
 
 // What the board runs and writes, under board.tools (the tools' README, Layout)
 export const paths = {
@@ -39,7 +39,7 @@ export const look = {
 
 // What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls
 export const view = {
-  folds: { sessions: false, log: false, notify: false, watch: false, watchBugs: false } as Record<Fold, boolean>,
+  folds: { sessions: false, log: false, notify: false, errors: false, watch: false, watchBugs: false } as Record<Fold, boolean>,
   tops: { next: 0, bugs: 0, released: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again

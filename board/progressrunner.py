@@ -13,6 +13,7 @@ from progressflight import build_minutes, built_waiting, shipping, size_kind
 
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
 BUGS = "[bugs] "                                     # the bug runner's lines in queue.log start with it (LANE=bugs)
+ERRORS = "errors: "                                  # the errors loop's (run-queue.sh errors): neither runner's
 SETTLED = re.compile(r"ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked ")   # failures before it are past
 
 
@@ -30,11 +31,11 @@ def of_job(pid, table):
 
 
 def lanes(log, job):
-    """(the feature runner's lines, the bug runner's lines): the tests job's left out, the bug runner's "[bugs] " taken
-    off, so one reader serves both."""
+    """(the feature runner's lines, the bug runner's lines): the tests job's and the errors loop's left out, the bug
+    runner's "[bugs] " taken off, so one reader serves both."""
     items, bugs = [], []
     for i, l in enumerate(log):
-        if i in job:
+        if i in job or l[17:].startswith(ERRORS):
             continue
         if l[17:].startswith(BUGS) and stamp(l):
             bugs.append(l[:17] + l[17 + len(BUGS):])

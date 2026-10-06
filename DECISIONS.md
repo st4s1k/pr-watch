@@ -610,9 +610,12 @@ shipped is in `CHANGELOG.md`.
   right after the cards are written, and start there. So within a queue the order holds among what is queued at that
   moment: a PR of a repo read later in the check comes after one that started already. Between two checks the tick
   (every 10 s) starts the next when a worker comes free (a pass ends, its time limit, your Stop), not at the next
-  check; a session that died does not count (a Claude Code that fails at its start would take the queue one PR a
-  tick), nor an Update's or Shut down's Stop. While a start fails (failing.json) only the end of the check tries it
-  again: that repo's PRs (a folder, clone or fetch) or every PR (not logged in, tmux).
+  check; after the end of a pass on someone else's PR (`watch-prs.py release`, end-pass) that tick is a check, the
+  one its end asks for (its card leaves Reviewing now: "A pass of this Mac that ended after its card's GitHub data
+  was read wins over that data"), and the check starts it; a private review's or a conflict pass's end asks for
+  none: the tick starts it alone. A session that died does not count (a Claude Code that fails at its start would
+  take the queue one PR a tick), nor an Update's or Shut down's Stop. While a start fails (failing.json) only the
+  end of the check tries it again: that repo's PRs (a folder, clone or fetch) or every PR (not logged in, tmux).
   Why: the maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
   though there were free workers", then "what's the point of go first if it automatically picked up and there's
   little time it is visible".

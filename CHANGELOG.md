@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.85.5 · 2026-10-06
 
 ### A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a conflict
 - **Changed** A My PRs card whose base is another open PR, behind it with nothing in conflict, is grey **Base moved**,

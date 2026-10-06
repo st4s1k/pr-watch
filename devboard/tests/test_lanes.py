@@ -20,6 +20,12 @@ spec = importlib.util.spec_from_file_location("progress", os.path.join(HERE, "..
 P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
 sys.argv = argv
+import progressrunner  # noqa: E402: loaded by progress.py above
+STATE = tempfile.mkdtemp()                             # never the live state/: a planned restart's marker there, or its
+progressrunner.S = STATE                               # live.log, must not change what these tests read
+progressrunner.paths.STOP_BUGS = os.path.join(STATE, "STOP-bugs")
+progressrunner.paths.LIVE_LOG = os.path.join(STATE, "live.log")
+open(progressrunner.paths.LIVE_LOG, "w").close()
 
 LOG = [
     "2026-10-06 01:00 start: A feature. (while the item before is tested)",

@@ -223,10 +223,22 @@ class Sandbox:
         """close() runs when the sandbox closes, before its processes stop: a page on its dashboard."""
         self.closers.append(close)
 
-    def config_reads(self):
-        """True when config.json is there and parses: else no check could run either."""
+    def config_of(self, env=None, repo=REPO):
+        """The config file the copy of pr-watch at `repo` reads with `env` on top of the sandbox's: $PR_WATCH_CONFIG,
+        or when that is empty (as the app starts its own copy), the copy's default, asked of the copy itself
+        (`prwatch.py config-path`: an app's is in Application Support, a checkout's next to its bin/)."""
+        named = dict(self.env, **(env or {})).get("PR_WATCH_CONFIG")
+        if named:
+            return named
+        asked = self.run(["/usr/bin/python3", "-B", os.path.join(repo, "bin", "prwatch.py"), "config-path"], env=env)
+        if asked.returncode:
+            raise RuntimeError(f"the copy at {repo} did not say its config: {asked.stdout}{asked.stderr}")
+        return asked.stdout.strip()
+
+    def config_reads(self, env=None, repo=REPO):
+        """True when the config that copy reads (config_of) is there and parses: else no check could run either."""
         try:
-            with open(self.config) as source:
+            with open(self.config_of(env, repo)) as source:
                 return isinstance(json.load(source), dict)
         except (OSError, ValueError):
             return False
@@ -245,8 +257,9 @@ class Sandbox:
 
     def start_server(self, *args, env=None, repo=REPO, cards=True):
         """Starts dashboard/server.py of this repo, or of another copy; returns (process, base URL, token). cards: the
-        check's read of the cards first (read_cards), when there is a config: a server only draws what a check read."""
-        if cards and "--setup" not in args and self.config_reads():
+        check's read of the cards first (read_cards), when that server has a config: a server only draws what a check
+        read."""
+        if cards and "--setup" not in args and self.config_reads(env, repo):
             self.read_cards(env=env, repo=repo)
         budget.count("server_starts")
         proc = subprocess.Popen(["/usr/bin/python3", os.path.join(repo, "dashboard", "server.py"), *args], cwd=repo,

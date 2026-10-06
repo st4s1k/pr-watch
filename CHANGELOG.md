@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The tests start the app's own dashboard on its setup page again
+- **Fixed** The test of the dashboard inside the app failed since "One reader of GitHub": the tests read the cards
+  before a server starts whenever the test sandbox had a config, also for the app's server, which reads its own
+  config in Application Support and had none yet. The tests now ask the started copy which config it reads.
+- **Changed** That test's menu bar count leaves out a PR a live "reviewing" lock holds, as the menu bar does now that
+  the check writes the cards.
+
 ## v1.77.5 · 2026-10-06
 
 ### The channel box's session picker has the arrow, as every plain control

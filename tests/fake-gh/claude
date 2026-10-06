@@ -10,8 +10,9 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
     hang            claim and post the lock, then it waits: a pass that runs past its time limit
     ask             it waits before it does anything: a question on the screen (trust this folder?)
     fail            exits at once with an error, as a Claude Code that cannot start
-    fail-later      waits until $HOME/.fake-gh/claude.fail exists, then exits as fail does: a session that dies
-                    between two checks (the check starts a pass right after its repo's look: bin/startsoon.py)
+    <mode>-later    waits until $HOME/.fake-gh/claude.<mode> exists, then does <mode> (fail-later, pass-later): a
+                    session that dies, or a pass that ends, between two checks (the check starts a pass right after
+                    its repo's look: bin/startsoon.py)
 A private review (My PRs: "Review your own PR ...", "Recheck your own PR ..." after the first, or "Check the title and
 description of your own PR ..." for a pass on its text alone): self-start, then (pass) the findings file written from
 $FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
@@ -30,7 +31,7 @@ import time
 
 ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
 ARGS = sys.argv[1:]
-FAIL_CUE = "claude.fail"                                # fail-later's cue, written by the test
+LATER = "-later"                                        # <mode>-later: <mode> once the test writes its cue
 
 
 def log(entry):
@@ -74,9 +75,11 @@ def main():
     log({"args": ARGS, "cwd": os.getcwd(),
          "env": {key: value for key, value in os.environ.items() if key.startswith("PR_WATCH_")}})
     mode = os.environ.get("FAKE_CLAUDE", "pass")
-    if mode == "fail-later" and not wait(FAIL_CUE):
-        return                                         # its sandbox is gone
-    if mode in ("fail", "fail-later"):
+    if mode.endswith(LATER):
+        mode = mode[:-len(LATER)]
+        if not wait(f"claude.{mode}"):
+            return                                     # its sandbox is gone
+    if mode == "fail":
         sys.exit("error: Claude Code could not start")
     if mode == "ask" or "--resume" in ARGS or ARGS[0].startswith("/open-channel "):
         return wait()

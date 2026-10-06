@@ -15,7 +15,7 @@
   .cs-working .csmark, .cs-working .csname, .cs-working .csstate { color: var(--blue); }
   .csteps .csfold { grid-column: 1 / -1; margin-top: 6px; }
   .csfold { margin: 0 0 8px; font-size: 13px; }
-  .csfold > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+  .csfold > summary { color: var(--muted); font-weight: 600; }
   .csfold[open] > .csteps { margin-top: 6px; }
   .csdid { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; }
   .csdid th { text-align: left; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }

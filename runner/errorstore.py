@@ -79,11 +79,12 @@ def give_back(entries, ids, now):
 
 def gone(entries, still_open, now):
     """Given back, then closed in PR Watch (recovered, or acknowledged by hand) before a triage took it again: it never
-    comes again, so it is settled here."""
-    for e in entries:
-        if e.get("untaken") and not e.get("outcome") and e["id"] not in still_open:
-            e["outcome"] = {"kind": "gone", "text": "closed in PR Watch before the triage", "title": None,
-                            "at": now.isoformat(timespec="seconds")}
+    comes again, so it is settled here. True when one was."""
+    found = [e for e in entries if e.get("untaken") and not e.get("outcome") and e["id"] not in still_open]
+    for e in found:
+        e["outcome"] = {"kind": "gone", "text": "closed in PR Watch before the triage", "title": None,
+                        "at": now.isoformat(timespec="seconds")}
+    return bool(found)
 
 
 # ---------- how far a queued bug got ----------
@@ -105,8 +106,11 @@ def follow(entries, log):
     want = {}
     for e in entries:
         o = e.get("outcome") or {}
+        try:
+            taken = datetime.datetime.fromisoformat(e.get("taken") or "").replace(second=0, microsecond=0)
+        except ValueError:
+            continue
         if o.get("kind") == "bug" and o.get("title"):
-            taken = datetime.datetime.fromisoformat(e["taken"]).replace(second=0, microsecond=0)
             want[key(o["title"])] = min(taken, want.get(key(o["title"]), taken))
     state = {t: "queued" for t in want}
     if not want:

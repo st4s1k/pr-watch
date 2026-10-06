@@ -6,7 +6,8 @@ What plain text can't show:
 - Colours. Text and borders use the theme's colour keys: green for done, running, a tests run that passed, the gate
   switched on and "nothing stuck"; amber for stopping, paused, a week ahead, typed-but-not-sent input, a build costing
   twice the usual or more, and the tests job or the bug runner not running (their cards' edges too); red for stopped
-  (the bug runner's card too), failed, a tests run that failed and red Stuck rows; blue for the running stage, the
+  (the bug runner's card too, and an In flight card whose runner stopped), failed, a tests run that failed and red
+  Stuck rows; grey for an In flight card whose runner restarts; blue for the running stage, the
   item each runner builds now in its list, and the edge of the list a click selected (drawn here with a heavy
   border). Muted and faint grey are the second and third text levels; the gate's number box is grey when it is off.
 - Tints. The ‖ ✕ ◐ chips are small solid boxes. The commit sits on a grey chip. Waiting's counts sit in tinted
@@ -15,7 +16,8 @@ What plain text can't show:
   in the theme's palette (dark or light, from /config). On the week, the off stretch (from 100 − points %) is faint.
 - Motion, about 8 frames a second, only while something runs and the pane is open, and none with /config's reduced
   motion: a light moves along each running stage, the running tests job's bar and the title of the item being built
-  in its list; their spinners (⠋) turn, and a busy session's dot pulses.
+  in its list; their spinners (⠋) turn, a busy session's dot pulses, and the edge of an In flight card whose runner
+  works (a Claude session of its own, or a stage running) pulses green, every 2 s (steady green with reduced motion).
 - Clicks. Every card and line has a hit layer over it (a Client that draws nothing), the board's background one
   under it: a click on Queue, Bugs, Tools or Released selects that list (its edge blue; then the wheel over it moves it a
   row a step, the arrow keys a row, PageUp and PageDown a page, never the board); a click anywhere else (another card,
@@ -60,27 +62,27 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs   ● live · 00:34 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs   ● live · 00:37 · every 5 s [ Pause ] [ Close ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ IN FLIGHT                                                                         [ Watch ] │
 │ Channels retire: pr-watch carries each finding's talk itself, shown under the finding       │
-│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:38       │
+│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:41       │
 │                                                                                             │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━ │
 │ ✓ Build   80 min          22:53 – 00:13 · ready                                             │
 │ ✓ Check   00:14           scripts parse                                                     │
 │ ◌ Push    –               after the check                                                   │
 │ ◌ Release –               next minor, v1.92.0                                               │
-│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itself,…  13 of ~24 min │
+│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itself,…  17 of ~24 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  building                                                          [ Watch ] │
 │ A review can mark a finding fixed locally: bin/localreview.py has its run bit               │
-│ 0.59 M of a usual 2.2 M   release ~00:39                                                    │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━ ━━━━━━━ ━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
-│ ⠋ Build   7 of ~5 min     ready ~00:34                                                      │
+│ 0.83 M of a usual 2.2 M   release ~00:42                                                    │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━ ━━━━━━ ━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━ │
+│ ⠋ Build   10 of ~5 min    ready ~00:37                                                      │
 │ ◌ Check   –               seconds after the build                                           │
 │ ◌ Push    –               after the check                                                   │
 │ ◌ Release –               after the push                                                    │
@@ -118,11 +120,11 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │  3  Every tracked file is in a job group again (test_jobfiles.Groups)              S · bug  │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS  1 building · 7 waiting                                                   [ ▲ ] [ ▼ ] │
-│  ⠋  Queue, not Next up                                                       building       │
-│  1  A green pulsing border on the In flight cards that are working           S · polish     │
-│  2  Queue grooming by itself                                                 M · behaviour  │
-│  3  The suite log in its own pane                                            M · feature    │
+│ TOOLS  1 building · 6 waiting                                                   [ ▲ ] [ ▼ ] │
+│  ⠋  A green pulsing border on the In flight cards that are working           building       │
+│  1  Queue grooming by itself                                                 M · behaviour  │
+│  2  The suite log in its own pane                                            M · feature    │
+│  3  The runners' session settings: model, effort, workflows                  M · feature    │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ RELEASED  1–3 of 10                                                             [ ▲ ] [ ▼ ] │
@@ -142,11 +144,11 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TOOLS IN FLIGHT  work.md, built by hand                                                     │
-│ Queue, not Next up                                                                          │
-│ S · polish    tools-batch1    this stage since 00:30 · 3 min                                │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
-│ ⠋ Build   3 min           the Queue and Bugs cards                                          │
-│ ◌ Check   –               tests and the type check                                          │
+│ A green pulsing border on the In flight cards that are working                              │
+│ S · polish    tools-batch1    this stage since 00:37 · 0 min                                │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━┃━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
+│ ✓ Build   2 min           built                                                             │
+│ ⠋ Check   0 min           tests, the type check, the plugin check                           │
 │ ◌ Merge   –               into the live folder                                              │
 │ ◌ Live    –               after /reload-plugins or the runner's restart                     │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -154,7 +156,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 │ SESSIONS  1 busy · 0 idle · runner 2                                       [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 95 columns, widest line 95
-status: push after the check · bug build 7/~5 min · v1.90.3 tests failed · week 61 %
+status: push after the check · bug build 10/~5 min · v1.90.3 tests failed · week 61 %
 
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
 ◆ pr-watch dev  what the development flow runs   ● live · 10:41 · every 5 s [ Pause ] [ Close ]
@@ -246,13 +248,13 @@ GATE    [on]   5 % ▲▼ ahead · off from 95 %
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 00:34 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs                                                ● live · 00:37 · every 5 s [ Pause ] [ Close ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                      [ Watch ] │ │ TESTS JOB  waits for the next release       │
 │ Channels retire: pr-watch carries each finding's talk itself, shown under the finding    │ │ ✕ v1.90.3 failed   12 min · yesterday 23:32 │
-│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:38    │ │ nothing named · see the suite log           │
+│ L · behaviour    205e28e    37.7 M units · 929 replies (usual 7.5 M)   release ~00:41    │ │ nothing named · see the suite log           │
 │                                                                                          │ │ v1.91.1 waits                               │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━ ━━ ━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
@@ -262,24 +264,24 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 │ │ 22:53 – 00:13     │ │ scripts parse     │ │ after the check   │ │ next minor,       │  │ │ ━ used   ┃ calendar 24 %                    │
 │ │ ready             │ │                   │ │                   │ │ v1.92.0           │  │ │ gate off: builds never pause                │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
-│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itse…  13 of ~24 min │ │ Resets                         Mon 12 07:59 │
+│ ◐ Next build: Channels retire: pr-watch carries each finding's talk itse…  17 of ~24 min │ │ Resets                         Mon 12 07:59 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Gate   [off] 22 % ▲▼ builds never pause     │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │                                             │
 │ BUGS IN FLIGHT  building                                                       [ Watch ] │ │ 5-hour window           43 % · resets 02:19 │
 │ A review can mark a finding fixed locally: bin/localreview.py has its run bit            │ │ ─────────────────────────────────────────── │
-│ 0.59 M of a usual 2.2 M   release ~00:39                                                 │ │                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━ ━━━━━━━ ━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │                                             │
-│ ⠋ Build   7 of ~5 min     ready ~00:34                                                   │ │                                             │
+│ 0.83 M of a usual 2.2 M   release ~00:42                                                 │ │                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━━━━━━━━ │ │                                             │
+│ ⠋ Build   10 of ~5 min    ready ~00:37                                                   │ │                                             │
 │ ◌ Check   –               seconds after the build                                        │ │                                             │
 │ ◌ Push    –               after the check                                                │ │                                             │
 │ ◌ Release –               after the push                                                 │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────────────────────────╯
 ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ QUEUE  1 building · 42 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 8 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  1 building · 7 waiting  [ ▲ ] [ ▼ ] │
-│  ⠋  Channels retire: pr-wa…  building      │ │  ⠋  A review can mark a finding…  building │ │  ⠋  Queue, not Next up      building       │
-│  1  Thread, not talk: a fi…  S · polish    │ │  1  A run by test name works ag…  S · bug  │ │  1  A green pulsing borde…  S · polish     │
-│  2  A review and your sess…  L · behaviour │ │  2  end-pass approves again whe…  S · bug  │ │  2  Queue grooming by its…  M · behaviour  │
-│  3  Plugin architecture, n…  S · docs      │ │  3  Every tracked file is in a …  S · bug  │ │  3  The suite log in its …  M · feature    │
+│ QUEUE  1 building · 42 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 8 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  1 building · 6 waiting  [ ▲ ] [ ▼ ] │
+│  ⠋  Channels retire: pr-wa…  building      │ │  ⠋  A review can mark a finding…  building │ │  ⠋  A green pulsing borde…  building       │
+│  1  Thread, not talk: a fi…  S · polish    │ │  1  A run by test name works ag…  S · bug  │ │  1  Queue grooming by its…  M · behaviour  │
+│  2  A review and your sess…  L · behaviour │ │  2  end-pass approves again whe…  S · bug  │ │  2  The suite log in its …  M · feature    │
+│  3  Plugin architecture, n…  S · docs      │ │  3  Every tracked file is in a …  S · bug  │ │  3  The runners' session …  M · feature    │
 ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
 │ RELEASED  1–3 of 10                                   [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
@@ -292,11 +294,11 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Queue, not Next up                                                                                                                       │
-│ S · polish    tools-batch1    this stage since 00:30 · 3 min                                                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ⠋ Build   3 min           the Queue and Bugs cards                                                                                       │
-│ ◌ Check   –               tests and the type check                                                                                       │
+│ A green pulsing border on the In flight cards that are working                                                                           │
+│ S · polish    tools-batch1    this stage since 00:37 · 0 min                                                                             │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
+│ ✓ Build   2 min           built                                                                                                          │
+│ ⠋ Check   0 min           tests, the type check, the plugin check                                                                        │
 │ ◌ Merge   –               into the live folder                                                                                           │
 │ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -304,7 +306,7 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 │ SESSIONS  1 busy · 0 idle · runner 2                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 -- 140 columns, widest line 140
-status: push after the check · bug build 7/~5 min · v1.90.3 tests failed · week 61 %
+status: push after the check · bug build 10/~5 min · v1.90.3 tests failed · week 61 %
 
 === 140 columns, example data, Queue selected (clicked) ===
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮

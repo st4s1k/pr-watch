@@ -126,7 +126,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
   }
-  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moving }, () =>
+  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>
     <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
   return { tree: asNode(tree), moving }
 }

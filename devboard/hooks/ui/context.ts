@@ -15,7 +15,9 @@ export type Drawing = {
   terminal: boolean                   // Rasters draw only in the terminal; elsewhere bars are text
   palette: Palette
   frame: number                       // the motion frame the Rasters are painted at (0 with reduced motion)
+  moves: boolean                      // motion is drawn: the terminal, without /config's reduced motion
   moving: Moving[]                    // filled as the board draws
+  pulsing: boolean                    // a card's border pulses: the pane is drawn again a few times a second
 }
 
 let current: Drawing | null = null

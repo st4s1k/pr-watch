@@ -1,12 +1,13 @@
 // In flight: the item the runner works on, its journey (build, check, push, release) as a bar with a "now" over it,
 // each stage as a card (wide) or a line (narrow), what comes after it; Watch opens its session's steps under it.
-// Nothing in flight: the last release
+// Nothing in flight: the last release. Its edge pulses green while the runner works (working.ts)
 import type { BoardData } from '../model.ts'
 import { journeyShape, nowAt } from '../journey.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { drawing } from '../ui/context.ts'
+import { runnerEdge } from '../working.ts'
 import { After, Journey, meta, StageCard, StageLine } from './Flight.tsx'
 import { watchLines } from './Watch.tsx'
 
@@ -20,7 +21,7 @@ export function InFlight({ data: d, width, wide, watching, onWatch, grow }: InFl
   if (!f) {
     const last = (d.releases || [])[0]
     return (
-      <BoardCard key="flight" width={width} grow={grow}>
+      <BoardCard key="flight" width={width} grow={grow} edge={runnerEdge(d)}>
         {head}
         <Line key="f-none" width={iw} segs={[{ t: 'Nothing builds or ships now.', c: 'inactive' }]} />
         {last ? <Line key="f-last" width={iw} segs={[{ t: 'Last release ', d: true }, { t: last.tag, b: true }, { t: ' · ' + last.when, d: true }]} /> : null}
@@ -32,7 +33,7 @@ export function InFlight({ data: d, width, wide, watching, onWatch, grow }: InFl
   const stageWidth = Math.floor((iw - 3) / 4)
   const { Box } = drawing().el
   return (
-    <BoardCard key="flight" width={width} grow={grow}>
+    <BoardCard key="flight" width={width} grow={grow} edge={runnerEdge(d)}>
       {head}
       <Line key="f-title" width={iw} segs={[{ t: f.item, b: true }]} />
       <Line key="f-meta" width={iw} segs={meta(f, d.usual_build)} />

@@ -13,11 +13,13 @@ const MARK: Record<Stage['state'], (name: string, lane?: string) => Seg[]> = {
   running: (name, lane = '') => [spinner('spin-' + lane + name.toLowerCase()), { t: ' ' + name, b: true }],
   waits: (name) => [{ t: '◌', d: true }, { t: ' ' + name, d: true }],
   failed: (name) => [{ t: '✕', c: 'error', b: true }, { t: ' ' + name, c: 'error', b: true }],
+  held: (name) => [{ t: '‖', c: 'inactive', b: true }, { t: ' ' + name, b: true }],
 }
 
-const value = (x: Stage): TextSeg[] =>
-  [{ t: x.value, ...(x.state === 'waits' ? { d: true } : { b: true }) }, ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' as const }] : [])]
-const detailTone = (x: Stage): Partial<TextSeg> => (x.failed || x.state === 'failed' ? { c: 'error' } : { d: true })
+const value = (x: Stage): TextSeg[] => [{ t: x.value, ...(x.state === 'waits' || x.state === 'held' ? { d: true } : { b: true }) },
+  ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' as const }] : [])]
+const detailTone = (x: Stage): Partial<TextSeg> =>
+  (x.failed || x.state === 'failed' ? { c: 'error' } : x.state === 'held' ? { c: 'inactive' } : { d: true })
 
 // A stage as a small card, for a wide pane: mark and name, its number, what it does on up to two lines
 export function StageCard({ stage: x, width }: { stage: Stage; width: number }) {

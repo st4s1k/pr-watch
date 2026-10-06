@@ -62,7 +62,9 @@ class Cleanup(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, True)
         run = subprocess.run([sys.executable, "-W", "ignore::ResourceWarning", "-m", "unittest", "tests.test_decisions"],
                              cwd=REPO, env=dict(os.environ, TMPDIR=folder), capture_output=True, text=True, timeout=120)
-        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        failed = re.findall(r"^(?:FAIL|ERROR): (\w+) \(tests\.test_decisions\.(\w+)", run.stderr, re.M)
+        said = ", ".join(f"{klass}.{test}" for test, klass in failed) or "see below"   # the line the tests job quotes
+        self.assertEqual(run.returncode, 0, f"failed: {said}\n{run.stderr[-2000:]}")
         self.assertEqual(os.listdir(folder), [])
 
     def test_an_interrupted_test_still_stops_its_server_and_deletes_its_sandbox(self):

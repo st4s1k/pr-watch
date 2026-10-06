@@ -39,9 +39,7 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_harness.Cleanup.test_the_unit_tests_leave_nothing_in_the_temp_folder fails on v1.77.2.** *(S · bug)* Found by the tests job, the full suite on release v1.77.2 (2026-10-06 03:22), and it fails alone too. First error: AssertionError: 1 != 0 : ......................................................…. Alone: `tests/run.sh test_harness.Cleanup.test_the_unit_tests_leave_nothing_in_the_temp_folder`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
-2. **test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects fails on v1.77.2.** *(S · bug)* Found by the tests job, the full suite on release v1.77.2 (2026-10-06 03:22), and it fails alone too. First error: AssertionError: 'cursor: pointer' unexpectedly found in '<!DOCTYPE html>\n<h…. Alone: `tests/run.sh test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+1. **test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects fails on v1.77.2.** *(S · bug)* Found by the tests job, the full suite on release v1.77.2 (2026-10-06 03:22), and it fails alone too. First error: AssertionError: 'cursor: pointer' unexpectedly found in '<!DOCTYPE html>\n<h…. Alone: `tests/run.sh test_native.Page.test_plain_controls_have_the_arrow_and_only_content_selects`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

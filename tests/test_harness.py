@@ -571,8 +571,8 @@ class InstallCopies(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.counts = counting(self)
 
-    def box(self):
-        box = Sandbox()
+    def box(self, at=None):
+        box = Sandbox(at=at)
         self.addCleanup(box.close)
         return box
 
@@ -586,7 +586,10 @@ class InstallCopies(unittest.TestCase):
         return found
 
     def test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder(self):
-        real, copied = self.box(), self.box()
+        # one start for both: the copy keeps the times the install wrote, and same() reads each time as its distance
+        # from its sandbox's start (seen: two sandboxes made a second apart on a busy Mac, {{start+0s}} != +1s)
+        real = self.box()
+        copied = self.box(real.filled)
         first, second = real.install(), copied.install()
         self.assertEqual(self.counts()["installs"], 1, "the second sandbox starts the same way: a copy")
         self.assertEqual(self.counts()["install_copies"], 1)

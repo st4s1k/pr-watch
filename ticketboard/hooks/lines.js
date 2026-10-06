@@ -599,21 +599,24 @@ export function accSummary(acc) {
 
 const STORIES_BTN = { btn: { key: 'view-stories', label: 'stories', press: 'view:stories', plain: true, hotkey: 's' } }
 
-// The Stories view: this repo's stories from the tickets folder, one row each; a press shows that story's board. The
-// one shown has the blue edge; "this branch" marks the checked-out branch's story, which the board follows until
-// another is picked. Each row: key and title, the branch mark and the other sessions on its branches, the Jira status.
-// Closed ones fold into one row.
+// The Stories view: the stories of this repo's local branches, one row each with its branches under it; a press shows
+// that story's board, in this session only, until the next pick. The one shown has the blue edge; "this branch" marks
+// the checked-out branch's story, which the board follows until a pick. Each row: key and title, the branch mark and
+// the other sessions on it, the Jira status. Closed ones fold into one row; branches with no story folder, one line.
 function storyNodes(data, w, showClosed) {
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
-  const rows = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(`${data.service} · ${open.length} open`, { d: true })], w) }]
+  const rows = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(`${data.service} · local branches`, { d: true })], w) }]
   const tags = (s) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
   const keyW = Math.max(...all.map((s) => s.key.length)) + 2
   const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))
   // The title keeps at least 20 columns: the tags give way first
   const tagW = Math.max(0, Math.min(28, Math.max(0, ...all.map((s) => tags(s).length)), w - 1 - keyW - 20 - 2 - statusW - 2))
   const titleW = w - 1 - keyW - 2 - statusW - (tagW ? tagW + 2 : 0)
+  // The story's local branches under its title, dim, as many as fit
+  const branchRow = (s) => ({ key: 'st-b-' + s.key, segs: [T(' '.repeat(1 + keyW)),
+    T(fit('⎇ ' + s.branches.map((b) => b.replace(/^feature\//, '')).join(', '), w - 1 - keyW), { d: true })] })
   const line = (s) => ({
     key: 'st-' + s.key,
     hover: true,
@@ -622,13 +625,18 @@ function storyNodes(data, w, showClosed) {
       ...(tagW ? [T('  '), T(pad(tags(s), tagW), s.this ? { c: 'blue' } : { d: true })] : []),
       T('  '), T(pad(s.status, statusW), s.status.toLowerCase() === 'blocked' ? { c: 'amber' } : { d: true })],
   })
-  for (const s of open) rows.push(line(s))
+  const both = (s) => [line(s), ...(s.branches.length ? [branchRow(s)] : [])]
+  for (const s of open) rows.push(...both(s))
   if (closed.length) {
     rows.push({ key: 'st-closed', segs: [T(' '), { btn: { key: 'stories-closed', label: (showClosed ? '▾ ' : '▸ ') + closed.length + ' closed', press: 'stories-closed', plain: true, dim: true } }] })
-    if (showClosed) for (const s of closed) rows.push(line(s))
+    if (showClosed) for (const s of closed) rows.push(...both(s))
+  }
+  if ((data.no_story || []).length) {
+    rows.push({ key: 'st-loose', segs: [T(' '), T(fit('No story folder: ' + data.no_story.map((b) => b.replace(/^feature\//, '')).join(', '), w - 1), { d: true })] })
   }
   rows.push(blank('st-g'))
-  wrap('Pick a story to see its board. Until you pick one, the board shows the story of the checked-out branch.', w)
+  wrap('Pick a story to see its board in this session. It stays until you pick again, whoever switches the branch. ' +
+    'Until you pick one, the board shows the story of the checked-out branch.', w)
     .forEach((text, i) => rows.push({ key: 'st-hint-' + i, segs: [T(text, { d: true })] }))
   const btns = [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }]
   if (data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'back to branch', press: 'follow-branch', plain: true, hotkey: 'c' } })

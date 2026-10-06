@@ -50,6 +50,8 @@ export default {
  },
  "subtasks": [
   {
+   "id": "ABC-101",
+   "part": "",
    "key": "ABC-101",
    "title": "Schema dry-run and optional revision in InvoiceIssued",
    "where": "platform",
@@ -132,6 +134,8 @@ export default {
    "version": ""
   },
   {
+   "id": "ABC-102",
+   "part": "",
    "key": "ABC-102",
    "title": "Publish revision from invoices.revision",
    "where": "",
@@ -214,6 +218,8 @@ export default {
    "version": ""
   },
   {
+   "id": "ABC-103",
+   "part": "",
    "key": "ABC-103",
    "title": "Tests: revision reporting and non-ordering",
    "where": "",
@@ -370,6 +376,7 @@ export default {
      "number": 353,
      "url": "https://github.example/acme/acme-platform/pull/353",
      "key": "ABC-101",
+     "id": "ABC-101",
      "mine": true,
      "title": "Schema dry-run and optional revision in InvoiceIssued"
     }
@@ -384,6 +391,7 @@ export default {
      "number": 149,
      "url": "https://github.example/acme/acme-invoices/pull/149",
      "key": "ABC-98",
+     "id": "",
      "mine": false,
      "title": ""
     },
@@ -392,6 +400,7 @@ export default {
      "number": 150,
      "url": "https://github.example/acme/acme-invoices/pull/150",
      "key": "ABC-99",
+     "id": "",
      "mine": false,
      "title": ""
     },
@@ -400,12 +409,14 @@ export default {
      "number": 152,
      "url": "https://github.example/acme/acme-invoices/pull/152",
      "key": "ABC-102",
+     "id": "ABC-102",
      "mine": true,
      "title": "Publish revision from invoices.revision"
     }
    ]
   }
  ],
+ "unlisted": [],
  "next": "CI on PR #152 finishes, then review (ABC-102)",
  "waits": "ABC-103 waits #353 merge, then 0.1.60 release",
  "attention": [],

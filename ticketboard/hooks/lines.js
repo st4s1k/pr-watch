@@ -26,6 +26,9 @@ const label = (t, width) => T(pad(t, width), { b: true, d: true })
 const spin = (key, c = 'blue') => ({ paint: { key, kind: 'spin', columns: 1, tone: c }, alt: [T('●', { c })] })
 
 // "waits merge · PR #353" → ["waits merge", "#353"]; "drafted · waits #353" → ["drafted", "waits #353"]
+// A row's id: its key, or key@repo for a key whose Where names several repos
+export const rowId = (s) => s.id || s.key
+
 export function stateParts(state) {
   const [word, ...rest] = String(state || '').split(' · ')
   return [word, rest.join(' · ').replace(/^PR /, '')]
@@ -34,7 +37,7 @@ export function stateParts(state) {
 // The row's last column: its PRs as buttons, or the words of what it waits on
 function detailSegs(s, detail, width) {
   if (!(s.prs || []).length) return [T(pad(detail, width), { d: true })]
-  const c = chips(s.prs, width, '')
+  const c = chips(s.prs, width, rowId(s) === s.key ? '' : 'row-' + rowId(s) + '-')   // the opened lines use rowId + '-'
   return [...c.segs, T(' '.repeat(Math.max(0, width - c.width)))]
 }
 
@@ -122,9 +125,9 @@ function stepRows(s, cols, indent, rows) {
   s.steps.forEach((st, i) => {
     const [m, c] = STEP_MARK[st.state] || STEP_MARK.todo
     const last = i === s.steps.length - 1 && !s.next && !(s.prs || []).length
-    const mark = st.state === 'now' && s.group === 'running' ? spin('spin-' + s.key + '-' + st.name) : T(m, tone(c))
+    const mark = st.state === 'now' && s.group === 'running' ? spin('spin-' + rowId(s) + '-' + st.name) : T(m, tone(c))
     rows.push({
-      key: s.key + '-' + st.name,
+      key: rowId(s) + '-' + st.name,
       segs: [T(' '.repeat(indent)), T(last ? '╰─ ' : '├─ ', { d: true }), mark, T(' '),
         T(pad(st.name, 11), st.state === 'todo' ? { d: true } : {}), T(fit(st.fact, room), { d: true })],
     })
@@ -138,22 +141,22 @@ function stepRows(s, cols, indent, rows) {
     }
     const num = '#' + p.number
     rows.push({
-      key: s.key + '-pr-' + p.number,
-      segs: spread([T(' '.repeat(indent)), T('├─ ', { d: true }), prBtn(p, s.key + '-'), T(' '.repeat(Math.max(1, 6 - num.length))),
+      key: rowId(s) + '-pr-' + p.number,
+      segs: spread([T(' '.repeat(indent)), T('├─ ', { d: true }), prBtn(p, rowId(s) + '-'), T(' '.repeat(Math.max(1, 6 - num.length))),
         T(fit((p.follow ? 'follow-up: ' : '') + p.title, cols - indent - 3 - 6 - stateW - 2), { d: true })], state, cols),
     })
   }
   if (s.blocker) {
     // The blocker in WORK.md's own words, under the steps: up to four lines
     wrap(s.blocker, room).slice(0, 4).forEach((line, i, all) => rows.push({
-      key: s.key + '-blocker-' + i,
+      key: rowId(s) + '-blocker-' + i,
       segs: [T(' '.repeat(indent)), T(i ? '│  ' : '├─ ', { d: true }), T(i ? ' ' : '!', { c: 'amber' }), T(' '),
         T(pad(i ? '' : 'blocked', 11), { c: 'amber' }), T(i === all.length - 1 && wrap(s.blocker, room).length > 4 ? fit(line + ' …', room) : line, { d: true })],
     }))
   }
   if (s.next) {
     rows.push({
-      key: s.key + '-next',
+      key: rowId(s) + '-next',
       segs: [T(' '.repeat(indent)), T('╰─ ', { d: true }), T('→ ', { c: 'blue' }), T(pad('next', 11), { d: true }),
         T(fit(s.next, room))],
     })
@@ -253,16 +256,21 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
       segs: [T('   '), label('SUBTASK', 12 + titleW), label('PROGRESS', trackW + 8), label('STATE', 2 + wordW + 2 + detailW)],
     })
     subs.forEach((s, i) => {
-      const isOpen = opened.includes(s.key)
+      const id = rowId(s)
+      const isOpen = opened.includes(id)
       const [word, detail] = words[i]
-      const dot = s.group === 'running' ? spin('spin-' + s.key) : T('●', tone(s.tone))
+      const dot = s.group === 'running' ? spin('spin-' + id) : T('●', tone(s.tone))
+      // A key with a row in each of several repos: the repo leads the title
+      const part = s.part ? fit(s.part, Math.max(1, titleW - 2)) : ''
+      const title = part ? [T(part, { c: 'blue' }), T(' ' + pad(s.title, titleW - part.length - 1), s.group === 'merged' ? { d: true } : {})]
+        : [T(pad(s.title, titleW), s.group === 'merged' ? { d: true } : {})]
       rows.push({
-        key: 'sub-' + s.key,
+        key: 'sub-' + id,
         hover: true,
         segs: [T(s.active ? '▎' : ' ', s.active ? { c: 'blue' } : {}),
-          { btn: { key: 'row-' + s.key, label: (isOpen ? '▾ ' : '▸ ') + s.key, press: 'toggle:' + s.key, plain: true } },
+          { btn: { key: 'row-' + id, label: (isOpen ? '▾ ' : '▸ ') + s.key, press: 'toggle:' + id, plain: true } },
           T(' '.repeat(Math.max(2, 12 - 2 - s.key.length))),
-          T(pad(s.title, titleW), s.group === 'merged' ? { d: true } : {}), T('  '),
+          ...title, T('  '),
           ...trackSegs(s.steps, segW), T('  '),
           T(`${s.done}/${s.steps.length}`, { d: true }), T('   '),
           dot, T(' '), T(pad(word, wordW), tone(s.tone)), T('  '), ...detailSegs(s, detail, detailW)],
@@ -318,6 +326,11 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (data.next) next.push({ key: 'next', segs: [T(pad('Next', LW), { b: true, c: 'blue' }), T(fit(data.next, room))] })
   if ((data.approved || []).length) next.push(prLine('approved', 'Approved', 'green', data.approved, false))
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
+  // A branch of this story in a repo WORK.md's Where does not name: the board does not read it
+  for (const u of data.unlisted || []) {
+    next.push({ key: 'unlisted-' + u.repo, segs: [T(pad('Not listed', LW), { b: true, c: 'amber' }),
+      T(fit(u.repo + ': ' + u.branches.join(', ') + ' · add the repo to Where in WORK.md', room))] })
+  }
   if (next.length) nodes.push(card('next', next))
 
   // Jira: the story, its subtasks, the tickets they link to, and what is new; Slack: the thread links in the notes
@@ -349,7 +362,9 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
 // The chains as trees, one per repo and default branch: chains that share their start share their lines; the root is
 // the default branch by its real name (the repo named too when it is not this one)
 function stackLines(chains, subs, w, service = '') {
-  const byKey = Object.fromEntries(subs.map((s) => [s.key, s]))
+  const byKey = {}
+  for (const s of subs) byKey[s.key] = byKey[s.key] || s          // a key's home row
+  const byId = Object.fromEntries(subs.map((s) => [rowId(s), s]))
   const root = { children: new Map() }
   for (const c of chains) {
     let at = root
@@ -358,7 +373,7 @@ function stackLines(chains, subs, w, service = '') {
     at.children.set(rootKey, base)
     at = base
     for (const n of c.nodes) {
-      const next = at.children.get(n.branch) || { node: n, children: new Map() }
+      const next = at.children.get(n.branch) || { node: n, repo: c.repo && c.repo !== service ? c.repo : '', children: new Map() }
       at.children.set(n.branch, next)
       at = next
     }
@@ -369,7 +384,7 @@ function stackLines(chains, subs, w, service = '') {
     if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T('⎇ ', { d: true }), T(t.label, { b: true })] })
     if (t.node) {
       const n = t.node
-      const sub = byKey[n.key]
+      const sub = byId[n.id] || byKey[n.key]
       const right = sub ? [T('● ', tone(sub.tone)), T(stateParts(sub.state)[0], tone(sub.tone))] : [T('other story', { d: true })]
       const rightW = right.reduce((x, y) => x + segWidth(y), 0)
       const head = [T(lead + (isLast ? '╰─ ' : '├─ '), { d: true }),
@@ -377,7 +392,7 @@ function stackLines(chains, subs, w, service = '') {
         T('  '), T(n.branch.replace(/^feature\//, ''), n.mine ? {} : { d: true })]
       const headW = head.reduce((x, y) => x + segWidth(y), 0)
       const title = n.title ? [T('  '), T(fit(n.title, w - headW - 2 - rightW - 2), { d: true })] : []
-      rows.push({ key: 'stack-' + n.branch, segs: spread([...head, ...title], right, w) })
+      rows.push({ key: 'stack-' + (t.repo ? t.repo + ':' : '') + n.branch, segs: spread([...head, ...title], right, w) })
     }
     const nextLead = t.node ? lead + (isLast ? '   ' : '│  ') : lead
     kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1, depth + 1))

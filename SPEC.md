@@ -162,4 +162,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   within 10 minutes is one line from the first value to the last (there and back lists every stop); "assigned to you".
   TICKETS: story, open subtasks, linked tickets with status (Blocked amber) and assignee ("you", "nobody"); closed ones
   fold into "N closed" with their keys as links.
+- **0.14.0 one key, several repos** (the maintainer: "there are branches related to the same ticket but in different
+  projects, how shall we represent them?", then "it can have suffixes"; the proposal shown and approved): no list of
+  branches in WORK.md. `Where` names every repo, home first (`trading, platform`); a later word that is no repo beside
+  this one is a note. One row per repo (`API-4546` for trading, `API-4546@platform`), the repo before the title, each with
+  its own steps and PR; only the home row takes the blocker, drafts and In progress notes; a Todo heading naming a
+  repo is that repo's. In each repo the subtask's branch is `feature/KEY`, else a suffixed or other stem carrying the
+  key (`feature/KEY-x`, `fix/KEY`), else its first PR's. `push only after platform #358 merges` names the repo. The
+  Branches card keys nodes by repo and branch (the same name in two repos). "Not listed" in the Next card: a branch
+  with a story key in a repo beside this one that no row reads, found from each `.git` folder (~50 ms, no git process).
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

@@ -665,6 +665,98 @@ class Older(unittest.TestCase):
         self.assertEqual(s['title'], 'Publish revision from invoices.revision')
 
 
+class SeveralRepos(unittest.TestCase):
+    """One key, branches in several repos: Where names them, home first; a branch may carry a suffix."""
+
+    def edited(self, *pairs):
+        folder = copy_story()
+        work = os.path.join(folder, 'acme-invoices', 'ABC-100', 'WORK.md')
+        with open(work) as f:
+            text = f.read()
+        for old, new in pairs:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        with open(work, 'w') as f:
+            f.write(text)
+        return folder
+
+    def test_where_names_the_repos_at_its_start(self):
+        self.assertEqual(read.where_repos('trading, platform'), ['trading', 'platform'])
+        self.assertEqual(read.where_repos('`invoices`, `platform` (schema part delegated)'), ['invoices', 'platform'])
+        self.assertEqual(read.where_repos('platform #353, merged `50cb52ad`'), ['platform'])
+        self.assertEqual(read.where_repos('platform repo, via `CHANNEL-INVOICES-PLATFORM.md`'), ['platform'])
+        self.assertEqual(read.where_repos(''), [])
+
+    def two_repos(self, **facts):
+        folder = self.edited(('| ABC-102 | Publish revision from invoices.revision | dev.one | invoices |',
+                              '| ABC-102 | Publish revision from invoices.revision | dev.one | invoices, platform |'),
+                             ('### ABC-103 (invoices)', '### ABC-102 (platform), branch `feature/ABC-102-schema` from `main`\n'
+                              '- [x] the schema half\n\n### ABC-103 (invoices)'))
+        with open(FACTS) as f:
+            prs = json.load(f)['prs']
+        platform = {'feature/ABC-102-schema': {'number': 360, 'state': 'OPEN', 'baseRefName': 'main', 'title': '[ABC-102] Schema half',
+                                               'url': 'https://github.example/acme/acme-platform/pull/360'},
+                    'feature/ABC-101': prs['feature/ABC-101']}
+        refs = {'acme-invoices': ['feature/ABC-102', 'feature/ABC-99', 'feature/ABC-98', 'main'],
+                'acme-platform': ['feature/ABC-102-schema', 'feature/ABC-101', 'main']}
+        b = board(tickets=folder, facts=facts_with(refs=refs, repo_prs={'acme-platform': platform}, **facts))
+        return b, [s for s in b['subtasks'] if s['key'] == 'ABC-102']
+
+    def test_a_row_per_repo_each_with_its_own_branch_steps_and_pr(self):
+        b, (home, other) = self.two_repos()
+        self.assertEqual([(s['id'], s['part'], s['repo']) for s in (home, other)],
+                         [('ABC-102', 'invoices', '/work/acme-invoices'), ('ABC-102@platform', 'platform', '/work/acme-platform')])
+        self.assertEqual(home['state'], 'CI running · PR #152')
+        self.assertEqual([p['number'] for p in other['prs']], [360])      # feature/ABC-102-schema: a suffix, its own branch
+        self.assertEqual(other['steps'][0]['fact'], 'feature/ABC-102-schema from main')
+        self.assertEqual(other['state'], 'waits review · PR #360')
+        self.assertTrue(home['current'] and not other['current'])
+        self.assertEqual(len(b['subtasks']), 4)
+        self.assertEqual(b['bar']['total'], 24)
+        self.assertIn('102 platform waits review', b['status'])
+
+    def test_the_branches_card_has_a_tree_in_each_repo(self):
+        b, _ = self.two_repos()
+        platform = [c for c in b['stack'] if c['repo'] == 'acme-platform']
+        nodes = [(n['branch'], n['number'], n['id']) for c in platform for n in c['nodes']]
+        self.assertIn(('feature/ABC-102-schema', 360, 'ABC-102@platform'), nodes)
+        invoices = [n['id'] for c in b['stack'] if c['repo'] == 'acme-invoices' for n in c['nodes'] if n['key'] == 'ABC-102']
+        self.assertEqual(invoices, ['ABC-102'])
+
+    def test_the_blocker_and_the_notes_stay_on_the_home_row(self):
+        folder = self.edited(('| invoices |\n| ABC-103', '| invoices, platform |\n| ABC-103'),
+                             ('## Blocker: none for the code', '## Blocker\n\n- ABC-102: waits for the platform release'))
+        s = [x for x in board(tickets=folder, facts=facts_with(repo_prs={'acme-platform': {}}))['subtasks'] if x['key'] == 'ABC-102']
+        self.assertEqual([x['id'] for x in s], ['ABC-102', 'ABC-102@platform'])
+        self.assertEqual(s[1]['blocker'], '')
+        self.assertEqual(s[1]['steps'][2]['fact'], '')                     # the home row's test count is not its
+        self.assertEqual(s[1]['steps'][0]['fact'], 'not cut yet')
+
+    def test_a_word_after_a_comma_that_is_no_repo_is_not_a_row(self):
+        folder = self.edited(('| invoices |\n| ABC-103', '| invoices, see notes |\n| ABC-103'))
+        b = board(tickets=folder, facts=facts_with(siblings=['acme-platform']))
+        self.assertEqual([s['id'] for s in b['subtasks']], ['ABC-101', 'ABC-102', 'ABC-103'])
+
+    def test_a_branch_with_only_a_suffix_is_the_subtask_s_branch(self):
+        refs = {'acme-invoices': ['feature/ABC-103-tests', 'feature/ABC-102', 'main']}
+        s = next(x for x in board(facts=facts_with(refs=refs))['subtasks'] if x['key'] == 'ABC-103')
+        self.assertTrue(s['has_branch'])
+        self.assertEqual((s['branch'], s['steps'][0]['state']), ('feature/ABC-103-tests', 'done'))
+
+    def test_a_wait_on_a_pr_in_another_repo_names_it(self):
+        folder = self.edited(('push only after #353 merges', 'push only after platform #353 merges'))
+        s = next(x for x in board(tickets=folder)['subtasks'] if x['key'] == 'ABC-103')
+        self.assertEqual(s['waits'], 'platform #353 merge, then 0.1.60 release')
+
+    def test_a_branch_in_a_repo_no_where_names_is_flagged(self):
+        refs = {'acme-invoices': ['feature/ABC-102', 'main'], 'acme-platform': ['feature/ABC-101', 'main'],
+                'acme-billing': ['feature/ABC-103-fix', 'main'], 'acme-tools': ['main']}
+        b = board(facts=facts_with(refs=refs, siblings=['acme-billing', 'acme-invoices', 'acme-platform', 'acme-tools']))
+        # acme-platform's feature/ABC-101 is read: ABC-101's Where names platform
+        self.assertEqual(b['unlisted'], [{'repo': 'acme-billing', 'branches': ['feature/ABC-103-fix']}])
+        self.assertEqual(board()['unlisted'], [])
+
+
 if __name__ == '__main__':
     if '--update' in sys.argv:
         with open(BOARD, 'w') as f:

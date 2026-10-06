@@ -255,9 +255,37 @@ class Facts:
         return self._gh(['run', 'list', '--branch', branch, '--limit', '10', '--json',
                          'databaseId,status,conclusion,workflowName,headSha,event'], repo) or []
 
+    def siblings(self, root):
+        """The folders beside this repo (the other repos of the workspace)."""
+        parent = os.path.dirname(root)
+        try:
+            return [os.path.join(parent, n) for n in sorted(os.listdir(parent))
+                    if os.path.isdir(os.path.join(parent, n))]
+        except OSError:
+            return []
+
+    def key_branches(self, repo, keys):
+        """Local and origin branch names in `repo` that carry one of `keys`, read from its .git folder: no git process,
+        so every repo of the workspace can be asked on each read."""
+        git = os.path.join(repo, '.git')
+        if not keys or not os.path.isdir(git):
+            return []
+        names = []
+        for base in ('refs/heads', 'refs/remotes/origin'):
+            top = os.path.join(git, base)
+            for d, _, files in os.walk(top):
+                names += [os.path.relpath(os.path.join(d, f), top) for f in files]
+        try:
+            with open(os.path.join(git, 'packed-refs'), errors='replace') as f:
+                names += re.findall(r'^\w+ refs/(?:heads|remotes/origin)/(\S+)$', f.read(), re.M)
+        except OSError:
+            pass
+        return sorted({n for n in names if n != 'HEAD' and key_of(n, keys)})
+
 
 class FakeFacts:
-    """The same answers from a JSON file: {head, local, refs: {repo name: [...]}, prs, checks, runs}."""
+    """The same answers from a JSON file: {head, local, refs: {repo name: [...]}, prs (or repo_prs: {repo name: prs}),
+    checks, runs, siblings: [repo names beside this one]}."""
 
     def __init__(self, path):
         with open(path) as f:
@@ -277,8 +305,8 @@ class FakeFacts:
         return self.f.get('local', [])
 
     def prs_for(self, repo, branch):
-        return [dict(p, headRefName=b) for b, p in self.f.get('prs', {}).items()
-                if b == branch or b.startswith(branch + '-')]
+        prs = self.f.get('repo_prs', {}).get(os.path.basename(repo or ''), self.f.get('prs', {}))
+        return [dict(p, headRefName=b) for b, p in prs.items() if b == branch or b.startswith(branch + '-')]
 
     def pr_info(self, repo, pr):
         n = str(pr['number'])
@@ -322,6 +350,12 @@ class FakeFacts:
 
     def git_info(self, cwd):
         return tuple(self.f.get('git', {}).get(cwd, ['', '']))
+
+    def siblings(self, root):
+        return [os.path.join(os.path.dirname(root), n) for n in self.f.get('siblings', [])]
+
+    def key_branches(self, repo, keys):
+        return sorted(n for n in self.branches(repo) if key_of(n, keys))
 
 
 PR_QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -575,16 +609,19 @@ def parse_work(text):
             work['progress'][k.group(1)] = ' '.join([b['text']] + b['more'])
     _, tlines = section(secs, 'todo')
     work['todo'] = {}
+    work['todo_blocks'] = {}                  # every block of a key: one per repo when its Where names several
     for name, lines in subsections(tlines):
         k = KEY.search(name)
         if not k:
             continue
         base = re.search(r'from\s+`?([\w/.-]+)`?', name)
-        work['todo'][k.group(1)] = {
+        block = {
             'heading': name, 'items': [b for b in bullets(lines) if b['box'] is not None],
             'notes': [b['full'] for b in bullets(lines) if b['box'] is None],
             'base': base.group(1) if base else '', 'text': '\n'.join(lines),
         }
+        work['todo'].setdefault(k.group(1), block)
+        work['todo_blocks'].setdefault(k.group(1), []).append(block)
     _, alines = section(secs, 'acceptance')
     work['acceptance'] = []
     for r in table(alines, 'ac'):
@@ -764,7 +801,7 @@ def first_clause(s):
 def waits_for(todo, story_text):
     """What a subtask waits on, from its own Todo block: a PR to merge, a version to be released."""
     text = (todo or {}).get('text', '')
-    pr = re.search(r'only after (#\d+) merges', text)
+    pr = re.search(r'only after ((?:[\w.-]+ )?#\d+) merges', text)       # "platform #358": a PR in another repo
     version = re.search(r'→\s*`?(\d+\.\d+\.\d+)`?\s+once released', text) or \
         re.search(r'needs\s+`?(\d+\.\d+\.\d+)', text)
     parts = []
@@ -784,18 +821,31 @@ def tests_fact(notes):
     return plain(m.group(0))[:60] if m else ''
 
 
-def subtask(key, title, where, repo, work, facts, folder, current, active, story_text, head=''):
-    todo = work['todo'].get(key, {}) if work else {}
+def subtask(key, title, where, repo, work, facts, folder, current, active, story_text, head='', todo=None, part=None):
+    """One row: a subtask in one repo. `part` is set for a subtask whose Where names several repos: {id, name, home}
+    (the home repo's row carries the blocker, the drafts and the In progress notes; `todo` is the row's own Todo block)."""
+    home = not part or part['home']
+    todo = (work['todo'].get(key, {}) if work else {}) if todo is None else todo
     items = [i for i in todo.get('items', []) if not re.match(r'^AC \d', i['text'])]
     acs = [i for i in todo.get('items', []) if re.match(r'^AC \d', i['text'])]
-    notes = (work or {}).get('progress', {}).get(key, '') + '\n' + todo.get('text', '')
-    branch = 'feature/' + key
+    notes = ((work or {}).get('progress', {}).get(key, '') if home else '') + '\n' + todo.get('text', '')
     names = facts.branches(repo) if repo else []
+    # The subtask's branches in this repo: feature/KEY and feature/KEY-<suffix> (ticket-workflow step 7), or another
+    # stem carrying the key (fix/KEY, KEY-<suffix>). Every PR of each stem, open or merged; a closed one that never
+    # merged is left out.
+    ours = [n for n in names if key_of(n, [key])]
+    stems = ['feature/' + key] + sorted({branch_stem(n, key) for n in ours} - {'feature/' + key})
+    found = {}
+    for st_ in stems if repo else []:
+        for p in facts.prs_for(repo, st_):
+            found[p['number']] = p
+    found = sorted((p for p in found.values() if p.get('state') in ('OPEN', 'MERGED')), key=lambda p: p['number'])
+    # Its own branch: a stem that exists or had a PR (feature/KEY first), else the first PR's, else the oldest branch.
+    # The others are follow-ups; the row takes the worst CI among the open ones.
+    heads = set(ours) | {p.get('headRefName') for p in found}
+    branch = next((b for b in stems if b in heads), None) or \
+        (found[0]['headRefName'] if found else ours[-1] if ours else 'feature/' + key)
     has_branch = branch in names
-    # Every PR of the subtask: its own branch's, then the follow-ups on feature/<KEY>-<suffix> (ticket-workflow step 7),
-    # open or merged; a closed one that never merged is left out. The row takes the worst CI among the open follow-ups.
-    found = sorted((p for p in (facts.prs_for(repo, branch) if repo else []) if p.get('state') in ('OPEN', 'MERGED')),
-                   key=lambda p: p['number'])
     mains = [p for p in found if p.get('headRefName') == branch]
     pr = max(mains, key=lambda p: (p.get('state') == 'OPEN', p['number'])) if mains else None
     merged = bool(pr and pr.get('state') == 'MERGED')
@@ -834,11 +884,11 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
                 'threads': rv.get('threads', 0)}
     pr_list = [entry(p) for p in listed]
     active = active and (not merged or bool(follow))
-    drafted = os.path.isdir(os.path.join(folder, 'draft-' + key)) or \
+    drafted = (home and os.path.isdir(os.path.join(folder, 'draft-' + key))) or \
         bool(re.search(r'^\**Drafted', todo.get('text', ''), re.M))
     base = (pr or {}).get('baseRefName') or todo.get('base', '')
     waits = waits_for(todo, story_text)
-    blocked = bool(work and work.get('blocker') and key in work['blocker']['keys'])
+    blocked = bool(home and work and work.get('blocker') and key in work['blocker']['keys'])
 
     by = {k: [i for i in items if kind(i['full']) == k] for k in ('code', 'tests', 'verify', 'hand')}
     ticked = lambda xs: bool(xs) and all(i['box'] for i in xs)
@@ -922,6 +972,7 @@ def subtask(key, title, where, repo, work, facts, folder, current, active, story
         next_line = first_clause(plan.group(1) if plan else blocker)
 
     return {
+        'id': part['id'] if part else key, 'part': part['name'] if part else '',
         'key': key, 'title': title, 'where': where, 'repo': repo, 'current': current, 'active': active,
         'group': group, 'tone': tone, 'state': words, 'brief': brief, 'steps': steps,
         'done': sum(1 for s in steps if s['state'] == 'done'), 'now': sum(1 for s in steps if s['state'] == 'now'),
@@ -951,7 +1002,10 @@ def stack(subs, facts):
     chain: {repo, base (the default branch's real name), nodes [{branch, number, url, key, mine, title}]}. Only open PRs
     count (a merged one has left the chain); a subtask branch with no PR yet joins on the base its WORK.md names.
     Chains that are the start of a longer one are dropped."""
-    mine = {s['key']: s for s in subs}
+    mine = {}
+    for s in subs:
+        mine.setdefault(s['key'], s)
+    rows = {(s['repo'], s['key']): s for s in subs}   # the same key may have a row in each of several repos
     seen, defaults = {}, {}
 
     def default(repo):
@@ -960,17 +1014,18 @@ def stack(subs, facts):
         return defaults[repo]
 
     def node(repo, branch, pr=None, base=''):
-        if branch in seen:
-            return seen[branch]
+        if (repo, branch) in seen:
+            return seen[(repo, branch)]
         if pr is None:
             open_ = [p for p in (facts.prs_for(repo, branch) if repo else [])
                      if p.get('headRefName') == branch and p.get('state') == 'OPEN']
             pr = open_[0] if open_ else None
         key = (KEY.findall(branch) or [''])[0]
+        sub = rows.get((repo, key)) or mine.get(key)
         n = {'branch': branch, 'number': pr['number'] if pr else None, 'url': (pr or {}).get('url', ''),
-             'key': key, 'mine': key in mine, 'title': mine[key]['title'] if key in mine else '',
+             'key': key, 'id': sub['id'] if sub else '', 'mine': key in mine, 'title': sub['title'] if sub else '',
              'base': (pr or {}).get('baseRefName') or (pr or {}).get('base') or base}
-        seen[branch] = n
+        seen[(repo, branch)] = n
         return n
 
     chains = []
@@ -994,6 +1049,27 @@ def stack(subs, facts):
         if sig not in done:
             done.add(sig)
             out.append({'repo': repo, 'base': base, 'nodes': [{k: v for k, v in n.items() if k != 'base'} for n in c]})
+    return out
+
+
+def unlisted(root, story_key, subs, facts):
+    """Branches with a key of this story in a repo beside this one that no row reads: the Where cell does not name
+    that repo for that key. [{repo, branches}], so WORK.md can be told."""
+    keys = [story_key] + [k for k in dict.fromkeys(s['key'] for s in subs) if k != story_key]
+    read_in = {}
+    for s in subs:
+        read_in.setdefault(s['key'], set()).add(s['repo'])
+    story_repos = {s['repo'] for s in subs}
+    out = []
+    for repo in facts.siblings(root):
+        if repo == root:
+            continue
+        # a branch named after the story counts where no subtask is read; a subtask's, where that subtask is not
+        names = [n for n in facts.key_branches(repo, keys)
+                 if repo not in (story_repos if key_of(n, keys) == story_key and story_key not in read_in
+                                 else read_in.get(key_of(n, keys), set()))]
+        if names:
+            out.append({'repo': os.path.basename(repo), 'branches': names})
     return out
 
 
@@ -1044,7 +1120,9 @@ def covered(s):
 def acceptance_from_table(rows, subs, facts):
     """Each AC's state from WORK.md's Acceptance table (ticket-workflow step 6): which test proves it and in which
     subtask, read against that subtask's PR, its CI, and the code (is the test there?)."""
-    by_key = {s['key']: s for s in subs}
+    by_key = {}
+    for s in subs:
+        by_key.setdefault(s['key'], s)              # a key's home row, when its Where names several repos
     groups, met, nfrs = {}, set(), []
     for r in rows:
         s = by_key.get(r['in'])
@@ -1122,7 +1200,9 @@ def acceptance(subs, total, covers=None):
     total = max(total, max((n for s in subs for n in (a['n'] for a in s['acs'])), default=0))
     listed = {n for s in subs for n in (a['n'] for a in s['acs'])}
     # An AC with no item of its own follows the subtask whose build-order line covers it
-    by_key = {s['key']: s for s in subs}
+    by_key = {}
+    for s in subs:
+        by_key.setdefault(s['key'], s)              # a key's home row, when its Where names several repos
     loose = []
     for n in range(1, total + 1):
         if n in listed:
@@ -1181,17 +1261,36 @@ def planning(folder, story_key, work_text, work, started=False):
 
 # ---------- the board ----------
 
-def sibling_repo(root, alias):
+def sibling_repo(root, alias, facts):
     """A repo beside this one named `alias`, or ending in `-alias` (a platform repo next to a service repo)."""
-    parent = os.path.dirname(root)
-    try:
-        names = sorted(os.listdir(parent))
-    except OSError:
-        return None
-    for n in names:
-        if (n == alias or n.endswith('-' + alias)) and os.path.isdir(os.path.join(parent, n)):
-            return os.path.join(parent, n)
+    for path in facts.siblings(root):
+        n = os.path.basename(path)
+        if n == alias or n.endswith('-' + alias):
+            return path
     return None
+
+
+def where_repos(where):
+    """The repos a subtask's Where cell names, home first: the names at its start, separated by commas
+    ("trading, platform"). The first name not followed by a comma ends the list ("platform #353, merged" is platform)."""
+    m = re.match(r'\s*`?([\w.-]+)`?((?:\s*,\s*`?[\w.-]+`?)*)', where or '')
+    if not m:
+        return []
+    return [m.group(1)] + re.findall(r'[\w.-]+', m.group(2))
+
+
+def key_of(branch, keys):
+    """The key a branch carries, of `keys`: `feature/KEY`, `feature/KEY-<suffix>`, `fix/KEY`, `KEY-<suffix>`."""
+    for k in keys:
+        if re.search(r'(^|/)' + re.escape(k) + r'(-|$)', branch):
+            return k
+    return ''
+
+
+def branch_stem(branch, key):
+    """`feature/KEY-<suffix>` → `feature/KEY`."""
+    m = re.search(r'(^|/)' + re.escape(key) + r'(?=-|$)', branch)
+    return branch[:m.end()] if m else branch
 
 
 def short(key):
@@ -1517,19 +1616,39 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     for k in subs_keys:
         r = by_key.get(k, {})
         title = plain(re.sub(r'^\[[^\]]+\]\s*', '', r.get('title') or xmls.get(k, {}).get('summary', '')))
-        where = r.get('where', '')
-        alias = re.match(r'[\w.-]+', where)
-        other = alias.group(0).lower() if alias else ''
-        other = '' if other in ('', mine, service) else other
-        repo = root
-        if other:
-            repo = people.get(other) or sibling_repo(root, other)
-            repo = repo if isinstance(facts, FakeFacts) or (repo and os.path.isdir(repo)) else None
-        jobs.append((k, title, other, repo, k == current_key, k == current_key or k in in_progress))
+        # One row per repo the Where cell names, home first ("trading, platform"); a later name that is no repo is a
+        # word of the note, not a repo
+        parts = []
+        for i, name in enumerate(where_repos(r.get('where', '')) or ['']):
+            other = name.lower()
+            other = '' if other in ('', mine, service) else other
+            repo = root
+            if other:
+                repo = people.get(other) or sibling_repo(root, other, facts)
+                repo = repo if isinstance(facts, FakeFacts) or (repo and os.path.isdir(repo)) else None
+                if i and not repo:
+                    continue
+            if all(repo != q[1] for q in parts):
+                parts.append((other or mine, repo, other))
+        blocks = (work or {}).get('todo_blocks', {}).get(k, [])
+        names = [q[0] for q in parts]
+        here = next((i for i, q in enumerate(parts) if q[1] == root), 0)     # the row the checked-out branch is on
+        for i, (name, repo, other) in enumerate(parts):
+            part = None
+            todo = None
+            if len(parts) > 1:
+                part = {'id': k if i == 0 else k + '@' + name, 'name': name, 'home': i == 0}
+                # the row's own Todo block names its repo ("### KEY (platform), …"); the home row also takes one that
+                # names no repo of this subtask
+                says = lambda b, n: re.search(r'(?<![\w-])' + re.escape(n) + r'(?![\w-])', b['heading'], re.I)
+                todo = next((b for b in blocks if says(b, name)), None) or \
+                    (next((b for b in blocks if not any(says(b, n) for n in names)), {}) if i == 0 else {})
+            jobs.append((k, title, other, repo, k == current_key and i == here,
+                         (k == current_key and i == here) or k in in_progress, todo, part))
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        subs = list(pool.map(lambda j: subtask(j[0], j[1], j[2], j[3], work, facts, folder, j[4], j[5], work_text, head),
-                             jobs))
+        subs = list(pool.map(lambda j: subtask(j[0], j[1], j[2], j[3], work, facts, folder, j[4], j[5], work_text, head,
+                                               j[6], j[7]), jobs))
 
     plan = planning(folder, story_key, work_text, work, any(s['steps'][0]['state'] == 'done' for s in subs))
     total = len(subs) * len(STEPS)
@@ -1569,7 +1688,8 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
     sessions_all, me_session = list_sessions(facts, state, story_repos)
     newest = max(chans, key=lambda c: (c['last'] or {}).get('day', '') + (c['last'] or {}).get('time', ''), default=None)
     status = ' · '.join([story_key, f'{done}/{total}'] + [
-        short(s['key']) + ' ' + s['brief'] for s in subs if s['group'] not in ('merged', 'to do')])
+        short(s['key']) + (' ' + s['part'] if s['id'] != s['key'] else '') + ' ' + s['brief']
+        for s in subs if s['group'] not in ('merged', 'to do')])
     return {
         'ok': True, 'now': now, 'service': service, 'branch': head, 'pinned': pinned,
         'story': {'key': story_key, 'code': (work or {}).get('code') or (re.match(r'([A-Z]+-\d+):', sx.get('summary', '')) or [None, ''])[1],
@@ -1583,6 +1703,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         'acceptance': acceptance_from_table(work['acceptance'], subs, facts) if work and work.get('acceptance')
         else acceptance(subs, (work or {}).get('ac_total', 0), (work or {}).get('covers')),
         'stack': stack(subs, facts),
+        'unlisted': unlisted(root, story_key, subs, facts),
         'next': next_line, 'waits': waits,
         'attention': [pick(p) for p in attention], 'approved': [pick(p) for p in approved],
         'channels': [{'name': c['name'], 'sides': c['sides'], 'file': c['file'],

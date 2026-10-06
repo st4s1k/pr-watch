@@ -681,3 +681,52 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   const wide = allRows(board(BOARD, 95, [])).find((r) => r.key === 'acc-AC 1')
   expect(wide.segs.map((s) => s.t || '').join('')).toBe(acs[2])
 })
+
+// One key with branches in two repos (Where: "invoices, platform"), and a branch in a repo no Where names
+const home102 = BOARD.subtasks.find((s) => s.key === 'ABC-102')
+const TWO_REPOS = {
+  ...BOARD,
+  subtasks: [...BOARD.subtasks.map((s) => (s.key === 'ABC-102' ? { ...s, part: 'invoices' } : s)),
+    { ...home102, id: 'ABC-102@platform', part: 'platform', repo: '/work/acme-platform', current: false, active: false,
+      steps: home102.steps.map((st) => ({ ...st, fact: { 'Hand over': 'PR #360 into main · CI passed', Merged: '' }[st.name] ?? st.fact })),
+      prs: [{ ...home102.prs[0], number: 360, url: 'https://github.example/acme/acme-platform/pull/360', title: 'Schema half' }] }],
+  stack: [...BOARD.stack, { repo: 'acme-platform', base: 'main', nodes: [{ branch: 'feature/ABC-102', number: 360,
+    url: 'https://github.example/acme/acme-platform/pull/360', key: 'ABC-102', id: 'ABC-102@platform', mine: true, title: home102.title }] }],
+  unlisted: [{ repo: 'acme-billing', branches: ['feature/ABC-103-fix'] }],
+}
+
+test('a key in two repos: a row each, the repo before the title, each opens alone, every line fits', () => {
+  const text = (r) => r.segs.map((s) => (s.btn ? s.btn.label : s.t || '')).join('')
+  for (const columns of [80, 95]) {
+    for (const opened of [[], ['ABC-102', 'ABC-102@platform']]) {
+      for (const node of board(TWO_REPOS, columns, opened)) {
+        if (node.k === 'card') for (const row of node.rows) expect(rowWidth(row)).toBeLessThan(innerWidth(columns) + 1)
+        else expect(rowWidth(node)).toBeLessThan(cardWidth(columns) + 1)
+      }
+    }
+  }
+  const rows = allRows(board(TWO_REPOS, 95, ['ABC-102@platform']))
+  expect(rows.filter((r) => r.key.startsWith('sub-ABC-102')).map((r) => r.key)).toEqual(['sub-ABC-102', 'sub-ABC-102@platform'])
+  expect(text(rows.find((r) => r.key === 'sub-ABC-102'))).toMatch(/^▎▸ ABC-102 +invoices Publish revis/)
+  expect(text(rows.find((r) => r.key === 'sub-ABC-102@platform'))).toMatch(/^ ▾ ABC-102 +platform Publish revis/)
+  expect(rows.some((r) => r.key === 'ABC-102@platform-Hand over')).toBe(true)
+  expect(rows.some((r) => r.key === 'ABC-102-Hand over')).toBe(false)
+  // the same branch name in two repos: two lines in the branches card, each with its own key
+  const stack = rows.filter((r) => r.key.startsWith('stack-'))
+  expect(stack.map((r) => r.key)).toContain('stack-acme-platform:feature/ABC-102')
+  expect(new Set(stack.map((r) => r.key)).size).toBe(stack.length)
+  expect(text(rows.find((r) => r.key === 'unlisted-acme-billing')))
+    .toBe('Not listed acme-billing: feature/ABC-103-fix · add the repo to Where in WORK.md')
+})
+
+test('a press on the second repo\'s row opens that row only; its PR opens', async ($, on) => {
+  const { calls } = stubs(on, { board: TWO_REPOS })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'row-ABC-102@platform' })
+  await ui.press({ key: 'pr-ABC-102@platform-360' })
+  expect(calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])).toEqual(['https://github.example/acme/acme-platform/pull/360'])
+  await has(ui, 'PR #360 into main · CI passed')
+  await hasNot(ui, 'PR #152 into feature/ABC-99 · CI running')
+})

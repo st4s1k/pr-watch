@@ -121,6 +121,16 @@ class RecordsThePushItReads(Base):
         self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL)))
         self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.CHANNEL)))
 
+    def test_it_reads_the_push_and_never_fetches_the_ticket(self):
+        """The first private review fetches the ticket (bin/selfcriteria.py); the reading of a push reads only what the
+        push changed: no fetch line, also for a PR with a ticket and no table yet."""
+        code, said = self.start(dict(PR, title="ABC-7: Retry the upload"))
+        self.assertEqual(code, 0, said)
+        self.assertIn("ticket: ABC-7 (named in the title)", said)
+        self.assertNotIn("jira-fetch.sh", said)
+        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.CHANNEL), {})["ticket"],
+                         "ABC-7")
+
     def test_its_files_are_its_own_a_private_reviews_draft_stays(self):
         prwatch.write_json(selfreview.draft_path(self.config, "api", 199), {"head": NEW, "findings": []})
         self.assertEqual(self.start()[0], 0)

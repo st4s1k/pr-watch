@@ -9,19 +9,22 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     self-end records them, the head whole
     <pr>.new.json   what a pass writes: {"head", "summary", "findings": [{"file", "line", "where" ("description" or
                     "title": a finding about the PR's description or title, no file or line), "problem", "fix",
-                    "earlier" (the id of the earlier finding it is, when one is still there)}], "fixed": [ids of the
-                    earlier findings this head fixed]}; `watch-prs.py self-end` reads it into <pr>.json and removes it
+                    "earlier" (the id of the earlier finding it is, when one is still there), "severity", "ac"}],
+                    "fixed": [ids of the earlier findings this head fixed], "acs": [the ticket's criteria: {"ac", "says",
+                    "verdict", "file", "line", "test"}]}; `watch-prs.py self-end` reads it into <pr>.json, removes it
     <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "text" (the hash of
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
                     "summary", "findings": [{"id", "file", "line", "where", "problem", "fix", "link" (the line on
-                    GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "mark":
+                    GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "severity":
+                    "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "mark":
                     ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/channelhint.py finds the PR of a
                     session's branch), "noTicket" (true: no ticket named, the card says so), "fixed": [the earlier findings this head fixed: id, file, line, where,
                     problem, link (at the last head that named it)],
                     "previousHead", "pushSeen" (the newest head the watcher put in line for a pass: once per head),
                     "textSeen" (the newest title and description hash it put in line for a pass, at the same head;
-                    kept by a pass of that head that read an older one),
+                    kept by a pass of that head that read an older one), "ticket" (the key it read) and "acs" (the
+                    table of its criteria, each row with its "link"),
                     "carried" ({"from", "main", "base", "at"}: pr-watch's Auto-rebase moved the PR with its patches
                     unchanged, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
@@ -47,6 +50,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import channelauto  # noqa: E402
 import prwatch  # noqa: E402
+import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
 from filelock import locked  # noqa: E402
 
@@ -76,13 +80,13 @@ FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summa
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
-to put there."""                                       # a pass's prompt, and the channel's reading (bin/channelread.py)
+to put there.""" + selfcriteria.FILE_PART            # a pass's prompt, and the channel's reading (bin/channelread.py)
 KINDS = {                                              # what a pass reads: the whole PR, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
              "flag": "", "prints": "the head, the base, the ticket, the earlier findings and the file to write",
              "read": "With no ticket named there is no ticket to read: review the PR against its description.",
-             "rule": ""},
+             "rule": selfcriteria.RULE},
     "description": selfdescribe.KIND,                  # an edit of the title or description alone: bin/selfdescribe.py
 }
 GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
@@ -165,6 +169,21 @@ def text(value, limit):
     return str(value if value is not None else "").strip()[:limit]
 
 
+def place(item):
+    """A finding's (or a criterion's) file and line as the record keeps them; no line: 0."""
+    path = text(item.get("file"), 300).lstrip("/")
+    try:
+        return path, max(0, int(item.get("line") or 0))
+    except (TypeError, ValueError):
+        return path, 0
+
+
+def located(repo, head, item):
+    """A criterion's "file", "line" and "link" (at the head read), or nothing: bin/selfcriteria.py's row()."""
+    path, line = place(item)
+    return {"file": path, "line": line or None, "link": line_link(repo, head, path, line)} if path else {}
+
+
 def merge(repo, number, old, draft, now, text_only=False):
     """The new record from the earlier one and what the pass wrote. text_only: a pass on the title and description
     alone (bin/selfdescribe.py): the code's findings stay as they are, and each of its own is about the text. Raises
@@ -195,24 +214,24 @@ def merge(repo, number, old, draft, now, text_only=False):
         where = where if where in WHERE else ""
         if text_only and not where:
             raise ValueError(selfdescribe.ONLY_TEXT)
-        path = "" if where else text(item.get("file"), 300).lstrip("/")
-        try:
-            line = 0 if where else max(0, int(item.get("line") or 0))
-        except (TypeError, ValueError):
-            line = 0
+        path, line = ("", 0) if where else place(item)
         findings.append({"id": key, "file": path, "line": line or None, **({"where": where} if where else {}),
                          "problem": text(item.get("problem"), 2000), "fix": text(item.get("fix"), 4000),
                          "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
+                         **selfcriteria.finding_fields(item, before if since == "earlier" else None),
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
              for key, item in earlier.items() if key not in kept]
+    acs = selfcriteria.table(old, draft, text, lambda item: located(repo, head, item), text_only)
+    selfcriteria.mark_critical(acs, as_is + findings)
+    selfcriteria.check(acs, as_is + findings)                # each criterion's gap a finding about its code
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
             "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
-            "findings": as_is + findings, "fixed": fixed,
+            "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}),
             **({key: old[key] for key in ("local", "carried") if old.get(key)} if text_only else {}),   # the code's
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"),
-            **{key: text(draft[key], 300) for key in ("text", "branch", "title") if draft.get(key)},
+            **{key: text(draft[key], 300) for key in ("text", "branch", "title", "ticket") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
 
@@ -252,7 +271,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         try:
             record = dict(merge(repo, number, old,                # the head self-start read, whole
                                 dict(found, head=head, **{key: begun.get(key) for key in ("text", "branch", "title",
-                                                                                          "noTicket")})
+                                                                                          "noTicket", "ticket")})
                                 if isinstance(found, dict) else found,
                                 prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:
@@ -340,7 +359,8 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
 def allowed_tools(config, repo_name, spelled, here):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
     commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
-    (the reference repos, fetched and read) and the skill's config.sh, writing only in its repo's self-review
+    (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
+    denied_tools()), writing only in its repo's self-review
     folder, and its channel's tools (channel_tools()); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
@@ -352,6 +372,7 @@ def allowed_tools(config, repo_name, spelled, here):
             + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), f"{skills}/pr-review/config.sh")
                for start in spelled(path)]
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
+            + [f"Bash({start} *)" for start in selfcriteria.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
             + channel_tools(config, spelled))
 
@@ -370,7 +391,8 @@ def channel_tools(config, spelled):
                for start in spelled(os.path.join(here, script))])
 
 
-def denied_tools():
+def denied_tools(spelled):
     """What a private pass may never run, also after an allowed start: git's options that run a command or write a
-    file."""
-    return [f"Bash(git * {option}*)" for option in GIT_DENIED]
+    file, and the ticket's fetch into a file (a second argument)."""
+    return ([f"Bash(git * {option}*)" for option in GIT_DENIED]
+            + [f"Bash({start} * *)" for start in selfcriteria.fetch_starts(spelled)])

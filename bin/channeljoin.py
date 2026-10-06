@@ -234,7 +234,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
         "--name", f"review {repo_name} #{int(number)} · channel", "--permission-mode", "dontAsk",
         "--settings", background.hook_settings(here), *background.chosen(config),
         "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
-        "--disallowedTools", *selfreview.denied_tools())
+        "--disallowedTools", *selfreview.denied_tools(background.spelled))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     path = background.home(config, "reopened.json")

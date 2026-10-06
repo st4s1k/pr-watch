@@ -1,0 +1,4 @@
+/* A My PRs card's findings (ui/findings/findings.js): "critical" beside "new" */
+@layer components {
+  .finding .fcrit { font-size: 11px; font-weight: 700; color: var(--red); margin-right: 6px; }
+}

@@ -197,6 +197,20 @@ class ThePush(Base):
                           f"review moved from {self.head[:7]}, no new review; f1 done", log.read())
         self.assertIsNone(localreview.news(self.config, self.repo, 199, new), "and nothing at the next look")
 
+    def test_the_tickets_criteria_move_with_the_push_as_the_findings_do(self):
+        """A criterion's row has no id: its line moves by its place (bin/selfcriteria.py), as a finding's does."""
+        record = self.record()
+        record["acs"] = [{"ac": "1", "says": "Closes the connection", "verdict": "met", "file": "src/db.py", "line": 9,
+                          "link": f"https://github.com/acme/api/blob/{self.head}/src/db.py#L9"},
+                         {"ac": "2", "says": "The admin page", "verdict": "out of scope"}]
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        git(self.clone, "commit", "-q", "-m", "the fixes")
+        new = git(self.clone, "rev-parse", "HEAD")
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, new))
+        rows = self.record()["acs"]
+        self.assertEqual((rows[0]["line"], rows[0]["link"]), (11, f"https://github.com/acme/api/blob/{new}/src/db.py#L11"))
+        self.assertEqual(rows[1], {"ac": "2", "says": "The admin page", "verdict": "out of scope"}, "no place: as it was")
+
     def test_a_push_with_more_in_it_is_a_recheck(self):
         self.write("src/db.py", DB.replace("db line 1\n", "db line one\n"))
         git(self.clone, "commit", "-q", "-am", "the fixes and more")

@@ -273,6 +273,41 @@ class Components(unittest.TestCase):
                                  f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
                          [False, False, False, True], "open: a finding not marked yet")
 
+    def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
+        """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
+        counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the
+        table folds under the findings ("AC 6 of 7 met · 1 partly"), each row with where the code meets it and its
+        test; a review with only a table still shows it."""
+        page = self.dashboard()
+        self.assertEqual(page.js("[findingsUi.word([{severity: 'critical'}, {severity: 'minor'}]), findingsUi.word([{}])]"),
+                         ["2 findings · 1 critical", "1 finding"])
+        self.assertEqual(page.js("mineState({number: 7, current: true, review: {reviewedAt: '2026-10-06T10:00:00Z', findings:"
+                                 " [{id: 'f1', severity: 'critical'}, {id: 'f2', severity: 'minor'}, {id: 'f3', mark: 'done',"
+                                 " severity: 'critical'}]}}).word"), "2 findings · 1 critical", "the card's word: the open ones")
+        met = [{"ac": str(n), "verdict": "met"} for n in range(1, 7)]
+        self.assertEqual(page.js(f"criteriaUi.summary({json.dumps(met + [{'ac': '7', 'verdict': 'partly'}])})"),
+                         "AC 6 of 7 met · 1 partly")
+        self.assertEqual(page.js("criteriaUi.summary([{verdict: 'met'}, {verdict: 'missed'}, {verdict: 'out of scope'},"
+                                 " {verdict: 'partly'}])"), "AC 1 of 4 met · 1 partly · 1 missed · 1 out of scope")
+        pr = {"repo": "api", "number": 199, "url": "https://github.com/acme/api/pull/199", "review": {
+            "head": "1990000", "findings": [
+                {"id": "f1", "file": "src/b.py", "line": 3, "problem": "Names a field oddly.", "severity": "minor"},
+                {"id": "f2", "file": "src/a.py", "line": 9, "problem": "max_age is never compared.", "severity": "critical",
+                 "ac": "2"}],
+            "acs": [{"ac": "1", "says": "Retries three times", "verdict": "met", "file": "src/a.py", "line": 4,
+                     "link": "https://github.com/acme/api/blob/1990000/src/a.py#L4", "test": "test_three_tries"},
+                    {"ac": "2", "says": "Drops old messages", "verdict": "partly"}]}}
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.html({json.dumps(pr)});"
+                        " return [[...d.querySelectorAll('.finding .fproblem')].map(e => e.textContent),"
+                        " [...d.querySelectorAll('.finding .fcrit')].map(e => e.closest('.finding').id),"
+                        " d.querySelector('.aclist summary').textContent, d.querySelector('.aclist').open,"
+                        " [...d.querySelectorAll('.aclist .acrow')].map(e => e.textContent)]; })()")
+        self.assertEqual(drawn, [["max_age is never compared.", "Names a field oddly."], ["finding-api-199-f2"],
+                                 "AC 1 of 2 met · 1 partly", False,
+                                 ["AC 1metRetries three timessrc/a.py:4 · test test_three_tries", "AC 2partlyDrops old messages"]])
+        only = dict(pr, review={"head": "1990000", "findings": [], "acs": pr["review"]["acs"]})
+        self.assertIn('class="aclist"', page.js(f"findingsUi.html({json.dumps(only)})"), "nothing found, the table stays")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; the tabs are its live part: an unchanged slice draws nothing, a click chooses a

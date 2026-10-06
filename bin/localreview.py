@@ -194,9 +194,10 @@ def landed(config, repo, number, head):
     if current(record) and not git(folder, "cat-file", "-e", f"{head}^{{commit}}")[0]:
         code, diff = git(folder, *DIFF, old, head)
         same = not code and patch_id(folder, diff) == local["patch"]
+    key = lambda item: item.get("id") or (item["file"], item.get("line"))   # a criterion has no id: its place  # noqa: E731
     if same:                                              # a finding raised in that work is where the push put it
-        lines = {item["id"]: rebase.line_map(folder, old, head, item["file"], int(item["line"]))
-                 for item in record.get("findings") or []
+        lines = {key(item): rebase.line_map(folder, old, head, item["file"], int(item["line"]))
+                 for item in (record.get("findings") or []) + (record.get("acs") or [])
                  if isinstance(item, dict) and item.get("file") and item.get("line") and not item.get("local")}
     path, done = selfreview.record_path(config, repo["name"], number), []
     with locked(path):
@@ -205,7 +206,7 @@ def landed(config, repo, number, head):
             return False                                  # moved or read again meanwhile: the next look decides
         kept.pop("local")
         if same:
-            selfcarry.move(repo, kept, head, lambda item: lines.get(item.get("id"), item["line"]),
+            selfcarry.move(repo, kept, head, lambda item: lines.get(key(item), item["line"]),
                            {"from": old, "local": True})
             for item in kept.get("findings") or []:
                 if isinstance(item, dict):

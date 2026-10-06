@@ -1,8 +1,10 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
-the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read), what pr-watch's own
+the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/selfcriteria.py: how
+to fetch it and its parent, or the table of its criteria an earlier review made), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a pass on the title and description alone
 (bin/selfdescribe.py), the new text in their place. The head, the title-and-description hash, the branch, the title,
-"noTicket" and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which self-end records."""
+"ticket" (its key) or "noTicket", and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which
+self-end records."""
 import os
 import sys
 
@@ -10,6 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import localreview  # noqa: E402
+import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
@@ -68,7 +71,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None):
     ticket = ticketkey.in_pr(config, pr)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
-        **({} if ticket else {"noTicket": True}),        # the card says "no ticket" after the pass
+        **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({selfdescribe.KEY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
@@ -76,6 +79,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None):
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     print(ticketkey.ticket_line(ticket))
+    for line in selfcriteria.start_lines(ticket, old, fetch=not (text_only or who)):   # its criteria, one by one
+        print(line)
     for key in ("tickets_dir", "jira_site"):
         if config.get(key):
             print(f"{key}: {config[key]} (read only)")

@@ -389,6 +389,20 @@ shipped is in `CHANGELOG.md`.
   not commanding" (the prompts ended with commit and push). The line:
   "I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
   "why are my PRs not being reviewed?" (three never had a private review).
+- **The first private review goes through the ticket criterion by criterion, critical first; style is never a
+  finding.** It fetches the ticket and its parent (the jira-ticket skill's fetch, one argument: it only prints) and
+  writes the "Ticket vs PR" table into its findings file: each acceptance criterion met, partly, missed or out of
+  scope, with where the code meets it and its test; the card folds it under the findings ("AC 6 of 7 met · 1
+  partly"). Each finding is critical or minor, the critical ones first ("2 findings · 1 critical"). Critical: a
+  criterion partly met or missed (self-end refuses a table with one and no finding about its code), wrong logic or
+  flow, data loss, races, security, a log line's format or a metric's name, type and labels that differ from the
+  ticket's (character for character). Minor: a description that misstates the code, the tests or the merge risk. Style,
+  formatting, naming and wording are not findings at all. A recheck writes again only the criteria its change
+  touches. No ticket named: the card says "no ticket".
+  Why: the maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket
+  would be caught in the first review run" (a criterion's gap on a PR of theirs came on the 4th pass); and
+  (2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
+  other namings/wordings, not as critical".
 - **Open channel on a My PRs card: the review that found the problems answers the session that fixes them.** A press
   writes the channel the open-channel skill's way with the open findings as its first message (each by its id,
   neutral, as Copy as prompt) and copies the join line, its alias always in it. The review's own session joins: typed into its window,
@@ -1130,6 +1144,9 @@ shipped is in `CHANGELOG.md`.
   And by about 0.8 KB for Beta updates (Settings → Updates' switch and its help, the tour's words, "beta" next to a
   pre-release's version in Update, its dialog and What's new, the component's gallery state): Settings is always
   served, and the word must show wherever the version does.
+  And by about 4.3 KB for the ticket's criteria on a My PRs card (`ui/criteria/`: "AC 6 of 7 met · 1 partly" and its
+  rows; `ui/findings/`: critical first, its word, "2 findings · 1 critical"): the card shows them as each review
+  ends; the findings list moved out of index.html with them.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

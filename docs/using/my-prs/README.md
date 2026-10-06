@@ -9,7 +9,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 
 ## A card
 
-- One colour, on its left edge and in a word on its first line: amber **2 findings**, red **Behind main** (or the
+- One colour, on its left edge and in a word on its first line: amber **2 findings** (*"2 findings · 1 critical"*
+  when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind feature/x**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
   itself** or **Not reviewed yet**, green **Nothing found**.
 - The ones that need you come first, open; the rest are one line each. A click on the first line (or its **›**)
@@ -29,6 +30,13 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - **Review now** runs one now (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.
+- The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
+  parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
+  acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one
+  partly met or missed is a critical finding. Then, critical too: wrong logic or flow, data loss, races, security, and
+  a log line's format or a metric's name, type and labels that differ from the ticket's (character for character).
+  Minor: a description that misstates the code, the tests or the merge risk. Style, formatting, naming and wording
+  are not findings. A recheck after a push writes again only the criteria its change touches.
 - A PR whose branch, title and description name no ticket (no Jira key) has no ticket to read: the review reads it
   against its description, and the card says **no ticket**.
 - A review with nothing left to answer ends its session by itself: one that found nothing within a minute of its end,
@@ -39,6 +47,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 ## Findings
 
 - Per file: what is wrong, a small fix, a link to the line on GitHub. A long fix folds; **Show all** opens it.
+- The critical ones come first, each with the word **critical**.
+- Under them, folded, the ticket's criteria: *"AC 6 of 7 met · 1 partly"* opens the table, each criterion with its
+  verdict, what the ticket asks, where the code meets it and its test.
 - One about the PR's own text shows under **The PR description** (or **The PR title**), with the suggested text.
   Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
   in place of a file and line.

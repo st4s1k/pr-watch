@@ -69,7 +69,9 @@ def write(head, intro, items, tail, lane=None):
 
 
 def title(block):
-    return re.match(r"(?:\d+\.|-) \*\*(.+?)\*\*", block[0]).group(1)
+    """An item's bold title, one that runs onto its next lines too (2026-10-07: "**A push of locally read work … read
+    again.**" wrapped, and queue-insert.py died on it at the restart, its item never queued)."""
+    return re.match(r"(?:\d+\.|-) \*\*(.+?)\*\*", " ".join(line.strip() for line in block)).group(1)
 
 
 def block_of(item_text):

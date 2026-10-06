@@ -9,7 +9,9 @@ same commit:
 and hard limits for what is new: the components in dashboard/ui/ reach the server only through ui/api.js, use colour
 tokens only, one component per file, no shadow DOM, htm's ${…} (never JSX's {…}); a source file not in the baseline
 stays within 400 lines; third-party code is vendored and small, the terminal's xterm.js loads only with a terminal;
-the tests write a clock file, flaky.json and the fixtures only through tests/sandbox.py (tests/inplace.py)."""
+the tests write a clock file, flaky.json and the fixtures only through tests/sandbox.py (tests/inplace.py); every
+script turns Python's cache off before it imports one of ours."""
+import ast
 import glob
 import gzip
 import json
@@ -204,6 +206,35 @@ class ThirdParty(unittest.TestCase):
         for path in glob.glob(os.path.join(DASHBOARD, "vendor", "*.js")):
             with self.subTest(library=os.path.basename(path)):
                 self.assertTrue(os.path.basename(path) in decisions, "a new library needs a line in DECISIONS.md saying why")
+
+
+def cache_left_on():
+    """[path:line]: each script's first import of a pr-watch module (bin/, dashboard/) when no
+    `sys.dont_write_bytecode = True` at the top level comes before it: that import saves a __pycache__ inside the app."""
+    ours = {os.path.splitext(os.path.basename(path))[0] for path in python_files()}
+    found = []
+    for path in python_files():
+        tree = ast.parse(read(path))
+        guard = min((node.lineno for node in tree.body if isinstance(node, ast.Assign)   # one in a def runs too late
+                     and any(getattr(target, "attr", "") == "dont_write_bytecode" for target in node.targets)),
+                    default=None)
+        first = None
+        for node in ast.walk(tree):
+            names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            if any(name.split(".")[0] in ours for name in names):
+                first = min(first or node.lineno, node.lineno)
+        if first and not (guard and guard < first):
+            found.append(f"{path}:{first}")
+    return found
+
+
+class NoCacheInTheApp(unittest.TestCase):
+    """macOS refuses an app that changes itself: every script turns Python's cache off before it imports one of ours
+    (test_app.Unbuilt runs them all; this names the file and line in a second)."""
+
+    def test_every_script_turns_the_cache_off_before_it_imports_ours(self):
+        self.assertEqual(cache_left_on(), [], "put `sys.dont_write_bytecode = True` before the import, as bin/ does")
 
 
 class InPlaceWrites(unittest.TestCase):

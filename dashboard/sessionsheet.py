@@ -13,6 +13,7 @@ import traceback
 from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
 import channel  # noqa: E402

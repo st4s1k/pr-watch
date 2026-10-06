@@ -104,6 +104,14 @@ def of(config, kind):
     return {field: text if known(field, text) else fallback[field] for field, text in given(review, kind).items()}
 
 
+def as_read(config):
+    """`config` (prwatch.expand()) with auto_review's model keys as sessions read them: "models", each kind's
+    {model, effort} (of()), and no old single keys (they reach a session only through of()). Settings' change log
+    compares two saves this way: the first Save, which writes each kind's default out, changes nothing."""
+    kept = {key: value for key, value in config["auto_review"].items() if key not in OLD}
+    return dict(config, auto_review=dict(kept, models={kind: of(config, kind) for kind, _ in KINDS}))
+
+
 def flags(choice):
     """claude's --model and --effort for a choice (of()); none for Claude Code's own."""
     return [part for field in CHOICES if choice.get(field) and choice[field] != OWN

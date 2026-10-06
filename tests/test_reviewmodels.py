@@ -120,6 +120,23 @@ class Settings(unittest.TestCase):
         self.assertEqual((clean["auto_review"]["model"], clean["auto_review"]["effort"]), ("sonnet", ""),
                          "an old key written by hand that is no choice is dropped, never refused: no field shows it")
 
+    def test_the_change_log_names_a_kind_only_when_its_model_or_effort_changes(self):
+        base = {"me": "octo-reviewer", "title": "PR watch", "repos": []}
+        for review in ({}, {"model": "sonnet", "effort": "high"}, {"model": "gpt"}):
+            with self.subTest(review=review):
+                old = dict(base, auto_review=review)
+                _, clean = setup.validate(dict(old, title="Other title"), remote=False)
+                self.assertEqual(prwatch.config_changes(old, clean), ["title"],
+                                 "the first Save writes each kind's default out: no change, as sessions read it")
+        _, clean = setup.validate(base, remote=False)
+        models = dict(clean["auto_review"]["models"], conflict={"model": "sonnet", "effort": "default"})
+        self.assertEqual([prwatch.change_text(*one) for one in prwatch.config_changes(
+                             clean, dict(clean, auto_review=dict(clean["auto_review"], models=models)), values=True)],
+                         ["auto_review.models.conflict.model: opus → sonnet"])
+        self.assertEqual(prwatch.config_changes(dict(base, auto_review={"model": "sonnet"}), clean),
+                         [f"auto_review.models.{kind}.model" for kind in sorted(KINDS) if kind != "mine_recheck"],
+                         "the old key gone: every kind it reached, the trial's own default already Sonnet")
+
     def test_settings_shows_each_kind_s_default_from_the_config_s_old_keys(self):
         self.assertEqual(setup.page_defaults({"auto_review": {}})["auto_review"]["models"]["mine_recheck"],
                          {"model": "sonnet", "effort": "default"})

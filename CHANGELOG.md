@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Activity: a Settings save names only what it changed
+- **Fixed** Since 1.84.0, the first Save of Settings put `auto_review.models` in Activity's "Settings changed" line
+  and in settings.log, even when you changed only another field: Save writes each kind of review's default model
+  out. A kind of review now counts as changed only when the model or effort it runs with changes, and the line
+  names that one, e.g. `auto_review.models.conflict.model: opus → sonnet`.
+
 ## v1.85.2 · 2026-10-06
 
 ### Your own rebase that changes no patch keeps the private review

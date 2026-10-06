@@ -134,4 +134,11 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   sessions can always message each other, the board only keeps the record) tells the other side no reply is needed
   and puts the conversation away; the next message either way reopens it. Channels and auto-rejoin stay until the pr-watch session says its
   channel-free release is out.
+- **0.10.0 Jira and Slack** (asked by the billing session; the maintainer: yes to both, seen on a press): a Jira card
+  for the story, its subtasks and the tickets they link to: status, assignee, and every change and comment since the
+  board's own "seen" (else since the story's last Jira sync), each linked. Read only, with the jira-ticket skill's
+  credentials; never the shared `.jira-seen.json`. read.py `--jira` runs on the board's own 2-minute timer, apart from
+  the main read (a cold Jira is ~15 s); answers cached 2 minutes. "seen" is kept in `$.store` for every session. The
+  status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
+  file; reading replies needs a Slack token, the maintainer's call.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

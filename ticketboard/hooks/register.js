@@ -38,6 +38,10 @@ let convoFor = ''       // the session id they were loaded for
 let talkOpen = []       // peers whose whole conversation is shown
 let composing = ''      // the peer whose message box is open
 let draft = []          // its lines so far
+let jira = null         // the last Jira read (read.py --jira), apart from the board's own read
+let jiraSeen = {}       // the person's own "seen": ticket key → Jira updated; in $.store, for every session
+let jiraInflight = null
+const JIRA_EVERY_MS = 2 * 60 * 1000
 const REJOIN_AGAIN_MS = 10 * 60 * 1000
 const AUTO_KEY = 'autoRejoin'
 let auto = false        // rejoin by itself: off until the person turns it on; kept in $.store, for every session
@@ -83,8 +87,30 @@ async function read($, fresh) {
   checking = false
   await loadConvo($)
   await autoRejoin($)
-  $.ui.status(problem || statusLine(data))
+  $.ui.status(problem || statusLine(data, jira))
   $.ui.invalidate('ui.render')
+}
+
+// Jira on its own: at most every 2 minutes (read.py caches its answers), never holding up the board's own read
+async function readJira($) {
+  const asked = pinned + '|' + pinHead
+  try {
+    const argv = ['/usr/bin/python3', reader, '--jira', '--cwd', cwd, '--jira-seen', JSON.stringify(jiraSeen)]
+    if (pinned) argv.push('--key', pinned)
+    if (pinned && pinHead !== null) argv.push('--pin-head', pinHead)
+    const r = await $.process.run(argv, { cwd, timeoutMs: 120000 })
+    if (asked !== pinned + '|' + pinHead) return
+    jira = r.exitCode === 0 ? JSON.parse(r.stdout) : { ok: false, why: 'Jira read failed: ' + (r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode), tickets: [], events: [], new: 0 }
+  } catch (err) {
+    jira = { ok: false, why: 'Jira read failed: ' + (err.message || String(err)), tickets: [], events: [], new: 0 }
+  }
+  $.ui.status(problem || statusLine(data, jira))
+  $.ui.invalidate('ui.render')
+}
+
+function refreshJira($) {
+  if (!jiraInflight) jiraInflight = readJira($).finally(() => { jiraInflight = null })
+  return jiraInflight
 }
 
 function refresh($, fresh = false) {
@@ -239,6 +265,16 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
+  if (what === 'jira-seen') {
+    for (const t of (jira && jira.tickets) || []) jiraSeen = { ...jiraSeen, [t.key]: t.updated }
+    try {
+      await $.store.set('jiraSeen', jiraSeen)
+    } catch (err) {
+      // kept for this session only
+    }
+    await refreshJira($)
+    return
+  }
   if (what.startsWith('message:')) {
     composing = what.slice(8)
     draft = []
@@ -342,6 +378,16 @@ export function register(on) {
     } catch (err) {
       auto = false
     }
+    try {
+      const saved = await $.store.get('jiraSeen')
+      if (saved && typeof saved === 'object') jiraSeen = saved
+    } catch (err) {
+      // none kept yet
+    }
+    $.clock.every(JIRA_EVERY_MS, () => {
+      if (known) refreshJira($)
+    })
+    if (known) $.clock.after(3000, () => refreshJira($))
     // The channels joined before this module loaded (a reload, /reload-plugins): from the transcript
     try {
       for (const ref of scan(await $.session.messages())) joined = add(joined, ref).refs
@@ -392,6 +438,7 @@ export function register(on) {
     }
     if (key) pin(key)
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
+    if (key) refreshJira($)
     if (!data || !data.ok) {
       $.ui.toast('No ticket board: ' + (problem || (data && data.why) || 'nothing read'))
       return {}
@@ -408,6 +455,7 @@ export function register(on) {
     const before = { pinned, pinHead }
     pin(key)
     await read($, false)                       // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
+    refreshJira($)
     if (!data || !data.ok) {
       pinned = before.pinned
       pinHead = before.pinHead
@@ -541,7 +589,7 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto,
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto, jira,
         talk: { convo, open: talkOpen, composing, draft } }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,

@@ -317,6 +317,12 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   if (data.waits) next.push({ key: 'waits', segs: [T(pad('Waits', LW), { b: true, c: 'amber' }), T(fit(data.waits, room))] })
   if (next.length) nodes.push(card('next', next))
 
+  // Jira: the story, its subtasks, the tickets they link to, and what is new; Slack: the thread links in the notes
+  const jira = jiraRows(clock.jira || data.jira, w)
+  if (jira.length) nodes.push(card('jira', jira))
+  const slack = slackRows(data.slack || [], w)
+  if (slack.length) nodes.push(card('slack', slack))
+
   // Sessions: the other Claude sessions on this Mac, to message
   const sess = sessionRows(data, w, clock.talk || {})
   if (sess.length) nodes.push(card('sessions', sess))
@@ -373,6 +379,46 @@ function stackLines(chains, subs, w, service = '') {
     kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1, depth + 1))
   }
   for (const t of root.children.values()) walk(t, '', true, 0)
+  return rows
+}
+
+// The Jira card: what is new since "seen" first (the key opens the change or comment), then each ticket's status
+// and assignee (the key opens the ticket)
+const link = (key, label, url) => ({ btn: { key, label, press: 'url:' + url, plain: true } })
+function jiraRows(jira, w) {
+  if (!jira) return []
+  if (!jira.ok) return [{ key: 'jira-h', segs: spread([label('JIRA', 10)], [T(fit(jira.why || 'not read', w - 12), { d: true })], w) }]
+  const n = jira.new || 0
+  const right = n ? [T(`${n} new`, { c: 'amber' }), T('  '), { btn: { key: 'jira-seen', label: 'seen', press: 'jira-seen', plain: true } }]
+    : [T('nothing new', { d: true })]
+  const rows = [{ key: 'jira-h', segs: spread([label('JIRA', 10)], right, w) }]
+  const keyW = Math.max(9, ...jira.tickets.map((t) => t.key.length + 2))
+  const shown = (jira.events || []).slice(-8)
+  const whoW = Math.min(16, Math.max(0, ...shown.map((e) => e.who.length)))
+  for (const e of shown) {
+    const head = [T('● ', { c: 'amber' }), link('jira-ev-' + e.key + '-' + e.at, e.key, e.url), T(' '.repeat(Math.max(1, keyW - e.key.length))),
+      T(e.at + '  ', { d: true }), T(pad(e.who, whoW) + '  ')]
+    const used = head.reduce((x, y) => x + segWidth(y), 0)
+    rows.push({ key: 'jira-ev-' + e.key + '-' + e.at + '-' + e.what.length, segs: [...head, T(fit((e.kind === 'comment' ? 'comment: ' : '') + e.what, w - used), { d: true })] })
+  }
+  const statusW = Math.min(18, Math.max(...jira.tickets.map((t) => t.status.length)) + 2)
+  for (const t of jira.tickets) {
+    const head = [T('  '), link('jira-' + t.key, t.key, t.url), T(' '.repeat(Math.max(1, keyW - t.key.length))), T(pad(t.rel, 9), { d: true }),
+      T(pad(t.status, statusW))]
+    const used = head.reduce((x, y) => x + segWidth(y), 0)
+    rows.push({ key: 'jira-t-' + t.key, segs: [...head, T(fit(t.assignee || 'unassigned', w - used), { d: true })] })
+  }
+  return rows
+}
+
+// The Slack card: the thread links found in the story's notes, each with its file; no Slack access to read replies yet
+function slackRows(links, w) {
+  if (!links.length) return []
+  const rows = [{ key: 'slack-h', segs: spread([label('SLACK', 10)], [T('links in the story notes · replies not read', { d: true })], w) }]
+  links.forEach((l, i) => {
+    const file = '  ' + l.file
+    rows.push({ key: 'slack-' + i, segs: spread([link('slack-' + i, 'thread', l.url), T('  '), T(fit(l.what || 'no words beside it', w - 10 - file.length), {})], [T(file, { d: true })], w) })
+  })
   return rows
 }
 
@@ -521,4 +567,5 @@ function barAlt(b, width) {
 }
 
 // The few words under the prompt
-export const statusLine = (data) => (data && data.ok ? data.status : undefined)
+export const statusLine = (data, jira) => (data && data.ok
+  ? data.status + (jira && jira.ok && jira.new ? ` · ${jira.new} new on Jira` : '') : undefined)

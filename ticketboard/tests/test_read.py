@@ -26,8 +26,8 @@ CWD = '/work/acme-invoices'
 CHANNEL = os.path.join(TICKETS, 'acme-invoices', 'ABC-100', 'CHANNEL-INVOICES-PLATFORM.md')
 
 
-def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None, joined=(), regs=()):
-    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head, list(joined), list(regs))
+def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None, joined=(), regs=(), jira_seen=None):
+    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head, list(joined), list(regs), '', jira_seen)
 
 
 def portable(data):
@@ -226,7 +226,7 @@ class Story(unittest.TestCase):
 
     def test_board_json_is_current(self):
         with open(BOARD) as f:
-            self.assertEqual(json.loads(f.read()[len(HEAD):]), portable(board(joined=[{'file': CHANNEL}])),
+            self.assertEqual(json.loads(f.read()[len(HEAD):]), portable(board(joined=[{'file': CHANNEL}], jira_seen={})),
                              'run: python3 tests/test_read.py --update')
 
 
@@ -374,6 +374,64 @@ class RealGit(unittest.TestCase):
         self.assertFalse(facts.test_present(repo, 'HEAD', 'StaleCountIT', 'shouldNotBeHere'))
         self.assertFalse(facts.test_present(repo, 'HEAD', 'StaleCount', 'shouldCountAStaleBet'))   # a prefix is not it
         self.assertIsNone(facts.test_present(repo, 'no-such-branch', 'StaleCountIT', 'shouldCountAStaleBet'))
+
+
+class Jira(unittest.TestCase):
+    """The Jira card: the story, its subtasks, the tickets they link to; what is new since the board's own "seen"."""
+
+    def test_tickets_and_everything_new_since_seen(self):
+        j = board(jira_seen={})['jira']
+        self.assertTrue(j['ok'])
+        self.assertEqual([(t['key'], t['rel'], t['status'], t['assignee']) for t in j['tickets']], [
+            ('ABC-100', 'story', 'In Progress', 'dev.one'), ('ABC-101', 'subtask', 'Done', 'dev.one'),
+            ('ABC-102', 'subtask', 'In Review', 'dev.one'), ('ABC-103', 'subtask', 'Open', 'dev.one'),
+            ('ABC-200', 'linked', 'In QA', 'qa.one')])
+        self.assertEqual([(e['key'], e['who'], e['kind'], e['what']) for e in j['events']], [
+            ('ABC-102', 'rev.one', 'change', 'status: In Progress → In Review'),
+            ('ABC-102', 'qa.one', 'comment', 'QA passed on dev'),
+            ('ABC-200', 'pm.one', 'change', 'assignee: dev.two → qa.one')])
+        self.assertEqual(j['new'], 3)
+
+    def test_seen_hides_what_was_seen_and_a_later_change_shows_again(self):
+        j = board(jira_seen={'ABC-102': '2026-10-06T09:05:00+0000', 'ABC-200': '2026-10-06T09:30:00+0000'})['jira']
+        self.assertEqual(j['new'], 0)
+        j = board(jira_seen={'ABC-102': '2026-10-06T09:01:00+0000'})['jira']
+        self.assertEqual([(e['key'], e['what']) for e in j['events']], [('ABC-102', 'QA passed on dev'), ('ABC-200', 'assignee: dev.two → qa.one')])
+
+    def test_no_credentials_says_so_and_the_main_read_skips_jira(self):
+        with open(FACTS) as f:
+            facts = json.load(f)
+        facts.pop('jira')
+        path = os.path.join(tempfile.mkdtemp(), 'facts.json')
+        with open(path, 'w') as f:
+            json.dump(dict(facts, sessions_dir=os.path.join(HERE, 'fixture', 'sessions')), f)
+        self.assertEqual(board(facts=path, jira_seen={})['jira']['why'], 'no Jira credentials')
+        self.assertIsNone(board()['jira'])                     # the board's main read: Jira is read apart
+
+    def test_the_jira_read_alone(self):
+        j = read.jira_only(CWD, '', TICKETS, read.FakeFacts(FACTS), None, {})
+        self.assertEqual((j['ok'], j['story'], j['new']), (True, 'ABC-100', 3))
+
+    def test_a_comment_body_s_first_line(self):
+        adf = {'type': 'doc', 'content': [{'type': 'paragraph', 'content': [{'type': 'text', 'text': 'QA passed'}, {'type': 'text', 'text': ' on dev'}]},
+                                          {'type': 'paragraph', 'content': [{'type': 'text', 'text': 'second line'}]}]}
+        self.assertEqual(read.adf_first_line(adf), 'QA passed on dev')
+
+
+class Slack(unittest.TestCase):
+    def test_thread_links_in_the_story_notes_with_their_file(self):
+        folder = copy_story()
+        story = os.path.join(folder, 'acme-invoices', 'ABC-100')
+        with open(os.path.join(story, 'SLACK-ARCHITECT.md'), 'w') as f:
+            f.write('Asked the architect: https://acme.slack.com/archives/C0123/p1700000000123456\n')
+        with open(os.path.join(story, 'WORK.md'), 'a') as f:
+            f.write('\n- QA thread (https://acme.slack.com/archives/C0999/p1700000000999999?thread_ts=1)\n'
+                    '- same again https://acme.slack.com/archives/C0123/p1700000000123456\n')
+        links = read.slack_links(story)
+        self.assertEqual([(l['file'], l['url']) for l in links], [
+            ('SLACK-ARCHITECT.md', 'https://acme.slack.com/archives/C0123/p1700000000123456'),
+            ('WORK.md', 'https://acme.slack.com/archives/C0999/p1700000000999999?thread_ts=1')])
+        self.assertEqual(links[0]['what'], 'Asked the architect')
 
 
 class Older(unittest.TestCase):
@@ -560,7 +618,7 @@ class Older(unittest.TestCase):
 if __name__ == '__main__':
     if '--update' in sys.argv:
         with open(BOARD, 'w') as f:
-            f.write(HEAD + json.dumps(portable(board(joined=[{'file': CHANNEL}])), ensure_ascii=False, indent=1) + '\n')
+            f.write(HEAD + json.dumps(portable(board(joined=[{'file': CHANNEL}], jira_seen={})), ensure_ascii=False, indent=1) + '\n')
         print('wrote', BOARD)
     else:
         unittest.main()

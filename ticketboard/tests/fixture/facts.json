@@ -129,5 +129,85 @@
       "acme-invoices",
       "feature/ABC-102"
     ]
+  },
+  "jira": {
+    "issues": {
+      "ABC-100": {
+        "key": "ABC-100",
+        "summary": "InvoiceIssued Reports the Revision It Reflects",
+        "type": "Story",
+        "status": "In Progress",
+        "assignee": "dev.one",
+        "updated": "2026-10-06T08:00:00+0000",
+        "links": [
+          "ABC-200"
+        ]
+      },
+      "ABC-101": {
+        "key": "ABC-101",
+        "summary": "Schema dry-run",
+        "type": "Sub-task",
+        "status": "Done",
+        "assignee": "dev.one",
+        "updated": "2026-10-05T12:00:00+0000",
+        "links": []
+      },
+      "ABC-102": {
+        "key": "ABC-102",
+        "summary": "Publish revision",
+        "type": "Sub-task",
+        "status": "In Review",
+        "assignee": "dev.one",
+        "updated": "2026-10-06T09:05:00+0000",
+        "links": []
+      },
+      "ABC-103": {
+        "key": "ABC-103",
+        "summary": "Tests",
+        "type": "Sub-task",
+        "status": "Open",
+        "assignee": "dev.one",
+        "updated": "2026-10-05T12:00:00+0000",
+        "links": []
+      },
+      "ABC-200": {
+        "key": "ABC-200",
+        "summary": "Consumer of the revision",
+        "type": "Task",
+        "status": "In QA",
+        "assignee": "qa.one",
+        "updated": "2026-10-06T09:30:00+0000",
+        "links": [
+          "ABC-100"
+        ]
+      }
+    },
+    "events": {
+      "ABC-102": [
+        {
+          "at": "2026-10-06T09:00:00+0000",
+          "who": "rev.one",
+          "kind": "change",
+          "what": "status: In Progress \u2192 In Review",
+          "url": "https://jira.example/browse/ABC-102"
+        },
+        {
+          "at": "2026-10-06T09:05:00+0000",
+          "who": "qa.one",
+          "kind": "comment",
+          "what": "QA passed on dev",
+          "url": "https://jira.example/browse/ABC-102?focusedCommentId=1"
+        }
+      ],
+      "ABC-200": [
+        {
+          "at": "2026-10-06T09:30:00+0000",
+          "who": "pm.one",
+          "kind": "change",
+          "what": "assignee: dev.two \u2192 qa.one",
+          "url": "https://jira.example/browse/ABC-200"
+        }
+      ]
+    }
   }
 }

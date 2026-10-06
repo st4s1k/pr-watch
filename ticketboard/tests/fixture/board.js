@@ -468,6 +468,85 @@ export default {
   "name": "ABC-100",
   "sessionId": "s-own"
  },
+ "jira": {
+  "ok": true,
+  "why": "",
+  "new": 3,
+  "events": [
+   {
+    "at": "10-06 12:00",
+    "who": "rev.one",
+    "kind": "change",
+    "what": "status: In Progress → In Review",
+    "url": "https://jira.example/browse/ABC-102",
+    "key": "ABC-102"
+   },
+   {
+    "at": "10-06 12:05",
+    "who": "qa.one",
+    "kind": "comment",
+    "what": "QA passed on dev",
+    "url": "https://jira.example/browse/ABC-102?focusedCommentId=1",
+    "key": "ABC-102"
+   },
+   {
+    "at": "10-06 12:30",
+    "who": "pm.one",
+    "kind": "change",
+    "what": "assignee: dev.two → qa.one",
+    "url": "https://jira.example/browse/ABC-200",
+    "key": "ABC-200"
+   }
+  ],
+  "tickets": [
+   {
+    "key": "ABC-100",
+    "rel": "story",
+    "summary": "InvoiceIssued Reports the Revision It Reflects",
+    "status": "In Progress",
+    "assignee": "dev.one",
+    "updated": "2026-10-06T08:00:00+0000",
+    "url": "https://jira.example/browse/ABC-100"
+   },
+   {
+    "key": "ABC-101",
+    "rel": "subtask",
+    "summary": "Schema dry-run",
+    "status": "Done",
+    "assignee": "dev.one",
+    "updated": "2026-10-05T12:00:00+0000",
+    "url": "https://jira.example/browse/ABC-101"
+   },
+   {
+    "key": "ABC-102",
+    "rel": "subtask",
+    "summary": "Publish revision",
+    "status": "In Review",
+    "assignee": "dev.one",
+    "updated": "2026-10-06T09:05:00+0000",
+    "url": "https://jira.example/browse/ABC-102"
+   },
+   {
+    "key": "ABC-103",
+    "rel": "subtask",
+    "summary": "Tests",
+    "status": "Open",
+    "assignee": "dev.one",
+    "updated": "2026-10-05T12:00:00+0000",
+    "url": "https://jira.example/browse/ABC-103"
+   },
+   {
+    "key": "ABC-200",
+    "rel": "linked",
+    "summary": "Consumer of the revision",
+    "status": "In QA",
+    "assignee": "qa.one",
+    "updated": "2026-10-06T09:30:00+0000",
+    "url": "https://jira.example/browse/ABC-200"
+   }
+  ]
+ },
+ "slack": [],
  "joined_ended": 0,
  "buttons": {
   "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",

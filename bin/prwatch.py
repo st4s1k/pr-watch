@@ -78,11 +78,10 @@ when the next check is (tests; the hours read it in the local time zone, TZ).
 """
 import contextlib
 import fcntl
-import hashlib
+import functools
 import json
 import os
 import plistlib
-import random
 import re
 import shutil
 import signal
@@ -91,9 +90,21 @@ import sys
 import tempfile
 import time
 import zipfile
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta, timezone
 
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
+# Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
+# test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
+from core import github  # noqa: E402
+from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
+from core.files import sweep_temp, write_json, write_text  # noqa: E402,F401
+from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
+                         gh_text, give_up, out_of_reach, reach)
+from core.host import Host  # noqa: E402
+from core.log import log_action, one_line  # noqa: E402,F401
+from errors import api as errors_api  # noqa: E402
+from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
+                        notice_text, notices, read_errors, redact, resolved)
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_PART = os.path.join("Contents", "Resources", "pr-watch")
@@ -161,14 +172,12 @@ AT_ONCE_MOST = 8                                       # auto_review.at_once: pa
 AT_ONCE_QUEUES = {"prs": "PR reviews", "mine": "My PRs"}   # prs: other people's PRs; mine: your private reviews
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
 AT_ONCE_QUIET = (1, 7, 28)                             # days a raise asks nothing after the 1st, 2nd, 3rd+ OK
-ERRORS_DEFAULTS = {"still_failing_minutes": 30}        # an error that goes on notifies again this often (0: never)
 HHMM = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
 HOURS_RULE = "a time of day, 24 h (HH:MM, e.g. 08:00)"
 LINES = re.compile(r"\((\d+) lines?\)")
 PATH_KEYS = ("state_dir", "tickets_dir")
 GUARD = "Stale-main guard"                             # the source of the old guard's records in errors.log
 STALE_MAIN = "stale main"                              # the repos' own check (a workflow's commit status), any case
-STAMP = "%Y-%m-%dT%H:%M:%SZ"
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"                      # Pause of an older version: moved to Manual (pause_to_manual)
 PAUSE_NOTE = ".pr-watchd.pause-note"                   # the page's one note that it did so
@@ -211,8 +220,6 @@ DECISIVE = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the review states 
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 OUTSIDE = "notify only (outside "                      # outside the working hours: a background pass waits for them
-MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split()   # as the pages write them, in any language
-WEEKDAYS = "Mon Tue Wed Thu Fri Sat Sun".split()
 
 
 def stale_main_of(rollup):
@@ -232,45 +239,6 @@ def stale_main_of(rollup):
                 "url": item.get("targetUrl") or item.get("detailsUrl"),
                 "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
     return None
-
-
-def now():
-    return datetime.now(timezone.utc).strftime(STAMP)
-
-
-def parse_stamp(text):
-    return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
-
-
-now_iso, parse_iso = now, parse_stamp
-
-
-def when(stamp, now=None):
-    """A time as every page says it, in local time: "14:41" today, "yesterday 14:41" ("tomorrow 08:00"), "Sat 14:41"
-    within a week, then "26 Sept 14:41" (with the year when it is another). The dashboard's when() is the same rule."""
-    moment, today = parse_stamp(stamp).astimezone(), (now or clock()).astimezone()
-    days, at = (today.date() - moment.date()).days, moment.strftime("%H:%M")
-    if not days:
-        return at
-    if abs(days) == 1:
-        return ("yesterday " if days > 0 else "tomorrow ") + at
-    if abs(days) < 7:
-        return f"{WEEKDAYS[moment.weekday()]} {at}"
-    year = f" {moment.year}" if moment.year != today.year else ""
-    return f"{moment.day} {MONTHS[moment.month - 1]}{year} {at}"
-
-
-def span(seconds):
-    """A span as every page says it: "42 s", "25 min", "3 h", "2 d", then whole weeks ("18 w"), never months (they
-    vary). Rounded as the dashboard's span(), never "60 min", "24 h" or "7 d": those are "1 h", "1 d", "1 w"."""
-    seconds = max(0, int(seconds))
-    if seconds < 60:
-        return f"{seconds} s"
-    for size, unit, top in ((60, "min", 60), (3600, "h", 24), (86400, "d", 7)):
-        count = int(seconds / size + 0.5)
-        if count < top:
-            return f"{count} {unit}"
-    return f"{int(seconds / 604800 + 0.5)} w"
 
 
 def config_path():
@@ -317,6 +285,14 @@ def last_good():
     return expand({})
 
 
+def settings_or_defaults():
+    """The config, or last_good() when config.json cannot be read (reporting that must still work)."""
+    try:
+        return load(allow_missing=True)
+    except Exception:
+        return last_good()
+
+
 def config_broken():
     """What keeps config.json from being read, in one line ("config.json does not parse: line 12: Expecting ','
     delimiter"); None when it reads, or when there is none yet."""
@@ -351,8 +327,9 @@ def expand(raw):
     config["auto_review"] = dict(AUTO_DEFAULTS, **review)
     config["working_hours"] = dict({end: hhmm(hours_of(raw).get(end)) or DEFAULTS["working_hours"][end]
                                     for end in ("from", "to")}, on=hours_on(raw))
-    errors = config["errors"] if isinstance(config["errors"], dict) else {}
-    config["errors"] = dict(ERRORS_DEFAULTS, **{key: value for key, value in errors.items() if value not in (None, "")})
+    for key, defaults in HOST.settings().items():      # each feature's block: its defaults filled in
+        given = config.get(key) if isinstance(config.get(key), dict) else {}
+        config[key] = dict(defaults, **{name: value for name, value in given.items() if value not in (None, "")})
     config["repos"] = [repo_entry(config, entry) for entry in config["repos"]]
     rebasing = config["auto_rebase"] if isinstance(config["auto_rebase"], dict) else {}
     config["auto_rebase"] = {"on": rebasing.get("on") is True}
@@ -1159,47 +1136,6 @@ def read_health(config):
     return read_state(health_path(config), state_dir=config["state_dir"])
 
 
-def write_text(path, text):
-    """Writes a file whole or not at all: a new file next to it, then renamed over it, so a reader (or a crash, or a
-    full disk) never leaves half a file. Each writer has its own temporary file. Raises OSError (a read-only folder,
-    a full disk); the old file then stays as it was."""
-    folder = os.path.dirname(os.path.abspath(path))
-    os.makedirs(folder, exist_ok=True)
-    tmp = os.path.join(folder, f".{os.path.basename(path)}.{random.getrandbits(48):012x}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)   # the umask decides, as open() did before
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
-        raise
-
-
-def write_json(path, data):
-    write_text(path, json.dumps(data, indent=1, sort_keys=True))
-
-
-def sweep_temp(folder, older=3600, now=None):
-    """Removes the temporary files write_text left in `folder` (".<name>.<random>.tmp") when its process was killed
-    mid-write (a repo's read stopped at its time limit): those older than `older` seconds. Returns how many."""
-    gone, now = 0, now or time.time()
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        return 0
-    for name in names:
-        path = os.path.join(folder, name)
-        try:
-            if name.startswith(".") and name.endswith(".tmp") and now - os.path.getmtime(path) > older:
-                os.remove(path)
-                gone += 1
-        except OSError:
-            pass
-    return gone
-
-
 STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
 
 
@@ -1237,38 +1173,6 @@ def read_state(path, default=None, kind=dict, state_dir=None):
            fix_hint="Nothing to do: pr-watch rebuilds it at its next check. The broken copy is kept next to it "
                     "for a bug report (Support bundle).", state_dir=state_dir)
     return default
-
-
-RATE_LIMIT = re.compile(r"(?i)rate limit|http 429\b|too many requests|abuse detection")
-
-
-def failure_kind(text):
-    """"auth" (gh not logged in), "rate" (the login's GitHub rate limit is used up: 403 or 429), "forbidden" (any
-    other 403: no access, or SSO not authorised for the token), "repo" (the repo is not there, or this login cannot
-    see it), "refused" (422: GitHub would not take the change), "down" (GitHub answers 502/503/504: its side),
-    "offline" (this Mac cannot reach the host: a timeout, a refused or reset connection, a DNS failure; the VPN or
-    the network) or "error" (anything else), from an error text. The command in front of it ("gh api
-    repos/acme/saml-gw: ") is left out: a repo's name is no answer."""
-    low = GH_COMMAND.sub("", one_line(text)).lower()
-    if RATE_LIMIT.search(low):
-        return "rate"
-    if any(word in low for word in ("not logged in", "gh auth login", "authentication", "http 401", "bad credentials",
-                                    "requires authentication")):
-        return "auth"
-    if any(word in low for word in ("http 403", "saml", "resource not accessible", "must have admin rights")):
-        return "forbidden"
-    if any(word in low for word in ("could not resolve to a", "http 404", "repository not found")):
-        return "repo"                                   # GraphQL "Could not resolve to a Repository", REST 404
-    if any(word in low for word in ("http 422", "unprocessable entity", "validation failed")):
-        return "refused"
-    if any(word in low for word in ("http 502", "http 503", "http 504", "bad gateway", "service unavailable",
-                                    "gateway timeout")):
-        return "down"
-    if any(word in low for word in ("could not resolve host", "connection", "connecting", "timeout", "timed out",
-                                    "network", "no such host", "unreachable", "dial tcp", "tls handshake", "eof",
-                                    "deadline exceeded")):
-        return "offline"
-    return "error"
 
 
 def unreachable_text(host, since=None):
@@ -1331,470 +1235,6 @@ def failure_advice(text, host="github.com", repo_url=None):
         return ("warning", "Nothing to do: it is tried again at the next check.",
                 "https://www.githubstatus.com" if host == "github.com" else None)
     return "error", "It is tried again at the next check.", repo_url
-
-
-# ---------- errors: one record per distinct error, in <state_dir>/errors.log (the dashboard's Errors panel) ----------
-
-ERRORS_FILE = "errors.log"
-ERRORS_MAX = 256 * 1024                                # bytes; above it the oldest records move to errors.log.1
-SEVERITIES = ("info", "warning", "error", "critical")
-REOPEN_AFTER = timedelta(hours=1)                      # an acknowledged error this long gone comes back when it recurs
-                                                       # (unless its caller says when it works again: recovered())
-DETAIL_MAX = 4000
-SECRETS = (                                            # blanked out before anything is written
-    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_\w{20,}|xox[abpr]-[A-Za-z0-9-]{10,})"), "<secret>"),
-    (re.compile(r"(?i)\b(authorization:\s*(?:token|bearer|basic)\s+)\S+"), r"\1<secret>"),
-    (re.compile(r"(?i)\b(bearer\s+)[\w.~+/=-]{12,}"), r"\1<secret>"),
-    (re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@"), r"\1<secret>@"),     # user:password@host
-    (re.compile(r"(?i)([?&](?:t|token|access_token|key|password|secret|sig)=)[^&#\s]+"), r"\1<secret>"),
-    (re.compile(r'(?i)((?:\b|_)(?:password|passwd|secret|token|api[_-]?key)"?\s*[=:]\s*"?)[^\s,;&"]+'),
-     r"\1<secret>"),                                   # token: x, GH_TOKEN=x, {"token": "x"}
-)
-VARYING = (                                            # what changes from one time an error happens to the next
-    (re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z?"), "<time>"),
-    (re.compile(r"\b\d\d?:\d\d(?::\d\d)?\b"), "<time>"),
-    (re.compile(r"(?i)\brequest[ _-]?id\b[\s:=]*[\w:-]+"), "request id <id>"),
-    (re.compile(r"(?i)\b[0-9a-f]{4,}(?::[0-9a-f]{4,}){3,}\b"), "<id>"),       # GraphQL's "Please include `D2E4:…`"
-    (re.compile(r"(?i)\b(?=[0-9a-f-]*\d)[0-9a-f]{7,}(?:-[0-9a-f]+)*\b"), "<id>"),       # commits, uuids
-    (re.compile(r"(?<!HTTP )\b\d+\b"), "#"),             # PR numbers, counts, seconds; an HTTP status stays
-)
-
-
-def redact(text):
-    for pattern, blank in SECRETS:
-        text = pattern.sub(blank, text)
-    return text
-
-
-def error_key(source, message, repo=None):
-    """What makes two errors the same: the source, the repo it is about (whole: svc-1 and svc-2 are two repos) and
-    the message without its numbers, ids and times, so "gh api repos/acme/web/pulls/77/reviews: HTTP 502" and
-    ".../pulls/81/reviews: HTTP 502" are one error."""
-    text = " ".join(str(message).split())
-    for pattern, same in VARYING:
-        text = pattern.sub(same, text)
-    return f"{source}|" + (f"{repo}|" if repo else "") + text.lower()
-
-
-def group_key(source, group):
-    """The key of a group's one record (report): whole, as a host's name keeps its numbers (ghe-1 and ghe-2)."""
-    return f"{source}|group|{str(group).lower()}"
-
-
-def errors_path(state_dir, older=False):
-    return os.path.join(state_dir, ERRORS_FILE + (".1" if older else ""))
-
-
-TEXTS = ("id", "key", "source", "severity", "message", "detail", "fixHint", "link", "firstSeen", "lastSeen",
-         "recoveredAt", "acknowledgedAt", "notice", "noticeAt", "failingSince")   # a record's text fields (or null)
-
-
-def well_formed(record):
-    """A record as report() writes it: an id, a lastSeen stamp (and noticeAt, when there is one), a whole count, text
-    where text belongs."""
-    try:
-        return isinstance(record, dict) and bool(record.get("id")) and isinstance(record.get("count", 0), int) \
-            and all(isinstance(record.get(field), (str, type(None))) for field in TEXTS) \
-            and bool(parse_stamp(record["lastSeen"])) \
-            and (not record.get("noticeAt") or bool(parse_stamp(record["noticeAt"])))
-    except (KeyError, TypeError, ValueError):
-        return False
-
-
-def read_errors(state_dir, older=False):
-    """The records of errors.log (errors.log.1 with older=True), oldest first. A line that does not parse, or is
-    not a record as report() writes it (a bad byte, a hand edit), is skipped: it never stops the panel or report()."""
-    try:
-        with open(errors_path(state_dir, older), errors="replace") as source:
-            lines = source.readlines()
-    except (OSError, ValueError):
-        return []
-    records = []
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        if well_formed(record):
-            records.append(record)
-    return records
-
-
-def save_lines(path, records):
-    """JSON lines, written whole and then put in place (a reader never sees half a file), readable by this user only."""
-    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as out:
-        out.writelines(json.dumps(record, sort_keys=True) + "\n" for record in records)
-    os.replace(path + ".tmp", path)
-
-
-def write_errors(state_dir, records):
-    """errors.log, oldest first. Above ERRORS_MAX the oldest records (acknowledged ones first) go to errors.log.1,
-    which they replace, until errors.log is at most half of it."""
-    records = sorted(records, key=lambda record: record["lastSeen"])
-    sizes = [len(json.dumps(record, sort_keys=True)) + 1 for record in records]
-    if sum(sizes) > ERRORS_MAX:
-        order = sorted(range(len(records)), key=lambda i: (not records[i].get("acknowledged"), records[i]["lastSeen"]))
-        left, moved = sum(sizes), set()
-        for i in order:
-            if left <= ERRORS_MAX // 2:
-                break
-            moved.add(i)
-            left -= sizes[i]
-        save_lines(errors_path(state_dir, older=True), [record for i, record in enumerate(records) if i in moved])
-        records = [record for i, record in enumerate(records) if i not in moved]
-    save_lines(errors_path(state_dir), records)
-
-
-# The plist's guard (launchd/pr-watch.plist.template) writes this record itself when the scripts are gone (the app in the
-# Trash): no Python of pr-watch is left to run. Its key and id are report()'s for it (tests/test_install.py checks).
-SCRIPTS_GONE = "The watcher stopped: its scripts are gone (was PR Watch moved to the Trash without Uninstall?)"
-SCRIPTS_GONE_MARK = ".scripts-gone"
-
-
-def scripts_back(state_dir):
-    """The watcher runs again after its guard said its scripts were gone: that record (one line per time they went,
-    as the guard only appends) becomes one, marked recovered, and the guard may say it again the next time."""
-    marker = os.path.join(state_dir, SCRIPTS_GONE_MARK)
-    if not os.path.exists(marker):
-        return
-    key = error_key("watcher", SCRIPTS_GONE)
-
-    def fold(records):
-        same = [record for record in records if record.get("key") == key]
-        if len(same) > 1:
-            same[0].update(count=sum(int(record.get("count") or 1) for record in same), lastSeen=same[-1]["lastSeen"],
-                           detail=same[-1].get("detail"), acknowledged=False, acknowledgedAt=None)
-            records[:] = [record for record in records if record.get("key") != key or record is same[0]]
-    change_errors(state_dir, fold)
-    recovered("watcher", SCRIPTS_GONE, state_dir=state_dir)
-    with contextlib.suppress(OSError):
-        os.remove(marker)
-
-
-def change_errors(state_dir, change):
-    """change(records) on errors.log under its lock, then the records written back: two processes (the watcher and
-    the dashboard) never lose each other's. Returns what change returned, or None when the state folder is gone
-    (uninstall --purge: it is not made again here) or the lock stayed taken for 5 s."""
-    if not state_dir or not os.path.isdir(state_dir):
-        return None
-    with open(errors_path(state_dir) + ".lock", "a") as lock:
-        for _ in range(100):
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                time.sleep(0.05)
-        else:
-            return None
-        records = read_errors(state_dir)
-        result = change(records)
-        write_errors(state_dir, records)
-        return result
-
-
-def report(source, severity, message, detail=None, fix_hint=None, link=None, state_dir=None, at=None, repo=None,
-           recovers=False, quiet=False, group=None):
-    """Records one error in <state_dir>/errors.log (the dashboard's Errors panel) and returns its record, or None
-    when it could not be written. Never raises: a failure to report must not stop what failed.
-
-    One record per distinct error (error_key: the source, the repo, and the message without its numbers, ids and
-    times): a repeat counts up, moves lastSeen and keeps the newest message, detail, fix hint and link. source: the
-    part that failed ("watcher", "dashboard", "updates", "reference repos", "settings", "background job", "setup",
-    "team presets", "background reviews", "review passes", "health", "release", "desktop app"); severity: info,
-    warning, error or critical; repo: the name of the repo it is about, if any. Tokens and passwords are blanked out
-    first. The record returned has "new": True for an error not seen before, or one that happens again after it
-    stopped. Such a comeback is no longer acknowledged, unless it was announced and is back before it stayed fixed STAYS_FIXED (fixing: the same
-    stretch). It stopped when recovered() was called for it; or, when the caller never calls recovered()
-    (recovers=False), when an hour went by without it. recovers=True: only recovered() says so, as a check every
-    hour or a Mac asleep is not a stop.
-
-    An error or critical one is also announced (next_notice): a notification the first time in each stretch, and
-    "still failing" every errors.still_failing_minutes while it goes on; announce_recovered() says it works again
-    once it stayed fixed STAYS_FIXED, so an error that comes and goes stays one stretch. The record keeps the last
-    announcement (notice, noticeAt), written under the same lock as the count, so the watcher and the dashboard
-    never announce one event twice; the dashboard shows it as a toast too. A critical error of the health check
-    that errors.log cannot take is announced all the same (unwritten). quiet=True: recorded, not announced (an
-    automatic update that failed is tried again by itself 30 min later, without a notification).
-
-    group: one record for one failure met in several places (network_failure: "offline:<host>"), whatever the
-    message: `repo` then names the place, and the record lists the places of this stretch after its message."""
-    try:
-        at = at or clock().strftime(STAMP)
-        config = settings_or_defaults()
-        state_dir = state_dir or config["state_dir"]
-        message = one_line(redact(str(message or "(no message)")))
-        detail = redact(str(detail)).strip() if detail else None
-        if detail and len(detail) > DETAIL_MAX:
-            detail = "…" + detail[-DETAIL_MAX:]              # a traceback ends with what matters
-        key = group_key(source, group) if group else error_key(source, message, repo)
-        fields = {"severity": severity if severity in SEVERITIES else "error", "message": message, "detail": detail,
-                  "fixHint": one_line(redact(fix_hint)) if fix_hint else None, "lastSeen": at,
-                  "link": redact(link) if isinstance(link, str) and re.match(r"https?://", link) else None}
-
-        def add(records):
-            record = next((found for found in records if found.get("key") == key), None)
-            if record is None:
-                record = {"id": hashlib.sha1(key.encode()).hexdigest()[:12], "key": key, "source": source,
-                          "count": 0, "firstSeen": at, "acknowledged": False, "acknowledgedAt": None}
-                records.append(record)
-                new = True
-            else:                                       # it stopped: recovered since, or quiet for an hour
-                new = (record.get("recoveredAt") or "") >= record["lastSeen"] \
-                    or not recovers and parse_stamp(at) - parse_stamp(record["lastSeen"]) > REOPEN_AFTER
-            if new and not fixing(record, at):          # a new stretch: announced afresh, and no longer acknowledged
-                record.update(acknowledged=False, acknowledgedAt=None, notice=None, noticeAt=None, failingSince=at,
-                              places=[])
-            record.update(fields, count=int(record.get("count") or 0) + 1, recoveredAt=None)
-            if group:
-                places = record.get("places")
-                places = [place for place in places if isinstance(place, str)] if isinstance(places, list) else []
-                record["places"] = places + [repo] if repo and repo not in places else places
-                if record["places"]:
-                    record["message"] = f"{message} ({', '.join(record['places'])})"
-            notice = None if quiet else next_notice(record, at, config)
-            if notice:
-                record.update(notice=notice, noticeAt=at)
-            return dict(record, new=new, announce=bool(notice) and not same_cause(records, record))
-        try:
-            record = change_errors(state_dir, add)
-        except OSError:                                 # errors.log cannot be written: read-only folder, full disk
-            return unwritten(key, source, fields, at, state_dir, config)
-        if record and record["announce"]:
-            announce(record, state_dir, config)
-        return record
-    except Exception:                                   # reporting never breaks the caller
-        return None
-
-
-def recovered(source, message, state_dir=None, at=None, repo=None, prefix=False, but=None, group=None):
-    """The error `message` of `source` (about `repo`) works again (the watcher saw that step run fine): its record
-    says since when, and once acknowledged it comes back the next time it happens. prefix=True: every error of
-    `source` whose message starts with `message`, but the one whose message is `but` (a part that fails in another
-    way now). group: the record of that group (report), whatever the message. One that was announced is announced
-    again once it stays fixed (announce_recovered). Never raises."""
-    key = group_key(source, group) if group else error_key(source, one_line(redact(str(message))), repo)
-    kept = error_key(source, one_line(redact(str(but))), repo) if but else None
-
-    def matches(found):
-        return (found.startswith(key) if prefix else found == key) and found != kept
-
-    def mark(records):
-        when = at or clock().strftime(STAMP)
-        for record in records:
-            if matches(record.get("key") or "") and not record.get("recoveredAt"):
-                record["recoveredAt"] = when
-    try:
-        for found in [found for found in UNWRITTEN if matches(found)]:
-            del UNWRITTEN[found]
-        state_dir = state_dir or settings_or_defaults()["state_dir"]
-        if any(matches(record.get("key") or "") and not record.get("recoveredAt")
-               for record in read_errors(state_dir)):   # nothing to mark: no lock, no write
-            change_errors(state_dir, mark)
-    except Exception:                                   # reporting never breaks the caller
-        pass
-
-
-# ---------- announcing errors: a notification, and a toast on the dashboard ----------
-
-NOTICE_SEVERITIES = ("error", "critical")              # a warning or an info shows only in the Errors panel
-SAME_CAUSE = timedelta(minutes=10)                     # errors with one cause announced this close: one notification
-STAYS_FIXED = timedelta(minutes=10)                    # an announced error fixed this long is announced as working
-                                                       # again; one back before that goes on in the same stretch
-GH_COMMAND = re.compile(r"^gh [^:]*: ")                # what gh() puts in front of a failure: "gh pr list: "
-UNWRITTEN = {}                                         # error key -> its last announcement, for a critical error of
-                                                       # the health check errors.log could not take (this process)
-
-
-def fixing(record, at):
-    """True while an announced error works again but has not stayed so STAYS_FIXED: "works again" is not said
-    yet, and if it happens again now, that is the same stretch (no new "failed", "still failing" keeps its time)."""
-    return record.get("notice") in ("failing", "still") and bool(record.get("recoveredAt")) \
-        and parse_stamp(at) - parse_stamp(record["recoveredAt"]) < STAYS_FIXED
-
-
-def announce_recovered(state_dir=None, at=None):
-    """Announces "works again" for each announced error that stayed fixed STAYS_FIXED since recovered() said so.
-    The watcher calls it after each check, the dashboard's health check every 5 min. Never raises."""
-    at = at or clock().strftime(STAMP)
-
-    def fixed(record):
-        return record.get("notice") in ("failing", "still") and bool(record.get("recoveredAt")) \
-            and not fixing(record, at)
-
-    def mark(records):
-        told = []
-        for record in records:
-            if fixed(record):
-                record.update(notice="recovered", noticeAt=at)
-                if not same_cause(records, record):
-                    told.append(dict(record))
-        return told
-    try:
-        config = settings_or_defaults()
-        state_dir = state_dir or config["state_dir"]
-        if any(fixed(record) for record in read_errors(state_dir)):   # nothing to say: no lock, no write
-            for record in change_errors(state_dir, mark) or []:
-                announce(record, state_dir, config)
-    except Exception:                                   # reporting never breaks the caller
-        pass
-
-
-def unwritten(key, source, fields, at, state_dir, config):
-    """A critical error of the health check that errors.log cannot take (the state folder read-only, the disk full)
-    is announced all the same: the first time, then "still failing" as a recorded one. Its last announcement is kept
-    in this process (the dashboard runs the health check every 5 min, and its State folder line names the cause);
-    recovered() forgets it. Not the watcher's: each check is a new process, and would announce it again. Returns
-    None: nothing is recorded."""
-    if fields["severity"] != "critical" or source != "health":
-        return None
-    last = UNWRITTEN.get(key)
-    every = still_failing_minutes(config)
-    if last and not (every and parse_stamp(at) - parse_stamp(last["noticeAt"]) >= timedelta(minutes=every)):
-        return None
-    record = dict(fields, id=hashlib.sha1(key.encode()).hexdigest()[:12], key=key, source=source, noticeAt=at,
-                  notice="still" if last else "failing", failingSince=last["failingSince"] if last else at)
-    UNWRITTEN[key] = record
-    announce(record, state_dir, config)
-    return None
-
-
-def settings_or_defaults():
-    """The config, or last_good() when config.json cannot be read (reporting that must still work)."""
-    try:
-        return load(allow_missing=True)
-    except Exception:
-        return last_good()
-
-
-def still_failing_minutes(config):
-    try:
-        return max(0, int(config["errors"]["still_failing_minutes"]))
-    except (KeyError, TypeError, ValueError):
-        return ERRORS_DEFAULTS["still_failing_minutes"]
-
-
-def next_notice(record, at, config):
-    """What to announce about a record just counted: "failing" (not announced yet in this stretch), "still" (still
-    failing still_failing_minutes after the last announcement; not once acknowledged: you know), or None. Only an
-    error or critical one."""
-    if record.get("severity") not in NOTICE_SEVERITIES:
-        return None
-    if record.get("notice") in (None, "recovered") or not record.get("noticeAt"):
-        if "notice" not in record and record.get("acknowledged"):   # from before notifications, acknowledged: you know
-            return None
-        return "failing"
-    every = still_failing_minutes(config)
-    if record.get("acknowledged") or not every:
-        return None
-    return "still" if parse_stamp(at) - parse_stamp(record["noticeAt"]) >= timedelta(minutes=every) else None
-
-
-def cause(record):
-    """What errors must share to be one notification: gh logged out on a host, or GitHub down (their fix hint names
-    the host); else the same failure in another step or repo, whatever gh command met it ("web watch failed: gh pr
-    list: X", "web: GitHub read failed: gh api repos/acme/web: X"). A fix hint that fits any error ("It is tried
-    again at the next check.") joins nothing."""
-    message = record.get("message") or ""
-    if failure_kind(message) in ("auth", "down", "offline") and record.get("fixHint"):
-        return record["fixHint"]
-    return error_key("", GH_COMMAND.sub("", message.split(" failed: ", 1)[-1]))
-
-
-def same_cause(records, record):
-    """True when another error with the same cause and severity got the same announcement in the last 10 minutes:
-    gh logged out fails every repo's steps at once, and one notification says it. The record still keeps its
-    announcement (the dashboard's toast counts them all)."""
-    same = (cause(record), record.get("severity"), record.get("notice"))
-    at = parse_stamp(record["noticeAt"])
-    return any(other is not record and other.get("noticeAt")
-               and (cause(other), other.get("severity"), other.get("notice")) == same
-               and abs(at - parse_stamp(other["noticeAt"])) <= SAME_CAUSE for other in records)
-
-
-def notice_text(record):
-    """(text, subtitle) of a record's announcement: the notification and the dashboard's toast."""
-    name, message = record.get("severity", "error").capitalize(), record["message"]
-    if record.get("notice") == "recovered":                 # "web watch failed: HTTP 500" -> "web watch works again"
-        failed = message.split(" failed", 1)[0] if " failed" in message else None
-        return (f"{failed} works again" if failed else f"Fixed: {message}"), f"Recovered · {record['source']}"
-    if record.get("notice") == "still":                     # its time as said when it is sent (noticeAt)
-        since = when(record.get("failingSince") or record["firstSeen"], parse_stamp(record["noticeAt"]))
-        return f"Still failing since {since}: {message}", f"{name} · {record['source']}"
-    return message, f"{name} · {record['source']}"
-
-
-def notifications_on(config, state_dir=None):
-    """The Notifications switch: config "notifications", and no .pr-watchd.no-notify in the state folder."""
-    return bool(config.get("notifications", True)) and not os.path.exists(
-        os.path.join(state_dir or config["state_dir"], ".pr-watchd.no-notify"))
-
-
-def announce(record, state_dir, config):
-    """One notification for a record's announcement, while the Notifications switch is on and in the working hours
-    (at the announcement's time); a critical error also with it off, and at night (Manual too). None while shut
-    down. A newer one about the same error replaces the older (terminal-notifier's
-    group); a click opens its link."""
-    here = dict(config, state_dir=state_dir or config["state_dir"])
-    if off_state(here):                                # shut down: no notification at all
-        return
-    when = parse_stamp(record["noticeAt"]) if record.get("noticeAt") else None
-    if record.get("severity") != "critical" and (not notifications_on(config, state_dir)
-                                                 or after_hours(config, when)):
-        return                                         # outside the working hours only a critical one
-    text, subtitle = notice_text(record)
-    notify(config, text, url=record.get("link"), group=f"pr-watch-error-{record['id']}", subtitle=subtitle)
-
-
-def notices(state_dir, since):
-    """The announcements made since `since` (a stamp), oldest first: the dashboard's toasts."""
-    found = [record for record in read_errors(state_dir) if (record.get("noticeAt") or "") > since]
-    return [{"id": record["id"], "notice": record["notice"], "at": record["noticeAt"],
-             "severity": record.get("severity"), "text": notice_text(record)[0]}
-            for record in sorted(found, key=lambda record: record["noticeAt"])]
-
-
-def acknowledge(state_dir, ids=None, at=None):
-    """Acknowledges the records with these ids (None: every open one). Returns how many it acknowledged."""
-    at = at or clock().strftime(STAMP)
-
-    def mark(records):
-        done = 0
-        for record in records:
-            if not record.get("acknowledged") and (ids is None or record["id"] in ids):
-                record.update(acknowledged=True, acknowledgedAt=at)
-                done += 1
-        return done
-    return change_errors(state_dir, mark) or 0
-
-
-def resolved(record):
-    """True once a record needs nothing from you: acknowledged, or working again (recovered)."""
-    return bool(record.get("acknowledged") or record.get("recoveredAt"))
-
-
-def errors_summary(state_dir):
-    """{"open": how many records are open (not resolved), "worst": their highest severity or None}: the Errors
-    badge."""
-    ranks = [SEVERITIES.index(record["severity"]) if record.get("severity") in SEVERITIES else 2
-             for record in read_errors(state_dir) if not resolved(record)]
-    return {"open": len(ranks), "worst": SEVERITIES[max(ranks)] if ranks else None}
-
-
-def error_text(record):
-    """One record as plain text: Copy details on the dashboard, and `prwatch.py errors`."""
-    lines = [f"[{record.get('severity')}] {record.get('source')}: {record.get('message')}",
-             ("once" if record.get("count") == 1 else f"{record.get('count')} times")
-             + f", first seen {record.get('firstSeen')}, last seen {record.get('lastSeen')}"
-             + (f", recovered {record['recoveredAt']}" if record.get("recoveredAt") else "")
-             + (f", acknowledged {record['acknowledgedAt']}" if record.get("acknowledged") else "")]
-    if record.get("fixHint"):
-        lines.append(f"Fix: {record['fixHint']}")
-    if record.get("link"):
-        lines.append(f"Link: {record['link']}")
-    if record.get("detail"):
-        lines += ["Detail:", record["detail"]]
-    return "\n".join(lines)
 
 
 # ---------- support bundle: what a bug report needs, in one zip ----------
@@ -1867,126 +1307,6 @@ def support_bundle(config, about=None, at=None):
 
 
 # ---------- gh ----------
-
-def gh_env(host):
-    env = dict(os.environ)
-    env["GH_HOST"] = host
-    return env
-
-
-def one_line(text, limit=300):
-    """An error text on one line (gh prints hints on extra lines; a log keeps one line per entry)."""
-    return " ".join(str(text).split())[:limit]
-
-
-# A failure on the way to GitHub, not an answer from it: tried again. "dial tcp …: i/o timeout", a reset, a DNS
-# failure, gh's "error connecting to", GitHub's 502/503/504.
-TRANSIENT = re.compile(r"timeout|timed out|deadline exceeded|connection reset|connection refused|no such host"
-                       r"|could not resolve host|\beof\b|error connecting to|network is unreachable|dial tcp"
-                       r"|http 50[234]\b", re.I)
-NEVER_SENT = re.compile(r"dial tcp|no such host|could not resolve host|connection refused|error connecting to"
-                        r"|network is unreachable|tls handshake", re.I)   # the request never reached GitHub
-sleep = time.sleep                                     # the wait between tries; the tests replace it
-UNREACHED = {}                                         # host -> when a call to it failed after all its tries
-UNREACHED_FOR = 60                                     # seconds the other calls to that host try once: a cycle of
-                                                       # many calls does not wait 14 s for each
-# One check of the watcher gives up on a host at the first call that cannot reach it: host -> that call's error, and
-# every later call to that host in the same check fails at once with it (no wait, no retries). None: not in a check
-# (the dashboard, a pass). The watcher sets it for its check; its watch-prs.py gets PR_WATCH_GIVE_UP=1.
-OUT_OF_REACH = {} if os.environ.get("PR_WATCH_GIVE_UP") == "1" else None
-
-
-def transient(text):
-    """True when a gh failure is the network's, worth another try: never a 4xx, a GraphQL error answer or bad JSON."""
-    text = str(text)
-    return bool(TRANSIENT.search(text)) and not re.search(r"(?i)http 4\d\d\b|graphql:", text)
-
-
-def out_of_reach(text):
-    """True when a failure says this Mac cannot reach the host (a timeout, a refused or reset connection, a DNS
-    failure), not an answer from GitHub (a 5xx is GitHub's side: it answers, and fast). The command in front of it
-    ("gh api graphql: ") is not read as a GraphQL answer."""
-    text = GH_COMMAND.sub("", one_line(text))
-    return transient(text) and failure_kind(text) == "offline"
-
-
-def give_up(host, text):
-    """In a check of the watcher (OUT_OF_REACH): a call to `host` failed on the network; the check's later calls to it
-    fail at once with this error. Never for a rate limit: GraphQL's and the REST API's are separate, so the other
-    calls may still answer."""
-    if OUT_OF_REACH is not None and host not in OUT_OF_REACH and out_of_reach(text):
-        OUT_OF_REACH[host] = one_line(text)
-
-
-def reach(host):
-    """Raises the error of the call that could not reach `host` earlier in this check of the watcher."""
-    if OUT_OF_REACH and host in OUT_OF_REACH:
-        raise RuntimeError(OUT_OF_REACH[host])
-
-
-def backoff():
-    """The waits before the 2nd, 3rd and 4th try: 2, 4 and 8 s, each ±25 %. PR_WATCH_BACKOFF: the first one
-    (the tests: 0)."""
-    try:
-        first = float(os.environ.get("PR_WATCH_BACKOFF", 2))
-    except ValueError:
-        first = 2.0
-    return [first * 2 ** i * random.uniform(0.75, 1.25) for i in range(3)]
-
-
-def gh_run(host, args, payload=None, timeout=120):
-    """Runs gh against one GitHub host and returns its finished process. A call that fails on the network
-    (transient) is tried again after about 2, 4 and 8 s: a read always, a write only when it never reached GitHub
-    (NEVER_SENT; one that timed out after it was sent may have landed: the next check sees what is there). The
-    timeout counts for all the tries; one that runs out is a network failure too. In a check of the watcher, a host
-    out of reach is given up on (OUT_OF_REACH). Raises RuntimeError with gh's error when the last try fails. A plain
-    REST read is asked with the ETag of its last answer (ghreads): unchanged, a 304, it gives the kept answer."""
-    import ghreads                                     # it imports this module back: here, not at the top
-    reach(host)
-    deadline, waits = time.monotonic() + timeout, backoff()
-    if time.monotonic() - UNREACHED.get(host, -UNREACHED_FOR) < UNREACHED_FOR:
-        waits = []                                     # just out of reach after all its tries: once, then the error
-    write, read = ghreads.is_write(args), ghreads.conditional(host, args)
-    while True:
-        try:
-            result = subprocess.run(["gh", *(read.args if read else args)], input=payload, capture_output=True,
-                                    text=True, env=gh_env(host), timeout=max(1.0, deadline - time.monotonic()))
-        except subprocess.TimeoutExpired:              # no answer in time: nothing is left for another try
-            UNREACHED[host] = time.monotonic()
-            failure = f"gh {' '.join(args[:2])}: timed out after {round(timeout)} s"
-            give_up(host, failure)
-            raise RuntimeError(failure) from None
-        result = read.answer(result) if read else result   # a 304: the kept answer; the head taken off
-        if result.returncode == 0:
-            UNREACHED.pop(host, None)
-            return result
-        failure = result.stderr
-        again = transient(failure) and not (write and not NEVER_SENT.search(failure))
-        if not again or not waits or time.monotonic() + waits[0] >= deadline:
-            if again:                                  # out of tries on the network: the host is out of reach
-                UNREACHED[host] = time.monotonic()
-            failure = f"gh {' '.join(args[:2])}: {one_line(failure)}"
-            give_up(host, failure)
-            raise RuntimeError(failure)
-        sleep(waits.pop(0))
-
-
-def gh(host, *args, payload=None, timeout=120):
-    """Runs gh against one GitHub host and returns parsed JSON (or None for an empty answer); gh_run's retries."""
-    result = gh_run(host, args, payload=payload, timeout=timeout)
-    if not result.stdout.strip():
-        return None
-    try:
-        return json.loads(result.stdout)
-    except ValueError:                                 # half an answer, an HTML error page: one plain line
-        raise RuntimeError(f"gh {' '.join(args[:2])}: GitHub's answer is not JSON: "
-                           f"{one_line(result.stdout, 120)}") from None
-
-
-def gh_text(host, *args, timeout=30):
-    """Runs gh against one host and returns its plain output (for --jq answers that are not JSON); gh_run's retries."""
-    return gh_run(host, args, timeout=timeout).stdout.strip()
-
 
 def gh_login(host, timeout=20):
     """The login gh posts as on this host: `gh api user --jq .login`. Raises when gh is not logged in there."""
@@ -2279,15 +1599,6 @@ def tidy(repo, state_dir=None, checked=False):
     return lines, failures, None
 
 
-def log_action(state_dir, line, name="actions.log"):
-    """One line in <state_dir>/actions.log (or `name`). Never raises: the folder may be gone (uninstall --purge)."""
-    try:
-        with open(os.path.join(state_dir, name), "a") as log:
-            log.write(f"{now()} {one_line(line, 1000)}\n")
-    except OSError:
-        pass
-
-
 # ---------- plain words for log lines ----------
 
 def describe(text, source="event"):
@@ -2529,6 +1840,12 @@ def applescript_text(text):
     return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+def notifications_on(config, state_dir=None):
+    """The Notifications switch: config "notifications", and no .pr-watchd.no-notify in the state folder."""
+    return bool(config.get("notifications", True)) and not os.path.exists(
+        os.path.join(state_dir or config["state_dir"], ".pr-watchd.no-notify"))
+
+
 NOTIFY_SOURCE = "notifications"                        # the Errors panel's source of a notification that failed
 APP_OFF = "notifications for PR Watch are off: turn them on in System Settings → Notifications → PR Watch"
 
@@ -2710,16 +2027,6 @@ CLAIM_TTL = timedelta(hours=2)                         # a claim older than this
 OWNER_SILENCE = timedelta(minutes=3)                   # a watch owner silent this long hands over
 
 
-def clock():
-    """Now, or the tests' clock PR_WATCH_NOW: an ISO stamp, or a file holding one (a running process then
-    sees the time move when the test rewrites the file)."""
-    fixed = os.environ.get("PR_WATCH_NOW")
-    if fixed and os.path.isfile(fixed):
-        with open(fixed) as source:
-            fixed = source.read().strip()
-    return parse_stamp(fixed) if fixed else datetime.now(timezone.utc)
-
-
 def claims_dir(config):
     return os.path.join(config["state_dir"], "claims")
 
@@ -2866,6 +2173,36 @@ def print_health():
         if line["level"] != "green" and line.get("fix"):
             print(f"      fix: {line['fix']}")
     return 1 if any(line["level"] == "red" for line in lines) else 0
+
+
+# ---------- the host: core's services and the features plugged into it (ARCHITECTURE.md) ----------
+
+def kept_answers(host, args):
+    """core.github's kept answers of plain REST reads: ghreads (it imports this module back: here, not at the top)."""
+    import ghreads
+    return ghreads.conditional(host, args)
+
+
+def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None):
+    """The host's notify: one notification by the rule every part keeps. None while shut down; with the
+    Notifications switch off, or outside the working hours at `at` (now when None), only a critical one."""
+    if off_state(dict(config, state_dir=state_dir or config["state_dir"])):
+        return None
+    if not critical and (not notifications_on(config, state_dir) or after_hours(config, at)):
+        return None
+    return notify(config, text, url=url, group=group, subtitle=subtitle)
+
+
+github.KEPT = kept_answers
+HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
+            log=log_action)                            # clock and config through this module: a test's patch reaches them
+FEATURES = (errors_api,)                               # the plugins, each registered once (a feature off: left out)
+for feature in FEATURES:
+    feature.register(HOST)
+report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point
+acknowledge, announce_recovered, scripts_back = (functools.partial(found, HOST) for found in (
+    errors_api.acknowledge, errors_api.announce_recovered, errors_api.scripts_back))
+ERRORS_DEFAULTS = errors_api.DEFAULTS
 
 
 def main():

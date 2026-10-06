@@ -119,9 +119,7 @@ keeps it up while someone looks at it.
                            status: <state_dir>/refs.json, no git, no network)
     POST /api/refs/fetch   Fetch now: bin/refs.py sync (git fetch each one; never their files or branches), then
                            {"ok", "message", "repos"}
-    GET  /api/errors       <state_dir>/errors.log for the Errors panel, newest first, each record with its text for
-                           Copy details (prwatch.error_text), and the summary the Errors button's badge shows
-    POST /api/errors/acknowledge   {"ids": [...]} or {"all": true}: acknowledges those records; answers as GET does
+    GET  /api/errors, POST /api/errors/acknowledge   the Errors panel's: the errors feature's routes (bin/errors/)
     GET  /api/presets      the team presets: yours (<state_dir>/presets.json) first, then the built-in ones
                            (presets/default-presets.json; PR_WATCH_PRESETS: another file) you did not hide, each
                            with "builtIn"; the titles you hid, and what is wrong with either file (presets_answer).
@@ -354,6 +352,7 @@ SAVED_PORT, SAVED_TOKEN = saved_address()
 SAVED_PORT_WAIT = float(os.environ.get("PR_WATCH_PORT_WAIT") or 3)   # s a start waits for its saved port to free up
 TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.token_urlsafe(18)
 SERVER = None
+ROUTES = prwatch.HOST.routes()                           # the features' own addresses (the host's routes point)
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = {"requested": threading.Event(), "handed_over": threading.Event(), "once": threading.Lock()}
 last_request = time.time()
@@ -2267,13 +2266,6 @@ def setup_uninstall(purge=False, in_app=False):
 
 # ---------- the Errors panel ----------
 
-def errors_answer(message=None):
-    """errors.log for the panel: newest first, each with its text for Copy details, and the badge's summary."""
-    records = [dict(record, text=prwatch.error_text(record)) for record in reversed(prwatch.read_errors(WATCH_DIR))]
-    return {"ok": True, "message": message, "errors": records, "summary": prwatch.errors_summary(WATCH_DIR),
-            "path": prwatch.errors_path(WATCH_DIR)}
-
-
 def logs_folder():
     """(ok, message): the state folder, where every log is, opened in Finder on this Mac."""
     result = prwatch.outside(["open", WATCH_DIR], timeout=30)
@@ -2297,14 +2289,6 @@ def support_bundle(remote=False):
         prwatch.outside(["open", "-R", path], timeout=30)
     return True, (f"Support bundle saved on the Mac: {name}" + ("" if remote else ", shown in Finder")
                   + ". It has the logs and errors, tokens blanked out: attach it to a bug report.")
-
-
-def acknowledge(request):
-    ids = request.get("ids")
-    if not request.get("all") and not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
-        return {"ok": False, "message": "send {\"ids\": [...]} or {\"all\": true}"}
-    done = prwatch.acknowledge(WATCH_DIR, None if request.get("all") else set(ids))
-    return errors_answer(f"Acknowledged {done} error{'' if done == 1 else 's'}" if done else "Nothing to acknowledge")
 
 
 # ---------- health: the Errors panel's Health section, and the same check every 5 min ----------
@@ -2798,7 +2782,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urllib.parse.urlparse(self.path)
         path, query = parsed.path, urllib.parse.parse_qs(parsed.query)
-        if path == "/panel":
+        if ("GET", path) in ROUTES:                     # a feature's own address
+            self.send(*ROUTES["GET", path](query, WATCH_DIR))
+        elif path == "/panel":
             self.send(200, page("index.html").encode(), "text/html; charset=utf-8")
         elif path in ("/", "/index.html"):
             if not config_exists():
@@ -2828,8 +2814,6 @@ class Handler(BaseHTTPRequestHandler):
                             "errors": config_problems(raw)})
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(settings_now())})
-        elif path == "/api/errors":
-            self.send(200, errors_answer())
         elif path == "/api/presets":
             self.send(200, presets_answer())
         elif path == "/api/health":
@@ -2899,9 +2883,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/page-error":                   # the page could not start (startguard.js)
             self.send(200, pagestart.failed(request, report))
             return
-        if path == "/api/errors/acknowledge":
-            result = acknowledge(request)
-            self.send(200 if result["ok"] else 400, result)
+        if ("POST", path) in ROUTES:                    # a feature's own address
+            self.send(*ROUTES["POST", path](request, WATCH_DIR))
             return
         if path == "/api/phone":
             try:

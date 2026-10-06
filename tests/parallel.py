@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """Runs the tests side by side for tests/run.sh: one unittest process per job, several jobs at once.
 
-    tests/parallel.py                   every tests/test_*.py
-    tests/parallel.py test_server ...   those modules (or any unittest name, e.g. test_server.Changes)
+    tests/parallel.py                   every tests/test_*.py, and each feature's own bin/<feature>/tests/test_*.py
+    tests/parallel.py test_server ...   those modules (or any unittest name, e.g. test_server.Changes; a feature's
+                                        own by its name: errors.tests, errors.tests.test_plugin)
 
 A job is a part of one test class: every class is cut into parts of at most PART tests, dealt out in turn (the
 1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time. A class with a shared
@@ -25,6 +26,7 @@ The jobs' outputs come in a fixed order, each one whole, as soon as it and the j
 failed job's output comes at the end. The last lines add up every job in unittest's words: "Ran N tests in
 X.XXXs" (the wall time), then "OK" or "FAILED (failures=1)".
 """
+import glob
 import json
 import os
 import re
@@ -38,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
+BIN = os.path.join(REPO, "bin")
 PART = 6
 SHARED_PART = 12                                      # a class with a setUpClass: test_pages.Pages, test_app.Built ...
 TIMED = os.path.join(TESTS, "slowest.py")            # runs a job as -m unittest does, each test's seconds written down
@@ -56,11 +59,12 @@ def listing(names):
     modules, so it runs in a process of its own. A name that does not load is listed as it is, so its job shows the
     error."""
     sys.path.insert(0, REPO)
-    loader = unittest.TestLoader()
+    sys.path.append(BIN)                              # a feature's own tests: <feature>.tests.test_x
     if names:
-        suites = [("tests." + name, loader.loadTestsFromName("tests." + name)) for name in names]
+        suites = [(full(name), suite(name)) for name in names]
     else:
-        suites = [(None, loader.discover(TESTS, pattern="test_*.py", top_level_dir=REPO))]
+        suites = [(None, unittest.TestLoader().discover(folder, pattern="test_*.py", top_level_dir=top))
+                  for folder, top in [(TESTS, REPO)] + [(os.path.dirname(path), BIN) for path in feature_tests()]]
 
     def flat(suite):
         for item in suite:
@@ -72,6 +76,25 @@ def listing(names):
                 print(json.dumps({"id": failed, "class": failed}))
             else:
                 print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0], "shared": shared(test)}))
+
+
+def feature_tests():
+    """Each feature's own tests: bin/<feature>/tests/__init__.py, in order (ARCHITECTURE.md)."""
+    return sorted(glob.glob(os.path.join(BIN, "*", "tests", "__init__.py")))
+
+
+def full(name):
+    """A test name as unittest finds it: tests.<name>, but a feature's own (errors.tests...) as it is."""
+    first = name.split(".")[0]
+    return name if os.path.isfile(os.path.join(BIN, first, "tests", "__init__.py")) else "tests." + name
+
+
+def suite(name):
+    """unittest's tests of a name; a feature's whole tests folder (errors.tests) is discovered."""
+    folder = os.path.join(BIN, name.split(".")[0], "tests")
+    if name.endswith(".tests") and name.count(".") == 1 and os.path.isfile(os.path.join(folder, "__init__.py")):
+        return unittest.TestLoader().discover(folder, pattern="test_*.py", top_level_dir=BIN)
+    return unittest.TestLoader().loadTestsFromName(full(name))
 
 
 def shared(test):
@@ -212,7 +235,7 @@ def main(names):
                 print(head + "\n" + (output[:cut] if cut >= 0 else output).rstrip("\n"), flush=True)
             else:
                 print(f"{head} · FAILED, its output is at the end", flush=True)
-                failed.append((head, output, " ".join(name[len("tests."):] for name in ids)))
+                failed.append((head, output, " ".join(name.removeprefix("tests.") for name in ids)))
     except KeyboardInterrupt:
         pool.shutdown(cancel_futures=True)                          # the running jobs close their sandboxes first
         return 130

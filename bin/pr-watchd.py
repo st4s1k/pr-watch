@@ -51,7 +51,7 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
 two; Check now still checks. Such a check queues background reviews for the morning, and sends no notification:
-only a critical error notifies then (prwatch.announce); "Update available" waits for the hours.
+only a critical error notifies then (prwatch.notify_by_rule); "Update available" waits for the hours.
 
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
@@ -82,7 +82,7 @@ row / its own lastGoodAt, and "failing": each step that fails now ("api watch") 
 check's end kept): the page knows a check runs and what it met.
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
-the update step's too, fails at once with that error (prwatch.OUT_OF_REACH). The next check tries again.
+the update step's too, fails at once with that error (core.github.OUT_OF_REACH). The next check tries again.
 A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: one actions.log line and one
 errors.log record (failed(), failure_line(), log_recoveries()).
 Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
@@ -142,7 +142,7 @@ def append(name, line):
 
 
 def notify(text, url=None, group=None, subtitle=None):
-    """Outside the working hours none: only a critical error notifies then (prwatch.announce)."""
+    """Outside the working hours none: only a critical error notifies then (prwatch.notify_by_rule)."""
     if not prwatch.notifications_on(CONFIG, STATE) or prwatch.after_hours(CONFIG):
         return
     if dry_run:
@@ -259,7 +259,7 @@ def look_up_login(host, timeout=20):
 
 def probe_hosts():
     """The first call of a check to each host is short: who gh is logged in as there, PROBE_SECONDS at most (the
-    retries inside it). A host it cannot reach is given up on for the rest of the check (prwatch.OUT_OF_REACH): its
+    retries inside it). A host it cannot reach is given up on for the rest of the check (github.OUT_OF_REACH): its
     repos' steps fail at once with that error, so a check with the VPN off ends in about 10 s, not one timeout per
     call. The next check tries again."""
     for host in sorted({repo["host"] for repo in CONFIG["repos"]}):
@@ -360,7 +360,7 @@ def log_recoveries():
     """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
     worked in this one; every open record in errors.log of a step that worked in this one marked recovered, whatever
     its message (it may have failed in two ways, or two cycles ago); then "works again" for each announced error
-    that stayed fixed 10 min (prwatch.announce_recovered)."""
+    that stayed fixed 10 min (the host's check point: the errors feature)."""
     for key, line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
         if dry_run:
             print(f"RECOVERED {line}")
@@ -370,7 +370,7 @@ def log_recoveries():
         close_records(RAN_OK - set(HEALTH["failing"]))
         for host in reached_hosts(CONFIG.get("repos") or [], RAN_OK, HEALTH["failing"]):
             prwatch.network_recovered(host, STATE, at=now())
-        prwatch.announce_recovered(STATE, at=now())
+        prwatch.HOST.fire("check", CONFIG, STATE, now())   # the features' turn after a check (ARCHITECTURE.md)
 
 
 def close_records(worked):
@@ -405,7 +405,7 @@ def write_health(started, running=False):
     goes, after each repo: its repos so far over the last check's, "checking" and the hosts given up on so far
     ("unreachable"), the last check's times kept; the dashboard knows a check runs and what it met."""
     previous = prwatch.read_health(CONFIG)
-    unreachable = dict(prwatch.OUT_OF_REACH or {})
+    unreachable = dict(prwatch.github.OUT_OF_REACH or {})
     if running:
         if dry_run:
             return
@@ -546,7 +546,7 @@ def check_prs():
     reported = prwatch.read_state(reported_file, state_dir=STATE)
     AUTO["today"] = prwatch.auto_today(CONFIG)
     AUTO["background"] = background.active(CONFIG)[0]
-    prwatch.OUT_OF_REACH = {}                          # this check gives up on a host at its first network failure;
+    prwatch.github.OUT_OF_REACH = {}                   # this check gives up on a host at its first network failure;
                                                        # the update step after it too (its failure joins the host's record)
     probe_hosts()
     write_health(started, running=True)

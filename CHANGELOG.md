@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Lego foundation: a small host with hook points, features as plugins, a test kit, tests by changed files
+- **Added** ARCHITECTURE.md: three layers, calls go down only. Core (`bin/core/`) is the only part that touches the
+  outside world; a feature (`bin/<name>/`: `api.py`, `README.md`, its `tests/`) plugs into the host's hook points
+  (check, pr.changed, card.parts, routes, settings, errors); the watcher, the dashboard and the app shell only wire.
+  Nothing you see changes.
+- **Added** `bin/core/`: the clock, files, the log and GitHub (`gh_run` and its retries), moved out of prwatch.py,
+  the host (`core/host.py`), and stand-ins for tests (a clock that moves when told, a GitHub that answers from a
+  table). prwatch.py keeps every moved name, so its callers go on as before.
+- **Changed** The errors feature is the first plugin (`bin/errors/`): errors.log's records, when an error is
+  announced, the Errors panel's addresses (moved out of dashboard/server.py) and its settings' defaults. Every
+  failure reported goes through the host's errors point; the watcher's check fires the host's check point.
+- **Added** A test kit (`tests/kit.py`): a feature's tests plug it into a fake host and read what it did, in seconds,
+  with no install, dashboard or Chrome. The errors feature's own tests use it (`tests/run.sh errors.tests`).
+- **Added** `tests/run.sh --changed <path>…`: the tests that cover those files; every test when a source file maps to
+  none. `tests/test_layers.py` fails an import that goes up, into a feature's insides, or round in a circle.
+
 ## v1.89.2 · 2026-10-06
 
 ### The full suite keeps to its budget of dashboard starts again

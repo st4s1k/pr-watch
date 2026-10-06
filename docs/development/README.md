@@ -14,6 +14,8 @@ temp folder and fails if anything is left in it.
 ```bash
 tests/run.sh                      # everything: decisions, errors, server API, pages, installer, watcher, updates, reference repos, the app (about 36 min at TEST_JOBS=4)
 tests/run.sh test_server          # one module; also e.g. test_install.Installer.test_dry_run_changes_nothing
+tests/run.sh errors.tests         # a feature's own tests (bin/errors/tests/), on the test kit: seconds
+tests/run.sh --changed bin/errors/model.py   # the tests that cover those files (tests/changed.py)
 TEST_JOBS=1 tests/run.sh          # one job at a time
 ```
 
@@ -65,6 +67,10 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 
 The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guard tests hold them.
 
+- **Three layers** ([`ARCHITECTURE.md`](../../ARCHITECTURE.md)): `bin/core/` touches the outside world (the clock,
+  files, the log, GitHub) and imports only core; each feature is a plugin in `bin/<name>/` (`api.py`, `README.md`,
+  its `tests/` on the test kit `tests/kit.py`), the errors feature first; the rest of `bin/` and `dashboard/` only
+  wires. `tests/test_layers.py` fails an import that goes up, into a feature's insides, or round in a circle.
 - **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
   `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
   are one vendored file, `dashboard/vendor/preact-htm.js` (about 5 KB gzip); no npm, no build step.
@@ -81,7 +87,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
   component is not done without its states there; `tests/test_components.py` renders the gallery in every theme and
   fails on an error, a cut text or a colour too faint to read.
 - **The guard tests** (`tests/test_architecture.py`): the big files only shrink; `gh` is started only by
-  `prwatch.gh_run`; the time is read through `prwatch.clock()`; colours stay in the tokens; the page loads no more
+  `core/github.py`'s `gh_run`; the time is read through `core/clock.py`'s `clock()`; colours stay in the tokens; the page loads no more
   code than before. Each count is a ratchet in `tests/architecture.json`: when a change brings one down, run
   `python3 tests/test_architecture.py --lower` and commit the lower baseline with it. A new source file stays within
   400 lines.

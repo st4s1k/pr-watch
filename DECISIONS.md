@@ -1231,12 +1231,25 @@ shipped is in `CHANGELOG.md`.
   clock, files and the network are reached through one module each, which a test can swap.
   Why: the maintainer: "it would be your responsibility to keep everything modular and clean, and SOLID".
 - **Guard tests hold the code to it, as ratchets that only go down** (`tests/test_architecture.py`, baseline in
-  `tests/architecture.json`): the lines of the big files, `gh` started outside `prwatch.gh_run`, the time read
-  outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays
+  `tests/architecture.json`): the lines of the big files, `gh` started outside `core/github.py`'s `gh_run`, the time
+  read outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays
   within 400 lines; components reach the server only through `ui/api.js`, one per file, no shadow DOM, htm's `${…}`
   only. The big files (index.html, server.py, prwatch.py, background.py) only shrink: what an item touches moves out
   when that is reasonable; the move-outs are queue items, one component or module each, parents first.
   Why: the same; a rule that no test holds drifts.
+- **PR Watch is built as lego: three layers, features as plugins, tests by feature** (ARCHITECTURE.md). Core
+  (`bin/core/`) is the only part that touches the outside world, one module each, and imports only core. A feature
+  (`bin/<name>/`: `api.py`, `README.md`, `tests/`) imports core, its own modules and other features' `api` only,
+  and plugs into the host's hook points with `register(host)` (check, pr.changed, card.parts, routes, settings,
+  errors); turning it off is not registering it. The top (the watcher, the dashboard, the app shell) only wires, and
+  reaches a feature only through its `api`. `tests/test_layers.py` fails an import that goes up, into a feature's
+  insides, or round in a circle. A feature's tests run on the test kit (`tests/kit.py`: the host with core's fakes)
+  in seconds; `tests/run.sh --changed <path>…` runs the tests that cover a change. prwatch.py keeps every moved name
+  until its callers move, and wires the app's host (`HOST`, `FEATURES`). The errors feature is the first plugin.
+  Why: the maintainer (2026-10-06): "my goal is to improve development speed, remove coupling, independent
+  components can be tested and developed independently and in parallel, like legos, and decrease testing time",
+  "and make the code readable, with a beautifully simple and clear topology", "you see that we don't have to
+  retest the whole terminal code to test the dashboard?"; "yes" to the foundation.
 - **Speed and weight are budgets, measured by tests.** Third-party code only vendored, each library ≤ 10 KB gzip and
   ≤ 15 KB together of what always loads; a bigger one loads only when it is used. The store tells a component only
   about its own slice, and it renders again only when that changed. The dashboard's render of its data ≤ 150 ms, a

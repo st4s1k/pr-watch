@@ -26,6 +26,8 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(UNIT_HOME, "config.json")
 NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED            # the writers below inherit it too
 import prwatch  # noqa: E402
+from core import github  # noqa: E402
+from errors import model, records  # noqa: E402
 
 DOWN = "api block failed: gh api repos/acme/api/pulls/{pr}/reviews?per_page=100: error connecting to api.github.com"
 
@@ -97,8 +99,8 @@ class ErrorLog(unittest.TestCase):
         self.assertEqual(record["link"], "http://127.0.0.1:4000/?t=<secret>")
         self.assertIsNone(self.report("x", link="javascript:alert(1)")["link"], "only a web link")
         self.assertEqual(oct(os.stat(prwatch.errors_path(self.state)).st_mode & 0o777), "0o600")
-        long = self.report("a long traceback", detail="x" * prwatch.DETAIL_MAX + "\nthe line that matters")["detail"]
-        self.assertEqual((len(long), long[0], long.splitlines()[-1]), (prwatch.DETAIL_MAX + 1, "…", "the line that matters"))
+        long = self.report("a long traceback", detail="x" * model.DETAIL_MAX + "\nthe line that matters")["detail"]
+        self.assertEqual((len(long), long[0], long.splitlines()[-1]), (model.DETAIL_MAX + 1, "…", "the line that matters"))
 
     def test_rotation_keeps_the_newest_and_one_older_file(self):
         def error(minute):                                # eleven different errors (a number alone would be one)
@@ -107,11 +109,11 @@ class ErrorLog(unittest.TestCase):
             error(minute)
         prwatch.acknowledge(self.state, {self.records()[-1]["id"]})     # the newest, acknowledged: it goes first
         self.assertFalse(os.path.exists(prwatch.errors_path(self.state, older=True)))
-        self.addCleanup(setattr, prwatch, "ERRORS_MAX", prwatch.ERRORS_MAX)
-        prwatch.ERRORS_MAX = os.path.getsize(prwatch.errors_path(self.state)) + 100   # the next one goes over
+        self.addCleanup(setattr, records, "ERRORS_MAX", records.ERRORS_MAX)
+        records.ERRORS_MAX = os.path.getsize(prwatch.errors_path(self.state)) + 100   # the next one goes over
         error(10)
         kept, older = self.records(), self.records(older=True)
-        self.assertLessEqual(os.path.getsize(prwatch.errors_path(self.state)), prwatch.ERRORS_MAX // 2)
+        self.assertLessEqual(os.path.getsize(prwatch.errors_path(self.state)), records.ERRORS_MAX // 2)
         self.assertEqual(sorted(r["lastSeen"] for r in kept + older), [at(m) for m in range(11)], "each in one file")
         self.assertEqual(kept[-1]["lastSeen"], at(10), "the newest stays")
         self.assertIn(at(9), [r["lastSeen"] for r in older], "the acknowledged one went first")
@@ -361,7 +363,7 @@ class Notices(unittest.TestCase):
         for line in old:
             for field in ("notice", "noticeAt", "failingSince"):
                 line.pop(field, None)
-        prwatch.save_lines(prwatch.errors_path(self.state), old)
+        records.save_lines(prwatch.errors_path(self.state), old)
         open(NOTIFIED, "w").close()
         again = self.report(2)
         self.assertEqual((again["id"], again["acknowledged"], self.sent()), (record["id"], True, []), "you know")
@@ -562,7 +564,7 @@ class SpottyNetwork(unittest.TestCase):
         unreached = mock.patch.dict(prwatch.UNREACHED, clear=True)
         unreached.start()
         self.addCleanup(unreached.stop)
-        slept = mock.patch.object(prwatch, "sleep", self.slept.append)
+        slept = mock.patch.object(github, "sleep", self.slept.append)
         slept.start()
         self.addCleanup(slept.stop)
         self.state = tempfile.mkdtemp(dir=UNIT_HOME)
@@ -608,14 +610,14 @@ class SpottyNetwork(unittest.TestCase):
         """Item: with the VPN off every call of a check waited for its timeout. In a check of the watcher
         (OUT_OF_REACH), the host's later calls fail at once with the first one's error; a timeout that runs out says
         so; GitHub's own answers (a 502, a 404) give up on nothing; the dashboard (no check) never gives up."""
-        with mock.patch.object(prwatch, "OUT_OF_REACH", {}):
+        with mock.patch.object(github, "OUT_OF_REACH", {}):
             self.flaky("repos/acme/api", 1, "gh: Bad Gateway (HTTP 502)")
             with self.assertRaises(RuntimeError):
                 prwatch.gh("github.com", "api", "repos/acme/api", timeout=1)   # a 5xx: GitHub answered
             self.flaky("repos/acme/api", 1, "gh: Not Found (HTTP 404)")
             with self.assertRaises(RuntimeError):
                 prwatch.gh("github.com", "api", "repos/acme/api")
-            self.assertEqual(prwatch.OUT_OF_REACH, {})
+            self.assertEqual(github.OUT_OF_REACH, {})
             self.box.hosts(lambda h: h["github.com"].update(hang=3))
             with self.assertRaises(RuntimeError) as first:
                 prwatch.gh_login("github.com", timeout=1)
@@ -625,7 +627,7 @@ class SpottyNetwork(unittest.TestCase):
             with self.assertRaises(RuntimeError) as then:
                 prwatch.gh("github.com", "pr", "list", "-R", "acme/web", "--json", "number")
             self.assertEqual((str(then.exception), self.tries("") - before), (str(first.exception), 0))
-        self.assertIsNone(prwatch.OUT_OF_REACH, "outside a check of the watcher: nothing is given up on")
+        self.assertIsNone(github.OUT_OF_REACH, "outside a check of the watcher: nothing is given up on")
         prwatch.UNREACHED.clear()
         self.box.hosts(lambda h: h["github.com"].pop("hang"))
         self.assertEqual(prwatch.gh_login("github.com"), "octo-reviewer")

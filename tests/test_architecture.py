@@ -31,9 +31,9 @@ import inplace  # noqa: E402
 import pages  # noqa: E402
 
 MAX_LINES = 400                                          # a new source file: one job, a short read
-SOURCES = ("bin/*.py", "bin/*.sh", "dashboard/*.py", "dashboard/*.html", "dashboard/*.js", "dashboard/*.css",
-           "dashboard/ui/*.js", "dashboard/ui/*.css", "dashboard/ui/*/*.js", "dashboard/ui/*/*.css", "app/*.swift",
-           "install.sh", "uninstall.sh")
+SOURCES = ("bin/*.py", "bin/*/*.py", "bin/*/*/*.py", "bin/*.sh", "dashboard/*.py", "dashboard/*.html",
+           "dashboard/*.js", "dashboard/*.css", "dashboard/ui/*.js", "dashboard/ui/*.css", "dashboard/ui/*/*.js",
+           "dashboard/ui/*/*.css", "app/*.swift", "install.sh", "uninstall.sh")
 COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
 GH_RUN = re.compile(r"\[\s*\"gh\",")                   # a gh process started: ["gh", …]
 CLOCK = re.compile(r"datetime\.now\(|time\.time\(\)")
@@ -116,11 +116,11 @@ class Ratchet(unittest.TestCase):
 
     def test_gh_runs_only_from_the_github_module(self):
         self.assertLessEqual(self.now["gh_runs"], self.kept["gh_runs"],
-                             "a new gh call: go through prwatch.gh_run (the one place that starts gh)")
+                             "a new gh call: go through core/github.py's gh_run (the one place that starts gh)")
 
     def test_the_time_is_read_only_through_the_clock(self):
         self.assertLessEqual(self.now["clock_reads"], self.kept["clock_reads"],
-                             "a new datetime.now() or time.time(): use prwatch.clock() (tests can set it)")
+                             "a new datetime.now() or time.time(): use core/clock.py's clock(), or the host's (tests set it)")
 
     def test_colours_live_in_the_tokens(self):
         self.assertLessEqual(self.now["css_colours"], self.kept["css_colours"],
@@ -211,7 +211,9 @@ class ThirdParty(unittest.TestCase):
 def cache_left_on():
     """[path:line]: each script's first import of a pr-watch module (bin/, dashboard/) when no
     `sys.dont_write_bytecode = True` at the top level comes before it: that import saves a __pycache__ inside the app."""
-    ours = {os.path.splitext(os.path.basename(path))[0] for path in python_files()}
+    ours = {os.path.splitext(os.path.basename(path))[0] for path in python_files() if path.count("/") == 1} \
+        | {path.split("/")[1] for path in python_files()
+           if path.startswith("bin/") and path.count("/") == 2 and path.endswith("/__init__.py")}   # core, features
     found = []
     for path in python_files():
         tree = ast.parse(read(path))

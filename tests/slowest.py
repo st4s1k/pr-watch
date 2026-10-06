@@ -60,6 +60,7 @@ def main(args):
             print(f"     {seconds:6.1f} s  {test.removeprefix('tests.')}")
         return 0
     sys.path.insert(0, REPO)                          # the test names are tests.test_x...: as -m unittest finds them
+    sys.path.append(os.path.join(REPO, "bin"))       # a feature's own: errors.tests.test_x... (bin/errors/tests/)
     unittest.main(module=None, argv=["python3 -m unittest", *args], testRunner=Runner)
 
 

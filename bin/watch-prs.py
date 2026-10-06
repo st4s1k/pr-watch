@@ -129,7 +129,7 @@ bin/rebase.py), "# other <pr> <head> <lines> <base> <author> draft|ready" for ea
 (the conflict check: bin/conflicts.py), "# listed <pr> ..." when the PR list came back full (prwatch.PR_LIST_LIMIT:
 older open PRs may be missing from it), and "# reviews <pr> <JSON>" for each PR whose reviews it read (the cards'
 read of the same check takes them: bin/cardread.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
-"# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
+"# unreachable <host> <error>" for a host a call could not reach (core.github.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older one may hold "main", read
 by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/passmark.py).
 PR_WATCH_NOW=<ISO stamp, or a file holding one> fixes the clock of claim, heartbeat and owner (the tests).
@@ -1284,7 +1284,7 @@ def main():
                     print("# listed " + " ".join(map(str, sorted(listed))))
                 for number, reviews in sorted(reviewed.items()):   # the cards' read of this check reads them no more
                     print(f"# reviews {number} {json.dumps(reviews)}")   # (bin/cardread.py looked())
-            for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
+            for host, error in (prwatch.github.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
                 print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:
             for repo in config["repos"]:

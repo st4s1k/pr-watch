@@ -26,8 +26,8 @@ CWD = '/work/acme-invoices'
 CHANNEL = os.path.join(TICKETS, 'acme-invoices', 'ABC-100', 'CHANNEL-INVOICES-PLATFORM.md')
 
 
-def board(key='', facts=FACTS, tickets=TICKETS, pin_head=None, joined=(), regs=(), jira_seen=None):
-    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', pin_head, list(joined), list(regs), '', jira_seen)
+def board(key='', facts=FACTS, tickets=TICKETS, joined=(), regs=(), jira_seen=None):
+    return read.build(CWD, key, tickets, read.FakeFacts(facts), '12:52', list(joined), list(regs), '', jira_seen)
 
 
 def portable(data):
@@ -256,11 +256,11 @@ class Finding(unittest.TestCase):
         self.assertEqual(b['story']['key'], 'ABC-100')
         self.assertFalse(any(s['current'] for s in b['subtasks']))
 
-    def test_a_pin_ends_when_another_storys_branch_is_checked_out(self):
-        self.assertTrue(board('ABC-100', pin_head='feature/ABC-102')['pinned'])
-        b = board('ABC-100', pin_head='main')
-        self.assertFalse(b['pinned'])
-        self.assertEqual(b['story']['key'], 'ABC-100')
+    def test_a_pick_holds_whatever_branch_the_folder_is_on(self):
+        # two sessions share one folder: the other one's checkout must not undo this one's pick
+        for head in ('feature/ABC-102', 'feature/ABC-111', 'main'):
+            b = board('ABC-110', facts=facts_with(head=head))
+            self.assertEqual((b['story']['key'], b['pinned']), ('ABC-110', True))
 
     def test_nested_folders_are_found(self):
         folder = tempfile.mkdtemp()
@@ -424,7 +424,7 @@ class Jira(unittest.TestCase):
         self.assertIsNone(board()['jira'])                     # the board's main read: Jira is read apart
 
     def test_the_jira_read_alone(self):
-        j = read.jira_only(CWD, '', TICKETS, read.FakeFacts(FACTS), None, {})
+        j = read.jira_only(CWD, '', TICKETS, read.FakeFacts(FACTS), {})
         self.assertEqual((j['ok'], j['story'], j['new']), (True, 'ABC-100', 5))
 
     def test_a_comment_body_s_first_line(self):
@@ -450,36 +450,54 @@ class Slack(unittest.TestCase):
 
 
 class Stories(unittest.TestCase):
-    """The repo's stories, to pick one: every story folder under tickets/<service>, not epics, not no-ticket notes."""
+    """The stories of the repo's local branches, to pick one: each branch's key leads to its story folder."""
 
     def rows(self, b):
         return [(s['key'], s['status'], s['branches'], s['sessions'], s['this'], s['shown'], s['closed']) for s in b['stories']]
 
-    def test_the_branchs_story_first_then_the_latest_worked_then_the_newest_closed_last(self):
+    def test_one_row_per_story_of_a_local_branch_the_branch_s_story_first(self):
         b = board()
         self.assertEqual(self.rows(b), [
-            ('ABC-100', 'In Progress', 1, ['ABC-103 tests'], True, True, False),   # its subtask's session counts
-            ('ABC-110', 'Blocked', 1, [], False, False, False),                    # under its epic; a subtask's branch
-            ('ABC-120', '', 0, [], False, False, False),                           # only a WORK.md
-            ('ABC-130', 'Closed', 0, [], False, False, True),
+            ('ABC-100', 'In Progress', ['feature/ABC-102'], ['ABC-103 tests'], True, True, False),   # named after its subtask
+            ('ABC-110', 'Blocked', ['feature/ABC-111'], [], False, False, False),                    # under its epic; a subtask's branch
         ])
+        self.assertEqual(b['no_story'], ['feature/ABC-99', 'feature/ABC-98'])          # their keys have no story folder
         titles = {s['key']: s['title'] for s in b['stories']}
         self.assertEqual(titles['ABC-100'], 'INV-7: InvoiceIssued Reports the Revision It Reflects')
-        self.assertEqual(titles['ABC-120'], 'Archive invoices older than seven years')
         self.assertEqual({s['key']: s['subtasks'] for s in b['stories']}['ABC-110'], 2)
 
+    def test_several_branches_of_one_story_newest_first_and_closed_last(self):
+        local = ['feature/ABC-103', 'feature/ABC-130-fix', 'feature/ABC-120', 'feature/ABC-102', 'main']
+        b = board(facts=facts_with(local=local))
+        self.assertEqual([(s['key'], s['branches'], s['closed']) for s in b['stories']], [
+            ('ABC-100', ['feature/ABC-103', 'feature/ABC-102'], False),       # the checked-out branch's story first
+            ('ABC-130', ['feature/ABC-130-fix'], True),
+        ])
+        self.assertEqual(b['no_story'], ['feature/ABC-120'])     # only a WORK.md, no Jira export: no board to show
+
+    def test_a_session_named_after_a_story_is_on_it_whatever_the_folder_s_branch(self):
+        # Two sessions in one folder share its branch: the name tells which story each works on
+        sessions = [{'name': 'INV-8 credit notes', 'repo': 'acme-invoices', 'branch': 'feature/ABC-102'},
+                    {'name': 'helper', 'repo': 'acme-invoices', 'branch': 'feature/ABC-102'}]
+        rows, _ = read.story_list(TICKETS, 'acme-invoices', 'feature/ABC-102', '', ['feature/ABC-102', 'feature/ABC-111'], sessions)
+        self.assertEqual({r['key']: r['sessions'] for r in rows}, {'ABC-100': ['helper'], 'ABC-110': ['INV-8 credit notes']})
+
     def test_a_picked_story_is_shown_and_the_branchs_stays_marked(self):
-        b = board('ABC-110', pin_head='feature/ABC-102')
+        b = board('ABC-110')
         self.assertEqual(b['story']['key'], 'ABC-110')
         self.assertTrue(b['pinned'])
         self.assertEqual([s['key'] for s in b['stories'] if s['shown']], ['ABC-110'])
         self.assertEqual([s['key'] for s in b['stories'] if s['this']], ['ABC-100'])
+        # a story picked by key with no local branch is listed too
+        b = board('ABC-130')
+        self.assertEqual([(s['key'], s['branches'], s['shown']) for s in b['stories']][-1], ('ABC-130', [], True))
 
     def test_with_no_story_on_the_branch_the_stories_are_still_listed(self):
-        b = board(facts=NEW_TICKET)
+        b = board('ABC-120', facts=facts_with(head='main', local=['main', 'feature/ABC-111', 'feature/ABC-98']))
         self.assertFalse(b['ok'])
-        self.assertEqual(b['why'], 'no ticket key on this branch')
-        self.assertEqual([s['key'] for s in b['stories']], ['ABC-120', 'ABC-110', 'ABC-100', 'ABC-130'])   # newest key first
+        self.assertEqual(b['why'], 'no story folder for ABC-120')
+        self.assertEqual([s['key'] for s in b['stories']], ['ABC-110'])
+        self.assertEqual(b['no_story'], ['feature/ABC-98'])
         self.assertFalse(any(s['this'] or s['shown'] for s in b['stories']))
         self.assertNotIn('root', b)
 

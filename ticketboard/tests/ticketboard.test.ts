@@ -551,15 +551,25 @@ test('the jira card says why when Jira cannot be read', () => {
   expect(rows.find((r) => r.key === 'jira-h').segs.map((x) => x.t).join('')).toMatch(/^JIRA +no Jira credentials$/)
 })
 
-test('the stories view: s lists the repo\'s stories; a press shows that story\'s board; closed ones fold', async ($, on) => {
-  const { calls } = stubs(on)
+// A closed story with a local branch, and a branch whose key has no story folder
+const CLOSED_130 = { key: 'ABC-130', title: 'Retired export', status: 'Closed', kind: 'story', subtasks: 0, branches: ['feature/ABC-130-fix'],
+  sessions: [], this: false, shown: false, closed: true }
+const WORK_ONLY_120 = { key: 'ABC-120', title: 'Archive invoices older than seven years', status: '', kind: '', subtasks: 0, branches: ['feature/ABC-120'],
+  sessions: [], this: false, shown: false, closed: false }
+
+test('the stories view: s lists the stories of the local branches, each with its branches; a press shows its board; closed ones fold', async ($, on) => {
+  const { calls } = stubs(on, { board: { ...BOARD, stories: [...BOARD.stories, CLOSED_130] } })
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
   const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
   await ui.press({ key: 'view-stories' })
   await has(ui, /^STORIES/)
+  await has(ui, 'acme-invoices · local branches')
   await has(ui, /^this branch · ABC-103 tests/)
   await has(ui, /^Blocked/)
+  await has(ui, '⎇ ABC-102')
+  await has(ui, '⎇ ABC-111')
+  await has(ui, 'No story folder: ABC-99, ABC-98')
   expect((await ui.find({ key: 'pick-ABC-110' })).props.label).toMatch(/^ABC-110  INV-8: Credit Notes Name/)
   expect(await ui.find({ key: 'pick-ABC-130' })).toBeUndefined()
   await hasNot(ui, /^SUBTASK/)
@@ -581,7 +591,7 @@ test('picking the checked-out branch\'s own story follows the branch: no key is 
 })
 
 test('a story with no board keeps the pick and says why', async ($, on) => {
-  let answer: object = BOARD
+  let answer: object = { ...BOARD, stories: [...BOARD.stories, WORK_ONLY_120] }
   const { calls } = stubs(on, { board: () => answer })
   await start($)
   await $.command.run({ command: 'ticketboard', args: '' })
@@ -609,7 +619,7 @@ test('with no story on the branch, /ticketboard opens the stories to pick one', 
 
 test('every stories row fits, the title keeps room, and back to branch shows only on a pick', () => {
   const stories = [...BOARD.stories, { key: 'ABC-1234', title: 'A very long title '.repeat(8), status: 'Ready to Test for a long time', kind: 'story',
-    subtasks: 9, branches: 3, sessions: ['one session with a long name', 'two'], this: false, shown: false, closed: false }]
+    subtasks: 9, branches: ['feature/ABC-1234', 'feature/ABC-1235-a-very-long-suffix-for-a-follow-up', 'fix/ABC-1236'], sessions: ['one session with a long name', 'two'], this: false, shown: false, closed: false }]
   for (const columns of [60, 80, 95, 140]) {
     const nodes = board({ ...BOARD, stories }, columns, [], '', { view: 'stories', showClosed: true })
     for (const r of nodes[0].rows) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)

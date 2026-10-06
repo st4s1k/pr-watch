@@ -498,7 +498,9 @@ export default {
    "status": "In Progress",
    "kind": "story",
    "subtasks": 3,
-   "branches": 1,
+   "branches": [
+    "feature/ABC-102"
+   ],
    "sessions": [
     "ABC-103 tests"
    ],
@@ -512,36 +514,18 @@ export default {
    "status": "Blocked",
    "kind": "story",
    "subtasks": 2,
-   "branches": 1,
+   "branches": [
+    "feature/ABC-111"
+   ],
    "sessions": [],
    "this": false,
    "shown": false,
    "closed": false
-  },
-  {
-   "key": "ABC-120",
-   "title": "Archive invoices older than seven years",
-   "status": "",
-   "kind": "",
-   "subtasks": 0,
-   "branches": 0,
-   "sessions": [],
-   "this": false,
-   "shown": false,
-   "closed": false
-  },
-  {
-   "key": "ABC-130",
-   "title": "Totals round the wrong way",
-   "status": "Closed",
-   "kind": "bug",
-   "subtasks": 0,
-   "branches": 0,
-   "sessions": [],
-   "this": false,
-   "shown": false,
-   "closed": true
   }
+ ],
+ "no_story": [
+  "feature/ABC-99",
+  "feature/ABC-98"
  ],
  "jira": {
   "ok": true,

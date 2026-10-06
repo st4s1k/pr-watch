@@ -52,7 +52,19 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    thread stays readable. Tests: a reply with a code fence shows a code block; a long one is folded with Show all; a
    diff becomes its one folded line with the file count and the line counts.
 
-2. **After an update the dashboard server runs the new code, never a mix.** *(S · bug)* 2026-10-07: the dashboard
+2. **A push of locally read work is carried over only when the read settled every open finding; else it is read
+   again.** *(S · bug)* Reported 2026-10-07 by the session on PR #74 (the maintainer: "yes" to reporting it). The
+   review read the staged fix for f1 (bin/localreview.py read) but never marked f1 (it stopped on a question in its
+   window: the queued "The review answers your session itself"); the fix was amended and force-pushed (e1536a5 →
+   72ca6a9, range-diff "!": the patch changed); localreview.landed() found the push equal to the work read (same
+   patch id), moved the record with no new pass ("carried": {"from": e1536a5, "local": true}) and kept f1 open at its
+   old line though the fix sat at lines 102-103: "0 new, 0 fixed, 1 still open". The summary also said "No test run
+   on this head (last green run d1adc04, same patch)" though the patch had changed. Fix: landed() carries over only
+   when every finding open at the read has a verdict from it (fixed locally, not relevant, or still open said by the
+   review after the read); else the push gets a normal pass that checks the open findings against the new code. "same
+   patch" is said only when git range-diff gives "=" for that head. Tests: a push equal to the read with an unmarked
+   open finding gets a pass; with every finding marked it is carried; a changed patch never says "same patch".
+3. **After an update the dashboard server runs the new code, never a mix.** *(S · bug)* 2026-10-07: the dashboard
    server restarted at 21:58:58Z, nine seconds before the v1.91.4 files were in place (21:59:07Z): it kept the old
    background.py, whose lazy `import talkcarry` (renamed threadcarry in v1.91.4) failed two minutes later: "background
    failed: No module named 'talkcarry'", a red toast on the page. The queued "An update never swaps the files under a
@@ -60,6 +72,16 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    other long-running PR Watch process: the review timer) after the swap is complete, never before; a process that
    finds the installed version newer than the one it started with restarts itself at its next request. Tests: a
    restart begun before the swap waits for it; a server started on an older version restarts on its next request.
+
+4. **test_changed.Changed.test_a_core_file_runs_the_kits_tests_every_features_and_those_that_import_core fails on v1.92.0.** *(S · bug)* Found by the tests job, the full suite on release v1.92.0 (2026-10-07 02:00), and it fails alone too. First error: AssertionError: Lists differ: ['tes[28 chars]lugin', …. Alone: `tests/run.sh test_changed.Changed.test_a_core_file_runs_the_kits_tests_every_features_and_those_that_import_core`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+5. **test_native.Served.test_the_hand_is_for_links_only fails on v1.92.0.** *(S · bug)* Found by the tests job, the full suite on release v1.92.0 (2026-10-07 02:00), and it fails alone too. First error: AssertionError: Lists differ: ['.finding .thread .tmore summary { cursor: pointer; }'] != []. Alone: `tests/run.sh test_native.Served.test_the_hand_is_for_links_only`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+6. **test_pages.Pages.test_what_waits_for_a_review_is_the_queue_never_the_line fails on v1.92.0.** *(S · bug)* Found by the tests job, the full suite on release v1.92.0 (2026-10-07 02:00), and it fails alone too. First error: AssertionError: Lists differ: ['the line', 'the line'] != []. Alone: `tests/run.sh test_pages.Pages.test_what_waits_for_a_review_is_the_queue_never_the_line`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+7. **test_pages.Pages.test_each_findings_thread_shows_under_it_and_the_telling_line_where_the_channel_box_was fails on v1.92.0.** *(S · bug)* Found by the tests job, the full suite on release v1.92.0 (2026-10-07 02:00), and it fails alone too. First error: AssertionError: Lists differ: ['Cop[30 chars]ion…. Alone: `tests/run.sh test_pages.Pages.test_each_findings_thread_shows_under_it_and_the_telling_line_where_the_channel_box_was`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+8. **test_sessions.PassCommands.test_an_approval_the_lock_dropped_goes_up_again_and_the_note_stays_last fails on v1.92.0.** *(S · bug)* Found by the tests job, the full suite on release v1.92.0 (2026-10-07 02:00), and it fails alone too. First error: AssertionError: Lists differ: ['DISMISS', 'APPROVE', '…. Alone: `tests/run.sh test_sessions.PassCommands.test_an_approval_the_lock_dropped_goes_up_again_and_the_note_stays_last`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

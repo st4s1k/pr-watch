@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.91.5 · 2026-10-07
 
 ### The Stale main pill opens the PR, where Update branch is, not the run on main
 - **Fixed** A red Stale main pill opened the repo's Stale main run on main (a green run of main's push, nothing about

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that what waits for a review is the queue passes again
+- **Fixed** The test that no page, tour stop or doc says "the line" for the review queue failed since a wrong field
+  in Settings turns only itself red: the Settings docs called the line of fields to fix "the line at the top". They
+  now call it the "Not saved" line at the top; the test and its assertions are unchanged.
+
 ## v1.78.4 · 2026-10-06
 
 ### Auto-fix on each My PRs card is a toggle that stays on for that PR

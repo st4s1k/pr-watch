@@ -39,8 +39,6 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_pages.Pages.test_what_waits_for_a_review_is_the_queue_never_the_line fails on v1.77.5.** *(S · bug)* Found by the tests job, the full suite on release v1.77.5 (2026-10-06 03:58), and it fails alone too. First error: AssertionError: Lists differ: ['the line'] != []. Alone: `tests/run.sh test_pages.Pages.test_what_waits_for_a_review_is_the_queue_never_the_line`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

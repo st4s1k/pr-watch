@@ -491,6 +491,21 @@ def cost(pid):
     return round(total / 1e6, 2)
 
 
+def steps(pid, n=12):
+    """A runner session's last <n> steps, as live.py writes them beside its answer (<answer>.live): run-queue.sh keeps
+    the session's pid in <answer>.pid while it runs. The dev board's Watch."""
+    for f in glob.glob(os.path.join(T, "sessions", "*.pid")):
+        try:
+            if open(f).read().strip() != str(pid):
+                continue
+            path = f[:-4] + ".live" if os.path.exists(f[:-4] + ".live") else os.path.join(T, "live.log")   # a session
+            with open(path, errors="replace") as live:                                     # live.py began without it
+                return [l.rstrip("\n") for l in live.readlines()[-n:]]
+        except OSError:
+            continue
+    return []
+
+
 def sessions(table, tree):
     """The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug
     runner's) and the other Claude Code sessions in pr-watch's development folders (claude agents --json; the rest,
@@ -500,8 +515,8 @@ def sessions(table, tree):
         m = re.search(r"live\.py (\S+) (\S+)$", command)
         if m:
             labels[ppid] = m.group(2)
-    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": "bugs" if pid in tree else ""}
-           for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
+    own = [{"label": labels[ppid], "pid": pid, "minutes": s // 60, "cost": cost(pid), "lane": "bugs" if pid in tree else "",
+            "steps": steps(pid)} for pid, ppid, s, command in table if command.startswith("claude -p ") and ppid in labels]
     mine = {s["pid"] for s in own}
     try:
         agents = json.loads(run("claude", "agents", "--json") or "[]")

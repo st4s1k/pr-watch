@@ -30,7 +30,7 @@ Layout:
   or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
-  and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
+  Watch on each In flight card (its runner's Claude session, the last 12 steps, read only; live.py keeps each session's steps in <answer>.live), PR Watch's new error records handed to the session the board is open in as a prompt and then acknowledged in PR Watch (`runner/errorwatch.py`: new or failing again, open, one message per 10 min, none while the health check is red; its panel keeps what the board did not catch), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir

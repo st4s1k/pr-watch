@@ -33,8 +33,10 @@ export type Chain = { repo: string; base: string; nodes: StackNode[] }
 export type BarPart = { tone: Tone; steps: number }
 export type PrRef = { number: number; url: string; status: string; key: string }
 
-export type Channel = { name: string; sides: string; file: string; last: string; unanswered: string[] }
-export type Joined = { name: string; file: string; sides: string; me: string; last: string; new: string[]; state: string; watching: boolean }
+// A channel message not answered yet, or new for this session since it last wrote
+export type ChannelMsg = { from: string; to?: string; time: string; what: string }
+export type Channel = { name: string; sides: string; file: string; last: string; unanswered: ChannelMsg[] }
+export type Joined = { name: string; file: string; sides: string; me: string; last: string; new: ChannelMsg[]; state: string; watching: boolean }
 
 export type Session = {
   name: string; sessionId: string; pid?: number; cwd?: string; repo?: string; branch?: string

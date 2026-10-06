@@ -59,5 +59,6 @@ export const channels = {
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
   refresh: (): void => {},                                 // register.tsx: read the board again (a channel was joined)
+  refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)
 }

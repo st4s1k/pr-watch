@@ -2,17 +2,23 @@
 script (common.css, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
-policy runs inline code only). Then the saved theme, so the page paints in it, and the title."""
+policy runs inline code only). Then the saved theme, so the page paints in it, the words of each switch's "?"
+(bin/switchhelp.py), and the title."""
 import json
 import os
+import sys
 from html import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
+import switchhelp  # noqa: E402
+
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
-         "ui/shell/shell.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js", "ui/rebase/rebase.js",
-         "ui/whatsnew/whatsnew.js", "ui/duration/duration.js", "ui/pickmenu/pickmenu.js", "ui/channel/channel.js",
-         "ui/autofix/autofix.js", "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
+         "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
+         "ui/rebase/rebase.js", "ui/whatsnew/whatsnew.js", "ui/duration/duration.js", "ui/pickmenu/pickmenu.js",
+         "ui/channel/channel.js", "ui/autofix/autofix.js", "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
          "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/queuestart/queuestart.js",
          "ui/cardsteps/cardsteps.js", "ui/recency/recency.js", "ui/sessions/sessions.js", "ui/reviewmodels/reviewmodels.js",
          "ui/modelweek/modelweek.js")
@@ -20,7 +26,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/channel/channel.css",
           "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",
           "ui/findings/findings.css", "ui/cardsteps/cardsteps.css", "ui/sessions/sessions.css",
-          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css")
+          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
 COMMON_JS = ("common.js", "native.js")
 
@@ -47,4 +53,5 @@ def page(name, ui, title):
         if mark in html:
             html = html.replace(mark, text())
     html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints
+    html = html.replace("/*{{SWITCH_HELP}}*/{}", json.dumps(switchhelp.words()))
     return html.replace("{{TITLE}}", escape(title))

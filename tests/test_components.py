@@ -469,6 +469,62 @@ class Components(unittest.TestCase):
         return min(page.js(f"(() => {{ const t = performance.now(); {code}; return performance.now() - t; }})()")
                    for _ in range(TRIES))
 
+    def test_a_switch_s_question_circle_shows_what_it_does_and_never_flips_it(self):
+        """Item: a "?" after each switch's name (ui/switchhelp/). Hover, keyboard focus or a tap shows its words (on,
+        off, its default) in one tooltip inside the window; leaving, Escape or a tap elsewhere hides it; a click on
+        it never flips the switch it sits in. The panel's rows the same. Its words in every theme: the gallery test."""
+        tip = "[!$('swtip').hidden, $('swtip').textContent]"
+        inside = ("(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)"
+                  "($('swtip').getBoundingClientRect())")
+        over = "{0}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0"
+        count = "(() => { window.posts = 0; const realPost = post; post = (...a) => (posts++, realPost(...a)); })(); 0"
+        page = self.dashboard()
+        words = page.js("switchHelp.text('notifications')")
+        self.assertEqual([line[:5] for line in words.split("\n")[:2]] + words.split("\n")[2:], ["On: A", "Off: ", "On by default."])
+        notify = "document.querySelector('#notifySw .swhelp')"
+        page.js(over.format(notify))
+        self.assertEqual(page.js(tip), [True, words], "hover shows its words")
+        self.assertTrue(page.js(inside), "under the controls row, not cut at the window's top")
+        page.js(f"{notify}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
+        self.assertFalse(page.js(tip)[0], "leaving hides it")
+
+        before = page.js("$('notify').checked")
+        page.js(count)
+        page.js(f"{notify}.click(); 0")
+        self.assertEqual(page.js(f"[$('notify').checked, posts, {tip}[0]]"), [before, 0, True], "a tap shows it, the switch stays")
+        auto = "document.querySelector('#autoSw .swhelp')"
+        page.js(f"{over.format(auto)}; {auto}.click(); 0")
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_review')")], "a tap on another ? shows its own")
+        page.js("document.body.click(); 0")
+        self.assertFalse(page.js(tip)[0], "a tap elsewhere hides it")
+
+        page.js(f"{auto}.focus(); 0")
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_review')")], "keyboard focus shows it")
+        page.key("Escape", 27)
+        self.assertFalse(page.js(tip)[0], "Escape hides it")
+
+        last = "[...document.querySelectorAll('#repoList .swhelp')].pop()"   # the side column's right edge
+        page.js(over.format(last))
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_rebase')")])
+        self.assertTrue(page.js(inside), "kept inside the window at its right edge")
+        self.assertEqual(page.js("[...document.querySelectorAll('.switch')].filter(s => !s.closest('#settings')"
+                                 " && !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["hoursOn"],
+                         "every switch has its ?; Working hours' sits after its name, above it")
+        self.assertTrue(page.js("!!$('hoursHead').querySelector('.swhelp')"))
+
+        panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
+        rebase = "document.querySelector('#panelRebaseSw .swhelp')"
+        panel.js(over.format(rebase))
+        self.assertEqual(panel.js(tip), [True, panel.js("switchHelp.text('auto_rebase')")])
+        self.assertTrue(panel.js(inside), "the panel's last switch row: its words inside the panel")
+        self.assertTrue(panel.js(f"(c => (r => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === c)"
+                                 f"(c.getBoundingClientRect()))({rebase})"), "the ? lies over the row's switch: a click lands on it")
+        panel.js(count)
+        panel.js(f"{rebase}.click(); 0")
+        self.assertEqual(panel.js("[document.querySelector('#panelRebaseSw input').checked, posts]"), [False, 0],
+                         "a click on the row's ? does not flip the row")
+        self.assertEqual(page.errors() + panel.errors(), [])
+
     def test_the_render_budgets(self):
         """The spec's budgets: the dashboard's render of its data ≤ 150 ms, a change to one component's slice ≤ 16 ms
         (one frame), the panel's render ≤ 80 ms."""

@@ -1146,9 +1146,7 @@ function renderHeader() {
   const ar = state.autoReview || {enabled: true};
   $("autoReview").checked = ar.enabled;
   const limitsText = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
-  $("autoSw").title = ((state.background || {}).active ? "The watcher starts a Claude Code session in tmux for each PR to review, one at a time"
-    : "A coding-agent session reviews new events by itself") + (limitsText ? ` (${limitsText})` : "") + ". Off: you only get notified (no usage)"
-    + ((state.background || {}).active ? "; a pass already running finishes (Stop on its card ends it)." : ".");
+  $("autoSw").title = limitsText ? `Limits: ${limitsText}` : "";   // what it does: its ? (ui/switchhelp/)
   showHours(false);
   const count = $("autoCount");
   count.textContent = ar.enabled ? [ar.maxPerDay ? `${ar.today} / ${ar.maxPerDay} today` : "", hoursWait() && "waits " + hoursWait()].filter(Boolean).join(" · ") : "";
@@ -1204,8 +1202,6 @@ function showHours(force) {                           // in the check menu; the 
   $("autoHours").classList.toggle("off", !on);
   $("hoursState").textContent = on ? "" : "off: the same at any hour";   // on: the pill and Automatic review's line say where it stands
   const slow = Number(h.afterEvery ?? 3600);
-  $("hoursSw").title = on ? "Working hours on: checks slow down and reviews wait outside these hours. Switch off to work always"
-    : "Working hours off: always working, at any hour. Switch on to slow down and wait outside set hours";
   $("autoHours").title = !on ? "Always working: checks at the interval, notifications and automatic review at any hour."
     : `Working hours: ${h.window === "all day" ? "all day" : "from " + h.from + " to " + h.to} (local time, 24 h; `
     + "the same time twice: all day). Inside: checks, notifications and automatic review as set. Outside: "
@@ -1604,7 +1600,7 @@ function renderMine() {
     [count(s => s.kind === "clean"), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
   const rebasing = !!(state.autoRebase || {}).on;      // the maintainer: "yes, put it next to My PRs"
   $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span>`
-    + `<label class="switch small" id="rebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI, and drops approvals where the repo dismisses them on push. Skips (conflicts, a failed check, someone else's commits, your local unpushed work) show in red on the card."><input type="checkbox" id="autoRebase" data-rebase-switch aria-label="Auto-rebase"${rebasing ? " checked" : ""}><span class="track"></span>Auto-rebase</label><span data-autofix></span>${rebaseUi.allButton(prs)}</h2>`
+    + `<label class="switch small" id="rebaseSw"><input type="checkbox" id="autoRebase" data-rebase-switch aria-label="Auto-rebase"${rebasing ? " checked" : ""}><span class="track"></span><span>Auto-rebase${switchHelp.circle("auto_rebase")}</span></label><span data-autofix></span>${rebaseUi.allButton(prs)}</h2>`
     + rebaseUi.summary() + `<p class="bandnote">${parts.join(" · ")}`
     + `<span class="priv">${parts.length ? " · p" : "P"}${rebasing ? "rivate reviews; Auto-rebase pushes rebased branches" : "rivate, nothing goes to GitHub"}</span></p>`
     + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>') + "</div>";
@@ -4295,7 +4291,7 @@ const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "Green means it checked GitHub a moment ago; the cards below are what that check read, and they redraw the moment the next one ends, sharp while it runs. The ring counts down to it."},
   {at: "#everyBtn", title: "How often it checks.", text: "Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. With working hours on it says them too (\"every 1m · 08–19\"); outside them a moon, and it checks slower. Its menu sets both."},
   {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away and brings fresh cards: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks, and the cards are as of the last one: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
-  {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too."},
+  {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too. The ? after a switch's name says what it does on and off, and its default."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",

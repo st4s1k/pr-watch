@@ -50,7 +50,8 @@ The small **every 1m ▾** at the end of the chip. Use it to check more or less 
 ## The controls row
 
 In order: **Check now**, the two switches, then **Power** alone at the right end. On a narrow window the
-row wraps; Power stays last.
+row wraps; Power stays last. Each switch has a small **?** after its name: hover it, Tab to it or tap it to read
+what the switch does on, what off, and its default (Working hours has one too, in the check menu).
 
 - **Check now**: looks at GitHub right away and says what it found ("api #209: reply from james", "nothing new").
   From the press until that answer the chip says **checking now** and its countdown stops (the panel: **Checking**).

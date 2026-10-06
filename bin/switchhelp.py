@@ -1,0 +1,71 @@
+"""What each switch of the dashboard and the menu-bar panel does, for the "?" after its name: what on gives, what off
+means, and its default, in that order (DECISIONS: "Every option says what it gives and when you need it, first").
+One row per switch; dashboard/pages.py puts words() into the page, ui/switchhelp/ shows it on hover, focus or a tap.
+Settings keeps its own help line under each field and shows no circle.
+
+A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
+for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
+Auto-fix is off until you turn it on (bin/autofix.py).
+
+The maintainer: "tooltip question circles near the toggles explaining what they do".
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prwatch  # noqa: E402
+
+# (id the page asks for, the switch's name, its default: a config key or True/False, on, off)
+SWITCHES = (
+    ("auto_review", "Automatic review", "auto_review.enabled",
+     "Claude reviews new PRs and new pushes by itself, in the repos whose own Auto review is on: its comments on "
+     "others' PRs go to GitHub, your own PRs get a private review on My PRs. It uses your Claude plan.",
+     "You only get notified, and no review starts by itself (no usage). A review already running finishes."),
+    ("notifications", "Notifications", "notifications",
+     "A macOS notification for each new PR event and each error.",
+     "None, but a critical error still notifies."),
+    ("working_hours", "Working hours", "working_hours.on",
+     "Inside the hours it checks at your interval and reviews start; outside, checks slow down, notifications stop "
+     "and reviews wait for the morning.",
+     "It works the same at any hour."),
+    ("auto_rebase", "Auto-rebase", "auto_rebase.on",
+     "A PR of yours that falls behind main is rebased on it and pushed by itself, at each check. Each push reruns CI "
+     "and may drop approvals.",
+     "Nothing is rebased by itself; Rebase now on a card still does it once."),
+    ("auto_fix", "Enable Auto-fix", "auto_fix.on",
+     "Each of your PRs with open findings gets its own Auto-fix switch, off until you turn it on.",
+     "No Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it."),
+    ("repo_auto_review", "Auto review for this repo", True,
+     "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
+     "This repo's PRs only notify you; Review now still starts one."),
+    ("repo_auto_rebase", "Auto-rebase for this repo", True,
+     "Your PRs in this repo that fall behind main are rebased and pushed by themselves, while Auto-rebase next to "
+     "My PRs is on.",
+     "This repo's PRs are never rebased by themselves."),
+    ("pr_auto_fix", "Auto-fix for this PR", False,
+     "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
+     "tests and stages the change, never a commit or a push.",
+     "Nothing is sent by itself; Send to channel still tells the session, which asks you before it changes anything."),
+)
+
+
+def default_of(default):
+    """A row's default as True or False: a config key ("auto_review.enabled") read from prwatch's defaults, or the
+    row's own value."""
+    if isinstance(default, bool):
+        return default
+    value = dict(prwatch.DEFAULTS, auto_review=prwatch.AUTO_DEFAULTS)
+    for part in default.split("."):
+        value = value[part]
+    return value is True
+
+
+def text(on, off, default):
+    """The tooltip's three lines."""
+    return f"On: {on}\nOff: {off}\n{'On' if default_of(default) else 'Off'} by default."
+
+
+def words():
+    """{id: {"name", "text"}} for the page: every switch's name and its tooltip."""
+    return {key: {"name": name, "text": text(on, off, default)} for key, name, default, on, off in SWITCHES}

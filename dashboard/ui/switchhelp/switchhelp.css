@@ -1,0 +1,20 @@
+/* A switch's "?" and its tooltip (ui/switchhelp/switchhelp.js): a small circle 6 px after the switch's name, the
+   muted text on the soft background; the tooltip in the page's dark-on-light style, at the end of the page, placed by
+   the script. The panel: the same, smaller type. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
+   before Safari 16.5 */
+@layer components {
+  .swhelp { position: relative; display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px;
+    margin-left: 6px; border-radius: 50%; background: var(--grey-bg); color: var(--muted); font-size: 10px;
+    font-weight: 700; line-height: 1; vertical-align: middle; cursor: help; user-select: none; }
+  .swhelp:hover, .swhelp:focus-visible { color: var(--text); }
+  .swhelp:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .swtip { position: fixed; z-index: 60; width: max-content; max-width: min(280px, calc(100vw - 12px));
+    padding: var(--space-s) 10px; border-radius: var(--radius-s); background: var(--text); color: var(--panel);
+    box-shadow: var(--shadow); font-size: 12px; font-weight: 450; line-height: 1.4; text-align: left;
+    white-space: pre-line; pointer-events: none; }
+  .swtip[hidden] { display: none; }
+  .swtip-shown { position: static; margin-top: var(--space-s); }
+  body.panel .swhelp { width: 12px; height: 12px; margin-left: 4px; font-size: 9px; }   /* the picker's hours row is full */
+  body.panel .swtip { font-size: 11px; max-width: min(250px, calc(100vw - 12px)); }
+  .switchhelp-frame { padding: var(--space-s) var(--space-m); }
+}

@@ -34,7 +34,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - A new PR or a push is queued by the check that sees it: the same check that reads the cards, right after it.
   Until then the card says **Starts by itself**, with no Review now. In Manual only Check now finds it; while shut
   down nothing does.
-- **Review now** runs one now, a full review (once there is a new push or an edited description since the last review); **Go first** moves one ahead of your others. **Stop** ends one that runs.
+- **Review now**, on every other card no review runs on or waits for, runs one now: a full review, the whole PR and the
+  ticket's criteria again, also at a head reviewed before; findings you marked Done or Not relevant stay settled.
+  **Go first** moves one ahead of your others. **Stop** ends one that runs.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings. No lock, no
   comment, no approval, no status.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its

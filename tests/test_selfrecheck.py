@@ -97,10 +97,15 @@ class Prompt(Base):
         self.assertEqual(selfrecheck.kind(None, {}), "full", "the first review of a PR stays a full one")
         self.assertEqual(selfrecheck.kind({"findings": []}, {}), "full", "a record with no head: never reviewed")
         self.assertEqual(selfrecheck.kind(reviewed, {"why": "auto", "private": True}), "recheck")
-        self.assertEqual(selfrecheck.kind(reviewed, {"asked": True}), "full", "Review now")
-        self.assertEqual(selfrecheck.kind(reviewed, {"asked": True, "retried": True}), "full", "its one more try")
+        self.assertEqual(selfrecheck.kind(reviewed, {"asked": True, "full": True}), "full", "Review now")
+        self.assertEqual(selfrecheck.kind(reviewed, {"asked": True, "retried": True, "full": True}), "full",
+                         "its one more try")
         self.assertEqual(selfrecheck.kind(reviewed, {"asked": True, "front": True}), "recheck",
                          "Go first only moves it ahead")
+        self.assertEqual(selfrecheck.kind(reviewed, {"asked": True, "front": True, "full": True}), "full",
+                         "Go first on a Review now keeps it a full review")
+        self.assertEqual(selfrecheck.kind(reviewed, {"textOnly": True, "asked": True, "full": True}), "full",
+                         "Review now over a short pass on the text in the queue")
         self.assertEqual(selfrecheck.kind(reviewed, {"retried": True}), "recheck")
         self.assertEqual(selfrecheck.kind(reviewed, {"textOnly": True}), "description", "an edit of the text alone")
 
@@ -180,6 +185,15 @@ class SelfStart(Base):
         self.assertNotIn("range:", said)
         self.assertEqual(started["pass"], "full")
         self.assertEqual([args[:2] for args in self.asked], [("pr", "view"), ("pr", "view")], "nothing to compare")
+
+    def test_review_now_s_full_review_keeps_findings_marked_done_or_not_relevant_settled(self):
+        """Item: Review now on every card runs a full review; on yours, "findings already marked Done or Not relevant
+        stay settled". A full review the PR's change decided reads them again, as before."""
+        self.reviewed()
+        said, started = self.start(recheck=False)         # Review now: no --recheck in its prompt
+        self.assertEqual(started["pass"], "full")
+        self.assertIn("one marked done or not relevant is settled: never raise it again as a new finding", said)
+        self.assertNotIn("left as is on purpose", said)
 
     def test_after_pr_watchs_rebase_its_own_line_says_what_to_read(self):
         rebase = {"from": OLD, "to": NEW, "main": "5" * 40, "base": "main", "oldBase": "6" * 40}

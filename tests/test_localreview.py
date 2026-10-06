@@ -225,7 +225,7 @@ class ThePush(Base):
         git(self.clone, "commit", "-q", "-m", "the fixes")
         new = git(self.clone, "rev-parse", "HEAD")
         self.assertEqual(background.reviewed_at(self.config, self.repo, 199, dict(PR, headRefOid=new)), new,
-                         "Review now: already reviewed at that head, no full review")
+                         "the start step's check: already reviewed at that head")
         self.assertEqual(localreview.record_at(self.config, self.repo, 199, new, self.record())["head"], new)
 
     def test_a_push_that_differs_only_in_whitespace_is_a_recheck(self):

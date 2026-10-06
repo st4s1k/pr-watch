@@ -272,16 +272,22 @@ shipped is in `CHANGELOG.md`.
   press says so at once on the card, with its reason; never a silent "starts at 08:00".
   Why: the maintainer: "so I'm a hostage of working hours", then "do you see the problem with working hours having
   the last say?" (Review now queued a pass "at 08:00" for a PR already approved at its head).
-- **Review now follows the rules of an event, at any hour: only a PR with something new since its last pass (same
-  head, no reply, resolve or change request since: main that moved after the approval is nothing new), then within
-  the size limit and the daily limit (and it counts toward it). It puts the PR ahead of the ones that only came in;
-  several go in the order they were pressed. In line, its card shows only its queue line and the button reads In
-  line.**
-  Why: those limits are how a person keeps automatic review within their usage plan; the button must not be a way
-  around them. A card can still show Your turn for a moment after its pass: pressed then, it would be counted and
-  then dropped without a word. The person asked for that PR, so it goes before the ones that only came in. "Nothing
-  new" is checked first and said at once: the maintainer's "that's weird" was a queued pass for a head already
-  approved, next to a "notify only (outside …)" note.
+- **Review now is always there and runs a full review, on others' PRs and on yours.** Every PR card (each repo's
+  tab, All, My PRs, the panel's rows) has Review now while no review of it runs or waits (then Queued, Go first or
+  Stop, as before), also on a PR reviewed at its head with nothing new since, while background reviews are on (My
+  PRs: greyed while they are off, its reason on hover; none on a "Starts by itself" card, as before). A press is a
+  full review: the whole PR and its ticket as a first review (`start-pass --full`; on yours the full private review,
+  the ticket's table made again). On others' PRs the skill's rules for earlier comments stay (a resolved thread is
+  never raised again, old comments kept honest); on yours findings marked Done or Not relevant stay settled. The
+  queue entry keeps "full" through a newer event, Go first and its retry; Go first alone stays a recheck, as do the
+  passes that start by themselves. It goes ahead of the PRs that only came in, in press order, at any hour; it is
+  within the size and daily limits and counts toward the daily one, and a limit that stops it says so on the card at
+  once. Before it starts, the start step asks only that the PR is still open and one to review, not that something
+  is new; a check that finds nothing new keeps it in the queue.
+  Why: the maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
+  and mine PRs, on the PR card". It replaces "Review now follows the rules of an event" (only a PR with something new
+  since its last pass), whose limits stay: they keep automatic review within a usage plan, and the button is not a
+  way around them.
 - **A card in line has Go first: it sends that PR to the front, as Review now would.** Several go in press order;
   the pass that runs is never stopped; `review-now` / `review-mine` on a PR in line do the same ("moved to the
   front"). A retry after its time limit still waits last, unless Go first sends it.
@@ -345,7 +351,8 @@ shipped is in `CHANGELOG.md`.
   had at the last read, next to "review done".
 - **A pass never starts for a head already reviewed with nothing new since.** The watcher reads the PR's mark
   again just before it reports an event, and a background pass checks the PR again just before it starts; one
-  already reviewed leaves the line with one line in the actions log.
+  already reviewed leaves the line with one line in the actions log. Review now is the exception: a full review, as
+  its rule above says.
   Why: the maintainer: "why are we reviewing again? did the checksum of the branch change?"; a check that read the
   marks just before a pass saved its own reported the push again, and a second pass approved the same head.
 - **Another reviewer's approval with no text is not news; a pass that ran to its end always records its mark.** An

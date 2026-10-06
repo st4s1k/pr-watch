@@ -30,19 +30,18 @@ Usage:
                                               dismissed review locks still shown in full on <pr> (a pass whose
                                               own fold step was refused) are folded away, while gh posts as "me";
                                               a failure goes to the Errors panel and never stops the release.
-    watch-prs.py start-pass <repo> <pr> <session>
+    watch-prs.py start-pass <repo> <pr> <session> [--full]
                                               the start of a review pass in one call (each action of a pass is a
                                               model turn): exit 3, nothing posted, when the PR is not open, is your
                                               own, is Not reviewed (a rule), is claimed by another session, or has
-                                              your live lock at its head;
-                                              else it claims the head, posts the lock, writes the status file ("2
-                                              reading the ticket"; no ticket named: Ticket skipped, "3 reading the
-                                              code"), starts review-status.py on it, detached, and prints the lock id,
-                                              the review level and the verdicts it allows, the status file, the settings
-                                              a pass needs, the PR's head, base and ticket, its reviews and threads. The
-                                              status file is <state_dir>/background/pr-watch-<repo>-<pr>/status (the one
-                                              a background session's prompt names); <status>.pass.json keeps the lock
-                                              and the loop for end-pass.
+                                              your live lock at its head; else it claims the head, posts the lock,
+                                              writes the status file ("2 reading the ticket"; no ticket named: "3
+                                              reading the code"), starts review-status.py on it, detached, and prints
+                                              the lock id, the review level and verdicts, the status file, the
+                                              settings a pass needs, the PR's head, base, ticket, reviews and threads;
+                                              --full (Review now): a full review, at a head reviewed before too. The
+                                              status file is <state_dir>/background/pr-watch-<repo>-<pr>/status;
+                                              <status>.pass.json keeps the lock and the loop for end-pass.
     watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] [--note <file>]
                                              [--conflicts <file,file>]
                                               [--no-mark]
@@ -145,6 +144,7 @@ from datetime import datetime, timedelta, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
 import passmark  # noqa: E402
@@ -660,9 +660,9 @@ def after_update(repo, pr, mark, where=None):
     return f"{label}: git range-diff could not compare {old[:7]} with {head[:7]} in {where} {since}: a full review"
 
 
-def start_pass(config, repo, number, session):
-    """Gates, claim, second guard, lock, status file and its loop, in one call. Returns the exit code; prints what
-    the pass needs. Nothing is posted on a refusal (exit 3) or a failure (exit 1), and a claim it took is released."""
+def start_pass(config, repo, number, session, whole=False):
+    """Gates, claim, second guard, lock, status file and its loop, in one call (whole: Review now's). Returns the exit
+    code; prints what the pass needs. A refusal (exit 3) or a failure (exit 1) posts nothing, its claim released."""
     host, full, what = repo["host"], repo["repo"], f"{repo['name']} PR {number}"
     try:
         pr = prwatch.gh(host, "pr", "view", str(number), "-R", full, "--json", PR_FIELDS, timeout=60)
@@ -739,7 +739,7 @@ def start_pass(config, repo, number, session):
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
     print(ticketkey.ticket_line(ticket, steps=True))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
-    line = passmark.since_line(held, head)            # the head already reviewed: the pass reads what came since
+    line = fullreview.LINE if whole else passmark.since_line(held, head)   # else the head reviewed: what came since
     if not line and (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:
         line = after_update(repo, pr, held)
     if line:
@@ -1212,10 +1212,10 @@ def report_end(config, repo, number, problems, left, taken, closed):
 
 def pass_main(config, action, args):
     if action == "start-pass":
-        if len(args) != 3:
-            sys.exit("usage: watch-prs.py start-pass <repo> <pr> <session>")
+        if len(args) < 3 or args[3:] not in ([], [fullreview.FLAG]):
+            sys.exit(f"usage: watch-prs.py start-pass <repo> <pr> <session> [{fullreview.FLAG}]")
         repo, number = pr_args(config, args)
-        sys.exit(start_pass(config, repo, number, session_arg(args[2])))
+        sys.exit(start_pass(config, repo, number, session_arg(args[2]), whole=args[3:] == [fullreview.FLAG]))
     usage = ("usage: watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] "
              "[--note <file>] [--no-mark] [--conflicts <file,file>]")
     if len(args) < 4:

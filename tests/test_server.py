@@ -2690,8 +2690,6 @@ class BackgroundSessions(unittest.TestCase):
             code, answer = self.api.call("/api/action", {"action": "review-now", "repo": repo, "pr": number})
             return code, answer["message"]
         self.assertEqual(review_now("api", 209), (400, "api #209: its review runs already"))
-        self.assertEqual(review_now("web", 77), (400, "web #77: nothing new since the last pass at 0770000"),
-                         "its pass is over; the card may still show it in Your turn until the next refresh")
         self.box.repo("acme/web", lambda data: [pr.update(headRefOid="8" * 40) for pr in data["prs"] if pr["number"] == 81])
         self.assertEqual(review_now("web", 81),
                          (200, "web #81 is first in the queue: it starts at the first check after the review that runs now"))

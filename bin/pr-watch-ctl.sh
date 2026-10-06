@@ -19,9 +19,9 @@
 #                                        fixes, tests and stages the findings; never commits or pushes
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
-#                   review-now <repo> <pr>               puts that PR in the queue for a background review pass,
-#                                        asks in press order, as its event would at any hour (nothing new,
-#                                        size, daily limit say at once why it does not start); on a PR
+#                   review-now <repo> <pr>               puts that PR in the queue for a full background review,
+#                                        asks in press order, at any hour, also with nothing new (size,
+#                                        daily limit say at once why it does not start); on a PR
 #                                        queued already it sends it to the front (Go first)
 #                   review-mine <repo> <pr>              a private review of your own PR (My PRs): nothing goes
 #                                        to GitHub; its findings show on the dashboard's My PRs page

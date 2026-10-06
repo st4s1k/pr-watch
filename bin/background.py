@@ -13,9 +13,9 @@ Usage:
                                          On a finished pass it is Close: the window closes now, not 30 min later
                                          (a recheck you asked for there that holds a claim is ended as by Stop).
     background.py close <repo> <pr>      the same
-    background.py review-now <repo> <pr> Review now: puts that PR in the queue for a pass, ahead of the PRs that only
-                                         came in (several asks in press order), decided as its event would be
-                                         (nothing new since its last pass, size, daily limit: each says at once
+    background.py review-now <repo> <pr> Review now: puts that PR in the queue for a full review, ahead of the PRs
+                                         that only came in (several asks in press order), also with nothing new
+                                         since its last pass (size, daily limit: each says at once
                                          why it does not start; the working hours and its repo's Auto review
                                          switch do not count: you asked), and starts it now when
                                          its queue has a free slot, no start runs and the watcher is not
@@ -23,7 +23,7 @@ Usage:
                                          front ("moved to the front"): its card's Go first. The dashboard's card
                                          has the same button.
     background.py review-mine <repo> <pr> the same for a private review of your own PR (My PRs, bin/selfreview.py:
-                                         nothing goes to GitHub): a head not reviewed in private yet, the size and
+                                         nothing goes to GitHub): a full review, also of a head reviewed, the size and
                                          daily limits (one queued already: sent to the front of yours, as Go
                                          first); the dashboard's My PRs page has the same button. With
                                          automatic review on, every PR of yours gets one by itself (a draft too),
@@ -72,7 +72,7 @@ At the end of each cycle, tick():
     been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list below is seen;
   - before a queued PR starts, its line is checked again (`watch-prs.py check <repo> <pr>`): a PR marked meanwhile
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
-    ("already reviewed at 7a39580", once in actions.log) and leaves the queue;
+    ("already reviewed at 7a39580", once in actions.log) and leaves the queue (not a Review now: bin/fullreview.py);
   - a push to the head a pass of that PR that runs now reads (its claim's head; a private review's, from its
     self-start; the channel's review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
     review already reads it". It stays in queue.json, so it runs after that pass only if that pass ends by itself
@@ -152,6 +152,7 @@ sys.path.insert(0, HERE)
 import channel  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
+import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
@@ -180,7 +181,7 @@ It runs in don't-ask mode: a Bash call that is not one plain command is refused.
 its values written in: no ;, &&, $(...) or VAR=value (the skill's "In a background session" has each step).
 {why}
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs}.
-Start the pass in one call: {watch} start-pass {repo} {pr} {session} (it claims the head, posts the lock, starts \
+Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
 nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
 "ticket" line names the PR's ticket; with none there is no ticket to read: review the PR against its description.
@@ -372,11 +373,11 @@ PUSH_TO = re.compile(r": pushed [0-9a-f]+ -> ([0-9a-f]{7,40})$")   # an event li
 
 
 def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False, pushed=False,
-          head=None, text=None, conflict=None, text_only=False):
+          head=None, text=None, conflict=None, text_only=False, full=False):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
-    (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (it goes
-    first); retried: its pass was stopped at its time limit, and this is its one more try (behind the others).
+    (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (first; full:
+    its full review, bin/fullreview.py); retried: its pass stopped at its time limit, this its one more try (last).
     event: its line in `watch-prs.py check`; one of the author's (a push, a reply, a resolve), with some of the
     reviewer's comments open and unanswered, waits for the author (the entry's "wait", prwatch.quiet_until): one
     threads read, none when the PR's mark says none of them was open. A Review now in line stays one. private: a
@@ -422,10 +423,11 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                 rank = None                               # now: to the very front
             if pressed and not retried:                   # Review now: still first, in press order, no wait
                 asked, at, counts, front = True, pressed.get("at") or at, None, bool(pressed.get("front"))
+                full = full or fullreview.pressed(pressed)
             entry = dict({"repo": repo["name"], "pr": number, "lines": lines, "why": why, "at": at,
                           "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
-                         **({"front": True} if front else {}),
+                         **({"front": True} if front else {}), **({fullreview.KEY: True} if full else {}),
                          **({"placed": rank} if rank is not None else {}),
                          **({"private": True} if private else {}),
                          **({selfdescribe.KEY: True} if text_only and all(e.get(selfdescribe.KEY) for e in old) else {}),
@@ -759,7 +761,7 @@ def start(config, repo, entry, where, now, session=None):
     kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
     prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
-        else prompt_of(config, repo, number, session, own, here)
+        else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
     tools = conflicts.allowed_tools(own, spelled, here) if conflict \
         else selfreview.allowed_tools(config, repo["name"], spelled, here) if private else allowed_tools(config, own, here)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
@@ -776,6 +778,7 @@ def start(config, repo, entry, where, now, session=None):
                  "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where},
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
+                **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
                 **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
                 **({"conflict": conflict} if conflict else {}))          # a conflict pass: no claim, no lock
@@ -791,11 +794,12 @@ def chosen(config):
     return given
 
 
-def prompt_of(config, repo, number, session, own, here):
-    """The session's prompt, its scripts in `here`. A path with a space (the desktop app's) is quoted as in a shell,
-    the scripts' as the list spells them (spelled()): a session that writes them as given is not refused."""
+def prompt_of(config, repo, number, session, own, here, flag=""):
+    """The session's prompt, its scripts in `here`; flag: start-pass's (Review now's full review: bin/fullreview.py).
+    A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list spells them (spelled()):
+    a session that writes them as given is not refused."""
     watch, review_status, refs_py = (shlex.quote(path) for path in jobfiles.scripts(here))
-    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session,
+    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, flag=flag,
                          name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
                          review_status=review_status, refs=refs_py, tickets=shlex.quote(config["tickets_dir"]),
                          own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
@@ -1047,6 +1051,7 @@ def start_next(config, needs, now):
             break                                         # line, nothing starts
         try:                                              # marked while it waited (a pass that ended just
             line = conflicts.still_due(prwatch.reread(config), repo, entry) if entry.get("conflict") \
+                else fullreview.due(repo, entry["pr"], bool(entry.get("private"))) if fullreview.pressed(entry) \
                 else private_line(config, repo, entry["pr"]) if entry.get("private") \
                 else waiting_line(repo, entry["pr"])      # after a check read the marks): no second pass
         except Exception as failure:
@@ -1229,7 +1234,7 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
                      for entry in entries]
         entries = [entry for entry in entries if on and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
-                        or entry.get("conflict"))]   # a conflict pass: the conflict check keeps it (conflicts.py)
+                        or entry.get("conflict") or fullreview.pressed(entry))]   # conflicts.py's check, or due()
         if pick and on:
             claims = prwatch.live_claims(config, now)
             windows = {name for name, record in load(home(config, "sessions.json"), {}).items()   # a review's window
@@ -1373,7 +1378,7 @@ def settle_one(config, sessions, name, now):
         if again:
             queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
                   asked=bool(record.get("asked")), private=bool(record.get("private")), conflict=record.get("conflict"),
-                  text_only=bool(record.get(selfdescribe.KEY)))
+                  text_only=bool(record.get(selfdescribe.KEY)), full=fullreview.pressed(record))
         over = OVER.format(tag=tag, what=what, limit=record["limit"])
         failed(config, record, "warning", over, f"tmux {name}{note}",
                OVER_HINT.format(off=POSTED_NOTHING if private or record.get("conflict") else CAME_OFF, then=then))
@@ -1964,10 +1969,9 @@ def end(config, repo_name, number, by="the dashboard"):
 # ---------- Review now ----------
 
 def review_now(config, repo, number, by="the dashboard", turn=None):
-    """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a background pass, ahead of
-    the PRs that only came in (several asks in press order), decided as its event would be but at any hour: one
-    with something new since its last pass (`watch-prs.py check` on that PR; none: it answers at once and queues
-    nothing), then within the size and daily limits (counted then). The
+    """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a full review
+    (bin/fullreview.py), ahead of the PRs that only came in (several asks in press order), also at a head reviewed
+    before with nothing new since, within the size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
     into the ask. Returns (ok, message,
     start): start is True when its queue has a free slot, no start runs and the watcher is not shut down, so the
@@ -2007,19 +2011,15 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
                 return True, f"{short} is queued already", False
             if waiting and waiting.get("why") == "auto":
                 return hurried(waiting)
-    pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json", "state,isDraft,author",
-                    timeout=60)
+    pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                    "state,isDraft,author,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or pr["isDraft"] or pr["author"]["login"] == repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "a draft" if pr["isDraft"] else "your own PR"
         return False, f"{short} is {what}: no review", False
     settings = prwatch.pr_settings(config, repo, pr["author"]["login"])
     if settings["review_level"] == "none":
         return False, f"{short} is Not reviewed ({settings['why']['review_level']}, ⚙ Settings → Rules): no review", False
-    line = waiting_line(repo, number)                     # e.g. a card still in Your turn after its pass
-    if line is None:
-        head = (load(prwatch.review_state_file(config, repo), {}).get(str(number)) or {}).get("head")
-        return False, f"{short}: nothing new since the last pass" + (f" at {head[:7]}" if head else ""), False
-    lines = prwatch.lines_in(line)
+    lines = pr["additions"] + pr["deletions"]             # a full review reads the whole PR
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push
         if ahead(waiting):
@@ -2029,7 +2029,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)   # you asked:
         if not auto:                                                                    # its repo's switch does not count
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
-        queue(config, repo, number, lines, "auto", asked=True)
+        queue(config, repo, number, lines, "auto", asked=True, full=True)
         prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
         return (True, *next_start(config, key, short, first))
@@ -2045,9 +2045,10 @@ def reviewed_at(config, repo, number, pr):
 def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
     (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came
-    in, in the My PRs queue (its own slots: slots()), a head not reviewed in private yet, within the size and
-    daily limits (counted then); the working hours never hold it. One in line already and not asked for (Go first on
-    its card) is sent to the front of your private reviews. Returns (ok, message, start), as review_now()."""
+    in, in the My PRs queue (its own slots: slots()), a full review (bin/fullreview.py) also of a head reviewed
+    before, within the size and daily limits (counted then); the working hours never hold it. One in line already
+    and not asked for (Go first on its card) is sent to the front of your private reviews. Returns (ok, message,
+    start), as review_now()."""
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"
@@ -2071,17 +2072,13 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
                                                         f"front from {by}")
                 return (True, *fronted(next_start(config, key, short, first), short))
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                    "state,author,headRefOid,title,body,additions,deletions", timeout=60)
+                    "state,author,headRefOid,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "not yours"
         return False, f"{short} is {what}: no private review", False
     reading = readsnow.channel_reads(config, repo["name"], number)[0]   # bin/channelread.py
     if readsnow.already_read((reading, None), pr["headRefOid"]):
         return False, f"{short}: the review in its channel reads {reading[:7]} now; its result comes there", False
-    done = reviewed_at(config, repo, number, pr)
-    if done:
-        return False, (f"{short}: already reviewed at {done[:7]}; a new push or an edit of its description gets a "
-                       "new review"), False
     lines = pr["additions"] + pr["deletions"]
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)
@@ -2091,7 +2088,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)
         if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
-        queue(config, repo, number, lines, "auto", asked=True, private=True)
+        queue(config, repo, number, lines, "auto", asked=True, private=True, full=True)
         prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review asked for from {by}")
         return (True, *next_start(config, key, short, first))
@@ -2189,15 +2186,15 @@ def fronted(said, short):
 
 
 def hurry(config, repo, number, front=False):
-    """Review now on a PR that waits for its author: its entry is asked for (in line with the other asks, no wait), and stays
-    counted as it was. front: Go first on a PR in line (the entry says so: its card's line, and a retry goes first too)."""
+    """Review now on a PR that waits for its author: asked for (with the other asks, no wait), a full review, counted as
+    it was. front: Go first on a PR in line (its card's line says so, a retry goes first too), the rest as it was."""
     path = home(config, "queue.json")
     with locked(path):
         entries = load(path, [])
         mine = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)
                 and not entry.get("conflict")]            # a conflict pass keeps its place
         for entry in mine:                                # to the end: asked in the same second, press order holds
-            entry.update(asked=True, at=stamp(prwatch.clock()), **({"front": True} if front else {}))
+            entry.update(asked=True, at=stamp(prwatch.clock()), **({"front": True} if front else {fullreview.KEY: True}))
             entry.pop("placed", None)                     # out of your order: to the very front
         prwatch.write_json(path, [entry for entry in entries if entry not in mine] + mine)
 
@@ -2216,7 +2213,10 @@ def waiting_line(repo, number):
 
 def nothing_new(config, repo, number, entry=None):
     """Why a PR in line needs no pass any more: "already reviewed at 7a39580, nothing new since" when it is marked at
-    its head (a private review: its record), else (closed, a draft, gh not answering) "it needs no review now"."""
+    its head (a private review: its record), else (closed, a draft, gh not answering) "it needs no review now"; a
+    Review now's (fullreview.due()) needs none only when it is no PR to review any more."""
+    if fullreview.pressed(entry or {}):
+        return "it is closed, a draft or not one to review now"
     if (entry or {}).get("private"):
         head = (selfreview.read(config, repo["name"], number) or {}).get("head")
     else:

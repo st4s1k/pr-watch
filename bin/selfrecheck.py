@@ -2,8 +2,8 @@
 what changed since the last review (self-start prints the range: git diff, or git range-diff after a rebase) and the
 code those lines call and that calls them, checks each earlier finding (fixed, still there, or no longer true), and
 raises a new finding outside the changed lines only for a real defect; one marked done or not relevant is never raised
-again. The first review of a PR stays a full one, and three ways lead back to one: Review now on the card (an
-"asked" queue entry: kind()), and by itself when SHARE % or more of the PR's lines changed since its last full review
+again. The first review of a PR stays a full one, and three ways lead back to one: Review now on the card (a
+press's queue entry: kind()), and by itself when SHARE % or more of the PR's lines changed since its last full review
 (decide(): GitHub's compare, measured when the head only added commits since; a rebase since is read by range-diff,
 not measured) or a merge commit came since the last review. The record keeps "fullHead" (the head of the last full
 review) and "recheck" (true after a recheck: the card says "recheck since <previousHead>"): fields().
@@ -14,6 +14,7 @@ what the last one did not look at (one PR went 2 → 3 → 2 → 0 → 2 new →
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import fullreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
@@ -41,12 +42,13 @@ KIND = {                                               # its prompt's own parts 
 
 def kind(record, entry):
     """What a private pass reads (selfreview.KINDS), for its queue entry: only the title and description; a recheck
-    after a first review; all of it on a first review and on Review now ("asked", also its retry). Go first ("asked"
-    and "front") only moves a pass ahead: a recheck still (its retry keeps only "asked": a full review)."""
+    after a first review; all of it on a first review and on Review now (bin/fullreview.py pressed(), also its retry
+    and Go first on it after). Go first alone only moves a pass ahead: a recheck still, its retry too."""
+    if fullreview.pressed(entry):                     # Review now, also over a short pass on the text in line
+        return "full"
     if entry.get(selfdescribe.KEY):
         return "description"
-    pressed = entry.get("asked") and not entry.get("front")
-    return "recheck" if (record or {}).get("head") and not pressed else "full"
+    return "recheck" if (record or {}).get("head") else "full"
 
 
 def compare(repo, base, head):

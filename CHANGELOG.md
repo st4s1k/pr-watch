@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.79.1 · 2026-10-06
 
 ### The slow-check schedule test passes every time
 - **Fixed** test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end failed now and then in

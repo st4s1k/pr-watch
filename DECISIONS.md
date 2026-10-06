@@ -422,26 +422,26 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
   and pr watch UI", "how will PR Watch know to what session to connect? will this work on other people's Macs as
   well?".
-- **Auto-fix is per PR: a switch on each My PRs card, shown while Enable Auto-fix (next to Auto-rebase on the My PRs
-  title) is on; both off by default.** `auto_fix.on` is Enable Auto-fix: it sends nothing itself. A PR's own Auto-fix
-  (`<state_dir>/autofix.json`, bin/autofix.py; each flip a settings.log line) turned on sends that PR's open findings
-  (none marked Done, Not relevant, Left as is or fixed locally) to the session on the PR's branch at once (below), in
-  its channel (opened when none is; while its review runs, or with nothing open, only the switch moves), then each
-  new wave of that PR by itself, its channel opened for it also with "Open a channel for findings by itself" off; the
-  card says "Auto-fix on · sent to API-12 at 12:41 (f1, f3)". Enable Auto-fix off hides the switches and stops what
-  they send; on again, each is as it was left. The session fixes them in your checkout, runs the repo's tests, stages
-  the change (git add), says so in the channel with the staged diff, and stops: no commit, no push. Off (the
-  default): pr-watch tells that PR's sessions nothing by itself, no message and no hook line ("Auto-fix off for this
-  PR: nothing is sent by itself" in the channel box), so you read a wave and mark what you do not want first; Send to
-  channel on the card is yours and still tells the session on the branch, which lists the findings and asks you
-  before it changes anything. Not in the menu-bar panel, not on the phone.
+- **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
+  while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off by default.** `auto_fix.on` is Enable
+  Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/autofix.py; each flip a
+  settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
+  locally) to the session on the PR's branch at once (below), in its channel (opened when none is; while its review
+  runs, or with nothing open, only the switch moves), then each new wave of that PR by itself, its channel opened for it
+  also with "Open a channel for findings by itself" off; under the switch the card says "sent to API-12 at 12:41 (f1,
+  f3)". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
+  fixes them in your checkout, runs the repo's tests, stages the change (git add), says so in the channel with the
+  staged diff, and stops: no commit, no push. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
+  message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" in the channel box), so you read a
+  wave and mark what you do not want first; Send to channel on the card is yours and still tells the session on the
+  branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
   Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
   just staged" (both stay yours, as with any change in your repo); "just making sure Auto-fix coveres the messaging
   part, if it's off no messaging, if it's on, fixing found issues automatically"; then, after every new wave went to
   the session at once: "autofix should be per PR, a button maybe, and the toggle should Enable Auto-fix, so that I
   would have some time to review the findings, maybe make some decisions on some of them, dismiss some of them", "I
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
-  issues", "can be a toggle".
+  issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** It finds the session itself in Claude Code's own list (bin/devsession.py): one that
   runs now in a clone of the PR's repo (its git origin) on the PR's head branch, never one pr-watch started (its

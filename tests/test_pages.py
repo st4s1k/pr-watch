@@ -1022,7 +1022,7 @@ class Pages(unittest.TestCase):
         review the findings", then "the button on the card should say Auto-fix", "can be a toggle". With Enable
         Auto-fix on, each card has its own Auto-fix, off: nothing went by itself. Turned on, the two open findings
         (not the one marked Not relevant) go to the Claude session on the PR's branch (a fake claude), to fix; the
-        card says what was sent; settings.log has the flip."""
+        card says what was sent, under the switch; settings.log has the flip."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1071,9 +1071,12 @@ class Pages(unittest.TestCase):
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: fix each finding in this checkout", sent)
         self.assertIn("never commit, never push", sent)
-        page.wait("/^on · sent to API-12 at \\d\\d:\\d\\d \\(f1, f3\\)$/.test("
+        page.wait("/^sent to API-12 at \\d\\d:\\d\\d \\(f1, f3\\)$/.test("
                   "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))
+        self.assertTrue(page.js(f"document.querySelector('.minecard .fixsent').getBoundingClientRect().top >= "
+                                f"{switch}.closest('.switch').getBoundingClientRect().bottom"),
+                        "what it sent: under the switch")
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       box.state_file("settings.log"))
         self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True}, "kept in the state folder")

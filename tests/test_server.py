@@ -116,7 +116,8 @@ def pr(status, name, number):
 
 
 class Dashboard(unittest.TestCase):
-    """One sandbox for the read-only checks, a fresh one for each check that changes GitHub or config."""
+    """One sandbox for the checks that change neither GitHub nor config; each check that does gets a fresh one
+    (Changes)."""
 
     @classmethod
     def setUpClass(cls):
@@ -132,6 +133,18 @@ class Dashboard(unittest.TestCase):
         for path, body in (("/api/errors", None), ("/api/errors/acknowledge", {"all": True})):
             code, answer = self.api.call(path, body, token=False)
             self.assertEqual((code, answer), (403, {"error": "forbidden"}), path)
+
+    def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
+        """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does. It counts
+        the open errors before and after: the class's other checks share the sandbox."""
+        record = prwatch.report("updates", "warning", "Update check failed: no network", state_dir=self.box.state,
+                                at="2026-09-26T10:00:00Z")
+        before = self.api.call("/api/errors")[1]["summary"]["open"]
+        done = self.box.run(["bin/pr-watch-ctl.sh", "errors-ack", record["id"], "not-there"])
+        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
+        code, answer = self.api.call("/api/errors")
+        shown = next(found for found in answer["errors"] if found["id"] == record["id"])
+        self.assertEqual((code, shown["acknowledged"], answer["summary"]["open"]), (200, True, before - 1))
 
     def test_turns_reasons_and_ages(self):
         d = self.data
@@ -512,7 +525,9 @@ class AuthorNames(unittest.TestCase):
 
 
 class Changes(unittest.TestCase):
-    """Each test here gets its own sandbox: they change GitHub (the fake) or the config."""
+    """Each test here gets its own sandbox: they change GitHub (the fake) or the config. Each one starts a dashboard,
+    which the suite's budget counts (DECISIONS "The suite has a budget"): a check that needs no sandbox of its
+    own goes in Dashboard."""
 
     def setUp(self):
         self.box = Sandbox()
@@ -954,17 +969,6 @@ class Changes(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "Nothing to acknowledge"))
         for wrong in ({}, {"ids": "abc"}, {"ids": [1]}):
             self.assertEqual(self.api.call("/api/errors/acknowledge", wrong)[0], 400, wrong)
-
-    def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
-        """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does."""
-        record = prwatch.report("updates", "warning", "Update check failed: no network", state_dir=self.box.state,
-                                at="2026-09-26T10:00:00Z")
-        before = self.api.call("/api/errors")[1]["summary"]["open"]
-        done = self.box.run(["bin/pr-watch-ctl.sh", "errors-ack", record["id"], "not-there"])
-        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
-        code, answer = self.api.call("/api/errors")
-        shown = next(found for found in answer["errors"] if found["id"] == record["id"])
-        self.assertEqual((code, shown["acknowledged"], answer["summary"]["open"]), (200, True, before - 1))
 
     def test_a_page_that_could_not_start_leaves_one_record(self):
         """POST /api/page-error (dashboard/startguard.js): one record in Errors per distinct message, the page named."""

@@ -986,6 +986,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
         panel.click("#panelRebaseSw input")
         self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
+        panel.wait("state.autoRebase.on && !locks.size")   # the log line is written after config.json: wait for the answer
         self.assertIn("auto_rebase.on: false → true (panel: Auto-rebase switch)", box.state_file("settings.log"))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
@@ -1015,6 +1016,7 @@ class Pages(unittest.TestCase):
                          ["Auto-review my PRs?", False], "its name, then its ?; off, as saved")
         panel.click("#panelMineReviewSw input")
         self.assertTrue(box.wait_for(lambda: mine() == {"on": True}), mine())
+        panel.wait("state.mineReview.on && !locks.size")   # the log line is written after config.json: wait for the answer
         self.assertIn("auto_review.mine.on: false → true (panel: My PRs Auto review switch)", box.state_file("settings.log"))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])

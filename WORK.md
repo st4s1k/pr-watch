@@ -39,6 +39,8 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **What the review did: the Step column breaks one letter per line.** *(S · bug)* The maintainer's screenshot (2026-10-06, specs/step-column-letters.png): on a reviewing card the fold's table shows its header as "S/T/E/P" and each step as "L/o/c/k", "Ti/c/k/et", one or two letters a line, so every row is five lines tall. Why: dashboard/ui/cardsteps/cardsteps.css gives every .csdid cell `overflow-wrap: anywhere`, so the table squeezes the Step column to one letter. Fix: the Step column (header and cells) and the × column never wrap (`white-space: nowrap`, no overflow-wrap there); What it did and Why keep wrapping. A test in the page's CSS tests that the first and last .csdid columns do not wrap.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

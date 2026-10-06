@@ -30,8 +30,8 @@ Supported: --version; auth status [--hostname] (a host "down" fails it as a revo
 auth login --web; auth refresh; api (GET, and -X/-f/--input writes, answered with the review or comment and its
 html_url; comments paged by per_page and page; one review by its id, with its node_id, and its comments) with --jq for the simple forms
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
-databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the head's
-statusCheckRollup contexts (checks, below), and any mutation
+databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the heads'
+statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
 SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases
@@ -399,14 +399,22 @@ def graphql(fields, expr):
 
 
 def checks(fields, expr):
-    """The checks on a PR's head, as statusCheckRollup { contexts } lists them: "checks" {"<head sha>": [nodes]} when
-    the fixture has them, else one CheckRun per workflow of "runs" for that head, its newest run (isRequired: the run's "required", true
-    when missing) and the PR's own "statusCheckRollup" items (isRequired: theirs, false when missing)."""
+    """The checks on the heads of the PRs the query names, each under its alias (pr203: pullRequest(number: 203)), as
+    GitHub answers one query for several PRs; a PR that is not there fails the whole query, as gh does on its error."""
     full = f"{fields.get('owner')}/{fields.get('name')}"
     data = repo(full)
     if data.get("graphql_error"):
         die(data["graphql_error"])
-    pr = pr_object(data, full, int(fields.get("number", "0")))
+    asked = re.findall(r"(\w+): pullRequest\(number: (\d+)\)", fields.get("query", ""))
+    found = {alias: head_checks(data, full, int(number)) for alias, number in asked}
+    return emit({"data": {"repository": found}}, expr)
+
+
+def head_checks(data, full, number):
+    """A PR's checks, as statusCheckRollup { contexts } lists them: "checks" {"<head sha>": [nodes]} when the fixture
+    has them, else one CheckRun per workflow of "runs" for that head, its newest run (isRequired: the run's "required",
+    true when missing) and the PR's own "statusCheckRollup" items (isRequired: theirs, false when missing)."""
+    pr = pr_object(data, full, number)
     head = pr.get("headRefOid", "")
     nodes = data.get("checks", {}).get(head)
     if nodes is None:
@@ -416,8 +424,7 @@ def checks(fields, expr):
                   "isRequired": run.get("required", True)}
                  for name, run in {run["name"]: run for run in reversed(data.get("runs", {}).get(head, []))}.items()]
         nodes += [dict({"isRequired": False}, **item) for item in pr.get("statusCheckRollup") or []]
-    return emit({"data": {"repository": {"pullRequest": {"commits": {"nodes": [
-        {"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}}}}}, expr)
+    return {"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}}
 
 
 def write(method, path, fields, stdin, expr):

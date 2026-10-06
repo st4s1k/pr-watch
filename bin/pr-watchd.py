@@ -50,9 +50,8 @@ Each cycle, for every repo, for every open PR into the default branch that is no
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
-two; Check now still checks. Such a check queues background reviews for the morning,
-and sends no notification: only a critical error notifies then (prwatch.announce); "Update available" waits for
-the hours.
+two; Check now still checks. Such a check queues background reviews for the morning, and sends no notification:
+only a critical error notifies then (prwatch.announce); "Update available" waits for the hours.
 
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
@@ -164,8 +163,9 @@ def news(line):
 
 
 def watch(repo, reported):
-    """Reports each new line of `watch-prs.py check <repo>` once. Returns the repo's current lines."""
+    """Reports each new line of `watch-prs.py check <repo>` once. Returns its current lines and what it read (looked)."""
     prwatch.reach(repo["host"])                        # out of reach earlier in this check: at once, no wait
+    began = cardread.stamp()
     run = prwatch.outside([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
                           timeout=REPO_SECONDS, env=dict(os.environ, PR_WATCH_COUNT="1", PR_WATCH_GIVE_UP="1"))
     if run.returncode == 124:                          # stuck: this repo fails, the next ones are still checked
@@ -201,7 +201,7 @@ def watch(repo, reported):
         elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
             host, error = line.split(" ", 3)[2:]
             prwatch.give_up(host, error)
-        elif line.strip():
+        elif line.strip() and not line.startswith(cardread.REVIEWS_LINE):   # a PR's reviews: for the cards' read
             current.append(line)
     # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
     HEALTH["repos"][repo["name"]]["waiting"] = [int(line.split()[1]) for line in current if line.startswith("PR ")]
@@ -243,7 +243,7 @@ def watch(repo, reported):
         left_out = [line for line in reported.get(repo["name"], [])   # once it is back in the list
                     if line.startswith("PR ") and int(line.split()[1]) not in listed and line not in current]
         current += left_out
-    return current
+    return current, cardread.looked(began, run.stdout.splitlines())
 
 
 def look_up_login(host, timeout=20):
@@ -554,9 +554,9 @@ def check_prs():
         HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
                                          "failures": 0}
         try:
-            reported[repo["name"]] = watch(repo, reported)
+            reported[repo["name"]], looked = watch(repo, reported)
             RAN_OK.add(f"{repo['name']} watch")
-            read_cards(repo, reported[repo["name"]])
+            read_cards(repo, reported[repo["name"]], looked)
             QUEUED.extend([] if dry_run else startsoon.after_look(CONFIG, repo, reported[repo["name"]], WAITS))
         except Exception as failure:
             failed(repo, "watch", failure)
@@ -587,12 +587,12 @@ def check_prs():
     write_health(started)
 
 
-def read_cards(repo, lines):
-    """Step 1's cards (bin/cardread.py), right after the repo's look: the page draws what this check read."""
+def read_cards(repo, lines, looked):
+    """Step 1's cards (bin/cardread.py), right after the repo's look, with what it read: the page draws this check's."""
     if not dry_run:
         try:
-            CARDS[repo["name"]] = cardread.read_one(repo, cardread.reasons(lines),
-                                                    cardread.load(CONFIG)["repos"].get(repo["name"]), STATE)
+            before = cardread.load(CONFIG)["repos"].get(repo["name"])
+            CARDS[repo["name"]] = cardread.read_one(repo, cardread.reasons(lines), before, STATE, looked)
             RAN_OK.add(f"{repo['name']} cards")
         except Exception as failure:                   # the repo's last good cards stay, greyed "as of"
             failed(repo, "cards", failure)

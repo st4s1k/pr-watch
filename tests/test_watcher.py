@@ -3,6 +3,7 @@ import fcntl
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -292,6 +293,27 @@ class Watcher(unittest.TestCase):
             self.assertFalse(again["repos"]["api"]["stale"], "the other repo's cards are this check's")
             self.assertGreaterEqual(again["fetchedAt"], cards["fetchedAt"])
             self.assertEqual(oct(os.stat(os.path.join(box.state, "dashboard-cards.json")).st_mode & 0o777), "0o600")
+
+    def test_a_check_reads_each_pr_s_reviews_once_and_every_pr_s_checks_in_one_query(self):
+        """The full suite: three tests job runs under 15 min. A check read a PR's reviews in its look and again in the
+        cards' read, and each PR's checks in a GraphQL query of its own (GitHub counts each one against its limit): the
+        cards' read takes the reviews the look read, and asks for all of a repo's PR checks in one query."""
+        with Sandbox() as box:
+            box.repo("acme/api", lambda r: r["runs"].update({f"209{'0' * 34}209": [
+                {"name": "build", "status": "completed", "conclusion": "failure", "html_url": "https://ci/1"}]}))
+            box.run(CYCLE)                                # the first check also sweeps once (prwatch.tidy): its reads
+            before = len(box.calls())
+            box.run(CYCLE)
+            calls = [" ".join(call["args"]) for call in box.calls()[before:]]
+            reviews = [call.split()[1] for call in calls if re.match(r"api repos/acme/\w+/pulls/\d+/reviews\?", call)]
+            self.assertEqual(sorted(set(reviews)), sorted(reviews), "each PR's reviews once")
+            checks = [call for call in calls if call.startswith("api graphql") and CARDS_CHECKS in call]
+            self.assertEqual(len(checks), 2, "one query per repo")
+            cards = json.loads(box.state_file("dashboard-cards.json"))["repos"]
+            ci = {pr["number"]: pr["ci"]["state"] for pr in cards["api"]["prs"]}
+            self.assertEqual((ci[209], ci[203], ci[215]), ("red", "green", "running"), "each PR's own checks")
+            self.assertEqual(sorted(pr["number"] for pr in cards["web"]["prs"]), [77, 80, 81])
+            self.assertNotIn("# reviews", box.state_file("events.log"), "the look's reviews are no event")
 
     def test_health_is_written_as_the_check_goes(self):
         """Each repo's result is in health.json as soon as its steps ran, with "checking" and the hosts given up on so

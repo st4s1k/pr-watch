@@ -31,10 +31,11 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 - **The fake gh** (`tests/fake-gh/`) answers from the JSON in `tests/fixtures/`, and writes every change it would make
   (reviews, dismissals, logins, releases) to a log instead of sending it. Its code is a module, `fakegh.py`, which the
   `gh` command starts without site-packages: read compiled, importing only what a call uses (a third less CPU per call;
-  a watcher cycle makes about a hundred calls).
+  a watcher cycle that starts a pass makes about eighty calls).
 - **Other fakes** there: `launchctl`, `osascript`, `swiftc`, `lipo`, `terminal-notifier`, `open`, `brew`, `tmux`, and
   `claude` (it plays a background review pass: done, hung, waiting at a question, or failed; or a Claude Code that is
-  not logged in). `codesign` is the real one, but can name a signing team.
+  not logged in). `codesign` is the real one, but can name a signing team. The fake `tmux` is a module too,
+  `faketmux.py`, started the same way (a watcher cycle that starts a pass makes about twenty calls).
 - **No notification on the screen**: a test never shows a notification on the Mac. Each job's notifications go to
   a log of its own (`PR_WATCH_NOTIFIER_LOG`; `tests/sandbox.py` sets one for a module run without `tests/run.sh`),
   and `tests/noscreen/` comes first on its PATH: its `osascript` and `terminal-notifier` refuse and fail the job,

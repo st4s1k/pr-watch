@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A check asks GitHub for each thing once, and reads a repo's PRs side by side
+- **Changed** A check reads each PR's reviews once: the cards take the ones its look read instead of asking GitHub
+  again.
+- **Changed** The CI checks of up to 10 PRs come in one GraphQL query, not one query per PR: fewer calls counted
+  against GitHub's limit.
+- **Changed** A check's look reads a repo's PRs side by side (8 at once), as the cards' read already did, and still
+  stops at the first failure. A watcher cycle in the tests: 108 GitHub calls and 4.4 s before, 83 and 3.0 s now.
+- **Changed** Tests: the fake tmux is a compiled module started without site-packages, like the fake gh (38 → 28 ms
+  of CPU a call).
+
 ## v1.87.6 · 2026-10-06
 
 ### The personal-strings check passes again

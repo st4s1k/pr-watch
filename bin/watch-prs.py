@@ -126,8 +126,9 @@ reviewer's own (the watcher reads it for its health file), then "# mine <pr> <he
 same|fork <text>" for each of the reviewer's own open PRs (each reviewed in private, again after a push or an edit of
 its title or description, hashed to <text>; Auto-rebase:
 bin/rebase.py), "# other <pr> <head> <lines> <base> <author> draft|ready" for each open PR of someone else
-(the conflict check: bin/conflicts.py), and "# listed <pr> ..." when the PR list came
-back full (prwatch.PR_LIST_LIMIT: older open PRs may be missing from it); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
+(the conflict check: bin/conflicts.py), "# listed <pr> ..." when the PR list came back full (prwatch.PR_LIST_LIMIT:
+older open PRs may be missing from it), and "# reviews <pr> <JSON>" for each PR whose reviews it read (the cards'
+read of the same check takes them: bin/cardread.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (prwatch.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older one may hold "main", read
 by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/passmark.py).
@@ -143,6 +144,7 @@ from datetime import datetime, timedelta, timezone
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import cardread  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
@@ -156,7 +158,10 @@ import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
 import ticketkey  # noqa: E402
 import triagenote  # noqa: E402
+import sidebyside  # noqa: E402
 from passloop import NO_LOCK, remove  # noqa: E402
+
+LOOK_AT_ONCE = 8                                       # PRs a look reads side by side: reviews, comments, threads
 
 
 def load(path):
@@ -172,10 +177,6 @@ def save(path, state):
     with open(path + ".tmp", "w") as out:
         json.dump(state, out, indent=1, sort_keys=True)
     os.replace(path + ".tmp", path)
-
-
-def pr_reviews(repo, number):
-    return prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews?per_page=100") or []
 
 
 THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -272,7 +273,8 @@ def check(config, repo):
 
 def check_with_count(config, repo, only=None):
     """(lines for one repo, smallest PR first; open PRs not by the reviewer; the reviewer's own; the PRs listed when
-    the list came back full, else None). only: that PR's line alone, and only its reviews and threads read."""
+    the list came back full, else None; others' open PRs; {PR number: its reviews} as this look read them, for the
+    cards' read of the same check). only: that PR's line alone, and only its reviews and threads read."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
     fields = "number,author,headRefOid,title,body,additions,deletions,isDraft,baseRefName,headRefName,isCrossRepository"
@@ -293,7 +295,7 @@ def check_with_count(config, repo, only=None):
                 del fresh[number]
             if gone:
                 save(path, fresh)
-    baselines, noted = {}, {}                         # threads (resolved_since), silent reviews (passmark)
+    baselines, noted, reviewed = {}, {}, {}           # threads (resolved_since), silent reviews (passmark), reviews
 
     def reason_of(pr, seen):
         number = str(pr["number"])
@@ -301,7 +303,7 @@ def check_with_count(config, repo, only=None):
             return f"new PR by {pr['author']['login']}: {pr['title']}"
         if pr["headRefOid"] != seen["head"]:
             return f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
-        reviews = pr_reviews(repo, number)
+        reviews = reviewed[pr["number"]] = cardread.reviews_of(repo, number)
         who = passmark.others_since(repo, number, seen, reviews, noted)
         resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
         if who:
@@ -310,15 +312,10 @@ def check_with_count(config, repo, only=None):
             return resolved_reason(resolved)
         return None                                   # main moving on is not news: Stale main asks the author
 
-    found = {}
-    for pr in prs:
-        if pr["author"]["login"] == repo["me"] or pr["isDraft"]:
-            continue
-        if prwatch.pr_settings(config, repo, pr["author"]["login"])["review_level"] == "none":
-            continue                                  # Not reviewed (a rule): no event, no pass, no notification
-        reason = reason_of(pr, state.get(str(pr["number"])))
-        if reason:
-            found[str(pr["number"])] = (pr, reason)
+    asked = [pr for pr in prs if pr["author"]["login"] != repo["me"] and not pr["isDraft"]   # Not reviewed (a rule):
+             and prwatch.pr_settings(config, repo, pr["author"]["login"])["review_level"] != "none"]   # no event
+    reasons = sidebyside.answers(lambda pr: reason_of(pr, state.get(str(pr["number"]))), asked, LOOK_AT_ONCE)
+    found = {str(pr["number"]): (pr, reason) for pr, reason in zip(asked, reasons) if reason}
     if found:                                         # a pass that ended while this check ran marked its PR: the
         with locked(path):                            # marks read at the start are old for it (a second pass on
             marks = load(path)                        # a head already reviewed)
@@ -349,7 +346,8 @@ def check_with_count(config, repo, only=None):
     theirs = [(pr["number"], pr["headRefOid"], pr["additions"] + pr["deletions"], pr.get("baseRefName") or "-",
                pr["author"]["login"], "draft" if pr["isDraft"] else "ready") for pr in prs
               if pr["author"]["login"] != repo["me"]]
-    return [line for _, line in sorted(lines)], others, mine, {pr["number"] for pr in prs} if full else None, theirs
+    listed = {pr["number"] for pr in prs} if full else None
+    return [line for _, line in sorted(lines)], others, mine, listed, theirs, reviewed
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
@@ -669,7 +667,7 @@ def start_pass(config, repo, number, session, whole=False):
     print(f"claimed {what} at {head[:7]} for {session}"
           + (f" (took over the expired claim of {taken.get('session')})" if taken else ""))
     try:
-        reviews = pr_reviews(repo, number)
+        reviews = cardread.reviews_of(repo, number)
         live = [review for review in reviews if review["user"]["login"] == repo["me"]
                 and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)
                 and review.get("commit_id") in (None, head)]
@@ -778,7 +776,7 @@ def withdraw_lock(repo, number, head):
     """After a lock POST whose answer was lost: a lock of ours that landed anyway comes off (it would hold the merge
     with no pass behind it). Returns a note for the output."""
     try:
-        landed = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+        landed = [review for review in cardread.reviews_of(repo, number) if review["user"]["login"] == repo["me"]
                   and review["state"] == "CHANGES_REQUESTED" and (review.get("body") or "") == "reviewing: starting."
                   and review.get("commit_id") in (None, head)]
         failures = prwatch.dismiss_reviews(repo, number, landed, "Lock off: the pass could not start; it no longer "
@@ -814,7 +812,7 @@ def approval_problem(repo, number, pr, head):
     (end-pass run again)."""
     if pr["headRefOid"] != head:
         return f"its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}: review the push first"
-    mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+    mine = [review for review in cardread.reviews_of(repo, number) if review["user"]["login"] == repo["me"]
             and review["state"] != "DISMISSED"]
     if mine and mine[-1]["state"] == "APPROVED" and mine[-1].get("commit_id") == head:
         return ALREADY
@@ -949,7 +947,7 @@ def retry_locks(config, repo):
                                    timeout=60) or {}
                 locks = [found] if found.get("state") == "CHANGES_REQUESTED" else []
             else:
-                locks = [found for found in pr_reviews(repo, number) if found["user"]["login"] == repo["me"]
+                locks = [found for found in cardread.reviews_of(repo, number) if found["user"]["login"] == repo["me"]
                          and found["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(found)]
             failures = prwatch.dismiss_reviews(repo, number, locks, LOCK_OFF)
             if failures:
@@ -1013,7 +1011,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             marker = None
         elif not marker:
             try:
-                mine = [review for review in pr_reviews(repo, number) if review["user"]["login"] == repo["me"]
+                mine = [review for review in cardread.reviews_of(repo, number) if review["user"]["login"] == repo["me"]
                         and review["state"] == "CHANGES_REQUESTED" and prwatch.is_lock(review)]
                 marker = mine[-1]["id"] if mine else None
             except Exception as failure:
@@ -1271,8 +1269,8 @@ def main():
                 config["repos"] if len(sys.argv) == 2 else []:
             retry_locks(config, repo)                     # a lock an end-pass left: one more try
         if len(sys.argv) > 2:
-            lines, count, mine, listed, theirs = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
-                                                  sys.argv[3] if len(sys.argv) > 3 else None)
+            lines, count, mine, listed, theirs, reviewed = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
+                                                                        sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
@@ -1284,6 +1282,8 @@ def main():
                     print(f"# other {number} {head} {size} {base} {author} {draft}")   # (conflicts.py)
                 if listed is not None:                    # a full list: the PRs it left out are not closed
                     print("# listed " + " ".join(map(str, sorted(listed))))
+                for number, reviews in sorted(reviewed.items()):   # the cards' read of this check reads them no more
+                    print(f"# reviews {number} {json.dumps(reviews)}")   # (bin/cardread.py looked())
             for host, error in (prwatch.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
                 print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:

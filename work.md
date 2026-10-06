@@ -18,31 +18,32 @@ for the dev board's Tools in flight card: `runner/tools-flight.py build --item "
 
 ## Done
 
-Built on branch tools-batch1; each merges into the live folder after the layout switch.
+Built on branch tools-batch1, merged into the live folder by the maintainer.
 
-- **Tools card and Tools in flight on the dev board.** *(M · feature)* Tools beside Next up and Bugs (work.md's queue,
-  the item being built first), Tools in flight at the bottom (Build, Check, Merge, Live; Merge and Live held while they
-  wait for you), from state/tools-flight.json, written with runner/tools-flight.py.
-- **The type check runs with the board's checks.** *(S · behaviour)* devboard/check.sh runs the board's tests, the type
-  check (tsc -p devboard --noEmit), the plugin check and the readers' tests; tsc goes to TypeScript's latest release
-  once a day when online, before the checks; a failed type check names its TypeScript version.
-- **Queue, not Next up.** *(S · polish)* The Queue, Bugs and Tools cards: titled with their counts ("1 building · 29
-  waiting"), the item being built first (a spinner, its title in blue, "building"), the rest numbered from 1.
-- **A green pulsing border on the In flight cards that are working.** *(S · polish)* The In flight cards (the runner's,
-  the bug runner's, the tools') pulse green while their runner works (a Claude session of its own or a stage running),
-  steady green with reduced motion, calm while waiting, grey while restarting, red only when stopped
+- **Tools card and Tools in flight on the dev board.** *(M · feature)* 624218d: Tools beside Next up and Bugs (work.md's
+  queue, the item being built first), Tools in flight at the bottom (Build, Check, Merge, Live; Merge and Live held
+  while they wait for you), from state/tools-flight.json, written with runner/tools-flight.py.
+- **The type check runs with the board's checks.** *(S · behaviour)* f9fb3f3: devboard/check.sh runs the board's tests,
+  the type check (tsc -p devboard --noEmit), the plugin check and the readers' tests; tsc goes to TypeScript's latest
+  release once a day when online, before the checks; a failed type check names its TypeScript version.
+- **Queue, not Next up.** *(S · polish)* 40773f0: The Queue, Bugs and Tools cards: titled with their counts ("1 building
+  · 29 waiting"), the item being built first (a spinner, its title in blue, "building"), the rest numbered from 1.
+- **A green pulsing border on the In flight cards that are working.** *(S · polish)* 7c8b197: The In flight cards (the
+  runner's, the bug runner's, the tools') pulse green while their runner works (a Claude session of its own or a stage
+  running), steady green with reduced motion, calm while waiting, grey while restarting, red only when stopped
   (devboard/hooks/working.ts).
-- **Queue grooming by itself.** *(M · behaviour)* runner/groom.py is the one order of every list ("Pinned: first" on
-  top, then size, kind, move-outs last); the runner sorts its list at every apply (each move in queue.log), the tools'
-  work.md too, and queue-add.py places by it; a weekly groom session drops what it proves shipped or duplicated and asks
-  about the rest (Waiting on the side). Live at the next runner restart.
-- **The suite log in its own pane.** *(M · feature)* Log on a failed Tests job card opens a focused pane "Suite log ·
-  vX.Y.Z" (Escape or Close closes it): what failed first, each failed test or check with its first error lines, then the
-  whole log, scrollable (board/suitelog.py).
-- **The runners' session settings: model, effort, workflows.** *(M · feature)* A line each under the board's top for the
-  runner's and the bug runner's sessions: model (Claude Code's own list), effort (low to max), workflows, each a button;
-  state/sessions.json, read by session() as each session starts (--model, --effort; workflows on: the build's review as
-  one workflow); Watch and the queue.log line say what a session runs on. Live at the next runner restart.
-- **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* Watch is a card of
-  its own: wide, under the two top columns across the full width (both open: side by side); narrow, under its In flight
-  card; the top columns end at their own height, no card stretches.
+- **Queue grooming by itself.** *(M · behaviour)* 139ec91: runner/groom.py is the one order of every list ("Pinned:
+  first" on top, then size, kind, move-outs last); the runner sorts its list at every apply (each move in queue.log),
+  the tools' work.md too, and queue-add.py places by it; a weekly groom session drops what it proves shipped or
+  duplicated and asks about the rest (Waiting on the side). Live at the next runner restart.
+- **The suite log in its own pane.** *(M · feature)* 686ff0a: Log on a failed Tests job card opens a focused pane "Suite
+  log · vX.Y.Z" (Escape or Close closes it): what failed first, each failed test or check with its first error lines,
+  then the whole log, scrollable (board/suitelog.py).
+- **The runners' session settings: model, effort, workflows.** *(M · feature)* 166a26f: A line each under the board's
+  top for the runner's and the bug runner's sessions: model (Claude Code's own list), effort (low to max), workflows,
+  each a button; state/sessions.json, read by session() as each session starts (--model, --effort; workflows on: the
+  build's review as one workflow); Watch and the queue.log line say what a session runs on. Live at the next runner
+  restart.
+- **Watch as its own card across the full width; columns end at their own height.** *(M · polish)* 5d8f3ed: Watch is a
+  card of its own: wide, under the two top columns across the full width (both open: side by side); narrow, under its In
+  flight card; the top columns end at their own height, no card stretches.

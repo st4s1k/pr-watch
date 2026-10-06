@@ -2,8 +2,9 @@
 """groom.py: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"), and
 the one place that says what that order is: the runner sorts with it, queue-add.py places a new item with it.
 
-The order: an item Pinned first (its "Pinned: first …" line) at the top, in the order they came; another Pinned item,
-and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): size ascending (S, M, L,
+The order: an item Pinned first (its "Pinned: first …" line) at the top, in the order they came; one Pinned (right)
+after "<title>" right after the item of that title (where it is, when that item is not in the list); another Pinned
+item, and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): size ascending (S, M, L,
 XL), then kind (bug, behaviour, feature, docs, polish), move-outs after every visible item (the maintainer,
 2026-10-06: "yes reorder the queue, move-outs last"); equal ones keep the order they came in, so a new item goes after
 the ones of its own size and kind.
@@ -38,6 +39,7 @@ REPO = os.path.expanduser("~/Workspace/pr-watch")
 LISTS = ("queue", "bugs", "waiting", "tools")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
 PIN = re.compile(r"Pinned:\s*(\w*)")
+AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
 INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(paths.ROOT, "inbox"),
          "bugs": os.path.join(paths.ROOT, "inbox", "bugs")}
 
@@ -52,18 +54,47 @@ def rank(text):
 
 
 def pin(block):
-    """"first" for an item Pinned first, "here" for one Pinned anywhere else, None for one not pinned."""
-    m = PIN.search("\n".join(block))
-    return None if not m else "first" if m.group(1).lower() == "first" else "here"
+    """("first", None) for an item Pinned first, ("after", <title>) for one Pinned (right) after "<title>", ("here",
+    None) for one Pinned anywhere else, (None, None) for one not pinned."""
+    text = "\n".join(block)
+    m, after = PIN.search(text), AFTER.search(text)
+    if not m:
+        return None, None
+    return ("first", None) if m.group(1).lower() == "first" else ("after", after.group(1)) if after else ("here", None)
+
+
+def bold(block):
+    """An item's bold title, numbered, bulleted or neither."""
+    m = re.search(r"\*\*(.+?)\*\*", block[0] if block else "")
+    return m.group(1) if m else ""
 
 
 def order(blocks):
     """The indexes of <blocks> (each an item's lines) in the list's order."""
-    first = [i for i, b in enumerate(blocks) if pin(b) == "first"]
-    rest = [i for i in range(len(blocks)) if i not in first]
-    fixed = [pin(blocks[i]) == "here" or rank("\n".join(blocks[i])) is None for i in rest]
+    pins = [pin(b) for b in blocks]
+    anchor = {}                                       # an item Pinned after another: that one's index, when it is here
+    for i, (kind, title) in enumerate(pins):
+        if kind == "after":
+            anchor[i] = next((j for j, b in enumerate(blocks) if j != i and bold(b).rstrip(".").startswith(title.rstrip("."))), None)
+    follows = [i for i, j in anchor.items() if j is not None]
+    first = [i for i, (kind, _) in enumerate(pins) if kind == "first"]
+    rest = [i for i in range(len(blocks)) if i not in first and i not in follows]
+    fixed = [pins[i][0] in ("here", "after") or rank("\n".join(blocks[i])) is None for i in rest]
     ranked = iter(sorted([i for i, f in zip(rest, fixed) if not f], key=lambda i: rank("\n".join(blocks[i]))))
-    return first + [i if f else next(ranked) for i, f in zip(rest, fixed)]
+    out = first + [i if f else next(ranked) for i, f in zip(rest, fixed)]
+    waiting = list(follows)
+    while waiting:                                    # each right after its item (and after the ones put there before it)
+        placed = [i for i in waiting if anchor[i] in out]
+        if not placed:                                # pinned after one another in a ring: where they are
+            out += waiting
+            break
+        for i in placed:
+            at = out.index(anchor[i]) + 1
+            while at < len(out) and anchor.get(out[at]) == anchor[i]:
+                at += 1
+            out.insert(at, i)
+            waiting.remove(i)
+    return out
 
 
 def place(items, text):

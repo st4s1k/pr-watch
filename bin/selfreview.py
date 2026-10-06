@@ -224,8 +224,7 @@ def merge(repo, number, old, draft, now, text_only=False):
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
              for key, item in earlier.items() if key not in kept]
-    acs = selfcriteria.table(old, draft, text, lambda item: located(repo, head, item), text_only,
-                             again=draft.get(selfrecheck.KEY) == "full")   # a full review: the table made again
+    acs = selfcriteria.table(old, draft, text, lambda row: located(repo, head, row), text_only, selfrecheck.full(draft))
     selfcriteria.mark_critical(acs, as_is + findings)
     selfcriteria.check(acs, as_is + findings)                # each criterion's gap a finding about its code
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,

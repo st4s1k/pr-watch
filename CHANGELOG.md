@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a new file stays small passes again
+- **Fixed** The guard test that a source file not in its baseline stays within 400 lines failed since "Review now
+  on every PR card, always": that item added one line to bin/selfreview.py, bringing it to 401. The check of a full
+  pass, written in two places, is now one function (selfrecheck.full()), and selfreview.py is back to 400 lines.
+  The test and its limit are unchanged. Nothing changes in the app.
+
 ## v1.81.3 · 2026-10-06
 
 ### Review now on every PR card, always: a press runs a full review, on others' PRs and on yours

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.13 · 2026-10-06
 
 ### A finished review's fold on a card has the arrow, as every plain control
 - **Fixed** The line "Reviewed · N steps done…" and the fold "What the review did" on a card showed the hand; a

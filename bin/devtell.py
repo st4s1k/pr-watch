@@ -1,10 +1,10 @@
 #!/usr/bin/python3
-"""pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what the PR's talk has for it (bin/talk/),
-through Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings when it is
-first found or when you turn it on, then each new review's result, a mark you set on the card and each answer of the
-review (bin/talkcarry.py); off, only what you send from the card (Send to my session). Every message says how to
-answer: one pr-watch command (bin/talkreply.py), which pr-watch types into the review's window. The message is built
-here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude
+"""pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what the PR's threads have for it
+(bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings
+when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
+of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
+to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is
+built here from fixed templates; one short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude
 Code's notice (a message held for an approval: the two sides run in different permission modes), or FAILED and why.
 It has SendMessage and ListAgents and nothing else (ToolSearch loads them when deferred; no MCP server; safe mode: no
 CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no
@@ -32,7 +32,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 from core import files  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "tell.json"                                     # in the state folder
@@ -68,16 +68,16 @@ def read(config):
 
 
 def of(config, repo_name, number):
-    return read(config).get(talk.key_of(repo_name, number)) or {}
+    return read(config).get(thread.key_of(repo_name, number)) or {}
 
 
 def change(config, repo_name, number, changes):
     """One PR's telling updated with `changes` (None removes a field), under its file's lock."""
     with files.locked(path(config)):
         data = read(config)
-        kept = data.setdefault(talk.key_of(repo_name, number), {})
+        kept = data.setdefault(thread.key_of(repo_name, number), {})
         kept.update(changes)
-        data[talk.key_of(repo_name, number)] = {key: value for key, value in kept.items() if value is not None}
+        data[thread.key_of(repo_name, number)] = {key: value for key, value in kept.items() if value is not None}
         prwatch.write_json(path(config), data)
 
 
@@ -133,13 +133,13 @@ def first(repo_name, number, review, branch, auto, ids=None):
 
 
 def message_text(message):
-    """One message of the talk as a session reads it: "review (f1): …"."""
+    """One message of a thread as a session reads it: "review (f1): …"."""
     ids = message.get("ids") or []
     return f"{message.get('who') or message.get('from')}{' (' + ', '.join(ids) + ')' if ids else ''}: {message['text']}"
 
 
 def carried(repo_name, number, branch, messages, auto):
-    """The talk's messages to your side: the review's answers, a review's result, a mark set on the card."""
+    """The threads' messages to your side: the review's answers, a review's result, a mark set on the card."""
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
             "you.\n\n" + "\n\n".join(message_text(one) for one in messages)
             + f"\n\n{findingwords.ASK[auto]}\n\n{answer(repo_name, number)}")
@@ -193,9 +193,9 @@ def record_told(config, repo_name, number, target, now, what, status, notice, lo
                                                 "at": now.strftime(prwatch.STAMP), "what": what, "status": status,
                                                 "notice": notice or None, "log": log, "ids": list(ids) or None}})
     if status in TOOK:
-        talk.told(config["state_dir"], repo_name, number, ids, now)
+        thread.told(config["state_dir"], repo_name, number, ids, now)
         if target.get("cwd"):
-            talk.seen_in(config["state_dir"], repo_name, number, target["cwd"])
+            thread.seen_in(config["state_dir"], repo_name, number, target["cwd"])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
                                             f"messaging: {status}" + (f": {notice}" if notice else ""))
     group = f"tell {repo_name}#{int(number)}"
@@ -227,7 +227,7 @@ def settle(config, now):
                 lost += [(key, told.get("ids") or [])] if told["status"] == "not delivered" else []
         prwatch.write_json(path(config), data)
     for key, ids in lost:
-        talk.untold(config["state_dir"], *talk.pr_of(key), ids)
+        thread.untold(config["state_dir"], *thread.pr_of(key), ids)
 
 
 # ---------- the card ----------
@@ -242,7 +242,7 @@ def owe(config, repo_name, number, ids, paid=False):
     went (or nobody is there to take them), and leave the list (a press meanwhile keeps its own)."""
     with files.locked(path(config)):
         data = read(config)
-        kept, given = data.setdefault(talk.key_of(repo_name, number), {}), {str(one) for one in ids}
+        kept, given = data.setdefault(thread.key_of(repo_name, number), {}), {str(one) for one in ids}
         owed = set(kept.pop("findings", None) or [])
         owed = owed - given if paid else owed | given
         if owed:

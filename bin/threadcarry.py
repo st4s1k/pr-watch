@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""pr-watch carries each PR's talk (bin/talk/) to the side it is for, so no side watches anything: what your session
-says (bin/talkreply.py) goes to the review (bin/talkreview.py), and what the review says, a private review's result
-and a mark you set on the card go to the Claude session on the PR's branch through Claude Code's messaging
+"""pr-watch carries each PR's threads (bin/thread/) to the side it is for, so no side watches anything: what your
+session says (bin/threadreply.py) goes to the review (bin/threadreview.py), and what the review says, a private review's
+result and a mark you set on the card go to the Claude session on the PR's branch through Claude Code's messaging
 (bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/autofix.py): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
 session) and the review's answers to what your session said. The one told stays the one told while it is on the
@@ -13,9 +13,9 @@ branch, unless you pick another.
   only with the PR's Auto-fix on.
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
-- forget(): the talk, Auto-fix and telling of PRs merged or closed go.
+- forget(): the threads, Auto-fix and telling of PRs merged or closed go.
 
-    talkcarry.py run <repo> <pr>
+    threadcarry.py run <repo> <pr>
 """
 import os
 import subprocess
@@ -32,20 +32,20 @@ import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-import talkreview  # noqa: E402
-from talk import api as talk  # noqa: E402
+import threadreview  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 
 
 def keys(config, fixing, tells):
-    """The PRs whose talk may have something to carry: a talk kept, the PR's Auto-fix on, or something owed."""
+    """The PRs whose threads may have something to carry: a thread kept, the PR's Auto-fix on, or something owed."""
     owed = {key for key, tell in tells.items() if tell.get("owed") or tell.get("findings")}
-    return sorted(set(talk.read(config["state_dir"])) | set(fixing) | owed)
+    return sorted(set(thread.read(config["state_dir"])) | set(fixing) | owed)
 
 
 def claimable(entry, now):
-    return not entry.get("giving") or now >= prwatch.parse_stamp(entry["giving"]) + talk.AGAIN
+    return not entry.get("giving") or now >= prwatch.parse_stamp(entry["giving"]) + thread.AGAIN
 
 
 def due(config, now, start=None, found=None, look=None):
@@ -62,15 +62,15 @@ def due(config, now, start=None, found=None, look=None):
         return listed["found"] or []
     try:
         devtell.settle(config, now)
-        fixing, tells, talks = autofix.read(config), devtell.read(config), talk.read(config["state_dir"])
+        fixing, tells, threads = autofix.read(config), devtell.read(config), thread.read(config["state_dir"])
         for key in keys(config, fixing, tells):
-            repo_name, number = talk.pr_of(key)
-            entry, tell = talks.get(key) or {}, tells.get(key) or {}
+            repo_name, number = thread.pr_of(key)
+            entry, tell = threads.get(key) or {}, tells.get(key) or {}
             if repo_name is None or not claimable(entry, now):
                 continue
             auto = autofix.active(config, repo_name, number, fixing)
-            to_review = talk.due(entry, talk.REVIEW)[0] and not talkreview.busy(config, repo_name, number)
-            to_you = [] if held(tell) else talk.due(entry, talk.YOU)[0]
+            to_review = thread.due(entry, thread.REVIEW)[0] and not threadreview.busy(config, repo_name, number)
+            to_you = [] if held(tell) else thread.due(entry, thread.YOU)[0]
             owed = bool(to_review or to_you or tell.get("owed") or tell.get("findings"))
             told = (tell.get("told") or {}).get("session")
             if not owed and (not auto or told in {one["session"] for one in sessions()}
@@ -78,7 +78,7 @@ def due(config, now, start=None, found=None, look=None):
                 continue
             planned = plan(config, repo_name, number, tell, to_you,
                            sessions_on_branch(config, repo_name, number, sessions(), look))
-            if not (owed or planned) or not talk.claim(config["state_dir"], repo_name, number, now):
+            if not (owed or planned) or not thread.claim(config["state_dir"], repo_name, number, now):
                 continue
             if planned or to_review:
                 (start or spawn)(repo_name, number)
@@ -116,8 +116,8 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto), None, ids, False
-    items = [one for one in to_you if auto or one.get("kind") == talk.REPLY]
-    ids = sorted({one for item in items if item.get("kind") == talk.RESULT for one in item.get("ids") or []})
+    items = [one for one in to_you if auto or one.get("kind") == thread.REPLY]
+    ids = sorted({one for item in items if item.get("kind") == thread.RESULT for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto), None, ids, True) if items else None
 
@@ -149,25 +149,25 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None):
 
 def review_side(config, repo_name, number, now, type_into=None):
     """The messages for the review not given yet, unless a pass of the PR runs (it answers once it ends): given
-    (bin/talkreview.py), and why nobody took them kept for the card. Returns what to log."""
+    (bin/threadreview.py), and why nobody took them kept for the card. Returns what to log."""
     state_dir = config["state_dir"]
-    messages, end = talk.due(talk.of(state_dir, repo_name, number), talk.REVIEW)
-    if not messages or talkreview.busy(config, repo_name, number):
+    messages, end = thread.due(thread.of(state_dir, repo_name, number), thread.REVIEW)
+    if not messages or threadreview.busy(config, repo_name, number):
         return []
-    said, why = talkreview.give(config, repo_name, number, messages, now, type_into)
-    talk.given(state_dir, repo_name, number, talk.REVIEW, end)
-    talk.nobody(state_dir, repo_name, number, why)
+    said, why = threadreview.give(config, repo_name, number, messages, now, type_into)
+    thread.given(state_dir, repo_name, number, thread.REVIEW, end)
+    thread.nobody(state_dir, repo_name, number, why)
     return said
 
 
 def run(config, repo_name, number, now=None, send=None, type_into=None, found=None, look=None, review=True):
-    """One run for a PR's talk: the messages not given yet carried to each side (review: also to the review's side,
+    """One run for a PR's threads: the messages not given yet carried to each side (review: also to the review's side,
     which may open its session: never in a turn that holds the sessions' lock), each side's cursor past what it took
     (your side's stays while its send failed: Tell again sends it), then the claim goes, also when a step fails.
     Returns what to log."""
     now, state_dir = now or prwatch.clock(), config["state_dir"]
     stuck = held(devtell.of(config, repo_name, number))
-    to_you, end = ([], 0) if stuck else talk.due(talk.of(state_dir, repo_name, number), talk.YOU)
+    to_you, end = ([], 0) if stuck else thread.due(thread.of(state_dir, repo_name, number), thread.YOU)
     try:
         said = []
         if review:
@@ -180,10 +180,10 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
         on_branch = sessions_on_branch(config, repo_name, number, presence.sessions() if found is None else found, look)
         lines, passed = your_side(config, repo_name, number, to_you, now, on_branch, send)
         if passed and not stuck:
-            talk.given(state_dir, repo_name, number, talk.YOU, end)
+            thread.given(state_dir, repo_name, number, thread.YOU, end)
         return said + lines
     finally:
-        talk.release(state_dir, repo_name, number)
+        thread.release(state_dir, repo_name, number)
 
 
 def sessions_on_branch(config, repo_name, number, found, look=None):
@@ -211,8 +211,8 @@ def reviewed(config, repo_name, number, record, now=None):
         head = str(record.get("head") or "")[:7]
         text = (f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open\n\n"
                 + ("\n\n".join(parts) or "Nothing left open."))
-        talk.say(config["state_dir"], repo_name, number, talk.PR_WATCH, talk.YOU,
-                 [str(item.get("id")) for item in new], text, now or prwatch.clock(), kind=talk.RESULT)
+        thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU,
+                   [str(item.get("id")) for item in new], text, now or prwatch.clock(), kind=thread.RESULT)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: the private review's result did not go to your "
                        f"session: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
@@ -226,24 +226,24 @@ def marked(config, repo_name, number, finding, mark, now=None):
         return
     text = f"{finding} marked {mark} on the card by the person: final" if mark else \
         f"{finding} open again, set on the card"
-    talk.say(config["state_dir"], repo_name, number, talk.PR_WATCH, talk.YOU, [finding], text,
-             now or prwatch.clock(), kind=talk.MARK)
+    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [finding], text,
+               now or prwatch.clock(), kind=thread.MARK)
 
 
 def forget(config, repos):
-    """The talk, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read well (repos:
-    the last read's, each with "mine"). Returns what to log."""
+    """The threads, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read well
+    (repos: the last read's, each with "mine"). Returns what to log."""
     read = {repo["name"]: {pr["number"] for pr in repo.get("mine") or []} for repo in repos
             if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo}
-    kept = set(talk.read(config["state_dir"])) | set(autofix.read(config)) | set(devtell.read(config))
-    gone = sorted(key for key, (repo_name, number) in ((key, talk.pr_of(key)) for key in kept)
+    kept = set(thread.read(config["state_dir"])) | set(autofix.read(config)) | set(devtell.read(config))
+    gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
     if not gone:
         return []
-    talk.drop(config["state_dir"], gone)
+    thread.drop(config["state_dir"], gone)
     autofix.drop(config, gone)
     devtell.drop(config, gone)
-    return [f"{key}: merged or closed, its talk with your session dropped" for key in gone]
+    return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]
 
 
 # ---------- a run now ----------
@@ -261,8 +261,8 @@ def logged(config, repo_name, number):
 
 def pressed(config, repo_name, number):
     """A press on the card (Send, Stop telling, Tell again, a session picked): a run now, claimed as the turn claims
-    one (the dashboard runs it in a thread of its own); with one running, the next turn does it."""
-    if talk.claim(config["state_dir"], repo_name, number, prwatch.clock()):
+    one (the dashboard runs it in a background thread); with one running, the next turn does it."""
+    if thread.claim(config["state_dir"], repo_name, number, prwatch.clock()):
         logged(config, repo_name, number)
 
 

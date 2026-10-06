@@ -8,7 +8,7 @@ later; one with open findings stays open for questions as before and ends at the
 or marked, at once for a mark on its card (now()). It stays while someone has its window open (the dashboard's
 terminal, tmux attach: it ends at the turn after they leave) and while a question of your session waits for its
 answer; your session's last message to it counts as input (its time open for questions starts again), and one after
-it has ended reopens it with its memory (bin/talkreview.py). Other people's PRs and conflict passes keep
+it has ended reopens it with its memory (bin/threadreview.py). Other people's PRs and conflict passes keep
 their time open for questions: a pass ready for your approval may be asked why. Every end of a finished pass's window
 goes into actions.log with its why (close_why(), ended()); one with nothing to answer is kept in
 <state_dir>/background/ended.json until its session is reopened, and its card says "session ended: nothing to
@@ -27,14 +27,14 @@ from filelock import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 NOTHING = "nothing to answer"
 KEPT_DAYS = 28                                         # an ended session's note: its PR is long reviewed again by then
 
 
 def nothing_open(review):
-    """Why a private review has nothing left to talk about (no open finding), else "": "nothing open at abc1234",
+    """Why a private review has nothing left to answer (no open finding), else "": "nothing open at abc1234",
     "all fixed at …", "every finding is marked …", "ready to push: …" (fixed locally)."""
     head = str((review or {}).get("head") or "")[:7]
     findings = [item for item in (review or {}).get("findings") or [] if isinstance(item, dict)]
@@ -68,26 +68,26 @@ def busy(config, record, name, server, tmux):
     return clients.returncode == 0 and bool(clients.stdout.strip())
 
 
-def talked(config, record):
+def replied(config, record):
     """(when your session last wrote to the review of this private pass's PR since the pass started, or None; True
-    while a question of it since then waits for the review's answer) (bin/talk/): its window answers it."""
+    while a question of it since then waits for the review's answer) (bin/thread/): its window answers it."""
     if not record.get("private") or record.get("conflict") or not record.get("repo"):
         return None, False
-    entry = talk.of(config["state_dir"], record["repo"], record["pr"])
+    entry = thread.of(config["state_dir"], record["repo"], record["pr"])
     since = [message for message in entry.get("log") or [] if message["at"] >= str(record.get("startedAt") or "")]
-    asked = [message["at"] for message in since if message.get("to") == talk.REVIEW]   # this pass's, not older ones'
-    return (prwatch.parse_stamp(max(asked)) if asked else None), bool(talk.waiting(dict(entry, log=since)))
+    asked = [message["at"] for message in since if message.get("to") == thread.REVIEW]   # this pass's, not older ones'
+    return (prwatch.parse_stamp(max(asked)) if asked else None), bool(thread.waiting(dict(entry, log=since)))
 
 
 def close_why(config, record, name, server, up, now, tmux):
     """Why a finished pass's window (tmux `name`, on `server`; up: its Claude Code runs) closes in this turn, said in
     actions.log; "" while it stays open. Its time open for questions counts from its pass's end, or from your session's
-    last message to it (talked()); a question waiting for its answer keeps it from ending for nothing left. tmux:
+    last message to it (replied()); a question waiting for its answer keeps it from ending for nothing left. tmux:
     background's one way to tmux."""
     if not up:
         return "its Claude Code ended" if server else "its window was closed"
     left = nothing_left(config, record)
-    last, waits = talked(config, record)
+    last, waits = replied(config, record)
     if left and not waits and not busy(config, record, name, server, tmux):
         return f"{NOTHING} ({left})"
     since = max(prwatch.parse_stamp(record["passEndedAt"]), last or prwatch.parse_stamp(record["passEndedAt"]))

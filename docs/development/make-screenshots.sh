@@ -25,7 +25,7 @@
 #                                        with Settings, nothing of the page behind it
 #     activity.png            1240x900   Activity, nothing of the page behind it
 #     logs.png                1240x480   the Logs window at the actions log
-#     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the talk of
+#     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the thread of
 #                                        your session and the review under one
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
 #     review-queue.png        the Review queue alone: a Review now, a new PR, your own in private

@@ -1,7 +1,7 @@
-"""The talk presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
+"""The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
 PR's Auto-fix switch (bin/autofix.py), and the telling line's Stop telling, Tell again and a session picked
 (bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
-PR's branch goes at once (bin/talkcarry.py, in a thread of its own)."""
+PR's branch goes at once (bin/threadcarry.py, in a background thread)."""
 import os
 import sys
 import threading
@@ -16,10 +16,10 @@ import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-import talkcarry  # noqa: E402
-from talk import api as talk  # noqa: E402
+import threadcarry  # noqa: E402
+from thread import api as thread  # noqa: E402
 
-ACTIONS = ("talk-send", "talk-autofix", "talk-tell")
+ACTIONS = ("thread-send", "thread-autofix", "thread-tell")
 
 
 class Refused(Exception):
@@ -67,7 +67,7 @@ def send(config, repos, request):
     asked = ids if request.get("id") is None else [str(request["id"])]
     if not set(asked) <= set(ids):
         return False, f"{name} #{number}: no open finding {', '.join(asked)}"
-    waiting = talk.unanswered(talk.of(config["state_dir"], name, number)) \
+    waiting = thread.unanswered(thread.of(config["state_dir"], name, number)) \
         if autofix.active(config, name, number) else {}
     fresh = [one for one in asked if one not in waiting]
     if not fresh:
@@ -113,11 +113,11 @@ def hears(config, name, number):
 
 
 def carry(config, name, number):
-    """What a press changed goes to the sessions now, in a thread of its own (a send takes up to a minute or two)."""
-    threading.Thread(target=talkcarry.pressed, args=(config, name, number), daemon=True).start()
+    """What a press changed goes to the sessions now, in a background thread (a send takes up to a minute or two)."""
+    threading.Thread(target=threadcarry.pressed, args=(config, name, number), daemon=True).start()
 
 
-PRESSES = {"talk-send": send, "talk-autofix": auto_fix}   # on a PR of yours
+PRESSES = {"thread-send": send, "thread-autofix": auto_fix}   # on a PR of yours
 
 
 def mac_only(body, remote):
@@ -127,15 +127,15 @@ def mac_only(body, remote):
         return body
     if isinstance(body.get("status"), dict):
         return dict(body, status=mac_only(body["status"], remote))
-    if not any((pr.get("talk") or {}).get("tell") for pr in body.get("myPrs") or []):
+    if not any((pr.get("thread") or {}).get("tell") for pr in body.get("myPrs") or []):
         return body
     strip = lambda tell: {key: value for key, value in tell.items() if key != "sessions"}   # noqa: E731
-    return dict(body, myPrs=[dict(pr, talk=dict(pr["talk"], tell=strip(pr["talk"]["tell"])))
-                             if (pr.get("talk") or {}).get("tell") else pr for pr in body["myPrs"]])
+    return dict(body, myPrs=[dict(pr, thread=dict(pr["thread"], tell=strip(pr["thread"]["tell"])))
+                             if (pr.get("thread") or {}).get("tell") else pr for pr in body["myPrs"]])
 
 
 def action(config, repos, request, remote):
-    """One talk press (ACTIONS) on a PR of the last read (repos): (HTTP code, its answer). It tells your sessions: on
+    """One thread press (ACTIONS) on a PR of the last read (repos): (HTTP code, its answer). It tells your sessions: on
     the Mac only. A Send goes to the session on the PR's branch at once (a press is yours: also with the PR's Auto-fix
     off), and so do the open findings when its Auto-fix goes on."""
     if remote:

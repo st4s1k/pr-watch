@@ -20,7 +20,7 @@ The repo ships the skills an automatic review uses, and one for talking between 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
 
-`open-channel` no longer comes with pr-watch: pr-watch carries each finding's talk itself ([My PRs](../using/my-prs/README.md#your-session-and-the-review-talk-under-each-finding)).
+`open-channel` no longer comes with pr-watch: pr-watch carries each finding's thread itself ([My PRs](../using/my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)).
 A copy installed by an older version stays, as yours, until you delete it; updates leave it alone. The first update
 without channels closes each channel pr-watch had opened for your PRs, with a last message in it saying why.
 
@@ -59,7 +59,7 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
   its git `origin`, https or ssh, on github.com or your Enterprise host; a subfolder or a worktree counts. Anywhere else
   it prints nothing.
 - At each prompt it says only one thing, once per review: on the branch of a PR of yours whose own Auto-fix is on,
-  its open findings and the command that answers them, unless pr-watch told that session already (`bin/talkhint.py`;
+  its open findings and the command that answers them, unless pr-watch told that session already (`bin/threadhint.py`;
   [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Otherwise nothing. pr-watch's own review sessions never hear it.
 - Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git

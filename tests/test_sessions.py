@@ -1981,8 +1981,8 @@ class Background(unittest.TestCase):
             return self.box.run(START + ["--watched-only"], env=env, cwd=self.box.home, stdin=json.dumps(
                 {"session_id": session, "cwd": clone, "hook_event_name": event})).stdout
         import devtell
-        import talkhint
-        line = devtell.first("api", 199, review, "feature/retry", True) + talkhint.FROM + "\n"
+        import threadhint
+        line = devtell.first("api", 199, review, "feature/retry", True) + threadhint.FROM + "\n"
         self.assertIn("1 open finding of the private review at aaaaaaa", line)
         self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the PR's findings, and how to answer")
         self.assertEqual(hook("s1", "UserPromptSubmit"), "", "once per review per session")
@@ -4620,7 +4620,7 @@ class SelfReviewRecord(unittest.TestCase):
             self.assertTrue(allowed(command) and any(fnmatch.fnmatchcase(command, rule) for rule in denied), command)
         self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"],
                          "its findings only")
-        self.assertTrue(allowed(f"{os.path.join(REPO, 'bin', 'talkreply.py')} api 199 f1 'fixed: read it'"),
+        self.assertTrue(allowed(f"{os.path.join(REPO, 'bin', 'threadreply.py')} api 199 f1 'fixed: read it'"),
                         "it answers your session with pr-watch's command")
         self.assertNotIn("Monitor", rules, "nothing to watch")
 
@@ -4843,10 +4843,10 @@ class Reopen(unittest.TestCase):
         self.assertEqual(background.note_of({}, "5d6e7f8", 1), "")
 
 
-class TalkWithTheReview(unittest.TestCase):
-    """Your session answers a finding with one command (bin/talkreply.py); pr-watch keeps it under the finding and
-    types it into the review's window (bin/talkcarry.py, bin/talkreview.py): its pass's, open for questions, else its
-    session reopened with its memory, the message its first. The review answers the same way. No channel file. The
+class ThreadWithTheReview(unittest.TestCase):
+    """Your session answers a finding with one command (bin/threadreply.py); pr-watch keeps it under the finding and
+    types it into the review's window (bin/threadcarry.py, bin/threadreview.py): its pass's, open for questions, else
+    its session reopened with its memory, the message its first. The review answers the same way. No channel file. The
     maintainer: "what do channels do then if we found a solution without them?", then "yes queue it"."""
     cycle, set_clock, sessions, review_mine, record, reviewed, claude_args = (
         Background.cycle, Background.set_clock, Background.sessions, PrivateReview.review_mine, PrivateReview.record,
@@ -4867,15 +4867,15 @@ class TalkWithTheReview(unittest.TestCase):
         self.assertTrue(self.box.wait_for(lambda: self.sessions()["pr-watch-api-199"].get("passEndedAt"), step=0.1))
 
     def reply(self, ids, text, **env):
-        """The reply command as a session runs it; then the run that gives it (talkreply.py starts one by itself)."""
-        said = self.py(f"import talkreply, talkcarry, prwatch\nconfig = prwatch.load()\n"
-                       f"print(talkreply.reply(config, 'api', 199, {ids!r}, {text!r}, "
+        """The reply command as a session runs it; then the run that gives it (threadreply.py starts one by itself)."""
+        said = self.py(f"import threadreply, threadcarry, prwatch\nconfig = prwatch.load()\n"
+                       f"print(threadreply.reply(config, 'api', 199, {ids!r}, {text!r}, "
                        f"'review' if {bool(env.get('PR_WATCH_BACKGROUND'))!r} else 'you'))\n"
-                       "for line in talkcarry.run(config, 'api', 199, found=[]): print(line)", **env)
+                       "for line in threadcarry.run(config, 'api', 199, found=[]): print(line)", **env)
         self.assertEqual(said.returncode, 0, said.stderr)
         return said.stdout
 
-    def talk(self):
+    def thread(self):
         return json.loads(self.box.state_file("talk.json") or "{}").get("api#199") or {}
 
     def sent(self):
@@ -4892,14 +4892,14 @@ class TalkWithTheReview(unittest.TestCase):
         self.assertTrue(sent[0].startswith("pr-watch brings 1 message from your session, the Claude session on the "
                                            "branch of api #199"), sent[0])
         self.assertIn("your session (f1): fixed locally: three tries now", sent[0])
-        self.assertIn(f"{os.path.join(REPO, 'bin', 'talkreply.py')} api 199 <id>", sent[0], "how it answers")
-        self.assertEqual([one["text"] for one in self.talk()["log"]], ["fixed locally: three tries now"])
-        self.assertEqual(list(self.talk().get("given", {}).items()), [("review", 1), ("you", 1)])
+        self.assertIn(f"{os.path.join(REPO, 'bin', 'threadreply.py')} api 199 <id>", sent[0], "how it answers")
+        self.assertEqual([one["text"] for one in self.thread()["log"]], ["fixed locally: three tries now"])
+        self.assertEqual(list(self.thread().get("given", {}).items()), [("review", 1), ("you", 1)])
         self.assertFalse(os.path.exists(os.path.join(self.box.state, "channels")), "no channel file")
         answered = self.reply("f1", "read it: f1 fixed locally", PR_WATCH_BACKGROUND="pr-watch-api-199")
         self.assertIn("sent to your session", answered)
         self.assertEqual(len(self.sent()), 1, "the review's own answer is not typed back into it")
-        self.assertEqual([(one["who"], one["to"]) for one in self.talk()["log"]],
+        self.assertEqual([(one["who"], one["to"]) for one in self.thread()["log"]],
                          [("your session", "review"), ("review", "you")])
 
     def test_a_closed_reviews_session_is_reopened_with_your_message_as_its_first_and_its_list_lets_it_answer(self):
@@ -4917,11 +4917,11 @@ class TalkWithTheReview(unittest.TestCase):
         self.assertIn("your session (f2): why does it leak?", args[0])
         self.assertEqual(args[1:3], ["--resume", session])
         tools = args[args.index("--allowedTools") + 1:]
-        for script in ("talkreply.py", "selfmark.py", "localreview.py", "talkread.py"):
+        for script in ("threadreply.py", "selfmark.py", "localreview.py", "threadread.py"):
             self.assertIn(f"Bash({os.path.join(REPO, 'bin', script)} *)", tools, "it answers, marks and reads")
         self.assertFalse([rule for rule in tools if "channels" in rule or rule == "Monitor"], "no channel, no watch")
         reopened = json.loads(self.box.state_file("background/reopened.json"))["pr-watch-api-199-reopened"]
-        self.assertTrue(reopened["talk"], "it answers your session: it holds no folder from a new pass")
+        self.assertTrue(reopened["thread"], "it answers your session: it holds no folder from a new pass")
 
 
 class SessionExport(unittest.TestCase):

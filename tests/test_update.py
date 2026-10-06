@@ -1094,8 +1094,8 @@ class SkillSync(unittest.TestCase):
         self.assertEqual(self.sync.edited(self.config), ({}, []), "your copy, as the release has it")
 
     def test_open_channel_is_never_installed_and_a_copy_of_it_is_left_alone(self):
-        """open-channel no longer comes with pr-watch (it carries each finding's talk itself): a release that still had
-        it installs none, and the copy an older version installed stays, linked, as yours, through every update."""
+        """open-channel no longer comes with pr-watch (it carries each finding's thread itself): a release that still
+        had it installs none, and the copy an older version installed stays, linked, as yours, through every update."""
         self.put(self.release, "skills/open-channel/SKILL.md", "channels\n")
         self.assertEqual(self.install(), ["skill a installed"])
         self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "skills", "open-channel")))
@@ -1124,7 +1124,7 @@ class SkillSync(unittest.TestCase):
         self.put(channels, "tell.json", json.dumps({"api#199": {"pick": "id-API-12"}}))
         steps = self.update()
         self.assertEqual([step for step in steps if "channel" in step],
-                         ["channel api-199 closed: PR Watch carries each finding's talk itself"])
+                         ["channel api-199 closed: PR Watch carries each finding's thread itself"])
         with open(chat) as source:
             text = source.read()
         self.assertIn("] pr-watch → all: close\n\nThe channel is closed: PR Watch no longer has channels.", text)

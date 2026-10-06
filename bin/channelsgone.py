@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Channels are gone: PR Watch carries each finding's talk itself (bin/talk/, bin/talkcarry.py). Each sync of the
+"""Channels are gone: PR Watch carries each finding's thread itself (bin/thread/, bin/threadcarry.py). Each sync of the
 skills (an update, an Install: bin/skillsync.py) closes the channels an older version opened for your PRs, once:
 a last message in each says why, so a session still reading it knows, its row leaves the registry, and its record
 goes. The file stays, with that message. The open-channel skill, its registry and the channels other sessions opened
@@ -18,9 +18,9 @@ import prwatch  # noqa: E402
 RECORDS = ("pr-channels.json", "heard.json")           # in the channels folder: pr-watch's own, gone with them
 TELL = "tell.json"                                     # the telling, moved to the state folder
 LAST = ("\n### [{at}] pr-watch → all: close\n\nThe channel is closed: PR Watch no longer has channels. It carries each "
-        "finding's talk itself: it tells the Claude session on the PR's branch each finding, that session answers "
-        "with `pr-watch-ctl.sh reply <repo> <pr> <id> \"<text>\"`, and the PR's My PRs card shows the talk under each "
-        "finding. Nothing to ack: write nothing more here.\n")
+        "finding's thread itself: it tells the Claude session on the PR's branch each finding, that session answers "
+        "with `pr-watch-ctl.sh reply <repo> <pr> <id> \"<text>\"`, and the PR's My PRs card shows the thread under "
+        "each finding. Nothing to ack: write nothing more here.\n")
 
 
 def folder(config):
@@ -63,7 +63,7 @@ def close(config, now=None):
         except OSError:
             pass                                          # its file is gone already
         drop_row(os.path.join(where, "REGISTRY.md"), record["name"])
-        steps.append(f"channel {record['name']} closed: PR Watch carries each finding's talk itself")
+        steps.append(f"channel {record['name']} closed: PR Watch carries each finding's thread itself")
         prwatch.log_action(config["state_dir"], f"{record.get('repo')} PR {record.get('pr')}: channel {record['name']} "
                                                 "closed: PR Watch no longer has channels")
     for name in RECORDS:

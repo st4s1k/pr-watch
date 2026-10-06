@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """What pr-watch writes about the findings of a private review to the Claude session on your PR's branch
 (bin/devtell.py): each by its id, in the words of Copy as prompt (what is wrong and a suggested fix, never a step).
-The id lets your session answer one finding (bin/talkreply.py), and the card show the answer under it. The PR's own
+The id lets your session answer one finding (bin/threadreply.py), and the card show the answer under it. The PR's own
 Auto-fix (bin/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
 
 ASK = {False: "Auto-fix is off: list these findings to your user, one line each, and change nothing until they say.",

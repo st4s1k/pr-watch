@@ -1,10 +1,10 @@
 #!/usr/bin/python3
-"""The review answers your session: what your session says about a finding (bin/talkreply.py) reaches the session of
+"""The review answers your session: what your session says about a finding (bin/threadreply.py) reaches the session of
 the PR's private review that found it. Typed into its window while one of its sessions runs there (its pass's,
 finished and open for questions, or a reopened one: bin/paneinput.py), else its latest session reopened with its
 memory and the message as its first (background.reopen()), else a new session with the review's record and the
 PR's diff (fresh_session()). While a pass of the PR runs, the message waits: that pass answers once it ends.
-The review answers with the same command, which pr-watch brings to your session (bin/talkcarry.py)."""
+The review answers with the same command, which pr-watch brings to your session (bin/threadcarry.py)."""
 import os
 import shlex
 import sys
@@ -48,14 +48,14 @@ FRESH = (" Your findings are in {record}; read the PR with gh pr view {pr} and g
 
 
 def command(script):
-    """A pr-watch script as the review's list spells it (selfreview.talk_tools())."""
+    """A pr-watch script as the review's list spells it (selfreview.thread_tools())."""
     return " ".join(background.spelled(os.path.join(HERE, script))[:1])
 
 
 def text_of(config, repo_name, number, messages):
     """What the review gets: your session's messages, then how to answer them."""
-    rules = RULES.format(repo=repo_name, pr=int(number), reply=command("talkreply.py"), mark=command("selfmark.py"),
-                         local=command("localreview.py"), reads=command("talkread.py"))
+    rules = RULES.format(repo=repo_name, pr=int(number), reply=command("threadreply.py"), mark=command("selfmark.py"),
+                         local=command("localreview.py"), reads=command("threadread.py"))
     return BRINGS.format(count=f"{len(messages)} message{'' if len(messages) == 1 else 's'}",
                          who=devtell.who(config, repo_name, number), repo=repo_name, pr=int(number),
                          messages="\n\n".join(devtell.message_text(one) for one in messages), rules=rules)
@@ -127,7 +127,7 @@ def give(config, repo_name, number, messages, now, type_into=None):
         said = f"its session did not reopen: {prwatch.one_line(failure, 160)}"
     prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: nobody answers your session's message: {said}",
                    fix_hint="Open terminal on its My PRs card, or Copy as prompt for a session of your own.",
-                   state_dir=config["state_dir"], repo=repo_name, group=f"talk {repo_name}#{int(number)}")
+                   state_dir=config["state_dir"], repo=repo_name, group=f"thread {repo_name}#{int(number)}")
     return [f"{tag}: nobody answers your session's message: {said}"], NOBODY.format(why=said)
 
 
@@ -161,8 +161,8 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     with background.locked(path):
         records = background.load(path, {})
         records[name] = {"session": session, "name": background.session_name(repo_name, number), "repo": repo_name,
-                         "pr": int(number), "where": where, "private": True, "fresh": True, "talk": True, "tmux": name,
-                         **choice, "openedAt": background.stamp(now), "lastInput": background.stamp(now)}
+                         "pr": int(number), "where": where, "private": True, "fresh": True, "thread": True,
+                         "tmux": name, **choice, "openedAt": background.stamp(now), "lastInput": background.stamp(now)}
         prwatch.write_json(path, records)
         sessionhistory.started(config, records[name], now, "review answering your session")
     with background.locked(background.home(config, "sessions.json")):

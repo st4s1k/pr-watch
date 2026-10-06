@@ -20,7 +20,7 @@ const autofixUi = (() => {
   const slot = (pr, local, open) => local && pr.autoFix && (open || pr.autoFix.on) ? `<span class="fixslot" data-autofix-card="${esc(keyOf(pr))}"></span>` : "";
   const SENT = ["sent", "delivered"];                 // what came of the last message (bin/devtell.py): the telling
   const said = pr => {                                 // line says the rest (held, not sent, not delivered)
-    const t = (pr.talk || {}).tell || {}, last = t.told;
+    const t = (pr.thread || {}).tell || {}, last = t.told;
     return pr.autoFix.on && last && SENT.includes(last.status) && last.what !== "stopped telling"
       ? `sent to ${t.name} at ${when(last.at)}` : "";
   };
@@ -33,7 +33,7 @@ const autofixUi = (() => {
     root.querySelectorAll("[data-autofix-card]").forEach(el => {
       const pr = (state.myPrs || []).find(p => keyOf(p) === el.dataset.autofixCard);
       if (pr && pr.autoFix) draw(el, {on: pr.autoFix.on, pr: keyOf(pr), said: said(pr), onFlip: box =>
-        act("talk-autofix", box.closest(".switch"), {repo: pr.repo, pr: pr.number, on: box.checked},
+        act("thread-autofix", box.closest(".switch"), {repo: pr.repo, pr: pr.number, on: box.checked},
             () => pr.autoFix = {on: box.checked})});
     });
   }

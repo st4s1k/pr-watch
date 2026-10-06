@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Thread, not talk: a finding's replies are its thread
+- **Changed** What your session and the review say about a finding is its thread, and each message in it a reply:
+  the My PRs card, the tour, the docs and pr-watch's own code use those words ("talk" is gone). Nothing else changes:
+  the same command, the same lines under each finding, and what was kept reads as before.
+- **Changed** A review window left open across this update cannot answer until it closes: after its time open for
+  questions, or with End session. Your session's next reply opens it again.
+
 ## v1.91.3 · 2026-10-07
 
 ### Every tracked file is in a job group again

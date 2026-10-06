@@ -1,0 +1,9 @@
+/* Thread: the replies under a finding (ui/thread/thread.js). Flat selectors: the app's lowest macOS (13.0) has no CSS
+   nesting before Safari 16.5 */
+@layer components {
+  .finding .thread { margin-top: 4px; font-size: var(--text-s); color: var(--muted); overflow-wrap: anywhere; }
+  .finding .thread .tline { margin-top: 2px; }
+  .finding .thread .tmore summary { cursor: pointer; }
+  .finding .thread .twait { margin-top: 2px; color: var(--amber); }
+  .finding .fside .linkbtn.fsent { color: var(--muted); }
+}

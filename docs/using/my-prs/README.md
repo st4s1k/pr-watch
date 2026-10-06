@@ -3,7 +3,7 @@
 Your own open PRs in the watched repos, each with a private review: find what to fix before a colleague does.
 Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![My PRs: your own PR with two findings, each with Copy as prompt, Send to my session and its mark, the talk under one](my-prs.png)
+![My PRs: your own PR with two findings, each with Copy as prompt, Send to my session and its mark, the thread under one](my-prs.png)
 
 The **My PRs** tab, after the repo tabs. Its count is the PRs with findings still open.
 
@@ -128,15 +128,15 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   per review, with the command that answers them. A Claude Code without session messaging is told only this way. A
   session on another branch hears nothing.
 
-## Your session and the review talk, under each finding
+## Your session and the review: a thread under each finding
 
 - **Your session answers with one command**, named in every message pr-watch sends it:
   `pr-watch-ctl.sh reply api 199 f1 "fixed locally"` (several findings: `f1,f3`; every open one: `all`). pr-watch
-  keeps it under the finding and types it into the review's window: the window of its pass while it is open for
-  questions, else its session reopened with its memory, else a new session with the review's findings and the PR's
-  diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
+  keeps it in the finding's thread, under it, and types it into the review's window: the window of its pass while it
+  is open for questions, else its session reopened with its memory, else a new session with the review's findings and
+  the PR's diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
   command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
-- **Waiting means a question.** A message that asks something (a question, a request, *"fixed locally"*) waits for the
+- **Waiting means a question.** A reply that asks something (a question, a request, *"fixed locally"*) waits for the
   review's answer, and its finding says *"waiting for the review's answer since 22:27"* in amber, with why when there
   is one: *"it reaches the review once its pass ends"*, *"nobody answers: …"* (with one warning in Errors), *"typed into
   its window but not sent: Open terminal and press Enter"*, and after 5 minutes *"the review's session runs but did not
@@ -162,7 +162,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   twice. While it reads (a review's time limit at most, and only while its session runs), no private review of the
   PR starts and **Review now** says so; a reading stopped before its end records nothing, and the queued review runs
   as before.
-- The talk of a PR goes when it is merged or closed. Channels are gone: the first update without them closed each one
+- The threads of a PR go when it is merged or closed. Channels are gone: the first update without them closed each one
   an older version had opened, with a last message in it saying why.
 
 ## Behind main, or conflicts

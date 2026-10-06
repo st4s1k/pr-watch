@@ -8,7 +8,7 @@ branch its private review read). Once per review head per session (heard.json in
 another branch, or in another folder, hears nothing. With Enable Auto-fix off, or the PR's own off, nobody hears
 anything (pr-watch tells your sessions nothing by itself).
 
-    talkhint.py <session id> <folder>    prints the findings, or nothing
+    threadhint.py <session id> <folder>    prints the findings, or nothing
 """
 import json
 import os
@@ -26,7 +26,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core import files  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session id: when}}
 FROM = " (from pr-watch's hook)"
@@ -36,7 +36,7 @@ def pr_on_branch(config, repo, branch, fixing):
     """(number, its private review) of the PR of `repo` whose own Auto-fix is on (fixing: autofix.read()) and whose
     head branch is `branch`, or None."""
     for key in fixing:
-        name, number = talk.pr_of(key)
+        name, number = thread.pr_of(key)
         review = selfreview.read(config, name, number) if name == repo["name"] else None
         if review and review.get("branch") == branch:
             return number, review
@@ -81,9 +81,9 @@ def line(config, session, folder, now=None):
     number, review = found
     now = now or prwatch.clock()
     if not findingwords.open_findings(review) or devtell.told_it(config, repo["name"], number, session) \
-            or not first_time(config, f"{talk.key_of(repo['name'], number)} {review.get('head')}", session, now):
+            or not first_time(config, f"{thread.key_of(repo['name'], number)} {review.get('head')}", session, now):
         return ""
-    talk.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
+    thread.seen_in(config["state_dir"], repo["name"], number, folder)   # where the review may read your fixes
     if presence.messaging(session):                       # pr-watch tells it each new message from now on
         devtell.heard(config, repo["name"], number, session, now)
     return devtell.first(repo["name"], number, review, branch, True) + FROM

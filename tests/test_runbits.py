@@ -51,7 +51,7 @@ class RunBits(unittest.TestCase):
 
     def test_every_script_a_session_runs_is_executable_in_git(self):
         named = named_scripts()
-        for path in ("bin/localreview.py", "bin/selfmark.py", "bin/talkreply.py", "bin/talkread.py",
+        for path in ("bin/localreview.py", "bin/selfmark.py", "bin/threadreply.py", "bin/threadread.py",
                      "bin/watch-prs.py", "bin/review-status.py", "bin/refs.py", "bin/background.py",
                      "skills/pr-review/config.sh"):
             self.assertIn(path, named)

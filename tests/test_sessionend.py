@@ -21,7 +21,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
-from talk import api as talk  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 STARTED, ENDED, NEXT_TURN = "2026-10-04T09:50:00Z", "2026-10-04T10:00:00Z", "2026-10-04T10:01:00Z"
 NAME = "pr-watch-api-215"
@@ -176,18 +176,18 @@ class OpenFindings(Finished):
 
 class Kept(Finished):
 
-    def test_a_window_your_session_talks_to_stays_while_its_question_waits_its_time_counting_from_your_message(self):
-        """Your session's question about a finding is typed into the pass's window (bin/talkreview.py): while it waits
+    def test_a_window_your_session_replies_to_stays_while_its_question_waits_its_time_counting_from_your_message(self):
+        """Your session's question about a finding is typed into the pass's window (bin/threadreview.py): while it waits
         for its answer, nothing left does not end the window, and its 30 min open count from your last message."""
         def say(sender, text, at):
-            to = talk.REVIEW if sender == talk.YOU else talk.YOU
-            talk.say(self.state, "api", 215, sender, to, ["f1"], text, prwatch.parse_stamp(at))
+            to = thread.REVIEW if sender == thread.YOU else thread.YOU
+            thread.say(self.state, "api", 215, sender, to, ["f1"], text, prwatch.parse_stamp(at))
         self.review("done")                               # nothing left open
-        say(talk.YOU, "fixed locally, can you read it?", "2026-10-04T10:20:00Z")
+        say(thread.YOU, "fixed locally, can you read it?", "2026-10-04T10:20:00Z")
         self.assertEqual(self.turn(), [STAYS], "a question waits for its answer: nothing left does not end it")
         self.assertEqual(self.turn("2026-10-04T10:45:00Z"), [], "its 30 min count from your last message")
         self.assertEqual(self.windows, {NAME})
-        say(talk.REVIEW, "read it: fixed locally", "2026-10-04T10:46:00Z")
+        say(thread.REVIEW, "read it: fixed locally", "2026-10-04T10:46:00Z")
         self.assertEqual(self.turn("2026-10-04T10:47:00Z"), [ENDED_MARKED], "answered: nothing left to answer")
 
     def test_a_pass_that_recorded_nothing_keeps_its_time(self):

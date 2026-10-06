@@ -1,6 +1,6 @@
 // ---------- My PRs: a private review's findings on its card, per file, critical first ----------
-// Under each the talk about it (talkUi); under them the ticket's criteria (criteriaUi), then what the head fixed. The
-// page's esc, when, ICON, talkUi, LOCAL_PAGE, codeShown and fixedShown.
+// Under each its thread (threadUi); under them the ticket's criteria (criteriaUi), then what the head fixed. The
+// page's esc, when, ICON, threadUi, LOCAL_PAGE, codeShown and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const critical = f => f.severity === "critical";
@@ -27,10 +27,10 @@ const findingsUi = (() => {
       html += fileHead(file, items[0])
         + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
           <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${f.why ? `<span class="fwhy">${f.mark === "not relevant" ? "left as is: " : ""}${esc(f.why)}</span>` : ""}</div>
-          <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${talkUi.sendButton(pr, f, LOCAL_PAGE)}
+          <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${threadUi.sendButton(pr, f, LOCAL_PAGE)}
             <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${[["", "Open"], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally", "Fixed locally"]] : [], ["not relevant", "Not relevant"]]
               .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
-            ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}${talkUi.thread(pr.talk, f.id, when)}</div>`).join("");
+            ? `<pre${codeShown.has(`${key} ${r.head} ${f.id}`) ? "" : ' class="fold"'}>${esc(f.fix)}</pre><button class="linkbtn fmore" data-code="${esc(key)} ${esc(r.head)} ${esc(f.id)}" aria-expanded="false" hidden>Show all</button>` : ""}${threadUi.thread(pr.thread, f.id, when)}</div>`).join("");
     }
     html += criteriaUi.html(pr);                          // the ticket's criteria, folded under the findings
     const fixed = r.previousHead ? r.fixed || [] : [];

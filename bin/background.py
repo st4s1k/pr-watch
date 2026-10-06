@@ -76,7 +76,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
   - a push to the head a pass of that PR that runs now reads (its claim's head; a private review's, from its
     self-start; the answering review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
     review already reads it". It stays in queue.json, so it runs after that pass only if that pass ends by itself
-    with nothing recorded (self-end --none, end-pass --no-mark, talkread.py end --none); a pass that records
+    with nothing recorded (self-end --none, end-pass --no-mark, threadread.py end --none); a pass that records
     drops it at its start; one stopped (Stop, its time limit twice) or that died takes it off with it (not tried
     again). A newer head is queued and shown, again after that pass;
   - queued PRs that no longer need a pass (marked, merged, closed) are dropped, and so is the whole queue while
@@ -214,8 +214,8 @@ ask questions. This window closes {stay} minutes after the release."""
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "talkreply.py", "selfmark.py", "localreview.py",
-             "talkread.py")   # pr-watch's own: a description needs no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "threadreply.py", "selfmark.py",
+             "localreview.py", "threadread.py")   # pr-watch's own: a description needs no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -1019,10 +1019,10 @@ def slots(config, sessions):
             busy[queue_of(record)] += 1
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
-    runs |= readsnow.talk_busy(config)                    # the review answering your session reads a push of it
-    for record in load(home(config, "reopened.json"), {}).values():   # your folder: a reopened session holds it
-        if isinstance(record, dict) and record.get("talk"):
-            continue                                      # too, but not one that only answers your session
+    runs |= readsnow.thread_busy(config)                  # the review answering your session reads a push of it
+    for record in load(home(config, "reopened.json"), {}).values():   # your folder: a reopened session holds it too,
+        if isinstance(record, dict) and (record.get("thread") or record.get("talk")):   # but not one that only
+            continue                                      # answers your session ("talk": an older copy's flag)
         repo = repo_of(config, record) if isinstance(record, dict) else None
         if repo and repo.get("folder") and record.get("where") == repo["folder"]:
             folders.setdefault(repo["folder"], f"{record.get('repo')}#{record.get('pr')}")
@@ -1624,7 +1624,7 @@ def reopen(config, repo_name, number, now=None, first=None):
     <id>` in its own folder, with the allowed list and the hook it had, in tmux reopened_name(). One already open of
     that session is used as it is; one of an older session (a newer pass ran since) is closed once the latest can
     start. Its record goes into reopened.json first (pending), so no start or sweep removes the folder it makes again;
-    a fetch for that folder holds no lock. first: its first message (what your session said, bin/talkreview.py: the
+    a fetch for that folder holds no lock. first: its first message (what your session said, bin/threadreview.py: the
     window answers your session). Returns the tmux name; raises Nothing saying why not."""
     now, name = now or prwatch.clock(), reopened_name(repo_name, number)
     path = home(config, "reopened.json")
@@ -1691,7 +1691,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         records = load(path, {})
         records.pop(key, None)
         records[name] = dict(fields, **choice, tmux=name, openedAt=stamp(now), lastInput=stamp(now),
-                             **({"talk": True} if first else {}))
+                             **({"thread": True} if first else {}))
         prwatch.write_json(path, records)
         sessionhistory.started(config, records[name], now, "reopened session")
     sessionend.forget(config, repo_name, number)          # reopened: its card no longer says it ended
@@ -1733,10 +1733,10 @@ def touched(config, name, now=None):
 
 def settle_reopened(config, now):
     """Closes each reopened session stay_open_minutes after its last input, or once Claude Code in it ended, and
-    removes its folder; the talk's turn first (talkcarry.due(): what your sessions and the reviews say). Returns what
-    to log."""
-    import talkcarry                                      # here, not at the top: it imports this module
-    path, said = home(config, "reopened.json"), [(line, None) for line in talkcarry.due(config, now)]
+    removes its folder; the threads' turn first (threadcarry.due(): what your sessions and the reviews say). Returns
+    what to log."""
+    import threadcarry                                    # here, not at the top: it imports this module
+    path, said = home(config, "reopened.json"), [(line, None) for line in threadcarry.due(config, now)]
     if not os.path.exists(path):
         return said
     stay = minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]   # 0: you opened it
@@ -2034,7 +2034,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
         what = pr["state"].lower() if pr["state"] != "OPEN" else "not yours"
         return False, f"{short} is {what}: no private review", False
-    reading = readsnow.talk_reads(config, repo["name"], number)[0]   # bin/talkread.py
+    reading = readsnow.thread_reads(config, repo["name"], number)[0]   # bin/threadread.py
     if readsnow.already_read((reading, None), pr["headRefOid"]):
         return False, f"{short}: the review answering your session reads {reading[:7]} now; its result goes there", \
             False

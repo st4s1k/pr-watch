@@ -1,7 +1,7 @@
 // ---------- Telling: which Claude session on a PR's branch pr-watch tells, one line on its My PRs card ----------
 // "Telling API-12 (busy) · told 22:32 · Stop telling" (bin/devtell.py): a picker when several sessions are on the
 // branch, Stop telling and Tell again. Shown while the PR's Auto-fix is on or something was told
-// (dashboard/talkcard.py); the card leaves an empty .tellline with data-tell. The page's act.
+// (dashboard/threadcard.py); the card leaves an empty .tellline with data-tell. The page's act.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
@@ -33,12 +33,12 @@ const tellingUi = (() => {
 
   const draw = (el, props) => render(html`<${Telling} ...${props}/>`, el);
   const since = at => span(secondsSince(at));          // the page's: "25 min"
-  const tell = (pr, what, one) => act("talk-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name});
+  const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name});
   function mount(root, prs, {when, local}) {            // each card's line, after the cards are drawn
     root.querySelectorAll(".tellline[data-tell]").forEach(el => {
       const pr = prs.find(p => `${p.repo}#${p.number}` === el.dataset.tell);
-      if (pr && pr.talk && pr.talk.tell) draw(el, {tell: pr.talk.tell, group: "tell-" + el.dataset.tell, when, since, local,
-                                                   onTell: (what, one) => tell(pr, what, one)});
+      if (pr && pr.thread && pr.thread.tell) draw(el, {tell: pr.thread.tell, group: "tell-" + el.dataset.tell, when, since, local,
+                                                       onTell: (what, one) => tell(pr, what, one)});
     });
   }
 

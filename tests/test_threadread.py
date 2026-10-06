@@ -1,4 +1,4 @@
-"""A push the review answering your session reads counts as that head's review (bin/talkread.py): the review records
+"""A push the review answering your session reads counts as that head's review (bin/threadread.py): the review records
 its reading of a pushed head as that head's private review, in files of its own, and the private review queued for
 that head leaves the queue. No sandbox: a temporary state folder, gh's answer given, the clock given, its window's
 tmux answers given."""
@@ -21,9 +21,9 @@ import readsnow  # noqa: E402
 import selfcarry  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
-import talkread  # noqa: E402
-import talkreview  # noqa: E402
-from talk import api as talk  # noqa: E402
+import threadread  # noqa: E402
+import threadreview  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 5, 14, 0, tzinfo=timezone.utc)
 OLD, NEW = "a" * 40, "b" * 40
@@ -31,7 +31,7 @@ PR = {"number": 199, "title": "Retry the upload", "body": "Bounds the retry.", "
       "headRefOid": NEW, "headRefName": "feature/retry", "baseRefName": "main", "additions": 9, "deletions": 1,
       "changedFiles": 2, "url": "https://github.com/acme/api/pull/199"}
 WINDOW, SESSION = "pr-watch-api-199-reopened", "s-review"   # the review's window, answering your session
-READ_IN = talkread.READ_IN
+READ_IN = threadread.READ_IN
 FINDINGS = [{"file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
             {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "with connect() as db:"}]
 
@@ -49,8 +49,9 @@ class Base(unittest.TestCase):
         self.at(T0)
         self.write_pass(OLD, FINDINGS)                    # the first private review
         prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {
-            "repo": "api", "pr": 199, "session": SESSION, "private": True, "talk": True}})
-        talk.say(self.config["state_dir"], "api", 199, talk.YOU, talk.REVIEW, ["f1"], "pushed: please read it", T0)
+            "repo": "api", "pr": 199, "session": SESSION, "private": True, "thread": True}})
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "pushed: please read it",
+                   T0)
         self.alive = True                                 # its window runs
         for patch in (mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": WINDOW}),
                       mock.patch.object(background, "alive", side_effect=lambda name: self.alive and name == WINDOW)):
@@ -74,11 +75,11 @@ class Base(unittest.TestCase):
     def start(self, pr=None):
         out = io.StringIO()
         with mock.patch.object(prwatch, "gh", return_value=dict(pr or PR)), redirect_stdout(out):
-            code = talkread.start(self.config, self.repo, 199)
+            code = threadread.start(self.config, self.repo, 199)
         return code, out.getvalue()
 
     def draft(self, findings, fixed):
-        prwatch.write_json(selfreview.draft_path(self.config, "api", 199, readsnow.TALK),
+        prwatch.write_json(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD),
                            {"head": NEW, "summary": "the push", "findings": findings, "fixed": fixed})
 
     def queued(self, head=NEW, **more):
@@ -108,12 +109,12 @@ class RecordsThePushItReads(Base):
         code, said = self.start()
         self.assertEqual(code, 0, said)
         self.assertIn(f"git diff {OLD[:7]}..{NEW[:7]}", said)
-        self.assertIn(selfreview.draft_path(self.config, "api", 199, readsnow.TALK), said)
+        self.assertIn(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD), said)
         self.assertIn('"earlier" (the id of the earlier finding it is', said, "how to write the file")
-        self.assertIn("talkread.py end api 199", said)
+        self.assertIn("threadread.py end api 199", said)
         self.draft([dict(FINDINGS[1], earlier="f2"), {"file": "src/retry.py", "line": 44, "problem": "The bound is "
                     "off by one.", "fix": "range(3)"}], ["f1"])
-        code, said = talkread.end(self.config, self.repo, 199)
+        code, said = threadread.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, said)
         record = self.record()
         self.assertEqual((record["head"], record["previousHead"], record["readIn"]), (NEW, OLD, READ_IN))
@@ -123,8 +124,8 @@ class RecordsThePushItReads(Base):
         self.assertIn(f"api PR 199: private review not started: already read by the {READ_IN} at {NEW[:7]}",
                       self.actions())
         self.assertIn(f"api PR 199: {READ_IN} at {NEW[:7]}: 2 findings (1 new, 1 fixed)", self.actions())
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.THREAD)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
 
     def test_it_reads_the_push_and_never_fetches_the_ticket(self):
         """The first private review fetches the ticket (bin/selfcriteria.py); the reading of a push reads only what the
@@ -133,14 +134,14 @@ class RecordsThePushItReads(Base):
         self.assertEqual(code, 0, said)
         self.assertIn("ticket: ABC-7 (named in the title)", said)
         self.assertNotIn("jira-fetch.sh", said)
-        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.TALK), {})["ticket"],
+        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.THREAD), {})["ticket"],
                          "ABC-7")
 
     def test_its_files_are_its_own_a_private_reviews_draft_stays(self):
         prwatch.write_json(selfreview.draft_path(self.config, "api", 199), {"head": NEW, "findings": []})
         self.assertEqual(self.start()[0], 0)
         self.assertTrue(os.path.exists(selfreview.draft_path(self.config, "api", 199)), "the pass's draft is not touched")
-        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.TALK), {})["head"], NEW)
+        self.assertEqual(background.load(selfreview.start_path(self.config, "api", 199, readsnow.THREAD), {})["head"], NEW)
         self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199)), "no private pass began")
 
     def test_while_it_reads_its_head_is_not_shown_and_no_private_review_of_the_pr_starts(self):
@@ -158,7 +159,7 @@ class RecordsThePushItReads(Base):
     def test_ended_with_nothing_recorded_the_queued_pass_shows_and_starts_again(self):
         self.queued()
         self.assertEqual(self.start()[0], 0)
-        code, said = talkread.end(self.config, self.repo, 199, none=True)
+        code, said = threadread.end(self.config, self.repo, 199, none=True)
         self.assertEqual(code, 0, said)
         self.assertEqual(self.record()["head"], OLD)
         self.assertEqual(len(self.queue()), 1)
@@ -167,12 +168,12 @@ class RecordsThePushItReads(Base):
 
     def test_its_reading_lasts_a_passs_time_limit_and_only_while_its_session_runs_in_its_window(self):
         self.assertEqual(self.start()[0], 0)
-        self.assertEqual(readsnow.talk_reads(self.config, "api", 199)[0], NEW)
-        self.assertEqual(readsnow.talk_busy(self.config), {"api#199"})
-        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199, T0 + timedelta(minutes=30))[0])
+        self.assertEqual(readsnow.thread_reads(self.config, "api", 199)[0], NEW)
+        self.assertEqual(readsnow.thread_busy(self.config), {"api#199"})
+        self.assertIsNone(readsnow.thread_reads(self.config, "api", 199, T0 + timedelta(minutes=30))[0])
         prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {
             "repo": "api", "pr": 199, "session": "s-newer", "private": True}})   # another session in that window
-        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199)[0])
+        self.assertIsNone(readsnow.thread_reads(self.config, "api", 199)[0])
 
     def test_a_queued_pass_from_before_heads_were_kept_leaves_and_one_for_another_text_stays(self):
         prwatch.write_json(background.home(self.config, "queue.json"),   # an entry from before heads were kept
@@ -180,14 +181,14 @@ class RecordsThePushItReads(Base):
         self.queued(text="edited", textOnly=True)        # an edit of the description after the push: still to read
         self.assertEqual(self.start()[0], 0)
         self.draft([], ["f1", "f2"])
-        self.assertEqual(talkread.end(self.config, self.repo, 199)[0], 0)
+        self.assertEqual(threadread.end(self.config, self.repo, 199)[0], 0)
         self.assertEqual([entry.get("text") for entry in self.queue()], ["edited"])
 
     def test_a_session_whose_window_ended_reads_nothing_any_more(self):
         self.assertEqual(self.start()[0], 0)
-        self.assertEqual(readsnow.talk_reads(self.config, "api", 199)[0], NEW)
+        self.assertEqual(readsnow.thread_reads(self.config, "api", 199)[0], NEW)
         self.alive = False
-        self.assertIsNone(readsnow.talk_reads(self.config, "api", 199)[0], "the queued review may start")
+        self.assertIsNone(readsnow.thread_reads(self.config, "api", 199)[0], "the queued review may start")
 
     def test_a_push_of_work_read_before_it_moves_the_review_first_and_the_reading_is_of_the_text(self):
         def landed(config, repo, number, head, record):   # localreview.landed(): the record moves to the push
@@ -199,7 +200,7 @@ class RecordsThePushItReads(Base):
         self.assertEqual(code, 0, said)
         self.assertIn(f"they changed since the review of {NEW[:7]}, the code did not", said)
         self.draft([dict(FINDINGS[1], earlier="f2")], ["f1"])
-        code, said = talkread.end(self.config, self.repo, 199)
+        code, said = threadread.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, said)
         self.assertEqual((self.record()["head"], self.record()["text"]), (NEW, selfreview.text_hash(PR)))
 
@@ -218,14 +219,14 @@ class Refuses(Base):
         code, said = self.start()
         self.assertEqual(code, 3)
         self.assertIn("a private review of api PR 199 runs now", said)
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.THREAD)))
 
     def test_nothing_recorded_while_a_private_review_of_the_pr_runs(self):
         self.assertEqual(self.start()[0], 0)
         self.draft([], ["f1", "f2"])
         prwatch.write_json(background.home(self.config, "sessions.json"), {background.session_name("api", 199): {
             "repo": "api", "pr": 199, "private": True, "session": "s1", "head": NEW}})
-        code, said = talkread.end(self.config, self.repo, 199)
+        code, said = threadread.end(self.config, self.repo, 199)
         self.assertEqual(code, 3, said)
         self.assertIn("a private review of api PR 199 runs now", said)
         self.assertEqual(self.record()["head"], OLD)
@@ -255,10 +256,10 @@ class Refuses(Base):
             return dict(PR)
         out = io.StringIO()
         with mock.patch.object(prwatch, "gh", side_effect=view), redirect_stdout(out):
-            self.assertEqual(talkread.start(self.config, self.repo, 199), 3)
+            self.assertEqual(threadread.start(self.config, self.repo, 199), 3)
         self.assertIn("a private review of api PR 199 runs now", out.getvalue())
-        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.TALK)))
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.THREAD)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
 
     def test_no_reading_of_a_head_reviewed_already(self):
         code, said = self.start(dict(PR, headRefOid=OLD))
@@ -271,23 +272,46 @@ class Refuses(Base):
         self.draft([], ["f1", "f2"])
         self.assertTrue(selfcarry.carry(self.config, self.repo, 199, OLD, "d" * 40, "e" * 40, "main",
                                         lambda path, line: line))
-        code, said = talkread.end(self.config, self.repo, 199)
+        code, said = threadread.end(self.config, self.repo, 199)
         self.assertEqual(code, 3, said)
         self.assertIn("its review moved to ddddddd", said)
         self.assertEqual(self.record()["head"], "d" * 40)
         self.assertEqual(len(self.queue()), 1, "the queued pass stays")
-        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.TALK)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
 
 
 class TheReviewIsToldHow(Base):
 
     def test_what_it_is_told_names_the_reading_and_its_list_allows_it(self):
-        text = talkreview.text_of(self.config, "api", 199, talk.of(self.config["state_dir"], "api", 199)["log"])
-        here = os.path.join(REPO, "bin", "talkread.py")
+        text = threadreview.text_of(self.config, "api", 199, thread.of(self.config["state_dir"], "api", 199)["log"])
+        here = os.path.join(REPO, "bin", "threadread.py")
         self.assertIn(f"{here} start api 199", text)
         self.assertIn(f"{here} end api 199", text)
-        self.assertIn(f"Bash({here} *)", selfreview.talk_tools(lambda path: [path]))
-        self.assertIn("talkread.py", background.OWN_STEPS, "its description needs no why")
+        self.assertIn(f"Bash({here} *)", selfreview.thread_tools(lambda path: [path]))
+        self.assertIn("threadread.py", background.OWN_STEPS, "its description needs no why")
+
+
+class AnOlderVersionsWindow(Base):
+
+    def test_a_window_reopened_to_answer_your_session_holds_no_folder_under_its_former_flag_too(self):
+        """A reopened window that only answers your session holds none of your folders: its record says "thread",
+        one an older version reopened "talk" (the thread's name before). The maintainer (2026-10-06): "ok" to
+        "thread"; what was kept reads on."""
+        self.repo["folder"] = "/work/api"
+        window = {"repo": "api", "pr": 199, "session": SESSION, "private": True, "where": "/work/api"}
+        for flag, held in (("thread", False), ("talk", False), (None, True)):
+            prwatch.write_json(background.home(self.config, "reopened.json"),
+                               {WINDOW: dict(window, **({flag: True} if flag else {}))})
+            self.assertEqual("/work/api" in background.slots(self.config, {})[1], held, flag)
+
+    def test_a_reading_keeps_its_files_names_from_before_threads(self):
+        """A reading begun before the update reads on: its files keep the names they had."""
+        self.assertEqual(self.start()[0], 0)
+        started = selfreview.start_path(self.config, "api", 199, readsnow.THREAD)
+        self.assertEqual(os.path.basename(started), "199.talk.start.json")
+        self.assertTrue(os.path.exists(started))
+        self.assertEqual(os.path.basename(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)),
+                         "199.talk.new.json")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     GitHub at that head; the PR for one about its description), "since": "new"|"earlier", "severity":
                     "critical"|"minor", "ac" (the criterion it is about: bin/selfcriteria.py), "mark":
                     ""|"done"|"not relevant"|"fixed locally", "why" (a line under it), "markBy": "you" (final)}],
-                    "branch" and "title" (the PR's head branch and title it read: bin/talkhint.py finds the PR of a
+                    "branch" and "title" (the PR's head branch and title it read: bin/threadhint.py finds the PR of a
                     session's branch), "baseHead" (the base branch's commit the code was read against; a carry-over's,
                     the one it moved onto: a rebase of yours is compared from there, bin/pushcarry.py), "noTicket"
                     (true: no ticket named, the card says so), "fixed": [the earlier
@@ -36,12 +36,12 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head:
                     bin/selfnews.py)
     <pr>.talk.start.json, <pr>.talk.new.json: the same two, of the review answering your session while it reads a
-                    push (bin/talkread.py; its start file also {"tmux", "session", "at", "over"}): its own, so a
+                    push (bin/threadread.py; its start file also {"tmux", "session", "at", "over"}): its own, so a
                     private review of the PR never deletes its draft, nor it theirs; its record has "readIn" (who read
                     it)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
 review did not find it at this head. A finding that is still there keeps its id and your mark (fixed locally: open
-again). With the PR's Auto-fix on, a pass's result goes to the session on its branch (bin/talkcarry.py). With
+again). With the PR's Auto-fix on, a pass's result goes to the session on its branch (bin/threadcarry.py). With
 automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its title
 or description (bin/selfnews.py): decided as an event (the working hours, the size and daily limits, its repo's Auto
 review), counted then.
@@ -91,7 +91,7 @@ FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summa
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
-to put there.""" + selfcriteria.FILE_PART            # a pass's prompt, and the push reading (bin/talkread.py)
+to put there.""" + selfcriteria.FILE_PART            # a pass's prompt, and the push reading (bin/threadread.py)
 KINDS = {                                              # what a pass reads: the whole PR, what changed, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",
@@ -140,7 +140,7 @@ def record_path(config, repo_name, number):
 
 
 def draft_path(config, repo_name, number, who=""):
-    """The findings file a pass writes; who: a session's own (bin/talkread.py: "talk")."""
+    """The findings file a pass writes; who: a session's own (bin/threadread.py: readsnow.THREAD, "talk")."""
     return os.path.join(folder(config, repo_name), f"{int(number)}{'.' + who if who else ''}.new.json")
 
 
@@ -294,8 +294,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
     drop(draft, started)
-    import talkcarry                                      # here, not at the top: it imports this module
-    talkcarry.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
+    import threadcarry                                    # here, not at the top: it imports this module
+    threadcarry.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
     what = what or ("private review of the title and description" if text_only else "private review")
@@ -332,7 +332,7 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
     (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
     folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), and what it
-    needs to answer your session (talk_tools()); pr-watch's scripts in `here`."""
+    needs to answer your session (thread_tools()); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks", "list")] + ["Bash(gh run view *)"]
@@ -346,15 +346,15 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + [f"Bash({start} *)" for start in selfcriteria.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
             + ([f"Edit(/{passloop.status_path(config, repo_name, number)})"] if number is not None else [])
-            + talk_tools(spelled))
+            + thread_tools(spelled))
 
 
-def talk_tools(spelled):
-    """What a review needs to answer your session (bin/talkreview.py): its answer (talkreply.py), the marks
+def thread_tools(spelled):
+    """What a review needs to answer your session (bin/threadreview.py): its answer (threadreply.py), the marks
     (selfmark.py), the read of your fixes before the push (localreview.py) and the reading of a push recorded as that
-    head's review (talkread.py), as bin/talkreview.py spells them."""
+    head's review (threadread.py), as bin/threadreview.py spells them."""
     here = os.path.dirname(os.path.abspath(__file__))
-    return [f"Bash({start} *)" for script in ("talkreply.py", "selfmark.py", "localreview.py", "talkread.py")
+    return [f"Bash({start} *)" for script in ("threadreply.py", "selfmark.py", "localreview.py", "threadread.py")
             for start in spelled(os.path.join(here, script))]
 
 

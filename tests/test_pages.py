@@ -1039,7 +1039,7 @@ class Pages(unittest.TestCase):
             json.dump(record, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
-        send = "#fside-api-199-f2 [data-talk-send]"
+        send = "#fside-api-199-f2 [data-thread-send]"
         self.assertEqual(page.js(f"document.querySelector('{send}').textContent"), "Send to my session")
         page.click(send)
         page.wait("$('toastText').textContent === 'api #199: f2 to your session; no Claude session on its branch to tell'")
@@ -1053,7 +1053,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("(b => [b.title, getComputedStyle(b).color === getComputedStyle(document.body).color])"
                                  f"(document.querySelector('{send}'))"),
                          ["Told to your session, no answer yet: a press sends nothing", False], "muted, with its hover")
-        self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-talk-send]').textContent"),
+        self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-thread-send]').textContent"),
                          "Send to my session")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .foot .linkbtn')].map(b => b.textContent)"),
                          ["Copy all as prompt", "Send all to my session"], "f1 is not told: Send all sends it")
@@ -1129,7 +1129,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([m for m in box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
         self.assertEqual(page.errors(), [])
 
-    def test_each_findings_talk_shows_under_it_and_the_telling_line_where_the_channel_box_was(self):
+    def test_each_findings_thread_shows_under_it_and_the_telling_line_where_the_channel_box_was(self):
         """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
         under it on the card". One plain line per message, "<who> · <time> · <text>", newest last, folded past 3; a
         question waiting for the review's answer says so; one line says which session pr-watch tells."""
@@ -1159,16 +1159,16 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "talk.json"), "w") as out:   # given both ways: nothing left to carry
             json.dump({"api#199": {"log": log, "given": {"review": 6, "you": 6}}}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .talk')")
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .thread')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside .linkbtn')].map(b => b.textContent)"),
                          ["Copy as prompt", "Send to my session", "Copy as prompt", "Send to my session"],
                          "Send to my session next to Copy as prompt on each open finding")
-        lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .talk > .tline`)].map(e => e.textContent))"
+        lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .thread > .tline`)].map(e => e.textContent))"
         at = lambda minute: page.js(f"when('2026-10-03T15:{minute:02d}:00Z')")
         self.assertEqual(page.js(f"{lines}('f1')"), [f"API-12 · {at(3)} · fixed locally",
                                                     f"review · {at(4)} · read it: f1 fixed locally",
                                                     f"API-12 · {at(5)} · noted, ready to push"], "the newest 3, newest last")
-        self.assertEqual(page.js("document.querySelector('#finding-api-199-f1 .talk .tmore summary').textContent"),
+        self.assertEqual(page.js("document.querySelector('#finding-api-199-f1 .thread .tmore summary').textContent"),
                          "2 earlier", "the older ones fold")
         self.assertEqual(page.js("document.querySelectorAll('#finding-api-199-f1 .twait').length"), 0,
                          "\"noted, ready to push\" asks nothing: nobody waits")

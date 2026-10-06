@@ -34,7 +34,7 @@
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
 #                                        as the Errors panel's Acknowledge; prints how many
 #                   reply <repo> <pr> <id>[,<id>...]|all "<text>"   what a Claude session says about findings of a
-#                                        private review (bin/talkreply.py): your session's goes to the review, the
+#                                        private review (bin/threadreply.py): your session's goes to the review, the
 #                                        review's to your session; shown under each finding on its My PRs card
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -197,7 +197,7 @@ case "$1" in
   queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
-  reply)       shift; "$PY" -B "$HERE/talkreply.py" "$@" ;;
+  reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;

@@ -144,4 +144,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **The branch decides the story** (2026-10-06, kept after a look at "API-013 shows API-018's board"): the board
   follows the branch checked out in the session's folder. Two sessions in one checkout show the same story; the fix is
   one session per worktree (ticket-workflow step 7), not a session-name or pin rule in the board.
+- **0.11.0 worktrees view** (the maintainer: "I wanna see available worktrees in current repo in ticketboard, a button
+  that changes the view to a list of worktrees"): `t: worktrees` switches the pane to the repo's git worktrees, two
+  lines each: the folder (bold where this session sits), uncommitted files, "copy cd" (copies `cd <folder> && claude`);
+  then its branch, the story that branch belongs to, and the sessions sitting there, "two in one" flagged amber.
+  `b: board` goes back.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

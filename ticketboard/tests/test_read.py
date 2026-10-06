@@ -339,9 +339,10 @@ class Sessions(unittest.TestCase):
         b = board()
         self.assertEqual(b['me'], {'name': 'ABC-100', 'sessionId': 's-own'})
         self.assertEqual([(x['name'], x['repo'], x['branch'], x['status'], x['for_s'], x['story']) for x in b['sessions']],
-                         [('platform-chat', 'acme-platform', 'feature/ABC-101', 'idle', 300, True),
+                         [('ABC-103 tests', 'acme-invoices', 'feature/ABC-103', 'busy', 5, True),
+                          ('platform-chat', 'acme-platform', 'feature/ABC-101', 'idle', 300, True),
                           ('tools', 'tools', 'main', 'busy', 10, False)])
-        self.assertEqual(b['sessions'][0]['sessionId'], 's-platform')
+        self.assertEqual(b['sessions'][1]['sessionId'], 's-platform')
 
     def test_a_resumed_session_s_old_file_is_not_another_session(self):
         names = [x['name'] for x in board()['sessions']]
@@ -351,7 +352,7 @@ class Sessions(unittest.TestCase):
 
     def test_pr_watch_s_own_sessions_are_left_out(self):
         facts = read.FakeFacts(facts_with(sessions_dir=os.path.join(HERE, 'fixture', 'sessions')))
-        self.assertEqual([x['name'] for x in read.list_sessions(facts, '/elsewhere', set())[0]], ['tools', 'platform-chat'])
+        self.assertEqual([x['name'] for x in read.list_sessions(facts, '/elsewhere', set())[0]], ['ABC-103 tests', 'tools', 'platform-chat'])
         self.assertEqual(read.list_sessions(facts, '/work', set())[0], [])   # every folder under its state folder
 
 
@@ -432,6 +433,33 @@ class Slack(unittest.TestCase):
             ('SLACK-ARCHITECT.md', 'https://acme.slack.com/archives/C0123/p1700000000123456'),
             ('WORK.md', 'https://acme.slack.com/archives/C0999/p1700000000999999?thread_ts=1')])
         self.assertEqual(links[0]['what'], 'Asked the architect')
+
+
+class Worktrees(unittest.TestCase):
+    def test_each_worktree_with_its_branch_story_session_and_changes(self):
+        trees = board()['worktrees']
+        self.assertEqual([(w['folder'], w['branch'], w['story'], w['sessions'], w['this'], w['dirty']) for w in trees], [
+            ('acme-invoices', 'feature/ABC-102', 'ABC-100', [], True, 0),
+            ('acme-invoices-ABC-103', 'feature/ABC-103', 'ABC-100', ['ABC-103 tests'], False, 2),
+            ('acme-invoices-ABC-99', 'feature/ABC-99', '', [], False, 0),             # another story, no folder here
+            ('acme-invoices-old', '(detached)', '', [], False, None),
+        ])
+
+    def test_git_worktree_list_is_read_from_a_real_repository(self):
+        import subprocess
+        repo = tempfile.mkdtemp()
+        git = lambda *a, cwd=repo: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com'] + list(a),
+                                                  cwd=cwd, capture_output=True, check=True)
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'start')
+        git('worktree', 'add', '-q', '-b', 'feature/ABC-7', os.path.join(repo + '-wt'))
+        with open(os.path.join(repo + '-wt', 'new.txt'), 'w') as f:
+            f.write('x')
+        facts = read.Facts()
+        trees = facts.worktrees(repo)
+        self.assertEqual([(os.path.realpath(t['path']), t['branch']) for t in trees],
+                         [(os.path.realpath(repo), 'main'), (os.path.realpath(repo + '-wt'), 'feature/ABC-7')])
+        self.assertEqual(facts.dirty(repo + '-wt'), 1)
 
 
 class Older(unittest.TestCase):

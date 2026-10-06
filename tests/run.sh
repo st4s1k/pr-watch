@@ -35,17 +35,18 @@
 #   tests/run.sh test_server     one module (or any unittest name, e.g. test_server.Changes)
 #   TEST_JOBS=1 tests/run.sh     one job at a time
 # The tests run side by side (tests/parallel.py): each class in parts of a few tests, each part a job (one unittest
-# process), at most TEST_JOBS at once (default: the CPU count minus one). install.sh runs once per starting state
-# and every other sandbox that starts so gets a copy (tests/installs.py), as do test_update's git repos
+# process), at most TEST_JOBS at once (default: the CPU count minus one). install.sh runs once per starting state and
+# every other sandbox that starts so gets a copy (tests/installs.py), as do test_update's git repos
 # (tests/repocopies.py); each part starts one Chrome, a private window per test (tests/browser.py). Every module is
-# compiled once for the run and read from there by every process
-# (tests/bytecode.py): a sandbox's fresh HOME has no bytecode cache of its own. == budget says the tests' minutes and
-# counts the installs, dashboard starts and Chrome starts; after a full run that passed with nothing skipped the
-# counts are held to "suite" in tests/architecture.json, which only goes down
-# (tests/budget.py). Each job's output is shown whole, in a fixed order; a failed job's output comes last. Each job has its own temp folder (TMPDIR) inside the run's, with
-# its HOME in it: whatever is left in one afterwards is a FAIL, and it is all deleted in any case, also on Ctrl-C
-# (an interrupted test still stops its servers and deletes its sandbox). Each sandbox has its own dashboard ports,
-# so no job takes another's.
+# compiled once for the run and read from there by every process (tests/bytecode.py): a sandbox's fresh HOME has no
+# bytecode cache of its own. == budget says the tests' minutes and counts the installs, dashboard starts and Chrome
+# starts; after a full run that passed with nothing skipped the counts are held to "suite" in tests/architecture.json,
+# which only goes down (tests/budget.py). It also says the waits that gave up (each job's output names the line: 60 s
+# for nothing) and the ten slowest tests (tests/slowest.py times each one): where the next cut of the run's time
+# starts. Each job's output is shown whole, in a fixed order; a failed job's output comes last. Each job has its own
+# temp folder (TMPDIR) inside the run's, with its HOME in it: whatever is left in one afterwards is a FAIL, and it is
+# all deleted in any case, also on Ctrl-C (an interrupted test still stops its servers and deletes its sandbox). Each
+# sandbox has its own dashboard ports, so no job takes another's.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY=/usr/bin/python3
@@ -119,6 +120,7 @@ if [ $# = 0 ] && [ "$status" = 0 ] && [ "$(tail -n 1 "$report")" = OK ]; then ho
 elif [ $# = 0 ]; then echo "     not held: the run failed or skipped tests"; fi
 took=$(grep -E "^Ran [0-9]+ tests? in [0-9.]+s$" "$report" | tail -n 1 | sed -E 's/.* in ([0-9.]+)s$/\1/')   # the wall time
 "$PY" tests/budget.py --check "$counts" $hold ${took:+--took "$took"} || FAIL=1
+"$PY" tests/slowest.py --report "$counts"         # where the next cut of the run's time starts
 
 echo "== temp folders"
 # each job's own folder is gone once the job left it empty: whatever is still in one, or next to them, was left

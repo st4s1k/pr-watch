@@ -305,9 +305,15 @@ class Sandbox:
     def wait_for(self, check, timeout=None, step=0.25):
         """The check's first truthy value, as soon as it holds. A busy Mac (the suite at TEST_JOBS=6 and a build
         beside it) runs everything slower, so a wait for something to happen gives up only after browser.PATIENCE
-        seconds, also when the test names less (a longer timeout counts); None then. Only within() says that
-        something did not happen in a time."""
-        return self.within(check, max(timeout or 0, browser.PATIENCE), step)
+        seconds, also when the test names less (a longer timeout counts); None then, counted (tests/budget.py) and
+        its line said: a wait given up cost its whole time. Only within() says that something did not happen in a
+        time."""
+        value = self.within(check, max(timeout or 0, browser.PATIENCE), step)
+        if value is None:
+            budget.count("waits_given_up")
+            caller = sys._getframe(1)
+            print(f"gave up waiting: {os.path.basename(caller.f_code.co_filename)}:{caller.f_lineno}", file=sys.stderr)
+        return value
 
     @staticmethod
     def within(check, seconds, step=0.25):
@@ -565,8 +571,11 @@ signal.signal(signal.SIGTERM, interrupted)
 
 
 def alive(pid):
+    """Whether the process runs. One that ended but its parent (often this test) has not waited for yet is not: kill(0)
+    still finds it, and a wait for it to end gave up only after browser.PATIENCE (60 s) for nothing."""
     try:
         os.kill(pid, 0)
+        os.getpgid(pid)                                   # macOS: no group for an ended, unreaped process
         return True
     except ProcessLookupError:
         return False

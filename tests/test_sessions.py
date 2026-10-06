@@ -2496,15 +2496,17 @@ class Background(unittest.TestCase):
             made = self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", name, "-e",
                                  f"PR_WATCH_CONFIG={config}", "sleep", "600"])
             self.assertEqual(made.returncode, 0, made.stderr)
-        self.cycle()
+        # api #215's pass waits: one that ends asks for a check at once (prwatch.ask_check()), and the watcher
+        # checks again in the same cycle, a second check
+        self.cycle(FAKE_CLAUDE="hang")
         self.assertFalse([message for message in self.errors() if "rogue session" in message], "seen once: no warning")
         self.set_clock(minutes=5)
-        self.cycle()
+        self.cycle(FAKE_CLAUDE="hang")
         warning = "1 rogue session: tmux pr-watch-api-999 (no record holds it)"
         self.assertIn(warning, self.errors())
         self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-999"])
         self.set_clock(minutes=10)
-        self.cycle()
+        self.cycle(FAKE_CLAUDE="hang")
         self.assertTrue(self.errors()[warning].get("recoveredAt"), "none left: recovered")
 
     def test_notifications_off_silences_a_stopped_pass(self):

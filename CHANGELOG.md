@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a background review runs from inside the app: already fixed
+- **Fixed** The tests job showed this test failing on v1.81.11. That release came out before the test's
+  fix, which is in v1.81.12 and later; the full suite passed it on v1.81.13 and v1.82.2. Nothing changes in
+  the app or the test.
+
 ## v1.82.5 · 2026-10-06
 
 ### The test that a pass ending between checks frees its worker passes again

@@ -2,7 +2,7 @@
 // last Jira sync), one line each with who and when, the newest last; then the tickets with their status and assignee,
 // the closed ones folded into one line. Every key opens it on Jira. And the Slack card: the thread links in the
 // story's notes. Pure.
-import type { Jira, SlackLink } from '../model.ts'
+import type { Jira, JiraTicket, SlackLink } from '../model.ts'
 import { blank, fit, label, link, pad, spread, T, widthOf, type Row, type Seg } from './text.ts'
 
 const NEWS_SHOWN = 8
@@ -33,32 +33,61 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
     rows.push(blank('jira-g'))
   }
   rows.push(sub('jira-t-h', 'TICKETS'))
-  const open = jira.tickets.filter((t) => !t.closed || t.rel === 'story')
-  const closed = jira.tickets.filter((t) => t.closed && t.rel !== 'story')
-  const statusW = Math.min(16, Math.max(0, ...open.map((t) => t.status.length)) + 2)
-  for (const t of open) {
-    const left: Seg[] = [T('  '), link('jira-' + t.key, t.key, t.url), gap(t.key), T(pad(t.rel, 9), { d: true }),
-      T(pad(t.status, statusW), t.status.toLowerCase() === 'blocked' ? { c: 'amber' } : {})]
-    rows.push({ key: 'jira-t-' + t.key, segs: [...left, T(fit(t.assignee || 'nobody', w - widthOf(left)), t.assignee === 'you' ? {} : { d: true })] })
-  }
-  if (closed.length) {
-    // "3 closed" in the relation and status columns, then their keys as links, as many as fit
-    const segs: Seg[] = [T('  '), T(' '.repeat(keyW)), T(pad(closed.length + ' closed', 9 + statusW), { d: true })]
-    let used = widthOf(segs)
-    for (let i = 0; i < closed.length; i++) {
-      const t = closed[i]!
-      const more = closed.length - i - 1
-      if (used + t.key.length + (i ? 2 : 0) + (more ? 4 : 0) > w) {
-        segs.push(T(` +${closed.length - i}`, { d: true }))
+  rows.push(...ticketTree(jira.tickets, w))
+  return rows
+}
+
+// The tickets as a tree (the maintainer, 2026-10-07: "would like to see tickets and subtasks displayed in a tree"): the
+// story; its open subtasks, each with the tickets it links; its closed subtasks folded into one line; then the tickets
+// the story links, each after Jira's own word for the link ("implements JS-18", "blocked by API-3326"). Each line: the
+// key (a link to Jira), then status and assignee in one column for the whole tree.
+type Branch = { lead: string; how: string; t?: JiraTicket; closed?: JiraTicket[] }
+function ticketTree(tickets: JiraTicket[], w: number): Row[] {
+  const story = tickets.find((t) => t.rel === 'story')
+  const subs = tickets.filter((t) => t.rel === 'subtask')
+  const open = subs.filter((t) => !t.closed)
+  const closed = subs.filter((t) => t.closed)
+  const links = tickets.filter((t) => t.rel === 'linked')
+  const parent = (t: JiraTicket) => (open.some((s) => s.key === t.via) ? t.via : '')    // under an open subtask, else the story
+  const kids = [...open.map((t) => ({ t, closed: undefined, how: '', under: links.filter((l) => parent(l) === t.key) })),
+    ...(closed.length ? [{ t: undefined, closed, how: '', under: [] as JiraTicket[] }] : []),
+    ...links.filter((l) => !parent(l)).map((t) => ({ t, closed: undefined, how: t.how || 'linked', under: [] as JiraTicket[] }))]
+  const lines: Branch[] = story ? [{ lead: '', how: '', t: story }] : []
+  kids.forEach((k, i) => {
+    const last = i === kids.length - 1
+    lines.push({ lead: story ? (last ? '╰─ ' : '├─ ') : '', how: k.how, t: k.t, closed: k.closed })
+    k.under.forEach((t, n) => lines.push({ lead: (last ? '   ' : '│  ') + (n === k.under.length - 1 ? '╰─ ' : '├─ '), how: t.how || 'linked', t }))
+  })
+  const head = (b: Branch): Seg[] => [T('  ' + b.lead, { d: true }), ...(b.how ? [T(fit(b.how, 16) + '  ', { d: true })] : []),
+    ...(b.t ? [link('jira-' + b.t.key, b.t.key, b.t.url), ...(b.t.rel === 'story' ? [T('  story', { d: true })] : [])]
+      : [T((b.closed || []).length + ' closed', { d: true })])]
+  const col = Math.min(w - 12, Math.max(...lines.map((b) => widthOf(head(b)))) + 2)       // where status starts
+  const statusW = Math.min(16, Math.max(0, ...tickets.filter((t) => !t.closed || t.rel !== 'subtask').map((t) => t.status.length)) + 2)
+  return lines.map((b): Row => {
+    const left = head(b)
+    const segs: Seg[] = [...left, T(' '.repeat(Math.max(1, col - widthOf(left))))]
+    const room = w - widthOf(segs)
+    if (b.t) {
+      const status = pad(b.t.status, Math.min(statusW, room))
+      segs.push(T(status, b.t.status.toLowerCase() === 'blocked' ? { c: 'amber' } : {}),
+        T(fit(b.t.assignee || 'nobody', room - status.length), b.t.assignee === 'you' ? {} : { d: true }))
+      return { key: 'jira-t-' + b.t.key, segs }
+    }
+    // the closed subtasks' keys as links, as many as fit
+    const keys = b.closed || []
+    let used = 0
+    for (let i = 0; i < keys.length; i++) {
+      const t = keys[i]!
+      if (used + t.key.length + (i ? 2 : 0) + (i < keys.length - 1 ? 4 : 0) > room) {
+        segs.push(T(` +${keys.length - i}`, { d: true }))
         break
       }
       if (i) segs.push(T('  '))
       segs.push(link('jira-' + t.key, t.key, t.url))
       used += t.key.length + (i ? 2 : 0)
     }
-    rows.push({ key: 'jira-closed', segs })
-  }
-  return rows
+    return { key: 'jira-closed', segs }
+  })
 }
 
 // The Slack card: the thread links found in the story's notes, each with its file; no Slack access to read replies yet

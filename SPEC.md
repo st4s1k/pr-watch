@@ -203,4 +203,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   fix): the "Not listed" line is gone. A subtask gets a row in every repo beside this one with a branch carrying its
   key, after the repos its Where names, named by what the repo's name adds (`acme-platform` beside
   `acme-billing`: platform). API-013: API-3853's architecture #5 and platform #359 show, the bar 41/42.
+- **0.19.0 Jira tickets as a tree** (the maintainer: "in API-018 it's unclear what's up with so many tickets", "would
+  like to see tickets and subtasks displayed in a tree", then yes to the mockup and to leaving roadmap moves out): the
+  story; its open subtasks, each with the tickets it links; the closed subtasks folded into one line; then the story's
+  links, each after Jira's own word for it, read from the linking side ("implements JS-18", "blocked by API-3326"). A
+  linked ticket's news is its status, assignee and comments only: another team's field moves (Rank, Roadmap) are left
+  out. read.py keeps each link's words (`how`) and where a ticket hangs (`via`); no extra Jira calls.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.

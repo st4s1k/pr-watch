@@ -37,7 +37,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
-PART = 3
+PART = 6
 NO_SCREEN = os.path.join(TESTS, "noscreen")          # osascript and terminal-notifier that refuse, first on PATH
 NOTICES, SHOWN = "notifications.log", "screen.log"   # in a job's folder: its notifications, and what it tried to show
 FAILED_LOAD = "unittest.loader._FailedTest."        # a name unittest could not load: run as its own job

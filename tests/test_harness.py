@@ -1,8 +1,10 @@
 """The test harness cleans up after itself: no temp folder is left once a test is done (tests/run.sh also fails
 when one is). tests/run.sh runs the tests side by side (tests/parallel.py), and no test takes another's ports."""
 import glob
+import io
 import json
 import os
+import plistlib
 import re
 import shutil
 import signal
@@ -22,6 +24,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
 import budget  # noqa: E402
+import bytecode  # noqa: E402
 import filelock  # noqa: E402
 import installs  # noqa: E402
 import prwatch  # noqa: E402
@@ -749,6 +752,73 @@ class Budget(unittest.TestCase):
             self.assertEqual(budget.main(["--check", counts, "--full"]), 1)
         with open(baseline) as source:
             self.assertEqual(json.load(source)["gh_runs"], 8, "the other counts stay")
+
+    def test_the_run_s_minutes_come_first_and_are_said_never_held(self):
+        found = dict.fromkeys(budget.HELD + budget.SAID, 0)
+        self.assertEqual(budget.said(dict(found, installs=2), took=754.2),
+                         "12.6 min · 2 installs · 0 dashboard starts · 0 Chrome starts")
+        folder = tempfile.mkdtemp(prefix="pr-watch-budget-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(budget.main(["--check", folder, "--took", "1800"]), 0)
+        self.assertEqual(out.getvalue(), "     30.0 min · 0 installs · 0 dashboard starts · 0 Chrome starts\n")
+        with self.assertRaises(SystemExit), mock.patch("sys.stdout"):
+            budget.main(["--check", folder, "--took", "soon"])
+
+
+# imports the standard modules and pr-watch's own, and says its cache folder and how many modules it compiled
+COMPILES = """
+import importlib._bootstrap_external as loader, sys
+compiled, plain = [], loader.SourceLoader.source_to_code
+loader.SourceLoader.source_to_code = lambda self, data, path, *a, **k: compiled.append(path) or plain(self, data, path, *a, **k)
+sys.path.insert(0, sys.argv[1])
+import json, subprocess, prwatch
+print(sys.pycache_prefix, len(compiled))
+"""
+
+
+class Bytecode(unittest.TestCase):
+    """The suite-speed item: Apple's python3 keeps its compiled modules under ~/Library/Caches, and each sandbox has a
+    HOME of its own, so each of its processes compiled again every module it imported (a third of a fake gh call).
+    tests/run.sh compiles them once into a folder of the run (tests/bytecode.py), and every process reads them."""
+
+    def test_a_sandbox_process_reads_the_run_s_compiled_modules_and_compiles_none(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        made = subprocess.run([sys.executable, os.path.join(TESTS, "bytecode.py"), folder], capture_output=True,
+                              text=True)
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        with mock.patch.dict(os.environ, {bytecode.PREFIX: folder}):
+            box = Sandbox()
+        self.addCleanup(box.close)
+        probe = box.run(["/usr/bin/python3", "-c", COMPILES, os.path.join(REPO, "bin")])
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        self.assertEqual(probe.stdout.split(), [folder, "0"], "every module read from the run's folder, none compiled")
+
+    def test_a_job_the_fake_launchd_starts_reads_the_run_s_folder_too(self):
+        """The watcher a test's install loads runs with the plist's environment, and the sandbox's switches on top."""
+        folder = tempfile.mkdtemp(prefix="pr-watch-bytecode-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        with mock.patch.dict(os.environ, {bytecode.PREFIX: folder}):
+            box = Sandbox()
+        self.addCleanup(box.close)
+        said, plist = os.path.join(box.home, "prefix.txt"), os.path.join(box.home, "probe.plist")
+        with open(plist, "wb") as out:
+            plistlib.dump({"Label": "test.probe", "RunAtLoad": True,
+                           "EnvironmentVariables": {"PATH": f"{sandbox.FAKE_BIN}:/usr/bin:/bin"},
+                           "ProgramArguments": ["/usr/bin/python3", "-c", "import sys; open(sys.argv[1], 'w')"
+                                                ".write(str(sys.pycache_prefix))", said]}, out)
+        loaded = box.run([box.env["PR_WATCH_LAUNCHCTL"], "bootstrap", f"gui/{os.getuid()}", plist])
+        self.assertEqual(loaded.returncode, 0, loaded.stderr)
+        self.assertEqual(box.wait_for(lambda: os.path.exists(said) and box.read("prefix.txt")), folder)
+
+    def test_outside_a_run_a_sandbox_names_no_cache_folder(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop(bytecode.PREFIX, None)
+            self.assertEqual(bytecode.environment(), {})
+            box = Sandbox()
+        self.addCleanup(box.close)
+        self.assertNotIn(bytecode.PREFIX, box.env)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,8 @@ tests/run.sh costs in installs (install.sh run for real: a copy of one costs not
 starts. Each test process counts its own into the folder tests/run.sh names (PR_WATCH_TEST_COUNTS: one file per
 process, a line per start); none counts when that is not set (a module run alone, the README pictures).
 
-tests/run.sh prints them after the tests (`budget.py --check <folder>`); after a full run (`--full`) they are held
+tests/run.sh prints them after the tests, with the run's minutes first (`budget.py --check <folder> --took <seconds>`:
+said, never held, a busy Mac decides them); after a full run (`--full`) they are held
 against "suite" in tests/architecture.json, a ratchet: more of any count fails, fewer is said, and
 `python3 tests/budget.py --lower <installs> <server_starts> <chrome_starts>` writes the lower numbers in (never a
 higher one). A Chrome started again after one stopped answering is said, not held: a busy Mac decides it, not the
@@ -47,9 +48,10 @@ def kept():
         return json.load(source).get("suite", {})
 
 
-def said(found):
-    """One line: the counts in words."""
-    return " · ".join(f"{found[kind]} {WORDS[kind]}" for kind in HELD + SAID if found[kind] or kind in HELD)
+def said(found, took=None):
+    """One line: the run's minutes (`took` seconds, when given), then the counts in words."""
+    counted = [f"{found[kind]} {WORDS[kind]}" for kind in HELD + SAID if found[kind] or kind in HELD]
+    return " · ".join(([f"{took / 60:.1f} min"] if took is not None else []) + counted)
 
 
 def check(found, baseline):
@@ -84,15 +86,28 @@ def lower(numbers):
     print(json.dumps(suite, indent=2, sort_keys=True))
 
 
+def took_of(args):
+    """(seconds, the other args) from `--took <seconds>` anywhere in args; None when not given."""
+    if "--took" not in args:
+        return None, args
+    at = args.index("--took")
+    try:
+        return float(args[at + 1]), args[:at] + args[at + 2:]
+    except (IndexError, ValueError):
+        sys.exit(__doc__)
+
+
 def main(args):
-    """--check <folder> [--full]: the counts in words, held against the baseline after a full run; 1 when over it."""
+    """--check <folder> [--full] [--took <seconds>]: the run's minutes and the counts in words, the counts held
+    against the baseline after a full run; 1 when over it."""
     if args[:1] == ["--lower"] and len(args) == 1 + len(HELD) and all(n.isdigit() for n in args[1:]):
         lower([int(n) for n in args[1:]])
         return 0
+    took, args = took_of(args)
     if args[:1] != ["--check"] or len(args) not in (2, 3) or args[2:] not in ([], ["--full"]):
         sys.exit(__doc__)
     found = totals(args[1])
-    print("     " + said(found))
+    print("     " + said(found, took))
     if args[2:] != ["--full"]:
         return 0
     ok, lines = check(found, kept())

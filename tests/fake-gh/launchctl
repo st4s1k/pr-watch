@@ -48,7 +48,8 @@ def start(label):
         plist = plistlib.load(source)
     env = dict(plist.get("EnvironmentVariables") or {})
     for key in ("FAKE_GH_DIR", "PR_WATCH_LAUNCHCTL", "PR_WATCH_NO_SYSTEM_NOTIFIER", "PR_WATCH_NOTIFIER_LOG",
-                "PR_WATCH_LOCAL_REMOTES_ONLY", "PR_WATCH_REVIEW_PATTERN", "PYTHONDONTWRITEBYTECODE"):
+                "PR_WATCH_LOCAL_REMOTES_ONLY", "PR_WATCH_REVIEW_PATTERN", "PYTHONDONTWRITEBYTECODE",
+                "PYTHONPYCACHEPREFIX"):
         if key in os.environ:                           # the sandbox's own switches reach the job too
             env[key] = os.environ[key]
     out = plist.get("StandardOutPath") or os.devnull

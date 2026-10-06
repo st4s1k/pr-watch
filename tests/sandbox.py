@@ -51,6 +51,7 @@ from datetime import datetime, timedelta, timezone
 
 import browser                                        # its PATIENCE: how long any wait of a test may take
 import budget
+import bytecode
 import installs
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -194,6 +195,7 @@ class Sandbox:
             "PR_WATCH_NETWORK": os.path.join(self.home, "network.json"),   # never the Mac's own network (network())
             "PR_WATCH_PHONE_EVERY": "0.5",
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
+            **bytecode.environment(),                        # the run's compiled modules (tests/bytecode.py)
         }
 
     def copy(self, source, target):

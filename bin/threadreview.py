@@ -4,7 +4,8 @@ the PR's private review that found it. Typed into its window while one of its se
 finished and open for questions, or a reopened one: bin/paneinput.py), else its latest session reopened with its
 memory and the message as its first (background.reopen()), else a new session with the review's record and the
 PR's diff (fresh_session()). While a pass of the PR runs, the message waits: that pass answers once it ends.
-The review answers with the same command, which pr-watch brings to your session (bin/threadcarry.py)."""
+The review answers with the same command, which pr-watch brings to your session (bin/threadcarry.py); asks(): what a
+review asked in its own window instead, which nobody reads, for the card."""
 import os
 import shlex
 import sys
@@ -21,23 +22,26 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
+import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 RULES = ("You are the review of {repo} #{pr}: answer questions about your findings and what was done about them; "
-         "change nothing in the repo. Answer each finding with one command: {reply} {repo} {pr} <id> \"<what you "
-         "say>\" (several: f1,f3); pr-watch brings it to that session. {debate} Mark each finding it fixes: {mark} "
+         "change nothing in the repo. Nobody reads this window: never ask in it (no \"Send it?\", no \"Shall I mark "
+         "f1?\"); the reply and the marks below are yours to run, now, in this turn, and only the reply reaches that "
+         "session. Answer each finding with one command: {reply} {repo} {pr} <id> \"<what you say>\" (several: "
+         "f1,f3); pr-watch brings it to that session. {debate} Mark each finding it fixes: {mark} "
          "{repo} {pr} <id> done|\"fixed locally\"|open --why \"<one line>\" (done: a fix you see at a pushed head, "
          "with its sha). A fix made in its checkout and not pushed (it says \"fixed locally\", or auto-fix "
          "staged it): read it with {local} read {repo} {pr} (its work in the folder it sits in, against the head you "
          "reviewed; it only reads), answer per finding, mark each one it fixes \"fixed locally\" (done comes with the "
          "push), raise a new finding only on a line that work changed ({local} add {repo} {pr} <file> <line> "
-         "\"<problem>\" \"<fix>\"), and once nothing is left open say \"ready to push\": a push of exactly that change "
-         "needs no new review. A mark set by hand on the card is final: the commands refuse it. A push it announces: "
-         "{reads} start {repo} {pr} (what to read, and the findings file to write as a private review does), then "
-         "{reads} end {repo} {pr}: your reading is that head's review, its result goes to that session, and the "
-         "private review queued for that head leaves the queue.")
+         "\"<problem>\" \"<fix>\"), and once nothing is left open say \"ready to push\" with the reply: a push of "
+         "exactly that change needs no new review. A mark set by hand on the card is final: the commands refuse it. A "
+         "push it announces: {reads} start {repo} {pr} (what to read, and the findings file to write as a private "
+         "review does), then {reads} end {repo} {pr}: your reading is that head's review, its result goes to that "
+         "session, and the private review queued for that head leaves the queue.")
 BRINGS = ("pr-watch brings {count} from {who}, the Claude session on the branch of {repo} #{pr}:\n\n{messages}\n\n"
           "{rules}")
 NOT_SENT = "typed into its window but not sent: Open terminal and press Enter"   # the card's words, as NOBODY's
@@ -88,14 +92,21 @@ def window(config, repo_name, number):
     return None
 
 
-def answering(config, repo_name, number):
-    """The review's session that would answer now, as the card says it: "busy", "idle", or "" when none runs."""
+def answering(config, repo_name, number, listed):
+    """The review's session that would answer now: ("busy" or "idle", as the card says it, its session id), or ("",
+    None) when none runs. listed: Claude Code's session list (presence.sessions()), read once for all cards."""
     found = window(config, repo_name, number)
     if not found:
-        return ""
-    listed = presence.sessions() or []
-    one = next((one for one in listed if one.get("session") == found[1].get("session")), None)
-    return "busy" if one and one.get("busy") else "idle"
+        return "", None
+    session = found[1].get("session")
+    one = next((one for one in listed or [] if one.get("session") == session), None)
+    return ("busy" if one and one.get("busy") else "idle"), session
+
+
+def asks(session):
+    """The question the review's session ended its turn with in its window, which nobody reads, or "" (its log:
+    bin/sessionfile.py)."""
+    return sessionfile.question(presence.transcript(session)) if session else ""
 
 
 def give(config, repo_name, number, messages, now, type_into=None):

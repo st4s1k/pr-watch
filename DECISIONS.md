@@ -461,15 +461,21 @@ shipped is in `CHANGELOG.md`.
   "<who> · <time> · <text>", newest last, folded past 3. Waiting means a question: a reply that asks something
   (a question, a request, "fixed locally") waits for the review's answer, and its finding says "waiting for the
   review's answer since 22:27", once late (5 min) with why ("the review's session runs but did not answer (busy):
-  Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. Gone: channel files, join, watch,
-  leave, close, acks, the registry, `channel_hours`, `auto_review.open_channel`, the channel box and its sides line,
-  Open channel; the first update without them closes each channel an older version opened, with a last message in it
-  saying why (bin/channelsgone.py). A PR's threads go when it is merged or closed. Only on the Mac.
+  Open terminal shows it"); "noted, ready to push" asks nothing, so nobody waits. The review runs the reply and its
+  marks itself, in the turn the message came, and never asks in its window (nobody reads it); a finding still waiting
+  while the review's session is idle with a question as its last words shows that question at once: "the review
+  asks: <its question> · Open terminal to answer it" (bin/sessionfile.py reads it from its Claude Code log), never
+  "did not answer". Gone: channel files, join, watch, leave, close, acks, the registry, `channel_hours`,
+  `auto_review.open_channel`, the channel box and its sides line, Open channel; the first update without them closes
+  each channel an older version opened, with a last message in it saying why (bin/channelsgone.py). A PR's threads go
+  when it is merged or closed. Only on the Mac.
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what
   do channels do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session
   on the PR's branch, then "yes queue it" to: no channel box, no Open channel, no join line, each finding's thread under
   it, Send to channel becomes "Send to my session". A channel needed a side that "listens", through a Monitor, which
   Claude Code ends after 30 min at most; and "noted, ready to push" once raised a false "no answer from review" alarm.
+  2026-10-07: a review agreed with a fix, then ended its turn with "Send it to <session> and mark f1?" in its own
+  window: no reply, no mark, and the card said "did not answer (idle)" for good.
 - **A finding's replies are its thread; one message in it is a reply.** Every word on the page, the tour, the docs
   and the code's own names say so (bin/thread/, bin/threadreply.py, dashboard/threadcard.py, `pr.thread` on a card);
   "talk" is gone. Saved data reads as before: the files keep their names (`<state_dir>/talk.json`, a push reading's

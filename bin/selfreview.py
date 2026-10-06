@@ -89,7 +89,9 @@ End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file i
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
 The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and \
-ask questions. With no finding left open (none found, or each one marked) this window closes at once; else {stay} \
+ask questions. A message pr-watch types in from the Claude session on the PR's branch is answered only with the \
+commands it names, run by you at once: that session does not read this window, so never ask in it for a go-ahead. \
+With no finding left open (none found, or each one marked) this window closes at once; else {stay} \
 minutes after the end, or once the last one is marked."""
 FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summary": one line, "findings": [{"file", \
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \

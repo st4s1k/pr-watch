@@ -1,9 +1,10 @@
 """The threads on a My PRs card (bin/thread/): under each finding what your session and the review said about it; the
-findings whose last word is your session's question, waiting for the review's answer, and why when it is late; the
-findings told to your session that wait for its answer (with the PR's Auto-fix on: Send does not send them again);
-and which Claude session on the PR's branch pr-watch tells (bin/devtell.py), while the PR's Auto-fix is on or
-something was told, and while its last message failed (Tell again sends what waits). A finding marked, or gone to
-you (bin/settle/), waits for nobody's answer: the card says none."""
+findings whose last word is your session's question, waiting for the review's answer, and why when it is late (at
+once when the review asked in its own window instead: "the review asks: …"); the findings told to your session that
+wait for its answer (with the PR's Auto-fix on: Send does not send them again); and which Claude session on the PR's
+branch pr-watch tells (bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
+message failed (Tell again sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's
+answer: the card says none."""
 import os
 import sys
 from datetime import timedelta
@@ -20,29 +21,34 @@ from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 LATE = timedelta(minutes=5)                            # a question with no answer by then says why
+ASKS = "the review asks: {question} · Open terminal to answer it"
 
 
-def late_why(config, repo_name, number, entry, since, now):
-    """Why the review has not answered yet, or "" while it is not late."""
+def late_why(config, repo_name, number, entry, since, now, listed):
+    """Why the review has not answered yet, or "" while it is not late. A review idle with a question in its window,
+    which nobody reads, says so at once. listed(): Claude Code's session list."""
     if thread.due(entry, thread.REVIEW)[0]:              # not given yet: an older why is not this one's
         return "it reaches the review once its pass ends" if threadreview.busy(config, repo_name, number) \
             else "on its way to the review"
     if entry.get("nobody"):
         return entry["nobody"]
+    state, session = threadreview.answering(config, repo_name, number, listed())
+    question = threadreview.asks(session) if state == "idle" else ""
+    if question:
+        return ASKS.format(question=question)
     if now < prwatch.parse_stamp(since) + LATE:
         return ""
-    state = threadreview.answering(config, repo_name, number)
     return f"the review's session runs but did not answer ({state}): Open terminal shows it" if state \
         else "the review's session ended: your session's next message opens it again"
 
 
-def waiting(config, repo_name, number, entry, now, quiet=()):
+def waiting(config, repo_name, number, entry, now, listed, quiet=()):
     """{finding id: {"since", "why"}} of the findings waiting for the review's answer (thread.waiting()), but the
     quiet ones (marked, or gone to you)."""
     found = {key: since for key, since in thread.waiting(entry).items() if key not in quiet}
     if not found:
         return {}
-    why = late_why(config, repo_name, number, entry, min(found.values()), now)
+    why = late_why(config, repo_name, number, entry, min(found.values()), now, listed)
     return {one: {"since": since, "why": why} for one, since in found.items()}
 
 
@@ -54,7 +60,7 @@ def of(config, repo_name, number, review, listed, now=None):
     quiet = settle.quiet((review or {}).get("findings"), settle.of(config["state_dir"], repo_name, number))
     unanswered = {key: at for key, at in thread.unanswered(entry).items() if key not in quiet} if auto else {}
     shown = {"threads": thread.threads(entry), "told": unanswered,
-             "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), quiet)}
+             "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), listed, quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
         branch = (review or {}).get("branch")

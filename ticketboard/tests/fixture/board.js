@@ -440,6 +440,18 @@ export default {
  ],
  "sessions": [
   {
+   "name": "ABC-103 tests",
+   "sessionId": "s-tests",
+   "pid": 109,
+   "cwd": "/work/acme-invoices-ABC-103",
+   "repo": "acme-invoices",
+   "branch": "feature/ABC-103",
+   "status": "busy",
+   "for_s": 5,
+   "socket": "",
+   "story": true
+  },
+  {
    "name": "platform-chat",
    "sessionId": "s-platform",
    "pid": 102,
@@ -468,6 +480,50 @@ export default {
   "name": "ABC-100",
   "sessionId": "s-own"
  },
+ "worktrees": [
+  {
+   "path": "/work/acme-invoices",
+   "folder": "acme-invoices",
+   "branch": "feature/ABC-102",
+   "key": "ABC-102",
+   "story": "ABC-100",
+   "sessions": [],
+   "this": true,
+   "dirty": 0
+  },
+  {
+   "path": "/work/acme-invoices-ABC-103",
+   "folder": "acme-invoices-ABC-103",
+   "branch": "feature/ABC-103",
+   "key": "ABC-103",
+   "story": "ABC-100",
+   "sessions": [
+    "ABC-103 tests"
+   ],
+   "this": false,
+   "dirty": 2
+  },
+  {
+   "path": "/work/acme-invoices-ABC-99",
+   "folder": "acme-invoices-ABC-99",
+   "branch": "feature/ABC-99",
+   "key": "ABC-99",
+   "story": "",
+   "sessions": [],
+   "this": false,
+   "dirty": 0
+  },
+  {
+   "path": "/work/acme-invoices-old",
+   "folder": "acme-invoices-old",
+   "branch": "(detached)",
+   "key": "",
+   "story": "",
+   "sessions": [],
+   "this": false,
+   "dirty": null
+  }
+ ],
  "jira": {
   "ok": true,
   "why": "",

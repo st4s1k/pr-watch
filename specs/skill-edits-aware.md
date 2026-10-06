@@ -26,7 +26,7 @@ Keeps DECISIONS "The installed skills are your copy: edits stay, and an update m
   that differs from the repo's, the sha256 of the installed file into `skills/.taken.json`
   (`{"<skill>/<file>": ["<sha256>", ...]}`), keeping older entries (a file may be taken in several times). Hashes
   only: no text of the installed copy leaves the Mac in the repo.
-- The runner's step 0 (tools: `~/Workspace/pr-watch-tools/runner-prompt.md`, not in this repo) calls it after it
+- The runner's step 0 (tools: `~/Workspace/pr-watch-tools/runner/prompt.md`, not in this repo) calls it after it
   brought an edit in, in the same "Skills: edits from other sessions" commit. The build of this item only adds the
   script and its tests; the pr-watch session changes step 0 when the item ships (it is told so in its memory).
 - `skills/.taken.json` is not a skill file: skillsync never installs it into `<state_dir>/skills/`.

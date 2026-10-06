@@ -14,6 +14,7 @@ import sys
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(T, "runner"))
+import paths  # noqa: E402
 import queuefile  # noqa: E402
 DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
@@ -46,7 +47,7 @@ def queue(lane="queue"):
     work = subprocess.run(["git", "-C", dev, "show", "HEAD:WORK.md"], capture_output=True, text=True, check=True).stdout
     work = queuefile.ensure_bugs(work)
     items = [re.sub(r"^\d+\. ", "", "\n".join(b).strip()) for b in queuefile.read(work, lane)[2]]
-    log = open(os.path.join(T, "queue.log")).read().splitlines()
+    log = open(paths.QUEUE_LOG).read().splitlines()
     starts = [l.split("start: ", 1)[1].split(" (while")[0].rstrip(".") for l in log
               if f" {prefix}start: " in l and (prefix or "[bugs] " not in l)]
     building = starts[-1] if starts else None             # the item being built leaves the queue before the next look

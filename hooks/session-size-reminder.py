@@ -8,8 +8,11 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runner"))
+import paths  # noqa: E402
+
 FIRST_MB, STEP_MB = 15, 5
-STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".session-size-reminded.json")
+STATE = paths.state(".session-size-reminded.json")
 
 
 def main():

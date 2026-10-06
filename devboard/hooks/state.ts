@@ -11,6 +11,14 @@ export const PANE = 'devboard'
 
 export type Fold = 'sessions' | 'log' | 'notify' | 'watch' | 'watchBugs'
 
+// What the board runs and writes, under board.tools (the tools' README, Layout)
+export const paths = {
+  progress: '/board/progress.py',
+  queue: '/run-queue.sh',
+  errorwatch: '/runner/errorwatch.py',
+  gate: '/state/gate.json',
+}
+
 // What the board knows: progress.py's last answer, or why it failed
 export const board = {
   tools: '',                          // ~/Workspace/pr-watch-tools, set once the session is one of the places

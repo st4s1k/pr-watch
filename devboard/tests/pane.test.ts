@@ -29,7 +29,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
   const { calls } = stubs(on, [SHIPPING])
   await start($)
   expect(await $.command.run({ command: 'devboard', args: '' } as never)).toEqual({})
-  expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/progress.py', '--peek', '--json'])
+  expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/board/progress.py', '--peek', '--json'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface } as never)
     for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS', 'NEXT UP', 'RELEASED', '● ',

@@ -21,7 +21,7 @@ import { LISTS } from './lists.ts'
 import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion, errorPrompt, handedOver, type ErrorRecord } from './prompts.ts'
-import { board, letGo, look, moveList, PANE, select, statusText, toggle, view } from './state.ts'
+import { board, letGo, look, moveList, PANE, paths, select, statusText, toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -55,7 +55,7 @@ async function read($: EngineInterface) {
   }
   const settledAtStart = gateSettled()
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + '/progress.py', '--peek', '--json'], { cwd: board.tools, timeoutMs: 60000 })
+    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.progress, '--peek', '--json'], { cwd: board.tools, timeoutMs: 60000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
     board.data = afterRead(JSON.parse(r.stdout), settledAtStart)
     board.problem = ''
@@ -76,7 +76,7 @@ function refresh($: EngineInterface) {
 async function pauseOrResume($: EngineInterface) {
   const verb = board.data?.pause?.by === 'you' ? 'resume' : 'pause'
   try {
-    const r = await $.process.run(['/bin/bash', board.tools + '/run-queue.sh', verb], { cwd: board.tools, timeoutMs: 20000 })
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, verb], { cwd: board.tools, timeoutMs: 20000 })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
     const since = new Date(await $.clock.now()).toTimeString().slice(0, 5)
     if (board.data) board.data = { ...board.data, pause: verb === 'pause' ? { by: 'you', since, waiting_for: [] } : null }
@@ -115,7 +115,7 @@ async function endSession($: EngineInterface, s: RunnerSession) {
 // turn once it is idle; then acknowledged in PR Watch, so its Errors panel shows what the board did not catch. A
 // hand-over that fails makes them new again.
 async function handErrors($: EngineInterface) {
-  const errorwatch = board.tools + '/runner/errorwatch.py'
+  const errorwatch = board.tools + paths.errorwatch
   let found: ErrorRecord[] = []
   try {
     const r = await $.process.run(['/usr/bin/python3', errorwatch, '--take'], { cwd: board.tools, timeoutMs: 30000 })

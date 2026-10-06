@@ -16,7 +16,7 @@ WORK.write("# Work\n\n## Bugs (in order)\n\n1. **A bug.** *(S · bug)* Text.\n2.
            "## Queue (in order)\n\n1. **A feature.** *(M · feature)* Text.\n\n## Later\n")
 WORK.close()
 argv, sys.argv = sys.argv, ["progress.py", "--work", WORK.name]
-spec = importlib.util.spec_from_file_location("progress", os.path.join(HERE, "..", "..", "progress.py"))
+spec = importlib.util.spec_from_file_location("progress", os.path.join(HERE, "..", "..", "board", "progress.py"))
 P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
 sys.argv = argv
@@ -72,7 +72,7 @@ class Lanes(unittest.TestCase):
     def test_a_fix_in_one_runner_never_takes_the_others_build(self):
         _, job = P.TJ.parse(LOG)
         items, bugs = P.lanes(LOG, job)
-        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "boardstate.py"))
+        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "board", "boardstate.py"))
         bs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bs)
         subjects = {"abcdef1": "A bug, first", "1234567": "A bug", "fedcba9": "A feature"}
@@ -84,7 +84,7 @@ class Lanes(unittest.TestCase):
             bs.run = real
 
     def test_a_stopped_bug_runner_is_stuck_and_an_off_one_only_with_bugs_waiting(self):
-        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "boardstate.py"))
+        spec = importlib.util.spec_from_file_location("boardstate", os.path.join(HERE, "..", "..", "board", "boardstate.py"))
         bs = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(bs)
         base = {"runner": {"running": True}, "watchdog": {"running": True, "doctors": 0, "doctors_max": 3}, "failing": [], "testing": None}

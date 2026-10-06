@@ -198,3 +198,52 @@ runner: nice + utility QoS, a failed build pushes its queue changes (save_queue)
   usual build, thin ━ bars, Gate row "Gate [on] 22 % ▲▼ ahead · off from 78 %", lists from each runner's own queue.
 - **Pending for later:** channels retire after the maintainer uses Connect (specs/channels-leave.md, then tell the
   ticket-board session: memory channels-retire-signal); the runner side of Beta updates after that item ships.
+
+## State at 2026-10-07 01:15 (session pr-watch-dev, cleared after this)
+
+Done tonight (tools): offline pause and Pause/Resume; the board as TypeScript components (1.x); the new layout
+(runner/ board/ usage/ hooks/ state/, switched 00:20); the runner handles PR Watch's error records (tmux
+pr-watch-errors, the board's Errors card; pr-watch-ctl.sh errors --json / errors-ack); the tools' own queue work.md
+with its Tools card; items 1-7 of work.md merged into main (c3c83cb): Tools card, type check, Queue rename, green
+pulse, groom.py, suite log pane, session settings.
+
+In flight:
+- tools-batch1 is merged (6e5c31d, then 37e17e2): work.md items 1-8 and the follow-ups (bug routing, pins, "default
+  (Opus 5.5)", the DEV TOOLS fold at the bottom); devboard 1.4.3; all board checks pass (devboard/check.sh). The
+  worktrees and branches relayout, errors-triage and tools-batch1 are removed.
+- tmux pr-watch-restart (scratchpad restart-all.sh): restarts every runner loop between items so groom.py and the
+  session settings go live; wait for "restart: done" in state/queue.log.
+- Session settings: workflows on for the runner (the parallel-review trial: compare its builds' minutes and units
+  with today's: Channels retire 80 min / 38 M, foundation 46 min / 18 M, M items ~30-45 min / ~8 M), off for bugs.
+
+Queued in PR Watch tonight (top of the queue, in order): settle each finding together (building) · Auto-fix pushes
+once settled + "needs your call" shown plainly · pr-watch-ctl.sh report · plugin words · small polish · one dev
+session per ticket (ticket = story via tickets folder / jira-root.sh, no tokens) · Auto-fix starts the ticket's
+session itself · ... · the 10 plugin move-outs last. Bugs: update race (watcher), dashboard server after update,
+review asks instead of acting, replies render as written, carry-over of locally read work, Stale main link, the
+test runner's name crash fixed earlier.
+
+Waiting for the maintainer: the CLAUDE.md exception for PR Watch reports (superseded by the report command: ask if
+still wanted); "one Claude session per PR for the review side" (not answered); moving the plugin move-outs up (asked,
+not answered); the Haiku trial for triage and file finding (asked, not answered).
+
+Next for the tools queue (add to work.md when batch1 lands): the board names its session pr-watch-dev on start
+($.command.run rename; a second one pr-watch-dev-2); the runner names its sessions ("runner build: <item>", "bug
+runner: <item>", "errors triage", "doctor"); later the board's readers into TypeScript and /progress a board
+command; the runner in TypeScript last.
+
+## Update at 2026-10-07 02:10 (same session)
+
+- Restart done 01:46: every runner loop runs the merged tools (groom, session settings, dropdowns code).
+- Board 1.5.0: model and effort dropdowns in the runner lines; effort "default" (no --effort), named from the
+  session's init event (<answer>.effort) or Claude Code's settings. Both lanes set to default effort (xhigh for Opus
+  5.5). settings.py says "default" only with --says-default (old loops got xhigh).
+- Workflows trial: watched by a background wait in this session; the numbers and how to measure them in memory
+  workflows-trial.md (own cost per session, never queue.log's "since"). First trial build "Auto-fix pushes once
+  everything is settled" started 01:48.
+- Fixed 12c8ffa: a wrapped bold title killed queue-insert.py at the restart; the carry-over bug item
+  (02-carry-local.item) was never queued; it is back in inbox/bugs.
+
+- create-mod skill updated 2026-10-07: TypeScript template, "The shape", "Upgrading an older mod", new gotchas, the local-marketplace rule (tested: runs from its folder). Old version in ~/.claude/skill-backups/create-mod-2026-10-07/. ticketboard upgrade request sent to session ticket-board-5a (the maintainer's yes); waiting for its reply.
+- 2026-10-07: devboard and ticketboard linked into ~/.claude/skills (<name>@skills-dir, reload by themselves on change); their marketplace installs uninstalled (claude plugin install brings them back). ticket-board-5a told.
+- ticketboard upgraded by ticket-board-5a (0.16.0, now 0.17.0): TypeScript/TSX, components, pure rows/, features in their own files, files ≤300 lines, check.sh all green, no look change (ui.drawn() diffed). It added 6 fixes to create-mod (matchers, RegExp, $ via closures, types for a cached JS mod, @ts-nocheck steps, look-diff proof). Open on its side: the subtasks card needs ~76 columns, overflows at the 60-column floor (old bug).

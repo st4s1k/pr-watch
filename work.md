@@ -23,15 +23,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    command, so I think this is possible". On session.start in ~/Workspace/pr-watch or pr-watch-tools it runs the
    rename ($.command.run); a second session there becomes pr-watch-dev-2, so messages from other sessions find the
    board's session by name.
-3. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
-   run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
-   without a Claude turn.
-4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
-   TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
-5. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
+3. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
    there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
    the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
    ui.close): test what the close does as a plain function instead.
+4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+   run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
+   without a Claude turn.
+5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+   TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
 

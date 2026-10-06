@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The slow-check schedule test passes every time
+- **Fixed** test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end failed now and then in
+  full runs. The fake GitHub moved the test's clock on at each call without a lock, and the cards' read makes up to
+  12 calls side by side: two calls that read the same time moved it on once, so the check's end changed from run to
+  run. When it ended on a whole minute, the test's "old slot" was the next check's own time, and a full check ran.
+  The fake GitHub now moves the clock under its own lock, and the test's old slot is the check's end when that is
+  on a minute. Nothing changes in the app.
+
 ## v1.79.0 · 2026-10-06
 
 ### Beta updates: each version at once, for who opts in

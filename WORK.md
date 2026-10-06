@@ -39,8 +39,6 @@ Nothing.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end passes every time.** *(S · bug)* Flaky: it failed in the full run of 67e8ba0 on 2026-10-06 05:07 and passed alone. First error: AssertionError: 43 != 0. DECISIONS "A flaky test is a bug": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: `tests/run.sh test_watcher.Schedule.test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end`.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -481,6 +481,33 @@ class BusyMac(unittest.TestCase):
             self.assertEqual(prwatch.clock(), prwatch.parse_stamp("2026-09-25T10:02:00Z"))
         self.assertEqual([name for name in os.listdir(self.box.tmp) if name.startswith("now")], ["now"])
 
+    def test_gh_calls_side_by_side_each_move_a_slow_clock_on_once(self):
+        """test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end: the cards' read runs up
+        to 12 gh calls side by side, and with FAKE_GH_SLOW each read the clock, then wrote it moved on through one .tmp
+        file, outside any lock: two that read the same time moved it on once (or one died on the other's .tmp), and
+        the check's end came out different from run to run. slow() moves it under the fake gh's own lock."""
+        clock = os.path.join(self.box.tmp, "now")
+        sandbox.set_clock(clock, "2026-09-25T10:00:00Z")
+        env = dict(self.box.env, FAKE_GH_SLOW="10", PR_WATCH_NOW=clock)
+
+        def call():
+            started = subprocess.Popen([os.path.join(sandbox.FAKE_BIN, "gh"), "--version"], env=env,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            self.addCleanup(started.kill)
+            return started
+        def read_clock():
+            with open(clock) as source:
+                return source.read()
+        with self.box.fake_gh_lock():                     # the fake gh's writer (Locked) is busy
+            held = call()
+            self.assertTrue(self.box.wait_for(self.box.calls), "it runs")
+            self.assertIsNone(self.box.within(lambda: read_clock() != "2026-09-25T10:00:00Z", 0.5),
+                              "the clock waits for the lock")
+        side_by_side = [held] + [call() for _ in range(12)]
+        self.assertEqual([each.communicate(timeout=60)[1] for each in side_by_side], [""] * 13)
+        self.assertEqual([each.returncode for each in side_by_side], [0] * 13)
+        self.assertEqual(read_clock(), "2026-09-25T10:02:10Z", "13 calls, 10 s each")
+
     def test_a_flaky_entry_waits_for_the_fake_ghs_own_writer(self):
         """The tests wrote fixtures/flaky.json in place while a loop's gh ran: the fake gh reads it, counts a try down
         and writes it back, under its own lock (flaky()). Read empty, it died on it; written back over the test's

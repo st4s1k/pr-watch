@@ -1,6 +1,7 @@
 """One watcher cycle (bin/pr-watchd.py) at a time, in a sandbox with the fake gh."""
 import fcntl
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -964,11 +965,12 @@ class Schedule(unittest.TestCase):
 
     def test_a_check_longer_than_the_interval_has_the_next_one_an_interval_after_its_end(self):
         """Started at T0 and slow (each gh call 10 s on the test clock), it ends well after the old next start
-        (T0 + 60 s): the next check comes 60 s after its end, and the start at the old slot after it does nothing."""
+        (T0 + 60 s): the next check comes 60 s after its end, and the start at the old slot after it does nothing (an
+        end on a minute is that slot itself: the next minute was the next check, and the test failed on it)."""
         self.assertGreater(self.tick(FAKE_GH_SLOW="10"), 0)
         ended = self.since(".pr-watchd.done")
         self.assertGreater(ended, 120, "the check took more than two intervals")
-        self.at(ended - ended % 60 + 60)                  # the old slot right after its end (T0 + 180 s, ...)
+        self.at(math.ceil(ended / 60) * 60)               # the old slot at or right after its end (T0 + 180 s, ...)
         self.assertEqual(self.tick(), 0)
         self.at(ended + 59)
         self.assertEqual(self.tick(), 0)

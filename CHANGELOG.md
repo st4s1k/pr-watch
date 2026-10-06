@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.3 · 2026-10-06
 
 ### Review now on every PR card, always: a press runs a full review, on others' PRs and on yours
 - **Changed** Review now is on every PR card no review runs on or waits for (each repo's tab, All, Author's turn,

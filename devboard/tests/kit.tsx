@@ -1,0 +1,196 @@
+// What the board's tests share: the stubs that stand for the engine (process.run answers with progress.py's JSON from
+// fixtures.ts, HOME is a made-up folder), the pane mounted as a surface draws it, and the board drawn on its own,
+// with a few reads of what was drawn. Nothing real runs.
+import { expect, mock } from 'claude-code/testing'
+import type { Elements, On, RenderElement } from 'claude-code'
+import type { Engine, Mounted } from 'claude-code/testing'
+import type { BoardData } from '../hooks/model.ts'
+import { Board, type BoardActions, type BoardView } from '../hooks/components/Board.tsx'
+import { asNode, frame, inFlow, isRow, natural, type Node } from '../hooks/layout.ts'
+import { PALETTES, type Palette } from '../hooks/palette.ts'
+import type { Fold } from '../hooks/state.ts'
+import { drawWith, type Moving } from '../hooks/ui/context.ts'
+
+export const HOME = '/Users/dev'
+export const TOOLS = HOME + '/Workspace/pr-watch-tools'
+export const GATE = TOOLS + '/gate.json'
+
+export const pane = (columns: number) => ({
+  plugin: 'devboard',
+  component: 'Pane',
+  requestId: 'devboard',
+  viewport: { columns: columns + 4, rows: 60 },
+  props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
+}) as const
+
+type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; errors?: object[]; submit?: string }
+export type Calls = {
+  runs: string[][]; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
+  writes: [string, string][]; prompts: string[]
+}
+type Answers = BoardData[] | ((calls: Calls) => BoardData)
+
+// The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
+export function stubs(on: On, answers: Answers, opts: Options = {}) {
+  const calls: Calls = { runs: [], status: [], registered: [], toasts: [], asked: [], blits: [], writes: [], prompts: [] }
+  const ok = (stdout: string, exitCode = 0, stderr = '') =>
+    ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+  on('prompt.submit', ($, e) => {
+    if (opts.submit) throw new Error(opts.submit)
+    calls.prompts.push(e.text)
+    return { text: e.text }
+  })
+  on('fs.write', ($, e) => {
+    calls.writes.push([e.path, String(e.text)])
+    return { value: undefined }
+  })
+  const clock = mock.clock(on)
+  mock.env(on, { HOME })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('command.register', ($, e) => {
+    calls.registered.push(e.name)
+    return { value: { command: e.name } }
+  })
+  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : [])] }) as never)
+  let n = 0
+  on('process.run', ($, e) => {
+    const argv = [...e.argv]
+    calls.runs.push(argv)
+    if (argv[0] === '/bin/kill') return ok('')
+    if (String(argv[1]).endsWith('/errorwatch.py')) {
+      const first = calls.runs.filter((a) => a[2] === '--take').length === 1
+      return ok(argv[2] === '--take' ? JSON.stringify(first ? opts.errors || [] : []) : '1')
+    }
+    if (argv[0] === '/bin/mv') return ok('', opts.mv ? 1 : 0, opts.mv || '')
+    if (opts.fail) return ok('', 1, opts.fail)
+    const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
+    return ok(JSON.stringify(answer))
+  })
+  on('ui.status', ($, e) => {
+    calls.status.push(e.text ?? '')
+    return { value: undefined }
+  })
+  on('ui.toast', ($, e) => {
+    calls.toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('ui.blit', ($, e) => {
+    calls.blits.push(e.key)
+    return { value: {} } as never
+  })
+  on('ui.log', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+  on('ui.close', () => ({ value: undefined }) as never)
+  on('tool.call', ($, e) => {
+    if (e.tool !== 'AskUserQuestion') return { result: '' } as never
+    const question = (e as unknown as { questions: { question: string }[] }).questions[0]?.question || ''
+    calls.asked.push(question)
+    return { result: { answers: { [question]: opts.ask || 'Keep it running' } } } as never
+  })
+  return { calls, clock }
+}
+
+export async function start($: Engine, cwd = HOME + '/Workspace/pr-watch', isInteractive = true) {
+  await $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
+}
+
+export async function opened($: Engine, columns = 80, surface: 'terminal' | 'desktop' = 'terminal') {
+  await start($)
+  await $.command.run({ command: 'devboard', args: '' } as never)
+  return $.ui.mount({ ...pane(columns), surface } as never) as Promise<Mounted<'terminal' | 'desktop', 'Pane'>>
+}
+
+export type Ui = Awaited<ReturnType<typeof opened>>
+
+export const has = async (ui: Pick<Mounted, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
+export const click = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + key })
+export const drawn = async (ui: Ui, key: string) => (await ui.find({ key }))?.text || ''
+export const edge = async (ui: Ui, key: string) => (await ui.find({ key }))?.props.borderColor
+
+// A Raster's cells: [character, colour] each
+export const colours = (b64: string) => {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  const words = new Uint32Array(bytes.buffer)
+  return Array.from({ length: words.length / 3 }, (_, i) => [String.fromCodePoint(words[i * 3] || 32), words[i * 3 + 1]] as [string, number])
+}
+export const rgb = (c: { r: number; g: number; b: number }) => (c.r << 16) | (c.g << 8) | c.b
+
+// The board drawn on its own, as the pane draws it in the terminal: elements made by `h` (what every surface's table
+// makes), the pane's folds and lists as `ui` says
+const make = (type: string) => (props: Record<string, unknown>) => {
+  const { children, ...rest } = props
+  return h(type, rest, children) as RenderElement
+}
+const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
+  .map((type) => [type, make(type)])) as unknown as Elements['terminal']
+const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, end: () => {}, scroll: () => {} }
+
+export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes'>> & { tops?: Partial<BoardView['tops']> }
+export type Drawn = { tree: Node; moving: Moving[] }
+
+export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
+  const moving: Moving[] = []
+  const view: BoardView = {
+    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
+    tops: { next: 0, bugs: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
+  }
+  const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moving }, () =>
+    <Board data={d} width={cols} view={view} on={NONE} problem={problem} />)
+  return { tree: asNode(tree), moving }
+}
+export const board = (d: BoardData | null, cols: number, ui: View = {}) => drawBoard(d, cols, ui).tree
+
+// Reads of a drawn tree: an element by key (cards and lines keep their keys), the text it shows, run by run
+export function find(n: Node, key: string): Node | undefined {
+  if (n.props?.key === key) return n
+  for (const c of n.children || []) {
+    if (typeof c === 'string') continue
+    const found = find(c, key)
+    if (found) return found
+  }
+  return undefined
+}
+export const must = (n: Node, key: string) => {
+  const found = find(n, key)
+  if (!found) throw new Error('nothing keyed ' + key)
+  return found
+}
+export const texts = (n: Node | undefined): string[] => (!n ? [] : n.type === 'Text'
+  ? (n.children || []).filter((c): c is string => typeof c === 'string')
+  : (n.children || []).flatMap((c) => (typeof c === 'string' ? [] : texts(c))))
+export const said = (n: Node | undefined) => texts(n).join('')
+export const isCard = (n: Node | undefined) => n?.props?.borderStyle === 'round'
+// A card's edge as the old board named it: dim, or the colour it is drawn in
+export const edgeOf = (n: Node | undefined) => (n?.props?.borderDimColor ? 'dim' : n?.props?.borderColor)
+// A line's runs of text, each as [text, colour]
+export const runs = (n: Node | undefined) => (n ? findAll(n, 'Text') : []).map((t) => [said(t), t.props?.color])
+export function findAll(n: Node, type: string): Node[] {
+  const kids = (n.children || []).filter((c): c is Node => typeof c !== 'string')
+  return [...(n.type === type ? [n] : []), ...kids.flatMap((c) => findAll(c, type))]
+}
+// The labels of a line's buttons: the line keeps their room, its block draws them over its hit layer
+export function labels(tree: Node, line: string) {
+  const rooms = inFlow(must(tree, line)).slice(1).map((r) => String(r.props?.key))
+  const buttons = findAll(tree, 'Button')
+  return rooms.map((key) => String(buttons.find((b) => b.props?.key === key)?.props?.label))
+}
+// A block's own children on the board (cards, lines, columns, rows), its hit layers left out
+export const blocks = (n: Node) => inFlow(n)
+export const keyOf = (n: Node) => String(n.props?.key || '').replace(/^w-/, '')
+
+// Nothing is wider than the room it is given: every element fits its parent, every line's text and buttons its width
+export function fits(n: Node, room: number) {
+  if (n.type !== 'Box') {
+    expect([n.props?.key, natural(n)]).toEqual([n.props?.key, Math.min(natural(n), room)])
+    return
+  }
+  const own = typeof n.props?.width === 'number' ? n.props.width : room
+  expect([n.props?.key, own]).toEqual([n.props?.key, Math.min(own, room)])
+  const inner = own - 2 * frame(n).x
+  const kids = inFlow(n)
+  if (!isRow(n)) return kids.forEach((k) => fits(k, inner))
+  const gap = Number(n.props?.columnGap || 0) * Math.max(0, kids.length - 1)
+  const used = kids.reduce((w, k) => w + natural(k), 0) + gap
+  expect([n.props?.key, used]).toEqual([n.props?.key, Math.min(used, inner)])
+  kids.forEach((k) => fits(k, natural(k)))
+}

@@ -1,0 +1,80 @@
+// The pane's state, in module variables: a reload (each save under --plugin-dir) resets them and session.start sets
+// them again. Pure, no $: register.tsx and input.ts change it, then ask for a redraw.
+import type { BoardData } from './model.ts'
+import type { Moving } from './ui/context.ts'
+import type { Node } from './layout.ts'
+import type { Note } from './toasts.ts'
+import { clampTop, lengths, type ListKey } from './lists.ts'
+import { statusLine } from './status.ts'
+
+export const PANE = 'devboard'
+
+export type Fold = 'sessions' | 'log' | 'notify' | 'watch' | 'watchBugs'
+
+// What the board knows: progress.py's last answer, or why it failed
+export const board = {
+  tools: '',                          // ~/Workspace/pr-watch-tools, set once the session is one of the places
+  isOpen: false,
+  data: null as BoardData | null,
+  problem: '',
+  notes: [] as Note[],                // the notifications kept ($.state), as last read
+}
+
+// How it draws: /config's theme and reduced motion, the surface, and what moves at which frame
+export const look = {
+  theme: 'dark',
+  reducedMotion: false,
+  surface: '',
+  frame: 0,
+  moving: [] as Moving[],
+}
+
+// What the person did with it: folds open, each list's first row, the list a click selected, where the pane scrolls
+export const view = {
+  folds: { sessions: false, log: false, notify: false, watch: false, watchBugs: false } as Record<Fold, boolean>,
+  tops: { next: 0, bugs: 0, released: 0 } as Record<ListKey, number>,
+  selected: null as ListKey | null,   // it takes the wheel and the arrow keys
+  selectedAt: 0,                      // when: the focus move of that same click must not let it go again
+  lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
+  laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
+  laidCols: 0,
+  paneOffset: 0,                      // the pane's scroll then
+  bodyRows: 40,                       // its window: the arrow and page keys move the board by it
+}
+
+// The line under the prompt: why the last read failed, else the board in words
+export const statusText = () => board.problem || (board.data ? statusLine(board.data) : '')
+
+export function toggle(fold: Fold) {
+  view.folds[fold] = !view.folds[fold]
+}
+
+// A click in a list selects it, one at a time; true when that changed what is drawn
+export function select(key: ListKey, at: number) {
+  view.selectedAt = at
+  if (view.selected === key) return false
+  view.selected = key
+  return true
+}
+
+// A click elsewhere, Escape or a button lets the selected list go; true when one was selected
+export function letGo() {
+  if (!view.selected) return false
+  view.selected = null
+  return true
+}
+
+// Moves a list `by` rows, within its ends
+export function moveList(key: ListKey, by: number) {
+  const { n, rows } = lengths(board.data)[key]
+  view.tops[key] = clampTop(clampTop(view.tops[key] || 0, n, rows) + by, n, rows)
+}
+
+// The wheel moved a list to its row `to` at `at`; true when that changed what is drawn
+export function wheelTo(key: ListKey, to: number, at: number) {
+  const { n, rows } = lengths(board.data)[key]
+  if (to === clampTop(view.tops[key] || 0, n, rows)) return false
+  view.tops[key] = to
+  view.lastWheel = at
+  return true
+}

@@ -1,0 +1,35 @@
+// The drawing's context: what every piece of the board draws with, set once per drawing. Components read it with
+// drawing() rather than pass it down through every part. Drawing is synchronous (JSX calls each component as it is
+// built), so one drawing never sees another's.
+import type { Elements } from 'claude-code'
+import type { Draw } from '../paint.ts'
+import type { Palette } from '../palette.ts'
+
+// What a drawing animates: repainted with $.ui.blit, frame by frame, while the pane is open
+export type Moving = { key: string; draw: Draw; columns: number }
+
+export type Drawing = {
+  // The surface's element constructors. Every surface's table has every name: one it cannot draw (a Raster on the
+  // Desktop app, a Client in VS Code) draws an empty fragment there
+  el: Elements['terminal']
+  terminal: boolean                   // Rasters draw only in the terminal; elsewhere bars are text
+  palette: Palette
+  frame: number                       // the motion frame the Rasters are painted at (0 with reduced motion)
+  moving: Moving[]                    // filled as the board draws
+}
+
+let current: Drawing | null = null
+
+export function drawWith<T>(context: Drawing, draw: () => T): T {
+  current = context
+  try {
+    return draw()
+  } finally {
+    current = null
+  }
+}
+
+export function drawing(): Drawing {
+  if (!current) throw new Error('devboard: a component drew outside drawWith()')
+  return current
+}

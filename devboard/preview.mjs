@@ -1,72 +1,131 @@
-// devboard's board as plain text, borders and all, by the same layout code the pane uses (preview.txt is made with
-// it): node preview.mjs <progress.py --json file> <columns> [sessions] [log] [only=<card key>] [select=<list>].
-// Colours, tints and motion do not show; only= draws one card (tests, flight, usage, next, …) at the width the board
-// gives it; select= draws a list as clicked (next, bugs, released), its border heavy where the pane tints it.
-import { readFileSync } from 'node:fs'
-import { board, statusLine } from './hooks/words.js'
-import { journeyCells, usageCells, miniCells, thick, BAR, PALETTES } from './hooks/paint.js'
-import { face } from './hooks/gatebox.js'
-import { height } from './hooks/layout.js'
+// devboard's board as plain text, borders and all, as the pane draws it (preview.txt is made with it):
+//   node preview.mjs <progress.py --json file> <columns> [sessions] [log] [only=<card key>] [select=<list>] [bars=one|two]
+// Node cannot run the board's components (they are TSX), so the plugin draws the pane itself: a copy of it in a temp
+// folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
+// drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
+// board gives it; select= draws a list as clicked (next, bugs, released), its border heavy where the pane tints it.
+// Bars are drawn as one row of ▄ (bars=two: ▄ over ▀), the looks the pane tried before its ━ (paint.ts).
+import { spawnSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { frame, height as layoutHeight, inFlow, isRow, natural, placeAll } from './hooks/layout.ts'
 
 const [file, cols, ...flags] = process.argv.slice(2)
-const d = JSON.parse(readFileSync(file, 'utf8'))
 const W = Number(cols)
+const flag = (name) => (flags.find((f) => f.startsWith(name + '=')) || '').slice(name.length + 1)
+const STYLE = flag('bars') === 'two' ? 'two' : 'one'
+
+// The pane as the plugin draws it, through `claude plugin test` on a copy of the plugin
+function drawPane(data) {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const copy = mkdtempSync(join(tmpdir(), 'devboard-preview-'))
+  const presses = flags.filter((f) => f === 'sessions' || f === 'log').map((f) => (f === 'sessions' ? 'show' : 'log'))
+  try {
+    for (const part of ['.claude-plugin/plugin.json', 'hooks', 'types', 'tests/kit.tsx']) cpSync(join(here, part), join(copy, part), { recursive: true })
+    mkdirSync(join(copy, 'tests'), { recursive: true })
+    writeFileSync(join(copy, 'tests', 'preview.test.ts'), `import { test } from 'claude-code/testing'
+import { click, opened, stubs } from './kit.tsx'
+test('preview', async ($, on) => {
+  const { calls } = stubs(on, [${JSON.stringify(data)}] as never)
+  const ui = await opened($, ${W + 4})
+  for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
+  if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
+  const gate = (await ui.find({ key: 'gate-box' })) ? await ui.drawn({ in: 'gate-box' }) : null
+  console.log('PREVIEW ' + JSON.stringify({ tree: await ui.drawn(), gate, status: calls.status.at(-1) }))
+})
+`)
+    const run = spawnSync('claude', ['plugin', 'test', copy], { encoding: 'utf8' })
+    const out = (run.stdout || '') + (run.stderr || '')
+    const line = out.split('\n').find((l) => l.startsWith('PREVIEW '))
+    if (!line) throw new Error('the pane was not drawn:\n' + out)
+    return JSON.parse(line.slice(8))
+  } finally {
+    rmSync(copy, { recursive: true, force: true })
+  }
+}
+
 const len = (s) => [...s].length
 const padTo = (s, w) => s + ' '.repeat(Math.max(0, w - len(s)))
-const p = PALETTES.dark
-// A bar as text, its rows as the Raster draws them (bars=one|two picks the style, else hooks/paint.js's BAR)
-const STYLE = ((process.argv.find((a) => a.startsWith('bars=')) || '').slice(5)) || BAR
-function paintRows(draw, columns) {
-  if (draw.kind === 'shimmer') return [draw.text]
-  const cells = draw.kind === 'journey' ? journeyCells(draw.shape, p, 0) : draw.kind === 'usage' ? usageCells(draw.usage, columns, p)
-    : miniCells(draw.fraction, columns, p)
-  return thick(cells, STYLE === 'two' ? 'two' : 'one').map((row) => row.map((c) => c[0]).join(''))
+const kids = (n) => (n.children || []).filter((c) => typeof c !== 'string')
+const absolute = (n) => kids(n).filter((c) => c.props?.position === 'absolute')
+const textOf = (n) => (n.children || []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('')
+
+// A Raster's characters, row by row. A bar (not a spinner, a dot or a title) in the preview's style: its body ▄, the
+// off stretch dashed, its marks kept; bars=two adds a row of ▀ under it where it stands on a line of its own
+function rasterRows(n, onItsOwn) {
+  const bytes = Buffer.from(n.props.cells, 'base64')
+  const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4)
+  const chars = Array.from({ length: words.length / 3 }, (_, i) => String.fromCodePoint(words[i * 3]))
+  if (/^(spin|dot|shine)-/.test(n.props.key)) return [chars.join('')]
+  const glyph = (ch, i, row) => (ch === ' ' ? ' ' : '┃┊┇'.includes(ch) ? ch : ch === '╌' && i % 2 ? ' ' : row ? '▀' : '▄')
+  return (STYLE === 'two' && onItsOwn ? [0, 1] : [0]).map((row) => chars.map((ch, i) => glyph(ch, i, row)).join(''))
 }
-const paintText = (draw, columns) => paintRows(draw, columns)[0]
-// h: the height a card stretches to (a card in a row, or the growing last card of a column in a row)
-function render(n, w, h = 0) {
-  let out
-  switch (n.k) {
-    case 'line': {
-      const box = (x) => Object.values(face(x.props.points, null, x.props.on)).join('')
-      let s = n.segs.map((x) => (x.client ? box(x) : x.draw ? paintText(x.draw, x.columns) : x.paint ? (x.paint === 'spin' ? '⠋' : '●') : x.t)).join('')
-      const b = (n.buttons || []).map((x) => '[ ' + x.label + ' ]')
-      if (b.length) s = padTo(s, w - b.reduce((k, x) => k + len(x) + 1, 0)) + b.map((x) => ' ' + x).join('')
-      out = [s]; break
-    }
-    case 'gap': out = ['']; break
-    case 'paint': out = paintRows(n.draw, n.columns); break
-    case 'col': {
-      const rest = h ? h - n.children.slice(0, -1).reduce((a, c) => a + height(c), 0) : 0
-      out = n.children.flatMap((c, i) => render(c, n.width || w, i === n.children.length - 1 && c.grow ? rest : 0)); break
-    }
-    case 'card': {
-      const iw = n.width - 4
-      const inner = n.children.flatMap((c) => render(c, iw))
-      while (inner.length + 2 < h) inner.push('')
-      const [tl, hz, tr, vt, bl, br] = n.selected ? [...'┏━┓┃┗┛'] : [...'╭─╮│╰╯']
-      out = [tl + hz.repeat(n.width - 2) + tr, ...inner.map((l) => vt + ' ' + padTo(l, iw) + ' ' + vt), bl + hz.repeat(n.width - 2) + br]
-      w = n.width; break
-    }
-    case 'row': {
-      const widths = n.children.map((c) => c.width)
-      const tall = Math.max(...n.children.map(height))
-      const parts = n.children.map((c, i) => render(c, widths[i], c.k === 'card' || c.k === 'col' ? tall : 0))
-      out = Array.from({ length: tall }, (_, r) => parts.map((x, i) => padTo(x[r] || '', widths[i])).join(' '.repeat(n.gap || 0)))
-      break
-    }
+
+// layout.ts's height, with the bars as tall as the preview draws them
+function height(n, onItsOwn = true) {
+  if (n.type === 'Raster') return rasterRows(n, onItsOwn).length
+  if (n.type !== 'Box' || typeof n.props?.height === 'number') return layoutHeight(n)
+  const hs = inFlow(n).map((c) => height(c, !isRow(n)))
+  return (isRow(n) ? Math.max(0, ...hs) : hs.reduce((a, b) => a + b, 0)) + 2 * frame(n).y
+}
+
+// What lies over a block where it takes its own clicks (a button, the gate's box) put back into the room its line
+// keeps for it, so it is drawn in place whatever the bars' height
+function unlift(n, gate) {
+  kids(n).forEach((c) => unlift(c, gate))
+  const over = absolute(n).map((a) => ({ a, inner: kids(a)[0] })).map(({ a, inner }) => ({ a,
+    text: inner?.type === 'Button' ? '[ ' + inner.props.label + ' ]' : inner?.props?.key === 'gate-box' && gate ? textOf(gate) : '' }))
+    .filter((o) => o.text)
+  if (!over.length) return
+  const placed = placeAll(n, n.props.width)
+  for (const { a, text } of over) {
+    const room = placed.filter((p) => p.top === a.props.top && p.left === a.props.left && p.node !== n && !inFlow(p.node).length).at(-1)
+    if (room) Object.assign(room.node, { type: 'Text', props: {}, children: [text] })
   }
-  return out.map((l) => padTo(l, w))
 }
-const find = (n, key) => (n.key === key ? n : (n.children || []).map((c) => find(c, key)).find(Boolean))
-const selected = (flags.find((f) => f.startsWith('select=')) || '').slice(7) || null
-const laid = board(d, W, { sessions: flags.includes('sessions'), log: flags.includes('log'), selected })
-const only = (flags.find((f) => f.startsWith('only=')) || '').slice(5)
-const oneRow = (n) => { if (n.k === 'paint' && n.draw && n.draw.kind !== 'shimmer') n.rows = STYLE === 'two' ? 2 : 1; (n.children || []).forEach(oneRow) }
-oneRow(laid)
-const node = only ? find(laid, only) : laid
-const lines = render(node, node.width || W).map((l) => l.replace(/\s+$/, ''))
+
+// The lines an element draws in `w` columns; `h`, the height a Box stretches to (beside a taller one, or growing into
+// the end of its column)
+function render(n, w, h = 0, onItsOwn = true) {
+  if (n.type === 'Text') return [padTo(textOf(n), w)]
+  if (n.type === 'Raster') return rasterRows(n, onItsOwn).map((l) => padTo(l, w))
+  if (n.type !== 'Box') return [padTo('', w)]
+  const own = typeof n.props?.width === 'number' ? n.props.width : w
+  const x = frame(n).x
+  const inner = own - 2 * x
+  const room = Math.max(h, height(n)) - 2 * frame(n).y
+  const body = isRow(n) ? renderRow(n, inner, room) : renderColumn(n, inner, room)
+  while (body.length < room) body.push('')
+  const [tl, hz, tr, vt, bl, br] = String(n.props.borderColor || '').startsWith('#') ? [...'┏━┓┃┗┛'] : [...'╭─╮│╰╯']
+  const out = x ? [tl + hz.repeat(own - 2) + tr, ...body.map((l) => vt + ' ' + padTo(l, inner) + ' ' + vt), bl + hz.repeat(own - 2) + br] : body
+  return out.map((l) => padTo(l, own))
+}
+
+function renderColumn(n, w, h) {
+  const items = inFlow(n)
+  const rest = h - items.slice(0, -1).reduce((a, c) => a + height(c), 0)
+  return items.flatMap((c, i) => render(c, w, i === items.length - 1 && c.props?.flexGrow ? rest : 0))
+}
+
+function renderRow(n, w, h) {
+  const items = inFlow(n)
+  const gap = n.props?.columnGap || 0
+  const fixed = items.reduce((a, c) => a + (c.props?.flexGrow ? 0 : natural(c)), 0) + gap * Math.max(0, items.length - 1)
+  const widths = items.map((c) => (c.props?.flexGrow ? Math.max(0, w - fixed) : natural(c)))
+  const parts = items.map((c, i) => render(c, widths[i], c.type === 'Box' ? h : 0, false))
+  return Array.from({ length: Math.max(0, ...parts.map((p) => p.length)) }, (_, r) =>
+    parts.map((p, i) => padTo(p[r] || '', widths[i])).join(' '.repeat(gap)))
+}
+
+const find = (n, key) => (n.props?.key === key ? n : kids(n).map((c) => find(c, key)).find(Boolean))
+const { tree, gate, status } = drawPane(JSON.parse(readFileSync(file, 'utf8')))
+unlift(tree, gate)
+const only = flag('only')
+const node = only ? find(tree, 'w-' + only) || find(tree, only) : find(tree, 'board')
+const lines = render(node, node.props?.width || W).map((l) => l.replace(/\s+$/, ''))
 const widest = Math.max(...lines.map(len))
 console.log(lines.join('\n'))
 console.log(`-- ${W} columns, widest line ${widest}${widest > W ? '  TOO WIDE' : ''}`)
-console.log('status: ' + statusLine(d))
+console.log('status: ' + status)

@@ -1,0 +1,152 @@
+// progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
+// waiting, building, stopped; the tests job running, passed, failed, off. Nothing real runs.
+import type { BoardData, Bugs, Flight, Stage, StuckRow, TestsJob } from '../hooks/model.ts'
+
+const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
+const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
+  release: Partial<Stage> = WAITS('next patch, v1.72.4', 3)): Stage[] => [
+  { ...WAITS(''), weight: 30, ...build, name: 'Build' },
+  { ...WAITS(''), weight: 1, ...check, name: 'Check' },
+  { ...WAITS(''), ...push, name: 'Push' },
+  { ...WAITS(''), ...release, name: 'Release' },
+]
+
+export const BUILDING_FLIGHT: Flight = {
+  item: "The tests never show a notification on the Mac's screen", commit: '', units: 1.03, replies: null, release_eta: '12:10',
+  size: 'S', kind: 'bug', next: null,
+  stages: stages({ state: 'running', value: '15', unit: 'of ~30 min', fraction: 0.5, detail: 'ready ~11:00' }, WAITS('seconds after the build')),
+}
+// Built, its scripts parse, pushed, and its release being cut, while the next item builds
+export const SHIPPING_FLIGHT: Flight = {
+  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, replies: 356, release_eta: '11:20',
+  stages: stages({ state: 'done', value: '43', unit: 'min', detail: '10:32 – 11:15 · ready', weight: 43 },
+    { state: 'done', value: '11:15', unit: '', detail: 'scripts parse', weight: 1 },
+    { state: 'done', value: '11:16', unit: '', detail: 'to main', weight: 1 },
+    { state: 'running', value: '2', unit: 'of ~4 min', fraction: 0.5, detail: 'v1.72.4 · being cut', weight: 4 }),
+  next: { state: 'building', item: 'PR cards newest first, in every band, not by repo', minutes: 4, expected: 56 },
+}
+// The journey's own test: a done build, a long running check (an item's full suite, as before the tests job)
+export const JOURNEY = stages({ state: 'done', value: '43', unit: 'min', detail: 'ready', weight: 43 },
+  { state: 'running', value: '10', unit: 'of ~38 min', fraction: 0.28, detail: 'the full suite', weight: 38 })
+
+// The tests job (progress.py's tests_job): running, passed, failed with its bug items, idle, not running
+export const JOB: TestsJob = { state: 'idle', tag: 'v1.72.2', minutes: 38, expected: 38, fraction: null, ends: '', at: 'yesterday 23:59',
+  result: 'passed', failed: [], flaky: 0, tests: 1094, rerunning: null, failing_now: 0, stopped: false, next: '' }
+export const JOB_RUNNING: TestsJob = { ...JOB, state: 'running', tag: 'v1.72.3', minutes: 10, fraction: 0.26, ends: '11:43', at: '', result: null }
+export const JOB_FAILED: TestsJob = { ...JOB, state: 'failed', tag: 'v1.72.3', minutes: 41, at: '11:46', result: 'failed',
+  failed: [{ test: 'test_native.Page.test_a_hidden_page_runs_nothing', error: 'AssertionError: never true', queued: true, already: false }] }
+export const JOB_OFF: TestsJob = { ...JOB, state: 'off' }
+
+// The bug runner (progress.py's bugs): waiting for a bug; building one with the one before it being released; stopped
+export const BUGS_IDLE: Bugs = {
+  runner: { running: true, state: 'waiting', last: '01:00 no bugs queued: waiting for one', stopped: null, paused: null, stopping: false },
+  queue: { next: [], count: 0 }, flight: null, usual_build: 1.5,
+}
+export const BUG_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, title: 'Bug number ' + (i + 1), size: 'S', kind: 'bug', building: i === 1 }))
+export const BUGS_BUILDING: Bugs = {
+  ...BUGS_IDLE,
+  runner: { ...BUGS_IDLE.runner, state: 'building', last: '01:20 start: Bug number 2' },
+  queue: { next: BUG_ITEMS, count: 6 },
+  flight: { item: 'Bug number 1', commit: 'abcdef1', units: 1.1, replies: 40, release_eta: '01:24', size: 'S', kind: 'bug',
+    stages: stages({ state: 'done', value: '15', unit: 'min', detail: '01:05 – 01:20 · ready', weight: 15 },
+      { state: 'done', value: '01:20', unit: '', detail: 'scripts parse', weight: 1 },
+      { state: 'done', value: '01:21', unit: '', detail: 'to main', weight: 1 },
+      { state: 'running', value: '1', unit: 'of ~3 min', fraction: 0.4, detail: 'v1.72.5 · being cut', weight: 3 }),
+    next: { state: 'building', item: 'Bug number 2', minutes: 2, expected: 15 } },
+}
+export const BUGS_STOPPED: Bugs = {
+  ...BUGS_IDLE, queue: { next: BUG_ITEMS.map((i) => ({ ...i, building: false })), count: 6 },
+  runner: { ...BUGS_IDLE.runner, running: false, state: 'stopped', last: '01:40 stopping: the build session did not finish',
+    stopped: { item: 'Bug number 2.', why: 'the build session did not finish', said: '', time: '01:40' } },
+}
+export const BUGS_OFF: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } }
+
+export const RUNNING: BoardData = {
+  now: '10:41',
+  released: [{ tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'] }],
+  testing: null,
+  inbox: ['An update says the app restarts'],
+  runner: { running: true, last: '10:32 start: The tests never show a notification.', paused: null, stopped: null, stopping: false },
+  failing: [],
+  watchdog: { running: true, doctors: 1, doctors_max: 3, last: '00:37 left for the maintainer: no result line' },
+  usage: { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 40, pace: '20 % behind', gate_points: 5,
+    gate_open_from_used: 95, estimated: false },
+  sessions: {
+    runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
+    other: [
+      { name: 'pr-watch-64', folder: '~/Workspace/pr-watch', state: 'busy', pid: '5181', minutes: 3 },
+      { name: 'devboard', folder: '~/Workspace/pr-watch-tools', state: 'blocked', pid: '', minutes: 24009 },
+    ],
+    elsewhere: 2,
+  },
+  queue: {
+    next: [
+      { n: 1, title: 'A push the channel\'s review reads counts as that head\'s review', size: 'S', kind: 'behaviour', building: false },
+      { n: 2, title: 'PR cards newest first, in every band, not by repo', size: 'S', kind: 'feature', building: false },
+      { n: 3, title: 'A failing test check gets a short pass', size: 'S', kind: 'bug', building: false },
+    ],
+    count: 52,
+    parked: [],
+    flaky: [{ time: '2026-10-04 22:25', commit: '6a23dd5', test: 'test_pages.Pages.test_my_prs_auto_rebase_switch' }],
+  },
+  releases: [
+    { tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'], cost: 3.2 },
+    { tag: 'v1.72.2', when: 'yesterday 23:59', titles: ['A late read no longer puts back older cards'], cost: 2.88 },
+  ],
+  usual_build: 3.2,
+  stuck: [],
+  flight: BUILDING_FLIGHT,
+  tests_job: JOB,
+  log: ['11:15 build session: READY 83201e2 The tests never show a notification', '00:37 watchdog: left for the maintainer: no result line'],
+  bugs: BUGS_IDLE,
+}
+
+export const queueBuilding = (d: BoardData): BoardData =>
+  ({ ...d, queue: { ...d.queue!, next: d.queue!.next.map((i, k) => ({ ...i, building: k === 0 })) } })
+
+export const SHIPPING: BoardData = { ...RUNNING, flight: SHIPPING_FLIGHT, tests_job: JOB_RUNNING }
+export const FAILING: BoardData = { ...SHIPPING, tests_job: JOB_FAILED }
+export const JOB_IDLE_FAILED: BoardData = { ...SHIPPING, tests_job: { ...JOB_FAILED, state: 'idle' } }
+export const STOPPING: BoardData = {
+  ...SHIPPING,
+  runner: { ...RUNNING.runner, stopping: true },
+  flight: { ...SHIPPING_FLIGHT, next: { state: 'held', item: 'A push the channel\'s review reads counts as that head\'s review' } },
+}
+export const STUCK: StuckRow[] = [
+  { key: 'stopped:00:37:x', tone: 'error', what: 'runner stopped: the build session did not finish', since: '00:37', minutes: null },
+  { key: 'bugs-off', tone: 'warning', what: '1 bug waits: the bug runner is not running', since: '', minutes: null },
+]
+export const STOPPED: BoardData = {
+  ...RUNNING,
+  stuck: STUCK,
+  flight: null,
+  sessions: { runner: [], other: [{ name: 'ORD-20', folder: '~/w', state: 'idle', pid: '1', minutes: 5 }] },
+  runner: {
+    running: false, last: '00:37 watchdog: left for the maintainer: no result line', paused: null, stopping: false,
+    stopped: { item: "The tests never show a notification on the Mac's screen.", why: 'the build session did not finish',
+      said: "You've hit your weekly limit", time: '00:37' },
+  },
+  failing: [{ test: 'test_pages.Pages.test_uninstall_from_settings', error: 'AssertionError: 1 != 0 : its server stopped' }],
+  tests_job: JOB_OFF,
+}
+
+export const LONG: BoardData = { ...RUNNING, queue: { ...RUNNING.queue!, count: 10,
+  next: Array.from({ length: 10 }, (_, i) => ({ n: i + 1, title: 'Item ' + (i + 1), size: 'S', kind: 'bug', building: false })) } }
+export const MANY_RELEASES = Array.from({ length: 8 }, (_, i) =>
+  ({ tag: 'v1.72.' + (9 - i), when: '00:36', titles: ['Release ' + i], cost: 1 }))
+
+// Paused (run-queue.sh ready, 2026-10-06): by you (Pause, until Resume) or by the health check (no network, until green)
+export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
+export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub', "Claude's servers"] } }
+
+export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
+  steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
+
+// Every state the board draws, for the checks that run over all of them
+export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
+  { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
+  { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
+    failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
+
+export const ERR = { id: 'abc123', severity: 'warning', source: 'background reviews', message: 'Background review of x #1: a step was refused: git log',
+  detail: 'git -C /w log --oneline -3', fixHint: 'The session went on without it.', link: 'https://example.test/pull/1', failingSince: '2026-10-06T17:52:29Z', count: 1 }

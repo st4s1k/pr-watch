@@ -8,7 +8,8 @@ Layout:
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
   health, errorwatch and errorstore), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py`
   (where every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`);
-  `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done).
+  `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done);
+  `groom.py` (the one order of every list, and the grooming: below).
 - `work.md`: the tools' own queue (built by hand, never through PR Watch's queue), on the dev board's Tools card.
 - `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
   item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
@@ -24,7 +25,7 @@ Layout:
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
+  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
@@ -42,7 +43,8 @@ Layout:
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
   latest last), Queue · Bugs · Tools (each list as its runner works it, its counts in its title, "1 building · 29
   waiting"; its first row the item being built: a spinner, its title in blue with a light along it, "building"; the
-  rest numbered from 1; Tools: work.md's queue, the tools item being built first), Released (with each item's cost) · Waiting, Tools in flight at the bottom
+  rest numbered from 1; Tools: work.md's queue, the tools item being built first), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and what the
+  weekly groom asks you about), Tools in flight at the bottom
   (the tools item being built, from `state/tools-flight.json`: Build, Check (tests and the type check), Merge (into
   the live folder) and Live (the board after /reload-plugins, the runner after its next restart), the last two held
   while they wait for you; one line when nothing builds). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
@@ -57,7 +59,7 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.2): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.3): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
@@ -127,8 +129,18 @@ change would conflict.
   build's base (a "WORK.md: queued ..." commit that ships with the next item); no stop needed. Position by the rule
   in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the queue as it will be
   when the runner next looks (the item being built has removed itself by then).
-- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop (also to move one: drop it,
-  then add it again at the new place).
+- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
+  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
+- Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
+  of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
+  kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
+  list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
+  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); the feature runner does the tools' own work.md too
+  (committed in the tools' git, never over an edit in progress or a merge). `queue-add.py` places a new item by the
+  same order. Once a week (`state/.groomed`) the feature runner starts one short `groom` session: it drops only what
+  it proves shipped or duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue
+  (`groom.py drop`: through the inbox for WORK.md, straight from work.md for the tools), and asks you about the rest
+  (`groom.py ask`): `state/groom.json`, on the dev board's Waiting on the side ("Groom") and in /progress.
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).

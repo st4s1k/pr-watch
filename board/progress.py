@@ -225,6 +225,9 @@ def text(d, start):
     elif re.search(r"paused by the usage gate|stopping|queue is empty", r["last"]):
         lines.append(f"Runner: {r['last']}")
     lines += [f"Failed: {f['test']}: {f['error']}" for f in d["failing"]]
+    asks = (d["queue"].get("groom") or {}).get("asks") or []
+    if asks:
+        lines.append("The weekly groom asks you about: " + "; ".join(f"{a['title']} ({a['list']}: {a['why']})" for a in asks) + ".")
     lines += [f"Watchdog: {l}" for l in d["watchdog"]["since"]]
     if not d["watchdog"]["running"]:
         lines.append("The watchdog is not running (run-queue.sh start starts it).")

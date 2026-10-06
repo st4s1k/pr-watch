@@ -1,5 +1,5 @@
 // devboard's board as plain text, borders and all, as the pane draws it (preview.txt is made with it):
-//   node preview.mjs <progress.py --json file> <columns> [sessions] [log] [only=<card key>] [select=<list>] [bars=one|two]
+//   node preview.mjs <progress.py --json file> <columns> [sessions] [log] [errors] [only=<card key>] [select=<list>] [bars=one|two]
 // Node cannot run the board's components (they are TSX), so the plugin draws the pane itself: a copy of it in a temp
 // folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
 // drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
@@ -22,7 +22,7 @@ const STYLE = flag('bars') === 'two' ? 'two' : 'one'
 function drawPane(data) {
   const here = dirname(fileURLToPath(import.meta.url))
   const copy = mkdtempSync(join(tmpdir(), 'devboard-preview-'))
-  const presses = flags.filter((f) => f === 'sessions' || f === 'log').map((f) => (f === 'sessions' ? 'show' : 'log'))
+  const presses = flags.map((f) => ({ sessions: 'show', log: 'log', errors: 'e-fold' })[f]).filter(Boolean)   // the folds to open
   try {
     for (const part of ['.claude-plugin/plugin.json', 'hooks', 'types', 'tests/kit.tsx']) cpSync(join(here, part), join(copy, part), { recursive: true })
     mkdirSync(join(copy, 'tests'), { recursive: true })

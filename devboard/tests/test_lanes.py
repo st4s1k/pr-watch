@@ -54,6 +54,15 @@ class Lanes(unittest.TestCase):
         self.assertEqual(P.build_minutes(items), 30)
         self.assertEqual(P.build_minutes(bugs), 15)
 
+    def test_the_errors_loops_lines_are_neither_runners(self):
+        log = LOG + ["2026-10-06 01:40 errors: 1 new: a step was stopping the watch",
+                     "2026-10-06 01:41 errors:   triage session: no result line (see x) · 0.10 M units since 2026-10-05T22:40:00Z (3 replies)",
+                     "2026-10-06 01:41 errors: the triage did not finish (no result line): again in the next batch"]
+        _, job = P.TJ.parse(log)
+        items, bugs = P.lanes(log, job)
+        self.assertEqual((items, bugs), P.lanes(LOG, P.TJ.parse(LOG)[1]))
+        self.assertIsNone(P.stopped(items))                                     # "stopping" in a record is no stop
+
     def test_the_bug_runner_waits_builds_stops_or_is_off(self):
         _, job = P.TJ.parse(LOG)
         items, bugs = P.lanes(LOG, job)

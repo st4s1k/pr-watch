@@ -23,23 +23,18 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
 }) as const
 
-type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; errors?: object[]; submit?: string }
+type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string }
 export type Calls = {
   runs: string[][]; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
-  writes: [string, string][]; prompts: string[]
+  writes: [string, string][]
 }
 type Answers = BoardData[] | ((calls: Calls) => BoardData)
 
 // The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
 export function stubs(on: On, answers: Answers, opts: Options = {}) {
-  const calls: Calls = { runs: [], status: [], registered: [], toasts: [], asked: [], blits: [], writes: [], prompts: [] }
+  const calls: Calls = { runs: [], status: [], registered: [], toasts: [], asked: [], blits: [], writes: [] }
   const ok = (stdout: string, exitCode = 0, stderr = '') =>
     ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
-  on('prompt.submit', ($, e) => {
-    if (opts.submit) throw new Error(opts.submit)
-    calls.prompts.push(e.text)
-    return { text: e.text }
-  })
   on('fs.write', ($, e) => {
     calls.writes.push([e.path, String(e.text)])
     return { value: undefined }
@@ -57,10 +52,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     const argv = [...e.argv]
     calls.runs.push(argv)
     if (argv[0] === '/bin/kill') return ok('')
-    if (String(argv[1]).endsWith('/errorwatch.py')) {
-      const first = calls.runs.filter((a) => a[2] === '--take').length === 1
-      return ok(argv[2] === '--take' ? JSON.stringify(first ? opts.errors || [] : []) : '1')
-    }
+    if (String(argv[1]).endsWith('/errorwatch.py')) return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear, --clear-done
     if (argv[0] === '/bin/mv') return ok('', opts.mv ? 1 : 0, opts.mv || '')
     if (opts.fail) return ok('', 1, opts.fail)
     const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
@@ -123,7 +115,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 }
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
-const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, end: () => {}, scroll: () => {} }
+const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes'>> & { tops?: Partial<BoardView['tops']> }
 export type Drawn = { tree: Node; moving: Moving[] }
@@ -131,7 +123,7 @@ export type Drawn = { tree: Node; moving: Moving[] }
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
   const moving: Moving[] = []
   const view: BoardView = {
-    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
+    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
     tops: { next: 0, bugs: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
   }
   const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moving }, () =>

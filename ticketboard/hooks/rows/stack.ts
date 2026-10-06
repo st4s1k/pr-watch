@@ -1,0 +1,50 @@
+// The branches card: every open PR of the story as a tree per repo and default branch, chains that share their start
+// sharing their lines; the root is the default branch by its real name (the repo named too when it is not this one).
+// Pure.
+import type { Chain, StackNode, Subtask } from '../model.ts'
+import { prBtn, rowId, stateParts } from './prs.ts'
+import { card, fit, label, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'
+
+type Tree = { label?: string; node?: StackNode; repo?: string; children: Map<string, Tree> }
+
+export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string): CardNode {
+  const rows: Row[] = [{ key: 'stack-h', segs: spread([label('BRANCHES', 10)], [T('open PRs, from the default branch up', { d: true })], w) }]
+  return card('stack', [...rows, ...stackLines(chains, subs, w, service)])
+}
+
+function stackLines(chains: Chain[], subs: Subtask[], w: number, service: string): Row[] {
+  const byKey: Record<string, Subtask> = {}
+  for (const s of subs) byKey[s.key] = byKey[s.key] || s          // a key's home row
+  const byId = Object.fromEntries(subs.map((s) => [rowId(s), s]))
+  const root: Tree = { children: new Map() }
+  for (const c of chains) {
+    const rootKey = 'base:' + (c.repo || '') + ':' + c.base
+    const base = root.children.get(rootKey) || { label: (c.repo && c.repo !== service ? c.repo + ' · ' : '') + c.base, children: new Map() }
+    root.children.set(rootKey, base)
+    let at = base
+    for (const n of c.nodes) {
+      const next = at.children.get(n.branch) || { node: n, repo: c.repo && c.repo !== service ? c.repo : '', children: new Map() }
+      at.children.set(n.branch, next)
+      at = next
+    }
+  }
+  const rows: Row[] = []
+  const walk = (t: Tree, lead: string, isLast: boolean) => {
+    const kids = [...t.children.values()]
+    if (t.label) rows.push({ key: 'stack-' + t.label, segs: [T('⎇ ', { d: true }), T(t.label, { b: true })] })
+    if (t.node) {
+      const n = t.node
+      const sub = (n.id && byId[n.id]) || byKey[n.key]
+      const right: Seg[] = sub ? [T('● ', tone(sub.tone)), T(stateParts(sub.state)[0], tone(sub.tone))] : [T('other story', { d: true })]
+      const head: Seg[] = [T(lead + (isLast ? '╰─ ' : '├─ '), { d: true }),
+        n.number ? prBtn({ number: n.number, url: n.url, state: 'OPEN' }, 'stack-') : T('no PR', { d: true }),
+        T('  '), T(n.branch.replace(/^feature\//, ''), n.mine ? {} : { d: true })]
+      const title = n.title ? [T('  '), T(fit(n.title, w - widthOf(head) - 2 - widthOf(right) - 2), { d: true })] : []
+      rows.push({ key: 'stack-' + (t.repo ? t.repo + ':' : '') + n.branch, segs: spread([...head, ...title], right, w) })
+    }
+    const nextLead = t.node ? lead + (isLast ? '   ' : '│  ') : lead
+    kids.forEach((k, i) => walk(k, nextLead, i === kids.length - 1))
+  }
+  for (const t of root.children.values()) walk(t, '', true)
+  return rows
+}

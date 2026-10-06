@@ -34,6 +34,8 @@
 # by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
 # any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h), then starts it again.
 # One line per step in queue.log, with each session's cost.
+# Each Claude session takes its lane's settings from the dev board (state/sessions.json, runner/settings.py) as it
+# starts: --model, --effort, and with workflows on a build may run its review as one workflow.
 # Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
 # (runner/groom.py: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
 # feature runner the tools' work.md too; once a week one short groom session drops what it proves shipped or there
@@ -80,13 +82,22 @@ first_item() {                      # the first queue item's bold title, from WO
 }
 
 session() {                         # session <prompt file or text> <label>: runs one headless session, prints its last line.
-  local start out prompt=$1 sid="" cuts=0   # It starts once ready; one the network or a Pause cut off goes on in the same
-  start=$(date -u +%Y-%m-%dT%H:%M:%SZ); mkdir -p "$T/sessions"   # session when it is green again (at most 6 times)
+  local start out prompt=$1 sid="" cuts=0 model effort flows   # It starts once ready; one the network or a Pause cut
+  start=$(date -u +%Y-%m-%dT%H:%M:%SZ); mkdir -p "$T/sessions"   # off goes on in the same session when it is green again
+  read -r model effort flows <<<"$(/usr/bin/python3 "$T/runner/settings.py" "$LANE")"   # (at most 6 times). Its model,
+  [ "$model" = default ] && model=""  # effort and workflows: the dev board's for this lane (state/sessions.json), read
+  if [ "$flows" = on ] && [ "$2" = build ]; then   # once: a session keeps them to its end
+    prompt="$prompt
+
+$(workflows_note)"
+  fi
   while :; do
     ready
     out="$T/sessions/$(date +%Y%m%d-%H%M%S)-$2.txt"
+    echo "${model:-default} · ${effort:-xhigh} · workflows ${flows:-off}" > "$out.how"   # the dev board's Watch names it
     (cd "$REPO" && sh -c 'echo $$ > "$0"; exec "$@"' "$out.pid" \
-       claude -p "$prompt" ${sid:+--resume "$sid"} --permission-mode auto --effort xhigh --output-format stream-json --verbose \
+       claude -p "$prompt" ${sid:+--resume "$sid"} ${model:+--model "$model"} --permission-mode auto --effort "${effort:-xhigh}" \
+       --output-format stream-json --verbose \
        2>>"$out.err" | /usr/bin/python3 "$T/runner/live.py" "$out" "$2")            # each step live: live.log, the tmux pane
     rm -f "$out.pid"                                                                  # (the pid: Pause ends it)
     RESULT=$(grep -E '^(READY|WAITING|FAILED) ' "$out" | tail -1); LAST_OUT=$out
@@ -97,7 +108,11 @@ session() {                         # session <prompt file or text> <label>: run
     prompt="You were cut off mid-work ($( [ -f "$S/PAUSED" ] && echo "the maintainer paused the runners" || echo "the network or Claude's servers dropped")); it is back now. A step of yours may have been stopped halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from where you were. End as your task says, with its one last line."
     [ -f "$S/PAUSED" ] || sleep 60  # the API dropped with the network up: not at once
   done
-  say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage/usage.py" --since "$start")"
+  say "  $2 session: ${RESULT:-no result line (see $out)} · $(/usr/bin/python3 "$T/usage/usage.py" --since "$start") · $(cat "$out.how")"
+}
+
+workflows_note() {                  # the build prompt's words when the dev board turned workflows on for this lane
+  printf '%s' "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the maintainer, 2026-10-06: \"yes and it should be a part of the dashboard session configuration alonside model, effort, and workflows toggle\"; he turned it on in the dev board): run step 4's review as ONE workflow: 3 or 4 reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs and the tour; tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it keeps (at most two rounds). No other workflow anywhere in your task."
 }
 
 ready() {                           # returns once a Claude session may start: not paused by the maintainer (PAUSED, the dev

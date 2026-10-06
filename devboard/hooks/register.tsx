@@ -17,6 +17,8 @@ import { Board, type BoardActions } from './components/Board.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
+import { press, settingsAfterRead, settingsSettled } from './settings.ts'
+import { registerSettings } from './settingsio.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
@@ -53,14 +55,16 @@ async function read($: EngineInterface) {
     if (theme) look.theme = String(theme.value)
     const motion = rows.find((r) => /reduc\w*motion/i.test(r.key))
     look.reducedMotion = !!(motion && motion.value === true)
+    look.models = [...(rows.find((r) => r.key === 'model')?.options || [])]   // Claude Code's own list, never typed in
   } catch (err) {
     // the theme stays as it was
   }
   const settledAtStart = gateSettled()
+  const settingsAtStart = settingsSettled()
   try {
     const r = await $.process.run(['/usr/bin/python3', board.tools + paths.progress, '--peek', '--json'], { cwd: board.tools, timeoutMs: 60000 })
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
-    board.data = afterRead(JSON.parse(r.stdout), settledAtStart)
+    board.data = settingsAfterRead(afterRead(JSON.parse(r.stdout), settledAtStart), settingsAtStart)
     board.problem = ''
   } catch (err) {
     board.problem = 'could not read progress.py: ' + message(err)
@@ -210,6 +214,11 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return endSession($, s)
     },
+    setting: (lane, part) => {               // shown at once; settingsio.ts writes it
+      letGo()
+      board.data = press(board.data, lane, part, look.models)
+      $.ui.invalidate('ui.render')
+    },
     suiteLog: (tag) => {
       if (letGo()) $.ui.invalidate('ui.render')
       return openSuiteLog($, tag)
@@ -258,6 +267,7 @@ export function register(on: On) {
 
   registerInput(on)
   registerSuitePane(on)
+  registerSettings(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)

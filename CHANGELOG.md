@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.90.1 · 2026-10-06
 
 ### The full suite runs in about 13 min
 - **Changed** The full test run takes about 13 min at 4 jobs (it took 44): five runs of the tests job in a row,

@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """A stub claude for the tests. `claude --version` prints a version; `claude auth status` says logged in (exit 0),
-or not (exit 1) with FAKE_CLAUDE=logged-out. Otherwise it plays the interactive session a background review starts:
-it logs its arguments, its folder and its PR_WATCH_* environment to $HOME/.fake-gh/claude.log, then does the pass
-FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads them: a path with a space is quoted):
+or not (exit 1) with FAKE_CLAUDE=logged-out, or waits until it is stopped with FAKE_CLAUDE=slow-login (a busy Mac);
+each one is counted, a line in $HOME/.fake-gh/claude-auth.log. Otherwise it plays the interactive session a
+background review starts: it logs its arguments, its folder and its PR_WATCH_* environment to
+$HOME/.fake-gh/claude.log, then does the pass FAKE_CLAUDE names, with the commands its prompt gives (read as a shell
+reads them: a path with a space is quoted):
     pass (default)  claim, post the "reviewing" lock, mark, dismiss the lock, release; then it waits, open for questions
     two             start-pass (with --full when the prompt's command has it: Review now), then end-pass --verdict
                     approve: the pass's bookkeeping as the skill does it; then waits
@@ -70,6 +72,10 @@ def main():
         print("2.9.0 (Claude Code, fake)")
         return
     if ARGS[:2] == ["auth", "status"]:
+        with open(os.path.join(ROOT, "claude-auth.log"), "a") as out:
+            out.write(json.dumps({"mode": os.environ.get("FAKE_CLAUDE", "")}) + "\n")
+        if os.environ.get("FAKE_CLAUDE") == "slow-login":
+            wait()
         logged_in = os.environ.get("FAKE_CLAUDE") != "logged-out"
         print(json.dumps({"loggedIn": logged_in, "authMethod": "claude.ai" if logged_in else "none"}))
         sys.exit(0 if logged_in else 1)

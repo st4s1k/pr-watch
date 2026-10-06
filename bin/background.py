@@ -106,7 +106,8 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     (checkouts/.passes/<repo>-<PR>, own_copy()), so passes side by side never share a folder; removed when its
     session closes. Before each start `git fetch origin` there, so the pass compares with today's main; the first
     clone and the fetch run outside the lock, so a release or a Stop does not wait for them. A Claude Code that is
-    not logged in (`claude auth status`) is "not started", not left at its login screen.
+    not logged in, or does not answer its login check in time (bin/claudelogin.py), is "not started", not left at its
+    login screen.
     A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
     a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
@@ -117,11 +118,12 @@ the close after the time open for questions, a session that ended. It ends when 
 fails (a tmux call that hangs) is reported and the next one runs; the dashboard's health check starts a keeper that is
 missing while sessions are left (revive_timer).
 State in <state_dir>/background/: queue.json, sessions.json (one record per tmux session), failing.json (why the last
-start failed: "" for every PR, else per repo), and a folder per session for the files of its pass (the status file of
-review-status.py). Each start and end of a session, and why it ended, goes into <state_dir>/sessions.log
-(bin/sessionhistory.py: the Sessions sheet); each check looks for rogue sessions (bin/rogue.py). Actions go to
-actions.log: "web PR 77: background review started (tmux pr-watch-web-77)", "... finished; ...", "... stopped: ...",
-"... failed: ...", "... asked for from the dashboard" (Review now).
+start failed: "" for every PR, else per repo), claude-login.json (a good login check, kept 10 min: bin/claudelogin.py),
+and a folder per session for the files of its pass (the status file of review-status.py). Each start and end of a
+session, and why it ended, goes into <state_dir>/sessions.log (bin/sessionhistory.py: the Sessions sheet); each check
+looks for rogue sessions (bin/rogue.py). Actions go to actions.log: "web PR 77: background review started (tmux
+pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard"
+(Review now).
 What fails also goes to errors.log (prwatch.report, source "background reviews": the dashboard's Errors panel), with a
 fix hint: tmux, Claude Code or the skill missing while background sessions are wanted, a start that fails (not logged
 in, tmux, a folder, clone or fetch), a pass stopped at its time limit, a session that died, a lock left on a PR, a
@@ -152,6 +154,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import channel  # noqa: E402
+import claudelogin  # noqa: E402
 import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
 import fullreview  # noqa: E402
@@ -757,12 +760,9 @@ def start(config, repo, entry, where, now, session=None):
     for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
         os.remove(left)
     session, claude = session or str(uuid.uuid4()), tool("claude")
-    try:
-        logged_in = subprocess.run([claude, "auth", "status"], capture_output=True, timeout=30).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        logged_in = False
+    logged_in, why = claudelogin.ready(config, claude, now)
     if not logged_in:                                     # else it would wait at its login screen
-        raise RuntimeError("Claude Code is not logged in (claude auth login)")
+        raise RuntimeError(why)
     limit, stay = minutes(config, "session_minutes"), minutes(config, "stay_open_minutes")
     if server_of(name):                                   # an older window of this PR, still open for questions
         kill(name)

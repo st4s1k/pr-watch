@@ -11,7 +11,7 @@
     "bin/prwatch.py": 2994,
     "bin/refs.py": 467,
     "bin/review-status.py": 506,
-    "bin/setup.py": 1595,
+    "bin/setup.py": 1592,
     "bin/skillsync.py": 520,
     "bin/update.py": 1177,
     "bin/watch-prs.py": 1306,

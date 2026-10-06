@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A slow `claude auth status` is not "not logged in"
+
+- **Fixed** A Claude Code login check that takes longer than 30 s (about 24 s on a busy Mac, even when logged in) no
+  longer says "Claude Code is not logged in": background reviews' health line and the Errors panel say "Claude Code
+  did not answer its login check in 30 s", with no login fix, and the PRs wait and are tried again at the next check.
+- **Fixed** Only `"loggedIn": false`, or a failed check with no answer in it, counts as logged out; the setup page's
+  Check says a slow check the same way.
+- **Changed** A good login check is kept 10 min, so the background starts after it do not wait for the check again.
+
 ## v1.87.2 · 2026-10-06
 
 ### Conditional GitHub reads: an unchanged answer is a 304

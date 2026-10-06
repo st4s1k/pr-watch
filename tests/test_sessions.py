@@ -2382,6 +2382,29 @@ class Background(unittest.TestCase):
         self.assertEqual((list(self.sessions()), self.queued()), (["pr-watch-api-215"], [220]), "tried again: it starts")
         self.assertEqual(json.loads(self.box.state_file("background/failing.json")), {})
 
+    def test_a_slow_login_check_is_not_logged_out_and_a_good_one_is_kept_10_min(self):
+        """`claude auth status` takes about 24 s on a busy Mac even when logged in: one that does not answer in time
+        starts nothing and says so, never "not logged in"; a good answer is not asked again for 10 min."""
+        self.new_pr(220, 5)
+        self.cycle(FAKE_CLAUDE="slow-login", PR_WATCH_LOGIN_SECONDS="0.5")
+        slow = "Claude Code did not answer its login check in 0.5 s"
+        self.assertEqual((self.started(), self.queued()), ([], [215, 220]), "nothing starts, the line stays")
+        self.assertEqual(self.said(), [f"api PR 215: background review not started: {slow}; it waits, tried again at "
+                                       "each check"])
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json"))[""]["why"], slow)
+        self.assertEqual(list(self.errors()), [f"Background reviews not started: {slow}"], "no login error")
+        self.assertNotIn("claude auth login", self.errors()[f"Background reviews not started: {slow}"]["fixHint"])
+        asked = len(self.box.lines("claude-auth.log"))
+        self.set_clock(minutes=1)
+        self.cycle(FAKE_CLAUDE="hang")                                      # it answers in time now: 215 starts
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertEqual(json.loads(self.box.state_file("background/failing.json")), {})
+        self.stop(215)
+        self.set_clock(minutes=5)
+        self.cycle(FAKE_CLAUDE="hang")                                      # 220 starts on the answer kept at 10:01
+        self.assertEqual(self.started(), ["pr-watch-api-215", "pr-watch-api-220"])
+        self.assertEqual(len(self.box.lines("claude-auth.log")), asked + 1, "asked once for both starts")
+
     def test_a_repo_whose_fetch_fails_waits_and_another_repo_goes_first(self):
         folder = os.path.join(self.box.home, "code", "api")                 # its origin is not there
         self.box.git(self.box.home, "init", "-q", "-b", "main", folder)

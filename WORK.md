@@ -65,6 +65,27 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    (its version file moved) ends quietly and the next one runs. Tests: an update while a check holds the lock waits
    for it; a check started on an older version that sees the version change mid-run reports nothing.
 
+4. **The review answers your session itself, never asks for a go-ahead in its window.** *(S · bug)* 2026-10-07 00:27, a
+   private review on PR #74: your session reported f1 fixed locally; the review checked the staged change, agreed
+   ("The local fix closes f1 ... Ready to push") and then ended its turn with "Send it to API-018 and mark f1?" in its
+   own window, which nobody reads: no reply, no mark, and the card said "waiting for the review's answer · the
+   review's session runs but did not answer (idle)" for good. The maintainer: "this doesn't even fit in my screen"
+   (the same card). Fix: the message pr-watch types into the review (bin/talkreview.py, the reopened session's first
+   message and the pass's open-for-questions rule) says the reply command and the mark are the review's own to run,
+   now, and that nobody reads its window, so it never asks there; a turn that ends with a question and no reply sent is
+   noticed by pr-watch (the session idle, its last words a question, no reply command since the message) and the card
+   says "the review asks: <its question>" with Open terminal, not "did not answer". Tests: a review that agrees runs the
+   reply and the mark; an idle review whose last words are a question shows "the review asks: …".
+
+5. **A reply on a finding reads as written: its lines, its code, a long one folded.** *(S · bug)* 2026-10-07, PR #74's
+   card: your session's reply on f1 pasted its whole staged diff, and the card showed it as one paragraph, newlines and
+   code fences lost, several screens long (the maintainer: "this doesn't even fit in my screen"). Fix: a reply on a
+   finding (the review's or your session's) keeps its lines and renders its markdown as the card renders a finding
+   (code fences as code blocks, lists); one longer than 6 lines shows its first 6 and "Show all"; a diff in it is one
+   folded line "staged diff · 2 files, +6 −0 · Show". The reply command takes the diff as a file, not as text, so the
+   thread stays readable. Tests: a reply with a code fence shows a code block; a long one is folded with Show all; a
+   diff becomes its one folded line with the file count and the line counts.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

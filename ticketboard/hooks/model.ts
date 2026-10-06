@@ -49,7 +49,12 @@ export type StoryRow = {
 }
 
 export type JiraEvent = { key: string; at: string; who: string; kind?: string; what: string; url: string }
-export type JiraTicket = { key: string; rel: string; summary?: string; status: string; assignee: string; updated: string; closed: boolean; url: string }
+// via: the story's own ticket it hangs under in the tree (a linked ticket: the first that links it); how: Jira's words
+// for that link from the linking side ("implements", "blocked by")
+export type JiraTicket = {
+  key: string; rel: string; summary?: string; status: string; assignee: string; updated: string; closed: boolean; url: string
+  via?: string; how?: string
+}
 export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string }
 
 export type SlackLink = { url: string; file: string; what: string }

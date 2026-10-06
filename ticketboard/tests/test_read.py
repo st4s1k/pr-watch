@@ -396,6 +396,24 @@ class Jira(unittest.TestCase):
         ])
         self.assertEqual(j['new'], 5)
 
+    def test_each_ticket_knows_where_it_hangs_in_the_tree_and_a_link_says_jira_s_words(self):
+        j = board(jira_seen={})['jira']
+        self.assertEqual([(t['key'], t['via'], t['how']) for t in j['tickets']], [
+            ('ABC-100', '', ''), ('ABC-101', 'ABC-100', ''), ('ABC-102', 'ABC-100', ''), ('ABC-103', 'ABC-100', ''),
+            ('ABC-200', 'ABC-100', 'relates to')])
+
+    def test_a_linked_ticket_shows_its_status_assignee_and_comments_not_its_field_moves(self):
+        with open(FACTS) as f:
+            jira = json.load(f)['jira']
+        moved = {'at': '2026-10-06T11:00:00+0000', 'who': 'pm.two', 'kind': 'change', 'field': 'Rank', 'from': '', 'to': 'Ranked higher',
+                 'url': 'https://jira.example/browse/ABC-200'}
+        jira['events']['ABC-200'] = jira['events']['ABC-200'] + [moved]
+        jira['events']['ABC-102'] = jira['events']['ABC-102'] + [dict(moved, field='Roadmap', to='Now')]
+        j = board(facts=facts_with(jira=jira), jira_seen={})['jira']
+        self.assertNotIn(('ABC-200', 'Rank: - → Ranked higher'), [(e['key'], e['what']) for e in j['events']])
+        self.assertIn(('ABC-102', 'Roadmap: - → Now'), [(e['key'], e['what']) for e in j['events']])   # a subtask's: kept
+        self.assertIn(('ABC-200', 'assigned to qa.one'), [(e['key'], e['what']) for e in j['events']])
+
     def test_a_status_there_and_back_shows_every_stop_and_a_late_change_stands_alone(self):
         e = lambda at, a, b, who='pm.one': {'at': '2026-10-06T' + at + ':00+0000', 'who': who, 'kind': 'change', 'field': 'status', 'from': a, 'to': b}
         out = read.chains([e('10:00', 'Closed', 'Reopened'), e('10:01', 'Reopened', 'Closed'), e('10:30', 'Closed', 'Open'),

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.91.4 · 2026-10-07
 
 ### Thread, not talk: a finding's replies are its thread
 - **Changed** What your session and the review say about a finding is its thread, and each message in it a reply:

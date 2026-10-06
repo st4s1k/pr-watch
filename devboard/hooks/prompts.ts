@@ -14,12 +14,16 @@ const AFTER_END_BUGS: Record<string, string> = {
   build: 'The bug runner stops; the watchdog does not start it again.',
   fix: 'The bug runner parks the bug it was fixing.',
 }
+const AFTER_END_TOOLS: Record<string, string> = {             // runner/tools-runner.sh: a session with no answer
+  build: 'The tools runner parks the item under work.md\'s Waiting for the maintainer; its branch stays.',
+  fix: 'The tools runner parks the item it was fixing; its branch stays.',
+}
 
-const WHOSE: Record<string, string> = { bugs: 'bug runner', errors: 'errors loop' }
+const WHOSE: Record<string, string> = { bugs: 'bug runner', tools: 'tools runner', errors: 'errors loop' }
+const AFTER: Record<string, Record<string, string>> = { bugs: AFTER_END_BUGS, tools: AFTER_END_TOOLS }
 
 // The End question: which session, and what happens next
 export function endQuestion(s: RunnerSession) {
-  const bugs = s.lane === 'bugs'
   return 'End the ' + (WHOSE[s.lane || ''] || 'runner') + '\'s ' + s.label + ' session (pid ' + s.pid + ', ' + span(s.minutes) + ' in)? ' +
-    ((bugs ? AFTER_END_BUGS : AFTER_END)[s.label] || 'The runner treats it as a session that did not finish.')
+    ((AFTER[s.lane || ''] || AFTER_END)[s.label] || 'The runner treats it as a session that did not finish.')
 }

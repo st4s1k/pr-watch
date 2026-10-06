@@ -75,7 +75,7 @@ test('Show opens it, Hide folds it; its list scrolls with its ▲ ▼ like the o
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'tools-flight' })).toBeUndefined()
   await ui.press({ key: 'tools-fold-b' })
-  await has(ui, 'work.md, built by hand')
+  await has(ui, 'work.md, built by the tools runner')
   await ui.press({ key: 't-down' })
   await has(ui, 'Tools item 5')
   await ui.press({ key: 'tools-fold-b' })

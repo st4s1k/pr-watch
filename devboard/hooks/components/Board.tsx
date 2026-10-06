@@ -32,9 +32,10 @@ import { Watch } from './Watch.tsx'
 
 export const WIDE = 110
 
-// Which folds are open, each list's first row, the list a click selected, the notifications kept
-// and Claude Code's own model list (/config's model row), for the runners' model dropdowns
-export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; notes: Note[]; models: string[] }
+// Which folds are open, each list's first row, the list a click selected, the notifications kept, Claude Code's own
+// model list (/config's model row), for the runners' model dropdowns, and the version the board just updated to
+export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; notes: Note[]; models: string[]
+  updated?: string }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -134,7 +135,8 @@ export function Board(p: BoardProps) {
       <Sessions data={d} width={cols} wide={wide} open={view.folds.sessions} logOpen={view.folds.log}
         onShow={() => on.toggle('sessions')} onLog={() => on.toggle('log')} onEnd={on.end} />
       {view.folds.log ? <Log data={d} width={cols} /> : null}
-      <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={list('tools', parts)} />
+      <ToolsFold data={d} width={cols} wide={wide} open={view.folds.tools} onFold={() => on.toggle('tools')} list={list('tools', parts)}
+        updated={view.updated} />
     </Stack>
   )
 }

@@ -1,15 +1,19 @@
 #!/usr/bin/python3
-"""tools-flight.py <stage> [--item TITLE] [--note WORDS] [--branch NAME] [--to FILE]: what a tools build is doing now,
-for the dev board's Dev tools fold (its In flight). Whoever builds a tools item (work.md) runs it as each stage begins:
+"""tools-flight.py <stage> [--item TITLE] [--note WORDS] [--branch NAME] [--by hand|runner] [--if STAGE] [--to FILE]:
+what a tools build is doing now, for the dev board's Dev tools fold (its In flight). Whoever builds a tools item
+(work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it as each stage begins:
 
   build   the item is being built            check   its tests, the type check, the plugin check
   merge   it waits to be merged into the live folder (--note says on what: "waits for the layout switch")
-  live    merged; it goes live at /reload-plugins (the board) or the runner's next restart
-  done    it is live
+  live    merged; it waits for the runners' restart (--note says what waits)
+  done    it is live (the board reloads by itself when its files change)
+  clear   nothing is in flight any more (the item was parked): the record goes
 
 --item names a new item by its title, or the start of it: its full title, size and kind come from work.md's queue.
-Without --item the stage moves on for the item already there. Writes state/tools-flight.json (--to another file) whole:
-a temp file beside it, then a rename. Each stage keeps when it began (at), so the board says how long each took."""
+Without --item the stage moves on for the item already there. --by says who builds it, the board's "work.md, built by
+the tools runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at that
+stage now (the tools runner's "done" once its restart is over). Writes state/tools-flight.json (--to another file)
+whole: a temp file beside it, then a rename. Each stage keeps when it began (at), so the board says how long each took."""
 import datetime
 import json
 import os
@@ -49,18 +53,24 @@ def write(path, record):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in STAGES:
+    if len(sys.argv) < 2 or sys.argv[1] not in STAGES + ("clear",):
         sys.exit(__doc__.strip().splitlines()[0])
     stage, path = sys.argv[1], arg("--to", paths.state("tools-flight.json"))
+    if stage == "clear":
+        if os.path.exists(path):
+            os.remove(path)
+        return
     try:
         old = json.load(open(path))
     except (OSError, ValueError):
         old = {}
+    if arg("--if") and old.get("stage") != arg("--if"):
+        return
     item = arg("--item")
     if item:
         title, size, kind = find(item)
         old = {} if title.rstrip(".") != old.get("item", "").rstrip(".") else old
-        old.update(item=title, size=size or old.get("size", ""), kind=kind or old.get("kind", ""))
+        old.update(item=title, size=size or old.get("size", ""), kind=kind or old.get("kind", ""), by=old.get("by", "runner"))
     if not old.get("item"):
         sys.exit("no item in flight: name it with --item")
     when = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -70,7 +80,7 @@ def main():
     else:
         at.setdefault(stage, old.get("since") or when)    # the same stage again: a new note, the same start
     record = {**old, "stage": stage, "since": at[stage], "note": arg("--note"),
-              "branch": arg("--branch", old.get("branch", "")), "at": at}
+              "branch": arg("--branch", old.get("branch", "")), "by": arg("--by", old.get("by", "runner")), "at": at}
     write(path, record)
     print(f"{record['item']} · {stage}" + (f" · {record['note']}" if record["note"] else ""))
 

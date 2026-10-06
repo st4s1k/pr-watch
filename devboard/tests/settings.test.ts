@@ -18,11 +18,16 @@ const now = async (ui: Ui, part: string) => faces((await ui.drawn()) as unknown 
 const pick = (ui: Ui, key: string, value: string) => ui.select({ plugin: 'devboard', key, value })
 const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === FILE + '.tmp').at(-1)?.[1] || 'null') as Settings | null
 
-test('a line each under the top: the runner\'s and the bug runner\'s model and effort dropdowns, workflows a button', () => {
+test('a line each under the top: the runner\'s, the bug runner\'s and the tools runner\'s model and effort dropdowns, workflows a button', () => {
   const b = board(RUNNING, 140)
   expect(faces(b, 'set-runner-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(faces(b, 'set-bugs-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
+  expect(faces(b, 'set-tools-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(said(must(b, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases/)
+  expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  work\.md: its builds, fixes run on/)
+  const tools = { ...RUNNING, settings: { tools: { model: 'opus', effort: 'max', workflows: true } }, default_model: { '': '', bugs: '', tools: 'Opus 5.5' } }
+  expect(faces(board(tools, 140), 'set-tools-line')).toEqual(['model: opus ▾', 'effort: max ▾', '[ workflows on ]'])
+  expect(faces(board(tools, 140), 'set-runner-line')[0]).toBe('model: default (not known yet) ▾')   // a read with no runner's: the default
   const set = { ...RUNNING, settings: { '': { model: 'opus[1m]', effort: 'max', workflows: true }, bugs: { model: 'default', effort: 'low', workflows: false } } }
   expect(faces(board(set, 140), 'set-runner-line')).toEqual(['model: opus[1m] ▾', 'effort: max ▾', '[ workflows on ]'])
   const known = { ...set, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5 1M' }, default_effort: { '': 'xhigh', bugs: 'high' } }
@@ -59,8 +64,10 @@ test('a press shows at once; state/sessions.json is written whole after the last
   expect(await now(ui, 'model')).toBe('model: opus[1m] ▾')
   expect(written(calls)).toBe(null)
   await ui.press({ key: 'set-bugs-workflows' })
+  await pick(ui, 'set-tools-effort', 'high')                                            // the tools runner's own line
   await clock.advance(400)
-  expect(written(calls)).toEqual({ '': { model: 'opus[1m]', effort: 'default', workflows: false }, bugs: { model: 'default', effort: 'default', workflows: true } })
+  expect(written(calls)).toEqual({ '': { model: 'opus[1m]', effort: 'default', workflows: false }, bugs: { model: 'default', effort: 'default', workflows: true },
+    tools: { model: 'default', effort: 'high', workflows: false } })
   expect(calls.writes.filter(([p]) => p === FILE + '.tmp')).toHaveLength(1)
   expect(calls.runs).toContainEqual(['/bin/mv', '-f', FILE + '.tmp', FILE])
 })

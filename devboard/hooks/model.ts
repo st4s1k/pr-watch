@@ -122,9 +122,12 @@ export type RunnerSession = {
 }
 
 // A runner's session settings (runner/settings.py, state/sessions.json): the model (Claude Code's own name; "default"),
-// the effort (low to max), workflows (on: the build's review as one workflow). "" the runner's, bugs the bug runner's
+// the effort (low to max), workflows (on: the build's review as one workflow). "" the runner's, bugs the bug runner's,
+// tools the tools runner's (a read from before it may lack them: the defaults)
 export type SessionSetting = { model: string; effort: string; workflows: boolean }
-export type Settings = { '': SessionSetting; bugs: SessionSetting }
+export type Settings = { '': SessionSetting; bugs: SessionSetting; tools: SessionSetting }
+// Which model or effort "default" is, a lane each, in words; "" not known yet
+export type Defaults = { '': string; bugs: string; tools?: string }
 
 export type OtherSession = {
   name: string
@@ -152,11 +155,14 @@ export type ErrorRow = {
 }
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number }
 
-// The tools' own queue (work.md, built by hand) and the item in flight there (state/tools-flight.json, which whoever
-// builds writes with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage
-// began ("00:14 · 12 min"), `branch` what it is built on
-export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string }
-export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null }
+// The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
+// with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
+// min"), `branch` what it is built on, `by` who builds it (runner: the tools runner; hand)
+export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string; by?: string }
+// The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running
+export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string }
+// `waiting`: the items it parked, under work.md's "Waiting for the maintainer"
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null }
 
 export type BoardData = {
   now: string
@@ -180,7 +186,7 @@ export type BoardData = {
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
-  settings?: Settings | null
-  default_model?: { '': string; bugs: string } | null   // which model "default" is, in words ("Opus 5.5"); "" not known yet
-  default_effort?: { '': string; bugs: string } | null  // which effort "default" is ("xhigh"), for the lane's model; "" not known yet
+  settings?: Partial<Settings> | null
+  default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
+  default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet
 }

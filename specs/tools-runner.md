@@ -1,0 +1,61 @@
+# The tools runner: work.md built by itself
+
+The maintainer, 2026-10-07: "I hoped it would be automated", then a third runner, "tool runner" (a third build at
+once; tools builds are light). On 2026-10-07 also: the board is loaded from its folder (CLAUDE_CODE_PLUGIN_DIRS) and
+Claude Code reloads it by itself when its files change, so board items need no /reload-plugins.
+
+## What you see
+
+- The board's states line: "● tools runner: building" beside the runner, the bug runner and the watchdog
+  (waiting for an item, paused by the usage gate, stops after this item, restarts after this item; red "stopped"
+  with its reason; amber "not running").
+- A third session settings line, "tools runner": its own model and effort dropdowns and workflows button
+  (state/sessions.json "tools"; `runner/settings.py tools`).
+- Dev tools fold: its In flight says "work.md, built by the tools runner" (Build, Check, Merge, Live); the fold's line
+  counts what it parked ("1 parked · 3 waiting"). After the board loads a newer version: one toast, "devboard
+  updated to 1.6.0", and the fold's line says it until the read after the next.
+- Sessions card: "tools build · pid …", "tools fix · pid …"; End says the item is parked, its branch kept.
+- queue.log: its lines start "[tools] ": started, start, the build session (what it ran on and cost), check passed or
+  failed, rebased on main, merged <sha>, parked, restart, stopped.
+- work.md: the item under Done with its commit and a paragraph; a parked one under "Waiting for the maintainer" with
+  why, its branch and its own text.
+
+## What happens by itself
+
+tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`), one item at a time:
+
+1. Waits as the others do: STOP-tools, Pause, the health check, the usage gate. work.md put in the queue rule's order
+   (groom.py; the feature runner no longer does it). An empty queue waits, never stops.
+2. The first item of work.md's Queue on the tools' main. A fresh worktree of main at
+   ~/Workspace/pr-watch-tools.wt/runner on branch tools/<slug>, the board's types copied in (git ignores them; tsc
+   needs them).
+3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session
+   resumed): build, test, `devboard/check.sh --no-update` until it passes, one review, ONE commit whose message is
+   the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
+4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main
+   moved (a clash: parked), `devboard/check.sh --no-update`. Failed: one fix session in the same worktree, then the
+   check again; still failing: parked.
+5. `git merge --ff-only` into the tools' main (git writes each changed file anew, so a running loop keeps its old
+   copy). The live folder's own edits in the files it writes, or the folder off main: Merge is held, said on the
+   board, tried every 2 min. Main moved meanwhile: back to 4.
+6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
+   in progress there: it waits). The worktree and the branch go.
+7. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/): `run-queue.sh restart`; each runner that runs
+   (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
+   `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). The
+   item stays Live until every runner restarted, then Done. Board-only items: Done at once, "the board reloads by
+   itself".
+
+Parked: the item moves under work.md's "Waiting for the maintainer" (made after the Queue when missing), committed on
+main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
+
+The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
+that stopped with a reason ("stopping: …", "no progress on … twice") or by STOP-tools is left as it is.
+
+## What stays
+
+- `run-queue.sh stop` stops the three runners after their items; `stop-tools` the tools runner alone; `start` starts
+  what does not run; `restart` restarts only what runs.
+- The feature runner's weekly groom session may still drop a tools item it proves shipped (`groom.py drop tools`).
+- Building a tools item by hand still works: say its stages with `runner/tools-flight.py … --by hand`.
+- The runner never pushes: the tools have no remote.

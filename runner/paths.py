@@ -1,7 +1,7 @@
 """paths.py: where the tools keep their files, for every Python part (run-queue.sh has the same at its top: T, S).
 
   run-queue.sh   the one entry the hooks and skills call
-  runner/        its helpers, this file and the build prompt (prompt.md)
+  runner/        its helpers, this file, the build prompts (prompt.md, prompt-tools.md) and the tools runner
   board/         what the dev board and /progress read (progress.py and its parts)
   usage/         usage.py and its data
   hooks/         the dev session's Claude Code hooks
@@ -18,7 +18,7 @@ STATE = os.path.join(ROOT, "state")
 os.makedirs(STATE, exist_ok=True)                   # a fresh folder has none: git keeps no state
 
 # What more than one part reads or writes, in state/
-QUEUE_LOG = os.path.join(STATE, "queue.log")        # one line per step of both runners and the tests job
+QUEUE_LOG = os.path.join(STATE, "queue.log")        # one line per step of the runners and the tests job
 LIVE_LOG = os.path.join(STATE, "live.log")          # each step of the running sessions (runner/live.py)
 GATE = os.path.join(STATE, "gate.json")             # the usage gate's numbers (the dev board's Gate box writes it)
 HEALTH = os.path.join(STATE, "health.json")         # the health check (runner/health.py)
@@ -28,6 +28,7 @@ ERRORS = os.path.join(STATE, "errors.json")         # PR Watch's error records t
 PAUSED = os.path.join(STATE, "PAUSED")              # the dev board's Pause
 STOP = os.path.join(STATE, "STOP")                  # the feature runner stops after its item
 STOP_BUGS = os.path.join(STATE, "STOP-bugs")        # the bug runner stops after its item
+STOP_TOOLS = os.path.join(STATE, "STOP-tools")      # the tools runner stops after its item
 
 
 def state(name):

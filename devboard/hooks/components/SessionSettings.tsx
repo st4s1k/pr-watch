@@ -1,6 +1,6 @@
 // The runners' session settings, a line each under the board's top (the maintainer, 2026-10-06: "I want to configure
 // the claude model and effort from the devboard, for the sessions"): what the runner's sessions (builds, fixes,
-// rebases, the watchdog's doctors, the errors loop's triage) and the bug runner's run on. The model and the effort are
+// rebases, the watchdog's doctors, the errors loop's triage), the bug runner's and the tools runner's run on. The model and the effort are
 // dropdowns, Claude Code's own Select ("I hoped the pickers for the model and effor would be dropdowns"): the model
 // from Claude Code's own list, the effort default to max; workflows a button, on and off. "default" says which, known,
 // not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model and default_effort). The dropdowns
@@ -13,13 +13,14 @@ import { pad, width as textWidth } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Line } from '../ui/Line.tsx'
 import { Stack } from '../ui/layers.tsx'
-import { options, shown, type Lane, type Part } from '../settings.ts'
+import { LANES, options, shown, type Lane, type Part } from '../settings.ts'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
 type SessionSettingsProps = { data: BoardData; width: number; models: string[]; onSet: OnSet }
 
-const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'its builds, fixes, rebases'] }
-const NAMED = 12                                       // the runner's name, padded
+const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'its builds, fixes, rebases'],
+  tools: ['tools runner', 'work.md: its builds, fixes'] }
+const NAMED = 14                                       // the runner's name, padded
 
 function Settings({ lane, d, width, models, onSet }: { lane: Lane; d: BoardData; width: number; models: string[]; onSet: OnSet }) {
   const { Box, Select, Button } = drawing().el
@@ -58,6 +59,6 @@ function Settings({ lane, d, width, models, onSet }: { lane: Lane; d: BoardData;
 }
 
 export function SessionSettings({ data: d, width, models, onSet }: SessionSettingsProps) {
-  return <Stack key="settings" width={width}>{(['', 'bugs'] as Lane[]).map((lane) =>
+  return <Stack key="settings" width={width}>{LANES.map((lane) =>
     <Settings lane={lane} d={d} width={width} models={models} onSet={onSet} />)}</Stack>
 }

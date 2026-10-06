@@ -1,16 +1,18 @@
 // The runner's state: red when it stopped, amber when it is paused (by you, or by the health check: no network),
-// stops after this item or the gate holds it; else one line of the runners' and the watchdog's states
+// stops after this item or the gate holds it; else one line of the runners' (the runner, the bug runner, the tools
+// runner) and the watchdog's states
 import type { BoardData } from '../model.ts'
 import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { chip } from '../ui/segs.ts'
+import { toolsState } from '../toolsrunner.ts'
 import { bugState } from './BugFlight.tsx'
 
 type BannerProps = { data: BoardData; width: number }
 
-// The runner, the bug runner and the watchdog, each a dot and a word
+// The runner, the bug runner, the tools runner and the watchdog, each a dot and a word
 function states(d: BoardData): TextSeg[] {
   const r = d.runner
   const w = d.watchdog
@@ -20,7 +22,10 @@ function states(d: BoardData): TextSeg[] {
   const b = d.bugs?.runner
   const bug: TextSeg[] = !b ? [] : [{ t: '●', c: bugState(b.state).tone || 'success' },
     { t: ' bug runner: ' + bugState(b.state).word, c: 'inactive' }, { t: '   ' }]
-  return [{ t: '●', c: runner.c }, { t: runner.t, c: 'inactive' }, { t: '   ' }, ...bug, { t: '●', c: w.running ? 'success' : 'warning' },
+  const tr = d.tools?.runner
+  const tools: TextSeg[] = !tr ? [] : [{ t: '●', c: toolsState(tr.state).tone || 'success' },
+    { t: ' tools runner: ' + toolsState(tr.state).word, c: 'inactive' }, { t: '   ' }]
+  return [{ t: '●', c: runner.c }, { t: runner.t, c: 'inactive' }, { t: '   ' }, ...bug, ...tools, { t: '●', c: w.running ? 'success' : 'warning' },
     { t: ' watchdog ' + (w.running ? 'on' : 'off') + ' · doctors ' + w.doctors + ' of ' + w.doctors_max + ' in 12 h', c: 'inactive' }]
 }
 

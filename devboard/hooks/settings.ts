@@ -1,10 +1,12 @@
-// The runners' session settings (specs/session-settings.md): per runner its sessions' model (Claude Code's own list,
-// /config's model row, never typed in), effort (default, low to max) and workflows (on or off). A pick from the
-// board's model or effort dropdown, or a press on workflows, shows at once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of
-// a run of presses, whole, the latest last; runner/settings.py reads it as each session starts. Pure, no $.
+// The runners' session settings (specs/session-settings.md): per runner (the runner, the bug runner, the tools
+// runner) its sessions' model (Claude Code's own list, /config's model row, never typed in), effort (default, low to
+// max) and workflows (on or off). A pick from the board's model or effort dropdown, or a press on workflows, shows at
+// once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
+// last; runner/settings.py reads it as each session starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings } from './model.ts'
 
-export type Lane = '' | 'bugs'
+export type Lane = '' | 'bugs' | 'tools'
+export const LANES: Lane[] = ['', 'bugs', 'tools']
 export type Part = 'model' | 'effort' | 'workflows'
 
 export const EFFORTS = ['default', 'low', 'medium', 'high', 'xhigh', 'max']
@@ -12,7 +14,8 @@ export const DEFAULT: SessionSetting = { model: 'default', effort: 'default', wo
 export const SETTINGS_MS = 300
 
 // What the board shows: the read's settings, else the defaults
-export const shown = (d: BoardData | null): Settings => ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT })
+export const shown = (d: BoardData | null): Settings =>
+  ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, tools: d?.settings?.tools || DEFAULT })
 
 // A dropdown's options: the model from Claude Code's list (`models`), the effort default to max, the one set kept
 // first when the list lacks it (not read yet, or gone from it); "default" says which ("default (Opus 5.5)", "default

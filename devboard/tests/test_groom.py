@@ -1,4 +1,4 @@
-"""Queue grooming (runner/groom.py, run-queue.sh apply_inbox and groom_tools): one order for every list (Pinned first
+"""Queue grooming (runner/groom.py, run-queue.sh apply_inbox, the tools runner's groom_tools): one order for every list (Pinned first
 items on top, other Pinned ones in place, then size, then kind, move-outs last), the place queue-add.py gives a new
 item from that same order, the weekly session's drops and questions, and the runner's apply that sorts and logs each
 move. Everything runs in temp folders: made-up WORK.md and work.md files, temp git repos, a temp HOME.
@@ -203,11 +203,11 @@ class Runner(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home)
 
-    def bash(self, call):
-        script = f'eval "$(sed \'/^case "${{1:-}}" in/,$d\' run-queue.sh)"; {call}'   # bash 3.2 cannot source <(…)
+    def bash(self, call, script="run-queue.sh"):
+        script_text = f'eval "$(sed \'/^case "${{1:-}}" in/,$d\' {script})"; {call}'   # bash 3.2 cannot source <(…)
         env = dict(os.environ, HOME=self.home, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                    GIT_COMMITTER_EMAIL="t@t")
-        return subprocess.run(["/bin/bash", "-c", script, "./run-queue.sh"], cwd=self.tools, env=env, capture_output=True, text=True)   # $0: its T
+        return subprocess.run(["/bin/bash", "-c", script_text, "./" + script], cwd=self.tools, env=env, capture_output=True, text=True)   # $0: its T
 
     def test_every_apply_sorts_the_list_in_one_commit_with_the_inbox_and_logs_each_move(self):
         with open(os.path.join(self.tools, "inbox", "01-new.item"), "w") as f:
@@ -228,13 +228,15 @@ class Runner(unittest.TestCase):
         repo(self.tools, {"work.md": "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n"})
         with open(os.path.join(self.tools, "work.md"), "a") as f:
             f.write("3. **Being written.** *(S · polish)* x\n")
-        self.bash("groom_tools")
+        self.bash("groom_tools", "runner/tools-runner.sh")                         # the tools runner's, before each item
         self.assertEqual(git(self.tools, "log", "--format=%s"), "start")         # an edit in progress: left alone
         git(self.tools, "checkout", "-q", "--", "work.md")
-        self.bash("groom_tools")
+        self.bash("groom_tools", "runner/tools-runner.sh")
         self.assertEqual(git(self.tools, "log", "-1", "--format=%s"), "work.md: groomed by the runner (the queue rule)")
         self.assertIn("1. **Small.**", open(os.path.join(self.tools, "work.md")).read())
         self.assertEqual(git(self.tools, "status", "--porcelain", "--", "work.md"), "")
+        self.assertIn("[tools]   groomed the tools' queue: 2 → 1 Small.", open(os.path.join(self.tools, "state", "queue.log")).read())
+        self.assertNotEqual(self.bash("groom_tools").returncode, 0)              # the feature runner no longer has it
 
 
 if __name__ == "__main__":

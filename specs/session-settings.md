@@ -8,7 +8,7 @@ triage).
 
 ## What you see
 
-One line under the board's top, per runner: "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
+One line under the board's top, per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
 [ workflows off ]", the model and the effort dropdowns (Claude Code's own Select; 2026-10-07, the maintainer: "I
 hoped the pickers for the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,
 read live from its config row `model` (`$.config.list()`: default, opus, sonnet, haiku, fable, best, opusplan and the
@@ -20,9 +20,10 @@ running session runs on.
 
 ## What happens by itself
 
-- The board writes state/sessions.json ({"": {model, effort, workflows}, "bugs": {...}}); the runner reads it before
-  each session it starts (build, fix, rebase, doctor, triage by its lane) and passes --model and --effort (none for
-  default); a session already running keeps its settings.
+- The board writes state/sessions.json ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
+  reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
+  and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps
+  its settings.
 - Workflows on: the build prompt allows one workflow, for its review step only: 3-4 reviewers at once (correctness,
   clean code, docs and tour, tests), then one that verifies their findings; the maintainer's opt-in is written into
   the prompt. Off: the review as today, one reviewer.

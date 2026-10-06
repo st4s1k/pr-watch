@@ -47,6 +47,8 @@ when the maintainer says so ("let's not rush with deleting stuff").
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
+   On the same states line, the bug runner's and the tools runner's state ("tools runner: building", "waiting for an
+   item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
 4. **Being tested**: the commit, minutes in, expected end, a failed test the moment it fails. Log on a run that
    failed (2026-10-07; the maintainer: "is there a way to see the suite log in devboard? as a popup if it is supported
@@ -80,21 +82,24 @@ when the maintainer says so ("let's not rush with deleting stuff").
 11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool
     stuff ... into a spoiler", "tools should be at the bottom, below sessions"): one fold at the very bottom, below
-    Sessions and the log, folded by default to one line, "DEV TOOLS  building: <item> · 3 waiting [ Show ]". Open:
-    their **In flight**, work.md's item being built (its title, size and kind, its stage; never a branch) and its
-    stages a line each, Build, Check (tests and the type check), Merge (into the live folder), Live (the board after
-    /reload-plugins, the runner after its next restart); beside it their **Queue**, work.md's queue (built by hand,
-    never through PR Watch's queue), its first row the item being built. Whoever builds writes
-    `state/tools-flight.json` at each stage (`runner/tools-flight.py`); Merge and Live are held (‖) while they wait for
-    the maintainer. Nothing in flight: one line. No Watch: the tools are built by hand, by no runner session.
+    Sessions and the log, folded by default to one line, "DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]"
+    (the items the tools runner parked under work.md's "Waiting for the maintainer", amber; after the board loaded a
+    newer version, "devboard updated to <v>" first, until the read after the next). Open: their **In flight**,
+    "work.md, built by the tools runner" (or "built by hand"), work.md's item being built (its title, size and kind,
+    its stage; never a branch) and its stages a line each, Build, Check (tests and the type check), Merge (into the
+    live folder), Live (the runners after their restart; the board reloads by itself); beside it their **Queue**,
+    work.md's queue (never through PR Watch's queue), its first row the item being built. Whoever builds writes
+    `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
+    hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: one line. No Watch of its
+    own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
 steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
 card. The two top columns end at their own height: no card stretches to match the other column.
 
-The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions
-and the bug runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default
+The runners' session settings (specs/session-settings.md), a line each under the board's top: the runner's sessions,
+the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default
 (xhigh) ▾", seen on 2.1.292; the model from Claude Code's own list, /config's model row, never typed in; the effort
 default, low, medium, high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)",
 board/defaultmodel.py), workflows a button, on and off; shown at once and written to `state/sessions.json` after the

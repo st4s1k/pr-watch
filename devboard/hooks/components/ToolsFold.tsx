@@ -1,7 +1,8 @@
 // The dev tools, in one fold at the very bottom of the board, below Sessions and the log (the maintainer: "hide all
 // the tool stuff ... into a spoiler", "tools should be at the bottom, below sessions"): folded, one line, what is built
-// now and how many wait ("DEV TOOLS  building: Watch as its own card…    3 waiting  [ Show ]", the count at the edge,
-// the title cut first); open, their In flight
+// now and how many wait ("DEV TOOLS  building: Watch as its own card…    1 parked · 3 waiting  [ Show ]", the counts at
+// the edge, the title cut first; "devboard updated to 1.6.0" first, after the board loaded a newer version, until the
+// read after the next); open, their In flight
 // beside their Queue, each ending at its own height (narrow: one over the other), named as the PR Watch cards above.
 // All of it in one card ("would be nice to have the spoiler in a card"): a plain Card, not a BoardCard, so it lays no
 // hit layer over the cards inside it; its Stack's lies under them, for its border
@@ -13,18 +14,22 @@ import { type ListProps } from './QueueList.tsx'
 import { Tools } from './Tools.tsx'
 import { ToolsFlight } from './ToolsFlight.tsx'
 
-type ToolsFoldProps = { data: BoardData; width: number; wide: boolean; open: boolean; onFold: () => void; list: Omit<ListProps, 'width'> }
+type ToolsFoldProps = { data: BoardData; width: number; wide: boolean; open: boolean; onFold: () => void; list: Omit<ListProps, 'width'>
+  updated?: string }
 
 // What the tools item in flight is doing, in a word
 export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live', done: 'live' }
 
-export function ToolsFold({ data: d, width, wide, open, onFold, list }: ToolsFoldProps) {
+export function ToolsFold({ data: d, width, wide, open, onFold, list, updated }: ToolsFoldProps) {
   const f = d.tools?.flight
   const waiting = LISTS.tools.items(d).filter((i) => !i.building).length
+  const parked = d.tools?.waiting?.length || 0
   const iw = inside(width)
   const head = <BoardLine key="tools-fold" width={iw} buttons={[{ key: 'tools-fold-b', label: open ? 'Hide' : 'Show', onPress: onFold }]}
-    segs={[{ t: 'DEV TOOLS', d: true, b: true }, { t: '  ' }, ...(f ? [{ t: (STAGE_WORDS[f.stage] || f.stage) + ': ', c: 'inactive' as const }, { t: f.item }]
-      : [{ t: 'nothing builds', c: 'inactive' as const }])]} right={[{ t: waiting + ' waiting', c: 'inactive' }]} />
+    segs={[{ t: 'DEV TOOLS', d: true, b: true }, { t: '  ' },
+      ...(updated ? [{ t: 'devboard updated to ' + updated, c: 'success' as const }, { t: ' · ', c: 'inactive' as const }] : []),
+      ...(f ? [{ t: (STAGE_WORDS[f.stage] || f.stage) + ': ', c: 'inactive' as const }, { t: f.item }] : [{ t: 'nothing builds', c: 'inactive' as const }])]}
+    right={[...(parked ? [{ t: parked + ' parked', c: 'warning' as const }, { t: ' · ', c: 'inactive' as const }] : []), { t: waiting + ' waiting', c: 'inactive' }]} />
   const half = Math.floor((iw - 1) / 2)
   return (
     <Stack key="tools-all" width={width}>

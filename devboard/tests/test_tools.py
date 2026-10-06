@@ -57,7 +57,7 @@ class Stages(unittest.TestCase):
         s = P.stages({"item": "x", "stage": "merge", "since": at["merge"], "note": "waits for the layout switch", "at": at})
         self.assertEqual([(x["state"], x["value"], x["detail"]) for x in s],
                          [("done", "40", "built"), ("done", "15", "passed"), ("held", "–", "waits for the layout switch"),
-                          ("waits", "–", "after /reload-plugins or the runner's restart")])
+                          ("waits", "–", "after the runners' restart")])
 
     def test_done_every_stage_done(self):
         s = P.stages({"item": "x", "stage": "done", "since": ago(1)})
@@ -72,7 +72,59 @@ class Stages(unittest.TestCase):
         self.assertIsNone(P.flight(None))
         f = P.flight({"item": "x.", "stage": "check", "since": ago(3), "branch": "b", "size": "S", "kind": "polish"})
         self.assertEqual((f["item"], f["branch"], f["since"][-5:]), ("x", "b", "3 min"))
-        self.assertEqual(P.words({"flight": f}), "Tools: x (check: tests and the type check).")
+        self.assertEqual(P.words({"flight": f}), "x (check: tests and the type check).")
+        self.assertEqual(f["by"], "runner")                                     # who builds it: the tools runner unless said
+
+
+TABLE = [("7001", "1", 600, "/bin/bash /x/runner/tools-runner.sh loop")]
+NONE = [("1", "0", 600, "/sbin/launchd")]                     # a table without it (an empty one would read the real ps)
+
+
+class Runner(unittest.TestCase):
+    """The tools runner's state (progresstools.runner), from its own queue.log lines and its process."""
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()                       # never the live state/: its marks must not change these
+        self.saved = (P.S, P.paths.STOP_TOOLS, P.planned)
+        P.S, P.paths.STOP_TOOLS = self.state, os.path.join(self.state, "STOP-tools")
+        P.planned = lambda name: os.path.exists(os.path.join(self.state, ".restart-" + name))
+
+    def tearDown(self):
+        P.S, P.paths.STOP_TOOLS, P.planned = self.saved
+
+    def state_of(self, lines, table=NONE, record=None):
+        log = [f"2026-10-07 01:0{i} [tools] {l}" for i, l in enumerate(lines)]
+        return P.runner(P.tagged(log + ["2026-10-07 01:09 start: a feature"], P.TOOLS), list(table), record)
+
+    def test_running_building_waiting_stopping_paused(self):
+        building = {"item": "An item.", "stage": "check", "by": "runner"}
+        self.assertEqual(self.state_of(["started: x"], TABLE)["state"], "running")
+        b = self.state_of(["started: x", "start: An item."], TABLE, building)
+        self.assertEqual((b["state"], b["item"]), ("building", "An item"))
+        self.assertEqual(self.state_of(["started: x"], TABLE, dict(building, by="hand"))["state"], "running")   # someone else's build
+        open(os.path.join(self.state, ".tools-idle"), "w").close()
+        self.assertEqual(self.state_of(["the tools' queue is empty: waiting for an item"], TABLE)["state"], "waiting")
+        self.assertEqual(self.state_of(["paused by the usage gate; looking again in 30 min"], TABLE)["state"], "paused")
+        open(P.paths.STOP_TOOLS, "w").close()
+        self.assertEqual(self.state_of(["start: x"], TABLE)["state"], "stopping")
+        open(os.path.join(self.state, ".restart-pr-watch-tools-runner"), "w").close()
+        self.assertEqual(self.state_of(["start: x"], TABLE)["state"], "restarting")
+
+    def test_gone_off_or_stopped_with_its_reason(self):
+        self.assertEqual(self.state_of([])["state"], "off")                                            # never started
+        self.assertEqual(self.state_of(["started: x", "stopped (STOP-tools file)"])["state"], "off")   # stop-tools: no red
+        s = self.state_of(["started: x", "start: An item.", "stopping: no worktree at y"])
+        self.assertEqual((s["state"], s["stopped"]["why"], s["stopped"]["item"]), ("stopped", "no worktree at y", "An item."))
+        s = self.state_of(["stopping: an old stop", "started: x", "start: An item."])                    # gone after a restart
+        self.assertEqual((s["state"], s["stopped"]["why"]), ("stopped", "it ended with no word of its own (last: start: An item.)"))
+
+    def test_parked_items_and_the_plain_line(self):
+        text = WORK.replace("## Done", "## Waiting for the maintainer\n\n- **Parked one.** *(S · bug)* Parked by the tools runner.\n\n## Done")
+        self.assertEqual(P.waiting(text), ["Parked one"])
+        self.assertEqual(P.waiting(WORK), [])
+        t = {"runner": {"state": "stopped", "stopped": {"time": "02:10", "why": "no worktree"}}, "flight": None, "waiting": ["Parked one"]}
+        self.assertEqual(P.words(t), "Tools runner: stopped at 02:10: no worktree; 1 parked in work.md (Waiting for the maintainer).")
+        self.assertEqual(P.words({"runner": {"state": "waiting"}, "flight": None}), "Tools runner: waiting for an item.")
 
 
 class Writer(unittest.TestCase):
@@ -101,6 +153,25 @@ class Writer(unittest.TestCase):
             self.assertEqual(os.listdir(os.path.dirname(path)), ["tools-flight.json"])   # no temp file left
             run("build", "--item", "Another one")                              # a new item starts afresh
             self.assertEqual(sorted(json.load(open(path))["at"]), ["build"])
+
+    def test_who_builds_it_is_kept_a_stage_moves_only_from_the_one_named_and_clear_ends_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "tools-flight.json")
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(TOOLS, "runner", "tools-flight.py"), *a, "--to", path],
+                                            capture_output=True, text=True)
+            run("build", "--item", "By hand", "--by", "hand")
+            run("check")
+            self.assertEqual(json.load(open(path))["by"], "hand")                # kept from stage to stage
+            run("build", "--item", "The runner's")
+            self.assertEqual(json.load(open(path))["by"], "runner")              # a new item: the tools runner's
+            run("done", "--if", "live")
+            self.assertEqual(json.load(open(path))["stage"], "build")            # not at live: no move
+            run("live")
+            run("done", "--if", "live", "--note", "the runners restarted on it")
+            self.assertEqual((json.load(open(path))["stage"], json.load(open(path))["note"]), ("done", "the runners restarted on it"))
+            self.assertEqual(run("clear").returncode, 0)
+            self.assertFalse(os.path.exists(path))
+            self.assertEqual(run("clear").returncode, 0)                          # nothing to clear: fine
 
 
 if __name__ == "__main__":

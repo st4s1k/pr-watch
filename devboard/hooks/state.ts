@@ -31,6 +31,7 @@ export const board = {
   notes: [] as Note[],                // the notifications kept ($.state), as last read
   suite: null as SuiteLog | null,     // the suite log its pane shows, read when it opened (null while it is read)
   suiteTag: '',                       // the release it is of
+  updated: null as { version: string; reads: number } | null,   // a newer version just loaded (version.ts): the fold says it
 }
 
 // How it draws: /config's theme and reduced motion, the surface, and what moves at which frame

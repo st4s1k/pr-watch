@@ -29,8 +29,8 @@ export function bugEdge(d: BoardData): FlightEdge {
   return b.runner.state === 'restarting' ? 'inactive' : 'dim'
 }
 
-// The tools' item works while it is built or checked; Merge and Live wait for the maintainer
-export const toolsEdge = (d: BoardData): FlightEdge => (runs(d.tools?.flight, false) ? 'pulse' : 'dim')
+// The tools' item works while it is built or checked, or the tools runner has a session; Merge and Live are held
+export const toolsEdge = (d: BoardData): FlightEdge => (hasSession(d, 'tools') || runs(d.tools?.flight, false) ? 'pulse' : 'dim')
 
 // How far into its pulse a border is at a motion frame: 0 (full green) to 1 (its low green) and back, every 2 s
 export const PULSE_FRAMES = 16

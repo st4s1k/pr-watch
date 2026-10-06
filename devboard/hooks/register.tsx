@@ -19,6 +19,7 @@ import { afterRead, gateSettled } from './gate.ts'
 import { registerInput } from './input.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
+import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
@@ -66,6 +67,7 @@ async function read($: EngineInterface) {
     if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
     board.data = settingsAfterRead(afterRead(JSON.parse(r.stdout), settledAtStart), settingsAtStart)
     board.problem = ''
+    board.updated = afterVersionRead(board.updated)
   } catch (err) {
     board.problem = 'could not read progress.py: ' + message(err)
   }
@@ -268,6 +270,7 @@ export function register(on: On) {
   registerInput(on)
   registerSuitePane(on)
   registerSettings(on)
+  registerVersion(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
@@ -281,7 +284,7 @@ export function register(on: On) {
       moving: [], pulsing: false }
     const width = cols - 2 * PAD.x
     const laid = drawWith(context, () => <Board data={board.data} width={width} problem={board.problem} on={actions($)}
-      view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes, models: look.models }} />)
+      view={{ folds: view.folds, tops: view.tops, selected: view.selected, notes: board.notes, models: look.models, updated: board.updated?.version }} />)
     view.laid = asNode(laid)
     view.laidCols = width
     look.moving = context.moving

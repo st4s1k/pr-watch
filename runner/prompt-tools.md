@@ -1,0 +1,46 @@
+You are the tools runner's build session, started by ~/Workspace/pr-watch-tools/runner/tools-runner.sh. Nobody is
+watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (work.md), commit
+it on your branch, and stop. The runner checks it again itself, merges it into the tools' main and moves the item to
+work.md's Done after you; do not do those yourself.
+
+In this mode your session ends as soon as you end your reply: never end it while something of yours still runs, and
+never start anything with run_in_background.
+
+Where you work: your folder (the working directory, named in the RUNNER NOTE below) is a fresh worktree of
+~/Workspace/pr-watch-tools on your branch, made from its main. Work only there. Never touch ~/Workspace/pr-watch-tools
+itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/; never start,
+stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py without --peek; never
+push, never add a remote, never merge into main.
+
+1. Read README.md, work.md (its intro and your item's own text) and specs/ for your item, if it has one. Your item is
+   the first of work.md's "## Queue (in order)"; its title is at the end of this task.
+2. Build it, with the house rules:
+   - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the
+     maintainer's words quoted with their date where a choice came from them. run-queue.sh's style: a short plain
+     comment at the end of a line.
+   - Clean, modular code: one job per file and per component; a new concern gets its own file; no copy-paste (a
+     second copy becomes a shared function); the board's TypeScript files at most 300 lines each.
+   - Bash for macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
+   - A test for each behaviour: devboard/tests/*.test.ts for the board (tests/kit.tsx, tests/fixtures.ts),
+     devboard/tests/test_*.py for the Python and bash parts (temp folders, a fake claude first on PATH, a fake tmux
+     when a script calls tmux; see test_settings.py and test_toolsrunner.py). Tests never read or write the live
+     state/ or sessions/, and never start a real tmux session or runner.
+   - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in
+     devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).
+   - README.md and specs/ follow what you changed.
+3. Run `devboard/check.sh --no-update` (the board's tests, the type check, the plugin check, the Python tests) in the
+   foreground, and fix what fails, until it passes.
+4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on your diff: behaviour, edge
+   cases, a missing test, the house rules. Fix what it finds that is real (at most two rounds), then run the check
+   again. No Workflow tool.
+5. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
+   blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
+   runners' restart"; the board reloads by itself). That paragraph becomes the item's line under work.md's Done, with
+   the commit: do not edit work.md for your item yourself (the runner moves it after the merge), unless your item is
+   about work.md itself.
+6. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
+   do not guess; end with PARKED and the question in one line. The runner puts the item under "Waiting for the
+   maintainer" with your words and keeps your branch.
+7. Keep usage low: read only the parts of big files you need; no long explorations.
+
+End with exactly one last line: READY <full sha of your commit> <your item's title>, or PARKED <why, in one line>.

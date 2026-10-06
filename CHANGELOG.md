@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.81.6 · 2026-10-06
 
 ### A queued review starts at once while its queue has a free worker
 - **Changed** A review the check queues starts right after the check read its repo, while its queue (PR reviews or

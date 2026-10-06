@@ -53,7 +53,6 @@ export type JiraTicket = { key: string; rel: string; summary?: string; status: s
 export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string }
 
 export type SlackLink = { url: string; file: string; what: string }
-export type Unlisted = { repo: string; branches: string[] }
 
 export type BoardData = {
   ok: true; now: string; service: string; branch: string; pinned: boolean
@@ -64,7 +63,6 @@ export type BoardData = {
   legend: { label: string; count: number; tone: Tone }[]
   acceptance: Acceptance
   stack: Chain[]
-  unlisted?: Unlisted[]
   next: string; waits: string
   attention: PrRef[]; approved: PrRef[]
   channels: Channel[]; joined: Joined[]; joined_ended: number

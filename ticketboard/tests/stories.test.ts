@@ -109,7 +109,7 @@ test('every stories row fits, the title keeps room, and back to branch shows onl
   expect(keys({ ...BOARD, pinned: true })).toEqual(['view-board', 'follow-branch', 'refresh'])
 })
 
-// One key with branches in two repos (Where: "invoices, platform"), and a branch in a repo no Where names
+// One key with branches in two repos (read.py reads every repo with a branch of the key)
 const home102 = BOARD.subtasks.find((s) => s.key === 'ABC-102')!
 const platform102: Subtask = { ...home102, id: 'ABC-102@platform', part: 'platform', repo: '/work/acme-platform', current: false, active: false,
   steps: home102.steps.map((st) => ({ ...st, fact: ({ 'Hand over': 'PR #360 into main · CI passed', Merged: '' } as Record<string, string>)[st.name] ?? st.fact })),
@@ -119,7 +119,6 @@ const TWO_REPOS: BoardData = {
   subtasks: [...BOARD.subtasks.map((s) => (s.key === 'ABC-102' ? { ...s, part: 'invoices' } : s)), platform102],
   stack: [...BOARD.stack, { repo: 'acme-platform', base: 'main', nodes: [{ branch: 'feature/ABC-102', number: 360,
     url: 'https://github.example/acme/acme-platform/pull/360', key: 'ABC-102', id: 'ABC-102@platform', mine: true, title: home102.title }] }],
-  unlisted: [{ repo: 'acme-billing', branches: ['feature/ABC-103-fix'] }],
 }
 
 test('a key in two repos: a row each, the repo before the title, each opens alone, every line fits', () => {
@@ -135,7 +134,6 @@ test('a key in two repos: a row each, the repo before the title, each opens alon
   const stack = rows.filter((r) => r.key.startsWith('stack-'))
   expect(stack.map((r) => r.key)).toContain('stack-acme-platform:feature/ABC-102')
   expect(new Set(stack.map((r) => r.key)).size).toBe(stack.length)
-  expect(said(row('unlisted-acme-billing'))).toBe('Not listed acme-billing: feature/ABC-103-fix · add the repo to Where in WORK.md')
 })
 
 test('a press on the second repo\'s row opens that row only; its PR opens', async ($, on) => {

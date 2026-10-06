@@ -129,7 +129,8 @@ export type Drawn = { tree: Node; moving: Moving[] }
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
   const moving: Moving[] = []
   const view: BoardView = {
-    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
+    folds: { sessions: !!ui.sessions, log: !!ui.log, notify: !!ui.notify, errors: !!ui.errors, watch: !!ui.watch, watchBugs: !!ui.watchBugs,
+      tools: !!ui.tools },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, ...ui.tops }, selected: ui.selected || null, notes: ui.notes || [],
   }
   const tree = drawWith({ el: TABLE, terminal: true, palette, frame: 0, moves: true, moving, pulsing: false }, () =>

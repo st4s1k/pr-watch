@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """tools-flight.py <stage> [--item TITLE] [--note WORDS] [--branch NAME] [--to FILE]: what a tools build is doing now,
-for the dev board's Tools in flight card. Whoever builds a tools item (work.md) runs it as each stage begins:
+for the dev board's Dev tools fold (its In flight). Whoever builds a tools item (work.md) runs it as each stage begins:
 
   build   the item is being built            check   its tests, the type check, the plugin check
   merge   it waits to be merged into the live folder (--note says on what: "waits for the layout switch")

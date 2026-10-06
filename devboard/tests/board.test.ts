@@ -10,12 +10,12 @@ import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, op
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
 
-test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Queue, Bugs and Tools; Released beside Waiting', () => {
+test('wide: In flight over the bug runner\'s, beside the Tests job over Usage; Queue beside Bugs; Released beside Waiting', () => {
   const b = board(SHIPPING, 140)
   expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
   expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['bug-flight', 92, false]])   // each column ends at its own
   expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false]])          // height: no card stretches
-  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['queue', 46], ['bugs', 46], ['tools', 46]])
+  expect(shape(must(b, 'row-queues')).map(([k, w]) => [k, w])).toEqual([['queue', 69], ['bugs', 70]])
   expect(shape(must(b, 'row-lists')).map(([k, w]) => [k, w])).toEqual([['released', 69], ['waiting', 70]])
   expect(blocks(must(b, 'stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
   expect(WIDE).toBe(110)
@@ -25,8 +25,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['tools', 95], ['released', 95], ['waiting', 95],
-      ['sessions', 95]])
+    .toEqual([['flight', 95], ['bug-flight', 95], ['tests', 95], ['queue', 95], ['bugs', 95], ['released', 95], ['waiting', 95], ['sessions', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
@@ -47,7 +46,7 @@ test('narrow: the week in full when it runs ahead of the calendar or near the ga
 for (const cols of [60, 80, 95, 110, 140]) {
   test('every line fits at ' + cols + ' columns, every state, folds open and shut', () => {
     for (const d of EVERY) {
-      for (const ui of [{}, { sessions: true, log: true }, { watch: true }, { watch: true, watchBugs: true }]) fits(board(d, cols, ui), cols)
+      for (const ui of [{}, { sessions: true, log: true }, { watch: true }, { watch: true, watchBugs: true, tools: true }]) fits(board(d, cols, ui), cols)
       fits(board({ ...d, stuck: STUCK }, cols), cols)
     }
   })

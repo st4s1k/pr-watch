@@ -62,7 +62,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs   ● live · 01:11 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs   ● live · 01:15 · every 5 s [ Pause ] [ Close ]
 runner      builds, fixes, rebases, do… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
@@ -73,10 +73,10 @@ bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] 
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ IN FLIGHT                                                                         [ Watch ] │
 │ A review and your session settle each finding together; the card ends clean                 │
-│ L · behaviour   2.62 M of a usual 9.4 M   release ~01:18                                    │
-│                                                                  now                        │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━ ━━━ ━━━ ━━━━━━━━━ │
-│ ⠋ Build   23 of ~26 min   ready ~01:14                                                      │
+│ L · behaviour   3.04 M of a usual 9.4 M   release ~01:19                                    │
+│                                                                      now                    │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━━ ━━━ ━━━━━━━━ │
+│ ⠋ Build   27 of ~26 min   ready ~01:15                                                      │
 │ ◌ Check   –               seconds after the build                                           │
 │ ◌ Push    –               after the check                                                   │
 │ ◌ Release –               after the push                                                    │
@@ -84,19 +84,19 @@ bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] 
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  building                                                          [ Watch ] │
 │ The Stale main pill opens the PR, where Update branch is, not the run on main               │
-│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:16                           │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━━━━━━━ │
+│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:17                           │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━┃━━━━━ │
 │ ✓ Build   12 min          00:46 – 00:58 · ready                                             │
 │ ✓ Check   00:58           scripts parse                                                     │
-│ ◌ Push    –               after the check                                                   │
-│ ◌ Release –               next minor, v1.92.0                                               │
-│ ◐ Next bug: An update never swaps the files under a running watcher check      12 of ~7 min │
+│ ✓ Push    01:13           to main                                                           │
+│ ⠋ Release 2 of ~4 min     v1.91.5 · being cut                                               │
+│ ◐ Next bug: An update never swaps the files under a running watcher check      16 of ~7 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each release                                                   │
-│ ⠋ v1.91.3  running                                                            16 of ~15 min │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━ │
-│ ends ~01:11 · ~1495 tests                                                     v1.91.4 waits │
+│ ⠋ v1.91.4  running                                                             0 of ~17 min │
+│ ━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│ ends ~01:32 · ~1495 tests                                                     v1.91.5 waits │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ USAGE THIS WEEK                                                                             │
@@ -125,11 +125,6 @@ bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] 
 │  3  The review answers your session itself, never asks for a go-ahead in its win…  S · bug  │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS  2 waiting                                                                            │
-│  1  The board reads the runner's state in TypeScript; /progress becomes a …  L · feature    │
-│  2  The runner in TypeScript, in steps                                       XL · behaviour │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ RELEASED  5 new since you last looked · 1–3 of 10                               [ ▲ ] [ ▼ ] │
 │ ● v1.91.4  00:56                                                               20.2 M units │
 │ │ Thread, not talk: a finding's replies are its thread                                      │
@@ -147,20 +142,11 @@ bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] 
 │ Groom         0   no weekly look yet                                                        │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                     │
-│ Watch as its own card across the full width; columns end at their own height                │
-│ M · polish    tools-batch1    this stage since 01:06 · 4 min                                │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ┃━━━━━━━━ ━━━━━━━━━ │
-│ ✓ Build   2 min           built                                                             │
-│ ✓ Check   0 min           passed                                                            │
-│ ‖ Merge   –               waits for the merge after item 8                                  │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
+│ SESSIONS  1 busy · 0 idle · runner 2                                       [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 3                                       [ Show ] [ Log ] │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+DEV TOOLS  waits to merge: Watch as its own card across the full width; columns end a… [ Show ]
 -- 95 columns, widest line 95
-status: build █████████▏ 23/~26 min · release ~01:18 · tests v1.91.3 16/~15 min · week 64 %
+status: build █████████▌ 27/~26 min · release ~01:19 · bug release 2/~4 min · tests v1.91.4 0/~17 min · week 64 %
 
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
 ◆ pr-watch dev  what the development flow runs   ● live · 10:41 · every 5 s [ Pause ] [ Close ]
@@ -217,13 +203,6 @@ GATE    [on]   5 % ▲▼ ahead · off from 95 %
 │  3  Bug number 5                                                                   S · bug  │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS  1 building · 6 waiting                                                   [ ▲ ] [ ▼ ] │
-│  ⠋  Tools card and Tools in flight on the dev board                              building   │
-│  1  Tools item 2                                                                 S · polish │
-│  2  Tools item 3                                                                 S · polish │
-│  3  Tools item 4                                                                 S · polish │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ RELEASED  1 new since you last looked                                                       │
 │ ● v1.72.3  00:36                                                               3.20 M units │
 │ │ The Review now card test passes every time                                                │
@@ -239,23 +218,14 @@ GATE    [on]   5 % ▲▼ ahead · off from 95 %
 │ Groom         0   no weekly look yet                                                        │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                     │
-│ Tools card and Tools in flight on the dev board                                             │
-│ M · feature    tools-batch1    this stage since 00:14 · 12 min                              │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
-│ ⠋ Build   12 min          the reader and the cards                                          │
-│ ◌ Check   –               tests and the type check                                          │
-│ ◌ Merge   –               into the live folder                                              │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                           [ Show ] [ Log ] │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+DEV TOOLS  building: Tools card and Tools in flight on the dev board · 6 waiting       [ Show ]
 -- 95 columns, widest line 95
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 01:11 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs                                                ● live · 01:15 · every 5 s [ Pause ] [ Close ]
 runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
@@ -265,36 +235,36 @@ bug runner  its builds, fixes, rebases run on                                   
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                      [ Watch ] │ │ TESTS JOB  the full suite on each release   │
-│ A review and your session settle each finding together; the card ends clean              │ │ ⠋ v1.91.3  running            16 of ~15 min │
-│ L · behaviour   2.62 M of a usual 9.4 M   release ~01:18                                 │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━ │
-│                                                                now                       │ │ ends ~01:11 · ~1495 tests     v1.91.4 waits │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━ ━━━ ━━━ ━━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ A review and your session settle each finding together; the card ends clean              │ │ ⠋ v1.91.4  running             0 of ~17 min │
+│ L · behaviour   3.04 M of a usual 9.4 M   release ~01:19                                 │ │ ━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│                                                                   now                    │ │ ends ~01:32 · ~1495 tests     v1.91.5 waits │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━━ ━━━ ━━━━━━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
 │ │ ⠋ Build           │ │ ◌ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 64 %  39 % ahead                            │
-│ │ 23 of ~26 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━━┃━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━ │
-│ │ ready ~01:14      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ━ used   ┃ calendar 25 %                    │
+│ │ 27 of ~26 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━━┃━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━ │
+│ │ ready ~01:15      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ━ used   ┃ calendar 25 %                    │
 │ │                   │ │ build             │ │                   │ │                   │  │ │ gate off: builds never pause                │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Resets                         Mon 12 07:59 │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ Gate   [off] 22 % ▲▼ builds never pause     │
 │ BUGS IN FLIGHT  building                                                       [ Watch ] │ │                                             │
 │ The Stale main pill opens the PR, where Update branch is, not the run on main            │ │ 5-hour window           55 % · resets 02:19 │
-│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:16                        │ │ ─────────────────────────────────────────── │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:17                        │ │ ─────────────────────────────────────────── │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━┃━━━━━ │ ╰─────────────────────────────────────────────╯
 │ ✓ Build   12 min          00:46 – 00:58 · ready                                          │
 │ ✓ Check   00:58           scripts parse                                                  │
-│ ◌ Push    –               after the check                                                │
-│ ◌ Release –               next minor, v1.92.0                                            │
-│ ◐ Next bug: An update never swaps the files under a running watcher check   12 of ~7 min │
+│ ✓ Push    01:13           to main                                                        │
+│ ⠋ Release 2 of ~4 min     v1.91.5 · being cut                                            │
+│ ◐ Next bug: An update never swaps the files under a running watcher check   16 of ~7 min │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ QUEUE  1 building · 31 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 4 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  2 waiting                           │
-│  ⠋  A review and your sess…  building      │ │  ⠋  An update never swaps the f…  building │ │  1  The board reads the r…  L · feature    │
-│  1  Auto-fix pushes once e…  M · behaviour │ │  1  The review answers your ses…  S · bug  │ │  2  The runner in TypeScr…  XL · behaviour │
-│  2  Auto-fix pushes once e…  M · behaviour │ │  2  A reply on a finding reads …  S · bug  │ │                                            │
-│  3  Plugin architecture, n…  S · docs      │ │  3  The review answers your ses…  S · bug  │ │                                            │
-╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ QUEUE  1 building · 31 waiting                        [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 4 waiting                           [ ▲ ] [ ▼ ] │
+│  ⠋  A review and your session settle each finding…  building      │ │  ⠋  An update never swaps the files under a running wat…  building │
+│  1  Auto-fix pushes once everything is settled; w…  M · behaviour │ │  1  The review answers your session itself, never asks …  S · bug  │
+│  2  Auto-fix pushes once everything is settled; w…  M · behaviour │ │  2  A reply on a finding reads as written: its lines, i…  S · bug  │
+│  3  Plugin architecture, not lego: ARCHITECTURE.m…  S · docs      │ │  3  The review answers your session itself, never asks …  S · bug  │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
 │ RELEASED  5 new since you last looked · 1–3 of 10     [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
 │ ● v1.91.4  00:56                                     20.2 M units │ │ Inbox         2   Auto-fix pushes once everything is settled; wha… │
@@ -305,25 +275,16 @@ bug runner  its builds, fixes, rebases run on                                   
 │ │ end-pass approves again when dismissing the lock dropped the e… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Watch as its own card across the full width; columns end at their own height                                                             │
-│ M · polish    tools-batch1    this stage since 01:06 · 4 min                                                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ✓ Build   2 min           built                                                                                                          │
-│ ✓ Check   0 min           passed                                                                                                         │
-│ ‖ Merge   –               waits for the merge after item 8                                                                               │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
+│ SESSIONS  1 busy · 0 idle · runner 2                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 3                                                                                    [ Show ] [ Log ] │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+DEV TOOLS  waits to merge: Watch as its own card across the full width; columns end at their own height · 2 waiting                 [ Show ]
 -- 140 columns, widest line 140
-status: build █████████▏ 23/~26 min · release ~01:18 · tests v1.91.3 16/~15 min · week 64 %
+status: build █████████▌ 27/~26 min · release ~01:19 · bug release 2/~4 min · tests v1.91.4 0/~17 min · week 64 %
 
 === Watch open on both In flight cards, 140 columns (live): under the two top columns, side by side; each column ends at its own height ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 01:06 · every 5 s [ Pause ] [ Close ]
-runner      builds, fixes, rebases, doctors, triage run on                                           [ default ] [ xhigh ] [ workflows off ]
-bug runner  its builds, fixes, rebases run on                                                        [ default ] [ xhigh ] [ workflows off ]
+◆ pr-watch dev  what the development flow runs                                                ● live · 01:15 · every 5 s [ Pause ] [ Close ]
+runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
+bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -331,51 +292,51 @@ bug runner  its builds, fixes, rebases run on                                   
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ ╭─────────────────────────────────────────────╮
 │ IN FLIGHT                                                                       [ Hide ] │ │ TESTS JOB  the full suite on each release   │
-│ A review and your session settle each finding together; the card ends clean              │ │ ⠋ v1.91.3  running            10 of ~15 min │
-│ L · behaviour   2.18 M of a usual 9.4 M   release ~01:18                                 │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━ │
-│                                                 now                                      │ │ ends ~01:10 · ~1495 tests     v1.91.4 waits │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ A review and your session settle each finding together; the card ends clean              │ │ ⠋ v1.91.4  running             0 of ~17 min │
+│ L · behaviour   3.04 M of a usual 9.4 M   release ~01:19                                 │ │ ━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│                                                                   now                    │ │ ends ~01:32 · ~1495 tests     v1.91.5 waits │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━━ ━━━ ━━━━━━━━ │ ╰─────────────────────────────────────────────╯
 │                                                                                          │ ╭─────────────────────────────────────────────╮
 │ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮ ╭───────────────────╮  │ │ USAGE THIS WEEK                             │
-│ │ ⠋ Build           │ │ ◌ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 64 %  40 % ahead                            │
-│ │ 18 of ~26 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━┃━━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━ │
-│ │ ready ~01:14      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ━ used   ┃ calendar 24 %                    │
+│ │ ⠋ Build           │ │ ◌ Check           │ │ ◌ Push            │ │ ◌ Release         │  │ │ 64 %  39 % ahead                            │
+│ │ 27 of ~26 min     │ │ –                 │ │ –                 │ │ –                 │  │ │ ━━━━━━━━━━━┃━━━━━━━━━━━━━━━╸━━━━━━━━━━━━━━━ │
+│ │ ready ~01:15      │ │ seconds after the │ │ after the check   │ │ after the push    │  │ │ ━ used   ┃ calendar 25 %                    │
 │ │                   │ │ build             │ │                   │ │                   │  │ │ gate off: builds never pause                │
 │ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯ ╰───────────────────╯  │ │                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │ Resets                         Mon 12 07:59 │
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │ Gate   [off] 22 % ▲▼ builds never pause     │
 │ BUGS IN FLIGHT  building                                                        [ Hide ] │ │                                             │
-│ The Stale main pill opens the PR, where Update branch is, not the run on main            │ │ 5-hour window           53 % · resets 02:19 │
-│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:11                        │ │ ─────────────────────────────────────────── │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━━━━━━ │ ╰─────────────────────────────────────────────╯
+│ The Stale main pill opens the PR, where Update branch is, not the run on main            │ │ 5-hour window           55 % · resets 02:19 │
+│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:17                        │ │ ─────────────────────────────────────────── │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━┃━━━━━ │ ╰─────────────────────────────────────────────╯
 │ ✓ Build   12 min          00:46 – 00:58 · ready                                          │
 │ ✓ Check   00:58           scripts parse                                                  │
-│ ◌ Push    –               after the check                                                │
-│ ◌ Release –               next minor, v1.92.0                                            │
-│ ◐ Next bug: An update never swaps the files under a running watcher check    7 of ~7 min │
+│ ✓ Push    01:13           to main                                                        │
+│ ⠋ Release 2 of ~4 min     v1.91.5 · being cut                                            │
+│ ◐ Next bug: An update never swaps the files under a running watcher check   16 of ~7 min │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
-│ WATCH · RUNNER  build session · 18 min · 2.18 M units             │ │ WATCH · BUG RUNNER  rebase session · 7 min · 0.11 M units          │
-│ 01:04 run    Fix tests and parse-check changed files              │ │ 00:58 run    List conflicted files and bases                       │
-│ 01:04 run    Import-check changed modules                         │ │ 00:58 run    Find conflict markers in pages.py                     │
-│ 01:04 run    Check job groups and ARCHITECTURE mentions           │ │ 00:58 run    Show conflict and building rules                      │
-│ 01:04 run    Add settle to ARCHITECTURE map                       │ │ 00:58 run    Resolve pages.py conflict keeping both                │
-│ 01:04 note   Code, docs and tests written. Now one screenshot of… │ │ 00:58 run    Check for stale talk references                       │
-│ 01:04 run    Read shoot.py usage                                  │ │ 00:59 run    Check CHANGELOG diff and parse pages.py               │
-│ 01:05 run    Read shoot.py header                                 │ │ 00:59 run    Stage resolution and continue rebase                  │
-│ 01:05 run    Read mock.py                                         │ │ 00:59 note   Rebase is done (`4bd25da`). Now running `test_pages`… │
-│ 01:05 run    Render the findings component to a screenshot        │ │ 00:59 run    Run test_pages module                                 │
-│ 01:05 read   pr-watch-tools/mockups/settle-card/settle-card.png   │ │ 01:05 run    Find where run.sh keeps job output                    │
-│ 01:05 note   The look reads right: "1 needs your call" on top, a… │ │ 01:05 note   Two failures in `test_pages`; the summary didn't nam… │
-│ 01:05 run    Mark new files intent-to-add for diff                │ │ 01:05 run    Rerun test_pages saving output to a file              │
+│ WATCH · RUNNER  build session · 27 min · 3.04 M units             │ │ WATCH · BUG RUNNER  build session · 16 min · 2.06 M units          │
+│ 01:04 run    Fix tests and parse-check changed files              │ │ 01:04 run    Read fake gh failure knobs, gate and sandbox run      │
+│ 01:04 run    Import-check changed modules                         │ │ 01:04 run    Find flaky helpers and the watch step's gh calls      │
+│ 01:04 run    Check job groups and ARCHITECTURE mentions           │ │ 01:04 run    Read flaky helper and its uses, the watch step        │
+│ 01:04 run    Add settle to ARCHITECTURE map                       │ │ 01:04 run    Read a watch-failure test and test_update imports     │
+│ 01:04 note   Code, docs and tests written. Now one screenshot of… │ │ 01:04 run    Check sandbox repos and backoff settings              │
+│ 01:04 run    Read shoot.py usage                                  │ │ 01:04 run    Find the sandbox's configured repos                   │
+│ 01:05 run    Read shoot.py header                                 │ │ 01:04 run    Read the sandbox config template's repos              │
+│ 01:05 run    Read mock.py                                         │ │ 01:04 run    List the watch step's gh calls                        │
+│ 01:05 run    Render the findings component to a screenshot        │ │ 01:04 run    Find the PR list call of a check                      │
+│ 01:05 read   pr-watch-tools/mockups/settle-card/settle-card.png   │ │ 01:05 run    Check fake gh's gate and logging order                │
+│ 01:05 note   The look reads right: "1 needs your call" on top, a… │ │ 01:05 run    Check whether new modules must be registered          │
+│ 01:05 run    Mark new files intent-to-add for diff                │ │ 01:05 run    Read the line ceiling and clock rules                 │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮ ╭────────────────────────────────────────────╮
-│ QUEUE  1 building · 31 waiting [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 4 waiting   [ ▲ ] [ ▼ ] │ │ TOOLS  1 building · 2 waiting              │
-│  ⠋  A review and your sess…  building      │ │  ⠋  An update never swaps the f…  building │ │  ⠋  Watch as its own card…  building       │
-│  1  Auto-fix pushes once e…  M · behaviour │ │  1  The review answers your ses…  S · bug  │ │  1  The board reads the r…  L · feature    │
-│  2  Auto-fix pushes once e…  M · behaviour │ │  2  A reply on a finding reads …  S · bug  │ │  2  The runner in TypeScr…  XL · behaviour │
-│  3  Plugin architecture, n…  S · docs      │ │  3  The review answers your ses…  S · bug  │ │                                            │
-╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ QUEUE  1 building · 31 waiting                        [ ▲ ] [ ▼ ] │ │ BUGS  1 building · 4 waiting                           [ ▲ ] [ ▼ ] │
+│  ⠋  A review and your session settle each finding…  building      │ │  ⠋  An update never swaps the files under a running wat…  building │
+│  1  Auto-fix pushes once everything is settled; w…  M · behaviour │ │  1  The review answers your session itself, never asks …  S · bug  │
+│  2  Auto-fix pushes once everything is settled; w…  M · behaviour │ │  2  A reply on a finding reads as written: its lines, i…  S · bug  │
+│  3  Plugin architecture, not lego: ARCHITECTURE.m…  S · docs      │ │  3  The review answers your session itself, never asks …  S · bug  │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
 │ RELEASED  5 new since you last looked · 1–3 of 10     [ ▲ ] [ ▼ ] │ │ WAITING ON THE SIDE                                                │
 │ ● v1.91.4  00:56                                     20.2 M units │ │ Inbox         2   Auto-fix pushes once everything is settled; wha… │
@@ -386,23 +347,14 @@ bug runner  its builds, fixes, rebases run on                                   
 │ │ end-pass approves again when dismissing the lock dropped the e… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Watch as its own card across the full width; columns end at their own height                                                             │
-│ M · polish    tools-batch1    this stage since 01:06 · 0 min                                                                             │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ✓ Build   2 min           built                                                                                                          │
-│ ⠋ Check   0 min           tests, the type check, the plugin check                                                                        │
-│ ◌ Merge   –               into the live folder                                                                                           │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
+│ SESSIONS  1 busy · 0 idle · runner 2                                                                                    [ Show ] [ Log ] │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 3                                                                                    [ Show ] [ Log ] │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+DEV TOOLS  waits to merge: Watch as its own card across the full width; columns end at their own height · 2 waiting                 [ Show ]
 -- 140 columns, widest line 140
 
 -- one open (Watch on In flight), 140 columns: across the full width
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ WATCH · RUNNER  build session · 18 min · 2.18 M units                                                                                    │
+│ WATCH · RUNNER  build session · 27 min · 3.04 M units                                                                                    │
 │ 01:04 run    Fix tests and parse-check changed files                                                                                     │
 │ 01:04 run    Import-check changed modules                                                                                                │
 │ 01:04 run    Check job groups and ARCHITECTURE mentions                                                                                  │
@@ -420,16 +372,16 @@ bug runner  its builds, fixes, rebases run on                                   
 -- narrow, 95 columns: each under its In flight card
 │ IN FLIGHT                                                                          [ Hide ] │
 │ A review and your session settle each finding together; the card ends clean                 │
-│ L · behaviour   2.18 M of a usual 9.4 M   release ~01:18                                    │
-│                                                   now                                       │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━ ━━━ ━━━ ━━━━━━━━━ │
-│ ⠋ Build   18 of ~26 min   ready ~01:14                                                      │
+│ L · behaviour   3.04 M of a usual 9.4 M   release ~01:19                                    │
+│                                                                      now                    │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━ ━━━ ━━━ ━━━━━━━━ │
+│ ⠋ Build   27 of ~26 min   ready ~01:15                                                      │
 │ ◌ Check   –               seconds after the build                                           │
 │ ◌ Push    –               after the check                                                   │
 │ ◌ Release –               after the push                                                    │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ WATCH · RUNNER  build session · 18 min · 2.18 M units                                       │
+│ WATCH · RUNNER  build session · 27 min · 3.04 M units                                       │
 │ 01:04 run    Fix tests and parse-check changed files                                        │
 │ 01:04 run    Import-check changed modules                                                   │
 │ 01:04 run    Check job groups and ARCHITECTURE mentions                                     │
@@ -446,42 +398,28 @@ bug runner  its builds, fixes, rebases run on                                   
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  building                                                           [ Hide ] │
 │ The Stale main pill opens the PR, where Update branch is, not the run on main               │
-│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:11                           │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━━━━━━━ │
+│ S · bug    73c3ec2    7.42 M units · 284 replies   release ~01:17                           │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━ ━━━━━ ━━━━━━━━━━━━━━┃━━━━━ │
 │ ✓ Build   12 min          00:46 – 00:58 · ready                                             │
 │ ✓ Check   00:58           scripts parse                                                     │
-│ ◌ Push    –               after the check                                                   │
-│ ◌ Release –               next minor, v1.92.0                                               │
-│ ◐ Next bug: An update never swaps the files under a running watcher check       7 of ~7 min │
+│ ✓ Push    01:13           to main                                                           │
+│ ⠋ Release 2 of ~4 min     v1.91.5 · being cut                                               │
+│ ◐ Next bug: An update never swaps the files under a running watcher check      16 of ~7 min │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ WATCH · BUG RUNNER  rebase session · 7 min · 0.11 M units                                   │
-│ 00:58 run    List conflicted files and bases                                                │
-│ 00:58 run    Find conflict markers in pages.py                                              │
-│ 00:58 run    Show conflict and building rules                                               │
-│ 00:58 run    Resolve pages.py conflict keeping both                                         │
-│ 00:58 run    Check for stale talk references                                                │
-│ 00:59 run    Check CHANGELOG diff and parse pages.py                                        │
-│ 00:59 run    Stage resolution and continue rebase                                           │
-│ 00:59 note   Rebase is done (`4bd25da`). Now running `test_pages`, the test module for the… │
-│ 00:59 run    Run test_pages module                                                          │
-│ 01:05 run    Find where run.sh keeps job output                                             │
-│ 01:05 note   Two failures in `test_pages`; the summary didn't name them. Rerunning with th… │
-│ 01:05 run    Rerun test_pages saving output to a file                                       │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TESTS JOB  the full suite on each release                                                   │
-│ TOOLS IN FLIGHT  work.md, built by hand                                                     │
-│ Watch as its own card across the full width; columns end at their own height                │
-│ M · polish    tools-batch1    this stage since 01:06 · 0 min                                │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━┃━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
-│ ✓ Build   2 min           built                                                             │
-│ ⠋ Check   0 min           tests, the type check, the plugin check                           │
-│ ◌ Merge   –               into the live folder                                              │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
-╰─────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ SESSIONS  1 busy · 0 idle · runner 3                                       [ Show ] [ Log ] │
+│ WATCH · BUG RUNNER  build session · 16 min · 2.06 M units                                   │
+│ 01:04 run    Read fake gh failure knobs, gate and sandbox run                               │
+│ 01:04 run    Find flaky helpers and the watch step's gh calls                               │
+│ 01:04 run    Read flaky helper and its uses, the watch step                                 │
+│ 01:04 run    Read a watch-failure test and test_update imports                              │
+│ 01:04 run    Check sandbox repos and backoff settings                                       │
+│ 01:04 run    Find the sandbox's configured repos                                            │
+│ 01:04 run    Read the sandbox config template's repos                                       │
+│ 01:04 run    List the watch step's gh calls                                                 │
+│ 01:04 run    Find the PR list call of a check                                               │
+│ 01:05 run    Check fake gh's gate and logging order                                         │
+│ 01:05 run    Check whether new modules must be registered                                   │
+│ 01:05 run    Read the line ceiling and clock rules                                          │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 
 === 140 columns, example data, Queue selected (clicked) ===
@@ -493,38 +431,54 @@ bug runner  its builds, fixes, rebases run on                                   
 ┃  4  Item 4                         S · bug ┃ │  3  Bug number 5                  S · bug  │ │  3  Tools item 4                S · polish │
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────╯
 
-=== Tools in flight and the Tools card, 140 columns: building (live), then held ===
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Tools card and Tools in flight on the dev board                                                                                          │
-│ M · feature    tools-batch1    this stage since 00:14 · 12 min                                                                           │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ⠋ Build   12 min          the reader and the cards                                                                                       │
-│ ◌ Check   –               tests and the type check                                                                                       │
-│ ◌ Merge   –               into the live folder                                                                                           │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== The Dev tools fold at the very bottom, below Sessions and the log: folded, open, held, narrow ===
+-- folded (by default), the last line of the board
+DEV TOOLS  building: Watch as its own card across the full width; columns end at their own height · 2 waiting                       [ Show ]
 
--- held: built and checked, it waits for the layout switch
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ TOOLS IN FLIGHT  work.md, built by hand                                                                                                  │
-│ Tools card and Tools in flight on the dev board                                                                                          │
-│ M · feature    tools-batch1    this stage since 00:24 · 3 min                                                                            │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ ┃━━━━━━━━━━━━ ━━━━━━━━━━━━━ │
-│ ✓ Build   58 min          built                                                                                                          │
-│ ✓ Check   9 min           passed                                                                                                         │
-│ ‖ Merge   –               waits for the layout switch                                                                                    │
-│ ◌ Live    –               after /reload-plugins or the runner's restart                                                                  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+-- open (Show): their In flight beside their Queue, each at its own height
+DEV TOOLS  building: Watch as its own card across the full width; columns end at their own height · 2 waiting                       [ Hide ]
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ IN FLIGHT  work.md, built by hand                                 │ │ QUEUE  1 building · 2 waiting                                      │
+│ Watch as its own card across the full width; columns end at thei… │ │  ⠋  Watch as its own card across the full width; …  building       │
+│ M · polish   building since 01:04 · 12 min                        │ │  1  The board reads the runner's state in TypeScr…  L · feature    │
+│ ━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━ ━━━━━━ ━━━━━━ │ │  2  The runner in TypeScript, in steps              XL · behaviour │
+│ ⠋ Build   12 min          the Watch card and the columns          │ ╰────────────────────────────────────────────────────────────────────╯
+│ ◌ Check   –               tests and the type check                │
+│ ◌ Merge   –               into the live folder                    │
+│ ◌ Live    –               after /reload-plugins or the runner's … │
+╰───────────────────────────────────────────────────────────────────╯
 
--- the Tools card, its place in a 140-column pane (the item in flight is no queue item once it waits to merge)
-╭────────────────────────────────────────────╮
-│ TOOLS  1–4 of 9                [ ▲ ] [ ▼ ] │
-│  1  The type check runs w…  S · behaviour  │
-│  2  Queue, not Next up      S · polish     │
-│  3  A green pulsing borde…  S · polish     │
-│  4  Queue grooming by its…  M · behaviour  │
-╰────────────────────────────────────────────╯
+-- held: built and checked, it waits to be merged
+DEV TOOLS  waits to merge: Tools card and Tools in flight on the dev board · 9 waiting                                              [ Hide ]
+╭───────────────────────────────────────────────────────────────────╮ ╭────────────────────────────────────────────────────────────────────╮
+│ IN FLIGHT  work.md, built by hand                                 │ │ QUEUE  9 waiting                                       [ ▲ ] [ ▼ ] │
+│ Tools card and Tools in flight on the dev board                   │ │  1  The type check runs with the board's checks     S · behaviour  │
+│ M · feature   waits to merge since 00:24 · 3 min                  │ │  2  Queue, not Next up                              S · polish     │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━ ┃━━━━━ ━━━━━━ │ │  3  A green pulsing border on the In flight cards…  S · polish     │
+│ ✓ Build   58 min          built                                   │ │  4  Queue grooming by itself                        M · behaviour  │
+│ ✓ Check   9 min           passed                                  │ ╰────────────────────────────────────────────────────────────────────╯
+│ ‖ Merge   –               waits for the layout switch             │
+│ ◌ Live    –               after /reload-plugins or the runner's … │
+╰───────────────────────────────────────────────────────────────────╯
+
+-- narrow, 95 columns: one over the other
+DEV TOOLS  building: Watch as its own card across the full width; columns end at thei… [ Hide ]
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ IN FLIGHT  work.md, built by hand                                                           │
+│ Watch as its own card across the full width; columns end at their own height                │
+│ M · polish   building since 01:04 · 12 min                                                  │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━┃━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ │
+│ ⠋ Build   12 min          the Watch card and the columns                                    │
+│ ◌ Check   –               tests and the type check                                          │
+│ ◌ Merge   –               into the live folder                                              │
+│ ◌ Live    –               after /reload-plugins or the runner's restart                     │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ QUEUE  1 building · 2 waiting                                                               │
+│  ⠋  Watch as its own card across the full width; columns end at their own …  building       │
+│  1  The board reads the runner's state in TypeScript; /progress becomes a …  L · feature    │
+│  2  The runner in TypeScript, in steps                                       XL · behaviour │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 
 === The gate on the Usage card: on (pauses at calendar + points), no pause (the pause point at or past where it turns off), off ===
 -- on

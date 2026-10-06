@@ -15,6 +15,7 @@ In the side column, under the Review queue.
 - **Auto-rebase**: Auto-rebase for this repo alone: your PRs there that fall behind main are rebased and pushed by
   themselves. Greyed while the **Auto-rebase** switch next to My PRs is off, which turns all off.
   [More](../my-prs/README.md#auto-rebase).
+- Each switch's **?** says what it does on and off, and its default (both on).
 - On a repo's tab only that repo shows.
 
 Add, remove or rename repos, and add a whole team's repos at once with a team preset: ⚙ Settings →

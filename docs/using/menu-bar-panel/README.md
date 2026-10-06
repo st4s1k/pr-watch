@@ -41,7 +41,8 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   first** (while every worker of its queue is busy), **Approve**, **Stop**, **End session**, **Copy prompt**, **Rebase now**, and **GitHub ↗**. A click on the row opens the PR
   on GitHub. Past 5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
 - A new release, with **Update**.
-- **Switches**: **Automatic review**, **Notifications**, **Auto-rebase my PRs**. A click anywhere on the row flips it.
+- **Switches**: **Automatic review**, **Notifications**, **Auto-rebase my PRs**. A click anywhere on the row flips it,
+  except on its **?**, which says what the switch does on and off, and its default (hover or tap).
 - **Rebase all behind (2)** in the my PRs caption, while two or more of yours are behind main; it asks in its rows.
 - **Menu**: **Open the dashboard** (⌘D), **Logs**, **Errors** (the open ones, inside the panel: **Acknowledge**,
   **Copy details**, **‹ Back**), **Sessions** (how many run, red with the rogue ones: opens the dashboard's

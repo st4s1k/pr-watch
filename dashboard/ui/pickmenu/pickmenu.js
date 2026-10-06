@@ -19,10 +19,9 @@ const pickMenu = (() => {
   const hoursRow = (hours, onHours) => {
     const save = (more, switched) => onHours(Object.assign({from: hours.from, to: hours.to, on: hours.on}, more), switched);
     return html`<div class="pm-hours" role="group" aria-label="Working hours">
-      <span id="pmHoursHead">Working hours</span>
-      <label class="switch small" title=${hours.on ? "Working hours on: checks slow down and reviews wait outside these hours. Switch off to work always"
-        : "Working hours off: always working, at any hour. Switch on to slow down and wait outside set hours"}>
-        <input type="checkbox" id="pmHoursOn" aria-labelledby="pmHoursHead" checked=${hours.on} onChange=${e => save({on: e.target.checked}, true)}/><span class="track"></span></label>
+      <span>Working hours<${switchHelp.Circle} id="working_hours"/></span>
+      <label class="switch small">
+        <input type="checkbox" id="pmHoursOn" aria-label="Working hours" checked=${hours.on} onChange=${e => save({on: e.target.checked}, true)}/><span class="track"></span></label>
       ${hours.on ? html`<span class="pm-times">
           ${timeField("pmFrom", "Working hours from (24 h)", hours.from, from => save({from}))}<span aria-hidden="true">–</span>
           ${timeField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>`

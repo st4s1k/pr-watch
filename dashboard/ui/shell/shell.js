@@ -15,8 +15,8 @@ const pageShell = (() => {
       <div class="every" id="everyPick">
         <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
         <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden>
-          <div class="msec" id="hoursHead">Working hours</div>
-          <div class="hours" id="autoHours" role="group" aria-labelledby="hoursHead">
+          <div class="msec" id="hoursHead">Working hours<${switchHelp.Circle} id="working_hours"/></div>
+          <div class="hours" id="autoHours" role="group" aria-label="Working hours">
             <label class="switch small" id="hoursSw"><input type="checkbox" id="hoursOn" aria-label="Working hours"/><span class="track"></span></label>
             <span class="times" id="hoursTimes"><input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck=${false}/>
             <span aria-hidden="true">–</span>
@@ -42,13 +42,14 @@ const pageShell = (() => {
   const controls = () => html`<div class="controls" id="controls">
     <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
-    <label class="switch" id="notifySw" title="A macOS notification for each new PR event and each error (a critical error always notifies)">
-      <input type="checkbox" id="notify"/><span class="track"></span><span>Notifications</span>
+    <label class="switch" id="notifySw">
+      <input type="checkbox" id="notify" aria-label="Notifications"/><span class="track"></span><span>Notifications<${switchHelp.Circle} id="notifications"/></span>
     </label>
     <span class="sep swsep"></span>
     <span class="auto">
       <label class="switch" id="autoSw">
-        <input type="checkbox" id="autoReview"/><span class="track"></span><span>Automatic review<span class="autocount" id="autoCount"></span></span>
+        <input type="checkbox" id="autoReview" aria-label="Automatic review"/><span class="track"></span><span>Automatic review<${switchHelp.Circle}
+          id="auto_review"/><span class="autocount" id="autoCount"></span></span>
       </label>
     </span>
     <span class="sep powsep"></span>
@@ -92,7 +93,7 @@ const pageShell = (() => {
   </div>`;
 
   const panelFoot = () => html`<div class="pmenu" id="panelFoot" role="group" aria-label="More">
-    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw" title="On: a PR of yours that falls behind main is rebased on it and pushed by itself, at each check"><input type="checkbox" data-rebase-switch="" aria-label="Auto-rebase my PRs"/><span class="track"></span>Auto-rebase my PRs</label></div>
+    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw"><input type="checkbox" data-rebase-switch="" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label></div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
       <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>

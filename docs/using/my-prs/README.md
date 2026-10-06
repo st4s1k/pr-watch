@@ -91,7 +91,8 @@ pr-watch carries each message to the side it is for.
 
 - **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default), sends nothing itself: on,
   each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on; one you
-  turned on stays there, also with nothing open, until you turn it off.
+  turned on stays there, also with nothing open, until you turn it off. The **?** after each switch's name says
+  what it does on and off, and its default.
 - A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself (the channel box says
   *"Auto-fix off for this PR: nothing is sent by itself"*), so you read its findings and mark what you do not want
   first; **Send to channel** is yours and still tells the session on the branch, which lists the findings and asks

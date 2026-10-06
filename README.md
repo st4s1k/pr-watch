@@ -51,7 +51,8 @@ The setup in full, what it needs and how to uninstall: [docs/install](docs/insta
 </p>
 
 The app is the dashboard in a window, and a menu-bar icon with the number of PRs waiting for you. A click on the icon
-opens a small panel: the controls, four counts and their PRs, each with its buttons, and the switches.
+opens a small panel: the controls, four counts and their PRs, each with its buttons, and the switches. The **?**
+after a switch's name, here and on the dashboard, says what it does on and off, and its default.
 
 | To | Do this |
 |---|---|

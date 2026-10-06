@@ -664,7 +664,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6Auto-rebaseEnable Auto-fix", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebase?Enable Auto-fix?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
@@ -855,8 +855,8 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-autofix-switch]')")
         box_js = "document.querySelector('[data-autofix-switch]')"
         self.assertEqual(page.js(f"[{box_js}.checked, {box_js}.closest('h2') === $('rebaseSw').parentElement,"
-                                 f" {box_js}.closest('.switch').textContent, !!{box_js}.closest('.switch').title]"),
-                         [False, True, "Enable Auto-fix", True], "off by default, next to Auto-rebase, its hover says what it does")
+                                 f" {box_js}.closest('.switch').textContent, {box_js}.closest('.switch').querySelector('.swhelp').dataset.help]"),
+                         [False, True, "Enable Auto-fix?", "auto_fix"], "off by default, next to Auto-rebase, its ? says what it does")
         fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
         page.click("[data-autofix-switch]")
         self.assertEqual(box.wait_for(fixing), {"on": True}, page.js("$('toastText').textContent"))
@@ -975,7 +975,7 @@ class Pages(unittest.TestCase):
                                      and "(dashboard: Repos switch)" in box.state_file("settings.log")), box.state_file("settings.log"))
         panel = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
         self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"), ["autoSw", "notifySw", "panelRebaseSw"])
-        self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase my PRs")
+        self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase my PRs?", "its name, then its ?")
         self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
         panel.click("#panelRebaseSw input")
         self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
@@ -1068,8 +1068,8 @@ class Pages(unittest.TestCase):
         switch = "document.querySelector('.minecard [data-autofix-pr=\"api#199\"]')"
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready=f"!!{switch}")
         self.assertEqual(page.js(f"[{switch}.checked, {switch}.closest('.switch').textContent, "
-                                 f"!!{switch}.closest('.foot'), !!{switch}.closest('.switch').title]"),
-                         [False, "Auto-fix", True, True], "off by default, in the card's foot, its hover says what it does")
+                                 f"!!{switch}.closest('.foot'), {switch}.closest('.switch').querySelector('.swhelp').dataset.help]"),
+                         [False, "Auto-fix?", True, "pr_auto_fix"], "off by default, in the card's foot, its ? says what it does")
         self.assertFalse(os.path.exists(told), "nothing goes by itself")
         page.click('.minecard [data-autofix-pr="api#199"]')
         page.wait("$('toastText').textContent.startsWith('api #199: Auto-fix on: f1, f3 go to its Claude session now')")
@@ -1238,7 +1238,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2Auto-rebaseEnable Auto-fix", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebase?Enable Auto-fix?", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -2371,7 +2371,7 @@ class Pages(unittest.TestCase):
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu .msec')].map(e => e.textContent)"),
-                         ["Working hours", "inside: check every", "outside: check every"])
+                         ["Working hours?", "inside: check every", "outside: check every"])
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu .sel')].map(b => [b.textContent, !!b.dataset.after, b.getAttribute('aria-current')])"),
                          [["1 min", False, "true"], ["1 hour", True, "true"]], "each list's own in force lit")
         self.assertEqual(page.js("[document.querySelectorAll('#everyMenu [role=menuitem]').length, document.activeElement.textContent,"
@@ -2393,7 +2393,7 @@ class Pages(unittest.TestCase):
         page.wait("!state.watcher.afterHours")
         self.assertEqual(page.js(pill), ["every 1m▾", False, False])
         self.assertEqual(page.js("[[...document.querySelectorAll('#everyMenu .msec')].map(e => e.textContent), document.querySelectorAll('#everyMenu [role=menuitem]').length]"),
-                         [["Working hours", "check every"], 6], "one list")
+                         [["Working hours?", "check every"], 6], "one list")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         self.assertLess(page.js("$('autoHours').getBoundingClientRect().height"), 34, "the switch and its words keep to one line")
@@ -2404,8 +2404,8 @@ class Pages(unittest.TestCase):
         page.wait("!document.getElementById('everyMenu').hidden")
         page.js("$('hoursOn').focus(); 0")
         self.assertFalse(page.js("$('everyMenu').hidden"), "the hours' switch takes the focus inside the menu")
-        self.assertEqual(page.js("[...$('everyMenu').querySelectorAll('[tabindex=\"0\"]')].map(b => b.textContent)"), ["1 min"],
-                         "Tab reaches the list at the one in force")
+        self.assertEqual(page.js("[...$('everyMenu').querySelectorAll('[tabindex=\"0\"]')].map(b => b.textContent)"), ["?", "1 min"],
+                         "Tab reaches the hours' ? and the list at the one in force")
         page.js("$('gearBtn').focus(); 0")
         self.assertTrue(page.js("$('everyMenu').hidden"), "the focus left the menu: closed")
         page.call("Emulation.clearDeviceMetricsOverride", {})
@@ -6862,7 +6862,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("Math.max(...[...document.querySelectorAll('.pr')].map(r => r.offsetHeight))"), 26, "one line a row")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot .mi')].filter(e => e.getClientRects().length)"
                                  ".map(e => e.textContent.trim().replace(/\\s+/g, ' ').replace(/\\d+$/, ''))"),
-                         ["Automatic review", "Notifications", "Auto-rebase my PRs", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
+                         ["Automatic review?", "Notifications?", "Auto-rebase my PRs?", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
         self.assertTrue(page.js("$('panelQuitRow').hidden"), "a browser has no app to quit")
         self.assertEqual(page.js("[$('panelDash').getAttribute('href'), $('panelSettings').getAttribute('href')]"),
                          [f"/?t={self.token}", f"/?t={self.token}#settings"])
@@ -7052,9 +7052,9 @@ class Pages(unittest.TestCase):
                 " && (e.getBoundingClientRect().right > o.right - 11 || e.getBoundingClientRect().left < o.left + 11)).map(e => e.className || e.tagName); })($('everyMenu'))")
         line = "manual 1m 5m 15m 30m 1h duration"
         for hours, want, lit in (
-                ("{on: false, from: '08:00', to: '19:00'}", ["Working hoursoff: the same at any hour", "pm-sep", "Check every", line], ["manual"]),
+                ("{on: false, from: '08:00', to: '19:00'}", ["Working hours?off: the same at any hour", "pm-sep", "Check every", line], ["manual"]),
                 ("{on: true, from: '08:00', to: '19:00', window: '08:00–19:00', active: true, afterEvery: 3600}",
-                 ["Working hours–", "pm-sep", "During hours", line, "After hours", line], ["manual", "1h"])):
+                 ["Working hours?–", "pm-sep", "During hours", line, "After hours", line], ["manual", "1h"])):
             with self.subTest(hours=hours):
                 page.js(f"state.autoReview.hours = {hours}; closeEveryMenu(false); render(); 0")
                 page.click("#everyBtn")

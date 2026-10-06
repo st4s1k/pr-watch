@@ -6,13 +6,12 @@
 // empty span with data-autofix, a card's foot one from slot(). The page's state, act, esc and when.
 const autofixUi = (() => {
   const {html, render} = htmPreact;
-  const ENABLE = "On: each of your PRs with open findings gets its own Auto-fix switch, off until you turn it on. Nothing is sent by itself before that: read a PR's findings, mark what you do not want, then turn its Auto-fix on. Off hides them and stops what they send; on again, each is as you left it.";
-  const ONE = "On: this PR's open findings go to the Claude session on its branch now, then each new one by itself; it fixes them in your checkout, runs the repo's tests and stages the change (git add); it never commits or pushes: both stay yours. Off: nothing goes by itself; Send to channel still sends one, to read.";
 
   function AutoFix({on, onFlip, pr, said}) {           // pr: a card's ("api#199"), else the title's
-    return html`<label class="switch small" title=${pr ? ONE : ENABLE}><input type="checkbox"
+    return html`<label class="switch small"><input type="checkbox"
       data-autofix-switch=${pr ? undefined : ""} data-autofix-pr=${pr} aria-label=${pr ? `Auto-fix ${pr}` : "Enable Auto-fix"}
-      checked=${on} onChange=${e => onFlip(e.currentTarget)}/><span class="track"></span>${pr ? "Auto-fix" : "Enable Auto-fix"}</label>${said
+      checked=${on} onChange=${e => onFlip(e.currentTarget)}/><span class="track"></span><span>${pr ? "Auto-fix" : "Enable Auto-fix"}<${
+      switchHelp.Circle} id=${pr ? "pr_auto_fix" : "auto_fix"}/></span></label>${said
       && html`<span class="fixsent">${said}</span>`}`;
   }
 

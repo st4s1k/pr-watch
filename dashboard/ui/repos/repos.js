@@ -9,13 +9,14 @@ const repoList = (() => {
       ${r.error && html`<span class="err" title=${r.error}>!</span>`}
       <span class="count">${`${r.open} open${r.asOf && " · as of " + r.asOf}`}</span>
       <span class="spacer"></span>
-      <label class="switch small" title=${"Automatic review for " + r.name}>
-        <input type="checkbox" data-auto-repo=${r.name} checked=${r.autoReview}
-          onChange=${e => onSwitch("review", r.name, e.target.checked, e.target.closest(".switch"))}/><span class="track"></span>Auto review</label>
-      <label class=${"switch small" + (r.rebasing ? "" : " dim")} title=${`Auto-rebase for ${r.name}: your PRs there behind main are rebased and pushed`
-        + (r.rebasing ? "" : ", once Auto-rebase next to My PRs is on")}>
-        <input type="checkbox" data-rebase-repo=${r.name} checked=${r.autoRebase}
-          onChange=${e => onSwitch("rebase", r.name, e.target.checked, e.target.closest(".switch"))}/><span class="track"></span>Auto-rebase</label>
+      <label class="switch small">
+        <input type="checkbox" data-auto-repo=${r.name} aria-label=${"Auto review for " + r.name} checked=${r.autoReview}
+          onChange=${e => onSwitch("review", r.name, e.target.checked, e.target.closest(".switch"))}/><span
+          class="track"></span><span>Auto review<${switchHelp.Circle} id="repo_auto_review"/></span></label>
+      <label class=${"switch small" + (r.rebasing ? "" : " dim")}>
+        <input type="checkbox" data-rebase-repo=${r.name} aria-label=${"Auto-rebase for " + r.name} checked=${r.autoRebase}
+          onChange=${e => onSwitch("rebase", r.name, e.target.checked, e.target.closest(".switch"))}/><span
+          class="track"></span><span>Auto-rebase<${switchHelp.Circle} id="repo_auto_rebase"/></span></label>
     </div>`);
   }
 

@@ -41,6 +41,20 @@ The full suite: three tests job runs under 15 min, or cut more.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **Background reviews' git and gh steps are refused though git and gh are on their list.** *(S · bug)* The maintainer
+   (2026-10-06) pasted the Errors record "Background review of trading #190: a step was refused: git -C <its own
+   checkout> log --oneline -3"; the call had its " — to <why>" description, and Claude Code answered "Permission to
+   use Bash has been denied because Claude Code is running in don't ask mode": no allow rule matched, though
+   bin/background.py allowed_tools() has Bash(git *) and Bash(gh *). Across the review sessions' logs
+   (~/.claude/projects/*pr-watch-checkouts*/*.jsonl, 2026-10-06): `git -C <path> …` refused 30 of 72 (13 of them
+   inside the session's own folder), other git 52 of 2721 (git grep with a quoted pathspec, git blame -L with a
+   regex, git fetch), gh 21 of 1493 (gh run view, gh pr list --repo, gh api graphql mutations). Find the rule Claude
+   Code applies (a short headless test in dontAsk mode with the same --allowedTools: which of these spellings it
+   refuses and why: paths outside the session's folder, -C, a quoted glob, a write such as fetch) and fix the list or
+   the flags (an --add-dir for the reference repos the prompt names, the checkout itself) so every step the review
+   prompt asks for runs; what must stay refused stays (writes outside the record and the session folder). Tests:
+   allowed_tools() and the launch flags cover each spelling found; the Errors panel gets no record for them.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

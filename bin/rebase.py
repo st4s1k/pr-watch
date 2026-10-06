@@ -1,7 +1,7 @@
 """Auto-rebase: a PR of yours that fell behind main is rebased on main and pushed, by the watcher's check (one at a
-time, after its GitHub reads), while Auto-rebase is on (auto_rebase.on, off by default: the switch next to "My PRs")
-and on for its repo (repos[].auto_rebase.on: the repo's switch in Repos, on unless turned off). Every check while it
-is on rebases each PR of yours that is behind main, also one that was behind already. Rebase now (bin/rebasenow.py)
+time, after its GitHub reads), while Auto-rebase is on (auto_rebase.on, off by default: the switch next to "My PRs",
+one for every repo; a repos[].auto_rebase.on an earlier version wrote is ignored). Every check while it is on rebases
+each PR of yours that is behind main, also one that was behind already. Rebase now (bin/rebasenow.py)
 runs the same steps once, whatever the switches say; one run at a time (turn()).
 
 Only a PR of yours whose base is the default branch, from a branch of the same repo (a fork's is left alone),
@@ -52,14 +52,9 @@ SOURCE = "auto-rebase"                                 # its records in errors.l
 AUTH = {}                                              # git's environment for the clone: gh as the credential helper
 
 
-def on(config, repo=None):
-    """Auto-rebase on (the switch next to My PRs) and, with repo, on for that repo (its own switch, in Repos: on
-    unless turned off there)."""
-    return bool((config.get("auto_rebase") or {}).get("on")) and (repo is None or repo_on(repo))
-
-
-def repo_on(repo):
-    return (repo.get("auto_rebase") or {}).get("on") is not False
+def on(config):
+    """Auto-rebase on: the switch next to My PRs, for every repo."""
+    return bool((config.get("auto_rebase") or {}).get("on"))
 
 
 @contextlib.contextmanager

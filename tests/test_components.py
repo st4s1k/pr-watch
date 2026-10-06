@@ -133,10 +133,9 @@ class Components(unittest.TestCase):
         rows = page.js("repoList.slice([{name: 'a', url: 'u', prs: [{}, {}], asOf: '2026-10-03T12:00:00Z'},"
                        " {name: 'b', error: 'HTTP 502', stale: true, asOf: '2026-10-03T12:00:00Z', autoReview: false}],"
                        " null, iso => 'at ' + iso.slice(11, 16))")
-        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False,
-                                 "autoRebase": True, "rebasing": False},
-                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True,
-                                 "autoRebase": True, "rebasing": False}])
+        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False},
+                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True}],
+                         "no Auto-rebase per repo: the switch next to My PRs is for every repo")
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
 
     def test_the_cover_says_why_only_when_something_is_wrong(self):
@@ -561,7 +560,7 @@ class Components(unittest.TestCase):
 
         last = "[...document.querySelectorAll('#repoList .swhelp')].pop()"   # the side column's right edge
         page.js(over.format(last))
-        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_rebase')")])
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_review')")])
         self.assertTrue(page.js(inside), "kept inside the window at its right edge")
         self.assertEqual(page.js("[...document.querySelectorAll('.switch')].filter(s => !s.closest('#settings')"
                                  " && !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["hoursOn"],

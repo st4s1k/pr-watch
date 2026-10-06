@@ -668,8 +668,8 @@ def run_conflicts():
 
 def run_rebases():
     """Step 5: Auto-rebase (bin/rebase.py), after the check's reads and the review starts: each PR of yours behind
-    main is rebased and pushed, one at a time, never one a private review runs on now. Only while Auto-rebase is on,
-    and on for that repo (as config.json says now), inside the working hours (automatic work), not shut down (also
+    main is rebased and pushed, one at a time, never one a private review runs on now. Only while Auto-rebase is on
+    (as config.json says now), inside the working hours (automatic work), not shut down (also
     checked before each PR), and where gh posts as you. Never stops the cycle: a failure is one error record."""
     if dry_run or off_meanwhile():
         return
@@ -678,10 +678,10 @@ def run_rebases():
     if not rebase.on(settings) or not prwatch.working_hours(settings, prwatch.clock().astimezone())["active"]:
         return
     sessions = background.listing(CONFIG)["sessions"]
-    switched = {entry["name"] for entry in settings["repos"] if rebase.repo_on(entry)}   # each repo's switch, as now
+    watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
     for repo in CONFIG["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
         name, mine = repo["name"], REBASE.get(repo["name"], (repo, []))[1]
-        if {f"{name} watch", f"{name} login"} - RAN_OK or name not in switched:   # gh posts as someone else: no push
+        if {f"{name} watch", f"{name} login"} - RAN_OK or name not in watched:   # gh posts as someone else: no push
             continue
         try:
             rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=off_meanwhile,

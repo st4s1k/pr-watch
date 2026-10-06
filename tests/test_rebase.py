@@ -408,36 +408,37 @@ class KeepsReview(unittest.TestCase):
 
 
 class RebaseNow(unittest.TestCase):
-    """Item: "Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch": a repo's own switch, the
-    turn a Rebase now and the watcher share, your local branch following the push, and Rebase now itself."""
+    """Item: "Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch" (the switches per repo went
+    with "Auto-rebase has one switch, not one per repo"): an old one ignored, the turn a Rebase now and the watcher
+    share, your local branch following the push, and Rebase now itself."""
     pr = staticmethod(Rebase.pr)
     setUp, branch, remote_head, cycle, results, comments = (
         Rebase.setUp, Rebase.branch, Rebase.remote_head, Rebase.cycle, Rebase.results, Rebase.comments)
 
-    def test_a_repo_whose_own_switch_is_off_is_left_alone_and_the_switch_keeps_its_check(self):
-        """Item: "Auto-rebase: Rebase now, per-repo switches". Global on, the repo's switch off: nothing rebases."""
+    def test_an_old_switch_per_repo_is_ignored_and_none_can_be_set(self):
+        """Item: "Auto-rebase has one switch, not one per repo" (the maintainer: "just my prs autorebase that's it").
+        Auto-rebase on, a repos[].auto_rebase.on: false an earlier version wrote: the repo is rebased all the same;
+        set-auto-rebase with a repo is refused and writes nothing (it never turns Auto-rebase off everywhere)."""
         flip = lambda *args: self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "prwatch.py"), "set-auto-rebase", *args])
-        self.box.edit_config(lambda c: c["repos"][0].update(auto_rebase={"check": "true"}))
-        self.assertEqual(flip("false", "api").stdout.strip(), "Auto-rebase off for api")
-        repo = lambda: json.loads(self.box.read("config.json"))["repos"][0]
-        self.assertEqual(repo()["auto_rebase"], {"check": "true", "on": False})
+        self.box.edit_config(lambda c: c["repos"][0].update(auto_rebase={"check": "true", "on": False}))
+        before = self.box.read("config.json")
+        refused = flip("false", "api")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("Auto-rebase has no switch per repo", refused.stderr)
+        self.assertEqual(self.box.read("config.json"), before)
         self.box.push_to("acme/api", {"other.txt": "x\n"})
         self.cycle()
-        self.assertEqual((self.remote_head(), self.comments(), self.results()), (self.head, [], {}))
-        flip("true", "api")
-        self.assertEqual(repo()["auto_rebase"], {"check": "true"}, "on is the default: not written")
-        self.cycle()
-        self.assertNotEqual(self.remote_head(), self.head)
+        self.assertNotEqual(self.remote_head(), self.head, "rebased: the old switch is not read")
+        self.assertEqual(self.results()["199"]["state"], "rebased", self.results())
 
-    def test_a_settings_save_keeps_a_repo_s_switch_off_and_its_check_and_drops_on(self):
+    def test_a_settings_save_keeps_a_repo_s_check_and_drops_its_old_switch(self):
         code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, setup; raw = prwatch.read_raw();"
                 " raw['repos'] = [dict(raw['repos'][0], auto_rebase={'on': False, 'check': ' make test '}),"
                 " dict(raw['repos'][0], name='api2', auto_rebase={'on': True}),"
                 " dict(raw['repos'][0], name='api3', auto_rebase={'on': False})];"
                 " errors, clean = setup.validate(raw); print(json.dumps([errors, [r.get('auto_rebase') for r in clean['repos']]]))")
         result = self.box.run(["/usr/bin/python3", "-c", code])
-        self.assertEqual(json.loads(result.stdout or "null"), [{}, [{"check": "make test", "on": False}, None, {"on": False}]],
-                         result.stderr)
+        self.assertEqual(json.loads(result.stdout or "null"), [{}, [{"check": "make test"}, None, None]], result.stderr)
 
     def test_the_watcher_waits_while_a_rebase_now_holds_the_turn(self):
         import fcntl
@@ -505,7 +506,7 @@ class RebaseNow(unittest.TestCase):
         """Rebase now: the dialog's facts read now (branch, head, main, how far behind, the approvals, the check), the
         ones it leaves alone named; then the run, with Auto-rebase off everywhere: pushed, commented, summed up."""
         box = self.box
-        box.edit_config(lambda c: (c.update(auto_rebase={"on": False}), c["repos"][0].update(auto_rebase={"on": False, "check": "true"})))
+        box.edit_config(lambda c: (c.update(auto_rebase={"on": False}), c["repos"][0].update(auto_rebase={"check": "true"})))
         main = box.push_to("acme/api", {"other.txt": "x\n"}, "Add other (#12)")
         box.repo("acme/api", lambda d: (d.update(main_sha=main, behind={self.head: 1}), self.pr(d).update(latestReviews=[
             {"author": {"login": "lena"}, "state": "APPROVED"}, {"author": {"login": "james"}, "state": "COMMENTED"}])))

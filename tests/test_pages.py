@@ -925,12 +925,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
-    def test_rebase_now_asks_first_and_the_switches_per_repo_and_in_the_panel(self):
+    def test_rebase_now_asks_first_and_the_one_switch_in_the_panel(self):
         """Item: "Auto-rebase: Rebase now, per-repo switches, the panel row, the local branch". Rebase now on a card
         behind main asks first (the push, main, what follows, the check; Cancel focused, a red Rebase), then sends the
-        press; the card says Rebasing… while it runs. Two behind: Rebase all behind (2) in the title. A repo's own
-        switch in Repos saves repos[].auto_rebase.on. The panel: Auto-rebase my PRs after Notifications, Rebase now on
-        the row."""
+        press; the card says Rebasing… while it runs. Two behind: Rebase all behind (2) in the title. Item: "Auto-rebase
+        has one switch, not one per repo": Repos has no Auto-rebase switch and the server takes no repo's. The panel:
+        Auto-rebase my PRs after Notifications, Rebase now on the row."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -973,11 +973,12 @@ class Pages(unittest.TestCase):
                                  " document.querySelector('.band.mine h2 [data-rebaseall]').dataset.rebaseall,"
                                  " document.querySelector('.band.mine .rbsum').textContent.replace(/· .*:/, '· t:')]"),
                          ["Rebase all behind (2)", "api#199 api#300", "Rebase now · t: 1 rebased"])
-        page.click('#repoList input[data-rebase-repo="api"]')
-        repo = lambda: json.loads(box.read("config.json"))["repos"][0]
-        self.assertTrue(box.wait_for(lambda: repo().get("auto_rebase") == {"check": "make test", "on": False}), repo())
-        self.assertTrue(box.wait_for(lambda: "repos.api.auto_rebase" in box.state_file("settings.log")
-                                     and "(dashboard: Repos switch)" in box.state_file("settings.log")), box.state_file("settings.log"))
+        self.assertEqual(page.js("[...document.querySelectorAll('#repoList .repo-line')].map(l => [...l.querySelectorAll('input')]"
+                                 ".map(i => i.getAttribute('aria-label')))"), [["Auto review for api"], ["Auto review for web"]],
+                         "Repos: Auto review alone, Auto-rebase is the switch next to My PRs")
+        before = box.read("config.json")
+        refused = page.js("api.post('/api/action', {action: 'repo-auto-rebase-off', repo: 'api'}).then(b => b.error || b.message)")
+        self.assertEqual((refused, box.read("config.json")), ("unknown action", before))
         panel = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
         self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"),
                          ["autoSw", "notifySw", "panelRebaseSw", "panelMineReviewSw"])
@@ -3458,7 +3459,8 @@ class Pages(unittest.TestCase):
         searches your repos, or takes an owner/name as typed. At phone width nothing runs off the side."""
         box = Sandbox()
         self.addCleanup(box.close)
-        box.edit_config(lambda c: c["repos"][1].update(repo="acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off"))
+        box.edit_config(lambda c: (c["repos"][1].update(repo="acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off"),
+                                   c["repos"][0].update(auto_rebase={"check": "make test", "on": False})))   # an earlier version's
         os.makedirs(os.path.join(box.home, "code", "api", ".git"))
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
@@ -3470,8 +3472,9 @@ class Pages(unittest.TestCase):
                         " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
                         " Math.round(l.querySelector('[data-r=auto_review]').getBoundingClientRect().x)])")
         self.assertEqual([line[:4] for line in lines],
-                         [["api", "acme/api", True, ["Auto review", "Auto-rebase"]],
-                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review", "Auto-rebase"]]])
+                         [["api", "acme/api", True, ["Auto review"]],
+                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review"]]],
+                         "Auto-rebase has one switch, in Reviews and next to My PRs: none per repo")
         self.assertEqual(len({line[4] for line in lines}), 1, "the switches line up")
         self.assertEqual(page.js("document.getElementById('repoCount').textContent"), "2 watched")
 
@@ -3547,8 +3550,9 @@ class Pages(unittest.TestCase):
         page.wait("!document.getElementById('settings').classList.contains('open')")
         with open(box.config) as source:
             saved = json.load(source)["repos"]
-        self.assertEqual([(r["repo"], r["name"], r.get("folder")) for r in saved],
-                         [("acme/api", "core", "~/code/api"), ("acme/web", "web", None)])
+        self.assertEqual([(r["repo"], r["name"], r.get("folder"), r.get("auto_rebase")) for r in saved],
+                         [("acme/api", "core", "~/code/api", {"check": "make test"}), ("acme/web", "web", None, None)],
+                         "an old Auto-rebase switch per repo is dropped on Save, its check kept")
         self.assertEqual(page.errors(), [])
 
     def test_settings_open_with_what_is_already_wrong_marked(self):

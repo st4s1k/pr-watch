@@ -1996,7 +1996,7 @@ function renderPager(view) {
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, !!(state.autoRebase || {}).on)); renderTimeline(); mineSwitches.bind();
+  renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when)); renderTimeline(); mineSwitches.bind();
   renderCover(); if (tourShown()) tourExample();
   store.put("sessions", state.sessions || {});          // ui/sessions/: the Sessions link's and the panel row's count
   if (termNow) termNewer();
@@ -3082,8 +3082,8 @@ if (PANEL) {
   new ResizeObserver(panelSize).observe($("page"));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
 }
-repoList.mount($("repoList"), (kind, repo, on, control) =>   // a switch the server refused (or did not take) goes back
-  act(`repo-auto-${kind}-${on ? "on" : "off"}`, control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
+repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server refused (or did not take) goes back
+  act(`repo-auto-review-${on ? "on" : "off"}`, control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
 wake();
 load();
 
@@ -3119,7 +3119,7 @@ const FIELDS = [
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
-  ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. The switch next to My PRs does the same.", "reviews"],
+  ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. One switch for every repo, the same as the one next to My PRs.", "reviews"],
   ["auto_review.mine.on", "Auto-review my PRs", "checkbox", "Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off: none starts by itself and the ones in the queue leave it; Review now on a My PRs card still runs one. Automatic review off stops these too. The switch next to My PRs does the same.", "reviews"],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
@@ -3231,7 +3231,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   const extra = {
     reviews: reviewModels.field({rules: cfgRules, value: key => inForce(cfg, key), help: helpHtml}),   // ui/reviewmodels/
     repos: `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
-    <div class="help">The repos whose PRs you review. Each switch works per repo.</div>
+    <div class="help">The repos whose PRs you review. Auto review works per repo.</div>
     <div class="help legend"><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
     ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}
     <div class="rlist"><div id="repoRows">` + (cfg.repos || []).map((r, i) => repoLine(r, errors["repos." + i], inForce(cfg, "github_host"))).join("") + `</div>
@@ -3912,8 +3912,8 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
 function wireRemove(rows) {                             // a repo taken out is an edit too (Settings shows Save)
   rows.querySelectorAll(".remove").forEach(b => b.onclick = () => { b.closest(".repo-row").remove(); rows.dispatchEvent(new Event("input", {bubbles: true})); });
 }
-// Settings → Repos: one line per repo (its short name, the full owner/name under it, its two switches with their
-// labels); ⋯ opens the rest in place. Stop watching greys the line with Undo; Save or Close decides, as every edit
+// Settings → Repos: one line per repo (its short name, the full owner/name under it, its Auto review switch with its
+// label); ⋯ opens the rest in place. Stop watching greys the line with Undo; Save or Close decides, as every edit
 let lineSeq = 0;                                        // ids that tie a ⋯ to its details
 function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
   const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
@@ -3921,7 +3921,7 @@ function repoLine(r, err, host) {                       // host: the default one
     value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err">${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
   return `<div class="rline"${toldAttr(err)} data-repo="${esc(r.repo || "")}">
     <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
-      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label><label class="switch small" title="Auto-rebase my PRs when main moves, here, while Auto-rebase (next to My PRs) is on"><input type="checkbox" data-r="auto_rebase_on" ${(r.auto_rebase || {}).on !== false ? "checked" : ""}><span class="track"></span>Auto-rebase</label></div>
+      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
       <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
     <div class="rdetails" id="${id}_d" ${where ? "" : "hidden"}>
       ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
@@ -4038,8 +4038,8 @@ function readForm() {
     if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
     const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
     const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
-    const rb = Object.assign({}, entry.auto_rebase, {check: get("rebase_check") ? get("rebase_check").value.trim() : "", on: get("auto_rebase_on").checked ? "" : false});
-    Object.keys(rb).forEach(k => rb[k] === "" && delete rb[k]); if (Object.keys(rb).length) entry.auto_rebase = rb; else delete entry.auto_rebase;   // Auto-rebase
+    const check = get("rebase_check") ? get("rebase_check").value.trim() : "";   // Auto-rebase's check; its old switch per
+    if (check) entry.auto_rebase = {check}; else delete entry.auto_rebase;        // repo ("on") goes on Save
     return entry;
   }).filter(r => r.repo || r.name);
   return cfg;
@@ -4270,7 +4270,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, by itself; your PRs built on a rebased one follow it."},
+  {at: '[data-tab=":mine"]', title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Findings open a channel by itself; nothing goes to your Claude session by itself: with Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the session on that branch now, then each new one, and it fixes and stages them. A review with nothing left to answer ends its session by itself. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, next to the title, by itself in every repo; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
@@ -4293,7 +4293,7 @@ const TOUR = [[
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#autoHours", menu: true, title: "Working hours.", text: "In the check menu of the status chip. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "All shows every repo you watch; a repo's tab shows only its PRs."},
-  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switches for automatic review and Auto-rebase. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
   {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
     example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
       draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),

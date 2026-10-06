@@ -68,10 +68,10 @@ const rebaseUi = (() => {
   }
 
   function note(pr) {                                   // on this head: why it was not rebased (red), or that Auto-rebase comes
-    const x = pr.rebase, ar = state.autoRebase || {}, repo = (state.repos || []).find(r => r.name === pr.repo) || {};
+    const x = pr.rebase, ar = state.autoRebase || {};
     if (x && x.state === "skipped") return `<span class="rbskip">Not rebased: ${esc(x.text.replace(/^not rebased: /, ""))} (${esc(when(x.at))})</span>${x.detail
       ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
-    if (!ar.on || repo.autoRebase === false || !able(pr) || run().includes(keyOf(pr))) return "";   // never by itself
+    if (!ar.on || !able(pr) || run().includes(keyOf(pr))) return "";   // never by itself
     const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
     const comes = w.off ? "once you power on" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
       : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";

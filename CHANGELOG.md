@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.3 · 2026-10-06
 
 ### The test that a recheck in an open window ends with the window passes again
 - **Fixed** The test that a recheck asked in a review's open window is ended when the window closes lost its second

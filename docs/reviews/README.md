@@ -241,9 +241,10 @@ makes theirs wait, and theirs never make yours wait.
   smallest first. One that runs is never stopped.
 - With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
-- Its session gets a list of its own: the skill, reading files, `gh pr view`, `gh pr diff`, `gh pr checks`, git's
-  reading commands, `watch-prs.py self-start` and `self-end`, and writing only in `<state_dir>/self-review/<repo>/`.
-  No claim, no lock, no comment, no approval: nothing reaches GitHub.
+- Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
+  view`, git's reading commands (`git grep` is not one: its `-O` runs a command), `watch-prs.py self-start` and
+  `self-end`, and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
+  nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
 - With automatic review on, the watcher puts every PR of yours in the queue once per head: one never reviewed there (a

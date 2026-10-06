@@ -52,8 +52,9 @@ the findings are for them alone, so nothing goes to GitHub. Why: the maintainer,
 user is leaving themselves comments".
 
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
-  session may run only `gh pr view`, `gh pr diff`, `gh pr checks`, git's reading commands (`git fetch` plain, no
-  `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
+  session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view`, git's reading commands in its folder
+  (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: the Grep tool, or `git show <commit>:<path>`),
+  `refs.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
   findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the
@@ -317,11 +318,13 @@ waits; the old flow stays for a Mac without tmux.
 **In a background session: one plain command per Bash call.** It runs in don't-ask mode: a Bash call that is not
 on its fixed list is refused, and nobody is there to allow it. A compound command never matches the list: `;`,
 `&&`, a pipe into another command, `$(...)`, a `VAR=value` in front, a heredoc. Why: on one pass six steps were
-refused this way; the session found another way for five, but its finished lock stayed on the PR in full. So each
-call is one command with its values written in: `<owner/repo>`, `<pr>` and `<session>` from the prompt, `<repo>`
-its short name there, `<watch-prs.py>`, `<review-status.py>` and `<refs.py>` the paths the prompt gives for
-pr-watch's scripts, written exactly as it spells them (quoted when they have a space; never a path built from a
-folder: the list does not match it), and what an earlier call printed (`<head>`, `<marker-id>`).
+refused this way; the session found another way for five, but its finished lock stayed on the PR in full. A
+backslash before a space is refused whatever the list says (seen live: `git blame -L /a\ ==\ b/,+1`): quote that
+argument (`-L '/a == b/,+1'`). So each call is one command with its values written in: `<owner/repo>`, `<pr>` and
+`<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>` and `<refs.py>`
+the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they have a space;
+never a path built from a folder: the list does not match it), and what an earlier call printed (`<head>`,
+`<marker-id>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
 there first. Search with the Grep tool; look for files and folders with the Glob tool (a pattern like

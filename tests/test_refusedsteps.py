@@ -1,0 +1,117 @@
+"""A background review's git and gh steps that Claude Code refused though git and gh were on its list (the review
+sessions' logs, 2026-10-06; each refused step is a warning in the Errors panel). Tried in don't-ask mode with Claude
+Code 2.1.291:
+- a private review's list (bin/selfreview.py) had no `git ls-tree`, `gh pr list` or `gh run view`: now on it;
+- `git -C <its own folder> log` matched no `git log *` rule: its prompt says git runs in its folder, no -C (a rule
+  per folder and command would also take a big part of what tmux takes: it refuses a command over about 16 KB);
+- `git -C <reference repo> grep` was refused in a full review with Bash(git *) on its list (a folder outside the
+  session's): both prompts say git runs in the session's folder, the reference repos only through refs.py (the
+  skill's rule);
+- `git blame -L /a\\ ==\\ b/` was refused whatever the list (a backslash before a space); quoted, it runs: both
+  prompts and the skill say to quote.
+git grep stays off a private review's list: its -O<pager> runs a command, also bundled (-nO<pager>) or abbreviated
+(--op=<pager>), and no denied rule can catch the bundle. No sandbox: the lists, matched as the other list tests match
+a rule (fnmatch), and the prompts."""
+import fnmatch
+import os
+import shlex
+import sys
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import background  # noqa: E402
+import selfreview  # noqa: E402
+
+APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
+STATE = "/Users/me/Library/Application Support/PR Watch/state"
+API = {"name": "api", "repo": "acme/api", "host": "github.com"}
+SESSION = "b1b2b3b4-0000-4000-8000-000000000199"
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def matches(command, rules):
+    """True when `command` matches one of the Bash(...) rules."""
+    return any(fnmatch.fnmatchcase(command, rule[5:-1]) for rule in rules if rule.startswith("Bash("))
+
+
+class PrivateReview(unittest.TestCase):
+    """Its list stays tight (nothing to GitHub, nothing written outside its findings): each reading step seen refused
+    gets its exact spelling, never a broader rule (DECISIONS "A background session's allowed list stays tight")."""
+
+    def setUp(self):
+        self.config = {"state_dir": STATE}
+        self.rules = selfreview.allowed_tools(self.config, "api", background.spelled, APP, 199)
+        self.denied = selfreview.denied_tools(background.spelled)
+
+    def runs(self, command):
+        return matches(command, self.rules) and not matches(command, self.denied)
+
+    def test_its_reading_steps_seen_refused_now_run(self):
+        for command in ("git ls-tree --name-only HEAD src/", "git ls-tree HEAD",
+                        "gh pr list -R acme/api --state merged --search ABC-7 --json number,title",
+                        'gh pr list --repo acme/api --search "17 18 in:number" --state all --json number',
+                        "gh run view 4242 --repo acme/api --json status,conclusion",
+                        "git log --oneline -3", f"git show {SHA}:docs/adr-1.md",
+                        "git blame -s -L '/x == null/,+1' HEAD -- Retry.java"):
+            with self.subTest(command=command):
+                self.assertTrue(self.runs(command))
+
+    def test_what_must_stay_refused_stays(self):
+        for command in ("git -C /Users/me/elsewhere log", "git -C /refs/architecture checkout main",
+                        "git checkout main", "git pull", "git reset --hard", "git fetch --upload-pack=x origin",
+                        "git grep -nOecho x", "git grep --op=echo x",
+                        "gh pr comment 7 --body x", "gh pr review 7 --approve", "gh run rerun 4242",
+                        "gh run cancel 4242", "gh api graphql -f query='mutation { x }'"):
+            with self.subTest(command=command):
+                self.assertFalse(self.runs(command))
+        for command in ("git diff --output=/Users/me/.zshrc", "git ls-tree --output=/x HEAD"):
+            with self.subTest(command=command):
+                self.assertTrue(matches(command, self.rules) and matches(command, self.denied),
+                                "an allowed start, refused by its option")
+
+    def test_its_prompt_names_what_runs_and_the_refs_script_as_the_list_spells_it(self):
+        prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP)
+        refs = shlex.quote(os.path.join(APP, "refs.py"))
+        said = " ".join(prompt.split())
+        for words in ("gh pr view, diff, checks and list, gh run view", "no git -C: git runs here", "not git grep",
+                      f"the reference repos only through {refs} (sync first",
+                      "a backslash before a space (quote that argument)"):
+            self.assertIn(words, said)
+        for step in (f"{refs} sync", f"{refs} grep -n -e retry-policy architecture"):
+            self.assertTrue(self.runs(step), "its spelling is on the list")
+
+    def test_a_private_start_stays_well_under_what_tmux_takes(self):
+        """tmux refuses a command over about 16 KB (tmux 3.7c): the session would never start. The prompt and the
+        lists are most of it; the rest (names, environment, the hook) is under 2 KB."""
+        for kind in selfreview.KINDS:
+            with self.subTest(kind=kind):
+                prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP, kind)
+                words = [prompt, *self.rules, *self.denied]
+                self.assertLess(sum(len(word) + 3 for word in words), 12_000)
+
+
+class FullReview(unittest.TestCase):
+
+    def test_its_prompt_says_git_runs_here_the_reference_repos_through_refs_and_to_quote(self):
+        own = f"{STATE}/background/pr-watch-api-215"
+        config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
+        said = " ".join(background.prompt_of(config, API, 215, SESSION, own, APP).split())
+        refs = shlex.quote(os.path.join(APP, "refs.py"))
+        self.assertIn(f"{refs} (the reference repos: only it)", said)
+        self.assertIn("a backslash before a space (quote that argument); git runs in this folder: no git -C", said)
+
+
+class Skill(unittest.TestCase):
+
+    def test_the_skill_says_to_quote_and_what_a_private_review_may_not_run(self):
+        with open(os.path.join(REPO, "skills", "pr-review", "SKILL.md")) as source:
+            skill = " ".join(source.read().split())
+        self.assertIn("A backslash before a space is refused whatever the list says", skill)
+        self.assertIn("git's reading commands in its folder (no `-C`;", skill)
+        self.assertIn("`gh pr view`, `diff`, `checks` and `list`, `gh run view`", skill)
+
+
+if __name__ == "__main__":
+    unittest.main()

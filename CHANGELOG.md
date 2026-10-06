@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Background reviews' git and gh steps are refused less
+- **Fixed** A private review (My PRs) may now run `git ls-tree`, `gh pr list` and `gh run view`: they only read,
+  and Claude Code refused them as off its list, each a warning in Errors.
+- **Fixed** A review's prompt says what still stays refused and what to use instead: git runs in its own folder (no
+  `git -C`), no `git grep` in a private review (its `-O` runs a command), the reference repos only through
+  `refs.py`.
+- **Fixed** Both prompts and the skill say to quote an argument with a space: Claude Code refuses a backslash before
+  a space (`-L /a\ ==\ b/`) whatever the list says.
+
 ## v1.88.0 · 2026-10-06
 
 ### The full suite, fifth cut: a stopped server no longer holds a test for 60 s

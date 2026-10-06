@@ -1,7 +1,8 @@
 """My PRs: a private review of your own PRs. Nothing goes to GitHub: no claim, no lock, no comment, no approval, no
 status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
-own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr view/diff/checks), git,
-reading files, and writing only its findings into <state_dir>/self-review/<repo>/.
+own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr
+view/diff/checks/list, gh run view), git's reading commands in its folder, the reference repos through refs.py, reading
+files, and writing only its findings into <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
@@ -68,9 +69,11 @@ WHERE = ("description", "title")                       # a finding not in a file
 PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
 the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
-view, gh pr diff, gh pr checks), git, and reading files.
+view, diff, checks and list, gh run view), git's reading commands in this folder (no git -C: git runs here; not git \
+grep: the Grep tool, or git show <commit>:<path>), the reference repos only through {refs} (sync first, then grep, \
+show, ls), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
-its values written in: no ;, &&, $(...) or VAR=value.
+its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
 "Read the error handler at the PR head — to see how errors map to HTTP status"; a description without " — to <why>" \
 is refused. pr-watch's scripts need none.
@@ -99,7 +102,9 @@ KINDS = {                                              # what a pass reads: the 
     "description": selfdescribe.KIND,                  # an edit of the title or description alone: bin/selfdescribe.py
     "recheck": selfrecheck.KIND,                       # after the first review: bin/selfrecheck.py
 }
-GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "cat-file", "range-diff")
+# git grep is not one of them: its -O<pager> runs a command, also bundled (-nO<pager>), which no denied rule can catch
+GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "ls-tree", "cat-file",
+             "range-diff")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
 
@@ -313,6 +318,7 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     one of KINDS, what the pass reads."""
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
+                  refs=shlex.quote(os.path.join(here, "refs.py")),
                   draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay,
                   since=str((read(config, repo["name"], number) or {}).get("head") or "")[:7])   # a recheck's
     return PROMPT.format(**values, findings_file=FINDINGS_FILE,
@@ -320,15 +326,16 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
 
 
 def allowed_tools(config, repo_name, spelled, here, number=None):
-    """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks, git's reading
-    commands (git fetch only plain: an option of it runs a command), watch-prs.py self-start and self-end, refs.py
+    """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list and gh run
+    view, git's reading commands (git fetch only plain: an option of it runs a command; no -C: the prompt says git
+    runs in its folder), watch-prs.py self-start and self-end, refs.py
     (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
     folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), and its
     channel's tools (channel_tools()); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
-            + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks")]
+            + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks", "list")] + ["Bash(gh run view *)"]
             + [rule for what in GIT_READS for rule in (f"Bash(git {what})", f"Bash(git {what} *)")]
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))

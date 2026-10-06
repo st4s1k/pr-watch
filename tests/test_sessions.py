@@ -1666,7 +1666,7 @@ class Background(unittest.TestCase):
                       "printed>", prompt)
         self.assertIn(f"{here}/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
         self.assertIn(f"pr-watch's scripts, written exactly so in each call: {here}/watch-prs.py, "
-                      f"{here}/review-status.py and {here}/refs.py.", prompt)
+                      f"{here}/review-status.py and {here}/refs.py (the reference repos: only it).", prompt)
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
         self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")
@@ -5296,6 +5296,7 @@ class SessionSteps(unittest.TestCase):
                 tokens = list(shlex.shlex(shaped, posix=True, punctuation_chars=True))
                 self.assertFalse({";", "&&", "||", "|", "&", ">", ">>", "<", "("} & set(tokens), tokens)
                 self.assertNotRegex(tokens[0], r"^\w+=", "no VAR=value in front")
+                self.assertNotIn("\\ ", command, "a backslash before a space is refused whatever the list says")
                 self.assertNotIn(tokens[0], ("ls", "find"), "not on the list: the Glob tool finds files")
         steps = "\n".join(commands)
         for step in ("config.sh me", "<watch-prs.py> start-pass <repo> <pr> <session>",

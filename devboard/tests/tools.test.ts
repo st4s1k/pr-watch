@@ -11,20 +11,20 @@ const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 test('folded by default: one line at the very bottom, below Sessions and the log, what is built and how many wait', () => {
   for (const ui of [{}, { sessions: true, log: true }]) expect(blocks(board(WITH, 140, ui)).map(keyOf).at(-1)).toBe('tools-all')
   const b = board(WITH, 140)
-  expect(said(must(b, 'tools-fold'))).toMatch(/^DEV TOOLS  building: Tools card and Tools in flight on the dev board · 6 waiting *$/)
+  expect(said(must(b, 'tools-fold'))).toMatch(/^DEV TOOLS  building: Tools card and Tools in flight on the dev board +6 waiting *$/)
   expect(labels(b, 'tools-fold')).toEqual(['Show'])
   expect([find(b, 'tools-flight'), find(b, 'tools')]).toEqual([undefined, undefined])
   expect(blocks(must(b, 'row-queues')).map((c) => [keyOf(c), c.props?.width])).toEqual([['queue', 69], ['bugs', 70]])
-  expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  waits to merge: Tools card.* · 6 waiting/)
-  expect(said(must(board(SHIPPING, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  nothing builds · 0 waiting/)
+  expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  waits to merge: Tools card.*… +6 waiting *$/)   // the title cut, never the count
+  expect(said(must(board(SHIPPING, 95), 'tools-fold'))).toMatch(/^DEV TOOLS  nothing builds +0 waiting *$/)
 })
 
 test('open, wide: their In flight beside their Queue; narrow, one over the other', () => {
   const b = board(WITH, 140, { tools: true })
   expect(labels(b, 'tools-fold')).toEqual(['Hide'])
   expect(blocks(must(b, 'row-tools')).map((c) => [keyOf(c), c.props?.width, blocks(c).map(keyOf)]))
-    .toEqual([['tools-left', 69, ['tools-flight']], ['tools-right', 70, ['tools']]])   // columns: neither stretches
-  expect(blocks(must(board(WITH, 95, { tools: true }), 'tools-all')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools'])
+    .toEqual([['tools-left', 67, ['tools-flight']], ['tools-right', 68, ['tools']]])   // inside their card; neither stretches
+  expect(blocks(must(board(WITH, 95, { tools: true }), 'tools-card')).map(keyOf)).toEqual(['tools-fold', 'tools-flight', 'tools'])
 })
 
 test('their Queue: its first row the item being built, in the running blue, the rest numbered from 1', () => {

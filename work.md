@@ -10,10 +10,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+1. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
+   devboard upon start run /rename pr-watch-dev?", "I know it could connect to a session automatically, with a
+   command, so I think this is possible". On session.start in ~/Workspace/pr-watch or pr-watch-tools it runs the
+   rename ($.command.run); a second session there becomes pr-watch-dev-2, so messages from other sessions find the
+   board's session by name.
+2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-2. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done

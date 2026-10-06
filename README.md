@@ -38,12 +38,13 @@ Layout:
   queued as bug items; idle with its last result; amber when not running), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
-  latest last), Next up · Bugs · Tools (the item each runner builds in blue with a light along it; Tools: work.md's
-  queue, the tools item being built first), Released (with each item's cost) · Waiting, Tools in flight at the bottom
+  latest last), Queue · Bugs · Tools (each list as its runner works it, its counts in its title, "1 building · 29
+  waiting"; its first row the item being built: a spinner, its title in blue with a light along it, "building"; the
+  rest numbered from 1; Tools: work.md's queue, the tools item being built first), Released (with each item's cost) · Waiting, Tools in flight at the bottom
   (the tools item being built, from `state/tools-flight.json`: Build, Check (tests and the type check), Merge (into
   the live folder) and Live (the board after /reload-plugins, the runner after its next restart), the last two held
   while they wait for you; one line when nothing builds). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
-  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Next up, Bugs,
+  layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it; a click in Queue, Bugs,
   Tools or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
@@ -54,7 +55,7 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.0): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.2.1): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir

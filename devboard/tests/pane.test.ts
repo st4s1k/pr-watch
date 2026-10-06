@@ -32,7 +32,7 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
   expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/board/progress.py', '--peek', '--json'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface } as never)
-    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS', 'NEXT UP', 'RELEASED', '● ',
+    for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS', 'QUEUE', 'RELEASED', '● ',
       "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units · 356 replies', 'release ~11:20', ' Build',
       '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', ' v1.72.3', '  running', ' of ~38 min',
       'ends ~11:43 · ~1094 tests', '20 %', 'on pace · 20 % behind', ' builds pause at 45 %', 'Mon 12 08:00']) await has(ui, t)
@@ -100,7 +100,8 @@ test('the light on the item being built moves only while the pane is open, and n
   const { calls, clock } = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
   const ui = await opened($, 140)
   await clock.advance(1000)
-  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'shine-next']))
+  expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'spin-bugs',
+    'shine-queue', 'spin-queue']))
   await ui.press({ key: 'close' })
   await ui.unmount()
   const seen = calls.blits.length

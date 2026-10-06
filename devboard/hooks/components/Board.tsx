@@ -1,6 +1,6 @@
 // The board: every part in its place. Under the banner, Stuck, Notifications and Errors across it. At WIDE columns
 // and more, In flight over the bug runner's In flight, beside the Tests job over Usage (both columns end level); then
-// Next up, Bugs and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions;
+// Queue, Bugs and Tools side by side, then Released beside Waiting on the side, then Tools in flight and Sessions;
 // narrower, one column in the same order. Every line fits its width (cut with …, never wrapped).
 import type { BoardData, RunnerSession } from '../model.ts'
 import type { ListKey } from '../lists.ts'
@@ -14,8 +14,8 @@ import { Errors } from './Errors.tsx'
 import { Header, Problem } from './Header.tsx'
 import { InFlight } from './InFlight.tsx'
 import { Log } from './Log.tsx'
-import { NextUp } from './NextUp.tsx'
 import { Notifications } from './Notifications.tsx'
+import { Queue } from './Queue.tsx'
 import { Released } from './Released.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
@@ -65,7 +65,7 @@ function wideRows(p: Parts) {
       </Stack>
     </Beside>,
     <Beside key="row-queues" gap={1}>
-      <NextUp data={d} width={third} {...list('next', p)} />
+      <Queue data={d} width={third} {...list('queue', p)} />
       <Bugs data={d} width={third} {...list('bugs', p)} />
       <Tools data={d} width={cols - 2 - 2 * third} {...list('tools', p)} />
     </Beside>,
@@ -84,7 +84,7 @@ function narrowColumn(p: Parts) {
     <BugFlight data={d} width={cols} watching={view.folds.watchBugs} onWatch={() => on.toggle('watchBugs')} />,
     <TestsJob job={d.tests_job} width={cols} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} />] : [<Usage usage={u} width={cols} />]),
-    <NextUp data={d} width={cols} {...list('next', p)} />,
+    <Queue data={d} width={cols} {...list('queue', p)} />,
     <Bugs data={d} width={cols} {...list('bugs', p)} />,
     <Tools data={d} width={cols} {...list('tools', p)} />,
     <Released data={d} width={cols} {...list('released', p)} />,

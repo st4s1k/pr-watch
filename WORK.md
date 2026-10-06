@@ -41,6 +41,14 @@ Auto-rebase has one switch, not one per repo.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **test_pages.Pages.test_the_tour_card_never_covers_what_it_lights_on_a_phone fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: Lists differ: [True, True, False] != [True, True, True]. Alone: `tests/run.sh test_pages.Pages.test_the_tour_card_never_covers_what_it_lights_on_a_phone`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+2. **test_pages.Pages.test_the_tour_lights_one_element_at_a_time_and_walks_by_keys fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: Lists differ: [True, True, False] != [True, True, True]. Alone: `tests/run.sh test_pages.Pages.test_the_tour_lights_one_element_at_a_time_and_walks_by_keys`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+3. **test_pages.Pages.test_settings_check_as_you_type_says_what_save_says fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: {'git[57 chars]d', 'check_interval': 'at least 30 seconds, or[1000 c…. Alone: `tests/run.sh test_pages.Pages.test_settings_check_as_you_type_says_what_save_says`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
+4. **test_server.Dashboard.test_settings_gets_the_rules_save_applies fails on v1.87.0.** *(S · bug)* Found by the tests job, the full suite on release v1.87.0 (2026-10-06 16:25), and it fails alone too. First error: AssertionError: Tuples differ: (400,[162 chars]l', 'jira_site': 'starts with https://', '…. Alone: `tests/run.sh test_server.Dashboard.test_settings_gets_the_rules_save_applies`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

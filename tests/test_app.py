@@ -4,6 +4,7 @@ it), the bundle and its DMG, the dashboard server run from inside the bundle (se
 from file:// addresses with no gh login), checked (SHA-256, signature) and swapped in for the app in a temporary
 Applications folder. Not built: a copy of pr-watch in a hand-made bundle with a script as the app, for the
 install, the notifications and an update that needs a gh login first. And the release workflow's file."""
+import fcntl
 import glob
 import hashlib
 import json
@@ -857,6 +858,22 @@ class Built(unittest.TestCase, App):
         self.assertEqual((record["source"], record["severity"]), ("updates", "error"))
         self.assertIn(f"Check that you can change {self.app}", record["fixHint"])
         self.assertEqual((self.version(), os.listdir(self.apps)), ("v1.0.0", [NAME]))
+        self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
+
+    def test_an_app_is_never_swapped_under_a_running_check(self):
+        """A watcher check holds .pr-watchd.lock (bin/runlocks.py): the downloaded app waits for its end. One that runs
+        on past the wait (here 1 s) leaves this app as it was, with no error record: the update is tried again."""
+        self.listing()
+        state = os.path.join(self.support, "state")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, ".pr-watchd.lock"), "w") as check:
+            fcntl.flock(check, fcntl.LOCK_EX)              # a check runs
+            applied = self.py("update.py", "apply", env={"PR_WATCH_SWAP_WAIT": "1"})
+        result = json.loads(applied.stdout)
+        self.assertEqual((result["ok"], result.get("retry")), (False, True), applied.stdout + applied.stderr)
+        self.assertIn("a PR check still ran after", result["message"])
+        self.assertEqual((self.version(), os.listdir(self.apps), self.errors()), ("v1.0.0", [NAME], {}))
+        self.assertEqual([name for name in os.listdir(state) if name.startswith(".update-")], [], "no download left")
         self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
 
     def test_update_in_the_dashboard_swaps_the_app_and_restarts_on_it(self):

@@ -953,6 +953,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "if the update is affecting the background job, show update button, if it is desktop app
   improvement only, and the app can pick up the jobs again and display their status/progress, then it's ok to
   restart", then "unclear what will happen if I press update during that edge case".
+- **An update swaps the code only between two watcher checks.** The swap (the app's two renames, a checkout's
+  fast-forward) holds the check's lock, `.pr-watchd.lock` (`bin/runlocks.py`): it waits for a running check, at
+  most 5 min, then changes nothing and says so ("a PR check still ran"; the automatic update tries again in 30 min);
+  no check starts mid-swap. The watcher's update step runs after its check has let go of that lock. A check that
+  still meets new code under it (an older release's update, a pull by hand) ends at its first failing step with one
+  actions.log line and no error record (`bin/codeswap.py`); the next check runs on the new code.
+  Why: 2026-10-06, the update to v1.91.0 replaced `bin/` while a check ran; that check then imported a module the
+  release had removed and reported "background failed: No module named 'channeljoin'" for a cycle.
 - **With auto-update on, a new release is never announced as "Update available"; one that waits says why.** The
   automatic update sends the one notification (updated, or refused and why). One that cannot install now (a review
   runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one

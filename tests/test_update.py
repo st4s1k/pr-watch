@@ -118,6 +118,11 @@ class Copies(unittest.TestCase):
         """The update notifications, oldest first."""
         return [n[n.index("-message") + 1] for n in self.box.notifications() if "-message" in n and "pr-watch-update" in n]
 
+    def records(self, source):
+        """The records of `source` in errors.log (the dashboard's Errors panel)."""
+        return [record for record in map(json.loads, self.box.state_file("errors.log").splitlines())
+                if record["source"] == source]
+
 
 class ReviewLoops(unittest.TestCase):
     """What counts as a review running, for the automatic update: only a status loop, never a process that names it."""
@@ -265,8 +270,7 @@ class AutoUpdate(Copies):
 
     def errors(self):
         """The updates' records in errors.log (the dashboard's Errors panel)."""
-        records = map(json.loads, self.box.state_file("errors.log").splitlines())
-        return [record for record in records if record["source"] == "updates"]
+        return self.records("updates")
 
     def test_off_only_offers_the_button(self):
         self.cycle()
@@ -820,6 +824,72 @@ class AutoUpdate(Copies):
         self.assertIsNone(self.box.within(others, 3), "no second new server (the old one was asked nothing)")
         info = self.stop_restarted(proc)
         self.assertEqual((info["pid"], info["code"]), (new.pid, self.v11))
+
+
+class BetweenChecks(Copies):
+    """An update never swaps the code under a running watcher check (2026-10-06: one that removed a module made the
+    running check fail, "background failed: No module named 'channeljoin'"). A check holds the watcher's lock
+    (.pr-watchd.lock, bin/runlocks.py) and the swap takes it too. The remote has v1.1.0; the installed copy runs
+    v1.0.0."""
+
+    def setUp(self):
+        super().setUp()
+        self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", jobs=True, push=True)
+        self.lock = os.path.join(self.box.state, ".pr-watchd.lock")
+        self.update = ["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "apply"]
+
+    def head(self):
+        return self.git(self.installed, "rev-parse", "HEAD")
+
+    def test_the_swap_waits_for_the_check_that_runs(self):
+        check = open(self.lock, "w")
+        self.addCleanup(check.close)
+        fcntl.flock(check, fcntl.LOCK_EX)                  # a check runs
+        update = subprocess.Popen(self.update, cwd=self.installed, env=dict(self.box.env, PR_WATCH_APPLY_DRY="1"),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(update.kill)
+        self.assertTrue(self.box.wait_for(lambda: self.saved().get("installing")), "the update installs")
+        self.assertIsNone(self.box.within(lambda: self.head() != self.v1, 1), "nothing swapped while the check runs")
+        check.close()                                      # the check ends
+        out, err = update.communicate(timeout=180)
+        self.assertEqual(json.loads(out)["to"], "v1.1.0", err)
+        self.assertEqual(self.head(), self.v11)
+
+    def test_a_check_that_runs_on_leaves_the_code_as_it_was(self):
+        with open(self.lock, "w") as check:
+            fcntl.flock(check, fcntl.LOCK_EX)              # a check runs, past the swap's wait
+            done = self.box.run(self.update, cwd=self.installed, env={"PR_WATCH_APPLY_DRY": "1",
+                                                                      "PR_WATCH_SWAP_WAIT": "1"})
+        answer = json.loads(done.stdout)
+        self.assertEqual((answer["ok"], answer.get("retry")), (False, True), done.stderr)
+        self.assertIn("a PR check still ran after", answer["message"])
+        self.assertEqual(self.head(), self.v1, "nothing was changed")
+        self.assertNotIn("installing", self.saved())
+
+    def test_a_check_that_meets_new_code_under_it_reports_nothing(self):
+        """An older release's update (or a pull by hand) swaps the code while a check runs: a step that fails then
+        fails on the swap, not on its own. The check ends (bin/codeswap.py) with one line in actions.log and no error
+        record; the next check, on the new code, reports the same failure."""
+        gate, calls = os.path.join(self.box.home, "gate"), len(self.box.calls())
+        open(gate, "w").close()                            # the check waits at its first gh call
+        check = subprocess.Popen(["/usr/bin/python3", os.path.join(self.installed, "bin", "pr-watchd.py")],
+                                 cwd=self.installed, env=dict(self.box.env, PR_WATCH_APPLY_DRY="1", FAKE_GH_GATE=gate),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(check.kill)
+        self.assertTrue(self.box.wait_for(lambda: len(self.box.calls()) > calls), "the check runs")
+        self.git(self.installed, "fetch", "-q", "origin")
+        self.git(self.installed, "merge", "-q", "--ff-only", self.v11)     # swapped under it, with no lock taken
+        self.box.flaky({"match": "pr list -R acme/api", "times": 99, "error": "HTTP 404: Not Found"})
+        os.remove(gate)
+        _, err = check.communicate(timeout=180)
+        self.assertEqual(check.returncode, 0, err)
+        self.assertEqual(self.records("watcher"), [], "no error record")
+        self.assertIn(f"watcher run ended early: the code was updated under it ({self.v1} -> {self.v11})",
+                      self.box.state_file("actions.log"))
+        self.cycle()                                       # the next check runs on the new code
+        self.assertTrue([record for record in self.records("watcher") if "api watch failed" in record["message"]],
+                        self.box.state_file("errors.log"))
+
 
 class JobsUpdate(Copies):
     """An update waits only when it changes what a running job uses (bin/jobfiles.py). The remote has v1.1.0, the

@@ -31,7 +31,6 @@ pr-watch wrote in a repo's .claude/), skills (<state_dir>/skills, ~/.claude/skil
 and health_report (errors.log). gh is called as the user; nothing is posted.
 """
 import errno
-import fcntl
 import getpass
 import json
 import os
@@ -58,6 +57,7 @@ import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
 import reviewmodels  # noqa: E402
 import reviewsave  # noqa: E402
+import runlocks  # noqa: E402
 import skillsync  # noqa: E402
 import update  # noqa: E402
 
@@ -824,16 +824,8 @@ def unchecked_for(age, config, now):
 
 
 def check_running(state_dir):
-    """True while a check runs: the watcher holds .pr-watchd.lock for the whole cycle."""
-    try:
-        with open(os.path.join(state_dir, ".pr-watchd.lock")) as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(lock, fcntl.LOCK_UN)
-    except BlockingIOError:
-        return True
-    except OSError:                                     # no lock file: no check has run here yet
-        pass
-    return False
+    """True while a check runs: the watcher holds .pr-watchd.lock while it checks."""
+    return runlocks.taken(state_dir, runlocks.CHECK)
 
 
 def repo_lines(config, now):

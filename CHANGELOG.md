@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a background review runs from inside the app passes again
+- **Fixed** The test that a background review runs from inside the app saw two Claude Code runs since "A queued
+  review starts at once while its queue has a free worker": it copied the test state into the app before your own
+  PR was marked seen, so that PR got its first private review, which now starts in the same check once the other
+  review ends. The test now marks it seen first. The test's checks and the app are unchanged.
+
 ## v1.81.11 · 2026-10-06
 
 ### The test that Review now on your own PR runs a full review: already fixed

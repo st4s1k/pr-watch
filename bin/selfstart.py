@@ -1,10 +1,10 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
 the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/selfcriteria.py: how
 to fetch it and its parent, or the table of its criteria an earlier review made), what pr-watch's own
-rebase changed since the last review, and the earlier findings; for a pass on the title and description alone
-(bin/selfdescribe.py), the new text in their place. The head, the title-and-description hash, the branch, the title,
-"ticket" (its key) or "noTicket", and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which
-self-end records."""
+rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
+and the range it reads; for a pass on the title and description alone (bin/selfdescribe.py), the new text in their
+place. The head, the title-and-description hash, the branch, the title, "ticket" (its key) or "noTicket", "pass" (full
+or recheck) and "textOnly" go into <pr>.start.json (a session's own: bin/channelread.py), which self-end records."""
 import os
 import sys
 
@@ -14,12 +14,14 @@ import prwatch  # noqa: E402
 import localreview  # noqa: E402
 import selfcriteria  # noqa: E402
 import selfdescribe  # noqa: E402
+import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
 
 
 def after_rebase(old, head):
-    """self-start's line for a pass after pr-watch's own rebase changed the patches: what to read, or None."""
+    """self-start's line for a pass after pr-watch's own rebase changed the patches, and whether it gives a range to
+    read (else a full review): (line, ranged), or None."""
     done = old.get("rebase") or {}
     if not (done.get("to") == head and done.get("from") and str(done["from"]).startswith(str(old.get("head")))):
         return None
@@ -27,14 +29,15 @@ def after_rebase(old, head):
              f"{str(done['main'])[:7]}, reviewed at {done['from'][:7]}")
     if done.get("patches") is False and done.get("oldBase"):
         return (f"{moved}; git range-diff finds its patches changed. Read only what changed: git range-diff "
-                f"{done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch origin first); the "
-                "rest is as reviewed, so keep each earlier finding the rebase did not touch")
-    return f"{moved}; git range-diff could not compare them: a full review"
+                f"{done['oldBase']}..{done['from']} {done['main']}..{head} (a bad revision: git fetch origin first); "
+                "the rest is as reviewed, so keep each earlier finding the rebase did not touch"), True
+    return f"{moved}; git range-diff could not compare them: a full review", False
 
 
-def start_info(config, repo, number, text_only=False, who="", more=None):
+def start_info(config, repo, number, text_only=False, who="", more=None, recheck=False):
     """`watch-prs.py self-start`: what the pass needs, printed; exit 3 when the PR is not open or not yours, or (a pass
-    on the title and description alone: text_only) not at the head reviewed, its full review queued in its place.
+    on the title and description alone: text_only) not at the head reviewed, the review of its code queued in its place.
+    recheck: a pass after the first review, a recheck unless the PR changed a lot (bin/selfrecheck.py).
     who: a session's own start and findings files (bin/channelread.py), more: fields of its start file; such a reading
     records only a head (and title and description) not reviewed yet (exit 3 for one that is), and only over the
     review it began on ("over", self-end)."""
@@ -68,11 +71,13 @@ def start_info(config, repo, number, text_only=False, who="", more=None):
     draft = selfreview.draft_path(config, repo["name"], number, who)
     if os.path.exists(draft):
         os.remove(draft)                                  # an older pass's, never read
-    ticket = ticketkey.in_pr(config, pr)
+    ticket, rebase = ticketkey.in_pr(config, pr), None if text_only else after_rebase(old, pr["headRefOid"])
+    kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and not (text_only or who) else ("full", [])
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({selfdescribe.KEY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
+        **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck
         **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
@@ -91,9 +96,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None):
         print("\n".join(selfdescribe.start_lines(old, pr, finding_line)))
         findings, earlier = [item for item in findings if selfdescribe.is_text(item)], f"{earlier} about the text"
     else:
-        rebase = after_rebase(old, pr["headRefOid"])
-        if rebase:
-            print(rebase)
+        for line in ([rebase[0]] if rebase else []) + said:   # what pr-watch's rebase changed; a recheck's range
+            print(line)
         if old.get("text") and old["text"] != words:
             print("title or description: changed since the last review (gh pr view shows them): check each earlier "
                   "finding about them against the new text")
@@ -101,8 +105,9 @@ def start_info(config, repo, number, text_only=False, who="", more=None):
         print(f"{earlier}: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
     else:
         print(f"{earlier}, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
-              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; one marked not relevant was "
-              "left as is on purpose: never raise it as a new finding")
+              "there as the \"earlier\" of its finding, and each one fixed in \"fixed\"; "
+              + (selfrecheck.SETTLED if kind == "recheck" else "one marked not relevant was left as is on purpose: "
+                 "never raise it as a new finding"))
         for item in findings:
             print(finding_line(item))
     return 0

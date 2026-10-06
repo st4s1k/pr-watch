@@ -9,9 +9,9 @@ FAKE_CLAUDE names, with the commands its prompt gives (read as a shell reads the
     hang            claim and post the lock, then it waits: a pass that runs past its time limit
     ask             it waits before it does anything: a question on the screen (trust this folder?)
     fail            exits at once with an error, as a Claude Code that cannot start
-A private review (My PRs: "Review your own PR ...", or "Check the title and description of your own PR ..." for a
-pass on its text alone): self-start, then (pass) the findings file written from $FAKE_FINDINGS (a JSON list; default
-one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
+A private review (My PRs: "Review your own PR ...", "Recheck your own PR ..." after the first, or "Check the title and
+description of your own PR ..." for a pass on its text alone): self-start, then (pass) the findings file written from
+$FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end; hang: self-start, then it waits.
 A conflict pass ("Suggest how to resolve the conflicts ..."): conflict-start, then (pass) a suggestions file with one
 section per conflicting file and conflict-end; hang: conflict-start, then it waits.
 `claude --resume <id> ...` (a closed session opened again, its prompt first or none) and a session whose prompt is
@@ -71,7 +71,7 @@ def main():
     if mode == "ask" or "--resume" in ARGS or ARGS[0].startswith("/open-channel "):
         return wait()
     prompt = ARGS[0]
-    if prompt.startswith(("Review your own PR ", "Check the title and description of your own PR ")):
+    if prompt.startswith(("Review your own PR ", "Recheck your own PR ", "Check the title and description of your own PR ")):
         return private(prompt, mode)
     if prompt.startswith("Suggest how to resolve the conflicts of PR "):
         return conflict(prompt, mode)

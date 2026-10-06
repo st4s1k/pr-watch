@@ -2934,6 +2934,13 @@ class PrivateReview(unittest.TestCase):
                          [("f2", "earlier", "not relevant"), ("f3", "new", "")])
         self.assertEqual([item["id"] for item in record["fixed"]], ["f1"])
         self.assertEqual(record["previousHead"], MINE)
+        first, second = [args[0] for args in self.claude_args()[-2:]]
+        self.assertTrue(first.startswith("Review your own PR 199 ") and "--recheck" not in first, first)
+        self.assertTrue(second.startswith("Recheck your own PR 199 "), "after the first review a push is a recheck")
+        self.assertIn(f"/watch-prs.py self-start api 199 {self.sessions()['pr-watch-api-199']['session']} --recheck "
+                      "(it prints", second)
+        self.assertEqual((record.get("recheck"), record.get("fullHead")), (True, MINE),
+                         "the card says recheck since 1990000; the full review stays the one at MINE")
         self.assertIn("api PR 199: pushed 1991000: private review queued", self.box.state_file("actions.log"))
         self.assertIn("api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)", self.box.state_file("actions.log"))
         self.assertEqual(self.box.mutations(), [])
@@ -3049,6 +3056,22 @@ class PrivateReview(unittest.TestCase):
         self.set_clock(minutes=minute)
         self.cycle(**env)
 
+    def test_a_push_that_changes_much_of_the_pr_gets_a_full_review_again(self):
+        """After the first review a push is a recheck, unless 40 % or more of the PR's lines changed since its last
+        full review (GitHub's compare): self-start makes it a full one (bin/selfrecheck.py)."""
+        self.reviewed_once()
+        pushed = "0041" + "9" * 36
+        self.box.repo("acme/api", lambda data: data.setdefault("compare", {}).update(
+            {f"{MINE}...{pushed}": {"status": "ahead", "files": [{"filename": "src/app.py", "changes": 5}]}}))
+        self.push_at(41)
+        self.set_clock(minutes=46)
+        self.cycle()                                                        # 5 min after the push: one pass
+        self.assertTrue(self.reviewed(pushed), self.box.state_file("actions.log"))
+        self.assertTrue(self.claude_args()[-1][0].startswith("Recheck your own PR 199 "), "queued as a recheck")
+        record = self.record()
+        self.assertEqual((record.get("fullHead"), record.get("recheck")), (pushed, None),
+                         "5 of its 11 lines (45 %) changed since the review at 1990000: a full review")
+
     def test_pushes_get_one_private_review_once_they_stop(self):
         """The maintainer, on a PR waiting 28 min: "this is waiting very long time"; behind it, four private reviews
         of one PR in 15 minutes, one per push. Three pushes 2 min apart get one, 5 min after the last."""
@@ -3153,8 +3176,8 @@ class PrivateReview(unittest.TestCase):
                       said)
         self.assertEqual(self.box.mutations(), [], "nothing goes to GitHub")
 
-    def test_a_push_after_an_edit_makes_its_short_pass_a_full_review(self):
-        """A push still gets the full review, also one that comes while the short pass waits in the queue."""
+    def test_a_push_after_an_edit_makes_its_short_pass_a_review_of_its_code(self):
+        """A push still gets a review of its code, also one that comes while the short pass waits in the queue."""
         self.reviewed_once()
         self.edit_at(41, "Fixes ABC-1.", FAKE_CLAUDE="hang")
         [entry] = json.loads(self.box.state_file("background/queue.json"))
@@ -3165,27 +3188,28 @@ class PrivateReview(unittest.TestCase):
         self.set_clock(minutes=48)
         self.cycle(FAKE_CLAUDE="hang")
         self.assertEqual(self.started(), ["pr-watch-api-199"] * 2)
-        self.assertTrue(self.claude_args()[-1][0].startswith("Review your own PR 199 "))
+        self.assertTrue(self.claude_args()[-1][0].startswith("Recheck your own PR 199 "),
+                        "after the first review a push gets a recheck of its code (bin/selfrecheck.py)")
         self.assertNotIn("textOnly", self.sessions()["pr-watch-api-199"])
 
-    def test_a_short_pass_at_a_head_that_moved_is_refused_and_queues_the_full_review(self):
+    def test_a_short_pass_at_a_head_that_moved_is_refused_and_queues_the_review_of_its_code(self):
         """A push that lands while the short pass starts: its entry left the queue at that start, so self-start
-        refuses to read only the text and puts the full review in line in its place, not counted again."""
+        refuses to read only the text and puts the review of its code in line in its place, not counted again."""
         self.reviewed_once()
         self.box.repo("acme/api", lambda data: [pr.update(headRefOid="2" * 40, body="Fixes ABC-1.") for pr in data["prs"]
                                                 if pr["number"] == 199])
         counted = self.box.state_file("review-count.json")
         refused = self.box.run(WATCH + ["self-start", "api", "199", "s1", "--text"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(refused.returncode, 3, refused.stdout + refused.stderr)
-        self.assertIn("the head moved from 1990000 to 2222222 since the last review: the push gets a full review",
-                      refused.stdout)
+        self.assertIn("the head moved from 1990000 to 2222222 since the last review: the push gets a review of its "
+                      "code", refused.stdout)
         self.assertFalse(self.box.state_file("self-review/api/199.start.json"), "nothing to record")
         [entry] = json.loads(self.box.state_file("background/queue.json"))
         self.assertEqual((entry["pr"], entry["head"], entry.get("private"), entry.get("textOnly")),
                          (199, "2" * 40, True, None))
         self.assertEqual(self.box.state_file("review-count.json"), counted, "its event was counted already")
         usage = self.box.run(WATCH + ["self-start", "api", "199", "s1", "--none"])
-        self.assertIn("usage: watch-prs.py self-start <repo> <pr> <session> [--text]", usage.stderr)
+        self.assertIn("usage: watch-prs.py self-start <repo> <pr> <session> [--text|--recheck]", usage.stderr)
 
     def test_a_short_pass_stopped_at_its_time_limit_is_tried_once_more_as_a_short_pass(self):
         self.reviewed_once(minutes=0)

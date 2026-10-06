@@ -139,8 +139,11 @@ def need_login():
 
 
 def jq(value, expr):
-    """The --jq forms the code uses: .a.b and {k: .a.b, ...}."""
+    """The --jq forms the code uses: .a.b, {k: .a.b, ...} and [.a[]?.b] (each item's b)."""
     def path(obj, dotted):
+        each = re.fullmatch(r"\[(\.[\w.]*)\[\]\??(\.[\w.]*)\]", dotted.strip())
+        if each:
+            return [path(item, each.group(2)) for item in path(obj, each.group(1)) or []]
         for part in [p for p in dotted.strip().lstrip(".").split(".") if p]:
             obj = obj.get(part) if isinstance(obj, dict) else None
         return obj
@@ -298,8 +301,11 @@ def api():
     if compare:                                        # "behind": {"<head sha>": commits of main it lacks}, else 0
         behind = data.get("behind", {}).get(compare.group(2), 0)
         base = data.get("merge_base", {}).get(compare.group(2), compare.group(1))   # "merge_base": {"<head sha>": sha}
-        return emit({"status": "diverged" if behind else "ahead", "behind_by": behind, "ahead_by": 1,
-                     "merge_base_commit": {"sha": base}}, expr)
+        pair = f"{compare.group(1)}...{compare.group(2)}"   # "compare": {"<base>...<head>": {"status", "files",
+        given = data.get("compare", {}).get(pair, {})       # "commits"}}: what a recheck measures (selfrecheck.py)
+        return emit({"status": given.get("status", "diverged" if behind else "ahead"), "behind_by": behind,
+                     "ahead_by": 1, "merge_base_commit": {"sha": base}, "files": given.get("files", []),
+                     "commits": given.get("commits", [])}, expr)
     commits = re.match(r"^/pulls/(\d+)/commits$", rest)
     if commits:                                        # "pr_commits": {"<pr>": [{"author": {"login"}, "commit": ...}]}
         return emit(data.get("pr_commits", {}).get(commits.group(1), []), expr)

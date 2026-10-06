@@ -91,11 +91,11 @@ Usage:
                                               pid, heartbeat}.
     watch-prs.py owner <session>              the same answer, but writes nothing: exit 0 when the watch is
                                               free or held by <session>, 3 and the owner otherwise.
-    watch-prs.py self-start <repo> <pr> <session> [--text]
+    watch-prs.py self-start <repo> <pr> <session> [--text|--recheck]
                                               the start of a private review of your own PR (My PRs; nothing goes
                                               to GitHub): exit 3 when it is not open or not yours; else it prints
-                                              the head, base and ticket, the earlier findings and the findings file
-                                              to write (bin/selfstart.py).
+                                              the head, base and ticket, the earlier findings, a recheck's range
+                                              and the findings file to write (bin/selfstart.py).
     watch-prs.py self-end <repo> <pr> <session> [--none]
                                               its end: the findings file read into the record the My PRs page
                                               shows (exit 1 and why, when it does not read: fix it and run it
@@ -1244,12 +1244,12 @@ def pass_main(config, action, args):
 
 def self_main(config, action, args):
     """self-start and self-end: a private review of your own PR (bin/selfreview.py)."""
-    flag = "--none" if action == "self-end" else "--text"     # --text: a pass on the title and description alone
-    if len(args) not in (3, 4) or (len(args) == 4 and args[3] != flag):
-        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session> [{flag}]")
+    flags = ["--none"] if action == "self-end" else ["--text", "--recheck"]   # the title and description alone; a recheck
+    if len(args) not in (3, 4) or (len(args) == 4 and args[3] not in flags):
+        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session> [{'|'.join(flags)}]")
     (repo, number), session = pr_args(config, args), session_arg(args[2])
     if action == "self-start":
-        code = selfstart.start_info(config, repo, number, len(args) == 4)
+        code = selfstart.start_info(config, repo, number, args[3:] == ["--text"], recheck=args[3:] == ["--recheck"])
         if code == 0:
             background.begun(config, session)
         sys.exit(code)

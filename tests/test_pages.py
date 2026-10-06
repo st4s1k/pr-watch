@@ -498,6 +498,10 @@ class Pages(unittest.TestCase):
                                                  "noTicket: true")),
                          "11 lines · reviewed at 1990000: 3 findings, 2 open · no ticket · since 1111111: 1 fixed, 1 new",
                          "a PR that names no ticket says so (bin/ticketkey.py)")
+        self.assertEqual(page.js(carried.replace("carried: {from: '2'.repeat(40), main: '3'.repeat(40), base: 'main'}",
+                                                 "recheck: true")),
+                         "11 lines · reviewed at 1990000: 3 findings, 2 open · recheck since 1111111: 1 fixed, 1 new",
+                         "a pass after the first review rechecks what changed (bin/selfrecheck.py)")
         local = ("(() => { const pr = state.myPrs[0], f = pr.review.findings.map((x, i) => i < 2 ? Object.assign({}, x, "
                  "{mark: 'fixed locally'}) : x), d = document.createElement('div'), p = Object.assign({}, pr, {review: "
                  "Object.assign({}, pr.review, {findings: f, carried: {from: '2'.repeat(40), local: true}})});"

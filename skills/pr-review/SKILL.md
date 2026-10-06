@@ -55,12 +55,25 @@ user is leaving themselves comments".
   session may run only `gh pr view`, `gh pr diff`, `gh pr checks`, git's reading commands (`git fetch` plain, no
   `git grep`: the Grep tool), `refs.py` and `config.sh`, and the Read, Grep and Glob tools; anything else is
   refused.
-- **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`). It prints the head, the
+- **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
+  add `--recheck` or `--text`). It prints the head, the
   base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write. After
   pr-watch's Auto-rebase changed the patches, its `after the rebase:` line gives the `git range-diff` to read: review
   only what changed and keep each earlier finding the rebase did not touch. (Patches unchanged: no pass at all; the
   findings are carried over to the new head.) When the title or description changed since the last review, it says
   so: check each earlier finding about them against the new text (`gh pr view`).
+- **Recheck:** after the first private review, a pass's prompt starts it with `--recheck`, as a recheck of others'
+  PRs: self-start's `pass:` line says a recheck since the reviewed head, and its `range:` line what changed since
+  (`git diff <old>..<new>`, or `git range-diff origin/<base> <old> <new>` after a rebase). Read the range and the code
+  those lines call and that calls them (a fix that breaks its neighbour is found); check each earlier finding: fixed,
+  still there, or no longer true; one marked done or not relevant is settled, never raised again. A new finding
+  outside the changed lines only for a real defect (wrong behaviour, data loss, a race, security), wherever it is;
+  anything minor only in the changed lines. The `pass:` line says a full review instead when the PR changed a lot
+  since its last full review (40 % of its lines or more) or a merge commit came since the last review: review it
+  all as a first review. Review now on the card always starts a full review. Why: the maintainer, "how come in
+  github it is easy to reach the nothing outstanding stage from the pr watch, but for my prs after I fix something
+  it always finds something else to fix": each push got a fresh full review that found what the last one did not
+  look at.
 - **Method:** §3 and §4 as in a normal pass, critical first. The ticket: with no table yet, self-start's `ticket's
   text:` line gives the jira-ticket skill's fetch (`jira-fetch.sh <KEY>`, one argument: it prints the XML; nothing is
   written to `tickets_dir` or anywhere else), then the same for its parent; a fetch that fails: say so in the summary

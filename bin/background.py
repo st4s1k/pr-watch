@@ -161,6 +161,7 @@ import readsnow  # noqa: E402
 import refs  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfdescribe  # noqa: E402
+import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 
@@ -191,9 +192,8 @@ before it, {watch} release {repo} {pr} {session}. That tells pr-watch the pass i
 Write files only in {tickets} (the review record) and {own} (the status file, {status}, and any other file of \
 this pass).
 The pass has {limit} minutes; then pr-watch stops this session.
-When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and ask \
-questions. \
-This window closes {stay} minutes after the release."""
+When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and \
+ask questions. This window closes {stay} minutes after the release."""
 
 
 WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why being what you want to know, never what \
@@ -756,7 +756,7 @@ def start(config, repo, entry, where, now, session=None):
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
     conflict = entry.get("conflict") if isinstance(entry.get("conflict"), dict) else None   # conflicts.py's short pass
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
-    kind = "description" if entry.get(selfdescribe.KEY) else "full"   # a private pass on the text alone, or all
+    kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
     prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
         else prompt_of(config, repo, number, session, own, here)
@@ -777,7 +777,7 @@ def start(config, repo, entry, where, now, session=None):
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
-                **({selfdescribe.KEY: True} if private and kind != "full" else {}),   # self-start reads it
+                **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
                 **({"conflict": conflict} if conflict else {}))          # a conflict pass: no claim, no lock
 
 

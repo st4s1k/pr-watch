@@ -301,6 +301,37 @@ class Ports(unittest.TestCase):
         self.assertGreaterEqual(int(base.rsplit(":", 1)[1]), 49152)
 
 
+class CardsFirst(unittest.TestCase):
+    """start_server() makes the check's read of the cards first only when the server it starts has a config: the
+    one that copy reads, not the sandbox's (test_app.Built's app server on its setup page failed "no config")."""
+
+    def test_the_config_is_the_one_the_started_copy_reads(self):
+        box = Sandbox()
+        self.addCleanup(box.close)
+        resources = os.path.join(box.home, "Applications", "PR Watch.app", "Contents", "Resources")
+        os.makedirs(resources)
+        app = os.path.join(resources, "pr-watch")
+        os.symlink(REPO, app)                             # this code as an app's copy (prwatch.app_of: by its path)
+        own = {"PR_WATCH_CONFIG": ""}                     # as the app starts it: the copy's default
+        support = os.path.join(box.home, "Library", "Application Support", "PR Watch", "config.json")
+        self.assertEqual((box.config_of(), box.config_of(own), box.config_of(own, app)),
+                         (box.config, os.path.join(REPO, "config.json"), support))
+        self.assertTrue(box.config_reads())
+        self.assertFalse(box.config_reads(own, app), "the sandbox's config is not the app's")
+        os.makedirs(os.path.dirname(support))
+        shutil.copy(box.config, support)
+        self.assertTrue(box.config_reads(own, app))
+
+        class Started(Exception):
+            """The server would start here: no server start, the suite's budget holds those."""
+        with mock.patch.object(box, "read_cards") as read, mock.patch.object(sandbox.budget, "count"), \
+                mock.patch.object(sandbox.subprocess, "Popen", side_effect=Started):
+            self.assertRaises(Started, box.start_server, env={"PR_WATCH_CONFIG": os.path.join(box.home, "none.json")})
+            read.assert_not_called()                      # no config there: its setup page, no read to say "no config"
+            self.assertRaises(Started, box.start_server)
+            read.assert_called_once_with(env=None, repo=sandbox.REPO)
+
+
 class BusyMac(unittest.TestCase):
     """The queue item "the tests that fail only when the Mac is busy pass every time": what the harness itself does
     so a test holds while the suite runs at TEST_JOBS=6 beside a build."""

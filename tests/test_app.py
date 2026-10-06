@@ -581,8 +581,8 @@ class Built(unittest.TestCase, App):
 
     def test_the_dashboard_runs_from_inside_the_app(self):
         """The server of the bundle, as the app starts it: the setup page first (no config yet), settings and
-        state in Application Support, the menu bar's count from the watcher's last check, nothing written into
-        the app."""
+        state in Application Support, the menu bar's count from the watcher's last check (less the PRs a live
+        "reviewing" lock on its cards holds), nothing written into the app."""
         before = files_in(self.app)
         os.remove(self.config)
         self.env = dict(self.env, PYTHONDONTWRITEBYTECODE="")   # the code itself keeps Python from writing there
@@ -598,13 +598,18 @@ class Built(unittest.TestCase, App):
         cycle = self.py("pr-watchd.py")
         self.assertEqual(cycle.returncode, 0, cycle.stderr)
         with open(os.path.join(self.support, "state", "health.json")) as saved:
-            waiting = sum(len(entry["waiting"]) for entry in json.load(saved)["repos"].values())
-        self.assertGreater(waiting, 0)
+            waiting = {(name, number) for name, entry in json.load(saved)["repos"].items() for number in entry["waiting"]}
+        self.assertGreater(len(waiting), 0)
         _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
+        with open(os.path.join(self.support, "state", "dashboard-cards.json")) as saved:   # the check's cards it draws
+            locked = {(name, pr["number"]) for name, cards in json.load(saved)["repos"].items() for pr in cards["prs"]
+                      if pr.get("liveLock")}
+        self.assertIn(("api", 214), waiting & locked, "the fixture's reviewing lock on a PR the check found waiting")
         client = Client(base, token)
         code, summary = client.call("/api/summary")
         self.assertEqual((code, summary), (200, {"configured": True, "off": False, "paused": False, "manual": False,
-                                                 "since": None, "checking": False, "critical": False, "yourTurn": waiting,
+                                                 "since": None, "checking": False, "critical": False,
+                                                 "yourTurn": len(waiting - locked),
                                                  "running": [], "update": None, "interval": 60,
                                                  "presets": PRESETS}))
         self.assertEqual(client.call("/api/status")[1]["update"]["version"], "v1.0.0")

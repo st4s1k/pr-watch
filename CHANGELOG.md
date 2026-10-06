@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The full suite, fifth cut: a stopped server no longer holds a test for 60 s
+- **Fixed** A test that stopped a dashboard it had started itself waited 60 s for it to end, every run: the check
+  still saw a stopped process that nobody had collected yet as running. That test now takes about 16 s instead of 72.
+- **Added** The full run's "== budget" lines name the ten slowest tests and count the waits that gave up after 60 s.
+  Each wait that gave up names its line in its job's output. The next cut of the run's time starts from them.
+
 ## v1.87.8 · 2026-10-06
 
 ### The full suite, fourth cut: test_update's repos are made once per run

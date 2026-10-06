@@ -50,18 +50,20 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* Four cuts shipped. The first
-   three (one bytecode cache per run; the fake gh and tmux as modules, Chrome killed at a part's end, parts of 12 for
-   shared setups; a check asks GitHub for each thing once and reads a repo's PRs side by side) took the tests job's
-   runs from 18–23 min to 13.1: v1.87.7's run, 1,477 tests in 785 s, all passed (the first of three). The fourth (the
-   release whose notes say "test_update's repos are made once per run"): test_update's Copies (70 tests) made a copy
-   of this repo, committed it and cloned it twice for each test (about 2.5 s); now the run's first test makes them
-   and every later one copies them packed (tests/repocopies.py, about 0.3 s): those 70 tests 474 → 368 s of work,
-   131 → 96 s on the clock at 4 jobs. The tests job's runs from v1.87.7 on are the measure (queue.log). Three in a
-   row under 15 min: done; write the minutes into tests/run.sh, docs/development/README.md and WORK.md's rules. A run
-   over 15 min: cut next (the goal in DECISIONS is 10 min): test_update.AutoUpdate's first part (6 tests, 95 s of the
-   class's 206: find the test that waits); the fake claude and launchctl as modules like gh and tmux; the fake gh
-   started without /usr/bin/python3's stub (6 of its 33 ms; needs a launcher per Mac); test_pages.Pages. Not this
+1. **The full suite: three tests job runs under 15 min, or cut more.** *(M · behaviour)* Five cuts shipped. The first
+   four (one bytecode cache per run; the fake gh and tmux as modules, Chrome killed at a part's end, parts of 12 for
+   shared setups; a check asks GitHub for each thing once and reads a repo's PRs side by side; test_update's repos
+   made once per run and copied) took the tests job's runs from 18–23 min to 13.1 (v1.87.7, 1,477 tests in 785 s) and
+   12.6 (v1.87.8, 1,480 tests in 758 s): two in a row under 15, both passed. The fifth (the release whose notes say
+   "a stopped server no longer holds a test for 60 s"): test_update.AutoUpdate's
+   test_a_start_never_reuses_a_dashboard_on_older_code waited 60 s for nothing (tests/sandbox.py alive() said yes to
+   a child the test stopped but had not waited for): 72 → 16 s alone. A wait that gives up is now counted and names
+   its line in the job's output, and "== budget" lists the ten slowest tests (tests/slowest.py): read those in the
+   tests job's log (`~/Workspace/pr-watch-tools/sessions/suite-<sha>.log`) before cutting next. The measure is
+   queue.log's tests job runs. One more under 15 min (three in a row): done; write the minutes into tests/run.sh
+   (its "about 36 min" line), docs/development/README.md and WORK.md's rules. A run over 15 min: cut next (the goal
+   in DECISIONS is 10 min), starting from the waits given up and the slowest tests; then test_pages.Pictures (one
+   test, 155 s), test_app.Built (17 tests, 168 s), the fake claude and launchctl as modules like gh and tmux. Not this
    way: a copy of the cards' read per starting state (tried; not exact: the fixture lock's "Updated HH:MM" feeds its
    changedAt and its text's sum). Every assertion stays.
    Confirmed: "yeah but 44 min for the full suite? even our services run under 15 min" (the item this finishes).

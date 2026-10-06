@@ -10,7 +10,8 @@ fixture (setUpClass) sets it up once per part, so its parts are larger (SHARED_P
 part, with the cards' read before it. install.sh runs once per starting state for the whole run and every other part
 gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from tests/run.sh), and a part starts one Chrome, each
 test's page a private window of its own (tests/browser.py). The jobs start in the listing's order, at most TEST_JOBS
-at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the other.
+at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the other. Each test's seconds are
+written down (tests/slowest.py): tests/run.sh names the slowest after the run.
 
 Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
 real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh, which
@@ -39,6 +40,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 PART = 6
 SHARED_PART = 12                                      # a class with a setUpClass: test_pages.Pages, test_app.Built ...
+TIMED = os.path.join(TESTS, "slowest.py")            # runs a job as -m unittest does, each test's seconds written down
 NO_SCREEN = os.path.join(TESTS, "noscreen")          # osascript and terminal-notifier that refuse, first on PATH
 NOTICES, SHOWN = "notifications.log", "screen.log"   # in a job's folder: its notifications, and what it tried to show
 FAILED_LOAD = "unittest.loader._FailedTest."        # a name unittest could not load: run as its own job
@@ -171,7 +173,7 @@ def run(job, index):
     label, ids = job
     name = f"{index + 1:02d}-" + label.replace(" ", "-").replace("/", "-of-")      # 05-test_server.Changes-2-of-8
     started = time.time()
-    done = isolated(name, ["-m", "unittest", "-v", *ids], tests=ids[0].rsplit(".", 1)[0], stdout=subprocess.PIPE,
+    done = isolated(name, [TIMED, "-v", *ids], tests=ids[0].rsplit(".", 1)[0], stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT)
     return done.stdout, done.returncode, time.time() - started
 

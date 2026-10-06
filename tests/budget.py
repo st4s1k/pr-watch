@@ -8,7 +8,8 @@ said, never held, a busy Mac decides them); after a full run (`--full`) they are
 against "suite" in tests/architecture.json, a ratchet: more of any count fails, fewer is said, and
 `python3 tests/budget.py --lower <installs> <server_starts> <chrome_starts>` writes the lower numbers in (never a
 higher one). A Chrome started again after one stopped answering is said, not held: a busy Mac decides it, not the
-code.
+code. So is a wait that gave up (tests/sandbox.py wait_for, 60 s each): the job's output names its line, the next
+thing to cut.
 """
 import glob
 import json
@@ -18,28 +19,38 @@ import sys
 TESTS = os.path.dirname(os.path.abspath(__file__))
 BASELINE = os.path.join(TESTS, "architecture.json")
 HELD = ("installs", "server_starts", "chrome_starts")
-SAID = ("install_copies", "pages", "chrome_restarts")
+SAID = ("install_copies", "pages", "chrome_restarts", "waits_given_up")
 WORDS = {"installs": "installs", "install_copies": "installs copied", "server_starts": "dashboard starts",
-         "chrome_starts": "Chrome starts", "pages": "pages", "chrome_restarts": "Chrome started again"}
+         "chrome_starts": "Chrome starts", "pages": "pages", "chrome_restarts": "Chrome started again",
+         "waits_given_up": "waits given up"}
+
+
+def record(line, of="txt"):
+    """One line into this process's file of the run's records (`of`: its extension), when a run counts."""
+    folder = os.environ.get("PR_WATCH_TEST_COUNTS")
+    if folder:
+        with open(os.path.join(folder, f"{os.getpid()}.{of}"), "a") as out:
+            out.write(line + "\n")
+
+
+def records(folder, of="txt"):
+    """Every line of every process's file of that kind in `folder`, stripped."""
+    for path in glob.glob(os.path.join(folder, f"*.{of}")):
+        with open(path) as source:
+            yield from (line.strip() for line in source)
 
 
 def count(kind):
     """One more `kind` (HELD or SAID) for this process, when a run counts."""
-    folder = os.environ.get("PR_WATCH_TEST_COUNTS")
-    if folder:
-        with open(os.path.join(folder, f"{os.getpid()}.txt"), "a") as out:
-            out.write(kind + "\n")
+    record(kind)
 
 
 def totals(folder):
     """{kind: count} over every process's file in `folder`, every kind there (0 when none counted)."""
     found = dict.fromkeys(HELD + SAID, 0)
-    for path in glob.glob(os.path.join(folder, "*.txt")):
-        with open(path) as source:
-            for line in source:
-                kind = line.strip()
-                if kind in found:
-                    found[kind] += 1
+    for kind in records(folder):
+        if kind in found:
+            found[kind] += 1
     return found
 
 

@@ -31,6 +31,7 @@ import prwatch  # noqa: E402
 import parallel  # noqa: E402
 import repocopies  # noqa: E402
 import sandbox  # noqa: E402
+import slowest  # noqa: E402
 from sandbox import GIT, Sandbox, alive  # noqa: E402
 
 
@@ -175,8 +176,8 @@ class Parallel(unittest.TestCase):
         folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
         self.addCleanup(shutil.rmtree, folder, True)
         run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_decisions.Words", "test_nope"],
-                             cwd=REPO, env=dict(os.environ, TMPDIR=folder, TEST_JOBS="2"), capture_output=True, text=True,
-                             timeout=120)
+                             cwd=REPO, env=dict(os.environ, TMPDIR=folder, TEST_JOBS="2", PR_WATCH_TEST_COUNTS=""),
+                             capture_output=True, text=True, timeout=120)   # its tests are not the run's
         self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
         self.assertRegex(run.stdout, r"^\d+ jobs, 2 at a time\n")
         blocks = re.split(r"^(?=-- |== )", run.stdout, flags=re.M)[1:]
@@ -231,7 +232,8 @@ class Parallel(unittest.TestCase):
         folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
         self.addCleanup(shutil.rmtree, folder, True)
         run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_harness.Parallel.Notifies"],
-                             cwd=REPO, env=dict(os.environ, TMPDIR=folder), capture_output=True, text=True, timeout=120)
+                             cwd=REPO, env=dict(os.environ, TMPDIR=folder, PR_WATCH_TEST_COUNTS=""),
+                             capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
         self.assertIn("-- test_harness.Parallel.Notifies · 1 test · ", run.stdout)
         self.assertIn(" · FAILED, its output is at the end", run.stdout)
@@ -285,6 +287,53 @@ class Parallel(unittest.TestCase):
                 self.assertEqual(parallel.width(40), 16)
         with mock.patch("os.cpu_count", return_value=1), mock.patch.dict(os.environ, {"TEST_JOBS": ""}):
             self.assertEqual(parallel.width(40), 1)
+
+
+class Slowest(unittest.TestCase):
+    """The full suite under 15 min, the fifth cut: a job times each of its tests and a run names its slowest
+    (tests/slowest.py). Finding the test that waited 60 s for nothing took six runs by hand."""
+
+    class Two(unittest.TestCase):
+        """A quick test and a slow one, for the run below (a class in a class: no other run collects it)."""
+
+        def test_quick(self):
+            pass
+
+        def test_slow(self):
+            time.sleep(0.3)
+
+    def test_a_job_writes_down_each_test_s_seconds_and_the_run_names_the_slowest_first(self):
+        counts = tempfile.mkdtemp(prefix="pr-watch-counts-")
+        self.addCleanup(shutil.rmtree, counts, True)
+        folder = tempfile.mkdtemp(prefix="pr-watch-harness-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_harness.Slowest.Two"], cwd=REPO,
+                             env=dict(os.environ, TMPDIR=folder, PR_WATCH_TEST_COUNTS=counts), capture_output=True,
+                             text=True, timeout=120)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertRegex(run.stdout, r"\ntest_slow \(tests\.test_harness\.Slowest\.Two\) \.\.\. ok\n",
+                         "the job's output in unittest's words, as -m unittest says it")
+        [(slow, slow_test), (quick, quick_test)] = slowest.slowest(counts)
+        self.assertEqual((slow_test, quick_test), ("tests.test_harness.Slowest.Two.test_slow",
+                                                   "tests.test_harness.Slowest.Two.test_quick"))
+        self.assertGreaterEqual(slow, 0.3)
+        self.assertLess(quick, slow)
+        report = subprocess.run([sys.executable, os.path.join(TESTS, "slowest.py"), "--report", counts],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(report.stdout.splitlines(), [
+            "     the slowest tests:", f"     {slow:6.1f} s  test_harness.Slowest.Two.test_slow",
+            f"     {quick:6.1f} s  test_harness.Slowest.Two.test_quick"])
+
+    def test_the_report_keeps_the_slowest_of_every_job_and_skips_a_line_cut_short(self):
+        folder = tempfile.mkdtemp(prefix="pr-watch-counts-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        for name, lines in (("1.times", "2.0 tests.a.A.test_x\n61.5 tests.a.A.test_wait\n"),
+                            ("2.times", "7.25 tests.b.B.test_y\n3."), ("3.txt", "installs\n")):
+            with open(os.path.join(folder, name), "w") as out:
+                out.write(lines)
+        self.assertEqual(slowest.slowest(folder, count=2), [(61.5, "tests.a.A.test_wait"), (7.25, "tests.b.B.test_y")])
+        self.assertEqual(len(slowest.slowest(folder)), 3, "the cut-short line and the counts are not tests")
+        self.assertEqual(slowest.slowest(os.path.join(folder, "none")), [])
 
 
 class Ports(unittest.TestCase):
@@ -567,15 +616,30 @@ class BusyMac(unittest.TestCase):
             self.assertEqual(json.load(source), [dict(entry, times=1)], "one try counted down")
 
     def test_within_says_nothing_happened_in_its_time_and_wait_for_waits_longer(self):
+        counts = counting(self)
         started = time.time()
         self.assertIsNone(self.box.within(lambda: False, 0.3, 0.05))
         self.assertLess(time.time() - started, 5)
         self.assertEqual(self.box.within(lambda: "now", 0.3), "now")
         self.assertEqual(self.box.wait_for(lambda: "at once", timeout=1), "at once")
-        with mock.patch.object(browser, "PATIENCE", 0.4):   # a wait that names 0.1 s still waits PATIENCE
-            started = time.time()
+        with mock.patch.object(browser, "PATIENCE", 0.4), mock.patch("sys.stderr", new_callable=io.StringIO) as said:
+            started = time.time()                         # a wait that names 0.1 s still waits PATIENCE
             self.assertIsNone(self.box.wait_for(lambda: False, timeout=0.1, step=0.05))
+            line = sys._getframe().f_lineno - 1
             self.assertGreaterEqual(time.time() - started, 0.4)
+        self.assertEqual(said.getvalue(), f"gave up waiting: test_harness.py:{line}\n", "the line to cut next")
+        self.assertEqual(counts()["waits_given_up"], 1, "only wait_for's wait given up is counted, never within()'s")
+
+    def test_a_child_that_ended_is_not_alive_before_it_is_waited_for(self):
+        """test_update's restart of a dashboard on older code: the server the test started and stopped stayed alive
+        (kill(0) finds it until its parent waits for it), and the wait for its end gave up after 60 s."""
+        child = subprocess.Popen(["/bin/sleep", "60"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.assertTrue(alive(child.pid))
+        child.terminate()
+        self.assertTrue(self.box.within(lambda: not alive(child.pid), 5), "ended, not yet waited for")
+        self.assertEqual(child.wait(timeout=5), -signal.SIGTERM, "still its parent's to wait for")
 
     @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
     def test_a_chrome_that_dies_while_it_starts_is_started_again(self):
@@ -896,6 +960,10 @@ class Budget(unittest.TestCase):
         found = dict.fromkeys(budget.HELD + budget.SAID, 0)
         self.assertEqual(budget.said(dict(found, installs=2), took=754.2),
                          "12.6 min · 2 installs · 0 dashboard starts · 0 Chrome starts")
+        self.assertEqual(budget.said(dict(found, waits_given_up=2)),
+                         "0 installs · 0 dashboard starts · 0 Chrome starts · 2 waits given up")
+        self.assertEqual(budget.check(dict(found, waits_given_up=2), dict.fromkeys(budget.HELD, 0)), (True, []),
+                         "said, never held")
         folder = tempfile.mkdtemp(prefix="pr-watch-budget-")
         self.addCleanup(shutil.rmtree, folder, True)
         with mock.patch("sys.stdout", new_callable=io.StringIO) as out:

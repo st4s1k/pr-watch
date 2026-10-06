@@ -1086,9 +1086,12 @@ shipped is in `CHANGELOG.md`.
   Chrome starts; a ratchet in `tests/architecture.json` lets them only go down. Its time goes into queue.log for each
   run; the goal is 10 min at 4 jobs. tests/run.sh prints the counts ("== budget", `tests/budget.py`) and after a
   full run holds them to `"suite"`: more fails, fewer says the `--lower` line to commit. A Chrome started again after
-  one stopped answering is said, not held.
+  one stopped answering is said, not held. So are the waits that gave up (`box.wait_for`, 60 s each; the job's output
+  names each one's line) and the ten slowest tests (`tests/slowest.py` times each test of every job): the next cut of
+  the run's time starts from them.
   Why: the same "ok"; a limit on the clock fails on a busy Mac, a flake of its own; the counts are the same on any
-  Mac.
+  Mac. The slowest tests and the waits: a test of test_update waited 60 s for nothing in every run (a stopped child
+  of the test still counted as running), found only by timing its class's tests one by one by hand.
 - **A test run compiles Python once: every process of the run reads one bytecode cache.** tests/run.sh compiles the
   standard library and bin/, dashboard/ and tests/ into a folder of the run (`tests/bytecode.py`,
   PYTHONPYCACHEPREFIX); the sandboxes and the fake launchd pass it on, and nothing writes into it afterwards. The fake

@@ -50,12 +50,16 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 - **The budget**: `tests/run.sh` says the tests' minutes, then counts the installs, dashboard starts and Chrome
   starts (`tests/budget.py`) and, after
   a full run, holds them to `"suite"` in `tests/architecture.json`: more fails, fewer says how to lower it
-  (`python3 tests/budget.py --lower <installs> <dashboard starts> <Chrome starts>`).
+  (`python3 tests/budget.py --lower <installs> <dashboard starts> <Chrome starts>`). It also says the waits that gave
+  up (60 s each for nothing; the job's output has a "gave up waiting: <file>:<line>" line for each) and the ten
+  slowest tests: each job runs its tests through `tests/slowest.py`, which runs them as `python3 -m unittest` does and
+  writes down each test's seconds. That is where the next cut of the run's time starts.
 - **A busy Mac**: a test waits for what it checks, never for a time. `box.wait_for(...)` and `page.wait(...)` return
-  as soon as it holds and give up only after 60 s; `box.within(check, seconds)` is for "nothing happens in that
-  time". A test that changes the page's state drops a read still on its way (`acted++`); config edits are written
-  whole, as pr-watch writes them. A Chrome that dies while it starts is started once more, and one that stops
-  answering is replaced at the next page.
+  as soon as it holds and give up only after 60 s; `box.within(check, seconds)` is for "nothing happens in that time".
+  `alive(pid)` is false for a process that ended but that its parent (often the test) has not waited for yet. A test
+  that changes the page's state drops a read still on its way (`acted++`); config edits are written whole, as pr-watch
+  writes them. A Chrome that dies while it starts is started once more, and one that stops answering is replaced at
+  the next page.
 
 ## How the code is laid out
 

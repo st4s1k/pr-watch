@@ -23,7 +23,7 @@ Layout:
   `progresstools.py` (work.md's queue and the tools item in flight, `state/tools-flight.json`), on
   `progressbase.py` (what they share), and
   `boardstate.py` (Stuck, the development folders, costs; read only); `suitelog.py <tag>` (a release's suite log, for
-  the board's Suite log pane).
+  the board's Suite log pane); `defaultmodel.py` (which model "default" is, in words).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
@@ -34,8 +34,10 @@ Layout:
   `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
   the runners' session settings, a line each (the runner's sessions, the bug runner's: model, effort, workflows, each
-  a button that moves it on: the model through Claude Code's own list, /config's model row; the effort low to max;
-  workflows on and off; written to `state/sessions.json`), the runner's
+  a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
+  model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
+  setting, else "not known yet" (`board/defaultmodel.py`); the effort low to max; workflows on and off; written to
+  `state/sessions.json`), the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
@@ -68,7 +70,7 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
-  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.4.1): `hooks/register.tsx`
+  interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Code (TypeScript, 1.4.2): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
@@ -131,8 +133,9 @@ Session settings (2026-10-06, the maintainer: "it's the model and effort for the
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 its own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
 starts and keeps them to its end: `--model` (none for default) and `--effort`; with workflows on, a build's prompt
-allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header) and at
-the end of its queue.log line ("· opus · xhigh · workflows off").
+allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header; its lane
+on a second line) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model Claude Code
+started it on, from its init event, in `sessions/<answer>.model` (`runner/live.py`).
 A real failure gets one short fix session. `run-queue.sh stop` stops after the current item; `status` shows the
 log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md

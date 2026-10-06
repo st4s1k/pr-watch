@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### pr-watch-ctl.sh lists and acknowledges error records
+
+- **Added** `pr-watch-ctl.sh errors` lists the open errors, newest first, as the Errors panel's records read
+  (`--all`: every one, also acknowledged or working again; "no errors" when none). `--json` prints one list for a
+  script: id, severity, source, message, detail, fixHint, link, firstSeen, failingSince, lastSeen, recoveredAt,
+  count, acknowledged and acknowledgedAt (`[]` when none); a field is only ever added, never renamed or removed.
+- **Added** `pr-watch-ctl.sh errors-ack <id> ...` (or `--all`) acknowledges those errors, as the panel's
+  **Acknowledge** does, and prints how many (`0` when none matched; an id that is not there is no error). Without
+  ids or `--all` it prints the usage and exits 2.
+
 ## v1.88.1 · 2026-10-06
 
 ### Background reviews' git and gh steps are refused less

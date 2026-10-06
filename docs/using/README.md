@@ -89,5 +89,6 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | Put the review queue in your order | `pr-watch-ctl.sh queue-order <repo> <pr> ...` (`reset`: the automatic order) |
 | Stop a background review | `pr-watch-ctl.sh review-stop web 77` |
 | Read the logs | `pr-watch-ctl.sh events` / `log` |
-| List the errors | `bin/prwatch.py errors` (`all`: the acknowledged ones too) |
+| List the open errors | `pr-watch-ctl.sh errors` (`--all`: every one; `--json`: one list for a script) |
+| Acknowledge errors | `pr-watch-ctl.sh errors-ack <id> ...` (`--all`: every one); prints how many |
 | Run the health check | `bin/prwatch.py health` |

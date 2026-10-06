@@ -1187,6 +1187,14 @@ shipped is in `CHANGELOG.md`.
   `<state_dir>/errors.log` (count, first and last seen, severity, fix hint, link), shown in the dashboard's Errors
   panel; the chip, the banners and actions.log keep working beside it. A new failure path reports there too.
   Why: failures were handled in several places, and some left no trace the user could find.
+- **Error records can be listed and acknowledged from pr-watch-ctl.sh.** `errors [--all] [--json]` lists the open
+  ones (`--all`: every one), newest first; `errors-ack <id>… | --all` acknowledges them as the Errors panel's
+  Acknowledge does and prints how many. Both go through prwatch's read_errors / acknowledge (their lock), in
+  `bin/errorsctl.py`. `--json` keeps a stable shape: a field is added, never renamed or removed. They are PR Watch's
+  own commands, for a terminal and scripts; nothing in PR Watch names who calls them. `prwatch.py errors` stays
+  until the maintainer says otherwise.
+  Why: the maintainer (2026-10-06): "so pr-watch-ctl.sh then? for the error ack", then "yes"; and "it's important
+  that PR Watch doesn't depend on" other tools.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
 - **The queue is ordered by size, then importance: S before M before L before XL; within a size, bug > behaviour >
   feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,

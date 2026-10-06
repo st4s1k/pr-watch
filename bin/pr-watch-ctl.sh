@@ -29,6 +29,10 @@
 #                                        to GitHub; its findings show on the dashboard's My PRs page
 #                   queue-order <repo> <pr> [<repo> <pr> ...] | reset   your own order of the review queue (the
 #                                        dashboard's drag); reset: back to the automatic order
+#                   errors [--all] [--json]              the open errors (bin/errorsctl.py: neither acknowledged nor
+#                                        working again; --all: every one), newest first; --json: one list for a script
+#                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
+#                                        as the Errors panel's Acknowledge; prints how many
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -188,6 +192,8 @@ case "$1" in
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;
   review-mine) "$PY" "$HERE/background.py" review-mine ${2:+"$2"} ${3:+"$3"} ;;
   queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
+  errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
+  errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -202,5 +208,6 @@ case "$1" in
                echo "       $me review-now <repo> <pr>     puts that PR in the queue for a background review"
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
+               echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
                exit 2 ;;
 esac

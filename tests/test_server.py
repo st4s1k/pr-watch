@@ -955,6 +955,17 @@ class Changes(unittest.TestCase):
         for wrong in ({}, {"ids": "abc"}, {"ids": [1]}):
             self.assertEqual(self.api.call("/api/errors/acknowledge", wrong)[0], 400, wrong)
 
+    def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
+        """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does."""
+        record = prwatch.report("updates", "warning", "Update check failed: no network", state_dir=self.box.state,
+                                at="2026-09-26T10:00:00Z")
+        before = self.api.call("/api/errors")[1]["summary"]["open"]
+        done = self.box.run(["bin/pr-watch-ctl.sh", "errors-ack", record["id"], "not-there"])
+        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
+        code, answer = self.api.call("/api/errors")
+        shown = next(found for found in answer["errors"] if found["id"] == record["id"])
+        self.assertEqual((code, shown["acknowledged"], answer["summary"]["open"]), (200, True, before - 1))
+
     def test_a_page_that_could_not_start_leaves_one_record(self):
         """POST /api/page-error (dashboard/startguard.js): one record in Errors per distinct message, the page named."""
         for _ in range(2):

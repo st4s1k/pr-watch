@@ -17,6 +17,10 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
 - **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help.
+- In a terminal: `bin/pr-watch-ctl.sh errors` lists the open ones, newest first (`--all`: every one; `--json`: one
+  list for a script, its fields only added to, never renamed).
+- `bin/pr-watch-ctl.sh errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
+  many.
 
 What goes there: a check that failed, GitHub down, `gh` logged in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not

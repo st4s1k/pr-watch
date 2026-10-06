@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.82.5 · 2026-10-06
 
 ### The test that a pass ending between checks frees its worker passes again
 - **Fixed** The test that a review ending between two checks lets the next PR start at the next tick expected

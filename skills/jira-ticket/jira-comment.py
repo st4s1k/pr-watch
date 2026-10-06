@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post (or edit) a Jira comment written in a small markdown subset, rendered as Atlassian document format.
 
-usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--dry-run]
+usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--reply-to <comment id>] [--dry-run]
 
 Supported: `#### heading`, paragraphs (lines inside one keep their line breaks), `- ` bullets, `1. ` numbered
 items, | tables | with a |---| line under the header, ```lang fenced code blocks, **bold**, `inline code`,
@@ -119,18 +119,39 @@ def to_adf(text):
     return {'type': 'doc', 'version': 1, 'content': blocks}
 
 
+def reply_header(site, key, comment_id, headers):
+    """Jira has no comment threads: a reply opens with a mention of the author and a link to their comment."""
+    req = urllib.request.Request(f'{site}/rest/api/3/issue/{key}/comment/{comment_id}', headers=headers)
+    with urllib.request.urlopen(req) as res:
+        author = json.load(res)['author']
+    link = f'{site}/browse/{key}?focusedCommentId={comment_id}'
+    return {'type': 'paragraph', 'content': [
+        {'type': 'mention', 'attrs': {'id': author['accountId'], 'text': '@' + author['displayName']}},
+        text_node(' replying to ', ()),
+        text_node('your comment', ({'type': 'link', 'attrs': {'href': link}},)),
+    ]}
+
+
 def main():
+    usage = 'usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--reply-to <comment id>] [--dry-run]'
     if len(sys.argv) < 4:
-        sys.exit('usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--dry-run]')
+        sys.exit(usage)
     site, key, path = sys.argv[1].rstrip('/'), sys.argv[2], sys.argv[3]
     adf = to_adf(pathlib.Path(path).read_text())
-    if '--dry-run' in sys.argv:
+    update = sys.argv[sys.argv.index('--update') + 1] if '--update' in sys.argv else None
+    reply_to = sys.argv[sys.argv.index('--reply-to') + 1] if '--reply-to' in sys.argv else None
+    if '--dry-run' in sys.argv and not reply_to:
         print(json.dumps(adf, indent=1))
         return
-    update = sys.argv[sys.argv.index('--update') + 1] if '--update' in sys.argv else None
     cred_lines = pathlib.Path.home().joinpath('.config/jira/credentials').read_text().splitlines()
     cred = dict(l.split('=', 1) for l in cred_lines if '=' in l and not l.startswith('#'))
     auth = base64.b64encode(f"{cred['JIRA_EMAIL'].strip()}:{cred['JIRA_TOKEN'].strip()}".encode()).decode()
+    if reply_to:
+        adf['content'].insert(0, reply_header(site, key, reply_to, {'Authorization': f'Basic {auth}',
+                                                                     'Accept': 'application/json'}))
+    if '--dry-run' in sys.argv:
+        print(json.dumps(adf, indent=1))
+        return
     url = f'{site}/rest/api/3/issue/{key}/comment' + (f'/{update}' if update else '')
     req = urllib.request.Request(url, data=json.dumps({'body': adf}).encode(), method='PUT' if update else 'POST',
                                  headers={'Authorization': f'Basic {auth}', 'Content-Type': 'application/json',

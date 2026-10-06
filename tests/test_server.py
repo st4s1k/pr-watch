@@ -2647,8 +2647,9 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(answer["message"].startswith("Already with your session since "), answer["message"])
         shown = mine(answer["status"])["thread"]
-        self.assertEqual([(one["who"], one["text"]) for one in shown["threads"]["f1"]],
-                         [("API-12", "why is this a problem?"), ("review", "the call has no timeout")])
+        self.assertEqual([(one["who"], one["parts"]) for one in shown["threads"]["f1"]],
+                         [("API-12", [{"kind": "text", "text": "why is this a problem?"}]),
+                          ("review", [{"kind": "text", "text": "the call has no timeout"}])])
         self.assertEqual((shown["told"], shown["waiting"], shown["tell"]),
                          ({"f2": "2026-10-06T10:00:00Z"}, {}, {"state": "none", "branch": "feature/x"}))
         code, answer = self.api.call("/api/action", {"action": "thread-tell", "repo": "api", "pr": 199, "do": "stop",

@@ -1,0 +1,8 @@
+/* What a My PRs card folds (ui/fold/fold.js): a box cut to its first lines, the last ones fading, Show all under it;
+   a line whose Show opens what it hides */
+@layer components {
+  .fold { box-sizing: content-box; max-height: calc(var(--fold-lines, 12) * 1.45em); overflow: hidden;   /* its lines are 1.45 high */
+    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);   /* a mask: only its alpha counts */
+    mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent); }
+  .fmore { display: block; margin-top: 2px; } .fmore[hidden] { display: none; }
+}

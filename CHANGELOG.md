@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A reply on a finding reads as written: its lines, its code, a long one folded.
+- **Fixed** A reply under a finding on a My PRs card keeps its lines, its lists and its code blocks, instead of one
+  paragraph several screens long; one past 6 lines shows its first 6 and Show all.
+- **Fixed** A diff in a reply, fenced or pasted, is one line, "staged diff · 2 files, +6 −0 · Show", that opens to
+  it; each pasted hunk ends where its @@ header says.
+- **Added** `pr-watch-ctl.sh reply … --diff <file>` (`--diff -`: from stdin) keeps a diff beside the reply's text;
+  the other side gets it whole, and every message to your session says so.
+- **Changed** The finding's fix and the reply share one fold (`dashboard/ui/fold/`), moved out of the page.
+
 ## v1.92.1 · 2026-10-07
 
 ### The review answers your session itself, never asks for a go-ahead in its window.

@@ -22,6 +22,7 @@ import autofix  # noqa: E402
 import background  # noqa: E402
 import devtell  # noqa: E402
 import minethread  # noqa: E402
+import replytext  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
 import threadreply  # noqa: E402
@@ -30,6 +31,10 @@ from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 22, 27, tzinfo=timezone.utc)
 BRANCH = "feature/retry"
+DIFF = ("diff --git a/src/retry.py b/src/retry.py\n--- a/src/retry.py\n+++ b/src/retry.py\n@@ -40,0 +41,4 @@\n"
+        "+    if self.tries >= 3:\n+        return\n+    # stop\n+\n"
+        "diff --git a/tests/test_retry.py b/tests/test_retry.py\n--- a/tests/test_retry.py\n+++ b/tests/test_retry.py\n"
+        "@@ -1,0 +2,2 @@\n+def test_stops():\n+    assert Retry().stops()")   # 2 files, +6 −0
 
 
 class Threads(unittest.TestCase):
@@ -47,8 +52,19 @@ class Threads(unittest.TestCase):
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump(self.review, out)
 
-    def reply(self, ids, text, sender=thread.YOU, at=T0):
-        return threadreply.reply(self.config, "api", 199, ids, text, sender, at)
+    def reply(self, ids, text, sender=thread.YOU, at=T0, diff=None):
+        return threadreply.reply(self.config, "api", 199, ids, text, sender, at, diff)
+
+    def main(self, *args, window=""):
+        """The command as a session runs it: (its exit code, what it printed, the carries it started)."""
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["threadreply.py", *args]), \
+                mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": window}), \
+                mock.patch.object(threadreply.prwatch, "load", return_value=self.config), \
+                mock.patch.object(threadreply.threadcarry, "spawn") as spawn, redirect_stdout(out), \
+                self.assertRaises(SystemExit) as done:
+            threadreply.main()
+        return done.exception.code, out.getvalue(), spawn.call_args_list
 
     def card(self, now=T0, listed=()):
         return threadcard.of(self.config, "api", 199, self.review, lambda: list(listed), now)
@@ -76,24 +92,15 @@ class Threads(unittest.TestCase):
         self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 1, "nothing kept for those")
 
     def test_the_command_run_in_a_review_window_is_the_reviews_answer_and_starts_its_run(self):
-        def main(*args, window=""):
-            out = io.StringIO()
-            with mock.patch.object(sys, "argv", ["threadreply.py", *args]), \
-                    mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": window}), \
-                    mock.patch.object(threadreply.prwatch, "load", return_value=self.config), \
-                    mock.patch.object(threadreply.threadcarry, "spawn") as spawn, redirect_stdout(out), \
-                    self.assertRaises(SystemExit) as done:
-                threadreply.main()
-            return done.exception.code, out.getvalue(), spawn.call_args_list
-        code, said, spawned = main("api", "199", "f1", "it loops forever", window="pr-watch-api-199")
+        code, said, spawned = self.main("api", "199", "f1", "it loops forever", window="pr-watch-api-199")
         self.assertEqual((code, spawned), (0, [mock.call("api", 199)]))
         self.assertTrue(said.startswith("sent to your session"), said)
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"][0]["from"], thread.REVIEW)
         thread.release(self.config["state_dir"], "api", 199)
-        code, said, spawned = main("api", "199", "f1", "why?")
+        code, said, spawned = self.main("api", "199", "f1", "why?")
         self.assertEqual((code, said.strip(), len(spawned)), (0, threadreply.GOES[thread.YOU], 1),
                          "anywhere else: yours")
-        code, said, spawned = main("api", "199", "f7", "why?")
+        code, said, spawned = self.main("api", "199", "f7", "why?")
         self.assertEqual((code, spawned), (1, []))
 
     def test_your_side_is_named_after_the_session_pr_watch_tells(self):
@@ -109,13 +116,70 @@ class Threads(unittest.TestCase):
         self.assertIn(f"{threadreview.command('threadreply.py')} api 199 <id>", text)
         self.assertIn("your session (f1): why?", text)
 
+    def test_the_command_takes_a_diff_as_a_file_or_from_stdin_and_the_other_side_reads_it_whole(self):
+        """The maintainer: "this doesn't even fit in my screen", a staged diff pasted in a reply."""
+        path = os.path.join(self.tmp, "f1.diff")
+        with open(path, "w") as out:
+            out.write(DIFF + "\n")
+        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed", "--diff", path]),
+                         (["api", "199", "f1", "fixed"], path))
+        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed"]), (["api", "199", "f1", "fixed"], None))
+        self.assertEqual(threadreply.split_diff(["api", "199", "f1", "fixed", "--diff"])[1], "", "named with no file")
+        self.assertIsNone(threadreply.read_diff(os.path.join(self.tmp, "gone.diff")))
+        with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(DIFF.encode() + b"\n+caf\xe9"))):
+            self.assertEqual(threadreply.read_diff("-"), DIFF + "\n+caf\ufffd", "a byte no UTF-8 has still reads")
+        self.assertEqual(self.main("api", "199", "f1", "fixed locally", "--diff", path)[0], 0)
+        log = thread.of(self.config["state_dir"], "api", 199)["log"]
+        self.assertEqual((log[0]["text"], log[0]["diff"]), ("fixed locally", DIFF), "kept beside the text")
+        self.assertIn(f"your session (f1): fixed locally\n\nIts diff:\n```diff\n{DIFF}\n```",
+                      threadreview.text_of(self.config, "api", 199, log), "the review gets it whole")
+        self.assertEqual(self.reply("f1", "staged", diff=" \n"),
+                         (1, "the diff is empty: stage the change first, or leave --diff out"))
+        self.assertIn("--diff <file>", devtell.answer("api", 199), "your session is told how")
+
+    # ---------- a reply as written ----------
+
+    def test_a_reply_keeps_its_lines_its_lists_and_its_code_blocks(self):
+        said = ("fixed locally, staged:\nthe retry stops\n- after 3 tries\n- `test_retry` covers it\n  and the timeout"
+                "\n\n```python\nif self.tries >= 3:\n    return\n```\nready?")
+        self.assertEqual(replytext.parts(said), [
+            {"kind": "text", "text": "fixed locally, staged:\nthe retry stops"},
+            {"kind": "list", "items": ["after 3 tries", "`test_retry` covers it\nand the timeout"], "start": None},
+            {"kind": "code", "text": "if self.tries >= 3:\n    return"},
+            {"kind": "text", "text": "ready?"}])
+        self.assertEqual(replytext.parts("first\n\n\nsecond\n2. two\n3. three"),
+                         [{"kind": "text", "text": "first"}, {"kind": "text", "text": "second"},
+                          {"kind": "list", "items": ["two", "three"], "start": 2}])
+        self.assertEqual(replytext.parts("look:\n~~~\nnever closed"),
+                         [{"kind": "text", "text": "look:"}, {"kind": "code", "text": "never closed"}],
+                         "a fence never closed runs to the end")
+
+    def test_a_diff_in_a_reply_is_one_line_with_its_files_and_its_lines(self):
+        fenced = replytext.parts(f"staged:\n```diff\n{DIFF}\n```\nok", label=replytext.STAGED)
+        self.assertEqual([part["kind"] for part in fenced], ["text", "diff", "text"])
+        self.assertEqual((fenced[1]["line"], fenced[1]["text"]), ("staged diff · 2 files, +6 −0", DIFF))
+        pasted = replytext.parts(f"staged:\n{DIFF}\n\n- f1 fixed\n- f2 fixed")
+        self.assertEqual([(part["kind"], part.get("line")) for part in pasted],
+                         [("text", None), ("diff", "diff · 2 files, +6 −0"), ("list", None)],
+                         "with no fence each hunk runs as long as its @@ header says")
+        self.assertEqual([part["kind"] for part in replytext.parts("see:\n@@ -1,2 +1,2 @@\n a\n-b\n+c\nthat is it")],
+                         ["text", "diff", "text"], "a hunk alone is a diff too")
+        in_hunk = "```\ndiff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n--- old\n+new\n```"
+        self.assertEqual(replytext.parts(in_hunk)[0]["line"], "diff · 1 file, +1 −1",
+                         "in a hunk, a removed line that starts with --- counts")
+        self.assertEqual(replytext.parts("```diff\n-a\n+b\n+c\n```")[0]["line"], "diff · +2 −1", "no file named")
+        self.assertEqual(replytext.parts("fixed locally", DIFF + "\n\n", replytext.STAGED),
+                         [{"kind": "text", "text": "fixed locally"},
+                          {"kind": "diff", "line": "staged diff · 2 files, +6 −0", "text": DIFF}],
+                         "a file's diff: last")
+
     # ---------- the card ----------
 
     def test_the_card_shows_each_findings_thread_and_a_question_that_waits_says_why_once_late(self):
         self.reply("f1", "why is this a problem?")
         shown = self.card()
         self.assertEqual(shown["threads"]["f1"], [{"who": "your session", "at": "2026-10-06T22:27:00Z",
-                                                   "text": "why is this a problem?"}])
+                                                   "parts": [{"kind": "text", "text": "why is this a problem?"}]}])
         self.assertEqual(shown["waiting"], {"f1": {"since": "2026-10-06T22:27:00Z", "why": "on its way to the review"}})
         thread.given(self.config["state_dir"], "api", 199, thread.REVIEW, 1)
         self.assertEqual(self.card(T0 + timedelta(minutes=2))["waiting"]["f1"]["why"], "", "not late yet")
@@ -126,6 +190,12 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.card(T0 + timedelta(minutes=6))["waiting"]["f1"]["why"], "nobody answers: tmux is not installed")
         self.reply("f1", "it loops forever", thread.REVIEW, T0 + timedelta(minutes=7))
         self.assertEqual(self.card(T0 + timedelta(minutes=8))["waiting"], {}, "answered")
+        self.reply("f1", "like this", thread.REVIEW, T0 + timedelta(minutes=9), DIFF)
+        self.reply("f1", "staged", thread.YOU, T0 + timedelta(minutes=10), DIFF)
+        replies = self.card(T0 + timedelta(minutes=10))["threads"]["f1"]
+        self.assertEqual([one["parts"][-1].get("line") for one in replies],
+                         [None, None, "diff · 2 files, +6 −0", "staged diff · 2 files, +6 −0"],
+                         "your session's diff is its staged work; the review's a diff")
 
     def test_a_review_that_asks_in_its_window_instead_of_replying_shows_its_question_at_once(self):
         """2026-10-07: the review agreed, then asked "Send it to API-12 and mark f1?" in its window, which nobody

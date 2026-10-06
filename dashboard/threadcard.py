@@ -1,10 +1,10 @@
-"""The threads on a My PRs card (bin/thread/): under each finding what your session and the review said about it; the
-findings whose last word is your session's question, waiting for the review's answer, and why when it is late (at
-once when the review asked in its own window instead: "the review asks: …"); the findings told to your session that
-wait for its answer (with the PR's Auto-fix on: Send does not send them again); and which Claude session on the PR's
-branch pr-watch tells (bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
-message failed (Tell again sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's
-answer: the card says none."""
+"""The threads on a My PRs card (bin/thread/): under each finding what your session and the review said about it, each
+reply in the parts the page draws so it reads as written (dashboard/replytext.py); the findings whose last word is
+your session's question, waiting for the review's answer, and why when it is late (at once when the review asked in
+its own window instead: "the review asks: …"); the findings told to your session that wait for its answer (with the
+PR's Auto-fix on: Send does not send them again); and which Claude session on the PR's branch pr-watch tells
+(bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last message failed (Tell again
+sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says none."""
 import os
 import sys
 from datetime import timedelta
@@ -16,12 +16,14 @@ import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
+import replytext  # noqa: E402
 import threadreview  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 LATE = timedelta(minutes=5)                            # a question with no answer by then says why
 ASKS = "the review asks: {question} · Open terminal to answer it"
+DIFF_WORD = {thread.YOU: replytext.STAGED}             # a diff's first word by who sent it; else replytext.DIFF
 
 
 def late_why(config, repo_name, number, entry, since, now, listed):
@@ -42,6 +44,14 @@ def late_why(config, repo_name, number, entry, since, now, listed):
         else "the review's session ended: your session's next message opens it again"
 
 
+def replies(entry):
+    """{finding id: [{"who", "at", "parts"}]}: each finding's replies, oldest first, as the page draws them."""
+    def shown(one):
+        word = DIFF_WORD.get(one.get("from"), replytext.DIFF)
+        return {"who": one["who"], "at": one["at"], "parts": replytext.parts(one["text"], one.get("diff"), word)}
+    return {key: [shown(one) for one in said] for key, said in thread.threads(entry).items()}
+
+
 def waiting(config, repo_name, number, entry, now, listed, quiet=()):
     """{finding id: {"since", "why"}} of the findings waiting for the review's answer (thread.waiting()), but the
     quiet ones (marked, or gone to you)."""
@@ -53,13 +63,13 @@ def waiting(config, repo_name, number, entry, now, listed, quiet=()):
 
 
 def of(config, repo_name, number, review, listed, now=None):
-    """The card's threads, or None when there is nothing to show: {"threads": {id: [{who, at, text}]}, "waiting": {id:
+    """The card's threads, or None when there is nothing to show: {"threads": replies(), "waiting": {id:
     {since, why}}, "told": {id: when}, "tell": the telling line}. listed(): Claude Code's session list, read once for
     all cards and only when a card needs it."""
     entry, auto = thread.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
     quiet = settle.quiet((review or {}).get("findings"), settle.of(config["state_dir"], repo_name, number))
     unanswered = {key: at for key, at in thread.unanswered(entry).items() if key not in quiet} if auto else {}
-    shown = {"threads": thread.threads(entry), "told": unanswered,
+    shown = {"threads": replies(entry), "told": unanswered,
              "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), listed, quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again

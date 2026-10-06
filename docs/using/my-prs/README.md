@@ -138,6 +138,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   is open for questions, else its session reopened with its memory, else a new session with the review's findings and
   the PR's diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
   command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
+- **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines shows its first
+  6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | pr-watch-ctl.sh reply api 199 f1
+  "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
+  Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
 - **Waiting means a question.** A reply that asks something (a question, a request, *"fixed locally"*) waits for the
   review's answer, and its finding says *"waiting for the review's answer since 22:27"* in amber, with why when there
   is one: *"it reaches the review once its pass ends"*, *"nobody answers: …"* (with one warning in Errors), *"typed into

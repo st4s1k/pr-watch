@@ -41,6 +41,16 @@ class Record(unittest.TestCase):
         self.assertNotIn("f2", threads, "a mark is no reply")
         self.assertEqual(self.kit.files(), ["talk.json", "talk.json.lock"])
 
+    def test_a_reply_keeps_its_diff_beside_its_text_and_says_who_sent_it(self):
+        thread.say(self.state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "fixed locally", self.now,
+                   diff="\n+    return\n\n")
+        thread.say(self.state, "api", 199, thread.REVIEW, thread.YOU, ["f1"], "read it", self.now, diff=" \n")
+        log = self.entry()["log"]
+        self.assertEqual((log[0]["text"], log[0]["diff"], "diff" in log[1]), ("fixed locally", "+    return", False),
+                         "its blank lines around it go, and an empty one is not kept")
+        self.assertEqual([(one["from"], one.get("diff")) for one in thread.threads(self.entry())["f1"]],
+                         [(thread.YOU, "+    return"), (thread.REVIEW, None)])
+
     def test_a_question_waits_for_the_reviews_answer_and_a_note_does_not(self):
         self.say(thread.YOU, ["f1"], "why is this a problem?")
         self.say(thread.YOU, ["f2"], "noted, ready to push")

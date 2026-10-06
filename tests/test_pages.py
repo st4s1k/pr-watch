@@ -1135,7 +1135,8 @@ class Pages(unittest.TestCase):
 
     def test_each_findings_thread_shows_under_it_and_the_telling_line_where_the_channel_box_was(self):
         """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
-        under it on the card". One plain line per message, "<who> · <time> · <text>", newest last, folded past 3; a
+        under it on the card". One line per message, "<who> · <time> · <text>", newest last, folded past 3; its text
+        as written, its code a code block, a diff one line that opens to it, one past 6 lines folded with Show all; a
         question waiting for the review's answer says so; one line says which session pr-watch tells."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -1157,11 +1158,18 @@ class Pages(unittest.TestCase):
         said = lambda minute, sender, ids, text: {"at": f"2026-10-03T15:{minute:02d}:00Z", "from": sender, "ids": ids,
                                                   "to": "review" if sender == "you" else "you", "kind": "reply",
                                                   "who": "API-12" if sender == "you" else "review", "text": text}
+        diff = ("diff --git a/src/retry.py b/src/retry.py\n--- a/src/retry.py\n+++ b/src/retry.py\n@@ -40,0 +41,4 @@\n"
+                "+    if self.tries >= 3:\n+        return\n+    # stop\n+\ndiff --git a/tests/test_retry.py "
+                "b/tests/test_retry.py\n--- a/tests/test_retry.py\n+++ b/tests/test_retry.py\n@@ -1,0 +2,2 @@\n"
+                "+def test_stops():\n+    assert Retry().stops()")
         log = [said(1, "you", ["f1"], "is three tries enough?"), said(2, "review", ["f1"], "yes: the client retries too"),
                said(3, "you", ["f1"], "fixed locally"), said(4, "review", ["f1"], "read it: f1 fixed locally"),
-               said(5, "you", ["f1"], "noted, ready to push"), said(6, "you", ["f3"], "why does it leak?")]
+               said(5, "you", ["f1"], "noted, ready to push"), said(6, "you", ["f3"], "why does it leak?"),
+               dict(said(7, "you", ["f2"], "fixed locally, staged:\n```python\nif self.tries >= 3:\n    return\n```"),
+                    diff=diff),
+               said(8, "review", ["f2"], "\n".join(f"line {n} of what the review said" for n in range(1, 11)))]
         with open(os.path.join(box.state, "talk.json"), "w") as out:   # given both ways: nothing left to carry
-            json.dump({"api#199": {"log": log, "given": {"review": 6, "you": 6}}}, out)
+            json.dump({"api#199": {"log": log, "given": {"review": 8, "you": 8}}}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .thread')")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside .linkbtn')].map(b => b.textContent)"),
@@ -1186,6 +1194,28 @@ class Pages(unittest.TestCase):
                                  ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),
                          ["agreed: not a problem (IDE formatting wins)"], "the why under a finding the review marked")
+        # a reply reads as written (the maintainer, on a staged diff pasted in one: "this doesn't even fit in my screen")
+        self.assertEqual(page.js("[...document.querySelectorAll('#finding-api-199-f2 .thread > .tline')]"
+                                 ".map(e => e.querySelector('.ttext').textContent)"),
+                         ["fixed locally, staged:", "line 1 of what the review said\n" + "\n".join(
+                             f"line {n} of what the review said" for n in range(2, 11))], "its lines kept")
+        self.assertEqual(page.js("document.querySelector('#finding-api-199-f2 .tline pre').textContent"),
+                         "if self.tries >= 3:\n    return", "its code fence is a code block")
+        unfolded = "document.querySelector('#finding-api-199-f2 .unfolded')"
+        self.assertEqual(page.js(f"[document.querySelector('#finding-api-199-f2 .unfold').textContent, {unfolded}.hidden]"),
+                         ["staged diff · 2 files, +6 −0 · Show", True], "the diff: one line with its files and lines")
+        page.click("#finding-api-199-f2 .unfold .linkbtn")
+        self.assertEqual(page.js(f"[{unfolded}.hidden, {unfolded}.textContent.startsWith('diff --git a/src/retry.py'), "
+                                 "document.querySelector('#finding-api-199-f2 .unfold .linkbtn').textContent]"),
+                         [False, True, "Hide"], "Show opens it")
+        long = ("(() => { const b = document.querySelectorAll('#finding-api-199-f2 .thread > .tline')[1]; "
+                "return [b.classList.contains('fold'), b.scrollHeight > b.clientHeight + 1, b.nextElementSibling.textContent, "
+                "b.nextElementSibling.hidden]; })()")
+        self.assertEqual(page.js(long), [True, True, "Show all", False], "past 6 lines: its first 6, then Show all")
+        self.assertEqual(page.js("document.querySelectorAll('#finding-api-199-f2 .thread > .fmore').length"), 1,
+                         "a short reply has no Show all")
+        page.click("#finding-api-199-f2 .thread > .fmore")
+        self.assertEqual(page.js(long), [False, False, "Show less", False], "Show all opens it")
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_findings_read_cleanly_at_both_widths(self):

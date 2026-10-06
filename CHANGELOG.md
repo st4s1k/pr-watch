@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.80.0 · 2026-10-06
 
 ### Tests: one bytecode cache per run, about half the time per test
 - **Changed** Every Python process of a test run reads one bytecode cache, compiled once at the run's start

@@ -43,15 +43,6 @@ Logs: one sheet on the dashboard, Events and Activity.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A review can mark a finding fixed locally: bin/localreview.py has its run bit.** *(S · bug)* On 2026-10-06 22:26
-   the review on platform #358 agreed that f1 was fixed locally but could not mark it: selfmark.py marks only after
-   `localreview.py read <repo> <pr>`, and that script is committed without its run bit (git mode 100644, every other
-   script 100755): exit 126, and `python3` is refused in the review's mode. The card kept f1 "Open, critical" though
-   the review and the session agreed it was fixed. The maintainer, on that card: "session gave no answer and ignored
-   the message?". Fix: the run bit on bin/localreview.py (git update-index --chmod=+x), and a guard test that every
-   script a session's allowed tools or prompts name (background.allowed_tools(), jobfiles.scripts()) is executable in
-   git, so no other one can slip. Tests: the guard fails on a 100644 script named there; localreview.py read runs.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

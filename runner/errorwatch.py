@@ -9,47 +9,42 @@ opened in when new errors arrive", then "yes").
                              errors were not caught by the devboard?"); prints how many, 0 while PR Watch has no command
 
 The board depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
-devboard, devboard is for development only"): it uses the installed app's own code (bin/prwatch.py: load,
-read_errors, acknowledge, with their lock and record format); PR Watch knows nothing of the board.
+devboard, devboard is for development only"): it uses PR Watch's public command, pr-watch-ctl.sh `errors --json`
+and `errors-ack` (v1.89.0), the maintainer's choice ("so pr-watch-ctl.sh then? for the error ack", "yes"); PR Watch
+knows nothing of the board.
 """
 import datetime
 import fcntl
 import json
 import os
+import subprocess
 import sys
 
 T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_BIN = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
+CTL = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
 STATE = os.path.join(T, ".errors-told.json")
 HEALTH = os.path.join(T, "health.json")
 EVERY = 600                                             # s: at most one message per 10 min
 SEVERE = ("warning", "error", "critical")
 
 
-def app():
-    """The installed PR Watch's prwatch module, or None when it is not installed."""
-    if APP_BIN not in sys.path:
-        sys.path.insert(0, APP_BIN)
+def ctl(*args):
+    """PR Watch's public command: (exit code, output); (2, "") when it cannot run (not installed, too slow)."""
     try:
-        import prwatch
-    except ImportError:
-        return None
-    return prwatch
+        r = subprocess.run([CTL, *args], capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 2, ""
 
 
-def state_dir():
-    """The installed PR Watch's state folder, from its own config."""
+def records():
+    """PR Watch's open error records (not acknowledged, not recovered), [] when it cannot say."""
+    code, out = ctl("errors", "--json")
     try:
-        return app().load()["state_dir"]
-    except Exception:                                   # not installed, no config yet
-        return ""
-
-
-def records(sd):
-    try:
-        return app().read_errors(sd)
-    except Exception:
+        found = json.loads(out) if code == 0 else []
+    except ValueError:
         return []
+    return [r for r in found if isinstance(r, dict)]
 
 
 def is_open(r):
@@ -85,9 +80,9 @@ def shown(r):
             ("id", "severity", "source", "message", "detail", "fixHint", "link", "firstSeen", "failingSince", "count")}
 
 
-def take(now, sd):
+def take(now):
     state = load()
-    found = [r for r in records(sd) if r.get("id")]
+    found = [r for r in records() if r.get("id")]
     if state is None:                                   # the first run: what is there is known, nothing is said
         save({"told": {r["id"]: r.get("failingSince") or r.get("firstSeen") for r in found}, "sent": None})
         return []
@@ -104,13 +99,11 @@ def take(now, sd):
     return [shown(r) for r in new]
 
 
-def ack(sd, ids):
-    """Acknowledged through PR Watch's own acknowledge: how many (a record that fails again later is no longer
+def ack(ids):
+    """Acknowledged through PR Watch's own command: how many (a record that fails again later is no longer
     acknowledged there, and is told again here)."""
-    try:
-        return app().acknowledge(sd, set(ids)) or 0
-    except Exception:
-        return 0
+    code, out = ctl("errors-ack", *ids)
+    return int(out.strip()) if code == 0 and out.strip().isdigit() else 0
 
 
 def untake(ids):
@@ -122,16 +115,14 @@ def untake(ids):
         save(state)
 
 
-def main(argv, now=None, sd=None):
+def main(argv, now=None):
     now = now or datetime.datetime.now()
     with open(STATE + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if argv[:1] == ["--take"]:
-            sd = sd if sd is not None else state_dir()
-            print(json.dumps(take(now, sd) if sd else []))
+            print(json.dumps(take(now)))
         elif argv[:1] == ["--ack"]:
-            sd = sd if sd is not None else state_dir()
-            print(ack(sd, argv[1:]) if sd and argv[1:] else 0)
+            print(ack(argv[1:]) if argv[1:] else 0)
         elif argv[:1] == ["--untake"]:
             untake(argv[1:])
         else:

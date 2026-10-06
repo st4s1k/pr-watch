@@ -28,27 +28,25 @@ class ErrorWatch(unittest.TestCase):
         self.sd = os.path.join(self.dir, "state")
         os.makedirs(self.sd)
         ew.STATE, ew.HEALTH = os.path.join(self.dir, "told.json"), os.path.join(self.dir, "health.json")
-        self.acked = []
+        self.calls = []
         test = self
 
-        class App:                                      # the installed PR Watch's code, as the board uses it
-            @staticmethod
-            def read_errors(sd):
-                with open(os.path.join(sd, "errors.log")) as f:
-                    return [json.loads(l) for l in f if l.strip()]
-
-            @staticmethod
-            def acknowledge(sd, ids):
-                test.acked.append((sd, sorted(ids)))
-                return len(ids)
-        ew.app = lambda: App
+        def ctl(*args):                                 # PR Watch's command, as the board calls it
+            test.calls.append(args)
+            if args[:2] == ("errors", "--json"):
+                with open(os.path.join(test.sd, "errors.log")) as f:
+                    return 0, json.dumps([json.loads(l) for l in f if l.strip()])
+            if args[:1] == ("errors-ack",):
+                return 0, str(len(args) - 1)
+            return 2, ""
+        ew.ctl = ctl
 
     def write(self, *rows):
         with open(os.path.join(self.sd, "errors.log"), "w") as f:
             f.write("".join(json.dumps(r) + "\n" for r in rows))
 
     def take(self, minutes=0):
-        return [r["id"] for r in ew.take(NOW + datetime.timedelta(minutes=minutes), self.sd)]
+        return [r["id"] for r in ew.take(NOW + datetime.timedelta(minutes=minutes))]
 
     def test_the_first_run_notes_what_is_there_and_tells_only_what_comes_after(self):
         self.write(record("a"), record("b"))
@@ -96,14 +94,14 @@ class ErrorWatch(unittest.TestCase):
         self.assertEqual(self.take(1), ["b"])
 
 
-    def test_handed_over_records_are_acknowledged_through_pr_watchs_own_code(self):
-        self.assertEqual(ew.ack(self.sd, ["z", "y"]), 2)
-        self.assertEqual(self.acked, [(self.sd, ["y", "z"])])
+    def test_handed_over_records_are_acknowledged_through_pr_watchs_command(self):
+        self.assertEqual(ew.ack(["z", "y"]), 2)
+        self.assertEqual(self.calls, [("errors-ack", "z", "y")])
 
-    def test_without_pr_watch_installed_nothing_is_read_or_acknowledged(self):
-        ew.app = lambda: None
-        self.assertEqual(ew.records(self.sd), [])
-        self.assertEqual(ew.ack(self.sd, ["a"]), 0)
+    def test_without_pr_watchs_command_nothing_is_read_or_acknowledged(self):
+        ew.ctl = lambda *args: (2, "")
+        self.assertEqual(ew.records(), [])
+        self.assertEqual(ew.ack(["a"]), 0)
 
 if __name__ == "__main__":
     unittest.main()

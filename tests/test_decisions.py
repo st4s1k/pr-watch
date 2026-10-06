@@ -31,6 +31,7 @@ os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is 
 import behind  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
+import recency  # noqa: E402
 import refs  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
@@ -100,7 +101,7 @@ class ReviewFacts(unittest.TestCase):
         self.assertTrue(facts["changesUrl"].endswith("#pullrequestreview-1"))
         card = dict(facts, ci={"state": "green"}, mergeable="MERGEABLE", defaultBranch="main")
         self.assertEqual(server.reason_of(card, server.turn_of(card)), "Author must fix: changes requested by octo")
-        self.assertEqual(server.since_of(card, "author", []), finding["submitted_at"])
+        self.assertEqual(recency.last(card), finding["submitted_at"], "the change request moved it last")
         # the hold dismissed on top of it (an Unblock from before this rule): the finding is still shown
         dismissed = dict(hold, state="DISMISSED")
         facts = cardread.review_facts(ME, 80, [finding, dismissed], "https://x/pull/80")
@@ -753,7 +754,6 @@ class Turns(unittest.TestCase):
         running, done = {"phase": "reviewing", "startedAt": stamp(1)}, {"phase": "open"}
         self.assertEqual(server.turn_of(self.pr(background=running, waitingForReview="new PR by x: t")), "reviewing")
         self.assertEqual(server.reason_of(self.pr(background=running), "reviewing"), "Starting in the background")
-        self.assertEqual(server.since_of(self.pr(background=running), "reviewing", []), running["startedAt"])
         self.assertEqual(server.turn_of(self.pr(background=done)), "author", "a finished pass: the PR's own turn")
 
     def test_a_pass_run_here_shows_its_status_file_ahead_of_the_lock(self):
@@ -878,7 +878,7 @@ class StaleMain(unittest.TestCase):
         card = self.card([self.RED])
         self.assertEqual(server.turn_of(card), "author")
         self.assertEqual(server.reason_of(card, "author"), "Author must update the branch: main moved")
-        self.assertEqual(server.since_of(card, "author", []), self.RED["createdAt"])
+        self.assertEqual(recency.last(card), self.RED["createdAt"], "the time Stale main went red")
         self.assertEqual(card["ci"]["state"], "green", "never counted as CI red")
         approved = self.card([self.RED], reviewDecision="APPROVED")
         self.assertEqual(server.turn_of(approved), "author", "approved, but the branch must be updated first")
@@ -1010,40 +1010,47 @@ class MineBehindMain(unittest.TestCase):
         self.assertNotIn("github.com", prwatch.UNREACHED)
 
 
-class Age(unittest.TestCase):
-    """The age on a card is the time of the thing its reason names, not of the newest log line."""
+class CardRecency(unittest.TestCase):
+    """A card's last activity (dashboard/recency.py): its band's order, newest first, and the time on the card. The
+    maintainer: "sort pr cards by recency, newest on top, not by tab order"."""
     EVENTS = [("2026-09-25T09:00:00Z", "new PR by james: Add a thing"),
-              ("2026-09-25T13:05:31Z", "new replies or reviews from james")]
+              ("2026-09-25T13:05:31Z", "lena resolved your comment on src/app.py"),
+              ("2026-09-25T17:00:00Z", "new replies or reviews from james"), ("2026-09-25T17:00:00Z", "pushed a -> b")]
 
-    def since(self, turn, events=EVENTS, marked=None, **pr):
-        return server.since_of(pr, turn, list(events), marked)
+    def test_the_latest_of_github_the_change_request_a_red_check_and_the_watchers_lines(self):
+        pr = {"updatedAt": "2026-09-25T12:00:00Z", "changesAt": "2026-09-25T11:00:00Z",
+              "ci": {"state": "red", "redAt": "2026-09-25T10:00:00Z"},
+              "staleMain": {"state": "red", "at": "2026-09-25T09:30:00Z"}}
+        self.assertEqual(recency.last(pr), "2026-09-25T12:00:00Z", "GitHub's updatedAt: a push, a comment, an edit")
+        self.assertEqual(recency.last(pr, self.EVENTS), "2026-09-25T13:05:31Z",
+                         "a resolve the watcher saw, newer: GitHub's updatedAt does not count it")
+        self.assertEqual(recency.last(dict(pr, ci={"state": "red", "redAt": "2026-09-25T14:00:00Z"}), self.EVENTS),
+                         "2026-09-25T14:00:00Z", "a required check that turned red since")
+        self.assertEqual(recency.last({"staleMain": {"state": "red", "at": "2026-09-25T15:00:00Z"}}, self.EVENTS),
+                         "2026-09-25T15:00:00Z", "Stale main turned red")
+        self.assertEqual(recency.last({"changesAt": "2026-09-25T16:00:00Z"}), "2026-09-25T16:00:00Z")
 
-    def test_a_hold_after_the_reply_does_not_reset_it(self):
-        # actions.log (the guard's hold at 14:10:49) is not read for a "your turn" card at all
-        self.assertEqual(self.since("me", waitingForReview="new replies or reviews from james",
-                                    staleMain={"state": "red", "at": "2026-09-25T14:10:49Z"}), "2026-09-25T13:05:31Z")
-        self.assertIsNone(self.since("me", waitingForReview="pushed a -> b"), "not logged yet: no age")
+    def test_the_watchers_other_lines_are_the_checks_time_never_the_prs(self):
+        """A first look logs every open PR as new, and a check after a night logs what moved meanwhile: stamped then."""
+        self.assertIsNone(recency.last({}, [line for line in self.EVENTS if "resolved" not in line[1]]))
+        self.assertEqual(recency.last({"updatedAt": "2026-09-25T12:00:00Z"}, self.EVENTS[2:]), "2026-09-25T12:00:00Z")
+        self.assertEqual(recency.resolved([("2026-09-25T18:00:00Z", "lena, mia resolved 3 of your comments")]),
+                         ["2026-09-25T18:00:00Z"])
 
-    def test_author_turn_uses_the_request_stale_main_the_run_or_the_last_look(self):
-        self.assertEqual(self.since("author", staleMain={"state": "red", "at": "2026-09-25T14:10:49Z"}),
-                         "2026-09-25T14:10:49Z")
-        self.assertEqual(self.since("author", changesRequested=True, changesAt="2026-09-25T11:00:00Z"),
-                         "2026-09-25T11:00:00Z")
-        self.assertEqual(self.since("author", ci={"state": "red", "redAt": "2026-09-25T12:00:00Z"}), "2026-09-25T12:00:00Z")
-        self.assertEqual(self.since("author", marked="2026-09-25T10:00:00Z", ci={"state": "green"}), "2026-09-25T10:00:00Z")
-        self.assertEqual(self.since("author", mergeable="CONFLICTING"), "2026-09-25T13:05:31Z")
+    def test_a_green_stale_main_is_not_activity(self):
+        self.assertEqual(recency.last({"staleMain": {"state": "green", "at": "2026-09-25T15:00:00Z"}}, self.EVENTS),
+                         "2026-09-25T13:05:31Z", "a check that passed moves nothing")
 
-    def test_your_turn_age_is_a_line_after_the_last_mark(self):
-        """Item: after a review pass, an older line with the same words ("james replied" before the pass)
-        gave the card its age until the watcher logged the new one."""
-        why = "new replies or reviews from james"
-        mark = "2026-09-25T14:47:39Z"
-        older = [("2026-09-23T10:00:00Z", why), ("2026-09-25T13:56:19Z", why)]
-        self.assertIsNone(server.since_of({"waitingForReview": why}, "me", older, mark), "no age rather than a wrong one")
-        newer = older + [("2026-09-25T14:48:09Z", why)]
-        self.assertEqual(server.since_of({"waitingForReview": why}, "me", newer, mark), "2026-09-25T14:48:09Z")
-        self.assertEqual(server.since_of({"waitingForReview": why}, "me", older, None), "2026-09-25T13:56:19Z",
-                         "never marked: every line counts")
+    def test_times_compare_in_utc_and_an_unknown_one_is_none(self):
+        self.assertEqual(recency.last({"updatedAt": "2026-09-25T14:00:00+02:00"}, self.EVENTS), "2026-09-25T13:05:31Z",
+                         "14:00 at +02:00 is 12:00 UTC, older than the resolve")
+        self.assertEqual(recency.last({"updatedAt": "2026-09-25T14:00:00.250Z"}), "2026-09-25T14:00:00Z")
+        self.assertIsNone(recency.last({}), "no time known: none, never now")
+        self.assertIsNone(recency.last({"updatedAt": "soon", "ci": None, "staleMain": None}, []))
+
+
+class CardsFile(unittest.TestCase):
+    """The cards the check writes, and what the status reads beside them."""
 
     def test_a_repo_the_check_cannot_read_keeps_its_last_cards_greyed_and_one_read_well_closes_the_old_record(self):
         """cardread.save: the cards of every repo, whole; one whose read failed keeps its last good cards "as of" their

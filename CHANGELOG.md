@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### PR cards newest first, in every band
+- **Changed** Every band lists its cards newest first, the repos mixed, on All and on each repo's tab: the PR that
+  last moved (a push, a comment or review, a resolve, a title or description edit, a check that turned red, its
+  opening) is on top. Your turn is no longer smallest first.
+- **Changed** A card's age is how long ago its PR last moved.
+- **Changed** My PRs keeps what needs you first; within each state, the PR that last moved is on top.
+
 ## v1.82.6 · 2026-10-06
 
 ### The test that a background review runs from inside the app: already fixed

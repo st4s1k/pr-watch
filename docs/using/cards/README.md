@@ -7,10 +7,12 @@ without opening GitHub. Back to [Using the dashboard](../README.md) · the [READ
 
 ## The bands
 
-From the top:
+From the top. Each band lists its PRs newest first, the repos mixed, on **All** and on a repo's tab: the PR that
+last moved is on top (a push, a comment or review, a resolve, a title or description edit, a check that turned red,
+its opening).
 
-- **Your turn**: the PRs that wait for you, smallest first. One colour per card; the line under the title says why,
-  and how long ago that happened (amber after 3 h). Another reviewer's approval with no text and no comments does
+- **Your turn**: the PRs that wait for you. One colour per card; the line under the title says why, and how long ago
+  the PR last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
   not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.

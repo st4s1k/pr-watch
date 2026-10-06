@@ -276,6 +276,7 @@ sys.path.insert(0, HERE)
 import pages  # noqa: E402
 import support  # noqa: E402
 import looks  # noqa: E402
+import recency  # noqa: E402
 import mine  # noqa: E402
 import minechannel  # noqa: E402
 import newcode  # noqa: E402
@@ -685,7 +686,7 @@ def reason_of(pr, turn):
 def event_lines(count=4000):
     """{(repo name, PR number): [(time, reason)]} from events.log, oldest first. The reason is what
     watch-prs.py said ("new replies or reviews from james"), without the size and the review decision.
-    actions.log is left out on purpose: a hold or a failure is not what a "your turn" card is about."""
+    actions.log is left out on purpose: a hold or a failure of pr-watch's is not the PR's activity."""
     found_lines = {}
     try:
         with open(os.path.join(WATCH_DIR, "events.log")) as log:
@@ -723,35 +724,6 @@ def with_level(config, entry, pr, mark):
     return dict(pr, level=settings["review_level"], levelWhy=settings["why"]["review_level"],
                 autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None,
                 **({"reviewDecision": "APPROVED"} if at_head("approved") else {}))
-
-
-def since_of(pr, turn, events, marked=None):
-    """When the thing the card's reason names happened: the events.log line behind a "your turn" reason, the
-    change request, the failing run, the Stale main check, your last look. None when that time is not known;
-    never the time of a later, unrelated line (a hold posted after a reply does not make the reply new)."""
-    events = events or []
-    newest_event = events[-1][0] if events else None
-    if turn == "reviewing":
-        return (pr.get("lock") or {}).get("changedAt") or (pr.get("background") or {}).get("startedAt")
-    if turn == "ready":
-        return pr.get("readyAt")
-    if turn == "me":
-        why = pr.get("waitingForReview") or ""
-        # the watcher logs each new reason once, after your last review pass: a line with the same words
-        # from before that pass is an older episode (james replied then too), never this one's age
-        same = [at for at, text in events if text == why and (not marked or at > marked)]
-        return max(same) if same else None               # not logged yet: no age rather than a wrong one
-    if turn == "author":
-        if pr.get("mergeable") == "CONFLICTING":
-            return newest_event
-        if pr.get("changesRequested"):
-            return pr.get("changesAt") or newest_event
-        if stale(pr):
-            return pr["staleMain"].get("at") or newest_event
-        if (pr.get("ci") or {}).get("state") == "red":
-            return (pr.get("ci") or {}).get("redAt") or newest_event
-        return marked or newest_event                     # "Nothing new since your last look"
-    return newest_event
 
 
 def tail(name, source, urls, count=80, hosts=None):
@@ -899,10 +871,9 @@ def status():
                                     past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
             pr = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt")) or pr
             turn = turn_of(pr)
-            since = since_of(pr, turn, events.get((repo["name"], pr["number"])),
-                             (marks.get(str(pr["number"])) or {}).get("at"))
             prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
-                            reason=reason_of(pr, turn), since=since, repo=repo["name"],
+                            reason=reason_of(pr, turn), activeAt=recency.last(pr, events.get((repo["name"], pr["number"]))),
+                            repo=repo["name"],
                             claim=claims.get((repo["name"], pr["number"]))))
         repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True)), autoRebase=rebase.repo_on(entry)))
     data["repos"] = repos

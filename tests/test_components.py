@@ -273,6 +273,51 @@ class Components(unittest.TestCase):
                                  f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
                          [False, False, False, True], "open: a finding not marked yet")
 
+    def test_every_band_lists_its_cards_newest_first_with_the_repos_mixed(self):
+        """The maintainer: "sort pr cards by recency, newest on top, not by tab order". Each band lists its cards by
+        their PR's last activity (activeAt), newest on top, the repos mixed, on All and on a repo's tab; an unknown
+        time goes last; a push moves a card to the top of its band; the card's age is that time. My PRs keeps its
+        groups (what needs you first), newest first inside each."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        # set again before each look (a status read replaces them); hours ago, null: not known
+        page.js("""(() => { const at = h => h === null ? null : new Date(Date.now() - h * 3600e3).toISOString().replace(/\\.\\d+Z$/, 'Z');
+            const seed = Object.fromEntries(state.repos.map(r => [r.name, r.prs[0]])), one = state.myPrs[0];
+            window.setBands = (moved = {}) => {
+              const pr = (name, number, turn, hours) => Object.assign({}, seed[name], {number, turn, title: 'PR ' + number,
+                activeAt: at(number in moved ? moved[number] : hours), background: null, queued: null, lock: null, claim: null, past: null});
+              const repo = name => state.repos.find(r => r.name === name);
+              repo('api').prs = [pr('api', 1, 'me', 5), pr('api', 2, 'me', 1), pr('api', 3, 'author', 30), pr('api', 4, 'done', 2)];
+              repo('web').prs = [pr('web', 5, 'me', 3), pr('web', 6, 'author', 0.5), pr('web', 7, 'done', 20), pr('web', 8, 'me', null)];
+              renderPrs(); return 0; };
+            window.setMine = () => {
+              const review = problems => ({head: one.head, reviewedAt: at(9), summary: 'One gap left.', fixed: [], findings: problems.map((p, i) =>
+                ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
+              const pr = (number, hours, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null,
+                behindMain: null, startsByItself: false, review: review([]), activeAt: at(hours)}, extra);
+              state.myPrs = [pr(11, 4, {}), pr(12, 1, {}), pr(13, 2, {review: null, current: false}),
+                pr(14, 6, {review: review(['The retry never stops.'])}), pr(15, 1.5, {review: review(['The limit is off by one.'])})];
+              renderPrs(); return 0; };
+            return 0; })()""")
+        bands = ("Object.fromEntries([...document.querySelectorAll('#prs .band')].map(b => [b.className,"
+                 " [...b.querySelectorAll('.card, .row')].map(c => c.id.replace('pr-', ''))]))")
+        self.assertEqual(page.js(f"tab = 'all', setBands(), {bands}"),
+                         {"band me": ["api-2", "web-5", "api-1", "web-8"], "band author": ["web-6", "api-3"],
+                          "quiet band": ["api-4", "web-7"]}, "newest first in every band, the repos mixed, unknown last")
+        self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .why .age').textContent,"
+                                 " document.querySelector('#pr-api-2 .why .age').dataset.age"
+                                 " === state.repos.find(r => r.name === 'api').prs[1].activeAt,"
+                                 " document.querySelector('#pr-api-3 .why .age').classList.contains('old'),"
+                                 " !document.querySelector('#pr-web-8 .why .age')]"),
+                         ["· 1 h", True, True, True], "the card's age is its last activity; none when not known")
+        self.assertEqual(page.js(f"setBands({{1: 0}}), {bands}")["band me"], ["api-1", "api-2", "web-5", "web-8"],
+                         "a push moves a card to the top of its band")
+        self.assertEqual(page.js(f"tab = 'web', setBands(), {bands}"),
+                         {"band me": ["web-5", "web-8"], "band author": ["web-6"], "quiet band": ["web-7"]}, "a repo's tab")
+        self.assertEqual(page.js("tab = MINE_TAB, setMine(), [...document.querySelectorAll('.minecard')].map(c => c.id.replace('mine-api-', ''))"),
+                         ["15", "14", "13", "12", "11"], "what needs you first, then not reviewed, then clean: newest first in each")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

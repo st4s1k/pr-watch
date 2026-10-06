@@ -483,10 +483,10 @@ and the "your turn" count in the menu bar:
   Power on), logs; the chip's interval picker sets every 1m to 1h, or manual.
 - Tabs: All, then one per repo; badge = your turn; a red "!" when GitHub fails for that repo. `#api`
   links to a tab, `#api/209` to a card (it flashes).
-- Cards in bands, one colour per card by whose turn it is: Your turn (smallest first), Reviewing now (step,
-  6-part bar, "waiting for", age of the lock; amber after 5 min, red "Lock stuck" after 10), Author's
-  turn, Quiet (approved, drafts; folded). Each card: repo tag, one plain sentence with its age ("james
-  replied · 48 min"), pills for the repo's Stale main check (the author updates the branch; never counted as CI
+- Cards in bands, one colour per card by whose turn it is, each band newest first (the PR that last moved on top):
+  Your turn, Reviewing now (step, 6-part bar, "waiting for", age of the lock; amber after 5 min, red "Lock stuck"
+  after 10), Author's turn, Quiet (approved, drafts; folded). Each card: repo tag, one plain sentence with how long
+  ago its PR last moved ("james replied · 48 min"), pills for the repo's Stale main check (the author updates the branch; never counted as CI
   red), each failing check (red when GitHub requires it, amber when not; its link is the check's Details),
   conflicts and change requests, each linked.
 - Settings (gear icon): every key of config.json, validated before saving (each repo readable with gh,

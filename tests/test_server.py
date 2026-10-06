@@ -135,7 +135,7 @@ class Dashboard(unittest.TestCase):
         d = self.data
         self.assertEqual(pr(d, "api", 209)["turn"], "me")
         self.assertEqual(pr(d, "api", 209)["reason"], "James Okafor replied")
-        self.assertIsNotNone(pr(d, "api", 209)["since"])
+        self.assertIsNone(pr(d, "api", 209)["activeAt"], "its reply's line has the check's time: no time rather than a wrong one")
         self.assertEqual(pr(d, "api", 215)["turn"], "me")
         self.assertEqual(pr(d, "api", 214)["turn"], "reviewing")
         self.assertEqual((pr(d, "api", 214)["lock"]["step"], bool(pr(d, "api", 214)["lock"]["changedAt"])), (4, True))
@@ -568,7 +568,7 @@ class Changes(unittest.TestCase):
         self.assertEqual((card["turn"], card["reason"], card["ci"]["state"]), ("author", "Author must fix: test red", "red"))
         self.assertEqual([(c["name"], c["required"]) for c in card["ci"]["failing"]],
                          [("test", True), ("PR Size Labeler", False)], "required first")
-        self.assertEqual(card["since"], "2026-01-01T09:02:00Z", "when the required check went red")
+        self.assertEqual(card["activeAt"], "2026-01-01T09:02:00Z", "when the required check went red")
         self.assertEqual([c["args"][:2] for c in self.box.calls() if "actions/runs?" in " ".join(c["args"])], [],
                          "no workflow runs read: the checks query replaces it")
 
@@ -628,18 +628,43 @@ class Changes(unittest.TestCase):
         self.assertNotIn("down", {r.get("errorKind") for r in d["repos"]})
 
     def test_the_age_is_the_reply_not_the_later_hold(self):
+        replied = stamp(datetime.now(timezone.utc) - timedelta(minutes=48))
+        self.box.repo("acme/api", lambda r: next(p for p in r["prs"] if p["number"] == 209).update(updatedAt=replied))
         with open(os.path.join(self.box.state, "actions.log"), "a") as out:   # the guard holds api #209 now
             out.write(f"{stamp(datetime.now(timezone.utc))} api PR 209: request changes: "
                       "Checks ran against main@c0c0c0c; main is now a0a0a0a. Rebase on main and push so they run again.\n")
-        card = pr(self.api.status(), "api", 209)
-        self.assertEqual(card["reason"], "James Okafor replied")
-        age = datetime.now(timezone.utc) - datetime.strptime(card["since"], STAMP).replace(tzinfo=timezone.utc)
-        self.assertGreater(age.total_seconds(), 40 * 60, card["since"])   # the reply was logged 48 min ago
+        card = pr(self.restart(), "api", 209)
+        self.assertEqual((card["reason"], card["activeAt"]), ("James Okafor replied", replied),
+                         "actions.log is not the PR's activity")
         red = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "createdAt": "2026-01-01T09:00:00Z"}
         self.box.repo("acme/web", lambda r: r["prs"][0].update(statusCheckRollup=[red]))
         stale = pr(self.restart(), "web", 77)
-        self.assertEqual((stale["reason"], stale["since"]), ("Author must update the branch: main moved", red["createdAt"]),
+        self.assertEqual((stale["reason"], stale["activeAt"]), ("Author must update the branch: main moved", red["createdAt"]),
                          "the time the Stale main check went red")
+
+    def test_each_card_carries_when_its_pr_last_moved(self):
+        """The maintainer: "sort pr cards by recency, newest on top, not by tab order". A card's activeAt (its band's
+        order, its age) is GitHub's updatedAt, read with the cards, or a resolve the watcher saw since (events.log),
+        never the time a check logged a push; a PR of yours has it too."""
+        now = datetime.now(timezone.utc)
+        moved, mine, resolved = (stamp(now - timedelta(minutes=minutes)) for minutes in (120, 60, 10))
+
+        def updated(data):
+            for one in data["prs"]:
+                if one["number"] in (215, 199):
+                    one["updatedAt"] = moved if one["number"] == 215 else mine
+        self.box.repo("acme/api", updated)
+        data = self.restart()
+        self.assertEqual(pr(data, "api", 215)["activeAt"], moved, "GitHub's updatedAt")
+        self.assertEqual(next(p for p in data["myPrs"] if p["number"] == 199)["activeAt"], mine, "a PR of yours")
+        with open(os.path.join(self.box.state, "events.log"), "a") as out:   # a check's line: its own time, not the push's
+            out.write(f"{stamp(now)} api PR 215 (2 lines): pushed 2150000 -> 2150001 · review: auto\n")
+        self.assertEqual(pr(self.api.status(), "api", 215)["activeAt"], moved, "GitHub's time of the push, not the check's")
+        with open(os.path.join(self.box.state, "events.log"), "a") as out:   # GitHub's updatedAt does not count a resolve
+            out.write(f"{resolved} api PR 215 (2 lines): lena resolved your comment on src/app.py · review: auto\n")
+        self.assertEqual(pr(self.api.status(), "api", 215)["activeAt"], resolved, "a resolve the watcher saw")
+        self.box.repo("acme/api", lambda r: next(p for p in r["prs"] if p["number"] == 215).update(updatedAt=stamp(now)))
+        self.assertEqual(pr(self.restart(), "api", 215)["activeAt"], stamp(now), "a push moves it to the top of its band")
 
     def test_pause_is_gone_and_check_now_checks_in_manual(self):
         """The maintainer: "I like manual cause it implies something, that the user should press the button, but pause
@@ -2330,8 +2355,8 @@ class BackgroundSessions(unittest.TestCase):
                                               "running": ["api#209"], "runs": {"prs": ["api#209"], "mine": []},
                                               "atOnce": {"prs": 1, "mine": 1}, "raiseQuiet": None})
         running = pr(data, "api", 209)
-        self.assertEqual((running["turn"], running["reason"], running["since"]),
-                         ("reviewing", "Starting in the background", self.started), "no lock posted yet")
+        self.assertEqual((running["turn"], running["reason"]), ("reviewing", "Starting in the background"),
+                         "no lock posted yet")
         self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
                                                  "endedAt": None, "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
                                                  "closesAt": None, "asking": None, "attach": "tmux -L pr-watch attach -t pr-watch-api-209",

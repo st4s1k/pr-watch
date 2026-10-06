@@ -227,7 +227,7 @@ class Rogue(Case):
         settings = '{"hooks": {"PreToolUse": [{"hooks": [{"command": "\'%s/%s/PR Watch.app/bin/background.py\' why"}]}]}}'
         held, loose = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
         listed = "\n".join([
-            "  501 01:02:03 /opt/homebrew/bin/tmux -L pr-watch new-session -d -s pr-watch-billing-72 -c /x claude",
+            "  600 01:02:03 /opt/homebrew/bin/tmux -L pr-watch new-session -d -s pr-watch-billing-72 -c /x claude",
             f"  601 10:00 claude Review PR 215 --session-id {held} --settings {settings % (jobs, held)}",
             f"  602 05:00 claude --resume {loose} --permission-mode dontAsk --settings {settings % (jobs, loose)}",
             f"  603 00:01 /usr/bin/python3 {jobs}/{loose}/PR Watch.app/bin/background.py why",   # the hook's own run
@@ -238,7 +238,7 @@ class Rogue(Case):
         with mock.patch.object(prwatch, "outside", return_value=answer):
             found = rogue.processes(self.config, T0)
         self.assertEqual([(one["pid"], one["server"], one["session"]) for one in found],
-                         [(501, True, None), (601, False, held), (602, False, loose)])
+                         [(600, True, None), (601, False, held), (602, False, loose)])
         self.assertEqual(found[0]["since"], (T0 - timedelta(hours=1, minutes=2, seconds=3)).strftime(prwatch.STAMP))
         scanned = self.found(windows=[(NAME, at())], processes=found, sessions={NAME: record(session=held)})
         with mock.patch.object(rogue.channel, "holds", return_value=False), \

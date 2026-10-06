@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.84.0 · 2026-10-06
 
 ### Model and effort per kind of review, in Settings; a trial of Sonnet for your PRs' rechecks
 - **Added** ⚙ Settings → Reviews → **Model per review**: a row per kind of session (full review of others' PRs,

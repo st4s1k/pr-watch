@@ -8,7 +8,8 @@
 - **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long ago its PR last
   moved; every band newest first.
-- **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI.
+- **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a
+  click opens the PR, where Update branch is.
 - **Shows each review as it runs**: a reviewing card lists the six steps, live, and what the review did, as its
   status on GitHub does; your own PRs' private reviews too.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.

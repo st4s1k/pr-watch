@@ -17,7 +17,8 @@ import switchhelp  # noqa: E402
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
-         "ui/rebase/rebase.js", "ui/mineswitches/mineswitches.js", "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
+         "ui/stalemain/stalemain.js", "ui/rebase/rebase.js",
+         "ui/mineswitches/mineswitches.js", "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
          "ui/pickmenu/pickmenu.js", "ui/thread/thread.js", "ui/telling/telling.js", "ui/autofix/autofix.js",
          "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
          "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/queuestart/queuestart.js",

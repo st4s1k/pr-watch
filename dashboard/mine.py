@@ -80,7 +80,7 @@ def cards(config, repos, sessions, past):
             conflict = conflicts.card(config, repo["name"], pr["number"], pr["head"])   # the conflict check's
             if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
                 pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
-                                          "conflicts": True, "url": None})
+                                          "conflicts": True})
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
             current = selfreview.current(record, pr["head"]) and not selfreview.edited(record, pr["head"])
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,

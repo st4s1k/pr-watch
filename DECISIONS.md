@@ -99,9 +99,14 @@ shipped is in `CHANGELOG.md`.
   workflow is in the team repos since 2026-10-01). Nothing would release a review's own rebase request any more.
   Red, not amber: "why not red? dev ops made this check merge blocking". Main moving: "do we still need this check
   after I've added the github workflow?" (an approved PR sat in Your turn with a Review now that refused).
-- **A check's pill opens what GitHub's Details opens for that check, nothing else.**
+- **A check's pill opens what GitHub's Details opens for that check, nothing else** (Stale main: the next rule).
   Why: the maintainer: "badges reflect CI checks and when I click on them it is the same as if I was clicking
   details in github".
+- **The Stale main pill opens the PR's page, where Update branch is, never the status's own link.** On every card
+  (others' pill, your cards' "Behind main"), so on the phone too; its hover is the status's words; a green one has
+  no link. The status's link is never read: the workflow on main posts it, so it is a run of main's push.
+  Why: the maintainer (2026-10-07), on a red Stale main pill that opened the repo's Stale Main Check run on main (a
+  green run of main's push, nothing about the PR): the pill must open where the fix is, GitHub's Update branch.
 - **A check's pill is red when GitHub requires it, amber when not; only a red one makes Author must fix.** One pill
   per failing check, named as on GitHub, its click its Details; required first, past 3 "+N more". The review reads
   the required ones only, and names the check, never "CI red".
@@ -1322,6 +1327,8 @@ shipped is in `CHANGELOG.md`.
   And by about 1.8 KB for the tour's card on a short window (`ui/tourspot/`: where the card goes, and its words cut
   to scroll when no side of what it lights holds it whole): a card over what it lights hides the stop it explains,
   and the tour is always served until it moves out.
+  And by about 0.3 KB for the Stale main link (`ui/stalemain/`: the PR's page and the status's words, shared by
+  others' pill and your cards' Behind main, and the tour's words): the run on main it opened said nothing of the PR.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

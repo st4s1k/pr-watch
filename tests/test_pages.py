@@ -5114,6 +5114,42 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelectorAll('.minecard .revnow').length"), 0, "in line, asked: no button")
         self.assertEqual(page.errors(), [])
 
+    def test_go_first_shows_only_while_every_worker_of_its_queue_is_busy(self):
+        """The maintainer: "what's the point of go first if it automatically picked up and there's little time it is
+        visible". A queued card that a free worker of its queue takes at once (ui/queuestart/, bin/startsoon.py) has no
+        Go first, on others' PRs and on yours; with every worker busy it has, as before; so in Manual and after Shut
+        down, where nothing starts it by itself."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); state.background = Object.assign({}, state.background, {active: true,"
+                " failing: null, atOnce: {prs: 2, mine: 1}, runs: {prs: ['api#209'], mine: []}}); 0")
+        label = "(html => (html.match(/>(Go first|Review now)</) || [])[1] || '')"
+        theirs = (f"(q => {label}(reviewNowHtml(Object.assign({{}}, state.repos.find(r => r.name === 'api').prs"
+                  ".find(p => p.number === 215), {turn: 'me', claim: null, queued: q}), false, 'Review now')))")
+        mine = f"(q => {label}(mineButton(Object.assign({{}}, state.myPrs[0], {{background: null, queued: q}}))))"
+        first, second, yours = "{why: 'auto', place: 1}", "{why: 'auto', place: 2}", "{why: 'auto', place: 1, private: true}"
+        self.assertEqual([page.js(f"{theirs}({first})"), page.js(f"{theirs}({second})"), page.js(f"{mine}({yours})")],
+                         ["", "Go first", ""], "a free worker takes the first at once; the one after it: Go first")
+        page.js("state.background.runs = {prs: ['api#209', 'web#77'], mine: ['api#198']}; 0")
+        self.assertEqual([page.js(f"{theirs}({first})"), page.js(f"{mine}({yours})")], ["Go first", "Go first"],
+                         "every worker busy: Go first")
+        page.js("state.background.runs = {prs: [], mine: []}; 0")
+        for change in ("state.watcher.interval = 0", "state.watcher.off = {since: 'x'}"):
+            with self.subTest(change=change):
+                page.js(f"window.was = JSON.stringify(state.watcher); {change}; 0")
+                self.assertEqual([page.js(f"{theirs}({first})"), page.js(f"{mine}({yours})")], ["Go first", "Go first"],
+                                 "nothing starts it by itself")
+                page.js("state.watcher = JSON.parse(was); 0")
+        soon = "q => queueStart.soon(state, q)"
+        self.assertEqual(page.js(f"[{first}, {yours}, {second}, {{why: 'auto'}}, {{place: 1, conflict: true}}, null].map({soon})"),
+                         [True, True, True, False, False, False], "two free workers: the second too; none without a place")
+        for change in ("state.background.failing = {why: 'not logged in'}", "state.background.active = false",
+                       "state.autoReview.hours.active = false"):
+            with self.subTest(change=change):
+                page.js(f"window.was = JSON.stringify([state.background, state.autoReview]); {change}; 0")
+                self.assertFalse(page.js(f"({soon})({first})"))
+                page.js("[state.background, state.autoReview] = JSON.parse(was); 0")
+        self.assertEqual(page.errors(), [])
+
     def test_review_now_answers_at_once_on_its_card(self):
         """The maintainer pressed Review now and nothing on the page changed for four minutes, until the pass started:
         "otherwise it seems like the app ignored my input". The press answers at once: Queuing…, then In line and
@@ -6719,8 +6755,8 @@ class Pages(unittest.TestCase):
         page.wait("sent.length === 1")
         self.assertEqual(page.js("[sent.pop(), opened.length]"),
                          [{"action": "queue-order", "panel": True, "order": ["api#215", "web#81", "web#80", "api#199"]}, 0])
-        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["next", "2nd", "waits", "next"],
-                         "your order; one that waits for its author has no number")
+        self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["starting", "2nd", "waits", "starting"],
+                         "your order; one that waits for its author has no number; a free worker takes the first of each")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => r.dataset.qkey)").__len__(), 4)
         self.assertEqual(page.js("document.querySelector('#panelBody .pr').dataset.qkey"), "api#215")
         page.click("#panelReset")
@@ -6822,8 +6858,11 @@ class Pages(unittest.TestCase):
                          ["true", "false", "Reviewing now · 2Stop ends the pass"])
         self.assertEqual(page.js(self.PANEL_ROWS), [["api", "step 3/6"], ["api", "step 4/6"]], "this Mac's pass first, then the one by hand")
         page.click('[data-tile="queued"]')
+        self.assertEqual(page.js(self.PANEL_ROWS), [["web", "starting"], ["api", "2nd"], ["web", "3rd"], ["api", "starting"]],
+                         "each queue's own places: a free worker of each takes its first (ui/queuestart/)")
+        page.js("state.background.runs = {prs: ['api#209'], mine: ['api#198']}; renderPanel(); 0")
         self.assertEqual(page.js(self.PANEL_ROWS), [["web", "next"], ["api", "2nd"], ["web", "3rd"], ["api", "next"]],
-                         "each queue's own places: your private review is next in its own")
+                         "every worker busy: your private review is next in its own")
         self.assertIn("4 of 10 passes today", page.js("document.querySelector('.pnote').textContent"))
         page.click('[data-tile="mine"]')
         self.assertEqual(page.js("document.querySelector('.pcap').textContent"),

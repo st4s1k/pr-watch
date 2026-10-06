@@ -178,7 +178,7 @@ ALONE_FILE = ".pr-watchd.update-step"                  # when the update step la
 LOOK_FILE = ".pr-watchd.release-look"                  # when the watcher last looked for a new release
                                                        # (release_look_due)
 QUIET_FILE = ".pr-watchd.quiet-step"                   # when a background pass last started alone, at the end of
-                                                       # a PR's quiet wait (quiet_due)
+                                                       # a PR's quiet wait or of a pass (startsoon.due)
 TICK = 10                                              # the LaunchAgent starts the watcher this often (not Manual): a
                                                        # due check starts at most 10 s late, and launchd starts a job
                                                        # no more often anyway (its default ThrottleInterval, which
@@ -731,13 +731,14 @@ def other_install():
 
 def tick_due():
     """Whether a start of the LaunchAgent's tick (PR_WATCH_TICK=1: every TICK s; Manual: every UPDATE_TICK) has
-    anything to do. It runs every 10 s, so it reads config.json and one small file, nothing more. A PR check is due
+    anything to do. It runs every 10 s, so it reads config.json and a few small files, nothing more. A PR check is due
     check_interval after the end of the last one (DONE_FILE; none yet, or one in the future: due), and at once when
     Check now asked for one (CHECK_NOW_FILE). Outside the working hours after_hours_interval after it (Off: none),
     and between two the update step alone, every UPDATE_TICK (ALONE_FILE). In Manual every start runs: pr-watchd.py
     decides (only Check now checks); so does a pause an older version left (check_interval_now).
-    In the hours between two checks, the update step alone when the quick look for a new release is due
-    (release_look_due). Shut down (off_state): nothing, also no update step.
+    In the hours between two checks, the start step alone when a quiet wait or a pass ended (startsoon.due), the
+    update step alone when the quick look for a new release is due (release_look_due). Shut down (off_state):
+    nothing, also no update step.
     A config.json it cannot read, or a check_interval that is not a number: nothing, quietly (the Health panel's
     Config line says what is wrong)."""
     try:
@@ -755,7 +756,8 @@ def tick_due():
         return True
     if after_hours(config, now):                        # the slow check, and the update step alone between two
         return not after_hours_idle(config, now) or not recent(state, ALONE_FILE, UPDATE_TICK, now)
-    return not recent(state, DONE_FILE, every, now) or quiet_due(config, now) or release_look_due(config, now)
+    import startsoon                                    # light: it loads background only to start
+    return not recent(state, DONE_FILE, every, now) or startsoon.due(config, now) or release_look_due(config, now)
 
 
 def quiet_minutes(config):
@@ -885,25 +887,6 @@ def release_look_due(config, now=None):
     except (TypeError, ValueError):
         return False
     return every > 0 and not recent(config["state_dir"], LOOK_FILE, RELEASE_LOOK - 30, now or clock())
-
-
-def quiet_due(config, now):
-    """True when a queued PR's quiet wait ended since the last check and since the last start step alone: the tick
-    then starts it (pr-watchd.py), not the next check, which may be an hour away. Not in Manual (only Check now,
-    or picking an interval and its check, starts it then)."""
-    state = config["state_dir"]
-    try:
-        with open(os.path.join(state, "background", "queue.json")) as source:
-            entries = json.load(source)
-    except (OSError, ValueError):
-        return False
-    marks = [parse_stamp(stamp) for stamp in (mark_of(state, DONE_FILE), mark_of(state, QUIET_FILE)) if stamp]
-    since = max(marks) if marks else None
-    for entry in entries if isinstance(entries, list) else []:
-        end = quiet_until(config, entry) if isinstance(entry, dict) else None
-        if end and end <= now and (since is None or end > since):
-            return True
-    return False
 
 
 def interval_of(config):

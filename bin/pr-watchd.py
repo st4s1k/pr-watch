@@ -56,10 +56,10 @@ the hours.
 
 4. Background reviews (bin/background.py), while automatic review is on with auto_review.background (the
    default) and tmux and Claude Code are installed: each "review: auto" event, and each one outside the working
-   hours, queues its PR (any other decision takes it off the queue); at the end of the cycle the next one starts
-   in a tmux session of its own (pr-watch-<repo>-<pr>), in the queue's order, as many side by side as its queue
-   allows (auto_review.at_once), in its working hours; while its author works through your comments it waits
-   (prwatch.quiet_due: a wait that ends between two checks is started by the next tick alone).
+   hours, queues its PR right after its repo's look (another decision takes it off the queue); the next starts then
+   while its queue has a free worker (bin/startsoon.py), else at the end of the cycle, in a tmux session of its own,
+   in the queue's order, as many side by side as its queue allows (auto_review.at_once), in its working hours; while
+   its author works through your comments it waits (a wait that ends or a worker freed between checks: the tick).
    A pass over its time limit is stopped (and put back in line once), and a finished one's window closes after its
    time open for questions (between two cycles the time keeper, tmux session pr-watch-timer, does that).
    Your own PRs (My PRs): one never reviewed in private (bin/selfreview.py), or reviewed before and pushed (or its
@@ -108,6 +108,7 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 import background  # noqa: E402
 import cardread  # noqa: E402
 import mineevent  # noqa: E402
+import startsoon  # noqa: E402
 import update  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -116,6 +117,7 @@ STATE = "."
 AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
                                                        # background: the watcher starts the sessions (tmux)
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
+QUEUED = []                                            # the ones queued right after their repo's look (startsoon)
 MINE = []                                              # (repo, pr, head, lines, text): your own PRs, for step 4
 REBASE = {}                                            # repo name -> (repo, [your own PRs]): Auto-rebase (bin/rebase.py)
 CONFLICTS = {}                                         # repo name -> (repo, [open PRs]): the conflict check (bin/conflicts.py)
@@ -473,9 +475,9 @@ def main():
         if not dry_run:
             mark(prwatch.ALONE_FILE, prwatch.clock().strftime(prwatch.STAMP))   # after hours: again 5 min later
         check_for_update()
-    elif quiet_only(asked):                            # no check due: a quiet wait ended, or the quick look is due
-        if prwatch.quiet_due(CONFIG, prwatch.clock()):
-            start_after_quiet()
+    elif quiet_only(asked):                            # no check due: a start alone, or the quick look is due
+        if startsoon.due(CONFIG, prwatch.clock()):
+            start_between_checks()
         check_for_update()
     else:
         with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
@@ -509,18 +511,18 @@ def slow_idle(asked):
 
 
 def quiet_only(asked):
-    """True for a start of the tick that is here only because a queued PR's quiet wait ended (prwatch.quiet_due):
-    no check is due, and Check now did not ask for one."""
+    """True for a start of the tick that is here only because a queued PR's quiet wait ended or a worker came free
+    (startsoon.due): no check is due, and Check now did not ask for one."""
     if os.environ.get("PR_WATCH_TICK") != "1" or asked or dry_run:
         return False
     every = prwatch.check_every(CONFIG)
     return bool(every) and prwatch.recent(STATE, prwatch.DONE_FILE, every, prwatch.clock())
 
 
-def start_after_quiet():
-    """Step 4's start alone: a PR whose quiet wait just ended starts now when its queue has a free slot, not at the
-    next check. Nothing is checked on GitHub, so nothing leaves the line. A running check does it at its end instead."""
-    mark(prwatch.QUIET_FILE, prwatch.clock().strftime(prwatch.STAMP))   # once per quiet end (quiet_due)
+def start_between_checks():
+    """Step 4's start alone: a PR whose quiet wait just ended, or the next for a worker that came free, starts now
+    while its queue has a free slot. Nothing is checked on GitHub, so nothing leaves the line; a running check does it."""
+    mark(prwatch.QUIET_FILE, prwatch.clock().strftime(prwatch.STAMP))   # once per end (startsoon.due)
     with open(os.path.join(STATE, ".pr-watchd.lock"), "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -529,7 +531,7 @@ def start_after_quiet():
         try:
             background.start_now(CONFIG)
         except Exception as failure:                   # the next check tries again, and says it there
-            prwatch.log_action(STATE, f"background start after the wait for the author failed: {prwatch.one_line(failure)}")
+            prwatch.log_action(STATE, f"background start between two checks failed: {prwatch.one_line(failure)}")
 
 
 def check_prs():
@@ -555,6 +557,7 @@ def check_prs():
             reported[repo["name"]] = watch(repo, reported)
             RAN_OK.add(f"{repo['name']} watch")
             read_cards(repo, reported[repo["name"]])
+            QUEUED.extend([] if dry_run else startsoon.after_look(CONFIG, repo, reported[repo["name"]], WAITS))
         except Exception as failure:
             failed(repo, "watch", failure)
             # the menu bar keeps its last good count, as the dashboard keeps its cards
@@ -607,12 +610,9 @@ def run_background(current):
         print(f"BACKGROUND {'on' if found['active'] else 'off (' + found['why'] + ')'}: {len(found['sessions'])} "
               f"session(s), {len(found['queue'])} queued, {len(WAITS)} new; a dry run starts and stops none")
         return
-    needs = {name: {int(line.split()[1]) for line in lines if re.match(r"PR \d+ ", line)}
-             for name, lines in current.items()}
-    try:
-        said = []
-        for repo, number, lines, why, line in WAITS:
-            said += background.queue(CONFIG, repo, number, lines, why, event=line)
+    needs = {name: startsoon.needs_of(lines) for name, lines in current.items()}
+    try:                                               # what the repos' looks did not queue already
+        said = startsoon.queue_events(CONFIG, [wait for wait in WAITS if wait not in QUEUED])
         for repo, number, head, lines, text in MINE:   # My PRs: one never reviewed in private, or pushed or its
             settings, now_repo = prwatch.reread(CONFIG, repo)   # description edited since
             said += mineevent.seen(settings, now_repo, number, head, lines, text) if now_repo else []

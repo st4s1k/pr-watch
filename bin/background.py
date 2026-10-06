@@ -50,11 +50,11 @@ comment, not resolved), waits for the author. The wait ends at the first of: all
 once per check), auto_review.quiet_minutes (default 5; 0: never wait) with no new event (each new one starts that
 again), or 3 x quiet_minutes after the wait started, so a burst of events gets one pass over all of it. Review now,
 and the one more try after a time limit, do not wait. When the wait's time ends between two checks, the watcher's
-next tick (10 s) starts the pass (prwatch.quiet_due); in Manual, the next Check now. actions.log says when a wait
+next tick (10 s) starts the pass (startsoon.due); in Manual, the next Check now. actions.log says when a wait
 starts ("waits for the author: 2 of 3 comments unanswered") and ends ("all answered", "quiet 5 min", "waited 15 min").
 A private review of your own PR from a push waits the same way until your pushes stop, threads or not (one running
 goes on; the next waits); Review now does not wait.
-At the end of each cycle, tick():
+At the end of each cycle, and after a repo's look when its queue has a free worker (bin/startsoon.py), tick():
   - a pass is over when its session runs `watch-prs.py end-pass` or `release` with its session id (the prompt asks
     for that on every stop). Its window stays open stay_open_minutes (default 30) for questions, then closes (a
     private review with nothing left to answer: at its next turn, bin/sessionend.py); a recheck you asked for there
@@ -110,7 +110,7 @@ At the end of each cycle, tick():
     A PR that could not start stays queued and is tried again at the next cycle; each reason is said once
     (failing.json). A folder, clone or fetch that fails holds back only that repo's PRs: another repo's PR starts;
     a start that fails for every PR (not logged in, tmux) waits for the next cycle. One start at a time (start.lock):
-    a cycle's, or Review now's, which does not wait for the next cycle.
+    a cycle's (also after a repo's look), the tick's alone, or Review now's, which does not wait for the next cycle.
 Between two cycles (Manual: a cycle only on Check now; after hours) the time keeper, `background.py timer` in tmux
 session pr-watch-timer, does the same every minute (PR_WATCH_BEAT: other seconds) to the sessions: the time limit,
 the close after the time open for questions, a session that ended. It ends when no session is left. A turn that
@@ -165,6 +165,7 @@ import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import startsoon  # noqa: E402
 
 SOURCE = "background reviews"                          # in the Errors panel
 PREFIX = "pr-watch-"
@@ -897,6 +898,7 @@ def ended(config, session, now=None, head=None):
                 if head:
                     record["head"] = head
                 save_sessions(config, sessions)
+                startsoon.freed(config)                   # its worker takes the next (the tick, between checks)
                 break
     jobwait.ended(config)
 
@@ -966,10 +968,10 @@ def noun(entry):
 
 # ---------- each watcher cycle ----------
 
-def tick(config, needs, now=None, fresh=None):
-    """One turn, at the end of a watcher cycle. needs: {repo name: {PR numbers that need a pass}} for the repos
-    checked in this cycle (a repo whose check failed keeps its queue). fresh: a cycle's {(repo name, PR number)}
-    queued in it (settle_waits); None: the start step alone. Returns [(actions.log line, notification or None)]."""
+def tick(config, needs, now=None, fresh=None, skip=()):
+    """One turn, at the end of a watcher cycle (also after a repo's look: bin/startsoon.py). needs: {repo name: {PR
+    numbers that need a pass}} for the repos checked (one whose check failed keeps its queue). fresh: the cycle's
+    {(repo, PR)} queued in it (settle_waits); None: the start step alone. skip: repos left out. Returns what to log."""
     now = now or prwatch.clock()
     lacking(config)
     said = settle_waits(config, now, fresh)
@@ -985,8 +987,9 @@ def tick(config, needs, now=None, fresh=None):
         jobfiles.prune(config, [*sessions.values(), *reopened.values()], now)
         if (sessions or reopened) and tool("tmux"):
             keep_timer()
-    with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's; the
-        return said + start_next(prwatch.reread(config), needs, now)   # switches as they are now, not at the check's start
+    with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
+        startsoon.stepped(config)                         # a worker freed before this is this step's to fill
+        return said + start_next(prwatch.reread(config), needs, now, skip)   # switches as they are now, not at the start
 
 
 def queue_of(entry):
@@ -1024,11 +1027,11 @@ def slots(config, sessions):
     return busy, folders, runs
 
 
-def start_next(config, needs, now):
+def start_next(config, needs, now, skip=()):
     """tick()'s start: the next queued PRs, as many as each queue has free slots. Returns what to log."""
     path, said = home(config, "sessions.json"), []
     failing = load(home(config, "failing.json"), {})
-    known, skip = dict(failing), set()
+    known, skip = dict(failing), set(skip)
     while True:
         busy, folders, runs = slots(config, load(path, {}))   # again after each start: config too (reread below)
         full = {queue for queue, count in busy.items() if count >= prwatch.at_once(config, queue)}
@@ -1214,13 +1217,12 @@ def mended(config, message, repo=None):
 
 
 def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folders=(), runs=()):
-    """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off),
-    and with `pick` the next one to start, in_order(); not of a queue in `full` (its slots all busy: slots()), not
-    of a repo in `skip`, nor of a repo whose own folder (repos[].folder) is in `folders` (a pass works there), nor
-    one in `runs` ("web#77": its pass runs; it starts again after it).
-    Returns (repo, entry), or None. It
-    stays on the queue until it has started. said: gets an actions.log line for each PR dropped because a switch is
-    off (automatic review, background sessions, its repo's Auto review)."""
+    """The queue's turn: the PRs that no longer need a pass dropped (all of them while background sessions are off), and
+    with `pick` the next one to start, in_order(); not of a queue in `full` (its slots all busy: slots()), not of a repo
+    in `skip`, nor of a repo whose own folder (repos[].folder) is in `folders` (a pass works there), nor one in `runs`
+    ("web#77": its pass runs; it starts again after it). Returns (repo, entry), or None. It stays on the queue until it
+    has started. said: gets an actions.log line for each PR dropped because a switch is off (automatic review,
+    background sessions, its repo's Auto review)."""
     path = home(config, "queue.json")
     picked, said = None, [] if said is None else said
     with locked(path):
@@ -1365,6 +1367,7 @@ def settle_one(config, sessions, name, now):
         refused(config, record)
         drop_copy(config, record)
         del sessions[name]
+        startsoon.freed(config)                           # its worker takes the next (not a session that died)
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
         if not again:
@@ -1959,6 +1962,7 @@ def end(config, repo_name, number, by="the dashboard"):
         return True, f"{repo_name} #{number}: session closed" + ("" if note is None else ", its recheck stopped" + note)
     running = readsnow.of_pass(config, record)   # before its claim goes
     note = end_pass(config, record, "stopped")
+    startsoon.freed(config, by)                           # yours: its worker takes the next; an Update's: not now
     jobwait.ended(config)                                 # its status loop is stopped: an update that waited tries now
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {noun(record)} stopped from {by}{note}")
     for line, _ in drop_hidden(config, running, repo_name, number):
@@ -2044,11 +2048,10 @@ def reviewed_at(config, repo, number, pr):
 
 def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
-    (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came
-    in, in the My PRs queue (its own slots: slots()), a full review (bin/fullreview.py) also of a head reviewed
-    before, within the size and daily limits (counted then); the working hours never hold it. One in line already
-    and not asked for (Go first on its card) is sent to the front of your private reviews. Returns (ok, message,
-    start), as review_now()."""
+    (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came in, in
+    the My PRs queue (its own slots: slots()), a full review (bin/fullreview.py) also of a head reviewed before, within
+    the size and daily limits (counted then); the working hours never hold it. One in line already and not asked for (Go
+    first on its card) is sent to the front of your private reviews. Returns (ok, message, start), as review_now()."""
     turn = turn or contextlib.nullcontext()
     short = f"{repo['name']} #{number}"
     first = "the first check" if prwatch.interval_of(config) else "the first Check now"
@@ -2200,9 +2203,8 @@ def hurry(config, repo, number, front=False):
 
 
 def waiting_line(repo, number):
-    """The PR's line in `watch-prs.py check` ("PR 215 (2 lines): new PR by lena: ..."): it needs a pass (new, a
-    push, a reply or review, a resolved comment), or None. Raises RuntimeError when
-    the check fails."""
+    """The PR's line in `watch-prs.py check` ("PR 215 (2 lines): new PR by lena: ..."): it needs a pass (new, a push, a
+    reply or review, a resolved comment), or None. Raises RuntimeError when the check fails."""
     run = subprocess.run([sys.executable, WATCH, "check", repo["name"], str(number)], capture_output=True, text=True,
                          timeout=120)
     if run.returncode != 0:                               # the last line of its traceback says what gh answered
@@ -2292,22 +2294,20 @@ def progress(config, name):
 
 
 def listing(config):
-    """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None,
-    "sessions": {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt,
-    closesAt, asking (since when it may wait for an answer, or None), attach, progress (a running pass's
-    progress()), begun (a running private review's self-start: only then)}}, "queue": {"web#78": {why "auto"|"hours",
-    at, retried (its one more try after its time limit: only then), asked (Review now: only then), front (Go first
-    sent it to the front from its place in line: only then),
-    placed (you put it in your own order: only then), order (its index in the queue's order, waiting ones too: only
-    while you placed any), place
-    (1 = next to start in its own queue, PR reviews or My PRs, among the ones that may start now: only for those),
-    quietUntil, unanswered, open (while it waits
-    for its author: when it starts at the latest, and the reviewer's comments unanswered and open; only then),
-    pushes (a private review that waits until your pushes stop: only then), folderBusy ("web#77": the pass that works
-    in its repo's own folder, repos[].folder, which takes one at a time: only then)}}, "running": ["web#77"] (the passes that
-    run), "runs": {"prs": [...], "mine": [...]} (the same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of
-    each run side by side)}: the files as the last turn (a cycle, the time keeper) left them; never an entry for the
-    head a running pass reads, or one reviewed already (shown())."""
+    """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None, "sessions":
+    {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt, closesAt, asking
+    (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), begun (a running
+    private review's self-start: only then)}}, "queue": {"web#78": {why "auto"|"hours", at, retried (its one more try
+    after its time limit: only then), asked (Review now: only then), front (Go first sent it to the front from its place
+    in line: only then), placed (you put it in your own order: only then), order (its index in the queue's order,
+    waiting ones too: only while you placed any), place (1 = next to start in its own queue, PR reviews or My PRs, among
+    the ones that may start now: only for those), quietUntil, unanswered, open (while it waits for its author: when it
+    starts at the latest, and the reviewer's comments unanswered and open; only then), pushes (a private review that
+    waits until your pushes stop: only then), folderBusy ("web#77": the pass that works in its repo's own folder,
+    repos[].folder, which takes one at a time: only then)}}, "running": ["web#77"] (the passes that run), "runs":
+    {"prs": [...], "mine": [...]} (the same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by
+    side)}: the files as the last turn (a cycle, the time keeper) left them; never an entry for the head a running pass
+    reads, or one reviewed already (shown())."""
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
@@ -2327,9 +2327,9 @@ def listing(config):
     waiting, apart, places = {}, {}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
-    records = load(home(config, "sessions.json"), {})
-    folders = slots(config, records)[1]                   # a folder of yours: one pass at a time
-    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # again only after it
+    records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
+    folders, held = slots(config, records)[1:]           # a folder of yours: one pass at a time; held: a PR whose
+    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # pass, or channel, runs
     entries = [entry for entry in in_order(load(home(config, "queue.json"), []), config)   # none for the head a
                if shown(config, entry, records, claims, by_name)]   # pass reads now, or one reviewed already
     ordered = any(placed(entry) for entry in entries)     # your order: each one's index in it, for the page
@@ -2345,7 +2345,7 @@ def listing(config):
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
         ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
-            and bool(repo) and not folder and key not in running \
+            and bool(repo) and not folder and key not in held and entry["repo"] not in failed \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:
             places[queue_of(entry)] += 1
@@ -2362,7 +2362,7 @@ def listing(config):
             **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
             **({"folderBusy": folder} if folder and not quiet else {}))
     on, why = active(config)
-    failing = load(home(config, "failing.json"), {}).get("") if on else None
+    failing = failed.get("") if on else None
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
     return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "conflicts": apart,
             "running": running,

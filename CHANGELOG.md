@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A queued review starts at once while its queue has a free worker
+- **Changed** A review the check queues starts right after the check read its repo, while its queue (PR reviews or
+  My PRs) has a free worker, not at the end of the whole check: the same start step and checks as Review now (the
+  switches, the working hours, the limits, the wait for an author, a head already reviewed). One that must wait
+  stays queued.
+- **Changed** Between two checks, a worker that comes free (a review ends, a Stop, a time limit) takes the next
+  queued PR at the next tick, within 10 s, not at the next check.
+- **Changed** Go first shows only while every worker of its queue is busy (cards, the panel's rows); a queued PR a
+  free worker takes says "starting" in the panel. In Manual and after Shut down Go first stays: nothing starts it
+  by itself there.
+- **Fixed** A queued PR held back by its repo's failing start, or by its channel reading a push, no longer shows a
+  place in the queue as if it were about to start.
+
 ## v1.81.5 · 2026-10-06
 
 ### The test that a queued Review now outlasts a check with nothing new passes again

@@ -13,6 +13,9 @@ reviews of yours). Each has its own workers: one worker is one review running.
   greyed and its hover says why. More workers: more reviews done in the same time, and more usage at the same time
   (one Claude session per worker). ▲ asks first; after an OK it asks again only after 1 day, then 1 week, then 4
   weeks. ▼ never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
+- A queued PR starts at once while its queue has a free worker: the check starts it right after it read its repo
+  (not at the end of the whole check), and between two checks the next tick (every 10 s) starts the next one when a
+  pass ends, a Stop or a time limit frees a worker. With every worker busy it waits, and its card has **Go first**.
 - In each queue, first the passes running now: their step and since when. A private review has no steps: it says
   "starting" only until it has read the PR.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review

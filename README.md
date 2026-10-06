@@ -30,15 +30,15 @@ Layout:
   or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
-  and Sessions (PR Watch's named from its records) and the log behind buttons. Two columns from 110 columns; narrower,
+  and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns; narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; tests: `claude plugin test` there, and `python3 -m unittest discover -s
   tests -p 'test_*.py'` for the readers; `preview.txt` shows it as text (`node preview.mjs <json> <columns>`). Spec:
   `specs/devboard.md`.
-- `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, PR Watch's sessions, costs); read
-  only: never writes into PR Watch's folder, never types into a session.
+- `boardstate.py`: the dev board's other readers for `progress.py --json` (Stuck, the development folders, costs); read
+  only.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only).
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and

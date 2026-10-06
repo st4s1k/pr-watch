@@ -149,6 +149,10 @@ suite() {                           # suite <sha> [quick]: 0 when the full suite
   named "$log"                      # which tests, and the first line of what went wrong: a flake is named
   (cd "$TEST" && TEST_JOBS=1 tests/run.sh $rerun > "$log.rerun" 2>&1)
   grep -q '^ALL CHECKS PASSED' "$log.rerun" && { say "  rerun passed: flakes under load"; queue_flakes "$sha" "$log"; return 0; }
+  if ! grep -q -E '^Ran [1-9][0-9]* tests?' "$log.rerun"; then   # the rerun ran nothing (it could not list the
+    say "  the rerun ran no test ($(grep -m1 -E 'could not|Error' "$log.rerun" | cut -c1-80)): the full run's failures stand"
+    SUITE_LOG="$log"; return 1        # tests): name and queue what the full run found, never "nothing named"
+  fi
   say "  rerun failed too (see $log.rerun)"; named "$log.rerun"; SUITE_LOG="$log.rerun"; return 1
 }
 

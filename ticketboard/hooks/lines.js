@@ -173,6 +173,7 @@ const card = (key, rows, accent) => ({ k: 'card', key, rows, ...(accent ? { acce
 // for cardWidth(cols). Story, planning (until done), subtasks, acceptance, next; the buttons under them.
 export function board(data, cols, opened = [], problem = '', clock = {}) {
   const w = innerWidth(cols)
+  if (clock.view === 'worktrees' && data && data.ok) return worktreeNodes(data, w)
   if (!data || !data.ok) {
     return [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
   }
@@ -335,6 +336,7 @@ export function board(data, cols, opened = [], problem = '', clock = {}) {
   const bt = data.buttons
   const buttons = []
   if (bt.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
+  buttons.push({ btn: { key: 'view-worktrees', label: 'worktrees', press: 'view:worktrees', plain: true, hotkey: 't' } })
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs = [T(' '.repeat(1 + CARD_PAD))]
   buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
@@ -546,6 +548,38 @@ export function accSummary(acc) {
     count[g.state] = (count[g.state] || 0) + n
   }
   return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
+}
+
+// The Worktrees view: the repo's folders, each on its own branch (git worktree), with the story that branch belongs to,
+// the sessions sitting in it (one session per worktree; two in one is flagged), uncommitted files, and a button that
+// copies the command to start a session there
+function worktreeNodes(data, w) {
+  const trees = data.worktrees || []
+  const rows = [{ key: 'wt-h', segs: spread([label('WORKTREES', 11)], [T(data.service + ' · one session per worktree', { d: true })], w) }]
+  for (const t of trees) {
+    // Two lines a worktree: the folder (changes, copy cd on the right), then its branch, story and sessions
+    const changes = t.dirty == null ? T('?', { d: true }) : t.dirty ? T(t.dirty + ' changed', { c: 'amber' }) : T('clean', { d: true })
+    const right = [changes, T('  '), { btn: { key: 'copy-' + t.folder, label: 'copy cd', press: 'copy:' + t.path, plain: true, dim: true } }]
+    const rightW = right.reduce((n, x) => n + segWidth(x), 0)
+    rows.push({
+      key: 'wt-' + t.folder,
+      hover: true,
+      segs: spread([T(t.this ? '▎' : ' ', t.this ? { c: 'blue' } : {}), T(fit(t.folder, w - rightW - 3), t.this ? { b: true } : {})], right, w),
+    })
+    const who = t.sessions.length ? t.sessions.join(', ') + (t.sessions.length > 1 ? ' · two in one' : '') : 'no session'
+    const parts = [T('  '), T(t.branch, { d: true }), T(' · ', { d: true }), T(t.story || 'no story'), T(' · ', { d: true })]
+    const used = parts.reduce((n, x) => n + segWidth(x), 0)
+    if (used > w - 8) parts.splice(1, 1, T(fit(t.branch, Math.max(8, t.branch.length - (used - (w - 8)))), { d: true }))
+    const usedNow = parts.reduce((n, x) => n + segWidth(x), 0)
+    parts.push(T(fit(who, w - usedNow), t.sessions.length > 1 ? { c: 'amber' } : t.sessions.length ? {} : { d: true }))
+    rows.push({ key: 'wt-' + t.folder + '-on', segs: parts })
+  }
+  rows.push(blank('wt-g'))
+  wrap('The board shows the story of the branch in its own folder: start a session in the worktree of what it works on.', w)
+    .forEach((line, i) => rows.push({ key: 'wt-hint-' + i, segs: [T(line, { d: true })] }))
+  const segs = [T(' '.repeat(1 + CARD_PAD)), { btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } },
+    T('     '), { btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } }]
+  return [card('worktrees', rows), { k: 'row', key: 'buttons', segs }]
 }
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height

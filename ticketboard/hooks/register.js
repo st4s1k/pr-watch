@@ -38,6 +38,7 @@ let convoFor = ''       // the session id they were loaded for
 let talkOpen = []       // peers whose whole conversation is shown
 let composing = ''      // the peer whose message box is open
 let draft = []          // its lines so far
+let view = 'board'      // what the pane shows: the board, or the repo's worktrees
 let jira = null         // the last Jira read (read.py --jira), apart from the board's own read
 let jiraSeen = {}       // the person's own "seen": ticket key → Jira updated; in $.store, for every session
 let jiraInflight = null
@@ -265,6 +266,21 @@ async function show($, unasked) {
 }
 
 async function press($, what) {
+  if (what.startsWith('view:')) {
+    view = what.slice(5)
+    $.ui.invalidate('ui.render')
+    return
+  }
+  if (what.startsWith('copy:')) {
+    const text = 'cd ' + what.slice(5) + ' && claude'
+    try {
+      const r = await $.ui.copy({ text })
+      $.ui.toast(r && r.isCopied === false ? 'Not copied: ' + (r.reason || 'no clipboard') : 'Copied: ' + text)
+    } catch (err) {
+      $.ui.toast('Not copied: ' + (err.message || String(err)))
+    }
+    return
+  }
   if (what === 'jira-seen') {
     for (const t of (jira && jira.tickets) || []) jiraSeen = { ...jiraSeen, [t.key]: t.updated }
     try {
@@ -589,7 +605,7 @@ export function register(on) {
       paddingX: EDGE_X,
       paddingY: EDGE_Y,
       rowGap: 1,
-      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto, jira,
+      children: board(data, cols, opened, problem, { left, checking, rejoining: Object.keys(rejoined).filter((f) => nowMs - rejoined[f] < REJOINING_MS), auto, jira, view,
         talk: { convo, open: talkOpen, composing, draft } }).map((n) => (n.k === 'card'
         ? Box({
           key: n.key, flexDirection: 'column', width: cardWidth(cols), borderStyle: 'round', borderDimColor: true,

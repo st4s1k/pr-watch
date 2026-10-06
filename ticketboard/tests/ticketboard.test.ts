@@ -525,6 +525,35 @@ test('the jira card says why when Jira cannot be read', () => {
   expect(rows.find((r) => r.key === 'jira-h').segs.map((x) => x.t).join('')).toMatch(/^JIRA +no Jira credentials$/)
 })
 
+test('the worktrees view: a button switches to the repo\'s worktrees and back; copy cd copies the start command', async ($, on) => {
+  const copied: string[] = []
+  stubs(on)
+  on('ui.copy', ($, e) => {
+    copied.push(e.text)
+    return { value: { isCopied: true } }
+  })
+  await start($)
+  await $.command.run({ command: 'ticketboard', args: '' })
+  const ui = await $.ui.mount({ ...pane(95), surface: 'terminal' })
+  await ui.press({ key: 'view-worktrees' })
+  await has(ui, /^acme-invoices-ABC-103/)
+  await has(ui, /^ABC-103 tests/)
+  await has(ui, '2 changed')
+  await hasNot(ui, /^SUBTASK/)
+  await ui.press({ key: 'copy-acme-invoices-ABC-103' })
+  expect(copied).toEqual(['cd /work/acme-invoices-ABC-103 && claude'])
+  await ui.press({ key: 'view-board' })
+  await has(ui, /^SUBTASK/)
+})
+
+test('two sessions in one worktree are flagged', () => {
+  const trees = [{ path: '/w/a', folder: 'a', branch: 'feature/ABC-1', key: 'ABC-1', story: 'ABC-1', sessions: ['one', 'two'], this: true, dirty: 0 }]
+  const card = board({ ...BOARD, worktrees: trees }, 95, [], '', { view: 'worktrees' })[0]
+  const row = card.rows.find((r) => r.key === 'wt-a-on')
+  expect(row.segs.find((x) => x.t && x.t.startsWith('one, two')).c).toBe('amber')
+  for (const r of card.rows) expect(rowWidth(r)).toBeLessThan(innerWidth(95) + 1)
+})
+
 test('a long legend drops the step count, then planning, before it would overflow', () => {
   const legend = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged'].map((label) => ({ label, count: 1, tone: 'amber' }))
   for (const columns of [60, 80, 95]) {

@@ -183,6 +183,29 @@ class Facts:
                            'url': site + '/browse/%s?focusedCommentId=%s' % (key, c.get('id', ''))})
         return sorted(events, key=lambda e: e['at'])
 
+    def worktrees(self, root):
+        """The repo's worktrees (git worktree list): [{path, branch, detached}] — git's, one folder per checked-out branch."""
+        out = self._run(['git', 'worktree', 'list', '--porcelain'], root) or ''
+        trees, cur = [], None
+        for line in out.splitlines() + ['']:
+            if line.startswith('worktree '):
+                cur = {'path': line[9:], 'branch': '', 'detached': False}
+            elif cur is not None and line.startswith('branch '):
+                cur['branch'] = re.sub(r'^refs/heads/', '', line[7:])
+            elif cur is not None and line == 'detached':
+                cur['detached'] = True
+            elif not line and cur is not None:
+                trees.append(cur)
+                cur = None
+        return trees
+
+    def dirty(self, path):
+        """How many files are changed or new in a worktree; None when it cannot tell."""
+        if not os.path.isdir(path):
+            return None
+        out = self._run(['git', 'status', '--porcelain'], path)
+        return None if out is None else len([l for l in out.splitlines() if l.strip()])
+
     def default_branch(self, repo):
         """The repo's default branch, as origin names it (origin/HEAD); main when it cannot tell."""
         out = (self._run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo) or '').strip()
@@ -295,6 +318,13 @@ class FakeFacts:
 
     def jira_site(self):
         return 'https://jira.example'
+
+    def worktrees(self, root):
+        return [{'path': w['path'], 'branch': w.get('branch', ''), 'detached': w.get('detached', False)}
+                for w in self.f.get('worktrees', [])]
+
+    def dirty(self, path):
+        return next((w.get('dirty') for w in self.f.get('worktrees', []) if w['path'] == path), None)
 
     def jira_issues(self, keys):
         j = self.f.get('jira')
@@ -1305,6 +1335,29 @@ def slack_links(folder):
     return out
 
 
+def worktree_list(facts, root, tickets, sessions, me):
+    """The repo's worktrees for the board's Worktrees view: folder, branch, the story that branch belongs to, the Claude
+    sessions sitting in it (this one marked), uncommitted files. One session per worktree (ticket-workflow step 7)."""
+    out = []
+    for w in facts.worktrees(root):
+        key = (KEY.findall(w['branch']) or [''])[0]
+        folder = story_folder(tickets, key) if key else None
+        story = ''
+        if folder:
+            work = os.path.join(folder, 'WORK.md')
+            try:
+                with open(work) as f:
+                    h1 = next((l for l in f if l.startswith('# ')), '')
+                story = (KEY.findall(h1) or [os.path.basename(folder)])[0]
+            except OSError:
+                story = os.path.basename(folder)
+        here = [x['name'] for x in sessions if os.path.realpath(x.get('cwd', '')) == os.path.realpath(w['path'])]
+        mine = os.path.realpath(root) == os.path.realpath(w['path'])
+        out.append({'path': w['path'], 'folder': os.path.basename(w['path']), 'branch': w['branch'] or '(detached)',
+                    'key': key, 'story': story, 'sessions': here, 'this': mine, 'dirty': facts.dirty(w['path'])})
+    return out
+
+
 def list_sessions(facts, state, story_repos):
     """The other Claude sessions on this Mac, from Claude Code's session files: live ones only, not headless ones, not
     PR Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since when;
@@ -1497,6 +1550,7 @@ def build(cwd, key, tickets, facts, now, pin_head=None, joined=(), regs=(), stat
         # counted, not listed
         'joined': [c for c in joined_all if c['state'] == 'open'],
         'sessions': sessions_all, 'me': me_session,
+        'worktrees': worktree_list(facts, root, tickets, sessions_all, me_session),
         'jira': jira_card(facts, story_key, list(subs_keys), jira_seen or {}, xml_updated(folder, story_key))
         if jira_seen is not None else None,         # None: the board reads Jira apart (--jira), on its own timer
         'slack': slack_links(folder),

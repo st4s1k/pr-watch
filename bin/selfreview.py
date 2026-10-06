@@ -29,7 +29,8 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     unchanged, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
                     could not compare them: the next pass reads only what changed: selfcarry.rebased())}
-    <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head)
+    <pr>.seen.json  {"head"}: the newest head the watcher saw on a PR of yours never reviewed here (once per head:
+                    bin/selfnews.py)
     <pr>.channel.start.json, <pr>.channel.new.json: the same two, of the review answering on the PR's channel while it
                     reads a push (bin/channelread.py; its start file also {"channel", "at", "over"}): its own, so a
                     private review of the PR never deletes its draft, nor it theirs; its record has "readIn" (the
@@ -38,7 +39,8 @@ An earlier finding the pass does not name again (neither "earlier" of a finding 
 review did not find it at this head. A finding that is still there keeps its id and your mark (fixed locally: open
 again). A pass that leaves open findings opens the PR's channel by itself (bin/channelauto.py). With automatic review
 on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its title or description
-(news()): decided as an event (the working hours, the size and daily limits, its repo's Auto review), counted then.
+(bin/selfnews.py): decided as an event (the working hours, the size and daily limits, its repo's Auto review),
+counted then.
 """
 import hashlib
 import json
@@ -100,7 +102,8 @@ GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff"
 
 
 def text_hash(pr):
-    """The PR's title and description in one short hash: an edit of either is news for a PR of yours (news())."""
+    """The PR's title and description in one short hash: an edit of either is news for a PR of yours
+    (bin/selfnews.py)."""
     words = f"{pr.get('title') or ''}\n{pr.get('body') or ''}".replace("\r\n", "\n").strip()
     return hashlib.sha1(words.encode()).hexdigest()[:12]
 
@@ -299,56 +302,6 @@ def drop(*paths):
     for path in paths:
         if os.path.exists(path):
             os.remove(path)
-
-
-def seen_path(config, repo_name, number):
-    """The head the watcher last saw on a PR of yours never reviewed here: its first private review once per head."""
-    return os.path.join(folder(config, repo_name), f"{int(number)}.seen.json")
-
-
-def news(config, repo, number, head, text=None):
-    """The watcher saw `head` (and the title and description hashed to `text`)
-    on a PR of yours: "new" once per head while it was never reviewed here (a new PR, or one open before this rule
-    came: each gets its first private review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
-    "edited" once per text when it was reviewed at this head with another title or description (an edit is reviewed
-    again, as a push), else None. A record without its text takes this one, unchanged. Records what it saw, so the
-    next check does not ask again."""
-    path = record_path(config, repo["name"], number)
-    with locked(path):
-        record = read(config, repo["name"], number)
-        if record and record.get("head"):
-            if head.startswith(record["head"]):
-                if text and record.get("text") == text and record.get("textSeen"):
-                    record.pop("textSeen")                # edited back to the text reviewed: nothing to do
-                    prwatch.write_json(path, record)
-                if not text or record.get("text") == text or record.get("textSeen") == text:
-                    return None
-                if not record.get("text"):                # from before the hash was kept: unchanged
-                    record["text"] = text
-                    prwatch.write_json(path, record)
-                    return None
-                record["textSeen"] = text
-                prwatch.write_json(path, record)
-                return "edited"
-        what = unseen(config, repo["name"], number, head)
-        if what == "pushed":
-            record["pushSeen"] = head
-            prwatch.write_json(path, record)
-        elif what == "new":
-            prwatch.write_json(seen_path(config, repo["name"], number), {"head": head})
-    return what
-
-
-def unseen(config, repo_name, number, head):
-    """What news() says of `head` alone, without recording it: "new", "pushed" or None (the dashboard's cards ask)."""
-    record = read(config, repo_name, number)
-    if record and record.get("head"):
-        return None if head.startswith(record["head"]) or record.get("pushSeen") == head else "pushed"
-    try:
-        with open(seen_path(config, repo_name, number)) as source:
-            return None if (json.load(source) or {}).get("head") == head else "new"
-    except (OSError, ValueError, AttributeError):
-        return "new"
 
 
 def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):

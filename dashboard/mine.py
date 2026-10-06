@@ -25,6 +25,7 @@ import rebaseresults  # noqa: E402
 import rebasestack  # noqa: E402
 import recency  # noqa: E402
 import selfmark  # noqa: E402
+import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 
@@ -49,8 +50,8 @@ def handed(read):
 
 def starts_by_itself(config, repo, pr, hands):
     """True for a card the check that read it queues at its end (hands: hands_over()): its head not seen yet
-    (selfreview.unseen), within its switches and limits, or outside the working hours (it waits for them)."""
-    if not (hands and repo and selfreview.unseen(config, repo["name"], pr["number"], pr["head"])):
+    (selfnews.unseen), within its switches and limits, or outside the working hours (it waits for them)."""
+    if not (hands and repo and selfnews.unseen(config, repo["name"], pr["number"], pr["head"])):
         return False
     auto, words = prwatch.review_decision(config, repo, pr.get("lines"))
     return auto or words.startswith(prwatch.OUTSIDE)

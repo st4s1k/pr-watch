@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test that a new file stays small passes again: selfreview.py split by job
+- **Fixed** The guard test that a source file not in its baseline stays within 400 lines failed since "A reviewing
+  card shows the review's steps": that item added six lines to bin/selfreview.py, bringing it to 406. One whole job
+  moved out into its own file, bin/selfnews.py: what the watcher saw on a PR of yours since its last private review
+  (a new PR, a push, an edit of its title or description). selfreview.py is down to 359 lines, so the next small
+  change fits. The test and its limit are unchanged. Nothing changes in the app.
+
 ## v1.82.11 · 2026-10-06
 
 ### The test that a failed session is cleaned up and the next PR starts: already fixed

@@ -81,6 +81,8 @@ keeps it up while someone looks at it.
                            {"action": "mark-finding", "repo": "<short name>", "pr": <number>, "id": "f2",
                             "mark": "done"|"not relevant"|""}: one finding of a private review marked on that page
                            ("": open again), or
+                           {"action": "end-rogue", "tmux": "<window>" | "pid": <process>}: End it on a red row of
+                           the Sessions sheet (bin/rogue.py end_it()), or
                            {"action": "interval", "seconds": 0|60|…}: a header preset or the panel's duration (Settings'
                            rule, intervals.py); sets
                            check_interval in config.json, which the watcher reads at its next start ("checking
@@ -153,6 +155,8 @@ keeps it up while someone looks at it.
                            settings.log (settings changes, team presets, an import, the watcher moved here) and the
                            review passes (<state_dir>/review marks, running claims); per kind and repo counts for
                            the filters
+    GET  /api/sessions     the Sessions sheet (dashboard/sessionsheet.py): every Claude session PR Watch started,
+                           live or ended (sessions.log), and any rogue one, a page at a time (?page=)
     POST /api/update/check fetches the upstream branch and its release tags now (bin/update.py check) and returns
                            the update info; a new release found this way needs no notification (the person saw
                            it). With auto_update on and a newer release: "install": true (the page then
@@ -268,7 +272,6 @@ import channeljoin  # noqa: E402
 import channelwords  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
-import presence  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
@@ -288,7 +291,7 @@ import setup  # noqa: E402
 import intervals  # noqa: E402
 import skillsync  # noqa: E402
 import stream  # noqa: E402
-import sessionlog  # noqa: E402
+import sessionsheet  # noqa: E402
 import terminal  # noqa: E402
 import update  # noqa: E402
 import watched  # noqa: E402
@@ -917,7 +920,7 @@ def status():
                  "limits": {"lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),
                  "errors": errors_badge(), "notices": recent_notices(), "configProblem": config_problem(),
-                 "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR)})
+                 "ui": ui_read(), "whatsNewSeen": whatsnew.last_seen(WATCH_DIR), "sessions": sessionsheet.badge(config)})
     return data
 
 
@@ -2688,8 +2691,8 @@ class Handler(BaseHTTPRequestHandler):
         if what == "open":
             self.terminal_stream(request)
             return
-        if what == "export":
-            self.terminal_export(request)
+        if what == "export":                             # a review session's log as Markdown, shown in Finder
+            self.send(*sessionsheet.export(settings_now(), request, head_now))
             return
         term = terminal.find(request.get("id"))
         if what == "close":
@@ -2715,35 +2718,6 @@ class Handler(BaseHTTPRequestHandler):
                 term.touched = time.time()               # a reopened session closes stay_open_minutes after input
                 background.touched(settings_now(), term.name)
             self.send(200, {"ok": True})
-
-    def terminal_export(self, request):
-        """Export: a review session's log as Markdown (bin/sessionlog.py), shown in Finder."""
-        repo, number = str(request.get("repo") or ""), request.get("pr")
-        try:
-            number = int(number)
-        except (TypeError, ValueError):
-            self.send(400, {"ok": False, "message": "which PR?"})
-            return
-        config = settings_now()
-        kept = background.load(background.home(config, "past.json"), {}).get(f"{repo}#{number}") or []
-        record = next((one for one in reversed(kept) if isinstance(one, dict)
-                       and (not request.get("session") or one.get("session") == request.get("session"))), None)
-        log = presence.transcript(record["session"]) if record and record.get("session") else None
-        if not log:
-            self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to export: "
-                            + ("Claude Code no longer has its session" if record else "no review session was recorded")})
-            return
-        entry = next((one for one in config["repos"] if one["name"] == repo), None)
-        try:
-            path = sessionlog.export(config, record, log, url=prwatch.pr_url(entry, number) if entry else None,
-                                     head_now=head_now(repo, number))
-        except Exception as failure:
-            report("terminal", "error", f"{repo} #{number}: the export failed: {failure}", traceback.format_exc())
-            self.send(500, {"ok": False, "message": f"The export failed: {prwatch.one_line(failure, 200)}"})
-            return
-        shown = prwatch.outside(["open", "-R", path], timeout=30).returncode == 0
-        self.send(200, {"ok": True, "path": path, "message": f"Saved {os.path.basename(path)}"
-                        + (", shown in Finder" if shown else f" in {os.path.dirname(path)}")})
 
     def terminal_stream(self, request):
         global last_request
@@ -2890,6 +2864,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, dict(log_entries(name, limit=limit, **where), ui=ui_read()))   # ui: the Logs window follows the theme
         elif path == "/api/activity":
             self.send(200, activity(*(query.get(key, [""])[0] for key in ("kind", "repo", "page"))))
+        elif path == "/api/sessions":                    # the Sessions sheet: every session PR Watch started
+            self.send(200, sessionsheet.answer(settings_now(), query.get("page", ["1"])[0]))
         elif path == "/api/phone":
             self.send(200, phone_answer())
         elif path == "/api/setup/state":
@@ -3055,6 +3031,11 @@ class Handler(BaseHTTPRequestHandler):
         if action == "rebase-now":
             answer = rebasenow.press(settings_now(), request)
             self.send(200 if answer["ok"] else 400, dict(answer, status=status()))
+            return
+        if action == "end-rogue":                       # End it on a red row of the Sessions sheet
+            ok, message = (True, "would end that rogue session (dry run)") if DRY_RUN \
+                else sessionsheet.end_it(settings_now(), request)
+            self.send(200 if ok else 409, {"ok": ok, "message": message, "status": status()})
             return
         if action == "mark-finding":
             ok, message = mine.mark_finding(prwatch.load(), request)

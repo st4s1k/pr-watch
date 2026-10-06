@@ -3655,13 +3655,13 @@ class Pages(unittest.TestCase):
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu ? tourHas(step) && 1 : tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [10, 12])
+        self.assertEqual([len(part) for part in steps], [10, 13])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
         parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#notifySw", "#autoSw", "#autoHours", "#tabs",
-                 '[data-tab=":mine"]', "#eventsLog", "#actionsLog", "#checkUpd", "#activityBtn", "#errorsBtn", "#versionBtn",
+                 '[data-tab=":mine"]', "#eventsLog", "#actionsLog", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
                  "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
@@ -3685,11 +3685,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 11 of 11", "Save.", "Done", False, False])
         page.click("#tourMore")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 12", "Notifications."])
-        for _ in range(11):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 13", "Notifications."])
+        for _ in range(12):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 12 of 12", "Support.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 13 of 13", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 11 of 11", "Save."], "Back from More: the last essential, in Settings")
@@ -3714,7 +3714,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 10"])
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 10", "One tab per repo."], "Notifications and Working hours not shown: skipped")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 11", "One tab per repo."], "Notifications and Working hours not shown: skipped")
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
@@ -5984,7 +5984,7 @@ class Pages(unittest.TestCase):
 
     # ---------- the controls row, and its links in the tabs row ----------
 
-    LINKS = ["eventsLog", "actionsLog", "checkUpd", "activityBtn", "errorsBtn"]
+    LINKS = ["eventsLog", "actionsLog", "checkUpd", "activityBtn", "sessionsBtn", "errorsBtn"]
     # what the Automatic review group can say: switched off (its hours stay, their state goes), then each state of
     # its hours; as [on, the hours' state]
     AUTO_STATES = {"off": "[false, '']", "all day": "[true, 'all day']", "active now": "[true, 'active now']",
@@ -6829,7 +6829,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("Math.max(...[...document.querySelectorAll('.pr')].map(r => r.offsetHeight))"), 26, "one line a row")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot .mi')].filter(e => e.getClientRects().length)"
                                  ".map(e => e.textContent.trim().replace(/\\s+/g, ' ').replace(/\\d+$/, ''))"),
-                         ["Automatic review", "Notifications", "Auto-rebase my PRs", "Open the dashboard⌘D", "Logs", "Errors", "Settings…⌘,"])
+                         ["Automatic review", "Notifications", "Auto-rebase my PRs", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
         self.assertTrue(page.js("$('panelQuitRow').hidden"), "a browser has no app to quit")
         self.assertEqual(page.js("[$('panelDash').getAttribute('href'), $('panelSettings').getAttribute('href')]"),
                          [f"/?t={self.token}", f"/?t={self.token}#settings"])

@@ -1,0 +1,193 @@
+"""The Sessions sheet: every Claude session PR Watch started, live or ended (bin/sessionhistory.py's sessions.log),
+and any rogue one (bin/rogue.py), one row each, live first, then the ended ones, newest first. Each row: its PR, its
+job, its head, started, ended and why, its state now (running; idle and open for questions until 18:27; holding its
+channel; ended), its actions and its use of your Claude usage (units, from its own session file:
+bin/sessionfile.py), and the buttons that apply: Open terminal, Stop or End session, Export (the page's own), End it
+on a red row. Also the count on the Sessions button and the menu-bar panel (badge()), and Export (export()).
+"""
+import os
+import re
+import sys
+import traceback
+from datetime import timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
+import background  # noqa: E402
+import channel  # noqa: E402
+import presence  # noqa: E402
+import prwatch  # noqa: E402
+import rogue  # noqa: E402
+import sessionfile  # noqa: E402
+import sessionhistory  # noqa: E402
+import sessionlog  # noqa: E402
+
+PER_PAGE = 50
+WINDOW = re.compile(r"^pr-watch-(.+)-(\d+)(?:-reopened|-channel)?$")   # a review window's name: its repo and PR
+
+
+def plus(text, minutes):
+    try:
+        return (prwatch.parse_stamp(text) + timedelta(minutes=int(minutes))).strftime(prwatch.STAMP)
+    except (TypeError, ValueError):
+        return None
+
+
+def live_state(config, row, found):
+    """(state, until, channel name, its record's kind) of a session the log has not ended: "running", "open" (idle,
+    open for questions until), "channel" (its PR's channel holds it), or "ended" when no record holds it any more."""
+    name, session = row["tmux"], row.get("session")
+    record = found["sessions"].get(name)
+    if record and record.get("session") == session:
+        if not record.get("passEndedAt"):
+            return "running", None, None, "sessions"
+        return "open", plus(record["passEndedAt"], record.get("stay")), None, "sessions"
+    record = found["reopened"].get(name)
+    if record and record.get("session") == session:
+        if channel.holds(config, name, session):
+            return "channel", None, (channel.opened(config, row.get("repo"), row.get("pr")) or {}).get("name"), "reopened"
+        stay = background.minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]
+        return "open", plus(record.get("lastInput") or record.get("openedAt"), stay), None, "reopened"
+    return "ended", None, None, None
+
+
+def buttons(row, kind, exportable, found):
+    """What a row's buttons do: term (Open terminal), end ("review-stop" or "review-close", the card's own), export,
+    endIt (a red row's). The card's buttons act on its PR's pass first: a reopened or channel window gets none while a
+    pass of its PR is held (they would open or end that pass), and a channel's own window closes with its channel."""
+    live = row["state"] != "ended" and not row["rogue"] and bool(row.get("repo") and row.get("pr"))
+    if kind == "reopened" and background.session_name(row["repo"], row["pr"]) in found["sessions"]:
+        live = False
+    end = "" if not live or row["state"] == "channel" else "review-stop" if row["state"] == "running" else "review-close"
+    if kind == "reopened" and row["tmux"] != background.reopened_name(row["repo"], row["pr"]):
+        end = ""
+    return {"term": live, "end": end, "export": (row.get("repo"), row.get("pr"), row.get("session")) in exportable,
+            "endIt": bool(row["rogue"])}
+
+
+def from_book(config, found, exportable, flagged):
+    """The rows of the sessions sessions.log knows, with their state now (found: the records, and what runs);
+    flagged: the rogue ones by window, each taken by its row."""
+    rows = []
+    for row in sessionhistory.book(config):
+        row, kind = dict(row, state="ended", rogue="", until=None, channel=None, own="", pid=None), None
+        if not row["endedAt"]:
+            row["state"], row["until"], row["channel"], kind = live_state(config, row, found)
+            if not kind:
+                row["why"] = sessionhistory.NO_RECORD
+            mark = flagged.pop(row["tmux"], None) if kind else None
+            if mark:
+                row["rogue"] = mark["why"]
+                if mark["why"] == sessionhistory.GONE:
+                    row.update(state="ended", why=sessionhistory.GONE)
+            record = found[kind].get(row["tmux"]) or {} if kind else {}
+            row.update(head=record.get("head") or row["head"], mine=bool(record.get("private")))
+        row["can"] = buttons(row, kind, exportable, found)
+        rows.append(row)
+    return rows
+
+
+def from_scan(flagged, found):
+    """The rogue sessions no row took, and PR Watch's own parts (found: rogue.scan(), None when tmux cannot tell),
+    as rows."""
+    rows = []
+    for mark in flagged.values():
+        named = WINDOW.match(mark.get("tmux") or "")
+        rows.append({"tmux": mark.get("tmux"), "pid": mark.get("pid"), "session": mark.get("session"),
+                     "repo": mark.get("repo") or (named.group(1) if named else None),
+                     "pr": mark.get("pr") or (int(named.group(2)) if named else None), "job": "",
+                     "head": None, "startedAt": mark.get("since"), "endedAt": None, "why": "", "detail": "",
+                     "state": "ended" if mark["why"] == sessionhistory.GONE else "running", "until": None,
+                     "channel": None, "rogue": mark["why"], "own": "",
+                     "can": {"term": False, "end": "", "export": False, "endIt": True}})
+    for part in rogue.own(found) if found else []:
+        rows.append({"tmux": part.get("tmux"), "pid": part.get("pid"), "session": None, "repo": None, "pr": None,
+                     "job": "", "head": None, "startedAt": part.get("since"), "endedAt": None, "why": "",
+                     "detail": "", "state": "running", "until": None, "channel": None, "rogue": "",
+                     "own": part["own"], "can": {"term": False, "end": "", "export": False, "endIt": False}})
+    return rows
+
+
+def exportable_of(config):
+    """(repo, PR, session) of every session Export can save (past.json keeps a PR's latest passes)."""
+    return {(record.get("repo"), record.get("pr"), record.get("session"))
+            for kept in background.load(background.home(config, "past.json"), {}).values() if isinstance(kept, list)
+            for record in kept if isinstance(record, dict)}
+
+
+def ordered(rows):
+    """Live first (a red row too), PR Watch's own parts after them, then the ended ones; each newest first."""
+    def group(row):
+        return 0 if row["rogue"] or (row["state"] != "ended" and not row["own"]) else 1 if row["own"] else 2
+    newest = sorted(rows, key=lambda row: row.get("endedAt") or row.get("startedAt") or "", reverse=True)
+    return sorted(newest, key=group)
+
+
+def rows_of(config, now, found):
+    """Every row, in order (ordered()); found: rogue.scan(), None when tmux cannot tell (no rogue row then)."""
+    flagged = {mark.get("tmux") or f"pid {mark['pid']}": mark for mark in rogue.rogues(config, found, now)} \
+        if found else {}
+    rows = from_book(config, found or rogue.records(config), exportable_of(config), flagged)
+    return ordered(rows + from_scan(flagged, found))
+
+
+def tallied(row):
+    """Its actions and units from its own session file (None when Claude Code no longer has it)."""
+    done = sessionfile.tally(presence.transcript(row["session"])) if row.get("session") else None
+    return dict(row, actions=(done or {}).get("actions"), units=(done or {}).get("units"))
+
+
+def answer(config, page="1", now=None):
+    """GET /api/sessions: {"rows" (one page), "page", "pages", "total", "live", "rogue", "path" (sessions.log)}."""
+    now = now or prwatch.clock()
+    rows = rows_of(config, now, rogue.scan(config, now))
+    pages = max(1, -(-len(rows) // PER_PAGE))
+    at = min(max(1, int(page) if str(page).isdigit() else 1), pages)
+    return {"rows": [tallied(row) for row in rows[(at - 1) * PER_PAGE:at * PER_PAGE]], "page": at, "pages": pages,
+            "total": len(rows), "live": sum(1 for row in rows if row["state"] != "ended" and not row["own"]),
+            "rogue": sum(1 for row in rows if row["rogue"]), "path": sessionhistory.path_of(config)}
+
+
+def badge(config):
+    """The Sessions button's and the panel's count, from the files alone (no tmux, no ps): {"live": the sessions PR
+    Watch holds now, "rogue": the rogue ones the last check found}."""
+    held = [name for kept in ("sessions", "reopened") for name, record
+            in background.load(background.home(config, f"{kept}.json"), {}).items()
+            if isinstance(record, dict) and not name.endswith(".next")]
+    return {"live": len(held), "rogue": rogue.count(config)}
+
+
+def end_it(config, request):
+    """End it on a red row: (ok, message)."""
+    tmux, pid = request.get("tmux"), request.get("pid")
+    if not (isinstance(tmux, str) and tmux) and not (isinstance(pid, int) and pid > 0):
+        return False, "Which session? tmux: its window's name, or pid: its process."
+    return rogue.end_it(config, tmux=tmux if isinstance(tmux, str) else None, pid=pid if isinstance(pid, int) else None)
+
+
+def export(config, request, head_now):
+    """Export: a review session's log as Markdown (bin/sessionlog.py), shown in Finder. head_now(repo, PR): the head
+    the last check read. Returns (HTTP status, answer)."""
+    repo, number = str(request.get("repo") or ""), request.get("pr")
+    try:
+        number = int(number)
+    except (TypeError, ValueError):
+        return 400, {"ok": False, "message": "which PR?"}
+    kept = background.load(background.home(config, "past.json"), {}).get(f"{repo}#{number}") or []
+    record = next((one for one in reversed(kept) if isinstance(one, dict)
+                   and (not request.get("session") or one.get("session") == request.get("session"))), None)
+    log = presence.transcript(record["session"]) if record and record.get("session") else None
+    if not log:
+        return 404, {"ok": False, "message": f"{repo} #{number}: nothing to export: "
+                     + ("Claude Code no longer has its session" if record else "no review session was recorded")}
+    entry = next((one for one in config["repos"] if one["name"] == repo), None)
+    try:
+        path = sessionlog.export(config, record, log, url=prwatch.pr_url(entry, number) if entry else None,
+                                 head_now=head_now(repo, number))
+    except Exception as failure:
+        prwatch.report("terminal", "error", f"{repo} #{number}: the export failed: {failure}", traceback.format_exc(),
+                       state_dir=config["state_dir"])
+        return 500, {"ok": False, "message": f"The export failed: {prwatch.one_line(failure, 200)}"}
+    shown = prwatch.outside(["open", "-R", path], timeout=30).returncode == 0
+    return 200, {"ok": True, "path": path, "message": f"Saved {os.path.basename(path)}"
+                 + (", shown in Finder" if shown else f" in {os.path.dirname(path)}")}

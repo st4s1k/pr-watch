@@ -1,0 +1,19 @@
+/* Sessions: every Claude session PR Watch started, live or ended, and any rogue one (ui/sessions/sessions.js): a
+   row a session, a dot in its state's colour (blue running, green idle, grey ended or PR Watch's own, red rogue) */
+@layer components {
+  .scount { color: var(--muted); font-size: 12.5px; padding: 2px 4px 8px; }
+  .scount .srogue { color: var(--red); }
+  .srow { display: flex; align-items: flex-start; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); }
+  .srow .sdot { width: 9px; height: 9px; border-radius: 50%; flex: none; margin-top: 5px; background: var(--grey); }
+  .srow.blue .sdot { background: var(--blue); }
+  .srow.green .sdot { background: var(--green); }
+  .srow.red { background: var(--red-bg); border-radius: var(--radius-s); }
+  .srow.red .sdot { background: var(--red); }
+  .srow.red .sfacts { color: var(--red); }
+  .srow .smain { flex: 1; min-width: 0; }
+  .srow .sname { font-weight: 600; overflow-wrap: anywhere; }
+  .srow .sfacts { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .srow .sacts { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: flex-end; flex: none; max-width: 45%; }
+  .srow .sacts button.danger { padding: 3px 11px; font-size: 12.5px; }
+  .sessions-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the gallery's frame */
+}

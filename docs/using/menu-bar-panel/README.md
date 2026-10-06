@@ -44,10 +44,11 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 - **Switches**: **Automatic review**, **Notifications**, **Auto-rebase my PRs**. A click anywhere on the row flips it.
 - **Rebase all behind (2)** in the my PRs caption, while two or more of yours are behind main; it asks in its rows.
 - **Menu**: **Open the dashboard** (⌘D), **Logs**, **Errors** (the open ones, inside the panel: **Acknowledge**,
-  **Copy details**, **‹ Back**), **Settings…** (⌘,), and, in the app, a red **Quit** (⌘Q).
+  **Copy details**, **‹ Back**), **Sessions** (how many run, red with the rogue ones: opens the dashboard's
+  [Sessions](../activity/README.md#sessions)), **Settings…** (⌘,), and, in the app, a red **Quit** (⌘Q).
 - Shut down: only the green power button, the state and the menu.
 
-Only Open the dashboard, Settings and Logs open a window.
+Only Open the dashboard, Sessions, Settings and Logs open a window.
 
 ## Every state
 

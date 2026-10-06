@@ -735,6 +735,22 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "check error log claim lock came off or something" (a private review ended 28 s after its
   start, nothing said why, and its error spoke of a claim and lock it never had); private reviews of two PRs shared
   one checkout while both windows stayed open.
+- **Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.** Each start and
+  end of a review pass, private review or recheck, conflict pass, reopened session and channel review is a line in
+  `<state_dir>/sessions.log` (bin/sessionhistory.py), with why it ended ("finished: 2 findings", "Stop from the
+  dashboard", "time limit", "died: exit 1", "replaced by a newer review", "channel closed"); a start in a window that
+  still has one ends the older ("replaced"), and each check ends one no record holds. The Sessions sheet, beside
+  Activity (dashboard/sessionsheet.py, `ui/sessions/`), shows them live first, with the state now, the actions and
+  the units of usage from the session's own file (bin/sessionfile.py, the maintainer's usage meter's weights), and
+  the card's own buttons; its link and the panel's Sessions row count the live ones, red with the rogue ones. Rogue
+  (bin/rogue.py): a window on PR Watch's tmux server or a Claude process of this install (its hook in its own jobs
+  folder) that no record holds, a record whose window is gone, a window past its time limit and its time open for
+  questions (one a channel holds or someone has open stays). One warning in Errors once a check finds the same again
+  (a window closing as a check looks is no warning); End it acts only while it is still rogue, and never on the
+  timer or the tmux server, which show as such. The look runs at each check while background reviews are on or a
+  session is held.
+  Why: the maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and
+  which ones have been closed and what was their job and so on".
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on
@@ -1222,6 +1238,9 @@ shipped is in `CHANGELOG.md`.
   fold, the tour's words): every reviewing card shows them the moment the pass moves, and a finished card at once.
   And by about 0.5 KB for every band newest first (`ui/recency/`: the sort by each PR's last activity, shared by the
   bands and My PRs' groups, and the tour's words): the bands are drawn in that order at once.
+  And by about 13 KB for Sessions (`ui/sessions/`: the sheet beside Activity, its rows and their words, End it, the
+  count on its link and the panel's row, Export moved out of index.html, its gallery states): the count shows on
+  every page, and a rogue session must show the moment the sheet opens.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

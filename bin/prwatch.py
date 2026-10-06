@@ -1886,9 +1886,6 @@ TRANSIENT = re.compile(r"timeout|timed out|deadline exceeded|connection reset|co
                        r"|http 50[234]\b", re.I)
 NEVER_SENT = re.compile(r"dial tcp|no such host|could not resolve host|connection refused|error connecting to"
                         r"|network is unreachable|tls handshake", re.I)   # the request never reached GitHub
-READS = {("pr", "list"), ("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "status"), ("release", "list"),
-         ("release", "view"), ("release", "download"), ("run", "list"), ("run", "view"), ("repo", "view"),
-         ("auth", "status")}                           # gh commands that change nothing (api: by its method)
 sleep = time.sleep                                     # the wait between tries; the tests replace it
 UNREACHED = {}                                         # host -> when a call to it failed after all its tries
 UNREACHED_FOR = 60                                     # seconds the other calls to that host try once: a cycle of
@@ -1927,33 +1924,6 @@ def reach(host):
         raise RuntimeError(OUT_OF_REACH[host])
 
 
-def is_write(args):
-    """True when a gh call may change something on GitHub: an api call that is not a GET (gh posts when it has
-    fields), a GraphQL mutation, any command not in READS."""
-    args = [str(arg) for arg in args]
-    if args[:1] != ["api"]:
-        return tuple(args[:2]) not in READS
-    method, fields, query, body = None, False, "", False
-    for i, arg in enumerate(args):
-        following = args[i + 1] if i + 1 < len(args) else ""
-        if arg in ("-X", "--method"):
-            method = following.upper()
-        elif re.match(r"-X\w|--method=", arg):         # -XPOST, --method=POST
-            method = re.sub(r"^(-X|--method=)", "", arg).upper()
-        elif arg in ("-f", "-F", "--field", "--raw-field"):
-            fields = True
-            query = following[6:] if following.startswith("query=") else query
-        elif re.match(r"-[fF]\w|--(raw-)?field=", arg):  # -fbody=x, --field=body=x
-            fields = True
-            value = re.sub(r"^(-[fF]|--(raw-)?field=)", "", arg)
-            query = value[6:] if value.startswith("query=") else query
-        elif arg == "--input" or arg.startswith("--input="):
-            fields = body = True                          # a body read from a file: what it asks is unknown
-    if "graphql" in args[1:2]:
-        return body or not query or bool(re.match(r"\s*mutation\b", query))
-    return (method or ("POST" if fields else "GET")) != "GET"
-
-
 def backoff():
     """The waits before the 2nd, 3rd and 4th try: 2, 4 and 8 s, each ±25 %. PR_WATCH_BACKOFF: the first one
     (the tests: 0)."""
@@ -1969,21 +1939,24 @@ def gh_run(host, args, payload=None, timeout=120):
     (transient) is tried again after about 2, 4 and 8 s: a read always, a write only when it never reached GitHub
     (NEVER_SENT; one that timed out after it was sent may have landed: the next check sees what is there). The
     timeout counts for all the tries; one that runs out is a network failure too. In a check of the watcher, a host
-    out of reach is given up on (OUT_OF_REACH). Raises RuntimeError with gh's error when the last try fails."""
+    out of reach is given up on (OUT_OF_REACH). Raises RuntimeError with gh's error when the last try fails. A plain
+    REST read is asked with the ETag of its last answer (ghreads): unchanged, a 304, it gives the kept answer."""
+    import ghreads                                     # it imports this module back: here, not at the top
     reach(host)
     deadline, waits = time.monotonic() + timeout, backoff()
     if time.monotonic() - UNREACHED.get(host, -UNREACHED_FOR) < UNREACHED_FOR:
         waits = []                                     # just out of reach after all its tries: once, then the error
-    write = is_write(args)
+    write, read = ghreads.is_write(args), ghreads.conditional(host, args)
     while True:
         try:
-            result = subprocess.run(["gh", *args], input=payload, capture_output=True, text=True, env=gh_env(host),
-                                    timeout=max(1.0, deadline - time.monotonic()))
+            result = subprocess.run(["gh", *(read.args if read else args)], input=payload, capture_output=True,
+                                    text=True, env=gh_env(host), timeout=max(1.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:              # no answer in time: nothing is left for another try
             UNREACHED[host] = time.monotonic()
             failure = f"gh {' '.join(args[:2])}: timed out after {round(timeout)} s"
             give_up(host, failure)
             raise RuntimeError(failure) from None
+        result = read.answer(result) if read else result   # a 304: the kept answer; the head taken off
         if result.returncode == 0:
             UNREACHED.pop(host, None)
             return result

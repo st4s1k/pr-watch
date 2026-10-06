@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Conditional GitHub reads: an unchanged answer is a 304
+- **Changed** The watcher's, the dashboard's and the reviews' plain REST reads of GitHub (a PR's reviews, the repo,
+  main's head) ask with the ETag of their last answer. Unchanged, GitHub answers a tiny 304, not counted against
+  your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full as before.
+
 ## v1.87.1 · 2026-10-06
 
 ### The tour's card no longer covers what it lights on a phone or a short window

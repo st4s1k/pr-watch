@@ -20,7 +20,9 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 ```
 
 - **The watcher** is a background job (a LaunchAgent). It runs without any app open and survives restarts. It talks
-  to GitHub through `gh` and `git fetch`, as you; nothing else is contacted.
+  to GitHub through `gh` and `git fetch`, as you; nothing else is contacted. A plain REST read (a PR's reviews, the
+  repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
+  your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.
 - **The dashboard** is a local page on 127.0.0.1, protected by a token: in the app's window, or in a browser. The
   setup page is served the same way.
 - **The app** is a small native Mac app around the dashboard, with the menu-bar icon and its panel.
@@ -49,6 +51,7 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 - `checkouts/`: the clones background reviews run in, for repos without a `folder`.
 - `background/`: the background sessions' own folders.
 - `backups/`: copies of the files pr-watch edits outside it, such as `~/.claude/settings.json`.
+- `gh-etags/`: the last answer of each REST read and its ETag, one file each; one not read for a week goes.
 - `pr-watchd.out`: the watcher's own output, for when it will not start.
 
 **Elsewhere:**

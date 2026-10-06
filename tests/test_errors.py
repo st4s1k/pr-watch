@@ -571,20 +571,6 @@ class SpottyNetwork(unittest.TestCase):
         self.assertIn("html_url", prwatch.gh("github.com", *write))
         self.assert_waits([2, 4])
 
-    def test_what_is_a_write(self):
-        self.assertFalse(prwatch.is_write(["api", "repos/a/b/pulls/1/reviews"]))
-        self.assertTrue(prwatch.is_write(["api", "repos/a/b/pulls/1/reviews", "-f", "event=COMMENT"]))
-        self.assertTrue(prwatch.is_write(["api", "-X", "PUT", "repos/a/b/pulls/1/reviews/2/dismissals"]))
-        self.assertFalse(prwatch.is_write(["api", "-X", "GET", "search/issues", "-f", "q=x"]))
-        self.assertFalse(prwatch.is_write(["api", "graphql", "-f", "query=query { viewer { login } }"]))
-        self.assertTrue(prwatch.is_write(["api", "graphql", "-f", "query=mutation { minimizeComment }"]))
-        self.assertTrue(prwatch.is_write(["api", "repos/a/b/issues/1/comments", "--field=body=hi"]))
-        self.assertTrue(prwatch.is_write(["api", "repos/a/b/issues/1/comments", "-fbody=hi"]))
-        self.assertTrue(prwatch.is_write(["api", "-XPOST", "repos/a/b/issues/1/comments"]))
-        self.assertTrue(prwatch.is_write(["api", "graphql", "--input", "query.json"]), "its body unknown: a write")
-        self.assertFalse(prwatch.is_write(["pr", "list", "-R", "a/b"]))
-        self.assertTrue(prwatch.is_write(["pr", "review", "1", "--approve"]))
-
     def test_one_record_for_one_host_with_the_repos_and_the_update_check_that_met_it(self):
         for minute, place in enumerate(("api", "web", "docs", "infra", "app", "update check", "api")):
             self.assertTrue(prwatch.network_failure(self.TIMEOUT, "github.example.com", place, state_dir=self.state,

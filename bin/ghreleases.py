@@ -15,7 +15,6 @@ has nothing new.
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +24,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import ghreads  # noqa: E402
 import prwatch  # noqa: E402
 
 LOGIN = "gh is not logged in to {host}, where the app's updates are: press Log in next to it on the setup page"
@@ -87,11 +87,9 @@ def ask(host, repo, etag):
     try:
         result = subprocess.run(["gh", "api", "-i", path, *(["-H", f"If-None-Match: {etag}"] if etag else [])],
                                 capture_output=True, text=True, env=prwatch.gh_env(host), timeout=30)
-        head = result.stdout.replace("\r\n", "\n").partition("\n\n")[0]
-        status = re.match(r"^HTTP/\S+ (200|304)\b", head)           # gh exits 1 on a 304, its head printed
-        if status:
-            found = re.search(r"(?im)^etag:\s*(.+?)\s*$", head)
-            return int(status.group(1)), found.group(1) if found else etag
+        answered = ghreads.head(result.stdout)                      # gh exits 1 on a 304, its head printed
+        if answered and answered[0] in (200, 304):
+            return answered[0], answered[1] or etag
     except (OSError, subprocess.TimeoutExpired):
         pass
     if host != "github.com":

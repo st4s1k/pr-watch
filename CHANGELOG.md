@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.85.2 · 2026-10-06
 
 ### Your own rebase that changes no patch keeps the private review
 - **Changed** A push to a PR of yours that only rebased it (by hand, or by a session) keeps its private review when

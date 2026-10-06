@@ -29,8 +29,9 @@ import filelock  # noqa: E402
 import installs  # noqa: E402
 import prwatch  # noqa: E402
 import parallel  # noqa: E402
+import repocopies  # noqa: E402
 import sandbox  # noqa: E402
-from sandbox import Sandbox, alive  # noqa: E402
+from sandbox import GIT, Sandbox, alive  # noqa: E402
 
 
 def counting(test):
@@ -41,6 +42,15 @@ def counting(test):
     patch.start()
     test.addCleanup(patch.stop)
     return lambda: budget.totals(folder)
+
+
+def own_store(test):
+    """A folder of install and repo templates of the test's own, not the run's (tests/installs.py store())."""
+    store = tempfile.mkdtemp(prefix="pr-watch-installs-")
+    test.addCleanup(shutil.rmtree, store, True)
+    patch = mock.patch.object(installs, "_store", store)
+    patch.start()
+    test.addCleanup(patch.stop)
 
 
 class Cleanup(unittest.TestCase):
@@ -591,11 +601,7 @@ class InstallCopies(unittest.TestCase):
     sandbox that starts the same way gets a copy of what it did, every path moved to its own folder."""
 
     def setUp(self):
-        store = tempfile.mkdtemp(prefix="pr-watch-installs-")       # templates of this test's own, not the run's
-        self.addCleanup(shutil.rmtree, store, True)
-        patch = mock.patch.object(installs, "_store", store)
-        patch.start()
-        self.addCleanup(patch.stop)
+        own_store(self)
         self.counts = counting(self)
 
     def box(self, at=None):
@@ -669,6 +675,95 @@ class InstallCopies(unittest.TestCase):
         os.symlink("/etc", os.path.join(real.home, "outside"))
         os.symlink(os.path.join(REPO, "skills"), os.path.join(real.home, "skills"))   # the repo: its own
         self.assertEqual(installs.strays(real.home), ["outside points to /etc"])
+
+
+class RepoCopies(unittest.TestCase):
+    """The queue item "the full suite runs in under 15 min": test_update's Copies made a copy of this repo, committed
+    it and cloned it twice for every test (about 2.5 s); now the run's first test makes the repos and every later one
+    gets a copy, every path moved to its own folder (tests/repocopies.py)."""
+    REPOS = ("src", "remote.git", "installed")
+
+    def setUp(self):
+        own_store(self)
+        self.made = []
+
+    def git(self, where, *args):
+        return subprocess.run(GIT + ["-C", where, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def home(self):
+        home = os.path.realpath(tempfile.mkdtemp(prefix="pr-watch-sandbox-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        return home
+
+    def repos(self, home):
+        """src with one tagged commit, pushing to remote.git, and installed, a clone of it, as made() leaves them."""
+        def make():
+            self.made.append(home)
+            src = os.path.join(home, "src")
+            os.makedirs(src)
+            with open(os.path.join(src, "README.md"), "w") as out:
+                out.write("v1\n")
+            self.git(src, "init", "-q")
+            self.git(src, "add", "-A")
+            self.git(src, "commit", "-q", "-m", "v1")
+            self.git(src, "tag", "-a", "v1.0.0", "-m", "Release v1.0.0")
+            self.git(home, "clone", "-q", "--bare", src, os.path.join(home, "remote.git"))
+            self.git(src, "remote", "add", "origin", os.path.join(home, "remote.git"))
+            self.git(src, "fetch", "-q", "origin")
+            self.git(home, "clone", "-q", os.path.join(home, "remote.git"), os.path.join(home, "installed"))
+            return {"v1": self.git(src, "rev-parse", "HEAD")}
+        return repocopies.made(home, "repos", self.REPOS, make)
+
+    def test_a_later_sandbox_gets_a_copy_with_its_own_paths(self):
+        first, later = self.home(), self.home()
+        made, copied = self.repos(first), self.repos(later)
+        self.assertEqual(self.made, [first], "the later one is a copy")
+        self.assertEqual(copied, made)
+        src, remote, installed = (os.path.join(later, name) for name in self.REPOS)
+        self.assertEqual(self.git(src, "config", "remote.origin.url"), remote)
+        self.assertEqual(self.git(installed, "config", "remote.origin.url"), remote)
+        self.assertEqual(self.git(installed, "rev-parse", "HEAD"), made["v1"])
+        self.assertEqual(self.git(installed, "status", "--porcelain"), "")
+        template = os.path.join(installs.store(), "repos")
+        objects = [os.path.join(template, "remote.git", "objects")] + [os.path.join(template, name, ".git", "objects")
+                                                                        for name in ("src", "installed")]
+        self.assertEqual([len(glob.glob(os.path.join(folder, "pack", "*.pack"))) for folder in objects], [1, 1, 1])
+        self.assertEqual([glob.glob(os.path.join(folder, "??")) for folder in objects], [[], [], []],
+                         "the template's objects are packed: a copy copies a few files")
+        for path in repocopies.entries(later):
+            with open(path, "rb") as source:
+                self.assertNotIn(first.encode(), source.read(), path)
+        with open(os.path.join(src, "README.md"), "a") as out:
+            out.write("v2\n")
+        self.git(src, "commit", "-q", "-am", "v2")
+        self.git(src, "push", "-q", "origin", "main")
+        self.assertEqual(self.git(remote, "rev-parse", "main"), self.git(src, "rev-parse", "HEAD"))
+        self.assertEqual(self.git(os.path.join(first, "remote.git"), "rev-parse", "main"), made["v1"],
+                         "the push went to the copy's own remote")
+
+    def test_a_copy_that_still_names_the_sandbox_that_made_it_is_refused(self):
+        first = self.home()
+        self.repos(first)
+        with open(os.path.join(installs.store(), "repos", "remote.git", "description"), "a") as out:
+            out.write(f"made in {os.path.basename(first)}\n")
+        with self.assertRaisesRegex(AssertionError, r"a copied repo names the sandbox that made it: .*description"):
+            self.repos(self.home())
+        os.symlink(os.path.join(first, "src"), os.path.join(installs.store(), "repos", "src", "elsewhere"))
+        os.remove(os.path.join(installs.store(), "repos", "remote.git", "description"))
+        later = self.home()
+        self.repos(later)
+        self.assertEqual(os.readlink(os.path.join(later, "src", "elsewhere")), os.path.join(later, "src"),
+                         "a link into the sandbox that made them is moved too")
+
+    def test_a_make_that_fails_keeps_nothing_and_the_next_sandbox_makes_them(self):
+        def broken():
+            raise RuntimeError("git failed")
+        with self.assertRaisesRegex(RuntimeError, "git failed"):
+            repocopies.made(self.home(), "repos", self.REPOS, broken)
+        self.assertFalse(os.path.exists(os.path.join(installs.store(), "repos", "made.json")))
+        later = self.home()
+        self.repos(later)
+        self.assertEqual(self.made, [later])
 
 
 class Quiet(SimpleHTTPRequestHandler):

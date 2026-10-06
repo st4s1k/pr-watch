@@ -36,8 +36,9 @@
 #   TEST_JOBS=1 tests/run.sh     one job at a time
 # The tests run side by side (tests/parallel.py): each class in parts of a few tests, each part a job (one unittest
 # process), at most TEST_JOBS at once (default: the CPU count minus one). install.sh runs once per starting state
-# and every other sandbox that starts so gets a copy (tests/installs.py); each part starts one Chrome, a private
-# window per test (tests/browser.py). Every module is compiled once for the run and read from there by every process
+# and every other sandbox that starts so gets a copy (tests/installs.py), as do test_update's git repos
+# (tests/repocopies.py); each part starts one Chrome, a private window per test (tests/browser.py). Every module is
+# compiled once for the run and read from there by every process
 # (tests/bytecode.py): a sandbox's fresh HOME has no bytecode cache of its own. == budget says the tests' minutes and
 # counts the installs, dashboard starts and Chrome starts; after a full run that passed with nothing skipped the
 # counts are held to "suite" in tests/architecture.json, which only goes down

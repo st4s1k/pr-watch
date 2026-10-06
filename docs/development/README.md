@@ -27,7 +27,9 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
   `box.install()` is `./install.sh --no-app --no-wait` with the watcher loaded but not run: the first sandbox of a run
   that starts a given way runs it, every other one that starts the same way gets a copy of what it did, every path
   moved to its own folder (`tests/installs.py`; a copy that names another folder fails the install).
-  `tests/test_install.py` still installs from scratch.
+  `tests/test_install.py` still installs from scratch. The git repos `tests/test_update.py` starts from (a copy of
+  this repo, committed and tagged, a bare remote and a clone) are made the same way: once per run, packed, and
+  copied into each sandbox with its paths moved (`tests/repocopies.py`).
 - **The fake gh** (`tests/fake-gh/`) answers from the JSON in `tests/fixtures/`, and writes every change it would make
   (reviews, dismissals, logins, releases) to a log instead of sending it. Its code is a module, `fakegh.py`, which the
   `gh` command starts without site-packages: read compiled, importing only what a call uses (a third less CPU per call;

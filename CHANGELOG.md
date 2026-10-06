@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The full suite, fourth cut: test_update's repos are made once per run
+- **Changed** test_update's update and release tests (70) no longer copy this repo, commit it and clone it twice for
+  each test (about 2.5 s): the run's first test makes the three repos, and every later one gets a copy, packed, with
+  its paths moved to its own folder (tests/repocopies.py, about 0.3 s). Those tests: 474 → 368 s of work, 131 → 96 s
+  at 4 jobs. v1.87.7's full run took 13.1 min, all passed: the first of three under 15.
+
 ## v1.87.7 · 2026-10-06
 
 ### A check asks GitHub for each thing once, and reads a repo's PRs side by side

@@ -10,15 +10,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
+1. **A tools runner builds this queue by itself.** *(L · behaviour)* Pinned: first. The maintainer, 2026-10-07: "I
+   hoped it would be automated", then picked a third runner, "tool runner" (a third build at once; tools builds are
+   light). tmux pr-watch-tools-runner (LANE=tools): the first work.md item, built in a worktree of the tools on a
+   branch, devboard/check.sh and the runner's tests must pass, a fast-forward merge into the tools' main (rebased on
+   a main that moved; a clash parks it under "Waiting for the maintainer"), the item under Done with its commit.
+   Runner files changed: every runner restarts between items. Board files changed: a toast "devboard X is ready:
+   /reload-plugins". Its own session settings line, its state on the board's states line, the Tools In flight "built
+   by the tools runner". Same pause, health check, usage gate and watchdog as the others.
+2. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
    devboard upon start run /rename pr-watch-dev?", "I know it could connect to a session automatically, with a
    command, so I think this is possible". On session.start in ~/Workspace/pr-watch or pr-watch-tools it runs the
    rename ($.command.run); a second session there becomes pr-watch-dev-2, so messages from other sessions find the
    board's session by name.
-2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+3. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done

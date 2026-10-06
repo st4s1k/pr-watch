@@ -7,7 +7,7 @@ import json
 import os
 import re
 
-from progressbase import REPO, T, TEST, TESTS_JOB, TJ, load, now, procs, run, stamp, title
+from progressbase import REPO, S, T, TEST, TESTS_JOB, TJ, load, now, paths, procs, run, stamp, title
 from progressflight import build_minutes, built_waiting, shipping, size_kind
 
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
@@ -159,7 +159,7 @@ def building(log, table, sessions, tree, bugs=False):
         return None
     note = note_of(found[0][2])
     if note is None and len(every) == 1:              # no transcript: live.log, when only one session writes it
-        notes = [l for l in open(os.path.join(T, "live.log")).read().splitlines() if " note " in l[:12]]
+        notes = [l for l in open(paths.LIVE_LOG).read().splitlines() if " note " in l[:12]]
         note = notes[-1][12:].strip() if notes else ""
     own = next((s for s in sessions if s["pid"] == found[0][2]), {})
     return {"item": starts[-1].split("start: ", 1)[1].split(" (while")[0], "minutes": found[0][0] // 60,
@@ -228,13 +228,13 @@ def bug_runner(lines, table, tree, own, items):
     stop = None if alive else stopped(lines)
     if not alive:
         state = "stopped" if stop else "off"
-    elif os.path.exists(os.path.join(T, "STOP-bugs")):
+    elif os.path.exists(paths.STOP_BUGS):
         state = "stopping"
     elif paused(lines):
         state = "paused"
     else:
         state = "building" if b else "shipping" if shipping_now else "waiting" if (
-            "no bugs queued" in last or os.path.exists(os.path.join(T, ".bugs-idle"))) else "running"
+            "no bugs queued" in last or os.path.exists(os.path.join(S, ".bugs-idle"))) else "running"
     return {"runner": {"running": alive, "state": state, "last": last[11:], "stopped": stop, "paused": paused(lines),
                        "stopping": state == "stopping"},
             "building": b, "ship": ship, "releasing": rel, "waiting": built_waiting(lines, b),

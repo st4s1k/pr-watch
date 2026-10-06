@@ -13,7 +13,7 @@ import { drawWith, type Moving } from '../hooks/ui/context.ts'
 
 export const HOME = '/Users/dev'
 export const TOOLS = HOME + '/Workspace/pr-watch-tools'
-export const GATE = TOOLS + '/gate.json'
+export const GATE = TOOLS + '/state/gate.json'
 
 export const pane = (columns: number) => ({
   plugin: 'devboard',

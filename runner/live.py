@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Turns a headless Claude session's stream (claude -p --output-format stream-json --verbose) into one readable
-line per step, on the screen and in live.log, and writes the session's final answer to the file given (its session id
+line per step, on the screen and in state/live.log, and writes the session's final answer to the file given (its session id
 in <file>.sid, for run-queue.sh to resume it; its own steps in <file>.live, for the dev board's Watch):
 
     claude -p ... --output-format stream-json --verbose | live.py <answer file> <label>
@@ -15,8 +15,10 @@ import os
 import sys
 import time
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIVE = os.path.join(HERE, "live.log")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+
+LIVE = paths.LIVE_LOG
 KIND = {"Read": "read", "Edit": "edit", "Write": "write", "MultiEdit": "edit", "Bash": "run", "Grep": "search",
         "Glob": "find", "Agent": "agent", "Task": "agent", "TodoWrite": "plan", "WebFetch": "fetch"}
 

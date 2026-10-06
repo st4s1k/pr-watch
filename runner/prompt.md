@@ -9,10 +9,10 @@ and never start anything with run_in_background.
 0. Skill edits by other sessions come first. Other Claude sessions edit the installed skills (~/.claude/skills/<name>,
    today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills/<name> at
    your base, and look in ~/Workspace/tickets/.pr-watch/skill-edits/ for kept folders newer than
-   ~/Workspace/pr-watch-tools/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
+   ~/Workspace/pr-watch-tools/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
    release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
    keeping its "Why"; commit it on its own ("Skills: edits from other sessions"), then `touch
-   ~/Workspace/pr-watch-tools/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
+   ~/Workspace/pr-watch-tools/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here, In progress, Waiting for the maintainer and Rules for building, and your item's own
    text; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches

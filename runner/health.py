@@ -7,7 +7,7 @@ reappears resume", "resumed automatically if healthcheck is green").
   health.py            check now, write health.json, print one line; exit 0 green, 1 red
   health.py --cached N use health.json when it is younger than N s, else check now
 
-health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
+state/health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
 """
 import concurrent.futures
 import datetime
@@ -19,9 +19,11 @@ import time
 import urllib.error
 import urllib.request
 
-T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+
 REPO = os.path.join(os.path.expanduser("~"), "Workspace", "pr-watch")
-STATE = os.path.join(T, "health.json")
+STATE = paths.HEALTH
 
 
 def run(*c, timeout):

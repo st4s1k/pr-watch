@@ -1,19 +1,7 @@
-# Runtime state the runner, watchdog and progress.py write
-.progress-*
-.shipped
-.full-tested
-.tested-tag
-.test-later
-tests-job.json
-STOP
-.watchdog-*
-.session-size-reminded.json
-.skill-edits-seen
-live.log
-queue.log
-flaky.log
-findings-to-channel.log
-usage-*.json
+# What the runners, the watchdog and the readers write as they run (runner/paths.py; run-queue.sh's S)
+state/
+# usage.py's data: its cache, calibration and last readings
+usage/*.json
 sessions/
 inbox/
 parked/
@@ -26,15 +14,5 @@ shots/
 *.bak*
 .DS_Store
 .idea/
-.shipped-bugs
-.bugs-idle
-
-health.json
-health.json.tmp
-PAUSED
-.errors-told.json
-.errors-told.json.tmp
-.errors-told.json.lock
-.progress-releases.json
-.progress-releases.json.tmp
 *.tmp
+old/findings-to-channel.log

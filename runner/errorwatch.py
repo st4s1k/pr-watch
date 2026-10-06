@@ -20,10 +20,12 @@ import os
 import subprocess
 import sys
 
-T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
+
 CTL = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
-STATE = os.path.join(T, ".errors-told.json")
-HEALTH = os.path.join(T, "health.json")
+STATE = paths.state(".errors-told.json")
+HEALTH = paths.HEALTH
 EVERY = 600                                             # s: at most one message per 10 min
 SEVERE = ("warning", "error", "critical")
 

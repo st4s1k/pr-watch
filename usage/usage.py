@@ -25,8 +25,11 @@ import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+HERE = os.path.dirname(os.path.abspath(__file__))   # usage/: this file and its data (cache, calibration, readings)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
+import paths  # noqa: E402   queue.log, gate.json and gate-override, in state/
+
 ROOT = os.path.expanduser("~/.claude/projects")
-HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "usage-cache.json")
 CALIBRATION = os.path.join(HERE, "usage-calibration.json")
 MODEL = {"opus": 1.0, "fable": 1.0, "sonnet": 0.6, "haiku": 0.2}
@@ -108,7 +111,7 @@ def build_step(least=1.0):
     logged cost counts every session on this Mac meanwhile, so it errs high, which only opens the gate sooner."""
     try:
         per_pct = json.load(open(CALIBRATION))["week_per_pct"]
-        log = open(os.path.join(HERE, "queue.log")).read()
+        log = open(paths.QUEUE_LOG).read()
         costs = [float(m) * 1e6 / per_pct for m in re.findall(r"build session: .*? · ([\d.]+) M units", log)][-10:]
         return max(least, statistics.median(costs)) if costs else least
     except (OSError, ValueError, KeyError, ZeroDivisionError):
@@ -208,7 +211,7 @@ def main(argv):
         return
     if argv[:1] == ["--gate"]:                          # a Claude Code hook before a build: exit 2 refuses it
         try:                                             # gate.json holds the numbers (the maintainer, 2026-10-04: 5 %
-            rule = json.load(open(os.path.join(HERE, "gate.json")))   # ahead; from 95 % of the week no pause, use the rest)
+            rule = json.load(open(paths.GATE))   # ahead; from 95 % of the week no pause, use the rest)
         except (OSError, ValueError):
             rule = {}
         if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
@@ -216,7 +219,7 @@ def main(argv):
         points = float(rule.get("points", argv[1] if len(argv) > 1 else 15))
         open_from = open_used = 100 - points             # the last (gate) % of the week: nothing left worth saving
         # (the maintainer, 2026-10-06: "off from 100% - gate, not 95% hardcoded")
-        override = os.path.join(HERE, "gate-override")
+        override = paths.state("gate-override")
         if os.path.exists(override) and open(override).read().strip() == now.astimezone().strftime("%Y-%m-%d"):
             return
         real = live(now)

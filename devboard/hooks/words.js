@@ -49,7 +49,7 @@ function banner(d, cols) {
       ...(s.said ? [say('b-said', 'said', [{ t: s.said }])] : []),
       line('b-side', iw, side),
       ...(d.watchdog.last ? [line('b-wd', iw, [{ t: d.watchdog.last, c: 'inactive' }])] : []),
-    ], { edge: 'error', bg: 'diffRemoved' })]
+    ], { edge: 'error' })]   // no fill: its grey words were light on light (the maintainer, 2026-10-06)
   }
   const amber = r.paused
     ? [chip('◐', 'warning'), { t: ' ' }, { t: 'Builds are paused by the usage gate', c: 'warning', b: true },

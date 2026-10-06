@@ -41,8 +41,6 @@ Lego foundation: a small host with hook points, features as plugins, a test kit,
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **check.budget fails on v1.89.0.** *(S · bug)* Found by the tests job, the full suite on release v1.89.0 (2026-10-06 22:02): the check "budget" of tests/run.sh failed, no test: 282 dashboard starts, the budget is 281: a test that needs one more says why in DECISIONS.md and raises "suite" in tests/architecture.json. Every tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that brought it: its release notes); the check stays as it is.
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

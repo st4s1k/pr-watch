@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The full suite keeps to its budget of dashboard starts again
+- **Fixed** The full suite started 282 dashboards on v1.89.0, one over its budget of 281: the test that an error
+  acknowledged with `pr-watch-ctl.sh errors-ack` shows acknowledged on the panel started its own. It now shares the
+  dashboard of the checks that change neither GitHub nor the settings. The budget stays at 281.
+
 ## v1.89.1 · 2026-10-06
 
 ### Two panel switch tests no longer read settings.log too early

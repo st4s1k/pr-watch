@@ -12,6 +12,7 @@ with its output. --tests-job reads another tests-job.json (a check of each state
 sessions, queue, releases, usage and the log's last lines. The mod only draws it; it fetches main at most once a
 minute."""
 import datetime
+import functools
 import glob
 import importlib.util
 import json
@@ -27,8 +28,9 @@ REPO, TEST, REL = f"{W}/pr-watch", f"{W}/pr-watch-test", f"{W}/pr-watch-release"
 SEEN = os.path.join(T, ".progress-seen")
 FETCHED = os.path.join(T, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
 USAGE = os.path.join(T, ".progress-usage")          # --json: usage.py's line, kept 30 s
+RELEASED = os.path.join(T, ".progress-releases.json")  # each release's subjects, by its tag's commit: they never change
 COSTS = os.path.join(T, ".progress-costs.json")      # --json: each runner session's own cost, by its log's size
-run = lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip()
+run = functools.lru_cache(maxsize=None)(lambda *c: subprocess.run(c, capture_output=True, text=True).stdout.strip())   # once a read: one answer
 now = datetime.datetime.now()
 JSON = "--json" in sys.argv
 STOP = re.compile(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
@@ -63,6 +65,7 @@ def since():
         return now - datetime.timedelta(hours=2)
 
 
+@functools.lru_cache(maxsize=None)                    # the same lines are read many times a read
 def stamp(l):
     return datetime.datetime.strptime(l[:16], "%Y-%m-%d %H:%M") if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d", l) else None
 
@@ -209,10 +212,36 @@ def fetch():
     run("git", "-C", REPO, "fetch", "-q", "--tags")
 
 
+_released = None
+
+
+def release_subjects(tag):
+    """The commit subjects of a release (from the tag before it), read from git once per tag's commit and kept in
+    .progress-releases.json: a released tag never changes (2026-10-06: two git calls per release on every read, 40 of
+    a read's 58 commands)."""
+    global _released
+    if _released is None:
+        try:
+            _released = json.load(open(RELEASED))
+        except (OSError, ValueError):
+            _released = {}
+        _released["@tags"] = dict(l.split(" ", 1) for l in run(
+            "git", "-C", REPO, "for-each-ref", "refs/tags", "--format=%(refname:short) %(objectname)").splitlines() if " " in l)
+    sha = _released["@tags"].get(tag)
+    if not sha:
+        return []
+    if sha not in _released:
+        prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{tag}^")
+        _released[sha] = run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{tag}").splitlines()
+        tmp = RELEASED + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({k: v for k, v in _released.items() if k != "@tags"}, f)
+        os.replace(tmp, RELEASED)
+    return _released[sha]
+
+
 def titles(tag):
-    prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{tag}^")
-    return [title(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{tag}").splitlines()
-            if not s.startswith(("Release ", "WORK.md:", "Skills: edits"))]
+    return [title(s) for s in release_subjects(tag) if not s.startswith(("Release ", "WORK.md:", "Skills: edits"))]
 
 
 def releases(lines):
@@ -830,8 +859,7 @@ def main():
         bugs["usual_build"] = paid_bugs["usual"] or paid["usual"]
         by_subject = {**paid["by_subject"], **paid_bugs["by_subject"]}
         for r in data["releases"]:
-            prev = run("git", "-C", REPO, "describe", "--tags", "--abbrev=0", f"{r['tag']}^")
-            spent = [by_subject.get(s) for s in run("git", "-C", REPO, "log", "--format=%s", f"{prev}..{r['tag']}").splitlines()]
+            spent = [by_subject.get(s) for s in release_subjects(r["tag"])]
             r["cost"] = round(sum(c for c in spent if c), 2) if any(spent) else None
         data["stuck"] = BOARD.stuck(data, now)
         print(json.dumps(data))

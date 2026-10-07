@@ -1,13 +1,11 @@
 // devboard: /devboard opens a pane with everything the pr-watch development flow runs: both runners and their items
 // in flight, the tests job, the week's usage and its gate, the queue and the bugs, what shipped, what waits on the
-// side, PR Watch's error records the runner triaged, and the sessions and the log behind buttons. Every number comes from `progress.py --peek --json`, read every
-// 5 s while the pane is open; every 30 s while it is closed, for one line under the prompt and the toasts.
+// side, PR Watch's error records the runner triaged, and the sessions and the log behind buttons. Every number comes from
+// the reader (reader/: the runners' files read in this session, no Python), read every 5 s while the pane is open;
+// every 30 s while it is closed, for one line under the prompt and the toasts. /progress says the same read in words.
 // components/ lays the board out, ui/ holds the pieces it is made of. The engine follows `$` only within one file,
-// so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box.
-// Motion (the light along a running stage and the item being built, spinners, a busy session's dot) is repainted
-// with $.ui.blit at about 8 frames a second, only while something moves and the pane is open, and never with
-// /config's reduced motion on; the pane itself redraws on a new read, and 4 times a second while an In flight card's
-// border pulses (a border is no Raster: it moves only when the pane is drawn again).
+// so every hook that reads, draws or acts on a press is here; input.ts holds the pane's clicks, keys and gate box,
+// motion.ts what moves. The pane redraws on a new read.
 // Only in an interactive session opened in ~/Workspace/pr-watch or ~/Workspace/pr-watch-tools; anywhere else
 // (service repos, pr-watch's worktrees, the runner's claude -p builds, PR Watch's review sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
@@ -22,10 +20,13 @@ import { registerSettings } from './settingsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
 import { registerStopStart } from './stopstart.ts'
+import { registerMotion } from './motion.ts'
+import { boardRead, progressText } from './boardread.ts'
+import { memo, type Io } from './reader/io.ts'
+import { suiteLog } from './reader/suitelog.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
-import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
 import { board, letGo, look, moveList, PANE, paths, select, statusText, SUITE, toggle, view } from './state.ts'
@@ -35,8 +36,10 @@ import { drawWith, type Drawing } from './ui/context.ts'
 const PLACES = ['/Workspace/pr-watch', '/Workspace/pr-watch-tools']
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
-const FRAME_MS = 125
-const PULSE_EVERY = 2                          // frames between two drawings of a pulsing border: 4 a second
+const COMMANDS = [
+  { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions' },
+  { name: 'progress', description: 'How the runners do, in plain lines: released, shipped, built, tests, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
+]
 const KEEP = 'Keep it running'
 const END = 'End it'
 
@@ -49,6 +52,21 @@ const kept = atom({ plugin: 'devboard', key: 'notes' } as const, [] as Note[])
 let inflight: Promise<void> | null = null       // the read that runs now: one at a time
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+// The reader's Io in this session: files through $.fs, commands through $.process.run, one command once per read.
+// Here, as every function that spells $: validate follows $ only into a function of the same file
+async function ioOf($: EngineInterface): Promise<Io> {
+  return memo({ home: (await $.env.get('HOME')) || '', tools: board.tools, now: new Date(await $.clock.now()),
+    read: (path) => $.fs.read(path).then((t) => (typeof t === 'string' ? t : null), () => null),
+    write: (path, text) => $.fs.write(path, text),
+    list: (path) => $.fs.list(path).then((all) => all.map((e) => ({ name: e.name, kind: e.kind, size: e.size, mtimeMs: e.mtimeMs })), () => []),
+    stat: (path) => $.fs.stat(path).then((s) => ({ kind: s.kind, size: s.size, mtimeMs: s.mtimeMs }), () => null),
+    real: (path) => $.fs.stat(path, { resolve: true }).then((s) => s.realPath || path, () => path),
+    run: (argv, timeoutMs = 30000) => $.process.run(argv, { cwd: board.tools, timeoutMs })
+      .then((r) => ({ code: r.exitCode, out: r.stdout, cut: r.isStdoutTruncated })),
+    env: async (name) => (name === 'ANTHROPIC_MODEL' ? await $.env.get('ANTHROPIC_MODEL') : await $.env.get('CLAUDE_CONFIG_DIR')) || '' })
+}
+const given = async ($: EngineInterface) => (await $.env.get('DEVBOARD_READ')) || ''   // a read given whole (boardread.ts)
 
 // Top-level, so validate can follow $ into them
 async function read($: EngineInterface) {
@@ -65,13 +83,12 @@ async function read($: EngineInterface) {
   const settledAtStart = gateSettled()
   const settingsAtStart = settingsSettled()
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.progress, '--peek', '--json'], { cwd: board.tools, timeoutMs: 60000 })
-    if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + (r.stderr.trim().split('\n').pop() || ''))
-    board.data = settingsAfterRead(afterRead(JSON.parse(r.stdout), settledAtStart), settingsAtStart)
+    const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true })
+    board.data = settingsAfterRead(afterRead(data, settledAtStart), settingsAtStart)
     board.problem = ''
     board.updated = afterVersionRead(board.updated)
   } catch (err) {
-    board.problem = 'could not read progress.py: ' + message(err)
+    board.problem = "could not read the runners' state: " + message(err)
   }
   $.ui.status(statusText())
   $.ui.invalidate('ui.render')
@@ -137,16 +154,14 @@ async function clearErrors($: EngineInterface, id: string) {
 }
 
 // Log on a failed Tests job card: its suite log in a pane of its own (suitepane.tsx draws it), open at once, the log
-// read into it (board/suitelog.py)
+// read into it (reader/suitelog.ts)
 async function openSuiteLog($: EngineInterface, tag: string) {
   board.suite = null
   board.suiteTag = tag
   const placed = await $.ui.open({ id: SUITE, title: 'Suite log · ' + tag, focus: true, closeOnEscape: true, rows: 40 })
   if (placed && placed.isPlaced === false) $.ui.toast('The suite log waits: ' + placed.reason)
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.suitelog, tag], { cwd: board.tools, timeoutMs: 30000 })
-    if (r.exitCode !== 0) throw new Error(r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode)
-    board.suite = JSON.parse(r.stdout)
+    board.suite = await suiteLog(await ioOf($), tag)
   } catch (err) {
     board.suite = { tag, path: '', failed: [], log: [], cut: 0, missing: 'Could not read the suite log: ' + message(err) }
   }
@@ -174,22 +189,6 @@ async function dismiss($: EngineInterface, key: string) {
   await update($, kept, (old) => old.filter((n) => key !== '*' && n.key !== key))
   board.notes = await readState($, kept)
   $.ui.invalidate('ui.render')
-}
-
-// One frame: only what moves is repainted, and the pane while a border pulses
-async function tick($: EngineInterface) {
-  if (!board.isOpen || look.surface !== 'terminal' || look.reducedMotion || (!look.moving.length && !look.pulsing)) return
-  look.frame += 1
-  if (look.pulsing && look.frame % PULSE_EVERY === 0) $.ui.invalidate('ui.render')
-  const palette = paletteFor(look.theme)
-  for (const m of look.moving) {
-    if (m.draw.kind === 'dot' && look.frame % 4) continue           // a busy dot changes twice a second
-    try {
-      await $.ui.blit({ requestId: PANE, key: m.key, columns: m.columns, rows: 1, cells: encode(drawCells(m.draw, m.columns, palette, look.frame)) })
-    } catch (err) {
-      look.moving = look.moving.filter((x) => x.key !== m.key)      // not mounted any more: the next drawing says again
-    }
-  }
 }
 
 // What the board's buttons do. A button lets a selected list go, but ▲ ▼ select their own list and move it
@@ -246,13 +245,14 @@ export function register(on: On) {
       if (!board.isOpen) await refresh($)       // open, the pane's own reads keep the data fresh
       await tell($)
     })
-    $.clock.every(FRAME_MS, () => tick($))
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up
-    // Last: register throws on a taken name, and a throw skips the rest of this hook
-    try {
-      await $.command.register({ name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions', immediate: true })
-    } catch (err) {
-      $.ui.log('devboard: /devboard not added: ' + message(err))
+    // Last: register throws on a taken name (/progress: the progress skill's, which the command.run hook answers anyway)
+    for (const spec of COMMANDS) {
+      try {
+        await $.command.register({ ...spec, immediate: true })
+      } catch (err) {
+        $.ui.log('devboard: /' + spec.name + ' not added: ' + message(err))
+      }
     }
     return next(e)
   })
@@ -266,12 +266,17 @@ export function register(on: On) {
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
+  // /progress: the read in words (boardread.ts), no Claude turn; elsewhere it goes on to whatever else answers it
+  on('command.run', { command: 'progress' }, async ($, e, next) =>
+    (board.tools ? { text: await progressText(await ioOf($), await given($), e.args) } : next(e)))
+
   registerInput(on)
   registerSuitePane(on)
   registerSettings(on)
   registerVersion(on)
   registerSessionName(on)
   registerStopStart(on)
+  registerMotion(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)

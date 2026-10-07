@@ -9,8 +9,8 @@ never start anything with run_in_background.
 Where you work: your folder (the working directory, named in the RUNNER NOTE below) is a fresh worktree of
 ~/Workspace/pr-watch-tools on your branch, made from its main. Work only there. Never touch ~/Workspace/pr-watch-tools
 itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/; never start,
-stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py without --peek; never
-push, never add a remote, never merge into main.
+stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py or devboard/progress.mjs
+without --peek; never push, never add a remote, never merge into main.
 
 1. Read README.md, work.md (its intro and your item's own text) and specs/ for your item, if it has one. Your item is
    the first of work.md's "## Queue (in order)"; its title is at the end of this task.

@@ -20,9 +20,16 @@ IntelliJ's built-in preview: the maintainer, "now I want the devboard to be term
 pane takes that mockup's look as far as the terminal allows: round-bordered cards, tinted banners, columns when wide,
 true-colour Raster bars with a moving light while a step runs.
 
-- **One reader:** `progress.py --peek --json` gives every number the mod shows (it gains `--json`). The mod runs it
-  with `$.process.run` and only draws: no file parsing in the mod. live.log is 1 MB and grows; progress.py reads
-  it, the mod never does.
+- **One reader, in the board** (2026-10-07; specs/plugin-architecture.md, the long run: "its readers (board/*.py)
+  move into it, so the board reads the runner's state typed and without a Python process every 5 s"):
+  `hooks/reader/` reads the runners' files and processes and gives every number the board shows, typed
+  (`hooks/model.ts`). It reads through one Io that `register.tsx` makes from `$` ($.fs, $.process.run: ps, git, tmux,
+  lsof, tail), each command once per read; live.log (past 2 MB: its last 1 MB), long transcripts and a queue.log
+  past 4 MiB (more than one read takes) are read from their end with tail, a session's cost from where the last read
+  stopped; the caches it keeps in state/ are written whole (a temp file, then mv). `usage/usage.py` stays Python (the
+  usage hook and the gate use it too), run at most once a minute. The same read runs by node in
+  `devboard/progress.mjs` (`board/progress.py` hands it its arguments, for the progress skill). Before 2026-10-07 the
+  board ran `progress.py --peek --json` every 5 s and only drew.
 - **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
   folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
   maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"). Anywhere else (service
@@ -39,6 +46,11 @@ development progress details, queue, sessions, everything". The mod has no `/pro
 commit subject up to its first ". "), and when the runner is not running or a line shows a failure, the item, the
 test and the first error line from queue.log. The `progress` skill (`.claude/skills/progress/`) stays; it goes only
 when the maintainer says so ("let's not rush with deleting stuff").
+
+/progress again, 2026-10-07, as a board command (work.md: "/progress becomes a board command"; specs/plugin-
+architecture.md: "/progress becomes a board command that runs without a Claude turn"): the board's own read said in a
+few plain lines, the same lines progress.py said (`hooks/reader/words.ts`), no Claude turn and no Python; it remembers
+the time of the look (`state/.progress-seen`). Only where the board runs; elsewhere /progress goes on to the skill.
 
 ## Step 2: `/devboard`, a pane that stays current
 
@@ -57,7 +69,7 @@ when the maintainer says so ("let's not rush with deleting stuff").
    maybe?"; the API has no popup, a second pane that takes the keyboard is the closest) opens "Suite log · vX.Y.Z":
    what failed first (each failed test or check, the last frame of its traceback and its first error lines; the
    rerun's when it ran and failed, else the full run's), then the whole log, scrollable; Escape or Close closes it.
-   `board/suitelog.py <tag>` reads it from `sessions/suite-<sha7>.log`.
+   The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
    in pr-watch's folders (`~/Workspace/pr-watch`, `pr-watch-*`, PR Watch's state folder) from `claude agents --json`
@@ -104,7 +116,7 @@ The runners' session settings (specs/session-settings.md), a line each under the
 the bug runner's and the tools runner's: the model and the effort dropdowns (Claude Code's own Select, drawn shut as "effort: default
 (xhigh) ▾", seen on 2.1.292; the model from Claude Code's own list, /config's model row, never typed in; the effort
 default, low, medium, high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)",
-board/defaultmodel.py), workflows a button, on and off; shown at once and written to `state/sessions.json` after the
+`hooks/reader/defaultmodel.ts`), workflows a button, on and off; shown at once and written to `state/sessions.json` after the
 last of a run of picks. The dropdowns sit in the line, over no hit layer: a click opens one, its options under it (the
 board moves down till the pick), ↑ ↓ and Enter pick; one laid over the board lets the board's words show through its
 list. Narrow: the labels go, then the dropdowns take a line of their own. Watch's header says what the running session
@@ -133,10 +145,11 @@ resume) or named by hand. The names come from Claude Code's own records, `~/.cla
   and Start, taking finished error records off the Errors card, and naming its own session. Park stays a command
   (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
-- One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
-  with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in
-  a test. `devboard/check.sh` runs every check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7,
-  the native compiler, updated to its latest release once a day when online, before a check and never during one),
-  the plugin check and the readers' unittest; a failed type check names the TypeScript version that raised it.
+- One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, each read given whole
+  (`DEVBOARD_READ`, a fixture): each block's words, a stopped runner, a failed test, the End question; the reader's
+  own tests read a made-up world (`tests/world.ts`); nothing real runs in a test. `devboard/check.sh` runs every
+  check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7, the native compiler, updated to its
+  latest release once a day when online, before a check and never during one), the plugin check and the Python
+  parts' unittest; a failed type check names the TypeScript version that raised it.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

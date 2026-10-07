@@ -1,7 +1,8 @@
 """errorstore.py: what became of PR Watch's error records the runner's triage took (state/errors.json), and how far
 each bug it queued got, read from the bug runner's lines in queue.log (the maintainer, 2026-10-06: "I wanna see errors
 acked in devboard and the status of their processing, and I want to be able to purge ... those that have been
-processed"). errorwatch.py writes it, under its lock; the dev board reads it (board/progresserrors.py).
+processed"). errorwatch.py writes it, under its lock; the dev board reads it (devboard/hooks/reader/errors.ts, the
+same follow() and status() in TypeScript: a change here goes there too).
 
 Each entry: the record as taken (id, severity, source, message, detail, link, failingSince), when (taken), when it
 was given back (untaken: the triage did not finish), and what the triage decided (outcome: {kind, text, title, at};

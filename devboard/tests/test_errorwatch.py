@@ -1,6 +1,6 @@
 """runner/errorwatch.py and runner/errorstore.py, from an errors.log made up here: what the runner's errors loop takes
 for its triage and when, what it keeps of each (state/errors.json, made up here too), and how far a bug it queued got,
-from made-up queue.log lines; and the dev board's rows and counts (board/progresserrors.py).
+from made-up queue.log lines. The board's rows and counts are in reader-errors.test.ts.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -10,7 +10,6 @@ import importlib.util
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 
@@ -19,10 +18,6 @@ spec = importlib.util.spec_from_file_location("errorwatch", os.path.join(HERE, "
 ew = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ew)
 store = ew.errorstore
-sys.path.insert(0, os.path.join(HERE, "..", "..", "board"))
-import progresserrors  # noqa: E402
-for name in ("progresserrors", "progressbase"):          # test_lanes loads progress.py with its own arguments: its own
-    sys.modules.pop(name)                                 # progressbase
 
 NOW = datetime.datetime(2026, 10, 6, 21, 0)
 TITLE = "Background reviews may run git log."
@@ -215,20 +210,6 @@ class Follow(Base):
         self.assertEqual(self.status(f"2026-10-06 20:10 [bugs] start: {TITLE}"), ("queued", False))        # before: another
         self.assertEqual(self.status(f"2026-10-06 21:10 start: {TITLE}"), ("queued", False))               # the feature runner's
         self.assertEqual(self.status(f"2026-10-06 21:10 [bugs] start: {TITLE[:-1]}"), ("building", False))   # its . or not
-
-    def test_the_boards_rows_are_newest_first_with_local_times_and_counts(self):
-        self.taken("a", "b")
-        self.cli("--outcome", "a", "network", "x")
-        self.write(record("c", failing="2026-10-06T19:30:00Z"))
-        self.assertEqual(self.take(11), ["c"])
-        progresserrors.now = NOW + datetime.timedelta(minutes=11)
-        rows, counts = progresserrors.errors([])
-        self.assertEqual([(r["id"], r["status"], r["done"]) for r in rows],
-                         [("c", "being looked at", False), ("a", "done", True), ("b", "being looked at", False)])
-        local = datetime.datetime(2026, 10, 6, 19, 30, tzinfo=datetime.timezone.utc).astimezone()
-        self.assertTrue(rows[0]["time"].endswith(f"{local:%H:%M}"))
-        self.assertEqual(counts, {"handled_today": 1, "in_progress": 2, "done": 1})
-
 
 if __name__ == "__main__":
     unittest.main()

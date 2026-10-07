@@ -15,7 +15,7 @@ test('it starts only in an interactive session in pr-watch or pr-watch-tools', a
   await start($, HOME + '/Workspace/pr-watch', false)
   expect(calls.registered).toEqual([])
   await start($, HOME + '/Workspace/pr-watch-tools/')
-  expect(calls.registered).toEqual(['devboard'])
+  expect(calls.registered).toEqual(['devboard', 'progress'])
 })
 
 test('the board sits two columns in from each side, a line below the top and above the end', async ($, on) => {
@@ -27,11 +27,10 @@ test('the board sits two columns in from each side, a line below the top and abo
   expect((await ui.find({ key: 'flight' }))?.props.width).toBe(96)
 })
 
-test('/devboard reads progress.py --peek --json and draws the cards, in both apps', async ($, on) => {
+test('/devboard reads the runners\' state in this session, no Python, and draws the cards, in both apps', async ($, on) => {
   const { calls } = stubs(on, [SHIPPING])
   await start($)
   expect(await $.command.run({ command: 'devboard', args: '' } as never)).toEqual({})
-  expect(calls.runs[0]).toEqual(['/usr/bin/python3', TOOLS + '/board/progress.py', '--peek', '--json'])
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...pane(140), surface } as never)
     for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE THIS WEEK', 'WAITING ON THE SIDE', 'SESSIONS', 'QUEUE', 'RELEASED', '● ',
@@ -48,6 +47,8 @@ test('/devboard reads progress.py --peek --json and draws the cards, in both app
     await ui.unmount()
   }
   expect(calls.status.at(-1)).toBe('release █████───── 2/~4 min · tests v1.72.3 10/~38 min · week 20 %')
+  expect(calls.reads).toBeGreaterThan(0)
+  expect(calls.runs.filter((argv) => argv.some((a) => a.includes('python')))).toEqual([])
 })
 
 test('the Raster colours follow the theme: light and dark', async ($, on) => {
@@ -69,26 +70,26 @@ test('reads: every 30 s closed, every 5 s open; motion by blit only while someth
   const { calls, clock } = stubs(on, [SHIPPING])
   await start($)
   await clock.advance(1000)
-  expect(calls.runs.length).toBe(1)
+  expect(calls.reads).toBe(1)
   await clock.advance(29000)
-  expect(calls.runs.length).toBe(2)
+  expect(calls.reads).toBe(2)
   expect(calls.blits).toEqual([])
   await $.command.run({ command: 'devboard', args: '' } as never)
   const ui = await $.ui.mount({ ...pane(140), surface: 'terminal' } as never)
-  expect(calls.runs.length).toBe(3)
+  expect(calls.reads).toBe(3)
   await clock.advance(1000)
   expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job']))
   expect(calls.blits.filter((k) => k === 'journey').length).toBe(8)
   await clock.advance(4000)
-  expect(calls.runs.length).toBe(4)
+  expect(calls.reads).toBe(4)
   await closeBoard($)
   await ui.unmount()
   const moved = calls.blits.length
   await clock.advance(5000)
-  expect(calls.runs.length).toBe(4)
+  expect(calls.reads).toBe(4)
   expect(calls.blits.length).toBe(moved)
   await clock.advance(20000)
-  expect(calls.runs.length).toBe(5)
+  expect(calls.reads).toBe(5)
 })
 
 // What the close hook decides, as a plain function: a test cannot close the pane as a person does (✕ or Escape)
@@ -131,11 +132,11 @@ test('reduced motion: nothing on the board moves', async ($, on) => {
   expect((await ui.find({ key: 'shine-bugs' }))?.type).toBe('Raster')
 })
 
-test('a progress.py that fails says why, in the pane and the status line', async ($, on) => {
-  const { calls } = stubs(on, [RUNNING], { fail: 'Traceback\nKeyError: x' })
+test('a read that fails says why, in the pane and the status line', async ($, on) => {
+  const { calls } = stubs(on, [RUNNING], { fail: 'gone' })
   const ui = await opened($)
-  await has(ui, '✕ could not read progress.py: exit 1: KeyError: x')
-  expect(calls.status.at(-1)).toBe('could not read progress.py: exit 1: KeyError: x')
+  await has(ui, "✕ could not read the runners' state: no read in /fixture/read.json")
+  expect(calls.status.at(-1)).toBe("could not read the runners' state: no read in /fixture/read.json")
 })
 
 test('Pause runs run-queue.sh pause and the banner shows at once', async ($, on) => {

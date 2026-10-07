@@ -1,7 +1,8 @@
 #!/bin/bash
 # check.sh [--no-update] [tests] [types] [plugin] [readers]: the dev board's checks in one, all four unless some are
 # named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native compiler),
-# the plugin check (claude plugin validate) and its readers' tests (Python's unittest, tests/test_*.py).
+# the plugin check (claude plugin validate) and the Python and bash parts' tests (readers: Python's unittest,
+# tests/test_*.py).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that

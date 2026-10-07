@@ -1,5 +1,5 @@
-// What `progress.py --peek --json` prints, as the board reads it. Written from a real read and the tests' fixtures;
-// fields the board never reads are left out. A field the board reads with a fallback is optional here.
+// What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
+// an older board may lack is optional here.
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
@@ -39,6 +39,26 @@ export type Flight = {
   next?: NextBuild | null
 }
 
+// The build session of a runner: its item, how long it runs, its last note, its label and cost so far; the usual
+// build's minutes and the item's size and kind
+export type Building = {
+  item: string; minutes: number; seconds: number; note: string; label: string; cost?: number | null
+  expected?: number | null; size?: string; kind?: string
+}
+
+// The item handed to its check: the check, the push and the release, each waits, running, done or failed
+export type Ship = {
+  commit: string; title: string; check: StageState; push: StageState; release: StageState; version: string; checked: string
+  checked_at: string; later?: boolean; parked?: boolean
+}
+
+// An item's own full suite (the runner before 2026-10-06), a rerun of failed tests alone, a release being cut
+export type Testing = {
+  commit: string; title: string; minutes: number; seconds: number; expected: number | null; ends: string; failed: FailedTest[]
+}
+export type Rerun = { what: string; minutes: number }
+export type Releasing = { version: string; minutes: number; seconds: number }
+
 export type Stopped = { item?: string; why?: string; said?: string; time?: string }
 export type GatePause = { until?: string; next_look: string }
 
@@ -64,12 +84,17 @@ export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky:
 
 export type Bugs = {
   runner: BugRunner
+  building?: Building | null
+  ship?: Ship | null
+  waiting?: string | null
+  inbox?: string[]
   queue?: { next: QueueItem[]; count: number }
   flight?: Flight | null
   usual_build?: number | null
 }
 
-export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string }
+// The watchdog: whether it runs, the doctors it used in 12 h, what it said last, and since you last looked
+export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string; since?: string[] }
 
 export type Usage = {
   window: number
@@ -99,18 +124,20 @@ export type TestsJob = {
   expected: number | null
   fraction: number | null
   ends: string
+  since?: string                // running: when it began
   at: string
   result: string | null         // passed, failed
   failed: FailedTest[]
+  queued?: number               // of the failed, how many it queued as bug items
   flaky: number
-  tests: number
+  tests: number | null
   rerunning: number | null
   failing_now: number
   stopped: boolean
   next: string
 }
 
-// The tests job's suite log of a release (board/suitelog.py), for its own pane: what failed first (each failed test or
+// The tests job's suite log of a release (reader/suitelog.ts), for its own pane: what failed first (each failed test or
 // check, its first error lines), then the whole log, its first `cut` lines left out; `missing` says why there is none
 export type SuiteLog = { tag: string; path: string; failed: { name: string; lines: string[] }[]; log: string[]; cut: number; missing: string }
 
@@ -135,6 +162,7 @@ export type Defaults = { '': string; bugs: string; tools?: string }
 export type OtherSession = {
   name: string
   folder: string
+  kind?: string                 // interactive, or how else Claude Code started it
   state: string                 // busy, idle, blocked
   pid: string
   minutes: number
@@ -143,7 +171,7 @@ export type OtherSession = {
 
 export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number }
 
-export type Release = { tag: string; when: string; titles: string[]; cost?: number | null }
+export type Release = { tag: string; time?: string; when: string; titles: string[]; cost?: number | null }
 
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 
@@ -177,7 +205,14 @@ export type BoardData = {
   inbox: string[]
   released?: Release[]          // new since you last looked
   releases?: Release[]          // every release, newest first
-  testing?: { failed?: FailedTest[] } | null
+  settled?: string[]            // parked or shipped past a flaky test, since you last looked
+  building?: Building | null
+  waiting?: string | null       // built, next to ship
+  ship?: Ship | null
+  testing?: Testing | null
+  rerunning?: Rerun | null
+  releasing?: Releasing | null
+  suite_minutes?: number | null
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.108.0 · 2026-10-08
 
 ### Notifications in the header, Automatic review on the Repos heading, the picker in the control bar
 - **Changed** Notifications is a round bell in the header, between the theme button and ⚙. A bell with a slash means

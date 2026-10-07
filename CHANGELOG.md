@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.97.0 · 2026-10-07
 
 ### Push by itself is Auto-push, with Enable Auto-push next to the My PRs title
 - **Changed** A My PRs card's Push by itself is now named Auto-push: on the card, in its "?", in the tour and in the

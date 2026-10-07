@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.105.0 · 2026-10-07
 
 ### Moving a PR to the front of a full queue pauses a running review and starts it
 - **Added** Go first, Review now, a drag to the top and Resume, while every worker of that queue is busy, ask how:

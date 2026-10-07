@@ -6,7 +6,9 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
-  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it),
+  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it; it
+  refuses release notes with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25
+  words: `writingcheck.py`),
   `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they
   share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its

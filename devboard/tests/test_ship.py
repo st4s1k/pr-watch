@@ -1,0 +1,107 @@
+"""ship.py --changelog (runner/ship.py, runner/writingcheck.py): the section a build session wrote goes under
+"## Unreleased" only when each line is a tagged bullet and no sentence is over 25 words (the build's own
+skills/writing-std/check.py); else ship.py writes nothing and names the lines. Past sections are not checked.
+Everything runs in a temp folder that stands for ../pr-watch-dev, with a stand-in check.py that counts the words of
+each sentence the way the real one does for plain words.
+
+    /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHIP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "runner", "ship.py")
+
+CHECK = r'''import re, sys
+path, long = sys.argv[1], []
+for number, line in enumerate(open(path), 1):
+    for sentence in re.split(r"[.!?](?:\s|$)", line):
+        count = len(re.findall(r"\w+", sentence))
+        if count > 25:
+            long.append(f"{path}:{number}: {count} words, starting {' '.join(sentence.split()[:8])} …")
+print("\n".join(long) or "no sentence over 25 words")
+sys.exit(1 if long else 0)
+'''
+OLD = "## v1.2.3 · 2026-10-01\n\n### Old\n\n- **Fixed** " + " ".join(["old"] * 30) + ".\n"
+CHANGELOG = "# Changelog\n\nThe intro.\n\n" + OLD
+
+
+def section(words, tag="**Fixed**"):
+    """A section whose bullet's second sentence has this many words."""
+    return f"### A fix\n\n- {tag} Nothing changes for you, only a test. " + " ".join(["word"] * words) + ".\n"
+
+
+class ShipChangelog(unittest.TestCase):
+    def setUp(self):
+        self.wt = tempfile.mkdtemp(prefix="ship-")
+        self.addCleanup(shutil.rmtree, self.wt)
+        os.makedirs(os.path.join(self.wt, "skills", "writing-std"))
+        self.write("skills/writing-std/check.py", CHECK)
+        self.write("CHANGELOG.md", CHANGELOG)
+
+    def write(self, name, text):
+        with open(os.path.join(self.wt, name), "w") as out:
+            out.write(text)
+
+    def changelog(self):
+        with open(os.path.join(self.wt, "CHANGELOG.md")) as source:
+            return source.read()
+
+    def ship(self, text):
+        self.write("section.md", text)
+        return subprocess.run([sys.executable, SHIP, self.wt, "--changelog", os.path.join(self.wt, "section.md")],
+                              capture_output=True, text=True)
+
+    def test_a_25_word_sentence_passes_and_goes_under_unreleased(self):
+        run = self.ship(section(25))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("## Unreleased\n\n" + section(25), self.changelog())
+
+    def test_a_26_word_sentence_is_refused_naming_its_line_and_nothing_is_written(self):
+        run = self.ship(section(26))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("section.md:3: 26 words", run.stderr)
+        self.assertIn("writing-std", run.stderr)
+        self.assertEqual(self.changelog(), CHANGELOG)
+
+    def test_an_untagged_bullet_is_still_refused(self):
+        run = self.ship(section(5, tag="**Rules**"))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("These lines break it:\n  - **Rules** Nothing changes", run.stderr)
+        self.assertNotIn("Split these sentences", run.stderr)
+        self.assertEqual(self.changelog(), CHANGELOG)
+
+    def test_an_untagged_bullet_and_a_long_sentence_are_named_together(self):
+        run = self.ship(section(26, tag="**Rules**"))
+        self.assertIn("These lines break it:", run.stderr)
+        self.assertIn("section.md:3: 26 words", run.stderr)
+        self.assertEqual(self.changelog(), CHANGELOG)
+
+    def test_past_sections_are_not_checked(self):
+        run = self.ship(section(3))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(OLD, self.changelog())
+
+    def test_a_build_without_the_check_is_refused(self):
+        os.remove(os.path.join(self.wt, "skills", "writing-std", "check.py"))
+        run = self.ship(section(3))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("check.py is missing", run.stderr)
+        self.assertEqual(self.changelog(), CHANGELOG)
+
+    def test_a_crash_of_the_check_is_named_as_one_not_as_long_sentences(self):
+        self.write("skills/writing-std/check.py", "raise RuntimeError('Boom')\n")
+        run = self.ship(section(3))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("skills/writing-std/check.py failed (exit 1):", run.stderr)
+        self.assertIn("RuntimeError: Boom", run.stderr)
+        self.assertNotIn("Split these sentences", run.stderr)
+        self.assertEqual(self.changelog(), CHANGELOG)
+
+
+if __name__ == "__main__":
+    unittest.main()

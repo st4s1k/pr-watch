@@ -37,10 +37,16 @@ and never start anything with run_in_background.
    words; the tour's page test passes. Then README. Then write the CHANGELOG section to a file: a "### <title>"
    line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
    wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
+   Write the section to the writing-std skill of the build you ship (`../pr-watch-dev/skills/writing-std/SKILL.md`).
+   The maintainer, 2026-10-08: "release notes should use writing-std skill". Its first bullet says what changes for
+   the user, or "Nothing changes for you" for a test-only or internal fix. Write commands, settings, files and
+   versions exactly, in backticks. For example: "### Fixed a failing test of approving again after the lock", then
+   "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
+   because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
    Run `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
-   "<one line: the next item>"`; it refuses a section that breaks the rule and says which lines: fix the file and
-   run it again. Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message
-   plain, no attribution) on your branch. Do not push.
+   "<one line: the next item>"`. It refuses a section with an untagged line or a sentence over 25 words (the
+   skill's check.py), and names the lines. Fix the file and run it again. Add a DECISIONS.md rule if one was
+   settled. Commit everything as ONE commit (message plain, no attribution) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.

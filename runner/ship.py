@@ -1,11 +1,14 @@
 """Applies a queue item's docs at push time, in a worktree:
     ship.py <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]
 --changelog  inserts FILE's section at the top of CHANGELOG.md (after the intro); refuses, writing nothing, when the
-             section or CHANGELOG.md's release sections have a line that is not a tagged bullet (ReleaseNotes test)
+             section or CHANGELOG.md's release sections have a line that is not a tagged bullet (ReleaseNotes test),
+             or the section has a sentence over 25 words (writingcheck.py)
 --remove     drops the queue item whose bold title is exactly that, and renumbers the queue
 --in-progress replaces the body of "## In progress" with TEXT"""
 import re
 import sys
+
+import writingcheck
 
 
 def queue_items(work):
@@ -68,8 +71,12 @@ def main():
     if '--changelog' in opts:
         section = open(opts['--changelog']).read().strip()
         bad = untagged(section)
-        if bad:
-            sys.exit(FORMAT + '\n  '.join(bad))
+        refused = [FORMAT + '\n  '.join(bad)] if bad else []
+        writing = writingcheck.refusal(wt, opts['--changelog'])   # a sentence over 25 words (writing-std)
+        if writing:
+            refused.append(writing)
+        if refused:                                     # both at once, so one fix and one rerun
+            sys.exit('\n\n'.join(refused))
         path = f'{wt}/CHANGELOG.md'
         text = open(path).read()
         at = text.index('\n## ') + 1

@@ -72,8 +72,8 @@ def main() -> int:
         if desc:
             print(desc)
         else:
-            print("(EMPTY DESCRIPTION in the export — known export problem.")
-            print(" Use the comments below and ask for a re-export before quoting the ticket.)")
+            print("(The export has an empty description, a known export problem. Read the comments below,")
+            print(" and ask for a new export before you quote the ticket.)")
 
     if "--comments" in flags or not text(field(it, "description")):
         body = re.findall(r'<comment[^>]*author="([^"]*)"[^>]*created="([^"]*)"[^>]*>(.*?)</comment>',

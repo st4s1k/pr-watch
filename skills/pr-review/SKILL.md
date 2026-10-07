@@ -627,7 +627,7 @@ What does not survive goes in "Checked and clean" in the record, never on the PR
 
 ## 5. Write and post
 
-Follow the `simple-message` skill: the author may be a non-native speaker reading this cold.
+Write to the `writing-std` skill: the author may be a non-native speaker reading this cold.
 
 Plain, factual, straightforward. State what the code does and what it should do. No rhetorical framing,
 no verdict as a headline, no cleverness — "Green-but-wrong is inverted here: the red test is telling the
@@ -635,13 +635,12 @@ truth" is a sentence the author has to decode before they learn anything. Write 
 X. Expected: Y." Keep the same register in the triage note: it is a short factual statement of what is
 wrong, not a summary with a thesis.
 
-**Blunt. The conclusion is the first sentence, as a flat fact, in the strongest true words.** "`save`
+**The conclusion goes in the comment; the mechanism goes in `WORK.md`.** "`save`
 never throws here. This `catch` never runs. The rollback code inside it is dead." Then `Expected:` and
 the snippet. The mechanism — merge does not flush, the write happens at commit, commit is outside the
 `try` — is what *you* needed to be sure; the author does not need it to act, so it goes in `WORK.md`,
 not the comment. A comment that walks through four steps before saying what is wrong costs the author
-a read before it gives them anything. "Never runs", "dead", "useless", "wrong" are the right words when
-they are true; never soften a true one to "may not" or "in some cases".
+a read before it gives them anything.
 
 **Every comment must ask for a change.** No praise, no "just noting", no summary of the PR, nothing
 another reviewer already said, nothing already fixed — read the existing threads first. One problem

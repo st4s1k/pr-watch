@@ -182,6 +182,8 @@ to download attachments and read them".
 
 ## 4b. Post a comment (only when the user asks)
 
+Write to the `writing-std` skill: every text a person reads, here and in 4b2 to 4d and WORK.md (§5).
+
 A story's status comment follows the user's status template when they have one (a ticket workflow skill's
 "one status comment" step). Write the text to a file in the ticket folder, e.g. `JIRA-COMMENT.md`, then:
 
@@ -277,7 +279,7 @@ The body shape is owned by the skill that owns the work — do not invent a thir
 - **Reviewing someone's PR** → the `pr-review` skill, section 8: scope, ticket-vs-PR table,
   findings with what was posted, checked-and-clean, todo.
 
-Keep it in plain short words — the file gets read by people who were not in the session.
+People who were not in the session read it, so write it as §4b says.
 
 ## 6. Using the ticket against a PR
 

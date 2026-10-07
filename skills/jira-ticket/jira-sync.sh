@@ -25,7 +25,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TICKETS="${TICKETS_DIR:-$("$HERE/config.sh" tickets_dir)}"
 OUR_TEAM="${JIRA_TEAM:-$("$HERE/config.sh" jira_team)}"
 OUR_SERVICES="$("$HERE/config.sh" services)"
-[ -n "$TICKETS" ] || { echo "jira-sync: no tickets_dir in the pr-watch config (or TICKETS_DIR)" >&2; exit 2; }
+[ -n "$TICKETS" ] || { echo "jira-sync: tickets_dir is not set. Set it in the pr-watch Settings (or TICKETS_DIR)" \
+  "to say where ticket folders go." >&2; exit 2; }
 FETCH="$HERE/jira-fetch.sh"
 
 [ -n "$KEY" ] || { echo "usage: jira-sync.sh <ISSUE-KEY>" >&2; exit 2; }
@@ -95,8 +96,8 @@ if [ -z "$SERVICE" ]; then
   SERVICE="$(basename "$(git rev-parse --show-toplevel 2>/dev/null || true)")"
 fi
 if [ -z "$SERVICE" ] || [ "$SERVICE" = "." ]; then
-  echo "cannot tell which service $ROOT belongs to." >&2
-  echo "run from inside the repo, or pass it: jira-sync.sh $KEY <service-repo-name>" >&2
+  echo "jira-sync: cannot tell which service $ROOT belongs to." >&2
+  echo "Run it inside the service's repo, or name the repo: jira-sync.sh $KEY <service-repo-name>" >&2
   exit 2
 fi
 
@@ -116,7 +117,7 @@ else
       BASE="$TICKETS/$SERVICE"
     else
       BASE="$TICKETS/_external/$SERVICE"
-      echo "Service $SERVICE is not ours and Team is '${TEAM:-<absent>}', not ${OUR_TEAM:-<unset>} - filing under _external/" >&2
+      echo "Service $SERVICE is not ours and Team is '${TEAM:-<absent>}', not ${OUR_TEAM:-<unset>}, so it goes under _external/" >&2
     fi
 fi
 
@@ -155,4 +156,4 @@ for f in "$DIR"/*.xml; do
   printf '  %-12s %-10s %-12s %s\n' \
     "$k" "$(xml_field "$f" type)" "$(xml_field "$f" status)" "$(xml_field "$f" summary)"
 done
-[ -f "$DIR/WORK.md" ] || echo "  (no WORK.md yet — create one, see the skill for the two templates)"
+[ -f "$DIR/WORK.md" ] || echo "  (No WORK.md yet. Create one as section 5 of the jira-ticket skill says.)"

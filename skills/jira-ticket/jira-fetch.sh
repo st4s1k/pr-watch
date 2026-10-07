@@ -44,22 +44,24 @@ CODE="$(curl -sS -L --max-time 60 \
   -H 'Accept: application/xml' \
   -o "$TMP" -w '%{http_code}' \
   "$JIRA_SITE/si/jira.issueviews:issue-xml/$KEY/$KEY.xml")" || {
-    echo "jira-fetch: curl failed for $KEY" >&2; exit 4; }
+    echo "jira-fetch: could not reach $JIRA_SITE for $KEY." >&2
+    echo "  Check the network, and jira_site in the pr-watch Settings." >&2; exit 4; }
 
 BYTES="$(wc -c < "$TMP" | tr -d ' ')"
 
 if [ "$CODE" != "200" ]; then
   echo "jira-fetch: $KEY returned HTTP $CODE ($BYTES bytes)." >&2
   case "$CODE" in
-    202) echo "  202 with an empty body means the request was not authenticated." >&2 ;;
-    401|403) echo "  Check JIRA_EMAIL / JIRA_TOKEN in $CRED, and that the account can see $KEY." >&2 ;;
-    404) echo "  No such issue, or the account cannot see it." >&2 ;;
+    202) echo "  Jira did not accept the login (an empty 202). Check JIRA_EMAIL and JIRA_TOKEN in $CRED." >&2 ;;
+    401|403) echo "  Check JIRA_EMAIL and JIRA_TOKEN in $CRED, and that the account can see $KEY." >&2 ;;
+    404) echo "  Jira has no $KEY, or the account cannot see it. Check the key." >&2 ;;
   esac
   exit 5
 fi
 
 if ! grep -q "<key[^>]*>$KEY</key>" "$TMP"; then
-  echo "jira-fetch: $KEY returned $BYTES bytes that are not issue XML (login page?)." >&2
+  echo "jira-fetch: $KEY returned $BYTES bytes that are not issue XML." >&2
+  echo "  A login page means the token is wrong, so check $CRED. The first 200 bytes:" >&2
   head -c 200 "$TMP" >&2; echo >&2
   exit 6
 fi

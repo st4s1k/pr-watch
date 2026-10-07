@@ -1,5 +1,5 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
-PR's Auto-fix switch (bin/autofix.py) and its push by itself (bin/pushfixes.py), and the telling line's Stop
+PR's Auto-fix switch (bin/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
 telling, Tell again and a session picked (bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
 PR's branch goes at once (bin/threadcarry.py, in a background thread)."""
 import os
@@ -105,21 +105,23 @@ def auto_fix(config, repos, request):
 
 
 def auto_push(config, repos, request):
-    """A PR's push by itself, beside its Auto-fix ("on": true or false): (ok, message). On, your session pushes the
+    """A PR's Auto-push, beside its Auto-fix ("on": true or false): (ok, message). On, your session pushes the
     settled fixes with pr-watch's one command, told now when all is settled already; off, they stay staged for you."""
     try:
         repo, number, _ = yours(config, repos, request)
     except Refused as why:
         return False, str(why)
     name, on = repo["name"], request.get("on") is True
+    if not fixpush.enabled(config):
+        return False, f"{name} #{number}: {fixpush.ENABLE_OFF}"
     if not autofix.active(config, name, number):
         return False, f"{name} #{number}: its Auto-fix is off: nothing is pushed by itself"
     fixpush.put(config["state_dir"], name, number, on, "dashboard: its My PRs card",
                 lambda line: prwatch.log_action(config["state_dir"], line, prwatch.SETTINGS_LOG))
     if not on:
-        return True, f"{name} #{number}: push by itself off: the settled fixes stay staged for your push"
+        return True, f"{name} #{number}: Auto-push off: the settled fixes stay staged for your push"
     told = pushfixes.offer(config, name, number, prwatch.clock())
-    return True, f"{name} #{number}: push by itself on: " + ("all is settled, your session is told to push now" if told
+    return True, f"{name} #{number}: Auto-push on: " + ("all is settled, your session is told to push now" if told
                                                             else "your session pushes once every finding is settled")
 
 

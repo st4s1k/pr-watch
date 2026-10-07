@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Push by itself is Auto-push, with Enable Auto-push next to the My PRs title
+- **Changed** A My PRs card's Push by itself is now named Auto-push: on the card, in its "?", in the tour and in the
+  docs.
+- **Added** Enable Auto-push, beside Enable Auto-fix on the My PRs title and shown while that is on, on by default.
+  Turned off, no card shows its Auto-push, the settled fixes stay staged for your push ("all agreed · ready to
+  push"), and `pr-watch-ctl.sh push-fixes` refuses with "Enable Auto-push is off, next to the My PRs title". On
+  again, each PR's Auto-push is as you left it. Each flip is a line in Activity.
+
 ## v1.96.2 · 2026-10-07
 
 ### Health's Check again says it is checking, then what came of it

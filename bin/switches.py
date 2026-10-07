@@ -1,7 +1,7 @@
 """The switches the dashboard, the menu-bar panel and pr-watch-ctl.sh flip in config.json (prwatch.py set-auto-review,
-set-auto-rebase, set-auto-fix, set-mine-review): Automatic review, everywhere or for one repo, and Auto-rebase,
-Auto-fix and My PRs' Auto review (bin/minereview.py), everywhere only. A repo's switch is on unless turned off there:
-on is not written."""
+set-auto-rebase, set-auto-fix, set-auto-push, set-mine-review): Automatic review, everywhere or for one repo, and
+Auto-rebase, Auto-fix, Auto-push and My PRs' Auto review (bin/minereview.py), everywhere only. A repo's switch is on
+unless turned off there: on is not written."""
 
 
 def repo_review(entry, on):
@@ -18,8 +18,16 @@ SWITCHES = {"set-auto-review": ("auto_review.enabled", "Automatic review", repo_
             "set-auto-fix": ("auto_fix.on", "Enable Auto-fix", None,
                              ": each of your PRs with open findings gets its own Auto-fix switch, off until you"
                              " turn it on"),
+            "set-auto-push": ("auto_push.on", "Enable Auto-push", None,
+                              ": each of your PRs with Auto-fix on gets its own Auto-push switch, as you left it"),
             "set-mine-review": ("auto_review.mine.on", "Auto review for My PRs", None,
                                 ": your PRs new or pushed since their last review go in line at the next check")}
+
+
+# the pages' switches by the names pr-watch-ctl.sh gives them ("auto-fix" of auto-fix-on), each as settings.log names
+# the switch a page flipped ("dashboard: Auto-fix switch")
+PAGE_NAMES = {"auto-review": "Automatic review", "notify": "Notifications", "auto-rebase": "Auto-rebase",
+              "auto-fix": "Auto-fix", "auto-push": "Auto-push", "mine-review": "My PRs Auto review"}
 
 
 def put(raw, key, value):

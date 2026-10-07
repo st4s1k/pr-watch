@@ -1,19 +1,19 @@
 #!/usr/bin/python3
-"""Push by itself (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the
-review on the staged change, or agreed not a problem), with the PR's Auto-fix and its push by itself on, pr-watch
-tells your session one command (offer(), from the threads' turn: bin/threadcarry.py), and your session runs it once
-the tests it ran for the fixes pass:
+"""Auto-push (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the
+review on the staged change, or agreed not a problem), with Enable Auto-push and the PR's Auto-fix and Auto-push on,
+pr-watch tells your session one command (offer(), from the threads' turn: bin/threadcarry.py), and your session runs
+it once the tests it ran for the fixes pass:
 
     pushfixes.py <repo> <pr>
     pr-watch-ctl.sh push-fixes <repo> <pr>        the same, as pr-watch's message to your session says it
 
 It commits exactly the change the review read before the push (bin/localreview.py: the same patch id), in one commit
 (the ticket key when the branch has one, then "Review fixes: f1, f3", each finding's few words in the body), and
-pushes it to the PR's branch: never a force push, one push per round. It refuses, and the card says why, when the
-PR's Auto-fix or its push by itself is off (the push is yours then), something is open or waits for your call, the
-checkout has commits since the head reviewed or changes the review did not read (yours to sort out: it needs your
-call), the branch on GitHub moved since the review read it (the next review reads it), or a commit hook changed the
-commit. Nothing is written before every check passed; a commit or push that fails leaves the checkout as it was (the
+pushes it to the PR's branch: never a force push, one push per round. It refuses, and the card says why, when
+Enable Auto-push, the PR's Auto-fix or its Auto-push is off (the push is yours then), something is open or waits for
+your call, the checkout has commits since the head reviewed or changes the review did not read (yours to sort out: it
+needs your call), the branch on GitHub moved since the review read it (the next review reads it), or a commit hook
+changed the commit. Nothing is written before every check passed; a commit or push that fails leaves the checkout as it was (the
 commit undone, the change staged). Run in a window pr-watch started (a review's), it refuses: the push is your
 session's.
 """
@@ -59,8 +59,14 @@ def command(repo_name, number):
 
 
 def active(config, repo_name, number):
-    """True when your session pushes the settled fixes itself: the PR's Auto-fix on, and its push by itself."""
-    return autofix.active(config, repo_name, number) and fixpush.on(config["state_dir"], repo_name, number)
+    """True when your session pushes the settled fixes itself: Enable Auto-push on, the PR's Auto-fix, and its
+    Auto-push."""
+    return shows(config, repo_name, number) and fixpush.on(config["state_dir"], repo_name, number)
+
+
+def shows(config, repo_name, number):
+    """True when the PR's card shows its Auto-push switch: Enable Auto-push on and the PR's Auto-fix on."""
+    return fixpush.enabled(config) and autofix.active(config, repo_name, number)
 
 
 def settled(config, repo_name, number, record):
@@ -88,7 +94,7 @@ def held_now(config, repo_name, number, record):
 
 
 def pushable(config, repo_name, number, record):
-    """The ids your session may push now: its push by itself on, every finding settled, no push of this work held;
+    """The ids your session may push now: its Auto-push on, every finding settled, no push of this work held;
     else []."""
     if not active(config, repo_name, number):
         return []
@@ -136,9 +142,9 @@ def offer(config, repo_name, number, now):
 
 
 def card(config, repo_name, number, record, head):
-    """The My PRs card's part: {"on": the PR's push by itself (None while its Auto-fix is off: no switch), "ready":
-    your session may push them now (pushable()), "line": fixpush.shown() (pushed, or why not)}."""
-    on = fixpush.on(config["state_dir"], repo_name, number) if autofix.active(config, repo_name, number) else None
+    """The My PRs card's part: {"on": the PR's Auto-push (None while Enable Auto-push or its Auto-fix is off: no
+    switch), "ready": your session may push them now (pushable()), "line": fixpush.shown() (pushed, or why not)}."""
+    on = fixpush.on(config["state_dir"], repo_name, number) if shows(config, repo_name, number) else None
     return {"on": on, "ready": bool(pushable(config, repo_name, number, record or {})),
             "line": fixpush.shown(fixpush.of(config["state_dir"], repo_name, number), record, head)}
 
@@ -247,8 +253,11 @@ def run(config, repo_name, number, now=None, github=github_pr):
     repo = next((entry for entry in config["repos"] if entry["name"] == repo_name), None)
     if not repo:
         return 1, f"{repo_name} #{number}: not a watched repo"
+    if not fixpush.enabled(config):                   # the offer forgotten: on again, your session is told again
+        fixpush.change(state_dir, repo_name, number, {"offered": None})
+        return 1, f"{repo_name} #{number}: not pushed: {fixpush.ENABLE_OFF}, so the push is your user's"
     if not active(config, repo_name, number):
-        return 1, (f"{repo_name} #{number}: not pushed: its Auto-fix or its push by itself is off on its My PRs card, "
+        return 1, (f"{repo_name} #{number}: not pushed: its Auto-fix or its Auto-push is off on its My PRs card, "
                    "so the push is your user's")
     record = selfreview.read(config, repo_name, number) or {}
     ids, why = settled(config, repo_name, number, record)

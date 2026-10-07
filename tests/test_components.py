@@ -289,7 +289,7 @@ class Components(unittest.TestCase):
         call (pr.calls: a finding gone to you, a push only you can clear) ends its first line with an amber "needs
         your call" (· 2 for more), opens and comes first in My PRs, newest first; the header's "Needs you · N" counts
         them and goes to the first card; with nothing waiting, no link. Under the findings the push line says why the
-        push waits (amber when it needs you); beside the PR's Auto-fix on, its Push by itself switch."""
+        push waits (amber when it needs you); beside the PR's Auto-fix on, its Auto-push switch."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""(() => { const one = state.myPrs[0], at = h => new Date(Date.now() - h * 3600e3).toISOString();
@@ -319,6 +319,44 @@ class Components(unittest.TestCase):
                                  " && document.querySelector('#mine-api-23 [data-autopush-pr]').checked]"),
                          ["not pushed: changes in src/db.py", True], "why it waits, and the switch beside Auto-fix")
         self.assertEqual(page.js(f"setCalls(false), [{link}, {tag % 22}]"), [None, ""], "nothing waits: no link, no tag")
+        self.assertEqual(page.errors(), [])
+
+    def test_enable_auto_push_sits_beside_enable_auto_fix_and_off_hides_every_card_s_auto_push(self):
+        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title." The title shows Enable
+        Auto-push beside Enable Auto-fix only while that is on, with its "?"; off, no card shows its Auto-push (its
+        own state kept for on again); the card's switch is named Auto-push; no "Push by itself" in the page, the
+        help or the tour."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""(() => { const one = state.myPrs[0];
+            const review = {head: one.head, reviewedAt: new Date().toISOString(), summary: 'One gap left.', fixed: [],
+              findings: [{id: 'f1', file: 'src/a.py', line: 3, problem: 'The retry never stops.', fix: '', mark: '',
+              since: 'earlier', link: one.url}]};
+            window.setPush = (fix, push, own = false) => {
+              state.autoFix = {on: fix}; state.autoPush = {on: push};
+              state.myPrs = [Object.assign({}, one, {number: 23, current: true, queued: null, background: null,
+                behindMain: null, review, calls: [], autoFix: fix ? {on: true} : null,
+                fixPush: fix ? {on: own, ready: false, line: null} : null})];
+              tab = MINE_TAB; renderPrs(); return 0; };
+            return 0; })()""")
+        title = "document.querySelector('[data-autopush-switch]')"
+        card = "document.querySelector('#mine-api-23 [data-autopush-pr]')"
+        self.assertEqual(page.js(f"setPush(true, true), [{title}.checked, {title}.closest('.fixrow')"
+                                 f" === document.querySelector('[data-autofix-switch]').closest('.fixrow'),"
+                                 f" {title}.closest('.switch').textContent,"
+                                 f" {title}.closest('.switch').querySelector('.swhelp').dataset.help]"),
+                         [True, True, "Enable Auto-push?", "auto_push"], "beside Enable Auto-fix, its ? says what it does")
+        self.assertEqual(page.js(f"setPush(true, true), [!!{card}, {card}.checked, {card}.closest('.switch').textContent,"
+                                 f" {card}.closest('.switch').querySelector('.swhelp').dataset.help]"),
+                         [True, False, "Auto-push?", "pr_auto_push"], "the card's, as you left it")
+        self.assertEqual(page.js(f"setPush(true, false), [!!{title}, {title}.checked, !!{card}]"), [True, False, False],
+                         "Enable Auto-push off: no card shows its Auto-push")
+        self.assertEqual(page.js(f"setPush(true, true, true), [!!{card}, {card}.checked]"), [True, True],
+                         "on again: each card's as you left it")
+        self.assertEqual(page.js(f"setPush(false, true), [!!{title}, !!{card}]"), [False, False],
+                         "only while Enable Auto-fix is on")
+        self.assertEqual(page.js("setPush(true, true), [document.documentElement.outerHTML, JSON.stringify(TOUR)]"
+                                 ".filter(text => /push by itself/i.test(text)).length"), 0, "the page and the tour")
         self.assertEqual(page.errors(), [])
 
     def test_every_band_lists_its_cards_newest_first_with_the_repos_mixed(self):

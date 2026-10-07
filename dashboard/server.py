@@ -42,7 +42,8 @@ keeps it up while someone looks at it.
                            out, off after a restart too, <state_dir>/.pr-watchd.off); "stop" ends the running
                            background passes as Stop does. Power on loads it again (also one not loaded) and checks at once
                            (Manual: none), or
-                           {"action": "run" | notify-, auto-review-, auto-rebase-, auto-fix-, mine-review-on|-off}, or
+                           {"action": "run" | notify-, auto-review-, auto-rebase-, auto-fix-, auto-push-,
+                           mine-review-on|-off}, or
                            {"action": "pause-note-seen"}: the one note that a pause from before is Manual now is
                            closed, or
                            {"action": "reveal-log", "name": "events"|"actions"}: shows that log in Finder (open -R;
@@ -264,12 +265,12 @@ sys.path.insert(0, BIN)
 import authors  # noqa: E402
 import background  # noqa: E402
 import cardread  # noqa: E402
-import findingwords  # noqa: E402
 import phone  # noqa: E402
 import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
+import switches  # noqa: E402
 import threadcarry  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
@@ -280,7 +281,6 @@ import mine  # noqa: E402
 import workerask  # noqa: E402
 import modelweek  # noqa: E402
 import minethread  # noqa: E402
-import minereview  # noqa: E402
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
 import pagestart  # noqa: E402
@@ -305,8 +305,8 @@ DRY_RUN = os.environ.get("DRY_RUN") == "1"
 IDLE_SECONDS = 15 * 60
 LOCK_SLOW, LOCK_STUCK = 300, 600                     # a "reviewing" lock with no update for this long
 AGE_OLD = 3 * 3600                                   # a card's age turns amber after this
-ACTIONS = {action: action for action in ("run", "shutdown", "power-on", "notify-on", "notify-off") + tuple(
-    f"{switch}-{way}" for switch in ("auto-review", "auto-rebase", "auto-fix", "mine-review") for way in ("on", "off"))}
+ACTIONS = {action: action for action in ("run", "shutdown", "power-on") + tuple(
+    f"{switch}-{way}" for switch in switches.PAGE_NAMES for way in ("on", "off"))}   # notify-on, auto-fix-off, …
 REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-review-off")}   # Auto-rebase: one switch
 PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
@@ -876,7 +876,7 @@ def status():
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
-    data.update(autoFix={"on": findingwords.auto_fix(config)}, mineReview={"on": minereview.on(config)})   # My PRs' switches
+    data.update(mine.title_switches(config))          # My PRs' switches
     data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
@@ -3042,8 +3042,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        switch = {"auto-review": "Automatic review", "notify": "Notifications", "auto-rebase": "Auto-rebase",
-                  "auto-fix": "Auto-fix", "mine-review": "My PRs Auto review"}.get(action.removeprefix("repo-").rsplit("-", 1)[0])
+        switch = switches.PAGE_NAMES.get(action.removeprefix("repo-").rsplit("-", 1)[0])
         page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"   # settings.log: who
         by = f"{page}: {'Repos' if action in REPO_ACTIONS else switch} switch" if switch else f"{page}: {action}"
         result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60,

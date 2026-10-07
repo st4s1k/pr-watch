@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
 import conflicts  # noqa: E402
+import findingwords  # noqa: E402
 import localreview  # noqa: E402
 import presence  # noqa: E402
 import minereview  # noqa: E402
@@ -27,6 +28,7 @@ import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 
@@ -58,6 +60,12 @@ def starts_by_itself(config, repo, pr, hands):
     return auto or words.startswith(prwatch.OUTSIDE)
 
 
+def title_switches(config):
+    """The switches by My PRs' title, as the page reads them: Enable Auto-fix, Enable Auto-push and Auto review."""
+    return {"autoFix": {"on": findingwords.auto_fix(config)}, "autoPush": {"on": fixpush.enabled(config)},
+            "mineReview": {"on": minereview.on(config)}}
+
+
 def cards(config, repos, sessions, past):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
@@ -65,7 +73,7 @@ def cards(config, repos, sessions, past):
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
     the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
-    line, and the card's top line), its push by itself (bin/pushfixes.py: the switch, pushed or why not) and what
+    line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not) and what
     waits for your call (bin/needsyou.py: of the review of its head alone). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""

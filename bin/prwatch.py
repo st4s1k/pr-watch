@@ -15,7 +15,7 @@ As a command (used by the shell scripts):
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
     prwatch.py set-auto-rebase <true|false>   Auto-rebase (bin/rebase.py) on/off, for every repo
-    prwatch.py set-auto-fix <true|false>   Enable Auto-fix on/off: each My PRs card's own Auto-fix (bin/autofix.py)
+    prwatch.py set-auto-fix|set-auto-push <true|false>   Enable Auto-fix (bin/autofix.py) or Auto-push (bin/fixpush/)
     prwatch.py set-mine-review <true|false>   My PRs' Auto review on/off: private reviews by themselves (minereview.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
@@ -164,7 +164,7 @@ DEFAULTS = {
     "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/conflicts.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
-    "auto_rebase": {"on": False}, "auto_fix": {"on": False},   # My PRs: rebased (bin/rebase.py), findings fixed
+    "auto_rebase": {"on": False}, "auto_fix": {"on": False}, "auto_push": {"on": True},   # My PRs' title switches
 }
 AUTO_DEFAULTS = {"enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
                  "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "",
@@ -2239,7 +2239,7 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-mine-review"):
+    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-mine-review"):
         import switches                                # the switches the pages flip (bin/switches.py)
         raw = read_raw()
         said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)

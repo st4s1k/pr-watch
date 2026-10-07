@@ -1,0 +1,52 @@
+# One look across the app: rows on one surface
+
+The maintainer (2026-10-08): "my PRs header should be a whole app style consistency redesign"; on a trial that only
+tweaked today's page, "I don't like what I saw" (barely changed; the panels and cards; the headings); then, of two
+mockups, "I'd go with A".
+
+## The accepted picture
+
+`~/Workspace/pr-watch-tools/mockups/redesign-rows/redesign-rows.png`, built from `body.html` and `extra.css` in the
+same folder. Its CSS is the source of every value: copy it, and map it onto the theme tokens only where a token has
+the same value (the build compares a screenshot with this picture before it commits; tools item "A build that
+changes the look matches its accepted mockup").
+
+## What changes, everywhere
+
+1. **Sections are one surface each.** "Your turn", "Reviewing now", "Author's turn", Review queue, Repos, Recent: the
+   heading sits inside its surface, sentence case, the count in a muted weight. No more small grey capitals.
+2. **PRs are rows, not cards.** Three columns: the title with its repo, number and author under it; a state mark with
+   the state words; the time. Rows are split by a faint line. No coloured left bars.
+3. **State marks:** amber dot = needs you, blue dot = reviewing, red diamond = the author must fix, hollow ring =
+   waiting. The words beside the mark carry the colour.
+4. **Reviewing now** is the one bold part: the current step written large ("Looking for problems in 12 files") over
+   one segmented bar for the five steps, the Review step split into its sub-steps, the current one lit blue; a faint
+   blue wash on that section only.
+5. **Switches** are the slim ones (28 x 16, the green gradient and soft glow when on), every switch in the app.
+6. **Tabs** are plain words with an underline under the chosen one; the count after the name.
+7. **The header** is one row: title, the check status, Check now, the interval, then the version, the coffee, the
+   icons and power.
+8. **Review queue** workers use a − 1 + stepper; **Repos** carries Auto review on its heading; **Recent** pages with
+   ‹ 1 2 ›.
+9. **My PRs** gets the same rows and its header from the picture's second frame (title, summary, Auto-rebase, the
+   four steps in one row; one step per row where they do not fit).
+10. **Settings, dialogs and the other panels** (Logs, Activity, Sessions, Errors, What's new, the tour) take the same
+   surfaces, headings, switches and spacing.
+
+## Tokens and themes
+
+Only the nine theme tokens (bg, panel, line, text, muted, green, blue, amber, red) differ per theme; every other
+shade is a `color-mix()` of them, as in the picture's extra.css, so every theme gets the look. The switch's literal
+colours are the one exception, as accepted. Every theme is shot and checked for contrast (`shoot.py --scan`).
+
+## Unchanged
+
+The words, the features, the places of controls (except where the picture moves them: Auto review onto the Repos
+heading, the status into the header row), keyboard use and focus rings. The menu-bar panel stays as accepted on
+2026-10-01 unless the maintainer says otherwise. No pill or chip rows.
+
+## Order and pictures
+
+The runner may cut it into commits, each shippable: the tokens, switches and headings; the main page's rows and
+Reviewing now; My PRs; Settings and dialogs; the other panels. The tour, the docs pictures and the README pictures are
+retaken with the last one.

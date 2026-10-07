@@ -56,6 +56,10 @@ may not be passed on).
 - **Tickets**: the behaviour as Given / When / Then with real numbers (write-ticket keeps its own template).
 - **Docs** (Diátaxis): each page is one kind, never mixed: a tutorial (learn by doing), a how-to (one task), a
   reference (facts to look up) or an explanation (why it works this way).
+- **Where a rule gives way** (found by the ticket board, 2026-10-07, its lines approved by the maintainer): a line
+  other scripts read word for word stays as it is (`ALL CHECKS PASSED`); a plain-text screen such as a pane writes
+  names exactly but without backticks, because it would show them (rule 13); " · " between facts on one row lays
+  out the row and joins no ideas (rule 11).
 
 ## The check
 

@@ -31,16 +31,28 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
    once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
    no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
-3. **An In flight card shows the ship in progress, and a stage that runs far too long as stuck.** *(S · bug)* The
-   maintainer (2026-10-08): "why is in flight red?", then "yes" to: a step running far past its usual time shows as
-   stuck on the card. On 2026-10-08 the bug runner's In flight showed its last ship (d0828dd, Release failed, red)
-   for four hours while its ship of 3cf1224 hung in Check since 22:08: the ship logs nothing until its check ends,
-   so the board never knew. Fix: the board reads the running `cli.mjs ship <sha>` process (its sha and start time,
-   as it reads a release) and shows that ship, Check running since then. A stage running past three times its usual
-   time (from the last ships in queue.log, at least 10 min) turns amber: "Check · stuck 3 h 52 min (usually under
-   1 min)", and the card's edge turns amber; red stays for a runner that stopped. Tests: a ship process with no log
-   line shows its Check running; a Check at 4 h shows stuck and amber; a Release within its usual time does not.
-   Confirmed: "yes" (2026-10-08).
+3. **The watchdog unsticks a hung lane by itself, and the In flight card shows it.** *(M · bug)* Pinned: first.
+   The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck,
+   then "I want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you
+   to add items to the queue, but fixing is your responsibility, or rather orchestrators responisiblity, the main
+   runner". On 2026-10-08 the bug runner's ship of 3cf1224 hung in Check from 22:08 (item 2's stall); its In flight
+   showed the last ship (d0828dd, Release failed, red) for hours, nothing restarted it, and the runners' planned
+   restart waited behind it. Fix:
+   - The board reads the running `cli.mjs ship <sha>` process (its sha and start time, as it reads a release) and
+     shows that ship, Check running since then.
+   - A hang: a lane's stage or session past three times its usual time (from the last ships and builds in
+     queue.log, at least 10 min) with no new queue.log line from that lane. The watchdog gives it a doctor session,
+     as it does a stop (same limits: at most 3 in 12 h, no usage gate): the hung process found and ended, or the lane
+     restarted; the built items are replayed, nothing is lost. "watchdog: <lane> hung in <stage> for <time>: <what
+     the doctor did>" in queue.log.
+   - The card: the stage amber, "Check · stuck 3 h 52 min (usually under 1 min) · the watchdog is on it", then for
+     an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
+     never a request to the maintainer.
+   - The watchdog has no item to finish: it restarts itself on new files at once, so this goes live without waiting
+     for the lanes (today's restart waits for the hung lane).
+   Tests: a ship process with no log line shows its Check running; a Check at 4 h is a hang and gets one doctor; a
+   Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
+   watchdog's code changing restarts the watchdog.
 
 ## Done
 

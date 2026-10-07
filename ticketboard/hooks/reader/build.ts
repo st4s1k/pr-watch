@@ -113,7 +113,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const now = new Date(await facts.nowMs())
   const data: BoardData = {
     ok: true, now: ask.now || `${two(now.getHours())}:${two(now.getMinutes())}`, service, branch: head, pinned: at.pinned,
-    story: { key: storyKey, code: work?.code || /^([A-Z]+-\d+):/.exec(sx.summary || '')?.[1] || '',
+    story: { key: storyKey, code: work?.code || /^([A-Z][A-Z0-9]*-\d+):/.exec(sx.summary || '')?.[1] || '',
       title: work?.title || plain((sx.summary || '').replace(/^[A-Z]+-\d+:\s*/, '')), kind: work?.kind || (sx.type || '').toLowerCase(), folder,
       work: work ? at.workPath : '' },
     planning: plan, subtasks: subs,

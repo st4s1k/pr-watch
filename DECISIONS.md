@@ -170,3 +170,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   Now a choice leaves the key in `board.nameDue` and `rename.ts` runs `/rename` from its own timer, started at session
   start; a failure shows as a toast. Checked live: `/ticketboard API-3334` renamed a fresh billing session to
   API-3334.
+- **0.22.2 the session takes the ticket number** (the maintainer: "can the rename be the ticket number like API-018
+  instead of API-... if possible? api as a fallback", then "it can be different not just api you know? it should be
+  generalizable"): the name is the story's code, the `LETTERS-number:` its title starts with (WORK.md's H1
+  `# KEY — CODE: title`, else the Jira summary), any project's; with none, the Jira key. The code pattern now takes
+  digits after the first letter (`P2-5:`), as the sessions reader already did. ticket-workflow's table row for the H1
+  says the board renames the session with it.

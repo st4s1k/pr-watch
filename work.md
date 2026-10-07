@@ -10,16 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
-   /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
-   specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
-   (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
-   Tests, Tools, Bugs, one line each, the label in a fixed column, a second indented line only when needed; "Needs
-   your answer": the groom's asks and anything parked, numbered, each ending in its question with its proof; "Usage":
-   one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
-   and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
-   an empty one gone, a long title cut, at most three releases listed.
-2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+1. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices
@@ -273,3 +264,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   session), because the change replayed over a main without that item clashes on WORK.md's renumbered list: a pass with
   a queue change no longer builds beside the ship before it. queue.log says " pushed the queue change to main: <sha>".
   Live at the runners' restart.
+- **/progress is laid out in named sections, one line per thing.** *(S · polish)* 021c66a: /progress now answers in the
+  look the maintainer accepted (specs/progress-format.txt): the header with the time; "Released today: N (first to
+  last)" with the last three in columns, newest first; Running now, a row each for Build, Tests, Tools and Bugs (a stop
+  or a pause first), the label in a fixed column and a second indented line only when needed; Needs your answer,
+  numbered: the groom's asks ("Drop bug "…"? Fixed in 37281a8.") and every parked item of WORK.md and work.md with its
+  own question; Usage in one line, the gate on a second when both do not fit in 100 columns. A section with nothing in
+  it is left out, and titles are cut with "…". Released now counts today's releases (--since and --all count from their
+  time); the board still marks as new what came since the last look. progress.py prints the same through progress.mjs.
+  Board 1.11.0: the board reloads by itself, no runner restart needed. Waits: the progress skill's SKILL.md in pr-watch
+  (local, not in git) still looks for "the runner is NOT running", which /progress no longer says; it should look for
+  "stopped since" or "not running".

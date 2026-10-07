@@ -51,7 +51,7 @@ with open(os.environ["CALLS"], "a") as f:
     f.write(json.dumps({"cwd": os.getcwd(), "argv": sys.argv[1:]}) + "\n")
 def git(*a, cwd="."):
     return subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True, check=True).stdout.strip()
-def commit(files, cwd=".", subject="The item", body="What it did, in plain words.\n\nCo-Authored-By: Someone <s@example.com>"):
+def commit(files, cwd=".", subject="The item", body="What it did, in *plain* words.\n\nCo-Authored-By: Someone <s@example.com>"):
     for path, text in files.items():
         full = os.path.join(cwd, path)
         if text is None:
@@ -177,7 +177,7 @@ class Built(Home):
         work = self.main_work()
         self.assertNotIn("**First item.**", work.split("## Done")[0])
         self.assertIn("1. **Second item.**", work)
-        self.assertTrue(work.endswith(f"- **First item.** *(S · feature)* {built}: What it did, in plain words."))   # its trailer left out
+        self.assertTrue(work.endswith(f"- **First item.** *(S · feature)* {built}: What it did, in *plain* words."))   # its trailer left out
         self.assertFalse(os.path.exists(self.wt))                                           # the worktree and branch gone
         self.assertEqual(git(self.t, "branch", "--list", "tools/*"), "")
         call = self.calls()[0]
@@ -226,7 +226,7 @@ class Built(Home):
         self.assertIn("[tools]   check failed: (tests)", log)
         self.assertIn("[tools]   fix session: READY", log)
         self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["Fix the check", "The item"])
-        self.assertIn("What it did, in plain words.", self.main_work())                      # the first commit's words
+        self.assertIn("What it did, in *plain* words.", self.main_work())                      # the first commit's words
 
     def test_a_main_that_moved_meanwhile_is_built_on_by_a_rebase(self):
         self.plan("moves devboard/z.ts notes.md")

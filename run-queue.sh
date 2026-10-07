@@ -606,7 +606,8 @@ RUNNERS="pr-watch-queue:STOP pr-watch-bugs:STOP-bugs pr-watch-tools-runner:STOP-
 
 restart_wait() {                    # each runner the restart stopped starts again as soon as its session ended (its mark:
   local m s r stop left=1           # .restart-<session>); one that runs on without its stop file (started meanwhile)
-  while [ -n "$left" ]; do          # is let be. Then the watchdog, which ends on the runner's "stopped (STOP file)"
+  while [ -n "$left" ]; do          # is let be. Then the watchdog on the new script (it may have ended on the runner's
+                                    # "stopped (STOP file)"; one whose doctor works now is left to it)
     left=""
     for m in "$S"/.restart-*; do
       [ -f "$m" ] || continue
@@ -623,6 +624,8 @@ restart_wait() {                    # each runner the restart stopped starts aga
     done
     [ -n "$left" ] && sleep 3
   done
+  pgrep -f "$T/runner/live.py [^ ]*-doctor.txt doctor" >/dev/null \
+    || tmux kill-session -t pr-watch-watchdog 2>/dev/null   # it starts again on the new script too, unless a doctor works
   start_watchdog; rm -f "$S/.restarting"
 }
 

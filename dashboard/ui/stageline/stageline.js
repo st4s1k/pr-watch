@@ -68,11 +68,14 @@ const stageLine = (() => {
   }
 
   const on = deg => [Math.cos, Math.sin].map(f => (12 + 9 * f(deg * Math.PI / 180)).toFixed(2)).join(" ");   // a point of the ring
+  // the blue dot, 6 px across in the 22 px ring: an SVG the ring's size laid on it, so WebKit puts both on the same
+  // pixels (a box over the ring fell half a pixel aside); its own SVG, as WebKit draws no glow on a circle inside one
+  const DOT = `<svg class="stldot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.27"/></svg>`;
   function ring(parts) {                                // the current point: one arc per part (done, now, skip, "" waiting); one: whole
     const each = 360 / parts.length, arc = (kind, i) => `<path class="${kind || "wait"}" d="M${on(i * each - 90 + GAP)}`
       + ` A9 9 0 0 1 ${on((i + 1) * each - 90 - GAP)}"/>`;
     return `<svg viewBox="0 0 24 24" aria-hidden="true">${parts.length > 1 ? parts.map(arc).join("")
-      : `<circle class="${parts[0] || "wait"}" cx="12" cy="12" r="9"/>`}</svg>`;
+      : `<circle class="${parts[0] || "wait"}" cx="12" cy="12" r="9"/>`}</svg>${DOT}`;
   }
 
   const point = s => s.state === "done" ? "✓" : s.state === "now" ? ring(s.parts) : s.state === "res" ? s.mark || MARK[s.tone] : "";

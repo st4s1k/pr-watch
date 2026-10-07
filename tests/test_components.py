@@ -760,7 +760,8 @@ class Components(unittest.TestCase):
                           f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span, countdown}}}})); return d; }})()")
         ring = lambda pr: page.js(f"(() => {{ const d = {put(pr)}, now = d.querySelector('li.now');"  # noqa: E731
                                   " return [now.querySelector('b').textContent, now.querySelector('small').textContent,"
-                                  " [...now.querySelectorAll('.p.stlring svg > *')].map(e => e.tagName + ' ' + e.getAttribute('class'))];"
+                                  " [...now.querySelectorAll('.p.stlring svg:not(.stldot) > *')]"
+                                  ".map(e => e.tagName + ' ' + e.getAttribute('class'))];"
                                   " })()")
         self.assertEqual(ring(reviewing), ["Review", "reading the code · step 3 of 6",
                                            ["path done"] * 2 + ["path now"] + ["path wait"] * 3],
@@ -784,6 +785,28 @@ class Components(unittest.TestCase):
                         " return [r.right - 1, r.left + 1].every(x => p.contains(document.elementFromPoint(x, r.top + r.height / 2))); }); })()")
         self.assertEqual(above, [True] * 5, "each circle above the line, on both sides")
         page.js("document.querySelector('#stltest').remove()")
+
+    def test_the_rings_blue_dot_sits_in_its_exact_centre(self):
+        """Item: "The stage ring's blue dot sits in the ring's exact centre." The maintainer, on a running card in the
+        app: "off-center". The dot was a box over the ring's SVG (its ::after): on Retina (2x) WebKit (the app's view)
+        draws that box where it falls and moves the SVG to whole pixels, so a ring on a half pixel had its dot half a
+        pixel aside. Chrome lays both on the same point, so what holds the fix here is how the dot is drawn: an SVG of
+        the ring's own box laid on it (two SVGs on one box land on the same pixels), its circle on the ring's centre,
+        the glow on that SVG (WebKit draws no CSS glow on a circle inside one), no box over the ring any more. In the
+        gallery's "getting its code" and "reviewing" states: one dot SVG on the ring's box, its centre the ring's within
+        0.5 px (getBoundingClientRect), glowing, no ::after."""
+        page = self.page("/gallery?only=stageline", "document.querySelectorAll('.gstate').length > 0")
+        drawn = page.js("[...document.querySelectorAll('.gstate')]"
+                        ".filter(f => ['getting its code', 'reviewing'].includes(f.dataset.state))"
+                        ".map(f => { const point = f.querySelector('.p.stlring'), ring = point.querySelector('svg:not(.stldot)'),"
+                        " dots = point.querySelectorAll('svg.stldot'), dot = dots[0] || ring, box = e => e.getBoundingClientRect();"
+                        " const middle = e => (r => [r.left + r.width / 2, r.top + r.height / 2])(box(e));"
+                        " const [x, y] = middle(ring), [dx, dy] = middle(dot.querySelector('circle') || dot);"
+                        " return [f.dataset.state, dots.length, JSON.stringify(box(dot)) === JSON.stringify(box(ring)),"
+                        " Math.max(Math.abs(dx - x), Math.abs(dy - y)) <= 0.5,"
+                        " getComputedStyle(dot).filter.startsWith('drop-shadow'), getComputedStyle(point, '::after').content]; })")
+        self.assertEqual(drawn, [[state, 1, True, True, True, "none"] for state in ("getting its code", "reviewing")],
+                         "per state: one dot SVG on the ring's box, on its centre, glowing, no box over the ring")
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

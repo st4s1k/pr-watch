@@ -8,6 +8,7 @@
 // hook may not wait on a person.
 import type { EngineInterface, On } from 'claude-code'
 import type { StoryRow } from './model.ts'
+import { sessionName } from './rename.ts'
 import { board, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
@@ -41,7 +42,7 @@ async function ask($: EngineInterface, key: string) {
   // First the session's name, then the skill (the maintainer, 2026-10-07: "the rename should go before ticket workflow
   // command, first thing"): both wait for an idle session, in order. With no story folder, the key until the number is read.
   const s = stories().find((x) => x.key === key)
-  const name = (s && /^([A-Z][A-Z0-9]*-\d+):/.exec(s.title)?.[1]) || key
+  const name = sessionName((s && /^([A-Z][A-Z0-9]*-\d+):/.exec(s.title)?.[1]) || key, board.data)
   if (name !== board.named) {
     board.named = name
     await $.command.run({ command: 'rename', args: name }).catch((err) => $.ui.toast('/rename ' + name + ' did not run (' + message(err) + ').'))

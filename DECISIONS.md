@@ -208,3 +208,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   highlighted first answer). The Stories view hides "board" when there is no board to show. Seen live in
   acme-accounts on main: `/ticketboard` opened the Stories view with its seven story folders as "no branch
   yet", and `/ticketboard API-9999` asked; Cancel started nothing.
+- **0.24.2 the session's name ends with the repo** (the maintainer: "rename should include a repo suffix, to stop
+  confusing sessions"): `API-013-billing`. The repo part is what its name does not share with the folders beside it
+  (`repoPart`): acme-billing is "billing", acme-platform-team "dotnet", and the two projection
+  builders keep "pricing-builder" and "structural-builder" apart (the reader's `repoAlias` would give both "builder").
+  A repo with no neighbour like it keeps its whole name. The reader hands it over as `repo`; ticket-workflow's table
+  row for the H1 says so.

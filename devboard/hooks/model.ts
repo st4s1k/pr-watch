@@ -164,6 +164,9 @@ export type ToolsRunner = { running: boolean; state: string; last?: string; stop
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"
 export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null }
 
+// An inbox file a runner could not put in WORK.md: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
+export type NotApplied = { time: string; lane: string; text: string }
+
 export type BoardData = {
   now: string
   runner: Runner
@@ -173,6 +176,7 @@ export type BoardData = {
   releases?: Release[]          // every release, newest first
   testing?: { failed?: FailedTest[] } | null
   failing?: FailedTest[]
+  not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null
   pause?: Pause | null
   bugs?: Bugs | null

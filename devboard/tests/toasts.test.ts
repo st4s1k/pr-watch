@@ -57,6 +57,17 @@ test('a build at twice its usual cost toasts once, for either runner', () => {
   expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
 })
 
+test('an inbox file not applied toasts once, red, for either inbox', () => {
+  const d = { ...RUNNING, not_applied: [
+    { time: '2026-10-07 03:26', lane: '', text: 'not queued: 18-card-top.item: its first line starts with a number' },
+    { time: '2026-10-07 03:30', lane: 'bugs', text: 'not dropped: remove-x.txt: not found: X' }] }
+  const said = toasts(d).filter((n) => n.key.startsWith('not-queued:'))
+  expect(said.map((n) => n.text)).toEqual(['Inbox: not queued: 18-card-top.item: its first line starts with a number',
+    'Bugs inbox: not dropped: remove-x.txt: not found: X'])
+  expect(said.map((n) => [noteTone(n.key), n.quiet])).toEqual([['error', undefined], ['error', undefined]])
+  expect(new Set(said.map((n) => n.key)).size).toBe(2)
+})
+
 test('notifications: folded to one line; open, newest first, coloured by kind, × on each and Mark all as seen', () => {
   const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }, { key: 'stopped:01:00:', text: 'Runner stopped: x', at: 3000 },
     { key: 'costly:Big', text: 'Big has cost 12.0 M', at: 2000 }]

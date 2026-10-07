@@ -48,6 +48,8 @@ class Progress(unittest.TestCase):
         shutil.copy(os.path.join(TOOLS, "devboard", "progress.mjs"), os.path.join(self.t, "devboard", "progress.mjs"))
         os.makedirs(os.path.join(self.t, "board"))
         shutil.copy(os.path.join(TOOLS, "board", "progress.py"), os.path.join(self.t, "board", "progress.py"))
+        os.makedirs(os.path.join(self.t, "runner"))
+        shutil.copy(os.path.join(TOOLS, "runner", "ts.sh"), os.path.join(self.t, "runner", "ts.sh"))   # find_node
         write(os.path.join(self.t, "work.md"), WORK)
         write(os.path.join(self.t, "state", "queue.log"), LOG)
         self.bin = os.path.join(self.d, "bin")
@@ -95,7 +97,8 @@ class Progress(unittest.TestCase):
 
     def test_progress_py_hands_its_arguments_to_progress_mjs(self):
         args = os.path.join(self.d, "args")
-        write(os.path.join(self.bin, "node"), '#!/bin/bash\nprintf "%s\\n" "$@" > "' + args + '"\necho said\n', 0o755)
+        write(os.path.join(self.bin, "node"), '#!/bin/bash\n[ "$1" = -p ] && { echo strip; exit 0; }\n'   # it runs .ts files
+              'printf "%s\\n" "$@" > "' + args + '"\necho said\n', 0o755)
         out = self.run_("/usr/bin/python3", os.path.join(self.t, "board", "progress.py"), "--peek", "--json")
         self.assertEqual(out, "said\n")
         with open(args) as f:

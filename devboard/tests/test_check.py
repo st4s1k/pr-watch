@@ -1,6 +1,7 @@
 """devboard/check.sh: the type check runs with the board's checks; tsc is updated once a day when online, before the
-checks and never during one; a failed type check names the TypeScript version. Runs a copy of check.sh in a temp
-folder with made-up npm, tsc and claude first on PATH, which log each call: nothing real is installed or run.
+checks and never during one; a failed type check names the TypeScript version; the runner's parts in TypeScript are
+tested by node's test runner. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude and node first on
+PATH, which log each call: nothing real is installed or run.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -32,6 +33,11 @@ exit 0
     "claude": """#!/bin/bash
 echo "claude $*" >> "$CALLS"
 """,
+    "node": """#!/bin/bash
+[ "$1" = -p ] && { echo strip; exit 0; }      # it runs .ts files (runner/ts.sh find_node asks)
+echo "node $*" >> "$CALLS"
+[ -z "${RUNNER_FAILS:-}" ]
+""",
 }
 
 
@@ -41,6 +47,10 @@ class Check(unittest.TestCase):
         os.makedirs(os.path.join(self.root, "devboard", "tests"))
         os.makedirs(os.path.join(self.root, "state"))
         shutil.copy(CHECK, os.path.join(self.root, "devboard", "check.sh"))
+        os.makedirs(os.path.join(self.root, "runner", "ts", "tests"))
+        shutil.copy(os.path.join(os.path.dirname(os.path.dirname(HERE)), "runner", "ts.sh"), os.path.join(self.root, "runner"))
+        self.runner_test = os.path.join(self.root, "runner", "ts", "tests", "a.test.mjs")
+        open(self.runner_test, "w").close()
         self.bin = os.path.join(self.root, "bin")
         os.makedirs(self.bin)
         for name, text in FAKE.items():
@@ -99,13 +109,23 @@ class Check(unittest.TestCase):
         self.assertIn("error TS2322", r.stdout)
         self.assertIn("FAILED: types", r.stdout)
 
-    def test_all_four_run_unless_some_are_named_and_no_update_never_looks(self):
+    def test_all_five_run_unless_some_are_named_and_no_update_never_looks(self):
         r, calls = self.run_check("--no-update")
         self.assertFalse([c for c in calls if c.startswith("npm")])
         board = os.path.join(self.root, "devboard")
         self.assertEqual([c for c in calls if not c.startswith("tsc --version")],
-                         ["claude plugin test " + board, "tsc -p " + board + " --noEmit", "claude plugin validate " + board])
+                         ["claude plugin test " + board, "tsc -p " + board + " --noEmit", "claude plugin validate " + board,
+                          "node --no-warnings --test " + self.runner_test])
         self.assertIn("ok    readers", r.stdout)                         # an empty tests folder: nothing to fail
+        os.remove(self.calls)
+        _, calls = self.run_check("--no-update", "runner")
+        self.assertEqual([c for c in calls if not c.startswith("tsc --version")], ["node --no-warnings --test " + self.runner_test])
+
+    def test_a_failed_runner_test_fails_the_run(self):
+        r, _ = self.run_check("--no-update", "runner", RUNNER_FAILS="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL  runner", r.stdout)
+        self.assertIn("FAILED: runner", r.stdout)
 
 
 if __name__ == "__main__":

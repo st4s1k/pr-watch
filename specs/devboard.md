@@ -29,7 +29,9 @@ true-colour Raster bars with a moving light while a step runs.
   stopped; the caches it keeps in state/ are written whole (a temp file, then mv). `usage/usage.py` stays Python (the
   usage hook and the gate use it too), run at most once a minute. The same read runs by node in
   `devboard/progress.mjs` (`board/progress.py` hands it its arguments, for the progress skill). Before 2026-10-07 the
-  board ran `progress.py --peek --json` every 5 s and only drew.
+  board ran `progress.py --peek --json` every 5 s and only drew. The runner's state files as it writes them are
+  described once, `hooks/statefiles.ts`, shared with the runner's parts in TypeScript (`runner/ts/`,
+  specs/runner-typescript.md): tests-job.json so far; a field of another type reads as none.
 - **Only where it belongs:** it registers its commands and starts its timers only in an interactive session whose
   folder is `~/Workspace/pr-watch` or `~/Workspace/pr-watch-tools` (`e.isInteractive`, `$.session.cwd()`; the
   maintainer, 2026-10-05: "I hope I could open the dashboard from pr-watch-tools repo"). Anywhere else (service
@@ -149,7 +151,8 @@ resume) or named by hand. The names come from Claude Code's own records, `~/.cla
   (`DEVBOARD_READ`, a fixture): each block's words, a stopped runner, a failed test, the End question; the reader's
   own tests read a made-up world (`tests/world.ts`); nothing real runs in a test. `devboard/check.sh` runs every
   check: those tests, the type check (`tsc -p devboard --noEmit`, TypeScript 7, the native compiler, updated to its
-  latest release once a day when online, before a check and never during one), the plugin check and the Python
-  parts' unittest; a failed type check names the TypeScript version that raised it.
+  latest release once a day when online, before a check and never during one), the plugin check, the Python
+  parts' unittest and the runner's parts in TypeScript (`node --test runner/ts/tests/*.test.mjs`: the plugin's tests
+  cannot import from outside devboard/); a failed type check names the TypeScript version that raised it.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

@@ -31,6 +31,7 @@ export const hm = (at: Date) => pad(at.getHours()) + ':' + pad(at.getMinutes())
 export const ymd = (at: Date) => at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate())
 export const ymdhm = (at: Date) => ymd(at) + ' ' + hm(at)
 export const isoMinutes = (at: Date) => ymd(at) + 'T' + hm(at)
+export const isoSeconds = (at: Date) => isoMinutes(at) + ':' + pad(at.getSeconds())   // as the runner writes a time
 export const plusMinutes = (at: Date, minutes: number) => new Date(at.getTime() + minutes * 60000)
 export const secondsBetween = (a: Date, b: Date) => (b.getTime() - a.getTime()) / 1000
 

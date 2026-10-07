@@ -94,5 +94,6 @@ DECISIONS from now on (the shipped v1.90.0 "Lego foundation" keeps its name in t
   2026-10-07: `devboard/hooks/reader/` (specs/devboard.md, "One reader, in the board"); only `board/progress.py` is
   left, a few lines that hand the progress skill's call to the same read in node (`devboard/progress.mjs`).
 - The dev tools: the runner (run-queue.sh, about 550 lines of bash) moves to TypeScript in steps while it runs, sharing
-  one typed description of its state with the board.
+  one typed description of its state with the board. Begun 2026-10-07: specs/runner-typescript.md (the steps, the
+  first done: tests-job.json written in TypeScript, its fields in `devboard/hooks/statefiles.ts`).
 - Order: the PR Watch types with each move-out; the board's readers after 2026-10-06's merges; the runner last.

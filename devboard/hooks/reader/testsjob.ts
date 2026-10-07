@@ -6,8 +6,8 @@
 // failing test "  tests vX: <test>: place N of M: ..." (queued as an S · bug item) or "  tests vX: <test> already
 // queued". The builds' own lines interleave with them; parse() names the job's, so the items' history reads apart.
 import type { TestsJob } from '../model.ts'
+import { testsJobFile } from '../statefiles.ts'
 import { hm, iso, plusMinutes, stamp, when } from './clock.ts'
-import { asRecord, str } from './io.ts'
 
 const START = /^tests (v\S+): the full suite/
 const PASSED = /^tests (v\S+): passed/
@@ -114,10 +114,10 @@ export type Live = { failed?: number; rerunning?: number }
 export function block(given: unknown, log: string[], now: Date, alive: boolean, live: Live = {}, latest = ''): TestsJob {
   const { runs } = parse(log)
   const expected = suiteMinutes(log)
-  const state = asRecord(given)
-  const tag = str(state.tag) || (runs.length ? runs[runs.length - 1]!.tag : '')
+  const state = testsJobFile(given)
+  const tag = state.tag || (runs.length ? runs[runs.length - 1]!.tag : '')
   const run = tag ? [...runs].reverse().find((r) => r.tag === tag) ?? null : null
-  let said = str(state.state)
+  let said = state.state || ''
   if (!said && run) said = run.state !== 'running' || alive ? run.state : 'running'   // no state file: the log alone
   const out: TestsJob = { state: said || 'idle', tag, minutes: null, expected, fraction: null, ends: '', since: '', at: '',
     result: null, failed: [], queued: 0, flaky: run ? run.flaky.length : 0, tests: run?.tests || testsRun(log), rerunning: null,
@@ -138,17 +138,16 @@ export function block(given: unknown, log: string[], now: Date, alive: boolean, 
     out.failing_now = live.failed || 0
     if (!alive) Object.assign(out, { state: 'off', stopped: true })
   } else {
-    const last = asRecord(state.lastDone)
-    const result = said === 'passed' || said === 'failed' ? said : str(last.state) || run?.state
+    const last = state.lastDone
+    const result = said === 'passed' || said === 'failed' ? said : last?.state || run?.state
     out.result = result === 'passed' || result === 'failed' ? result : null
-    const ended = iso(said === 'passed' || said === 'failed' ? state.at : last.at) || run?.end || null
+    const ended = iso(said === 'passed' || said === 'failed' ? state.at : last?.at) || run?.end || null
     out.at = ended && out.result ? when(ended, now) : ''
-    out.minutes = typeof state.minutes === 'number' ? state.minutes : run?.minutes ?? null
+    out.minutes = state.minutes ?? run?.minutes ?? null
     if (out.result === 'failed') {
-      const listed = (v: unknown) => (Array.isArray(v) ? v.map(String) : [])
-      const queued = new Set(listed(state.queued).length ? listed(state.queued) : run?.queued || [])
+      const queued = new Set(state.queued?.length ? state.queued : run?.queued || [])
       const already = new Set(run?.already || [])
-      const names = [...new Set([...listed(state.failed), ...(run?.queued || []), ...already])]
+      const names = [...new Set([...(state.failed || []), ...(run?.queued || []), ...already])]
       const errors = run?.errors || {}
       out.failed = names.map((t) => ({ test: t, error: errors[t] || '', queued: queued.has(t), already: already.has(t) && !queued.has(t) }))
       out.queued = out.failed.filter((f) => f.queued).length

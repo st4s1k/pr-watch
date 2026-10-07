@@ -1,8 +1,9 @@
 #!/bin/bash
-# check.sh [--no-update] [tests] [types] [plugin] [readers]: the dev board's checks in one, all four unless some are
-# named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native compiler),
-# the plugin check (claude plugin validate) and the Python and bash parts' tests (readers: Python's unittest,
-# tests/test_*.py).
+# check.sh [--no-update] [tests] [types] [plugin] [readers] [runner]: the dev board's checks in one, all five unless
+# some are named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
+# compiler; the .ts parts in runner/ts/ too), the plugin check (claude plugin validate), the Python and bash parts'
+# tests (readers: Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
+# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
@@ -11,6 +12,7 @@ set -u
 D=$(cd "$(dirname "$0")" && pwd)    # the board's folder (devboard/)
 T=$(dirname "$D")                   # the tools root
 MARK="$T/state/.tsc-updated"
+. "$T/runner/ts.sh"                 # find_node: the runner's own way to node
 
 tsc_version() { tsc --version 2>/dev/null | awk '{print $NF}'; }
 
@@ -40,11 +42,11 @@ update=1; picked=()
 for a in "$@"; do
   case "$a" in
     --no-update) update="" ;;
-    tests|types|plugin|readers) picked+=("$a") ;;
-    *) sed -n '2,9p' "$0"; exit 2 ;;
+    tests|types|plugin|readers|runner) picked+=("$a") ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
   esac
 done
-[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers)
+[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner)
 [ -n "$update" ] && update_tsc
 
 failed=""
@@ -54,6 +56,7 @@ for c in "${picked[@]}"; do
     types) run_check types tsc -p "$D" --noEmit ;;
     plugin) run_check plugin claude plugin validate "$D" ;;
     readers) run_check readers /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
+    runner) run_check runner "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
   esac || failed="$failed $c"
 done
 [ -z "$failed" ] && { echo "ALL BOARD CHECKS PASSED (TypeScript $(tsc_version))"; exit 0; }

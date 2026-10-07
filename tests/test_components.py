@@ -668,7 +668,7 @@ class Components(unittest.TestCase):
         page = self.dashboard()
         now = datetime.now(timezone.utc).replace(second=30, microsecond=0)   # mid-minute: each when() the same
         at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
-        helpers = "{page: {when, span, countdown, spinner: ICON.spinner}}"   # the page's, as stageProps() gives them
+        helpers = "{page: {when, span, countdown}}"   # the page's, as stageProps() gives them
         line = lambda pr, props: page.js(f"stageLine.stages({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
         drawn = lambda pr, props: [[s["state"], s["words"], s.get("tone") or ""] for s in line(pr, props)]  # noqa: E731
         seen = "seen " + page.js(f"when({json.dumps(at(9))})")
@@ -697,7 +697,7 @@ class Components(unittest.TestCase):
         lock = {"step": 3, "of": 6, "name": "Code", "detail": "no ticket · reading the code"}
         reviewing = dict(running, background=dict(running["background"], progress=lock))
         self.assertEqual(drawn(reviewing, mine), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
-                                                  ["now", "3/6 · reading the code", ""], ["wait", "", ""]], "4: its step")
+                                                  ["now", "reading the code · step 3 of 6", ""], ["wait", "", ""]], "4: its step")
         reviewed = {"steps": [{"name": "Lock", "state": "done"}], "title": "4 steps done, 2 skipped"}
         past = {"at": at(0), "startedAt": at(6), "queuedAt": at(9), "head": "05cea1e"}
         found = dict(pr, past=past, current=True, review={"head": pr["head"], "findings": [{"id": "f1"}]})
@@ -738,6 +738,52 @@ class Components(unittest.TestCase):
                          f" Object.assign({json.dumps(mine)}, {helpers})); stageLine.tick(d, {{running: true, interval: 0}}, {{when, countdown}});"
                          " return d.querySelector('[data-stage-next]').textContent; })()")
         self.assertEqual(ticked, "Check now", "its countdown follows the watcher each second")
+
+    def test_a_running_review_shows_its_steps_in_the_stage_lines_ring(self):
+        """Item: "A card's running review shows its steps in the stage line's ring, not a spinner." The maintainer: "the
+        spinner, do we need a spinner there?", then "3 steps ring". The Review point while the review runs: a ring cut
+        in as many parts as the review has steps, the done ones blue, a skipped one dim, the current one breathing, the
+        rest grey, and under it "step 3 of 6"; another running point (Queue, Get code) the same ring whole, breathing;
+        no spinner in a stage line; each circle above the line; reduce motion stops the breathing."""
+        page = self.dashboard()
+        props = json.dumps({"watcher": {"running": True, "interval": 300}, "mine": True})
+        pr = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True}
+        ran = {"phase": "reviewing", "startedAt": "2026-10-07T10:00:00Z", "queuedAt": "2026-10-07T09:57:00Z"}
+        lock = {"step": 3, "of": 6, "detail": "no ticket · reading the code"}
+        reviewing = dict(pr, background=dict(ran, progress=lock))
+        skipped = dict(pr, background=dict(ran, progress=dict(lock, steps=[{"state": s} for s in (
+            "done", "skipped", "working", "waiting", "waiting", "waiting")])))
+        queued = dict(pr, queued={"why": "auto", "at": "2026-10-07T09:57:00Z", "place": 2})
+        put = lambda pr: (f"(() => {{ document.querySelector('#stltest')?.remove(); const d = document.createElement('div');"  # noqa: E731
+                          f" d.id = 'stltest'; d.style.cssText = 'position: fixed; top: 0; left: 0; width: 600px; z-index: 99';"
+                          f" document.body.append(d); d.innerHTML ="
+                          f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span, countdown}}}})); return d; }})()")
+        ring = lambda pr: page.js(f"(() => {{ const d = {put(pr)}, now = d.querySelector('li.now');"  # noqa: E731
+                                  " return [now.querySelector('b').textContent, now.querySelector('small').textContent,"
+                                  " [...now.querySelectorAll('.p.stlring svg > *')].map(e => e.tagName + ' ' + e.getAttribute('class'))];"
+                                  " })()")
+        self.assertEqual(ring(reviewing), ["Review", "reading the code · step 3 of 6",
+                                           ["path done"] * 2 + ["path now"] + ["path wait"] * 3],
+                         "step 3 of 6: two done, the current one, three waiting")
+        self.assertEqual(ring(skipped)[2], ["path done", "path skip", "path now"] + ["path wait"] * 3, "a skipped step dim")
+        self.assertEqual(ring(dict(reviewing, background=dict(ran, progress={"step": 2, "of": 4, "name": "Ticket"})))[1:3],
+                         ["Ticket · step 2 of 4", ["path done", "path now", "path wait", "path wait"]], "as many parts as its steps")
+        self.assertEqual(ring(queued), ["Queue", "in line", ["circle now"]], "another running point: the ring whole")
+        drawn = page.js(f"(() => {{ const pr = {json.dumps(reviewing)}, d = document.createElement('div');"
+                        " d.innerHTML = stageLine.html(pr, stageProps(pr, 'mine'));"
+                        " return [d.querySelectorAll('.stlring').length, d.querySelectorAll('.spin').length]; })()")
+        self.assertEqual(drawn, [1, 0], "with the page's own props: the ring, no spinner")
+
+        def breathing(motion):                          # each part's animation, with reduce motion off or on
+            page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": motion}]})
+            return page.js(f"[...{put(reviewing)}.querySelectorAll('.stlring path')].map(e => getComputedStyle(e).animationName)")
+        self.assertEqual(breathing("no-preference"), ["none", "none", "stlbreathe", "none", "none", "none"], "the current one breathes")
+        self.assertEqual(breathing("reduce"), ["none"] * 6, "reduce motion: nothing breathes")
+        above = page.js(f"(() => {{ const d = {put(reviewing)};"
+                        " return [...d.querySelectorAll('.p')].map(p => { const r = p.getBoundingClientRect();"
+                        " return [r.right - 1, r.left + 1].every(x => p.contains(document.elementFromPoint(x, r.top + r.height / 2))); }); })()")
+        self.assertEqual(above, [True] * 5, "each circle above the line, on both sides")
+        page.js("document.querySelector('#stltest').remove()")
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

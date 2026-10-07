@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A card's running review shows its steps in the stage line's ring, not a spinner
+- **Changed** The stage line's Review point, while the review runs, is a ring cut in one part per step of the review:
+  the done ones blue, a skipped one dim, the current one breathing, the rest grey, with a blue dot in its middle;
+  under it "reading the code · step 3 of 6".
+- **Changed** Every other running point (Next check, Queue, Get code) is the same ring whole, breathing. With reduce
+  motion on in macOS nothing breathes; the ring keeps its filled parts.
+- **Fixed** The spinner sat off centre in its circle; the stage line has no spinner any more.
+- **Fixed** A stage line's circles sit above the line; the next point's line no longer crossed their right half.
+
 ## v1.106.1 · 2026-10-07
 
 ### Settings: Uninstall at the foot, clear Check and Undo

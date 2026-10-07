@@ -1297,12 +1297,13 @@ shipped is in `CHANGELOG.md`.
 - **A PR card shows its review's stages.** Under a card's first line (My PRs and others' PRs), five points joined by
   a line: Next check ("in 3 min · or Check now", Manual "Check now", done "seen 15:10"), Queue (the queue's own
   words, done "waited 3 min"), Get code (from the start step's clone or fetch to the Lock step: "fetching 05cea1e",
-  "starting the reviewer", done the short head), Review ("3/6 · reading the code", done its time) and Result (amber
-  findings, green "Nothing found", red a review whose window is open with no finished steps: it stopped before its
-  end). Done green ✓, the current one blue with the page's spinner, waiting hollow. It shows while a review waits or
-  runs (Review now's too), while the next check will queue it (your own PRs, `nextCheckQueues`: never a promise the
-  check does not keep), and after a review on this Mac while automatic review handles the PR (sessions start, its
-  switches on, no limit or rule keeping it, whatever the hour: `bin/autohandled.py`), until the next pass. A short
+  "starting the reviewer", done the short head), Review ("reading the code · step 3 of 6", done its time) and
+  Result (amber findings, green "Nothing found", red a review whose window is open with no finished steps: it stopped
+  before its end). Done green ✓, the current one a blue ring with a dot, waiting hollow, each point above the line.
+  It shows while a review waits or runs (Review now's too), while the next check will queue it (your own PRs,
+  `nextCheckQueues`: never a promise the check does not keep), and after a review on this Mac while automatic
+  review handles the PR (sessions start, its switches on, no limit or rule keeping it, whatever the hour:
+  `bin/autohandled.py`), until the next pass. A short
   pass (a failing check's, a conflict's) is no review there. A folded My PRs card shows it until the result. One
   module builds it from what the status already has (`ui/stageline/`, with its gallery states); the start step keeps
   a "preparing" mark until the session runs (`bin/preparing.py`, watched: the card follows at once), and each
@@ -1311,6 +1312,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "when I toggle Auto-review, no idea what's going on, what is being prepared,
   what are the stages of autoreview, at what stage am I now? a line with points stages would be nice in the PR
   card"; "yes" to the mockup's column B and its words.
+  The running Review point's ring is cut in one part per step of the review (lock.of, 6): done blue, a skipped one
+  dim, the current one breathing (opacity, 1.6 s), the rest grey, and its words "reading the code · step 3 of 6";
+  any other current point's ring is whole and breathes. No spinner in the stage line; with reduce motion nothing
+  breathes. The ring's parts are the lock bar's (cardSteps.parts). The page grows by about 2 KB: dashboard_bytes
+  raised. Why: the maintainer (2026-10-07): "this is offcenter ... the spinner, do we need a spinner there? don't
+  we have another way to visualize activity?", then "3 steps ring" (stagering-accepted.png, option 3).
 - **Turning automatic review on checks at once.** Automatic review, a repo's Auto review or My PRs' Auto review
   switched on starts a check, as Check now does (`pr-watch-ctl.sh` check_soon, as Auto-rebase on did already): its
   switch on the page, in the panel or on the phone (not a Save in Settings), also outside the working hours; one

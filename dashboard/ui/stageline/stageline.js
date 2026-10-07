@@ -1,17 +1,20 @@
 // ---------- A card's review stages on one line: Next check, Queue, Get code, Review, Result ----------
 // The maintainer: "when I toggle Auto-review, no idea what's going on, what is being prepared, what are the stages of
 // autoreview, at what stage am I now?". Under a card's first line, five points joined by a line: done green ✓, the
-// current one blue with the page's spinner, waiting hollow, under each its name and a few words. The result's point:
-// amber findings, green nothing found, red a pass that stopped before its end. Shown while a review waits or runs
+// current one a blue ring, waiting hollow, under each its name and a few words. The running review's ring is cut in one
+// part per step of the review ("3 steps ring"): done blue, skipped dim, the current one breathing, the rest grey; any
+// other current point's ring is whole and breathes. The result's point: amber findings, green nothing found, red a
+// pass that stopped before its end. Shown while a review waits or runs
 // (also Review now's), while the next check queues it (yours: nextCheckQueues), and after a review here on a card
 // automatic review handles (autoHandled: bin/autohandled.py), until the next pass. stages() builds them from what the
 // status already has (the watcher's next check, the queue entry and its preparing mark, bin/preparing.py, the
 // review's record and lock, the last review); html() draws them; tick() moves the countdown; nextIn() is the seconds
-// to the next check, the header's chip's too. props.page: the page's when, span, countdown and spinner.
+// to the next check, the header's chip's too. props.page: the page's when, span and countdown.
 const stageLine = (() => {
   const NAMES = ["Next check", "Queue", "Get code", "Review", "Result"];
   const GETTING = {clone: () => "cloning the repo", fetch: head => `fetching ${head}`, start: () => "starting the reviewer"};
   const MARK = {green: "✓", red: "!"};                  // amber: its number of findings
+  const GAP = 7;                                        // degrees cut off each end of a ring's part
   const short = head => String(head || "").slice(0, 7);
   const findings = n => `${n} finding${n === 1 ? "" : "s"}`;
   const between = (page, from, to) => from && to ? page.span(Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))) : "";
@@ -57,20 +60,29 @@ const stageLine = (() => {
     const done = [queuedAt ? `seen ${page.when(queuedAt)}` : "seen", got ? waited(page, q.at, got.at) : waited(page, pass.queuedAt, pass.startedAt),
       head || "done", between(page, pass.startedAt, pass.endedAt || pass.at) || "done"];
     const now = [nextWords(props.watcher, page), props.queueWords || "in line", got ? GETTING[got.what](head) : "starting the reviewer",
-      `${lock.step}/${lock.of || 6} · ${(lock.detail || "").split(" · ").pop() || lock.name || ""}`];
+      [(lock.detail || "").split(" · ").pop() || lock.name, `step ${lock.step} of ${lock.of || 6}`].filter(Boolean).join(" · ")];
     return NAMES.map((name, i) => i === 4 && res ? Object.assign({name, state: "res"}, res)
-      : i < at ? {name, state: "done", words: done[i]} : i === at ? {name, state: "now", words: now[i]}
+      : i < at ? {name, state: "done", words: done[i]}
+      : i === at ? {name, state: "now", words: now[i], parts: i === 3 ? cardSteps.parts(lock) : ["now"]}   // ui/cardsteps/
       : {name, state: "wait", words: i === 3 ? "6 steps" : ""});
   }
 
-  const point = (s, page) => s.state === "done" ? "✓" : s.state === "now" ? page.spinner : s.state === "res" ? s.mark || MARK[s.tone] : "";
-  const item = page => s => `<li class="${s.state === "res" ? `res ${s.tone}` : s.state}"><span class="p">${point(s, page)}</span><b>${esc(s.name)}</b>`
-    + `<small${s.state === "now" && s.name === NAMES[0] ? " data-stage-next" : ""}>${esc(s.words)}</small></li>`;
+  const on = deg => [Math.cos, Math.sin].map(f => (12 + 9 * f(deg * Math.PI / 180)).toFixed(2)).join(" ");   // a point of the ring
+  function ring(parts) {                                // the current point: one arc per part (done, now, skip, "" waiting); one: whole
+    const each = 360 / parts.length, arc = (kind, i) => `<path class="${kind || "wait"}" d="M${on(i * each - 90 + GAP)}`
+      + ` A9 9 0 0 1 ${on((i + 1) * each - 90 - GAP)}"/>`;
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${parts.length > 1 ? parts.map(arc).join("")
+      : `<circle class="${parts[0] || "wait"}" cx="12" cy="12" r="9"/>`}</svg>`;
+  }
+
+  const point = s => s.state === "done" ? "✓" : s.state === "now" ? ring(s.parts) : s.state === "res" ? s.mark || MARK[s.tone] : "";
+  const item = s => `<li class="${s.state === "res" ? `res ${s.tone}` : s.state}"><span class="p${s.parts ? " stlring" : ""}">${point(s)}</span>`
+    + `<b>${esc(s.name)}</b><small${s.state === "now" && s.name === NAMES[0] ? " data-stage-next" : ""}>${esc(s.words)}</small></li>`;
 
   function html(pr, props) {                            // "" for no line; folded: only before the result
     const list = stages(pr, props);
     if (!list || props.folded && list[4].state === "res") return "";   // the result folds away with the card
-    return `<ol class="api" aria-label="Review stages">${list.map(item(props.page)).join("")}</ol>`;
+    return `<ol class="api" aria-label="Review stages">${list.map(item).join("")}</ol>`;
   }
 
   function tick(root, watcher, page) {                  // each second: the next check's countdown
@@ -78,7 +90,7 @@ const stageLine = (() => {
   }
 
   const ago = m => new Date(Date.now() - m * 60e3).toISOString(), pr = {head: "05cea1e", autoHandled: true};   // the gallery's
-  const page = {when: stamp => stamp.slice(11, 16), span: s => `${Math.round(s / 60)} min`, countdown: s => `${Math.ceil(s / 60)} min`, spinner: ""};
+  const page = {when: stamp => stamp.slice(11, 16), span: s => `${Math.round(s / 60)} min`, countdown: s => `${Math.ceil(s / 60)} min`};
   const watcher = {running: true, interval: 300, lastEnd: ago(2)}, mine = {watcher, mine: true, page};
   const ran = {phase: "reviewing", startedAt: ago(6), queuedAt: ago(9)}, past = {at: ago(0), startedAt: ago(6), queuedAt: ago(9), reviewed: {}};
   const draw = (el, props) => { el.innerHTML = html(props.pr, props.props); };
@@ -87,6 +99,8 @@ const stageLine = (() => {
     "queued": {pr: Object.assign({queued: {at: ago(9), place: 2}}, pr), props: Object.assign({queueWords: "2nd · 2 workers, both busy"}, mine)},
     "getting its code": {pr: Object.assign({queued: {at: ago(9), preparing: {what: "fetch", at: ago(6)}}}, pr), props: mine},
     "reviewing": {pr: Object.assign({background: Object.assign({progress: {step: 3, of: 6, detail: "reading the code"}}, ran)}, pr), props: mine},
+    "a step skipped": {pr: Object.assign({background: Object.assign({progress: {step: 3, of: 6, detail: "reading the code",
+      steps: ["done", "skipped", "working", "waiting", "waiting", "waiting"].map(state => ({state}))}}, ran)}, pr), props: mine},
     "1 finding": {pr: Object.assign({past, review: {findings: [{id: "f1"}]}}, pr), props: mine},
     "nothing found": {pr: Object.assign({past, review: {findings: []}}, pr), props: mine},
     "stopped": {pr: Object.assign({background: Object.assign({}, ran, {phase: "open", endedAt: ago(1)})}, pr), props: mine},

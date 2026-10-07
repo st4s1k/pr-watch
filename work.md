@@ -10,13 +10,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
-   fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
-   Pinned: after "The runner in TypeScript, step 5".
-2. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+1. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-3. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+2. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -172,3 +169,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   errors loop tries again every 2 min and gets back what it was triaging, the groom tries again at the runner's next
   pass. A change to runner/ts/ reaches the errors loop and the tests job at their next Stop and Start, not at restart
   (step 8). Live at the runners' restart.
+- **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* e54d9d2: The shipping runs in node now: the parse
+  check, the fix session, park, the push with its replay over a main that moved, the release, the fix folder and the
+  rebase session (ts ship, park, push, replay and fix-tree; runner/ts/ship.ts, syntax.ts, push.ts, release.ts,
+  rebase.ts, park.ts, the real git and files in shipworld.mjs). Each answers in a file that run-queue.sh reads; the
+  retry when node fails is common.sh's answered, shared with session, and a wrong call is no longer tried again. A
+  session that started is never run twice: a ship stops for the doctor, the loop's replay parks the next item. The ship
+  lock now holds node's own pid, so a node that dies lets go. The loop's move onto a fixed item uses the same replay, so
+  the merge drivers are named once. A park now names the files that do not parse, and park.py works again (since 12c8ffa
+  every park failed on a missing title). runner/failed-tests.py is gone. The fix and park folders are checked out by
+  force. The maintainer sees the same queue.log lines, except "the check again in 30 min" and "log" where they said "the
+  suite". Live at the runners' restart; the board reloads by itself (devboard 1.9.4, a comment only).

@@ -10,10 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
-   run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
-   without a Claude turn.
-2. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+1. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -95,3 +92,18 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   stops, the card says what it waits for, and the top line shows Pause, Stop and Start. Only a "claude -p" whose pid a
   runner wrote is ended: your own sessions are never touched. Devboard 1.8.0 (the board reloads by itself); the runner
   side is live at the runners' restart.
+- **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* 81df840: The
+  dev board no longer runs board/progress.py every 5 s: the readers moved into the board as TypeScript,
+  devboard/hooks/reader/ (a file per part: the runners' lines and processes, the item in flight, the lists, releases,
+  usage, sessions and their cost, the tests job, the tools, the stop, the errors, Stuck, which "default", the suite
+  log), typed by hooks/model.ts and read in the session through one Io made from $ (ps, git, tmux, lsof and tail as
+  before; usage.py, still Python, at most once a minute; long transcripts read on from where the last read stopped; a
+  queue.log past 4 MiB read from its end; caches written whole). You see the same board; a read of a copy of the live
+  state gave the same JSON and the same /progress lines as the old progress.py. /progress is now a board command: those
+  lines in the transcript with no Claude turn (--peek, --all, --since as before); where the board does not run,
+  /progress goes on to the progress skill. board/progress.py is a few lines that hand the skill's call to
+  devboard/progress.mjs, the same read by node; the other board/*.py files are gone, their tests ported to
+  devboard/tests/reader-*.test.ts on a made-up world. failed-tests.py's and errorstore.py's reading now has a TypeScript
+  twin in the board (noted on both sides) until the runner is TypeScript. Devboard 1.9.0: the board reloads by itself;
+  the runners never used board/, so their restart after the merge changes nothing. What waits: the progress skill
+  (pr-watch's .claude/skills/progress) can say "type /progress" instead of calling board/progress.py, whenever you want.

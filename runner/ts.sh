@@ -1,6 +1,6 @@
 # ts.sh: the runner's parts in TypeScript (runner/ts/), from bash: node found, one part run. Sourced by common.sh (ts
-# needs T, S, LOG and say; it hands the part T, S, LOG, TAG, DEV, REPO and TEST, the lane, LANE, and the lock the
-# runner holds, HELD) and devboard/check.sh; board/progress.py asks find_node too. The runner moves to TypeScript one
+# needs T, S, LOG and say; it hands the part T, S, LOG, TAG, DEV, REPO and TEST, the shipping's W, FIX and SHIPPED,
+# the lane, LANE, and the lock the runner holds, HELD) and devboard/check.sh; board/progress.py asks find_node too. The runner moves to TypeScript one
 # part at a time (specs/runner-typescript.md): a part that moved is a command of runner/ts/cli.mjs, and the bash that
 # called it calls ts instead.
 # macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
@@ -56,8 +56,8 @@ ts() {                              # ts <command> <args>: that part of the runn
   }
   ts_forget "no node "
   err=$(mktemp "${TMPDIR:-/tmp}/ts.XXXXXX")
-  T=$T S=${S:-} LOG=${LOG:-} TAG=${TAG:-} DEV=${DEV:-} REPO=${REPO:-} TEST=${TEST:-} LANE=${LANE:-} HELD=${HELD:-} \
-    "$NODE" --no-warnings "$T/runner/ts/cli.mjs" "$@" 2>"$err"; rc=$?   # the part gets the runner's folders
+  T=$T S=${S:-} LOG=${LOG:-} TAG=${TAG:-} DEV=${DEV:-} REPO=${REPO:-} TEST=${TEST:-} W=${W:-} FIX=${FIX:-} \
+    SHIPPED=${SHIPPED:-} LANE=${LANE:-} HELD=${HELD:-} "$NODE" --no-warnings "$T/runner/ts/cli.mjs" "$@" 2>"$err"; rc=$?   # the part gets the runner's folders
   if [ $rc = 0 ]; then ts_forget "$1 failed in node "   # its troubles may be said again (another part's stay said:
   else ts_say "$1 failed in node ($rc): $(first_error "$err")"   # a nap between two tries runs well)
   fi

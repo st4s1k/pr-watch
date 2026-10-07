@@ -2,30 +2,14 @@
 // ../pr-watch-test, tests/run.sh, the clocks, the switches in state/ and .tested-tag; the rest is the bug items' world
 // (world.mjs). Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { appendFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { loopWorld } from './waitsworld.mjs'
-import { bugWorld, firstLine, HANDED, logLines, readText } from './world.mjs'
+import { bugWorld, firstLine, git, logLines, ownEnv, quietGit, readText, runInto } from './world.mjs'
 
-const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on (common.sh's quiet_git)
 const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
-
-const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' })
-
-const quietGit = (folder, ...args) => {               // what git says on the tmux pane, without the SSH warnings
-  const ran = git(folder, ...args)
-  const said = ((ran.stdout ?? '') + (ran.stderr ?? '')).split('\n').filter((l) => l && !SSH_NOISE.test(l))
-  if (said.length) console.log(said.join('\n'))
-}
-
-// tests/run.sh's environment: the runner's own, without what ts handed to node (bash never passed it on)
-const runEnv = (jobs) => {
-  const env = { ...process.env, TEST_JOBS: String(jobs) }
-  for (const k of HANDED) delete env[k]
-  return env
-}
 
 // The TestsJobWorld of runner/ts/testsloop.ts
 export function testsWorld(f) {
@@ -47,14 +31,7 @@ export function testsWorld(f) {
     changed: (sha) => splitLines(git(f.test, 'diff', '--name-only', 'origin/main', sha).stdout ?? ''),
     suiteLog: (sha) => join(f.t, 'sessions', `suite-${sha.slice(0, 7)}.log`),
     run: (tests, jobs, log) => {
-      mkdirSync(dirname(log), { recursive: true })
-      const out = openSync(log, 'w')
-      let ran
-      try {
-        ran = spawnSync('tests/run.sh', tests, { cwd: f.test, env: runEnv(jobs), stdio: ['ignore', out, out] })
-      } finally {
-        closeSync(out)
-      }
+      const ran = runInto(log, 'tests/run.sh', tests, { cwd: f.test, env: ownEnv({ TEST_JOBS: String(jobs) }) })
       if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)   // it did not start: the log says why
       return logLines(log)
     },

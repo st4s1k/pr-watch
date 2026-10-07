@@ -28,7 +28,7 @@ for lane in ("queue", "bugs"):                         # the item, in the Queue 
         break
 if block is None:
     sys.exit(1)
-name = title(block)
+name = queuefile.title(block)
 slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].rstrip("-")
 
 os.makedirs(parked, exist_ok=True)

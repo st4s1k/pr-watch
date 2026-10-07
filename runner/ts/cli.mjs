@@ -10,8 +10,17 @@
 //   node cli.mjs hold <lock folder> <pid>         returns once that lock is held for that pid
 //   node cli.mjs errors-loop                      the errors loop, until Stop: PR Watch's new error records triaged
 //   node cli.mjs groom-week                       the weekly groom session, when a week went by (the feature runner)
-// All but the first read the runner's folders from the environment, as ts passes them. A wrong call says how and
-// exits 2.
+//   node cli.mjs ship <sha> <answer file>         the parse check, a fix session, push, release: shipped, parked or
+//                                                 stopping
+//   node cli.mjs park <sha|-> <why> <title> <answer file>   the item under Waiting for the maintainer: parked or not
+//                                                 parked ('' title: the one <sha>'s subject names)
+//   node cli.mjs push <sha> <answer file>         push and release, under the ship lock: pushed or not pushed
+//   node cli.mjs replay <folder> <sha> <onto> <from> <answer file>   <from>..<sha> onto <onto>, checked out in that
+//                                                 folder: its new sha, or failed
+//   node cli.mjs fix-tree <sha> <answer file>     the fix folder clean at <sha>: ready or failed
+// All but the first read the runner's folders from the environment, as ts passes them; the shipping writes its answer,
+// one line, in the file named last (while a session of its runs: that session's answer file; node failing then, the
+// bash side does not run it again). A wrong call says how and exits 2.
 import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs, queueFlakes } from './bugitems.ts'
@@ -25,6 +34,11 @@ import { sessionWorld } from './sessionworld.mjs'
 import { isTestsJobStep, TESTS_JOB_STEPS } from './testsjob.ts'
 import { testsJob } from './testsloop.ts'
 import { testsWorld } from './testsworld.mjs'
+import { park } from './park.ts'
+import { pushAndRelease } from './push.ts'
+import { replay } from './rebase.ts'
+import { ship } from './ship.ts'
+import { shipWorld } from './shipworld.mjs'
 import { nap, ready } from './waits.ts'
 import { lockWorld } from './lockworld.mjs'
 import { waitsWorld } from './waitsworld.mjs'
@@ -34,10 +48,17 @@ const USAGE = ['usage: node cli.mjs tests-state <file> <' + TESTS_JOB_STEPS.join
   '       node cli.mjs queue-bugs <tag> <suite log>', '       node cli.mjs queue-flakes <sha> <suite log>',
   '       node cli.mjs tests-job', '       node cli.mjs session <label> <folder> <end file> <prompt>',
   '       node cli.mjs ready [file]', '       node cli.mjs nap <seconds> [file]',
-  '       node cli.mjs hold <lock folder> <pid>', '       node cli.mjs errors-loop', '       node cli.mjs groom-week'
+  '       node cli.mjs hold <lock folder> <pid>', '       node cli.mjs errors-loop', '       node cli.mjs groom-week',
+  '       node cli.mjs ship <sha> <answer file>', '       node cli.mjs park <sha|-> <why> <title> <answer file>',
+  '       node cli.mjs push <sha> <answer file>', '       node cli.mjs replay <folder> <sha> <onto> <from> <answer file>',
+  '       node cli.mjs fix-tree <sha> <answer file>'
 ].join('\n')
 const RUNNER = ['T', 'S', 'LOG']                    // what a session and the waits need: the tools runner has no more
 const IN_REPO = [...RUNNER, 'REPO']                 // what a session in ../pr-watch needs: the errors loop, the groom
+const SHIPPING = [...IN_REPO, 'DEV', 'W', 'FIX', 'SHIPPED']   // what the shipping needs
+
+const shipping = (end) => shipWorld(folders(process.env, SHIPPING), end)
+const answer = (file, said) => writeFileSync(file, said + '\n')
 
 const args = process.argv.slice(3)
 const wrong = () => {
@@ -97,6 +118,36 @@ switch (process.argv[2]) {
     if (args.length) wrong()
     await groomWeek(groomWorld(folders(process.env, IN_REPO)))
     break
+  case 'ship': {
+    const [sha, end] = args
+    if (!sha || !end || args.length > 2) wrong()
+    answer(end, await ship(shipping(end), sha))
+    break
+  }
+  case 'park': {
+    const [sha, why, title, end] = args
+    if (!sha || !why || title === undefined || !end || args.length > 4) wrong()
+    answer(end, park(shipping(end), sha, why, title) ? 'parked' : 'not parked')
+    break
+  }
+  case 'push': {
+    const [sha, end] = args
+    if (!sha || !end || args.length > 2) wrong()
+    answer(end, (await pushAndRelease(shipping(end), sha)) ? 'pushed' : 'not pushed')
+    break
+  }
+  case 'replay': {
+    const [dir, sha, onto, from, end] = args
+    if (!dir || !sha || !onto || !from || !end || args.length > 5) wrong()
+    answer(end, (await replay(shipping(end), dir, sha, onto, from)) || 'failed')
+    break
+  }
+  case 'fix-tree': {
+    const [sha, end] = args
+    if (!sha || !end || args.length > 2) wrong()
+    answer(end, shipping(end).fixTree(sha) ? 'ready' : 'failed')
+    break
+  }
   default:
     wrong()
 }

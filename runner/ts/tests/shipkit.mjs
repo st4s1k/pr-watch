@@ -1,0 +1,104 @@
+// A made-up shipping world for the tests of runner/ts/ship.ts and the parts it calls (syntax, release, rebase, push,
+// park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
+// which a test changes before the call. Everything goes well unless a test says otherwise.
+export const FIX = '/w/pr-watch-fix'
+export const DEV = '/w/pr-watch-dev'
+export const SHIP = '/w/pr-watch-ship'
+export const PARK = '/w/pr-watch-park'
+
+export function shipKit() {
+  const step = (s) => w.steps.push(s)
+  const w = {
+    fix: FIX, dev: DEV, ship: SHIP, park: PARK,
+    steps: [], said: [], slept: [], tasks: [], written: {},
+    files: {},                                       // sha → { path: text }; a path with null: the item removed it
+    moved: false,                                    // main moved since the item's base: no sha is on top of it
+    rebases: [],                                     // git's rebase at each try, true when none left
+    sessions: [],                                    // each session's end ({ result, limited, offline }), in order
+    pushes: [],                                      // each push, true when none left
+    changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
+    tag: 'v1.2.3',
+    cuts: true,
+    base: [],                                        // the item's base commits ({ sha, subject })
+    clashes: [],                                     // the shas of those that clash when picked
+    item: { name: 'First item.', slug: 'first-item' },
+    parked: true,                                    // the park's commit pushed
+    at: {},                                          // the sha checked out in each folder
+    say: (line) => w.said.push(line),
+    sleep: (s) => w.slept.push(s),
+    session: async (task, label) => {
+      step(`session ${label}`)
+      w.tasks.push(task)
+      return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, ...w.sessions.shift() }
+    },
+    hold: () => step('hold'),
+    letGo: () => step('let go'),
+    fetch: () => step('fetch'),
+    isAncestor: (a, b) => !w.moved || b.endsWith("'") || b === 'settled',   // a rebased sha ends in '
+    mergeBase: () => 'fork',
+    head: (dir) => w.at[dir] ?? '',
+    checkout: (dir, sha) => {
+      step(`checkout ${dir} ${sha}`)
+      w.at[dir] = sha
+      return true
+    },
+    fixTree: (sha) => {
+      step(`fix tree ${sha}`)
+      w.at[FIX] = sha
+      return true
+    },
+    rebase: (dir, sha, onto, from) => {
+      step(`rebase ${dir} ${sha} onto ${onto} from ${from}`)
+      const went = w.rebases.shift() ?? true
+      w.at[dir] = went ? `${sha}'` : sha
+      return went
+    },
+    conflicts: () => ['CHANGELOG.md', 'app/x.py'],
+    abort: (dir) => step(`abort ${dir}`),
+    changed: (sha) => Object.keys(w.files[sha] ?? {}),
+    fileAt: (sha, path) => w.files[sha]?.[path] ?? null,
+    parse: (parser, path, text) => {
+      step(`parse ${parser} ${path}`)
+      return text.includes('BROKEN') ? { ok: false, said: `${path}: invalid syntax\n` } : { ok: true, said: '' }
+    },
+    syntaxLog: (sha) => `/t/sessions/syntax-${sha.slice(0, 7)}.log`,
+    write: (path, text) => {
+      w.written[path] = text
+    },
+    shipTree: () => step('ship tree'),
+    push: (sha) => {
+      step(`push ${sha}`)
+      return w.pushes.shift() ?? true
+    },
+    shipped: (sha) => step(`shipped ${sha}`),
+    mainHead: () => 'main0',
+    newestTag: () => w.tag,
+    changelogAt: () => w.changelog,
+    cut: (version) => {
+      step(`cut ${version}`)
+      return w.cuts
+    },
+    releaseLog: (version) => `/t/sessions/release-${version}.log`,
+    subject: () => 'First item. What it does.',
+    parkTree: () => {
+      step('park tree')
+      w.at[PARK] = 'parked0'
+      return true
+    },
+    baseCommits: () => w.base,
+    keep: (sha) => {
+      step(`keep ${sha}`)
+      return !w.clashes.includes(sha)
+    },
+    parkItem: (subject, why, build) => {
+      step(`park.py ${subject} · ${why} · ${build}`)
+      return w.item
+    },
+    markParked: (slug, sha) => step(`refs/parked/${slug} ${sha}`),
+    commitParked: (name) => {
+      step(`commit parked ${name}`)
+      return w.parked
+    },
+  }
+  return w
+}

@@ -1,0 +1,88 @@
+// A built item shipped (runner/ts/ship.ts) on a made-up world: the parse check, then the push and the release; one
+// fix session in the fix folder when it does not parse, its sha checked again; still failing, or a fix session that
+// did not finish: parked (stopping when the park cannot); the usage limit: the check again in 30 min, never parked.
+// The bash side: devboard/tests/test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+//   node --test runner/ts/tests/*.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { fixPrompt, LIMIT_WAIT, ship } from '../ship.ts'
+import { shipKit } from './shipkit.mjs'
+
+const BUILT = 'built00aaa'
+const FIXED = 'fixed00bbb'
+
+function world(built = { 'a.py': 'x = 1\n' }, fixed = { 'a.py': 'x = 1\n' }) {
+  const w = shipKit()
+  w.files[BUILT] = built
+  w.files[FIXED] = fixed
+  return w
+}
+
+test('it parses: pushed and released under the ship lock, no session', async () => {
+  const w = world()
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.steps, ['parse python a.py', 'hold', 'fetch', `push ${BUILT}`, `shipped ${BUILT}`, 'fetch',
+    'cut v1.3.0', 'let go'])
+})
+
+test('it does not parse: one fix session in the fix folder, its sha checked again and shipped', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' })
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.steps.slice(0, 5), ['parse python a.py', `fix tree ${BUILT}`, 'session fix', 'parse python a.py',
+    'hold'])
+  assert.ok(w.steps.includes(`push ${FIXED}`))
+  assert.equal(w.tasks[0], fixPrompt(BUILT, '/t/sessions/syntax-built00.log', 'pr-watch-fix', 'pr-watch-dev'))
+})
+
+test('still failing after the fix session: parked, its files named (3 at most); nothing pushed', async () => {
+  const broken = { 'a.py': 'BROKEN', 'b.py': 'BROKEN', 'c.sh': 'BROKEN', 'd.sh': 'BROKEN' }
+  const w = world({ 'a.py': 'BROKEN\n' }, broken)
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.ok(w.steps.includes(`park.py First item. What it does. · it still does not parse after a fix session (a.py ` +
+    `b.py c.sh; log /t/sessions/syntax-fixed00.log) · fixed00`))
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+})
+
+test('still failing and the park could not: stopping, said', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  w.item = null
+  assert.equal(await ship(w, BUILT), 'stopping')
+  assert.equal(w.said.at(-1), '  still failing after a fix session: stopping')
+})
+
+test('a fix session that did not finish: parked with its result line, or that there was none', async () => {
+  for (const [result, said] of [['FAILED fix · no idea', 'FAILED fix · no idea'], ['', 'no result line']]) {
+    const w = world({ 'a.py': 'BROKEN\n' })
+    w.sessions = [{ result }]
+    assert.equal(await ship(w, BUILT), 'parked')
+    assert.ok(w.steps.includes(`park.py First item. What it does. · the fix session did not finish (${said}); log ` +
+      '/t/sessions/syntax-built00.log · built00'))
+  }
+})
+
+test('the usage limit stopped the fix session: the check again in 30 min, with a fix session of its own', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' })
+  w.sessions = [{ limited: true }, { result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.slept, [LIMIT_WAIT])
+  assert.equal(w.steps.filter((s) => s === 'session fix').length, 2)
+  assert.ok(w.said.includes('  the usage limit stopped the fix session: the check again in 30 min'))
+})
+
+test('the push could not: stopping', async () => {
+  const w = world()
+  w.moved = true
+  w.rebases = [false, false]
+  assert.equal(await ship(w, BUILT), 'stopping')
+})
+
+test("the fix session's task names its folder, the build folder and its one last line", () => {
+  const task = fixPrompt('abc', '/t/x.log', 'pr-watch-bugfix', 'pr-watch-bugs')
+  assert.match(task, /^Scripts of commit abc do not parse \(log: \/t\/x\.log\)\. /)
+  assert.match(task, /The commit is checked out in \.\.\/pr-watch-bugfix: fix the syntax there/)
+  assert.match(task, /Do not touch \.\.\/pr-watch-bugs: the next item is being built in it, /)
+  assert.match(task, /End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>\.$/)
+})

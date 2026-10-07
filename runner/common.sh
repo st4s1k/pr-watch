@@ -17,12 +17,20 @@ quiet_git() {                       # git, without the SSH warnings; git's own e
 }
 . "$T/runner/ts.sh"                 # ts: the runner's parts in TypeScript (runner/ts/), by node
 
+answered() {                        # answered <file> <command> <args>: ts <command> <args> until node answered in <file>
+  local rc                          # (or began to: a session that started is never run again). Node failing before:
+  while :; do                       # said once (ts), again in 2 min; a wrong call (2) is not tried again
+    ts "${@:2}"; rc=$?
+    [ $rc = 0 ] || [ $rc = 2 ] || [ -s "$1" ] && return 0
+    sleep 120
+  done
+}
+
 session() {                         # session <prompt file or text> <label>: one headless Claude session (runner/ts/session.ts:
   local end                         # once ready; cut off by the network or a Pause, it goes on in the same session; the
   end=$(mktemp "${TMPDIR:-/tmp}/session.XXXXXX")   # lane's model, effort and workflows). Sets RESULT, its last READY,
-  until ts session "$2" "${SESSION_DIR:-$REPO}" "$end" "$1" || [ -s "$end" ]; do   # WAITING, FAILED or PARKED line;
-    sleep 120                       # LAST_OUT, its answer file; CUT: limited, offline or both. Node failing before
-  done                              # the session started: said once (ts), again in 2 min
+  answered "$end" session "$2" "${SESSION_DIR:-$REPO}" "$end" "$1"   # WAITING, FAILED or PARKED line; LAST_OUT, its
+                                    # answer file; CUT: limited, offline or both
   { IFS= read -r LAST_OUT; IFS= read -r RESULT; IFS= read -r CUT; } < "$end"
   rm -f "$end"
 }

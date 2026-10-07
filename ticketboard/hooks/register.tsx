@@ -93,11 +93,11 @@ async function spinFrame($: EngineInterface) {
   }
 }
 
-// The story picked in this session: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a
-// resume (the maintainer, 2026-10-07: "persist the state of the opened story"); and names the session (rename.ts)
+// The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
 const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 async function keepPick($: EngineInterface) {
-  if (board.data && board.data.ok && board.data.story.key !== board.named) board.nameDue = board.named = board.data.story.key
+  const name = board.data && board.data.ok ? board.data.story.code || board.data.story.key : ''   // the title's ABC-7:, else the key
+  if (name && name !== board.named) board.nameDue = board.named = name
   if (!sessionOf()) return
   try {
     await $.store.set('pick:' + sessionOf(), board.pinned)

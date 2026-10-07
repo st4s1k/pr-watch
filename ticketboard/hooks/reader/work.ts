@@ -140,7 +140,7 @@ export function parseWork(text: string): Work {
   const secs = sections(text)
   const head = secs[0]![1]
   const h1 = head.find((l) => l.startsWith('# ')) || '# '
-  const m = /^#\s+([A-Z][A-Z0-9]+-\d+)\s*[—–-]\s*(?:([A-Z]+-\d+):\s*)?(.*)/.exec(h1)
+  const m = /^#\s+([A-Z][A-Z0-9]+-\d+)\s*[—–-]\s*(?:([A-Z][A-Z0-9]*-\d+):\s*)?(.*)/.exec(h1)
   const at = head.indexOf(h1)
   const meta = at >= 0 ? head.slice(at + 1).find((l) => l.trim()) || '' : ''
   const order: string[] = []

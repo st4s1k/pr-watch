@@ -77,7 +77,7 @@ export type BugRunner = Runner & { state: string }
 export type QueueItem = { n: number; title: string; size: string; kind: string; building: boolean }
 export type Flaky = { time: string; commit: string; test: string }
 
-// The weekly groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
+// The daily groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
 export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[]; groom?: Groom | null }

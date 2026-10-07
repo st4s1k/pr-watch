@@ -8,7 +8,7 @@ const AFTER_END: Record<string, string> = {
   fix: 'The runner parks the item it was fixing.',
   doctor: 'The watchdog leaves the runner stopped for you.',
   triage: 'Its error records come again in the next batch.',
-  groom: 'The weekly groom ends; what it dropped stays, the rest waits for next week.',
+  groom: 'The daily groom ends; what it dropped stays, the rest waits for tomorrow.',
 }
 const AFTER_END_BUGS: Record<string, string> = {
   build: 'The bug runner stops; the watchdog does not start it again.',

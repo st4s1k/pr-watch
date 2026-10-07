@@ -1,4 +1,4 @@
-// Waiting on the side: the inbox, flaky tests, parked items, the watchdog's doctors and what the weekly groom asks
+// Waiting on the side: the inbox, flaky tests, parked items, the watchdog's doctors and what the daily groom asks
 // you about; each a label, a count in a tinted box, one line of what it is
 import type { BoardData } from '../model.ts'
 import { pad, padStart, shortTest, width as textWidth, type TextSeg } from '../text.ts'
@@ -34,7 +34,7 @@ export function Waiting({ data: d, width }: { data: BoardData; width: number }) 
         q.parked.length ? q.parked.join(' · ') : 'nothing waits for you', q.parked.length ? { c: 'warning' } : { d: true })}
       {row('doctors', 'Doctors', doctors, wd.doctors >= wd.doctors_max ? 'red' : wd.doctors ? 'amber' : 'green', wd.last || 'none in 12 h')}
       {row('groom', 'Groom', asks.length, asks.length ? 'amber' : 'grey', asks.length ? 'asks: ' + asks.map((a) => a.title).join(' · ')
-        : groom ? groom.dropped + ' dropped ' + groom.when : 'no weekly look yet', asks.length ? { c: 'warning' } : { d: true })}
+        : groom ? groom.dropped + ' dropped ' + groom.when : 'no daily look yet', asks.length ? { c: 'warning' } : { d: true })}
     </BoardCard>
   )
 }

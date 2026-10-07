@@ -66,6 +66,8 @@ state with the board.
    triaging when it starts, so a node that died mid-batch loses nothing. `groom_week` without node is said once and
    tried at the runner's next pass; `.groomed` is written before the session, so one that dies is not run again that
    week. "Once a week" is now 7 full days (the bash's `find -mtime -7` rounds the days up: it groomed after 6).
+   Later on 2026-10-07 the maintainer made it once a day ("once a week is too slow", then "ok" to once a day): 24 h
+   between two groom sessions, the part `ts groom-week` renamed `ts groom-day`.
    errorwatch.py and groom.py stay Python; groom.py is executable now, as the groom prompt runs it. The two loops
    in node, the tests job and the errors loop, share `until_stop` (run-queue.sh) and `loopWorld` (waitsworld.mjs).
    A loop in node keeps the TypeScript it started with: a change to `runner/ts/` reaches the errors loop and the
@@ -108,8 +110,8 @@ state with the board.
    Node failing in the loop itself waits for the item being shipped and pushes the queue change first. The queue
    change a pass took (the inbox, the order) is never lost: a build cut off builds again on it, and a loop that ends,
    waits for a bug or stops without building on it pushes it (bash lost it: the inbox files were in inbox/done/
-   already). ts hands each part its STOP file (STOP), so bash and node name it once. The weekly groom runs in the loop
-   (`ts groom-week` stays, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
+   already). ts hands each part its STOP file (STOP), so bash and node name it once. The daily groom runs in the loop
+   (`ts groom-day` stays, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
    `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own
    pid. Gone, as nothing calls them any more: run-queue.sh's `first_item` and `replay`, common.sh's `ready`, `hold`,
@@ -128,7 +130,7 @@ state with the board.
    the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
-   (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-week, replay, fix-tree,
+   (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-day, replay, fix-tree,
    tools-watch, save-queue); `ship <sha> [answer file]` is one command for both (the ship beside the next build names its answer
    file). The answer files and the end files the bash read are gone, with them the bash retries: node runs the whole
    runner, so a node that went away no longer matters mid-run. The runner's folders come from where cli.mjs is, $HOME

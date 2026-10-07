@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""buildcost.py [since]: each runner build session's own time and cost, for comparing builds (the workflows trial,
+2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). Never queue.log's "M units
+since": that counts every session on the Mac at once. A build's own cost is its transcript
+(~/.claude/projects/-Users-skim-Workspace-pr-watch/<sid>.jsonl, the sid in sessions/<answer>.sid) plus its
+subagents' and workflow agents' (<sid>/**/*.jsonl), in usage.py's units; its time from its first reply to its last.
+
+    usage/buildcost.py 20261007-0148    the build sessions whose answer file starts at or after that stamp
+"""
+import glob, json, os, sys, datetime
+T = os.path.expanduser("~/Workspace/pr-watch-tools")
+sys.path.insert(0, os.path.join(T, "usage"))
+import usage as U
+P = os.path.expanduser("~/.claude/projects/-Users-skim-Workspace-pr-watch")
+since = sys.argv[1] if len(sys.argv) > 1 else "20261006"
+rows = []
+for sidf in sorted(glob.glob(os.path.join(T, "sessions", "*-build.txt.sid"))):
+    base = sidf[:-4]
+    if os.path.basename(base)[:8] < since[:8] or os.path.basename(base) < since: continue
+    sids = [l.strip() for l in open(sidf) if l.strip()]
+    sid = sids[-1]
+    main = os.path.join(P, sid + ".jsonl")
+    if not os.path.exists(main): continue
+    r = U.replies(main)
+    subs = glob.glob(os.path.join(P, sid, "**", "*.jsonl"), recursive=True)
+    sr = [x for f in subs for x in U.replies(f)]
+    times = sorted(t for t, _, _ in r + sr)
+    t0 = datetime.datetime.fromisoformat(times[0].replace("Z", "+00:00")); t1 = datetime.datetime.fromisoformat(times[-1].replace("Z", "+00:00"))
+    how = open(base + ".how").read().splitlines() if os.path.exists(base + ".how") else ["?", "?"]
+    try: ans = (open(base).read().strip().splitlines() or ["(no answer)"])[-1]
+    except OSError: ans = "(running)"
+    title = ans.split(" ", 2)[2][:60] if ans.startswith("READY") else ans[:60]
+    rows.append((os.path.basename(base)[:15], how[1] if len(how) > 1 else "?", how[0], round((t1 - t0).total_seconds() / 60),
+                 round(sum(u for _, u, _ in r) / 1e6, 2), round(sum(u for _, u, _ in sr) / 1e6, 2), len(subs), title))
+for row in rows:
+    print("%s %-6s %-36s %3d min  main %5.2f M  sub %5.2f M (%d files)  %s" % row)

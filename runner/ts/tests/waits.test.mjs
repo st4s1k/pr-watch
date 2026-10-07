@@ -47,7 +47,7 @@ test('Stop now holds a session back unless the runner holds a lock; Stop after t
   assert.equal(ready(world({ stopped: '2026-10-07T10:00:00 after' }), '', ''), true)
 })
 
-test("Stop now is read from STOPPED's first line only, as stop.sh's stopping_now", () => {
+test("Stop now is read from STOPPED's first line only", () => {
   assert.equal(stopsNow('2026-10-07T10:00:00 now\n'), true)
   assert.equal(stopsNow('2026-10-07T10:00:00 after\nnow'), false)
   assert.equal(stopsNow('now'), false)                              // no time first

@@ -2,8 +2,8 @@
 // (waits.ts); one the network or a Pause cut off goes on in the same session when it is green again (at most 6
 // times). Its model, effort and workflows: the dev board's for the runner's lane (state/sessions.json, read once: a
 // session keeps them to its end; "default": no --model, no --effort, Claude Code's own). Its answer, the last READY,
-// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to the bash that called it.
-// Pure: the runner's world comes in as a SessionWorld, the real one from cli.mjs (sessionworld.mjs).
+// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller.
+// Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { ready, type WaitsWorld } from './waits.ts'
 
@@ -18,7 +18,7 @@ export type SessionWorld = WaitsWorld & {
   now(): Date
   settings(): Settings                              // this lane's, from runner/settings.py <lane> --says-default
   answerFile(label: string): string                 // a new answer file: sessions/<time>-<label>.txt
-  started(answer: string): void                     // tells the bash side a session started (common.sh session)
+  started(answer: string): void                     // names the session in its caller's end file (the ship beside)
   write(path: string, text: string): void
   read(path: string): string                        // '' when none
   claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
@@ -76,7 +76,7 @@ export function settingsOf(said: string): Settings {
 // The time the session started, as usage.py --since takes it: 2026-10-07T12:30:00Z
 export const sinceOf = (at: Date) => at.toISOString().replace(/\.\d+Z$/, 'Z')
 
-// The session's end as the bash side reads it (common.sh session): its answer file, its result line, then the words
+// The session's end in the part's end file (node cli.mjs session): its answer file, its result line, then the words
 // limited and offline when they hold
 export const endLines = (end: SessionEnd) => [end.answer, end.result,
   [end.limited ? 'limited' : '', end.offline ? 'offline' : ''].filter(Boolean).join(' ')].join('\n') + '\n'

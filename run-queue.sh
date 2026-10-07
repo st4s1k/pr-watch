@@ -3,7 +3,7 @@
 #   run-queue.sh start [sha]  start it in tmux session pr-watch-queue (watch: tmux attach -t pr-watch-queue);
 #                             with a sha: test and ship that built commit first
 #   run-queue.sh stop         stop the three runners after the item each runs now (stop-bugs, stop-tools: that one only)
-#   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/stop.sh); start
+#   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
 #   run-queue.sh restart      each runner that runs stops after its item and starts again at once (new runner scripts)
 #   run-queue.sh status       running or not, and the log's last lines
@@ -17,12 +17,13 @@
 #   run-queue.sh pause|resume the dev board's Pause and Resume: the Claude sessions stop now and go on at Resume
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
+# The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first
+# node that runs .ts files, 22.18 or newer), whose commands are runner/ts/commands.mjs (specs/runner-typescript.md).
 # Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again every 30 min); a session builds and commits
 # the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
-# one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The loop
-# runs in node (runner/ts/buildloop.ts, its inbox runner/ts/inbox.ts), the shipping too (runner/ts/ship.ts and the
-# parts it calls).
+# one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The loop:
+# runner/ts/buildloop.ts, its inbox runner/ts/inbox.ts; the shipping: runner/ts/ship.ts and the parts it calls.
 # The tests job (tmux pr-watch-tests, beside the builds; the maintainer, 2026-10-06: "tests can be a separate parallel
 # job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
 # release tag in ../pr-watch-test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
@@ -36,12 +37,14 @@
 # over what the other pushed.
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I
 # hoped it would be automated", then a third runner): the tools' own queue (work.md), one item at a time, in a worktree
-# of the tools, merged into the tools' main; its queue.log lines start "[tools] "; it shares session() and the waits
-# (runner/common.sh), the start, stop and restart here, and the watchdog (tools_watch).
+# of the tools, merged into the tools' main; its queue.log lines start "[tools] "; it shares the session and the waits
+# (runner/ts/session.ts, waits.ts), the start, stop and restart (runner/ts/control.ts, restart.ts), and the watchdog
+# (runner/ts/watchdog.ts).
 # It stops when the queue
 # is empty, when STOP exists, when an item does not move twice, or after two parked items in a row. A session stopped
-# by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog) gives
-# any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h), then starts it again.
+# by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog,
+# runner/ts/watchdog.ts) gives any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h),
+# then starts it again.
 # One line per step in queue.log, with each session's cost.
 # Each Claude session takes its lane's settings from the dev board (state/sessions.json, runner/settings.py) as it
 # starts: --model, --effort, and with workflows on a build may run its review as one workflow.
@@ -62,244 +65,7 @@
 # dev board's Errors card); after READY the records are acknowledged in PR Watch, otherwise they come again in the
 # next batch. Its queue.log lines start "errors: ". It runs in node (runner/ts/errorsloop.ts).
 set -u
-T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the code in runner/, board/, usage/ and hooks/
-S="$T/state"; mkdir -p "$S"         # what the runners write as they run (not in git): the logs, the marks, gate.json
-W="$HOME/Workspace"
-REPO="$W/pr-watch"; DEV="$W/pr-watch-dev"; TEST="$W/pr-watch-test"   # the shipping's folders (../pr-watch-ship,
-                                    # ../pr-watch-release, ../pr-watch-park): runner/ts/shipworld.mjs
-LOG="$S/queue.log"; STOP="$S/STOP"
-LANE=${LANE:-}                      # "": the feature runner (the Queue); bugs: the bug runner (the Bugs); tools: runner/tools-runner.sh
-if [ "$LANE" = bugs ]; then         # the lane's inbox, list and queue folder: runner/ts/buildworld.mjs
-  DEV="$W/pr-watch-bugs"; FIX="$W/pr-watch-bugfix"; SHIPPED="$S/.shipped-bugs"; STOP="$S/STOP-bugs"; TAG="[bugs] "
-else
-  FIX="$W/pr-watch-fix"; SHIPPED="$S/.shipped"; TAG=""
-fi
-. "$T/runner/common.sh"               # say, run_loop, session, limited, offline, nap, ts: shared with the tools runner
-. "$T/runner/stop.sh"                 # Stop and Start: stop_all, stop_wait, start_again
-
-answer() {                          # answer <command> <args>: that part by node (ts), handed last a file for its one-line
-  local end                         # answer (common.sh answered); sets ANSWER. Node failing after a session of its
-  end=$(mktemp "${TMPDIR:-/tmp}/answer.XXXXXX")   # started: that session's answer file, never run again
-  answered "$end" "$@" "$end"
-  ANSWER=$(head -1 "$end"); rm -f "$end"
-}
-
-push_and_release() {                # the doctor's push: <sha> pushed and released under the ship lock (ts push:
-  answer push "$1"; [ "$ANSWER" = pushed ]   # runner/ts/push.ts, its release runner/ts/release.ts)
-}
-
-fix_tree() {                        # a clean worktree at <sha> for a fix session: ../pr-watch-fix (../pr-watch-bugfix)
-  answer fix-tree "$1"; [ "$ANSWER" = ready ]
-}
-
-tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
-  ts tests-state "$S/tests-job.json" "$1" "${2:-}" "${3:-}"   # (runner/ts/testsjob.ts)
-}
-
-queue_bugs() {                      # queue_bugs <tag> <log>: each test that still fails alone becomes an S · bug item
-  ts queue-bugs "$1" "$2"           # (at most 8; runner/ts/bugitems.ts)
-}
-
-until_stop() {                      # until_stop <command> <words>: a part that runs in node until Stop (ts <command>); a
-  until ts "$1"; do                 # node that fails or is not there is said once (ts), and tried again in 2 min; Stop
-    nap 120 "$S/STOPPED"            # meanwhile ends it with <words> in queue.log
-    [ -f "$S/STOPPED" ] && { say "$2"; return 0; }
-  done
-}
-
-tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds (ts tests-job:
-  until_stop tests-job "tests: stopped by you"   # runner/ts/testsloop.ts, its suite runner/ts/suite.ts)
-}
-
-errors_loop() {                     # the errors loop (tmux pr-watch-errors): every 2 min, unless paused or the health check
-  TAG="errors: "                    # is red, PR Watch's new error records; a batch gets one triage session (ts
-  until_stop errors-loop "stopped by you"   # errors-loop: runner/ts/errorsloop.ts); what it was triaging when node
-}                                   # failed comes again
-
-park() {                            # park <sha|-> <why> [title]: the item leaves the queue for WORK.md's Waiting for the
-  answer park "$1" "$2" "${3:-}"    # maintainer, its base's queue changes with it (ts park: runner/ts/park.ts); 1 when
-  [ "$ANSWER" = parked ]            # it could not
-}
-
-ship() {                            # ship <sha>: the parse check, one fix session when it fails, push, release (ts ship:
-  answer ship "$1"                  # runner/ts/ship.ts); 2: parked, 1: stopping
-  case "$ANSWER" in shipped) return 0 ;; parked) return 2 ;; esac
-  return 1
-}
-
-save_queue() {                      # save_queue <base>: a build that did not finish must not lose the inbox items applied
-  ts save-queue "$1"                # in its base: pushed when it is one WORK.md-only commit on main (Stop's end,
-}                                   # runner/stop.sh; ts save-queue: runner/ts/inbox.ts)
-
-loop() {                            # the feature or bug runner's loop (LANE), by node until it ends (ts build-loop:
-  run_loop "stopped (STOP file)" build-loop ${FIRST:+"$FIRST"}   # runner/ts/buildloop.ts, the inbox runner/ts/inbox.ts);
-}                                   # FIRST: a built commit shipped first while the next item builds on it
-
-last_stop() {                       # the runner's last stop line in queue.log, "<line number>:<line>": not the watchdog's own
-  grep -n -E '^[0-9-]{10} [0-9:]{5} ([^ ].*)?(stopping|stopped \(STOP|the queue is empty)' "$LOG" \
-    | grep -v -E '^[0-9]+:[0-9-]{10} [0-9:]{5} ((watchdog|errors|groom): |\[tools\] |(\[bugs\] )? +groomed)' | tail -1
-}                                   # words, an error record's, a groomed title or the tools runner's (tools_watch has those)
-
-tools_watch() {                     # the tools runner gone with no stop of its own: started again (at most 3 times in 12 h),
-  local line now tries              # as the runner is after its doctor; one that stopped with a reason ("stopping: …") or by
-  tmux has-session -t pr-watch-tools-runner 2>/dev/null && return 0    # STOP-tools is left as it is (the board shows it),
-  [ -f "$S/STOPPED" ] && return 0                                       # and every one after the dev board's Stop
-  ls "$S"/.restart-* >/dev/null 2>&1 && return 0                       # a restart starts it again
-  line=$(grep -E '^[0-9-]{10} [0-9:]{5} \[tools\] ' "$LOG" 2>/dev/null | tail -1)
-  [ -z "$line" ] || [ "$line" = "$(cat "$S/.watchdog-tools-seen" 2>/dev/null)" ] && return 0   # never started, or seen
-  printf '%s\n' "$line" > "$S/.watchdog-tools-seen"
-  case "${line:25}" in "stopped (STOP-tools"*|"stopping"*|"no progress on"*) return 0 ;; esac
-  touch "$S/.watchdog-tools-tries"; now=$(date +%s)
-  tries=$(awk -v t=$((now - 43200)) '$1 > t' "$S/.watchdog-tools-tries" | wc -l | tr -d ' ')
-  [ "$tries" -ge 3 ] && { say "watchdog: the tools runner stopped a 4th time in 12 h: left for the maintainer"; return 0; }
-  echo "$now" >> "$S/.watchdog-tools-tries"
-  say "watchdog: the tools runner stopped with no word of its own (last: ${line:25}): starting it again"
-  "$T/run-queue.sh" start-tools >/dev/null
-}
-
-watch() {                           # the watchdog: a stop that is not the maintainer's (STOP) or the end (an empty queue)
-  local line n seen now tries       # gets one doctor session, at most 3 in 12 h, then the runner starts again; a doctor
-  touch "$S/.watchdog-tries"        # is no build: no usage gate, only the account's limit; what stopped before it started
-  last_stop | cut -d: -f1 > "$S/.watchdog-seen"   # is settled by whoever started it
-  while :; do                       # (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are
-    sleep 60                        # resolved, problems like these, when I clear the session and go to sleep")
-    [ -f "$S/STOPPED" ] && exit 0   # the dev board's Stop: nothing is started again
-    tools_watch
-    tmux has-session -t pr-watch-queue 2>/dev/null && continue
-    pgrep -f "run-queue.sh (push|ship|fix|park)" >/dev/null && continue   # a step by hand runs
-    line=$(last_stop); n=${line%%:*}; line=${line#*:}; seen=$(cat "$S/.watchdog-seen")
-    { [ -z "$n" ] || [ "$n" -le "${seen:-0}" ]; } && continue
-    echo "$n" > "$S/.watchdog-seen"
-    case "$line" in *"stopped (STOP"*|*"the queue is empty"*) exit 0 ;; esac   # the maintainer's, or done: the Mac may sleep
-    now=$(date +%s); tries=$(awk -v t=$((now - 43200)) '$1 > t' "$S/.watchdog-tries" | wc -l | tr -d ' ')
-    [ "$tries" -ge 3 ] && { say "watchdog: 3 doctor sessions in 12 h: left for the maintainer"; exit 1; }
-    echo "$now" >> "$S/.watchdog-tries"
-    say "watchdog: the runner stopped (${line:17}): a doctor session settles it"
-    session "The pr-watch queue runner stopped. Its last word in $LOG: \"$line\". The log's last 40 lines:
-$(tail -40 "$LOG")
-
-You are a fresh pr-watch session started by the runner's watchdog. Nobody is watching: the maintainer sleeps and wants the queue to go on by morning (\"I want to be sure that work is done, and problems are resolved\"). Read $T/README.md, $T/run-queue.sh and WORK.md's Rules for building, then find why it stopped and settle it the way the maintainer would. You may: rebase a built commit onto main in ../pr-watch-fix (keep both sides' intent; where both changed the same words for the same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in ../pr-watch-fix (TEST_JOBS=4, foreground; ../pr-watch-test belongs to the tests job, which runs the full suite on each release by itself); fix the item's code or a test in ../pr-watch-fix and amend; ship a commit whose scripts parse with '$T/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with '$T/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the suite but passes 3 of 3 alone is a flake: it does not block, name it. Never push to main any other way, never force-push, never touch the installed app, its LaunchAgent, real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start the runner (the watchdog does); do not edit the tools' scripts (say what should change). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a built item, rebased onto main, to test and ship first> doctor · <what you did>, or READY - doctor · <what you did> (the queue goes on from main), or FAILED doctor · <why, for the maintainer>." doctor
-    [ -f "$S/STOPPED" ] && exit 0   # stopped meanwhile: the runner stays stopped
-    case "$RESULT" in
-      "READY - "*) say "watchdog: starting the runner again"; "$T/run-queue.sh" start >/dev/null ;;
-      READY*) say "watchdog: starting the runner again, $(echo "$RESULT" | awk '{print substr($2, 1, 7)}') first"
-              "$T/run-queue.sh" start "$(echo "$RESULT" | awk '{print $2}')" >/dev/null ;;
-      *) if limited; then                                 # the account's limit: not a try, again in 30 min
-           say "watchdog: the usage limit stopped the doctor: again in 30 min"
-           echo "$((n - 1))" > "$S/.watchdog-seen"; sed -i '' '$d' "$S/.watchdog-tries"; nap 1800 "$S/STOPPED"; continue
-         fi
-         say "watchdog: left for the maintainer: ${RESULT:-no result line}"; exit 1 ;;
-    esac
-  done
-}
-
-start_watchdog() {
-  tmux has-session -t pr-watch-watchdog 2>/dev/null \
-    || tmux new-session -d -s pr-watch-watchdog "nice -n 10 caffeinate -i $T/run-queue.sh watch"   # awake while it watches
-}
-start_bugs() {                      # the bug runner
-  tmux has-session -t pr-watch-bugs 2>/dev/null || { rm -f "$S/STOP-bugs"
-    tmux new-session -d -s pr-watch-bugs "LANE=bugs nice -n 10 caffeinate -i $T/run-queue.sh loop"; }
-}
-start_tools() {                     # the tools runner (runner/tools-runner.sh): work.md, the tools' own queue
-  tmux has-session -t pr-watch-tools-runner 2>/dev/null || { rm -f "$S/STOP-tools"
-    tmux new-session -d -s pr-watch-tools-runner "LANE=tools nice -n 10 caffeinate -i $T/runner/tools-runner.sh loop"; }
-}
-start_queue() {                     # start_queue [sha]: the feature runner; 1 when it runs already
-  tmux has-session -t pr-watch-queue 2>/dev/null && return 1
-  rm -f "$S/STOP"
-  tmux new-session -d -s pr-watch-queue "FIRST=${1:-} nice -n 10 caffeinate -i $T/run-queue.sh loop"   # no idle sleep while it works; the lid still sleeps; nice: the Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the maintainer: "even our services run under 15 min")
-}
-
-RUNNERS="pr-watch-queue:STOP pr-watch-bugs:STOP-bugs pr-watch-tools-runner:STOP-tools"   # each runner's tmux session and stop file
-
-restart_wait() {                    # each runner the restart stopped starts again as soon as its session ended (its mark:
-  local m s r stop left=1           # .restart-<session>); one that runs on without its stop file (started meanwhile)
-  while [ -n "$left" ]; do          # is let be. Then the watchdog on the new script (it may have ended on the runner's
-                                    # "stopped (STOP file)"; one whose doctor works now is left to it)
-    left=""
-    for m in "$S"/.restart-*; do
-      [ -f "$m" ] || continue
-      s=${m##*/.restart-}; stop=""
-      for r in $RUNNERS; do [ "${r%%:*}" = "$s" ] && stop="$S/${r#*:}"; done
-      if tmux has-session -t "$s" 2>/dev/null; then
-        if [ -z "$stop" ] || [ -f "$stop" ]; then : > "$m"; left=1   # still on its item
-        elif [ -s "$m" ]; then rm -f "$m"                         # twice running with no stop file: a new one runs
-        else echo running > "$m"; left=1; fi                       # (once may be the old one, ending this moment)
-        continue
-      fi
-      case "$s" in pr-watch-queue) start_queue ;; pr-watch-bugs) start_bugs ;; pr-watch-tools-runner) start_tools ;; esac
-      rm -f "$m"
-    done
-    [ -n "$left" ] && sleep 3
-  done
-  pgrep -f "$T/runner/live.py [^ ]*-doctor.txt doctor" >/dev/null \
-    || tmux kill-session -t pr-watch-watchdog 2>/dev/null   # it starts again on the new script too, unless a doctor works
-  start_watchdog; rm -f "$S/.restarting"
-}
-
-case "${1:-}" in
-  start)
-    [ -f "$S/STOPPED" ] && start_again   # the dev board's Start: the stop is over, everything starts again
-    start_watchdog
-    tmux has-session -t pr-watch-health 2>/dev/null \
-      || tmux new-session -d -s pr-watch-health "$T/run-queue.sh health"   # health.json every 30 s: the runners and the dev board read it
-    tmux has-session -t pr-watch-errors 2>/dev/null \
-      || tmux new-session -d -s pr-watch-errors "nice -n 10 $T/run-queue.sh errors"   # PR Watch's new error records, triaged
-    tmux has-session -t pr-watch-tests 2>/dev/null \
-      || tmux new-session -d -s pr-watch-tests "nice -n 10 caffeinate -i $T/run-queue.sh tests"   # the full suite on each release
-    start_bugs
-    start_tools
-    start_queue "${2:-}" || { echo "already running: tmux attach -t pr-watch-queue"; exit 0; }
-    tmux has-session -t pr-watch-restart 2>/dev/null || rm -f "$S/.restarting"   # a restart that waits keeps its mark
-    echo "started: tmux attach -t pr-watch-queue (log: $LOG)" ;;
-  start-tools) start_tools; echo "the tools runner runs: tmux attach -t pr-watch-tools-runner" ;;
-  stop) touch "$S/STOP" "$S/STOP-bugs" "$S/STOP-tools"; echo "the three runners stop after the item each runs now" ;;
-  stop-bugs) touch "$S/STOP-bugs"; echo "the bug runner stops after the item it runs now" ;;
-  stop-tools) touch "$S/STOP-tools"; echo "the tools runner stops after the item it runs now" ;;
-  stop-all) stop_all "${2:-}" ;;    # the dev board's Stop: now or after the current items (runner/stop.sh)
-  stop-wait) stop_wait ;;           # its waiter, in tmux pr-watch-stop
-  restart)                          # each runner that runs stops after its item and starts again at once (new runner
-    [ -f "$S/STOPPED" ] && { echo "stopped by you: start starts everything on the new files"; exit 0; }
-    found=""                        # scripts; the tools runner after it merged one): the board says "restarts after
-    for r in $RUNNERS; do           # this item", never "stopping" or "stopped". One that does not run stays as it is
-      tmux has-session -t "${r%%:*}" 2>/dev/null || continue
-      touch "$S/.restart-${r%%:*}" "$S/${r#*:}"; found="$found ${r%%:*}"
-    done
-    [ -z "$found" ] && { echo "no runner runs: run-queue.sh start starts them"; exit 0; }
-    touch "$S/.restarting"
-    tmux has-session -t pr-watch-restart 2>/dev/null \
-      || tmux new-session -d -s pr-watch-restart "LANE= $T/run-queue.sh restart-wait"   # its own session: the caller never waits
-    echo "restarts after its item:$found" ;;
-  restart-wait) restart_wait ;;
-  pause)                            # the dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on
-    date '+%Y-%m-%dT%H:%M:%S' > "$S/PAUSED"
-    for f in "$T"/sessions/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; done
-    say "paused by you: the Claude sessions stop now and go on at Resume"; echo "paused" ;;
-  resume) rm -f "$S/PAUSED"; say "resume pressed"; echo "resumed (each runner goes on once the health check is green)" ;;
-  health) while :; do /usr/bin/python3 "$T/runner/health.py" >/dev/null; sleep 30; done ;;
-  status)
-    tmux has-session -t pr-watch-queue 2>/dev/null && echo "running" || echo "not running"
-    tmux has-session -t pr-watch-bugs 2>/dev/null && echo "bug runner: running" || echo "bug runner: not running"
-    tmux has-session -t pr-watch-tools-runner 2>/dev/null && echo "tools runner: running" || echo "tools runner: not running"
-    tmux has-session -t pr-watch-tests 2>/dev/null && echo "tests job: $(cat "$S/tests-job.json" 2>/dev/null | tr -d '\n ' | cut -c1-160)" || echo "tests job: not running"
-    tmux has-session -t pr-watch-errors 2>/dev/null && echo "errors loop: running" || echo "errors loop: not running"
-    tail -8 "$LOG" 2>/dev/null ;;
-  ship) ship "$2" ;;
-  park) park "$2" "$3" "${4:-}" ;;
-  watch) watch ;;
-  tests) tests_job ;;
-  stop-tests) tmux kill-session -t pr-watch-tests 2>/dev/null; echo "the tests job is off (start turns it on)" ;;
-  errors) errors_loop ;;
-  stop-errors) tmux kill-session -t pr-watch-errors 2>/dev/null   # a batch it was triaging comes again at its next start
-    echo "the errors loop is off (start turns it on)" ;;
-  unwatch) tmux kill-session -t pr-watch-watchdog 2>/dev/null; echo "the watchdog is off (start turns it on)" ;;
-  fix)                              # fix <sha> <failing log>: one fix session on that commit, then ship it, then go on
-    fix_tree "$2"
-    session "The full test suite failed for commit $2 (log: $3). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. The commit is checked out in ../${FIX##*/}: find the cause IN THIS CHANGE (a test of this item fails: read it, run it alone, make it pass for the right reason; do not blame the clock or the load without proof), fix it there, run the failing modules there (TEST_JOBS=4 tests/run.sh <modules>, foreground), amend the commit there. Never end your reply while something of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>." fix
-    case "$RESULT" in READY*) ship "$(echo "$RESULT" | awk '{print $2}')" && loop ;; *) say "stopping: the fix session did not finish"; exit 1 ;; esac ;;
-  push) push_and_release "$2" ;;                  # a commit whose suite already passed
-  queue-bugs) queue_bugs "$2" "$3" ;;             # queue-bugs <tag> <suite log>: its failures as bug items, by hand
-  loop) loop ;;
-  *) sed -n '2,19p' "$0"; exit 2 ;;
-esac
+T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, its state in state/ (not in git)
+. "$T/runner/ts.sh"                 # run_node: the runner's command by node
+[ $# = 0 ] && { sed -n '2,19p' "$0"; exit 2; }   # what it does: the lines above
+run_node "$@"

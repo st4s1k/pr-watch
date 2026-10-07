@@ -1,4 +1,4 @@
-// The reader's Stop: state/STOPPED as runner/stop.sh writes it (how, since when, what it waits for, when it ended),
+// The reader's Stop: state/STOPPED as runner/ts/stop.ts writes it (how, since when, what it waits for, when it ended),
 // its plain line, and the runners' own stops made quiet while it is there. Nothing real is read: made-up files.
 import { expect, test } from 'claude-code/testing'
 import type { BoardData } from '../hooks/model.ts'

@@ -1,6 +1,6 @@
 // The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED and state/PAUSED, the health check
-// (runner/health.py), the clock, a loop's STOP file, the usage gate and its idle mark. Its folders come from the
-// runner, as ts passes them (runner/ts.sh). The lock's world: lockworld.mjs.
+// (runner/health.py), the clock, a loop's STOP file, the usage gate and its idle mark. Its folders: world.mjs's
+// folders(). The lock's world: lockworld.mjs.
 import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nap } from './waits.ts'
@@ -39,7 +39,7 @@ export function loopWorld(f) {
   return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
 }
 
-// The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (STOP, as ts hands it), the usage gate and the
+// The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate and the
 // loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle)
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)

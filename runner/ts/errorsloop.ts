@@ -4,7 +4,7 @@
 // a PR Watch defect as an S · bug item, or says why nothing is queued, and records each outcome (state/errors.json, the
 // dev board's Errors card). After READY the records are acknowledged in PR Watch (--settle); otherwise they come again
 // in the next batch. Its queue.log lines start "errors: ". Pure: the runner's world comes in as an ErrorsWorld, the
-// real one from cli.mjs (errorsworld.mjs).
+// real one in errorsworld.mjs.
 import type { SessionEnd } from './session.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 

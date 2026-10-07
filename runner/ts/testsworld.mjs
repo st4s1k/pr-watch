@@ -1,6 +1,6 @@
 // The tests job's world (runner/ts/testsloop.ts and suite.ts), read and written for real: git in ../pr-watch and
 // ../pr-watch-test, tests/run.sh, the clocks, the switches in state/ and .tested-tag; the rest is the bug items' world
-// (world.mjs). Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
+// (world.mjs). Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

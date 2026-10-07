@@ -1,8 +1,8 @@
 // The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
 // while the maintainer paused the runners (state/PAUSED, the dev board's Pause), not while Stop now ends everything
-// (state/STOPPED, runner/stop.sh; a step that holds a lock goes on: it finishes first), not while the health check is
-// red (runner/health.py; tmux pr-watch-health). Pure: the runner's world comes in as a WaitsWorld, the real one from
-// cli.mjs (waitsworld.mjs).
+// (state/STOPPED, stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
+// red (runner/health.py; tmux pr-watch-health). Pure: the runner's world comes in as a WaitsWorld, the real one in
+// waitsworld.mjs.
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
 export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
@@ -24,7 +24,7 @@ export type WaitsWorld = {
 }
 
 // The dev board's Stop now was pressed: state/STOPPED's first line is "<time> now" (After the current items: "<time>
-// after"); runner/stop.sh's stopping_now reads it the same way
+// after"); stop.ts reads it so too
 export const stopsNow = (stopped: string) => /^[^ ]* now$/.test(stopped.split('\n')[0] ?? '')
 
 // Why no Claude session may start now, '' when one may; <held>: the lock this runner holds (hold.ts), so its sessions

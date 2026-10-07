@@ -3,7 +3,7 @@
 // Queue, the Bugs, Waiting for the maintainer and the tools' queue, and asks the maintainer about the rest
 // (runner/groom.py drop and ask; state/groom.json, the dev board's Waiting on the side). Its removals reach WORK.md
 // through the inbox; the tools' work.md it changed is committed here. Pure: the runner's world comes in as a
-// GroomWorld, the real one from cli.mjs (groomworld.mjs).
+// GroomWorld, the real one in groomworld.mjs.
 import type { SessionEnd } from './session.ts'
 
 export const WEEK = 7 * 24 * 3600                   // seconds between two groom sessions

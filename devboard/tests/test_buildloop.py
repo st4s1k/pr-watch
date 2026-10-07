@@ -1,4 +1,4 @@
-"""The feature and bug runners' loop from bash: run-queue.sh loop runs it by node (runner/ts/buildloop.ts and inbox.ts,
+"""The feature and bug runners' loop: run-queue.sh loop runs it by node (runner/ts/buildloop.ts and inbox.ts,
 the real world in buildworld.mjs): the inbox applied and the list sorted in one commit the item builds on, the item
 shipped beside the next pass (a node of its own) and STOP ending the loop once the ship ended; a commit shipped first
 (start <sha>); a build that did not finish pushing the queue change it took; an inbox file not applied said, an apply
@@ -131,8 +131,7 @@ class BuildLoop(ShipHome):
     def test_node_failing_midway_stops_the_runner_said_and_never_runs_it_again(self):
         os.makedirs(os.path.join(self.t, "state", ".queue-base"))                       # node cannot write it: it throws
         log = self.loop(rc=1)
-        self.assertRegex(log, SAID + r"  build-loop failed in node \(1\): Error: EISDIR")
-        self.assertTrue(log.endswith("stopping: the loop failed in node (its error above in queue.log)\n"), log)
+        self.assertRegex(log, SAID + r"stopping: the loop failed in node \(Error: EISDIR: [^)]*\)\n$")
         self.assertEqual(self.sessions(), [])
 
 

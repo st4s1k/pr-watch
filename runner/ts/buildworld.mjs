@@ -1,7 +1,7 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
 // folder and the queue's own folder; runner/inbox-apply.py and groom.py; usage.py's gate; the weekly groom
 // (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of its own; the replay and
-// the park (shipworld.mjs). Its folders and its STOP file come from run-queue.sh, as ts passes them (runner/ts.sh); what
+// the park (shipworld.mjs). Its folders and its STOP file: world.mjs's folders(); what
 // else the lane has of its own (its inbox, list and queue folder) from LANE.
 import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,13 +26,13 @@ const laneOf = (f) => (f.lane === 'bugs'
   ? { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', queue: join(f.w, 'pr-watch-queue-bugs') }
   : { inbox: join(f.t, 'inbox'), list: 'Queue', queue: join(f.w, 'pr-watch-queue') })
 
-// A node's first error, as ts says it (runner/ts.sh's first_error)
+// A node's first error line in what it said on stderr
 const firstError = (text) =>
   (text.split('\n').find((l) => /^[A-Za-z]*Error|^usage/.test(l)) ?? firstLine(text)).slice(0, 200)
 
 // ship <sha> in a node of its own, beside the next build (bash's ( ship "$sha" ) &): its one-line answer once it gave
 // one (shipped, parked, stopping; a session's answer file when its node died in it). Node failing before: said once,
-// started again in 2 min; a wrong call is not (common.sh's answered); its node gone (an nvm update): '', the runner
+// started again in 2 min; a wrong call is not; its node gone (an nvm update): '', the runner
 // stops and the watchdog's doctor settles the item. <how>: node, the part and the wait, for the tests
 export async function shipBeside(say, sha, how = { node: process.execPath, cli: CLI, again: AGAIN }) {
   const dir = mkdtempSync(join(tmpdir(), 'ship.'))
@@ -58,7 +58,7 @@ export async function shipBeside(say, sha, how = { node: process.execPath, cli: 
   }
 }
 
-// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (the loop, and Stop's end in runner/stop.sh)
+// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (the loop, and Stop's end in stop.ts)
 export function saveWorld(f) {
   return {
     fetch: () => {

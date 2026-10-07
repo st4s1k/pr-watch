@@ -1,9 +1,9 @@
-"""The weekly groom session from bash: ts groom-week runs it by node (runner/ts/groom.ts, the real world in
+"""The weekly groom session: the part groom-week (node runner/ts/cli.mjs) runs it (runner/ts/groom.ts, the real world in
 groomworld.mjs; the build loop runs it at each pass, runner/ts/buildloop.ts): one groom session in ../pr-watch,
 state/.groomed, its two queue.log lines with what it dropped and asked (runner/groom.py, state/groom.json), the tools'
 work.md it changed committed, nothing committed when it changed nothing, not again within the week, never for the bug
-runner. The part itself, on a made-up world: runner/ts/tests/groom.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude that drops and asks
-through the real groom.py; never the live state/ or work.md.
+runner. The part itself, on a made-up world: runner/ts/tests/groom.test.mjs. Everything in a temp HOME
+(test_toolsrunner.Home), a fake claude that drops and asks through the real groom.py; never the live state/ or work.md.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -39,8 +39,8 @@ class GroomWeek(Home):
 
     def groom(self, times=1, **env):
         self.env.update(env)
-        r = self.bash("ts groom-week; " * times + "echo rc=$?", "run-queue.sh")
-        self.assertIn("rc=0", r.stdout, r.stderr + self.log())
+        for _ in range(times):
+            r = self.ok(self.part("groom-week"))
         return r
 
     def sessions(self):

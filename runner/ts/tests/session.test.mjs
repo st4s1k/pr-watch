@@ -1,7 +1,7 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
 // .how, the workflows note for a build only, its result and its queue.log line, a session the network or a Pause cut
 // off going on in the same session (at most 6 times), one that cannot, the usage limit and the network read from the
-// end of its answer and its stderr, and the end the bash side reads. The bash side: devboard/tests/test_session.py and
+// end of its answer and its stderr, and the end its caller reads. The bash side: devboard/tests/test_session.py and
 // test_settings.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -128,7 +128,7 @@ test('the network: the last 3 lines of its answer or its stderr, any case', () =
   assert.equal(offline('READY abc build', ''), false)
 })
 
-test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for the bash side', () => {
+test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for its caller', () => {
   assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
   assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')
   assert.equal(resultOf('All done.\n'), '')

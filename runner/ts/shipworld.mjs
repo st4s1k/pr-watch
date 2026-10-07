@@ -1,7 +1,7 @@
 // The shipping's world (runner/ts/ship.ts, syntax.ts, push.ts, release.ts, rebase.ts, park.ts), read and written for
 // real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-ship, ../pr-watch-release, the park folder)
 // with the merge drivers, rebase-resolve.sh, the parsers, park.py, bin/release.sh, the ship lock, a Claude session in
-// ../pr-watch. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
+// ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,7 +23,7 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
   '-c', `merge.workmd.driver=${t}/runner/workmd-merge.py %O %A %B`,
   '-c', `merge.ratchet.driver=${t}/runner/ratchet-merge.py %O %A %B`]
 
-// The ShipWorld of runner/ts/ship.ts; <end>: the file the bash side reads the answer from ('': none). A session that
+// The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again
 export function shipWorld(f, end = '') {
   const ship = join(f.w, 'pr-watch-ship')
@@ -36,7 +36,7 @@ export function shipWorld(f, end = '') {
   const at = (dir, sha) => (isDir(dir)
     ? ok(dir, 'checkout', '-q', '-f', '--detach', sha) && ok(dir, 'reset', '-q', '--hard', sha)
     : ok(f.repo, 'worktree', 'add', '-q', '--detach', dir, sha))
-  let held = f.held                                  // the lock this node holds, else the one bash handed
+  let held = f.held                                  // the lock this node holds, else its caller's (HELD)
   return {
     fix: f.fix,
     dev: f.dev,

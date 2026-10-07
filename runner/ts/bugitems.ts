@@ -2,7 +2,7 @@
 // alone too becomes an S · bug item, "<test> fails on vX.Y.Z."; a test that failed in the full run and passed alone
 // goes in flaky.log and becomes one too, "<test_name> passes every time." (DECISIONS "A flaky test is a bug",
 // 2026-10-04: the maintainer's "gotta fix the flakiness"). A test queued already is said, not queued again. Pure: the
-// runner's world (its files, git, queue-add.py) comes in as a World, the real one from cli.mjs (world.mjs).
+// runner's world (its files, git, queue-add.py) comes in as a World, the real one in world.mjs.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { shortTest } from '../../devboard/hooks/text.ts'
 import type { TestsJobStep } from './testsjob.ts'

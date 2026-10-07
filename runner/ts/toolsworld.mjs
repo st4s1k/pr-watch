@@ -1,7 +1,7 @@
 // The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the tools' live
 // folder and the item's worktree (~/Workspace/pr-watch-tools.wt/runner); runner/tools-work.py, tools-flight.py and
 // groom.py; usage.py's gate; devboard/check.sh; the land lock; a Claude session in the worktree; run-queue.sh restart.
-// Its folders come from runner/tools-runner.sh, as ts passes them (runner/ts.sh).
+// Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

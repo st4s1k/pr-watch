@@ -20,7 +20,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in the "start:" line), and when that fails too it parks under that title in Waiting for the maintainer and the
    runner goes on with the next item. Tests: a rebase prompt has no test command; a renamed item parks under its
    first title; a park that finds nothing never stops the loop.
-2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+2. **A runner session never puts anything on the maintainer's screen.** *(S · bug)* Seen 2026-10-07 16:39: the bug
+   runner's build of "The stage ring's blue dot sits in the ring's exact centre" compiled a Swift program
+   (/tmp/ringprobe/wk/probe.swift: NSApplication, a borderless NSWindow with a WKWebView) to see how WebKit draws the
+   ring, and its window appeared over the maintainer's terminal: "what the fuck is that", "caught me off guard". Every
+   runner prompt (build, fix, rebase, triage, doctor, groom; runner/prompt.md and the TypeScript prompts) says: no
+   window, no app, no `open`, no NSApplication or NSWindow, no osascript that shows anything; pictures and page
+   checks only through the repo's headless browser (tests/browser.py) or pictures/shoot.py; a check that needs
+   another engine is written down as a note for the maintainer instead. And: temporary files go in the session's
+   scratchpad or the build's folder, never /tmp. A guard beside the prompts refuses a Bash command naming
+   NSWindow, NSApplication, `open -a`, `open ` on a file or `osascript` in a runner session (a PreToolUse hook in
+   the runner's settings). Tests: each prompt carries the rule; the guard refuses those commands and lets
+   tests/browser.py runs through.
+3. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -29,7 +41,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+4. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices

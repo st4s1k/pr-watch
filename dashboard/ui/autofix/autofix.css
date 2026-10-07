@@ -1,6 +1,5 @@
-/* Auto-fix: Enable Auto-fix next to My PRs' title, and each PR's own on its card with Auto-push beside it
-   (ui/autofix/autofix.js), what it sent under them, and the push line under the findings; the heading's .switch style
-   places the first. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Auto-fix: each PR's own on its card with Auto-push beside it (ui/autofix/autofix.js), what it sent under them, and
+   the push line under the findings. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .fixslot, .autofix-frame { display: inline-flex; flex-direction: column; align-items: flex-start;
     gap: var(--space-xs); }

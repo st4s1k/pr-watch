@@ -11,11 +11,11 @@ read, of, change, offered, on, stamp, drop = (record.read, record.of, record.cha
                                            record.stamp, record.drop)
 offer, message, pushed, held, READY = words.offer, words.message, words.pushed, words.held, words.READY
 SAID = "config changed: auto_push of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
-ENABLE_OFF = "Enable Auto-push is off, next to the My PRs title"   # why push-fixes refuses while it is off
+ENABLE_OFF = "Push is off, in My PRs' flow under its title"   # why push-fixes refuses while it is off
 
 
 def enabled(config):
-    """auto_push.on, Enable Auto-push next to My PRs' title: on unless turned off. Off, no PR's Auto-push shows or
+    """auto_push.on, Push in My PRs' flow: on unless turned off. Off, no PR's Auto-push shows or
     pushes and the settled fixes stay staged; each PR's own is kept for when it is on again (its switch, the "stay"
     key)."""
     return (config.get("auto_push") or {}).get("on") is not False

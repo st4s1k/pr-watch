@@ -578,7 +578,7 @@ def check_prs():
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_short_looks()
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
-    run_rebases()
+    run_mine_steps()
     log_recoveries()
     write_health(started)
 
@@ -641,31 +641,11 @@ def run_short_looks():
                    lambda text: append("events.log", text), codeswap.end_if_swapped, now())
 
 
-def run_rebases():
-    """Step 5: Auto-rebase (bin/rebase.py), after the check's reads and the review starts: each PR of yours behind
-    main is rebased and pushed, one at a time, never one a private review runs on now. Only while Auto-rebase is on
-    (as config.json says now), inside the working hours (automatic work), not shut down (also
-    checked before each PR), and where gh posts as you. Never stops the cycle: a failure is one error record."""
-    if dry_run or off_meanwhile():
-        return
-    settings = prwatch.reread(CONFIG)
-    import rebase                                      # loaded only by this step
-    if not rebase.on(settings) or not prwatch.working_hours(settings, prwatch.clock().astimezone())["active"]:
-        return
-    sessions = background.listing(CONFIG)["sessions"]
-    watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
-    for repo in CONFIG["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
-        name, mine = repo["name"], REBASE.get(repo["name"], (repo, []))[1]
-        if {f"{name} watch", f"{name} login"} - RAN_OK or name not in watched:   # gh posts as someone else: no push
-            continue
-        try:
-            rebase.run_repo(settings, repo, mine, rebase.busy(sessions, name), stop=off_meanwhile,
-                            forget=name not in FULL_LIST)
-        except Exception as failure:
-            codeswap.end_if_swapped()
-            prwatch.report(rebase.SOURCE, "error", f"{name}: auto-rebase failed: {prwatch.one_line(failure)}",
-                           detail=traceback.format_exc(), fix_hint="Nothing was pushed. It is tried again at the next "
-                           "check.", state_dir=STATE, at=now(), repo=name)
+def run_mine_steps():
+    """Step 5: your own PRs' automatic steps, Auto-rebase then Merge (bin/minesteps.py). Never stops the cycle."""
+    if not dry_run:
+        import minesteps                               # loaded only by this step
+        minesteps.run(CONFIG, REBASE, RAN_OK, FULL_LIST, off_meanwhile, codeswap.end_if_swapped)
 
 
 def check_for_update():

@@ -14,8 +14,7 @@ As a command (used by the shell scripts):
     prwatch.py folders                   each repo a Claude session may sit in: <name> <tab> <folder>, one per line
     prwatch.py set-session-list <true|false>   "Show waiting PRs when you start Claude" (install.sh --session-list)
     prwatch.py set-auto-review <true|false> [<name>]   automatic review on/off: everywhere, or for one repo
-    prwatch.py set-auto-rebase <true|false>   Auto-rebase (bin/rebase.py) on/off, for every repo
-    prwatch.py set-auto-fix|set-auto-push <true|false>   Enable Auto-fix (bin/autofix.py) or Auto-push (bin/fixpush/)
+    prwatch.py set-auto-rebase|-fix|-push|-merge <true|false>   My PRs' switches (bin/switches.py), for every repo
     prwatch.py set-mine-review <true|false>   My PRs' Auto review on/off: private reviews by themselves (minereview.py)
     prwatch.py set-auto-review-hours <from> <to> | on | off   the working hours, local time, 24 h ("08:00 19:00"),
                                          or their switch (off: always working; the times stay)
@@ -107,8 +106,9 @@ from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lo
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
                         SWITCH_WORDS, pr_settings, rule_author, rule_repo)
-import runlocks  # noqa: E402
-import errors.api as errors_api, merged.api as merged_api, teamcomments.api as teamcomments_api  # noqa: E402
+import runlocks, switches  # noqa: E402,E401
+import automerge.api as automerge_api, errors.api as errors_api  # noqa: E402,E401
+import merged.api as merged_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
@@ -331,7 +331,7 @@ def expand(raw):
 
 def reread(config, repo=None):
     """`config` with its switches read again from config.json, as they are now: a check takes a while, and a switch
-    may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, the working hours,
+    may have changed since `config` was read. Only the switches: automatic review's settings, Auto-rebase, Merge, the working hours,
     the review level, Approve by itself, the groups and the rules, and each repo's Auto review and Auto-rebase check (a repo no longer there is left out); the rest (the state folder, a repo's names)
     stays as the cycle began with it. As it was when config.json does not read (gone, half written). With repo:
     (config, that repo's entry, by its name, or None when it is no longer watched)."""
@@ -342,7 +342,7 @@ def reread(config, repo=None):
     switches = {entry["name"]: entry.get("auto_review", True) for entry in now["repos"]}
     own = {entry["name"]: {key: entry.get(key) for key in RULE_KEYS + ("auto_rebase",)} for entry in now["repos"]}
     fresh = dict(config, auto_review=now["auto_review"], working_hours=now["working_hours"], auto_rebase=now["auto_rebase"],
-                 **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules")},
+                 **{key: now.get(key) for key in RULE_KEYS + ("groups", "rules", "auto_merge")},
                  repos=[dict(entry, auto_review=switches[entry["name"]], **own[entry["name"]])
                         for entry in config["repos"] if entry["name"] in switches])
     if repo is None:
@@ -2102,7 +2102,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action)                            # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api, merged_api, teamcomments_api)   # the plugins, each registered once (a feature off: left out)
+FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api)   # the plugins, each registered once (a feature off: left out)
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point
@@ -2159,8 +2159,7 @@ def main():
         raw = read_raw()
         raw["session_list"] = sys.argv[2] == "true"
         save_config(raw)
-    elif action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-mine-review"):
-        import switches                                # the switches the pages flip (bin/switches.py)
+    elif action in switches.SWITCHES:                  # the switches the pages flip (bin/switches.py)
         raw = read_raw()
         said = switches.flip(raw, action, sys.argv[2:3] == ["true"], sys.argv[3] if len(sys.argv) > 3 else None)
         save_config(raw)

@@ -92,7 +92,7 @@ def auto_fix(config, repos, request):
         return False, str(why)
     name, on = repo["name"], request.get("on") is True
     if not findingwords.auto_fix(config):
-        return False, f"{name} #{number}: Enable Auto-fix is off, next to the My PRs title"
+        return False, f"{name} #{number}: Fix is off, in My PRs' flow under its title"
     autofix.put(config, name, number, on, "dashboard: its My PRs card")
     if not on:
         return True, f"{name} #{number}: Auto-fix off: nothing goes to its Claude session by itself"

@@ -1,0 +1,181 @@
+"""The Merge feature alone, on the test kit: what a PR of yours waits for (in order, in its card's words), the merge
+itself (once, with the method set, only into main, never a PR that waits for something), a merge GitHub refuses
+(its answer on the card, tried again at the next check once, a new head starts again), the card's line, and its
+block of config.json. Seconds: no install, no dashboard, no Chrome."""
+import json
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from kit import Kit  # noqa: E402
+from automerge import api  # noqa: E402
+
+NOW = "2026-10-07T16:00:00Z"
+REPO_ENTRY = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
+HEAD = "7" * 40
+MERGE = ("pr", "merge")
+
+
+def ready(number=73, **changes):
+    """A PR of yours into main with nothing to wait for: approved, green, mergeable, nothing open on its card."""
+    return dict({"number": number, "head": HEAD, "title": "Add the export", "url": f"https://github.com/acme/api/pull/{number}",
+                 "base": "main", "draft": False, "reviewDecision": "APPROVED", "ci": {"state": "green"}, "staleMain": None,
+                 "mergeable": "MERGEABLE", "findings": 0, "calls": 0, "comments": 0, "reviewing": False,
+                 "rebased": False}, **changes)
+
+
+class Waits(unittest.TestCase):
+    """rules.waits: the first thing a PR waits for, in its card's words."""
+
+    def test_a_ready_pr_merges_when_approved_and_green(self):
+        self.assertEqual(api.waits(ready(), "main"), ("ready", "merges when approved and green"))
+
+    def test_a_pr_into_another_branch_is_never_merged_and_says_its_base(self):
+        self.assertEqual(api.waits(ready(base="feature/x"), "main"), ("base", "not merged: its base is feature/x"))
+        self.assertEqual(api.waits(ready(base="main"), None), ("waits", "waits for the next check"),
+                         "main not read yet: nothing merges")
+
+    def test_each_wait_in_its_words_the_first_that_holds_wins(self):
+        cases = [
+            ({"draft": True, "reviewDecision": None}, "waits: it is a draft"),
+            ({"reviewing": True}, "waits for its private review"),
+            ({"findings": 2, "comments": 1}, "waits for 2 open findings"),
+            ({"findings": 1}, "waits for 1 open finding"),
+            ({"local": 2, "calls": 1}, "waits for your push of the fixes"),
+            ({"stale": True}, "waits for a review of its last push"),
+            ({"calls": 1}, "waits for your call"),
+            ({"comments": 1}, "waits for 1 open comment"),
+            ({"reviewDecision": "CHANGES_REQUESTED"}, "waits: changes requested"),
+            ({"reviewDecision": "REVIEW_REQUIRED"}, "waits for an approval"),
+            ({"reviewDecision": None}, "waits for an approval"),
+            ({"mergeable": "CONFLICTING"}, "waits: it conflicts with main"),
+            ({"staleMain": {"state": "red"}}, "waits: Stale main, update the branch"),
+            ({"ci": {"state": "red"}}, "waits: a check failed"),
+            ({"ci": {"state": "amber"}}, "waits: a check failed"),
+            ({"ci": {"state": "running"}}, "waits for checks"),
+            ({"ci": {"state": "none"}}, "waits for checks"),
+            ({"rebased": True}, "waits for checks"),
+            ({"staleMain": {"state": "pending"}}, "waits for checks"),
+            ({"mergeable": "UNKNOWN"}, "waits for GitHub to check it merges"),
+        ]
+        for changes, words in cases:
+            with self.subTest(changes=changes):
+                self.assertEqual(api.waits(ready(**changes), "main"), ("waits", words))
+
+
+class Merge(unittest.TestCase):
+
+    def kit(self, answer="", method=None, on=True):
+        config = {"repos": [REPO_ENTRY], "me": "me", "auto_merge": {"on": on, **({"method": method} if method else {})}}
+        kit = Kit(at=NOW, config=config, answers={MERGE: answer}).plug(api)
+        self.addCleanup(kit.close)
+        return kit
+
+    def run_once(self, kit, *prs, main="main"):
+        return api.run(kit, kit.config(), REPO_ENTRY, list(prs), main)
+
+    def merges(self, kit):
+        return [words for _, words, _ in kit.github.calls if words[:2] == MERGE]
+
+    def tries(self, kit):
+        with open(os.path.join(kit.state_dir, "automerge", "tries.json")) as source:
+            return json.load(source)
+
+    def line(self, kit, pr, main="main"):
+        return api.line(kit.config(), api.records(kit.state_dir), "api", pr, main)
+
+    def test_a_ready_pr_into_main_is_merged_once_with_the_method_set_and_said_in_activity(self):
+        kit = self.kit(method="rebase")
+        lines = self.run_once(kit, ready())
+        self.assertEqual(self.merges(kit), [("pr", "merge", "73", "-R", "acme/api", "--rebase", "--match-head-commit", HEAD)],
+                         "never --admin, never --auto: the repo's branch rules decide")
+        self.assertEqual(lines, ["api PR 73: merged #73 · rebase"])
+        self.assertEqual(kit.lines, ["api PR 73: merged #73 · rebase"], "one line in actions.log: Activity")
+        self.assertEqual([(m["text"], m["url"]) for m in kit.messages],
+                         [("api: merged #73 · rebase", "https://github.com/acme/api/pull/73")], "one notification")
+        self.assertEqual(self.tries(kit)["api#73"], {"head": HEAD, "merged": NOW, "method": "rebase", "at": NOW})
+        self.run_once(kit, ready())
+        self.assertEqual(len(self.merges(kit)), 1, "merged once: a later check (its list not read yet) asks nothing")
+        self.assertEqual(len(kit.messages), 1)
+
+    def test_squash_unless_set_and_an_unknown_method_is_squash(self):
+        for method in (None, "octopus"):
+            with self.subTest(method=method):
+                kit = self.kit(method=method)
+                self.run_once(kit, ready())
+                self.assertIn("--squash", self.merges(kit)[0])
+
+    def test_a_pr_into_another_branch_a_draft_an_open_finding_or_a_red_check_is_never_merged(self):
+        kit = self.kit()
+        lines = self.run_once(kit, ready(71, base="feature/x"), ready(72, draft=True), ready(74, findings=1),
+                              ready(75, ci={"state": "red"}), ready(76, comments=1), ready(77, calls=1),
+                              ready(78, reviewDecision="REVIEW_REQUIRED"))
+        self.assertEqual((self.merges(kit), lines, kit.messages), ([], [], []))
+
+    def test_a_refused_merge_says_why_and_is_tried_again_at_the_next_check_once(self):
+        refused = RuntimeError("gh pr merge: Pull request acme/api#73 is not mergeable: the base branch policy "
+                               "prohibits the merge.")
+        kit = self.kit(answer=refused)
+        why = "Pull request acme/api#73 is not mergeable: the base branch policy prohibits the merge."
+        self.assertEqual(self.run_once(kit, ready()), [f"api PR 73: not merged: {why}"])
+        self.assertEqual(self.line(kit, ready()), {"kind": "refused", "text": f"not merged: {why} · tried again at the next check"})
+        self.run_once(kit, ready())
+        self.assertEqual(len(self.merges(kit)), 2, "tried again once")
+        self.assertEqual(self.line(kit, ready()), {"kind": "refused", "text": f"not merged: {why} · tried again after a push"})
+        self.run_once(kit, ready())
+        self.assertEqual(len(self.merges(kit)), 2, "then left until the head moves")
+        self.assertEqual(kit.messages, [], "a refusal does not notify: the card says it")
+        kit.github.answers[MERGE] = ""
+        moved = ready(head="8" * 40)
+        self.assertEqual(self.line(kit, moved), {"kind": "ready", "text": "merges when approved and green"},
+                         "a push starts again")
+        self.run_once(kit, moved)
+        self.assertEqual(self.merges(kit)[-1][-1], "8" * 40)
+        self.assertEqual(len(kit.messages), 1)
+
+    def test_a_failure_that_is_not_github_s_answer_counts_no_try_and_goes_up(self):
+        """A timeout, the network, GitHub down, the rate limit, the login: the step's error (bin/minesteps.py), no
+        try counted, nothing on the card; the next check tries again."""
+        for said in ("gh pr merge: timed out after 120 s", "gh pr merge: dial tcp: lookup api.github.com: no such host",
+                     "gh pr merge: HTTP 503: Service Unavailable", "gh pr merge: API rate limit exceeded"):
+            with self.subTest(said=said):
+                kit = self.kit(answer=RuntimeError(said))
+                with self.assertRaises(RuntimeError):
+                    self.run_once(kit, ready())
+                self.assertEqual((kit.lines, api.records(kit.state_dir)), ([], {}))
+                self.assertEqual(self.line(kit, ready())["kind"], "ready")
+
+    def test_a_merged_pr_says_so_until_the_next_check_reads_it(self):
+        kit = self.kit()
+        self.run_once(kit, ready())
+        self.assertEqual(self.line(kit, ready()), {"kind": "merged", "text": "merged · squash"})
+
+    def test_the_card_s_line_while_on_and_none_while_off(self):
+        kit = self.kit()
+        self.assertEqual(self.line(kit, ready()), {"kind": "ready", "text": "merges when approved and green"})
+        self.assertEqual(self.line(kit, ready(reviewDecision="REVIEW_REQUIRED")), {"kind": "waits", "text": "waits for an approval"})
+        self.assertEqual(self.line(kit, ready(base="feature/x")), {"kind": "base", "text": "not merged: its base is feature/x"})
+        off = self.kit(on=False)
+        self.assertIsNone(self.line(off, ready()))
+        self.assertFalse(api.on(off.config()))
+
+    def test_a_pr_no_longer_open_is_forgotten(self):
+        kit = self.kit(answer=RuntimeError("gh pr merge: refused"))
+        self.run_once(kit, ready(73), ready(74))
+        self.assertEqual(sorted(self.tries(kit)), ["api#73", "api#74"])
+        self.run_once(kit, ready(74))
+        self.assertEqual(sorted(self.tries(kit)), ["api#74"])
+
+    def test_its_block_of_config_json_is_off_by_default_squash(self):
+        kit = Kit(at=NOW).plug(api)
+        self.addCleanup(kit.close)
+        self.assertEqual(kit.settings(), {"auto_merge": {"on": False, "method": "squash"}})
+        self.assertEqual(api.RULE["choices"], [["squash", "Squash"], ["merge", "Merge commit"], ["rebase", "Rebase"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

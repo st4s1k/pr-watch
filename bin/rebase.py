@@ -53,7 +53,7 @@ AUTH = {}                                              # git's environment for t
 
 
 def on(config):
-    """Auto-rebase on: the switch next to My PRs, for every repo."""
+    """Auto-rebase on: the switch at the right of My PRs' title, for every repo."""
     return bool((config.get("auto_rebase") or {}).get("on"))
 
 

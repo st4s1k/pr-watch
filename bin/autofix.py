@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Auto-fix, per PR: a switch on each My PRs card with open findings (or with its own on), shown while Enable Auto-fix
-(auto_fix.on, the switch next to My PRs' title) is on; off by default. On, pr-watch sends that PR's open findings (none
+(auto_fix.on, Fix in My PRs' flow) is on; off by default. On, pr-watch sends that PR's open findings (none
 marked Done, Not relevant, Left as is or fixed locally) to the Claude session on its branch now
 (dashboard/minethread.py), then each new wave of that PR by itself (bin/threadcarry.py, bin/devtell.py, the hook:
 bin/threadhint.py), to fix them, run the repo's tests and stage the change; no commit or push of its own: once all is

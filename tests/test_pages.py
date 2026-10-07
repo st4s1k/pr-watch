@@ -667,7 +667,7 @@ class Pages(unittest.TestCase):
                           ["4", "Queued", "s-grey"], ["5", "Not reviewed yet", "s-grey"], ["6", "Nothing found", "s-green"]],
                          "what needs you first and open; reviewing, queued, not reviewed, then the clean ones, folded")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 6Auto-rebase?Auto review?Enable Auto-fix?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
+                         ["My PRs 6Auto-rebase?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
         self.assertEqual(page.js(f"setMine(), {folded}"), [["top", "api"], ["top", "api"], ["top"], ["top"]],
@@ -857,26 +857,26 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.unhandled(), [])
         self.assertEqual(page.errors(), [])
 
-    def test_my_prs_auto_fix_switch_next_to_the_title_saves_at_once_and_logs_the_flip(self):
-        """Item: "Findings reach your Claude session in the repo by themselves", then "Auto-fix per PR". Enable
-        Auto-fix (off by default) sits next to Auto-rebase on the My PRs title; a flip saves auto_fix.on at once, one
-        settings.log line."""
+    def test_my_prs_fix_switch_in_the_flow_saves_at_once_and_logs_the_flip(self):
+        """Item: "Findings reach your Claude session in the repo by themselves", then "Auto-fix per PR", then "My PRs'
+        switches as one flow". Fix (Enable Auto-fix, off by default) is the flow's second step, after Review; a flip
+        saves auto_fix.on at once, one settings.log line."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-autofix-switch]')")
-        box_js = "document.querySelector('[data-autofix-switch]')"
-        self.assertEqual(page.js(f"[{box_js}.checked, {box_js}.closest('h2') === $('rebaseSw').parentElement,"
-                                 f" {box_js}.closest('.switch').textContent, {box_js}.closest('.switch').querySelector('.swhelp').dataset.help]"),
-                         [False, True, "Enable Auto-fix?", "auto_fix"], "off by default, next to Auto-rebase, its ? says what it does")
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-switch=auto-fix]')")
+        box_js = "document.querySelector('[data-switch=auto-fix]')"
+        self.assertEqual(page.js(f"[{box_js}.checked, !!{box_js}.closest('.mineflow'), {box_js}.closest('.switch').querySelector('b').textContent,"
+                                 f" {box_js}.closest('.switch').querySelector('.swhelp').dataset.help, {box_js}.getAttribute('aria-label')]"),
+                         [False, True, "Fix", "auto_fix", "Enable Auto-fix"], "off by default, in the flow, its name says what it does")
         fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
-        page.click("[data-autofix-switch]")
+        page.click("[data-switch=auto-fix] + .track")
         self.assertEqual(box.wait_for(fixing), {"on": True}, page.js("$('toastText').textContent"))
         page.wait("state.autoFix.on && !locks.size")
         self.assertIn("auto_fix.on: false → true (dashboard: Auto-fix switch)", box.state_file("settings.log"))
         self.assertTrue(page.js(f"{box_js}.checked"))
-        page.click("[data-autofix-switch]")
+        page.click("[data-switch=auto-fix] + .track")
         self.assertTrue(box.wait_for(lambda: fixing() == {"on": False}))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
@@ -999,19 +999,20 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
 
-    def test_my_prs_auto_review_switch_next_to_auto_rebase_and_in_the_panel(self):
-        """Item: "My PRs gets its own Auto review switch, next to Auto-rebase". On by default, right after Auto-rebase
-        in the title; a click saves auto_review.mine.on at once, logged as the switch; the panel's "Auto-review my
-        PRs" row after Auto-rebase my PRs shows it and flips it back (Settings → Reviews: the sections' layout test)."""
+    def test_my_prs_review_switch_first_in_the_flow_and_in_the_panel(self):
+        """Item: "My PRs gets its own Auto review switch", then "My PRs' switches as one flow". On by default, Review
+        is the flow's first step; a click saves auto_review.mine.on at once, logged as the switch; the panel's
+        "Auto-review my PRs" row after Auto-rebase my PRs shows it and flips it back (Settings → Reviews: the
+        sections' layout test)."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!$('mineReview')")
-        self.assertEqual(page.js("[$('mineReview').checked, $('mineReviewSw').parentElement.tagName,"
-                                 " $('mineReviewSw').previousElementSibling.id, $('mineReviewSw').textContent.trim()]"),
-                         [True, "H2", "rebaseSw", "Auto review?"], "on by default, in the title after Auto-rebase")
-        page.click("#mineReview")
+        self.assertEqual(page.js("[$('mineReview').checked, $('mineReviewSw').parentElement.className,"
+                                 " $('mineReviewSw').previousElementSibling, $('mineReviewSw').textContent.trim()]"),
+                         [True, "mineflow", None, "Revieweach push, privately"], "on by default, the flow's first step")
+        page.click("#mineReviewSw .track")
         mine = lambda: (json.loads(box.read("config.json")).get("auto_review") or {}).get("mine")
         self.assertEqual(box.wait_for(lambda: mine() == {"on": False} and mine()), {"on": False},
                          page.js("$('toastText').textContent"))
@@ -1028,6 +1029,61 @@ class Pages(unittest.TestCase):
         self.assertIn("auto_review.mine.on: false → true (panel: My PRs Auto review switch)", box.state_file("settings.log"))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
+
+    def test_my_prs_flow_review_fix_push_merge_in_order_push_waits_for_fix_and_merge_saves_at_once(self):
+        """Item: "My PRs' switches as one flow: Review, Fix, Push, Merge, with Auto-rebase by the title". The title
+        and its count on one line, never wrapped, Auto-rebase at its right end; under the summary the flow's four
+        steps in order, each with its words; Push greyed and locked while Fix is off, Merge never locked by Push; the
+        line between two lit steps glows; Merge (off by default) saves auto_merge.on at once, logged as the switch, and
+        a card of yours says what it waits for; at phone width each step has a row of its own."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.mineflow') && !!$('mine-api-199')")
+        heading = ("(h => [h.querySelector('.mtitle').textContent, h.querySelector('.mtitle').getClientRects().length,"
+                   " getComputedStyle(h.querySelector('.mtitle')).whiteSpace, h.lastElementChild.id])(document.querySelector('.band.mine > h2'))")
+        self.assertEqual(page.js(heading), [f"My PRs {page.js('state.myPrs.length')}", 1, "nowrap", "rebaseSw"])
+        self.assertEqual(page.js("document.querySelector('.band.mine > .bandnote').nextElementSibling.firstElementChild.className"),
+                         "mineflow", "under the summary line")
+        steps = ("[...document.querySelectorAll('.mineflow .flowstep')].map(s => [s.querySelector('b').textContent,"
+                 " s.querySelector('small').textContent, s.querySelector('input').checked, s.querySelector('input').disabled,"
+                 " s.querySelector('.swhelp').dataset.help])")
+        self.assertEqual(page.js(steps), [["Review", "each push, privately", True, False, "mine_review"],
+                                          ["Fix", "your session fixes", False, False, "auto_fix"],
+                                          ["Push", "once all is settled", True, True, "auto_push"],
+                                          ["Merge", "approved and green", False, False, "auto_merge"]],
+                         "Push on by default but locked while Fix is off; Merge off by default, never locked by Push")
+        links = "[...document.querySelectorAll('.mineflow .flowlink')].map(l => l.classList.contains('on'))"
+        self.assertEqual(page.js(links), [False, False, False])
+        self.assertEqual(page.js("document.querySelector('[data-switch=auto-push]').closest('.switch').title"),
+                         "Turn Fix on first")
+        page.click("[data-switch=auto-fix] + .track")
+        page.wait("state.autoFix.on && !locks.size")
+        self.assertEqual([page.js(links), page.js("document.querySelector('[data-switch=auto-push]').disabled")],
+                         [[True, True, False], False], "Fix on: Push may be turned, the lines between lit steps glow")
+        merging = lambda: (json.loads(box.read("config.json")).get("auto_merge") or {}).get("on")   # noqa: E731
+        page.click("[data-switch=auto-merge] + .track")
+        self.assertTrue(box.wait_for(merging), page.js("$('toastText').textContent"))
+        page.wait("state.autoMerge.on && !locks.size")
+        self.assertIn("auto_merge.on: false → true (dashboard: Merge switch)", box.state_file("settings.log"))
+        self.assertEqual(page.js(links), [True, True, True])
+        self.assertEqual(page.js("state.myPrs.find(p => p.repo === 'api' && p.number === 199).merge"),
+                         {"kind": "waits", "text": "waits for an approval"})
+        if not page.js("$('mine-api-199').classList.contains('open')"):
+            page.click("#mine-api-199 .caret")
+        self.assertEqual(page.js("(l => [l.textContent, l.className])(document.querySelector('#mine-api-199 .mergeline'))"),
+                         ["waits for an approval", "mergeline ml-waits"])
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        boxes = ("[...document.querySelectorAll('.mineflow .flowstep, .mineflow .flowlink')].map(e => e.getBoundingClientRect())"
+                 ".map(r => [Math.round(r.left), Math.round(r.top), r.height > r.width])")
+        placed = page.js(boxes)
+        steps_at, links_at = placed[0::2], placed[1::2]
+        self.assertEqual(len({left for left, _, _ in steps_at}), 1, "one step per row, under each other")
+        self.assertEqual([top for _, top, _ in placed], sorted(top for _, top, _ in placed))
+        self.assertTrue(all(tall for _, _, tall in links_at), "the lines between them vertical")
+        self.assertEqual(box.mutations(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted(self):
         """The maintainer: "'send to channel' in my prs, near the copy as prompt button", then "yes queue it" to Send to
@@ -1284,7 +1340,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
                          ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
-                         ["My PRs 2Auto-rebase?Auto review?Enable Auto-fix?", "2 need you · private, nothing goes to GitHub"])
+                         ["My PRs 2Auto-rebase?", "2 need you · private, nothing goes to GitHub"])
         heading = "document.querySelector('#mine-api-199 .ffile a')"
         self.assertEqual(page.js(f"[{heading}.querySelector('.fdir').textContent, {heading}.querySelector('.fname').textContent, {heading}.title]"),
                          [path[:path.rindex("/") + 1], "DoubleChargeGuardService.java", path])
@@ -2900,8 +2956,8 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "Checking", "Reviews", "Repos & rules", "Jira & references", "Updates", "Claude Code",
-                          "Phone", "Advanced"])
+                         ["General", "Checking", "Reviews", "My PRs", "Repos & rules", "Jira & references", "Updates",
+                          "Claude Code", "Phone", "Advanced"])
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
@@ -2913,6 +2969,7 @@ class Pages(unittest.TestCase):
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
+            "mine": ["auto_merge.method"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -3853,7 +3910,7 @@ class Pages(unittest.TestCase):
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu ? tourHas(step) && 1 : tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [10, 13])
+        self.assertEqual([len(part) for part in steps], [10, 14])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page")
@@ -3880,17 +3937,17 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Next", True, False], "Settings' own stops follow")
         page.js("tourAt = tourSteps.length - 1; showTourStep(); 0")
         page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 12 of 12", "Tour, setup, Uninstall.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 13 of 13", "Tour, setup, Uninstall.", "Done", False, False])
         page.click("#tourMore")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 13", "Notifications."])
-        for _ in range(12):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 14", "Notifications."])
+        for _ in range(13):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 13 of 13", "Support.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 14 of 14", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 12 of 12", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 13 of 13", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
         page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
         page.wait("document.getElementById('tourCount').textContent === '7 of 9'")   # the card went: so does its step
         self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
@@ -3912,7 +3969,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 10"])
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 11", "One tab per repo."], "Notifications and Working hours not shown: skipped")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 12", "One tab per repo."], "Notifications and Working hours not shown: skipped")
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"
@@ -4022,11 +4079,11 @@ class Pages(unittest.TestCase):
         for at, section in enumerate(sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(stop=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 12")
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 13")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 if section in sections:
                     self.assertEqual(now["shown"], [section], "its section is the one shown")
-            if at < 11:
+            if at < 12:
                 page.click("#tourNext")
         self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Tour, setup, Uninstall.", "Done", False])
         page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
@@ -4081,12 +4138,12 @@ class Pages(unittest.TestCase):
         for at, section in enumerate(["list"] + sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(phone=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 13")
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 14")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 self.assertEqual(now["picked"], section not in ("list", "search", "foot"), "the list (with its foot), or one section")
                 if section in sections:
                     self.assertEqual(now["shown"], [section])
-            if at < 12:
+            if at < 13:
                 page.click("#tourNext")
         page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})

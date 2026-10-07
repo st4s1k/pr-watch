@@ -1,0 +1,152 @@
+"""Merge in the watcher's check (bin/minesteps.py, bin/automerge/): a PR of yours into main, approved and green, is
+merged by the check with gh pr merge and the method set, once; one into another branch, or waiting for an approval,
+is left alone; a merge GitHub refuses is kept with its answer and tried again at the next check, once. Against the
+fake gh."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
+from sandbox import Sandbox  # noqa: E402
+
+CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
+HEAD = "1990000000000000000000000000000000000199"
+GREEN = [{"name": "build", "status": "completed", "conclusion": "success",
+          "html_url": "https://github.com/acme/api/actions/runs/9", "pull_requests": []}]
+
+
+class MergeStep(unittest.TestCase):
+    """api #199 is yours, into main, approved, its build green; Merge is on."""
+
+    def setUp(self):
+        self.box = box = Sandbox()
+        self.addCleanup(box.close)
+        self.mine(reviewDecision="APPROVED", headRefName="feature", baseRefName="main")
+        box.repo("acme/api", lambda d: d.setdefault("runs", {}).update({HEAD: GREEN}))
+        box.edit_config(lambda c: c.update(auto_merge={"on": True}))
+
+    def mine(self, **changes):
+        self.box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 199).update(changes))
+
+    def cycle(self):
+        result = self.box.run(CYCLE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def merges(self):
+        return [(m["path"], m["merge"], m["head"]) for m in self.box.mutations() if m.get("method") == "MERGE"]
+
+    def told(self):
+        return [n[n.index("-message") + 1] for n in self.box.notifications() if "merged #" in " ".join(n)]
+
+    def tries(self):
+        return json.loads(self.box.state_file(os.path.join("automerge", "tries.json")) or "{}")
+
+    def test_an_approved_green_pr_into_main_is_merged_once_with_squash_said_in_activity(self):
+        self.cycle()
+        self.assertEqual(self.merges(), [("pr merge 199", "squash", HEAD)], "squash by default, at the head it read")
+        self.assertIn("api PR 199: merged #199 · squash", self.box.state_file("actions.log"))
+        self.assertEqual(self.told(), ["api: merged #199 · squash"])
+        self.cycle()
+        self.assertEqual(len(self.merges()), 1, "once: merged, it is no longer open")
+        self.assertEqual(len(self.told()), 1)
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_the_method_set_in_settings(self):
+        self.box.edit_config(lambda c: c.update(auto_merge={"on": True, "method": "merge"}))
+        self.cycle()
+        self.assertEqual(self.merges(), [("pr merge 199", "merge", HEAD)])
+
+    def test_a_pr_into_another_branch_waiting_for_approval_or_a_draft_is_never_merged(self):
+        for changes in ({"baseRefName": "feature/base"}, {"reviewDecision": "REVIEW_REQUIRED"}, {"isDraft": True}):
+            with self.subTest(changes=changes):
+                self.mine(**dict({"baseRefName": "main", "reviewDecision": "APPROVED", "isDraft": False}, **changes))
+                self.cycle()
+                self.assertEqual(self.merges(), [])
+
+    def test_a_pr_with_a_red_check_is_never_merged(self):
+        """Its own sandbox: the checks of your PRs are read again only when the PR moves."""
+        self.box.repo("acme/api", lambda d: d["runs"].update({HEAD: [dict(GREEN[0], conclusion="failure")]}))
+        self.cycle()
+        self.assertEqual(self.merges(), [])
+
+    def test_a_pr_with_an_open_finding_or_a_fix_only_in_your_checkout_is_never_merged(self):
+        """A private review of its head with a finding open, or one marked fixed locally (staged, not pushed)."""
+        for mark in ("", "fixed locally"):
+            with self.subTest(mark=mark):
+                self.box.put_state("self-review/api/199.json", {
+                    "repo": "api", "pr": 199, "head": HEAD, "reviewedAt": "2026-10-07T10:00:00Z", "summary": "",
+                    "fixed": [], "findings": [{"id": "f1", "file": "a.py", "line": 3,
+                                               "problem": "The retry never stops.", "fix": "", "mark": mark}]})
+                self.cycle()
+                self.assertEqual(self.merges(), [])
+
+    def test_off_nothing_is_merged(self):
+        self.box.edit_config(lambda c: c.update(auto_merge={"on": False}))
+        self.cycle()
+        self.assertEqual(self.merges(), [])
+
+    def test_a_refused_merge_is_kept_with_github_s_answer_and_tried_again_once(self):
+        why = "Pull request is not mergeable: the base branch policy prohibits the merge."
+        self.mine(merge_refused=why)
+        self.cycle()
+        self.assertEqual(self.tries()["api#199"]["refused"], why)
+        self.assertIn(f"api PR 199: not merged: {why}", self.box.state_file("actions.log"))
+        self.cycle()
+        self.cycle()
+        self.assertEqual(len(self.merges()), 2, "tried again at the next check, once")
+        self.assertEqual(self.told(), [], "a refusal is said on the card, not notified")
+
+
+class Facts(unittest.TestCase):
+    """bin/mergefacts.py: what is open on a card, for Merge's rules."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(REPO, "bin"))
+        import mergefacts
+        self.of = mergefacts.of
+
+    @staticmethod
+    def record(*marks, head=HEAD, **more):
+        return dict({"head": head, "findings": [{"id": f"f{at}", "mark": mark} for at, mark in enumerate(marks, 1)]},
+                    **more)
+
+    def facts(self, record, head=HEAD):
+        found = self.of({"number": 199, "head": head}, record, [], None, False, False)
+        return {key: found[key] for key in ("findings", "local", "stale")}
+
+    def test_open_findings_and_fixes_only_in_your_checkout_of_its_head(self):
+        self.assertEqual(self.facts(self.record("", "fixed locally", "done")), {"findings": 1, "local": 1, "stale": False})
+
+    def test_an_edit_of_the_title_or_description_keeps_them(self):
+        edited = self.record("", textSeen="another hash", text="the hash it read")
+        self.assertEqual(self.facts(edited)["findings"], 1)
+
+    def test_a_review_of_an_earlier_head_with_some_left_open_is_stale(self):
+        self.assertEqual(self.facts(self.record("", head="0" * 40)), {"findings": 0, "local": 0, "stale": True})
+        self.assertFalse(self.facts(self.record("done", head="0" * 40))["stale"], "nothing was left open")
+        self.assertEqual(self.facts(None), {"findings": 0, "local": 0, "stale": False}, "never reviewed")
+
+
+
+class SettingsMethod(unittest.TestCase):
+    """Settings → My PRs, "Merge my PRs with": squash, merge or rebase (empty: the default); anything else is an error
+    on Save, never a silent squash."""
+
+    def test_the_method_takes_only_the_three(self):
+        sys.path.insert(0, os.path.join(REPO, "bin"))
+        import setup
+        state = tempfile.mkdtemp(prefix="mergestep-")
+        self.addCleanup(shutil.rmtree, state, True)
+        base = {"me": "octo", "repos": [{"repo": "acme/api"}], "state_dir": state, "tickets_dir": state}
+        for method, error in (("rebase", None), ("", None), ("octopus", "Squash, Merge commit or Rebase")):
+            with self.subTest(method=method):
+                errors, _ = setup.validate(dict(base, auto_merge={"on": True, "method": method}), remote=False)
+                self.assertEqual(errors.get("auto_merge.method"), error)
+
+if __name__ == "__main__":
+    unittest.main()

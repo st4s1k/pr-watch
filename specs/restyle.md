@@ -10,6 +10,24 @@ Reference look: `specs/restyle-devboard-reference.png` (and its page, `restyle-d
 Same features, same places, same words. Nothing moves (the header and switches move in their own item,
 "Notifications in the header…"); only how each part looks changes. In every theme.
 
+## 2026-10-07: too grey, not modern, bland folds
+
+The maintainer, on a My PRs card: "everything is too gray, not modern enough, spoilers are bland", then "you should
+be a UX/UI maestro with a dash of modern pazaz". This changes the direction above: less grey, not more. `--faint` and
+"quiet controls" stay only for times and labels; the rest gets colour where it means something.
+
+Proposal, not accepted yet: `specs/cardtop-proposal.png` (its page: cardtop-proposal.html; sources in mockups/cardtop/) (right column, Spring Night):
+- The card: a faint light from the top, a soft glow of its state colour in its top-left corner, a brighter title.
+- The repo name as a coloured dot and word; SHAs in mono blue; "0 fixed" green, "1 new" blue.
+- The controls in one lit strip under the title (item "A PR card's controls in one bar on top"); switches that glow
+  green when on; Review now a green gradient button.
+- Folds ("spoilers") as drawers: a tinted row with a chevron in a circle that turns, the title bright, its count in
+  colour, the review's steps as a small segmented bar (done green, skipped hatched); open, a rail on the left and a
+  tick per row.
+- A finding: a tint of its colour from the left, the code block darker with its few colours.
+- The push line: a green dot that pulses softly while the session works.
+Still to do before the build: the same in Light, the other pages (All, a repo, Settings, the panel), the maintainer's yes.
+
 ## What changes
 
 1. **Weight.** Regular weight by default; semibold only for a card's title, a section's one big number and the

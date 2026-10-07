@@ -5,7 +5,7 @@ import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
-import { after, plain, RELEASE, title } from './text.ts'
+import { after, newestRelease, plain, RELEASE, title } from './text.ts'
 
 export const CHECKED = /  (\w{7}) (?:parses|does not parse)|  (?:suite|quick checks) (\w{7})/   // an item's check
 export const PUSHED = /  pushed (?!the queue)(\w+) to main/
@@ -121,7 +121,7 @@ export function medians(log: string[]) {
 
 // The newest release tag of pr-watch, "" for none
 export const latestTag = async (io: Io, repo: string) =>
-  (await out(io, 'git', '-C', repo, 'tag', '--sort=-v:refname')).split('\n').find((t) => RELEASE.test(t)) || ''
+  newestRelease(await out(io, 'git', '-C', repo, 'tag', '--sort=-v:refname'))
 
 // The release the runner cuts after pushing <sha>: minor when its CHANGELOG's Unreleased has an Added, else patch
 export async function nextVersion(io: Io, sha: string): Promise<[string, string]> {

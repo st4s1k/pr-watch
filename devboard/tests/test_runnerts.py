@@ -50,15 +50,6 @@ class RunnerTs(Home):
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", "tests-job.json")))
         self.assertRegex(self.log(), r"  tests-state failed in node \(2\): usage: node cli\.mjs tests-state <file> <running\|")
 
-    def bare_path(self):
-        """PATH with the fakes and the system's own folders: no node on it."""
-        bare = os.path.join(self.home, "bin") + ":/usr/bin:/bin"
-        if shutil.which("node", path=bare):
-            self.skipTest("a node in /usr/bin or /bin")
-        if any(os.path.exists(p) for p in ("/opt/homebrew/bin/node", "/usr/local/bin/node")):
-            self.skipTest("a node from Homebrew comes before nvm's")
-        return bare
-
     def test_no_node_is_said_once_and_nothing_is_written(self):
         r = self.queue_sh("tests_state idle; tests_state idle; echo rc=$?", PATH=self.bare_path())
         self.assertIn("rc=1", r.stdout)

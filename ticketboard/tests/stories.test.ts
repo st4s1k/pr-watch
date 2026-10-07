@@ -242,3 +242,20 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   expect(calls.commands.length).toBe(2)                       // "Late fees" has no number: the key stays its name
 })
 
+test('a session still named the old way, the bare number of its story, takes the name with the repo by itself, once', async ($, on) => {
+  const own = (await FIXTURE.sessionsDir()) + '/101.json'
+  const named = (name: string) => JSON.stringify({ ...JSON.parse(FIXTURE.fs[own]!), name })
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ siblings: ['acme-orders'] }, { [own]: named('INV-7') }) })
+  await opened($)
+  await settle(clock, () => calls.commands.length > 0)
+  await clock.advance(3000)
+  expect(calls.commands).toEqual(['/rename INV-7-invoices'])
+})
+
+test('a session with any other name keeps it until a story is picked', async ($, on) => {
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ siblings: ['acme-orders'] }) })   // named ABC-100: not what the board gave
+  await opened($)
+  await clock.advance(3000)
+  expect(calls.commands).toEqual([])
+})
+

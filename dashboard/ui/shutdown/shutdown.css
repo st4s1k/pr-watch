@@ -1,0 +1,26 @@
+/* Shut down (ui/shutdown/shutdown.js): the status and the question. Flat selectors: the app's lowest macOS (13.0) has
+   no CSS nesting before Safari 16.5 */
+@layer components {
+  /* the status: a red dot, "Shut down", muted "since 00:54", then what is stopped: one line, cut with … past the width
+     (all of it in the hover); on a phone the stops go on a line of their own, lined up with the words */
+  .chip .offdot { display: none; width: 9px; height: 9px; margin: 0 3px; border-radius: 50%; background: var(--red); flex: none; }
+  .chip.off .offdot { display: block; } .chip.off .ring, .chip.off .hand { display: none; }
+  .chip .stops { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  .chip .stops:empty { display: none; } .chip .stops::before { content: "· "; }
+  .chip.off { min-width: 0; max-width: 100%; }
+  .chip.off .text, .chip.off .next { flex: none; white-space: nowrap; }
+  @media (min-width: 621px) { .chip.off { flex: 1000 1 0; max-width: max-content; } }   /* the room the buttons leave, never a row of their own */
+  @media (max-width: 620px) { .chip.off { flex-wrap: wrap; row-gap: 2px; } .chip .stops { flex-basis: 100%; padding-left: 23px; white-space: normal; }
+    .chip .stops::before { content: none; } }
+  body.panel .chip .offdot, body.panel .chip .stops { display: none; }   /* its own dot; its "Nothing is checked…" line */
+
+  /* the question: labels muted in one column, values in the other */
+  .offrows-frame { padding: var(--space-m); }
+  .offrows { display: grid; grid-template-columns: auto 1fr; gap: var(--space-xs) var(--space-m); margin: 2px 0 10px; }
+  .offrows dt { color: var(--muted); }
+  .offrows dd { margin: 0; color: var(--text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-m); }
+  .offrows .offpick { display: inline-flex; gap: var(--space-m); }
+  .offrows .offpick label { display: inline-flex; align-items: baseline; gap: 5px; }
+  .offafter { margin: 0 0 4px; color: var(--muted); }
+  .pask .offrows, .pask .offafter { font-size: 11.5px; }
+}

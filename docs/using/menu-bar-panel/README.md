@@ -23,9 +23,9 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 (300 px) and does its work in place.
 
 - **The first line**, buttons only, always one line: the red power button at the left (it asks first, inside the
-  panel); at the right one joined shape: the check menu (**every 1m ▾**, **manual ▾**, a moon after hours), then
-  **Check now** at the right edge. Its menu has the dashboard's pieces, small: **Working hours** with its switch and
-  times on one row, then **During hours** and **After hours** (hours off: **Check every**), each one line:
+  panel); at the right one joined shape: the picker (**every 1m**, **manual**, a moon after hours), then
+  **Check now** at the right edge. Its menu is the dashboard's, small: **Working hours** with its switch and
+  times on one row (off: **off: the same at any hour** under it), then **During hours** and **After hours** (hours off: **Check every**), each one line:
   **manual 1m 5m 15m 30m 1h** and a **– h –– m** field for any other interval (Enter saves it; under its minimum the
   rule shows in red; the one in force has a green outline). Pressed, Check now makes the state say "Checking" until
   it answers.

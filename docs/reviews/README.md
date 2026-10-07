@@ -397,9 +397,9 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 
 | Setting | Effect |
 |---|---|
-| **Automatic review** switch (top bar) | Off: every event only notifies you. Zero usage |
+| **Auto review** switch on the Repos heading | Off: every event only notifies you. Zero usage |
 | **Auto review** switch per repo | The same, for one repo |
-| Working hours, in the chip's **every 1m ▾** menu | Outside them, no review starts; it waits for the morning |
+| Working hours, in the picker's **every 1m** menu | Outside them, no review starts; it waits for the morning |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow |
 
@@ -412,12 +412,12 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - **The working hours** (`working_hours`): local time, 24 h, 08:00–19:00 by default.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is
     for reference only. With background sessions, a PR's pass waits for the hours to start.
-  - Outside them the line under **Automatic review** says **waits until 08:00** (or **tomorrow 08:00**), and the
-    chip's pill shows a moon.
+  - Outside them the hover of **Auto review** on the Repos heading says **waits until 08:00** (or **tomorrow
+    08:00**), and the picker shows the after-hours interval in a night tint.
   - A window across midnight works (22:00–06:00); the same time twice means all day.
   - Outside them a slow check runs (`after_hours_interval`; Off: no check until the hours start). See
     [Configuration](../configuration/README.md#the-keys).
-- **The daily limit**: under the **Automatic review** switch, "3 / 5 today".
+- **The daily limit**: in the hover of **Auto review** on the Repos heading, "3 of 5 today".
 
 **Every event says what happens next**, in the log, the notification and the PR card:
 

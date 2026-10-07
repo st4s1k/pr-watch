@@ -191,8 +191,8 @@ shipped is in `CHANGELOG.md`.
   (disabled, so it stays off after a login or a restart) until Power on: no checks, no reviews, no updates. It
   always asks first (with a review running: let it finish, or stop it). The dashboard stays up, so Power on is always
   there. The power button is an icon alone: red while it runs (a click shuts down), green while shut down (a click
-  powers on, without asking; also green when the watcher is not loaded: Power on loads it). The controls row reads
-  Check now, the switches, then Power alone at its right end (last also when the row wraps).
+  powers on, without asking; also green when the watcher is not loaded: Power on loads it). The control bar reads
+  Check now, the picker, then Power alone at its far right (see "The header holds the status").
   An update or a Settings change keeps it off; Install turns it on. Off by choice is never an error.
   Why: the maintainer: "I want a power up / shut down button for the watcher"; Manual keeps updates going on
   purpose, so "off" needed its own control.
@@ -1400,6 +1400,22 @@ shipped is in `CHANGELOG.md`.
   running checks again right after it. Off starts nothing; in Manual only Check now checks (as with Power on).
   Why: the maintainer (2026-10-06): a switch flip only wrote the setting and nothing started until the next check;
   "yes" to "switching Auto review on starts a check at once".
+- **The header holds the status and its buttons; the control bar holds Check now, the picker and Power; Automatic
+  review is on the Repos heading.** The page has four areas: Header (the title, the status, the header's buttons),
+  Control bar (Check now | the picker … | Power at the far right, thin lines between), Main column (the tab bar over
+  the PR bands), Side column (the links, Review queue, Repos, Recent). Notifications is a round bell between the theme
+  button and ⚙ (a slash when off). Automatic review is "Auto review" on the Repos heading, in the column and size of
+  each repo's own; off, each repo's switch is greyed and disabled, keeping its position (Settings → Repos & rules
+  too). Shut down says the same everywhere what it stops: the status "Shut down since 00:54 · no checks · no reviews
+  · no updates" (and a review finishing, the queue), the question in rows Stops, Keeps, Queued, Running; no strip.
+  The picker's menu is one component for the dashboard and the panel; its times are 24 h text a click picks the hour
+  or the minutes of, ↑ ↓ step (not a native time field: it shows AM / PM on a Mac set to a 12 h clock). The menu-bar
+  panel keeps its own switch rows. The page grows about 6 KB (the bell, the shut-down words, the time stepping):
+  tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-03): "move notifications to the button in the header, and move auto review to the
+  repos title aligned with other autoreview buttons", "individual repo auto review toggles disable and gray out when
+  global auto review off", "move the poweroff button to the right", "move the status without the picker back into
+  the header", "on mobile Title > buttons > status > control bar"; on Shut down: "too much prose, be more technical".
 
 ## How we build
 

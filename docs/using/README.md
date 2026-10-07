@@ -9,13 +9,14 @@ Back to the [README](../../README.md).
 
 From the top:
 
-1. **The header**: the title, the health chip with how often it checks, and on the right Update, the version, the
-   theme and ⚙ Settings. Under it the controls row: **Check now**, **Notifications**, **Automatic review**,
-   and power at its right end.
-2. **The tabs**: **All**, one tab per repo, then **My PRs**. Each counts the PRs that wait for you. On the right:
-   **Logs**, **Check for updates**, **Activity**, **Sessions** and **Errors**.
-3. **The PRs**, on the left, in bands by who has the next move: **Your turn** first.
-4. **The side column**: the **Review queue**, your **Repos**, and **Recent**.
+1. **The header**: the title, the status, and on the right the header's buttons: Update, the version, the theme,
+   the bell (notifications) and ⚙ Settings.
+2. **The control bar**: **Check now**, the picker (**every 1m**: how often it checks), and **Power** at its far
+   right.
+3. **The main column**: the tab bar (**All**, one tab per repo, then **My PRs**; each counts the PRs that wait for
+   you), then the PRs in bands by who has the next move: **Your turn** first.
+4. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
+   **Review queue**, your **Repos** with **Auto review** for all of them on their heading, and **Recent**.
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
@@ -23,13 +24,13 @@ A notification link like `#api/209` opens that card; `#my-prs/api/199` opens you
 
 Each has its own page, with its picture:
 
-- [The header and controls](header/README.md): the health chip, the check menu, Manual and working hours, power,
-  Check now, the switches, notifications.
+- [The header and the control bar](header/README.md): the status, the picker, Manual and working hours, power,
+  Check now, the bell (notifications).
 - [Cards](cards/README.md): the bands, a PR's card, its pills (failing checks, Stale main, conflicts) and its
   buttons (Review now, Go first, Approve, Stop).
 - [My PRs](my-prs/README.md): your own PRs, their private review, its findings and prompts, behind main.
 - [Review queue](review-queue/README.md): what reviews next, in which order, and your own order.
-- [Repos](repos/README.md): the repos you watch and their Auto review switch.
+- [Repos](repos/README.md): the repos you watch, their Auto review switch, and the one for all on the heading.
 - [Recent](recent/README.md): what happened lately on your PRs.
 - [Errors](errors/README.md): every problem once, what to do, and the health check.
 - [Activity](activity/README.md): everything pr-watch did under your name, and Sessions: every Claude session it

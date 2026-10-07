@@ -1,4 +1,4 @@
-// ---------- the page shell: the header row, the controls, the two columns and the tabs row ----------
+// ---------- the page shell: the header, the control bar, and the two columns with the tab bar and the links over them ----------
 // skeleton() is drawn once into #page, before the page's script looks anything up; the parts not yet moved into ui/ fill
 // their elements by id, so the frame is never drawn again over them. Tabs is its one live part: the repo
 // tabs, from the store's "tabs" slice. The same frame serves /panel, which shows its own pieces of it.
@@ -6,26 +6,15 @@ const pageShell = (() => {
   const {html, render} = htmPreact;
   const power = () => html`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg>`;
 
+  // the header: the title, the status (ring or hand, the state, "next in …"; shut down: a red dot and what is stopped),
+  // then its buttons at the right
   const header = title => html`<header>
     <div class="titlebox"><h1 id="title">${title}</h1><span class="owner" id="owner"></span></div>
     <div class="chip grey" id="chip" title="">
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
-      <span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span class="next" id="chipNext"></span>
-      <div class="every" id="everyPick">
-        <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
-        <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden>
-          <div class="msec" id="hoursHead">Working hours<${switchHelp.Circle} id="working_hours"/></div>
-          <div class="hours" id="autoHours" role="group" aria-label="Working hours">
-            <label class="switch small" id="hoursSw"><input type="checkbox" id="hoursOn" aria-label="Working hours"/><span class="track"></span></label>
-            <span class="times" id="hoursTimes"><input id="hoursFrom" aria-label="Working hours from (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck=${false}/>
-            <span aria-hidden="true">–</span>
-            <input id="hoursTo" aria-label="Working hours to (24 h)" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck=${false}/></span>
-            <span class="state" id="hoursState"></span>
-          </div>
-          <div id="everyLists"></div>
-        </div>
-      </div>
+      <span class="offdot" aria-hidden="true"></span><span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span
+        class="next" id="chipNext"></span><span class="stops" id="chipStops"></span>
     </div>
     <div class="hright">
       <span id="needsYou"></span>
@@ -36,30 +25,25 @@ const pageShell = (() => {
         <button class="gear themebtn" id="themeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu"></button>
         <div class="menu" id="themeMenu" role="menu" aria-label="Theme" hidden></div>
       </div>
+      <span class="bellbox" id="bellBox"></span>
       <button class="gear" id="gearBtn" title="Settings: everything in config.json" aria-label="Settings">⚙</button>
     </div>
   </header>`;
 
+  // the control bar: Check now | the interval picker (its menu: ui/pickmenu) … | Power at the far right
   const controls = () => html`<div class="controls" id="controls">
     <button id="runBtn" class="primary">Check now</button>
     <span class="sep"></span>
-    <label class="switch" id="notifySw">
-      <input type="checkbox" id="notify" aria-label="Notifications"/><span class="track"></span><span>Notifications<${switchHelp.Circle} id="notifications"/></span>
-    </label>
-    <span class="sep swsep"></span>
-    <span class="auto">
-      <label class="switch" id="autoSw">
-        <input type="checkbox" id="autoReview" aria-label="Automatic review"/><span class="track"></span><span>Automatic review<${switchHelp.Circle}
-          id="auto_review"/><span class="autocount" id="autoCount"></span></span>
-      </label>
-    </span>
+    <div class="every" id="everyPick">
+      <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
+      <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden></div>
+    </div>
     <span class="sep powsep"></span>
     <button id="powerBtn" class="power danger" aria-label="Shut down">${power()}</button>
   </div>`;
 
   // the strips and the banner under the controls, then the menu-bar panel's own pieces (hidden on the dashboard)
   const notices = () => html`
-    <div class="strip off" id="offStrip"><span id="offText"></span><span class="spacer"></span><button id="stripPower" class="power on">${power()}<span>Power on</span></button></div>
     <div class="strip" id="pauseNote"><span id="pauseNoteText"></span><span class="spacer"></span><button id="pauseNoteBack"></button><button id="pauseNoteOk">OK</button></div>
     <div class="banner" id="banner"></div>
     <div class="ptool" id="panelTool"></div>
@@ -72,28 +56,37 @@ const pageShell = (() => {
       <div class="perrfoot">All errors, also closed ones: <a id="panelErrAll">open the dashboard</a></div>
     </div>`;
 
-  const tabRow = () => html`<div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
-    <span class="links">
+  const links = () => html`<span class="links">
       <button class="linkbtn" id="logsBtn" title="What the watcher saw on GitHub, what pr-watch did under your name and every error as it happened, in one sheet">Logs</button>
       <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
       <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: review passes, updates, settings; the Logs sheet's Activity tab">Activity</button>
       <button class="linkbtn" id="sessionsBtn" title="Every Claude session PR Watch started, live or ended, and any rogue one">Sessions</button>
       <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
-    </span></div>`;
+    </span>`;
 
-  // the two columns: the PRs, and the side (Review queue, Repos, Recent); the cover over both says why they are grey
+  // Automatic review for all repos, on the Repos heading, in the column and the words of each repo's own switch (today's
+  // count in its hover); the panel shows it as a row of its own
+  const autoAll = () => html`<label class="switch small" id="autoSw">
+      <input type="checkbox" id="autoReview" aria-label="Automatic review"/><span class="track"></span><span><span class="swname">Auto review</span><${switchHelp.Circle}
+        id="auto_review"/></span>
+    </label>`;
+
+  // the main column (the tab bar over the PRs) and the side column (the links over Review queue, Repos, Recent); the
+  // cover over both bodies says why they are grey
   const columns = () => html`<div class="grid">
+    <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav></div>
+    ${links()}
     <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Check now: the watcher reads GitHub again">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
       <section id="lineBox"><h2>Review queue</h2><div class="panel rline" id="lineList"></div></section>
-      <section><h2>Repos</h2><div class="panel repos" id="repoList"></div></section>
+      <section><h2 class="reposhead"><span>Repos</span>${autoAll()}</h2><div class="panel repos" id="repoList"></div></section>
       <section><h2>Recent</h2><div class="panel"><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav><div class="timeline" id="timeline"></div></div></section>
     </div>
   </div>`;
 
   const panelFoot = () => html`<div class="pmenu" id="panelFoot" role="group" aria-label="More">
-    <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw"><input type="checkbox" data-switch="auto-rebase" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label><label class="switch" id="panelMineReviewSw"><input type="checkbox" data-switch="mine-review" aria-label="Auto-review my PRs"/><span class="track"></span><span>Auto-review my PRs<${switchHelp.Circle} id="mine_review"/></span></label></div>
+    <div class="pgroup" id="panelSwitches"><label class="switch" id="notifySw"><input type="checkbox" id="notify" aria-label="Notifications"/><span class="track"></span><span>Notifications<${switchHelp.Circle} id="notifications"/></span></label><label class="switch" id="panelRebaseSw"><input type="checkbox" data-switch="auto-rebase" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label><label class="switch" id="panelMineReviewSw"><input type="checkbox" data-switch="mine-review" aria-label="Auto-review my PRs"/><span class="track"></span><span>Auto-review my PRs<${switchHelp.Circle} id="mine_review"/></span></label></div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
       <a class="mi" id="panelLogs" title="What the watcher saw, what pr-watch did and every error as it happened, in the dashboard's Logs sheet">Logs</a>
@@ -104,7 +97,7 @@ const pageShell = (() => {
     <div class="pgroup" id="panelQuitRow" hidden><button class="mi" id="panelQuit" title="Quit PR Watch: checks, reviews and updates stop until you open it again">Quit<kbd>⌘Q</kbd></button></div>
   </div>`;
 
-  const skeleton = title => html`${header(title)}${controls()}${notices()}${tabRow()}${columns()}${panelFoot()}`;
+  const skeleton = title => html`${header(title)}${controls()}${notices()}${columns()}${panelFoot()}`;
 
   function Tabs({list, onChoose}) {                    // list: slice()'s tabs; onChoose(key)
     return list.map(t => html`<button class=${"tab" + (t.on ? " on" : "")} key=${t.key} data-tab=${t.key} title=${t.title}

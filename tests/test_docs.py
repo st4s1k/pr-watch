@@ -81,10 +81,9 @@ def settings():
 
 USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
          "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
-HEADER = {"everyBtn": "every 1m ▾", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
-          "themeBtn": "The theme button", "gearBtn": "⚙ Settings", "powerBtn": "Power",
-          "runBtn": "Check now", "notifySw": "Notifications", "autoSw": "Automatic review",
-          "hoursSw": "Working hours"}                  # each control of the header and the controls row: its words
+HEADER = {"everyBtn": "every 1m", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
+          "themeBtn": "The theme button", "bellBtn": "The bell", "gearBtn": "⚙ Settings", "powerBtn": "Power",
+          "runBtn": "Check now"}                       # each control of the header and the control bar: its words
 
 
 def function(text, name):
@@ -251,11 +250,11 @@ class Docs(unittest.TestCase):
             self.assertEqual(at, sorted(at), "in the overview's order")
 
     def test_every_control_of_the_header_is_named_on_its_page(self):
-        """Each button and switch of the header and the controls row (the page shell, ui/shell/shell.js, from
-        <header> to the end of the controls row) is named in bold on docs/using/header/README.md: a new control needs
-        its words there."""
+        """Each button and switch of the header and the control bar (the page shell, ui/shell/shell.js, from <header>
+        to the end of the control bar, and the header's bell, ui/bell/) is named in bold on docs/using/header/README.md:
+        a new control needs its words there."""
         page = read("dashboard/ui/shell/shell.js")
-        top = page.split("<header>", 1)[1].split("const notices = ", 1)[0]
+        top = page.split("<header>", 1)[1].split("const notices = ", 1)[0] + read("dashboard/ui/bell/bell.js")
         found = re.findall(r'<(?:button|label)\b[^>]*\bid="(\w+)"', top)
         self.assertEqual(sorted(found), sorted(HEADER), "a control with no words in HEADER, or one gone")
         text = read("docs/using/header/README.md")

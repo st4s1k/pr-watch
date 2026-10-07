@@ -8,6 +8,33 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Notifications in the header, Automatic review on the Repos heading, the picker in the control bar
+- **Changed** Notifications is a round bell in the header, between the theme button and ⚙. A bell with a slash means
+  off; a click switches at once.
+- **Changed** Automatic review sits on the Repos heading as "Auto review", in the column and size of each repo's
+  switch. Its hover gives today's count.
+- **Changed** With Automatic review off for all repos, each repo's switch is greyed and disabled and keeps its
+  position. Settings → Repos & rules does the same.
+- **Changed** The control bar reads Check now, the interval picker, then Power at the far right, with thin lines
+  between. The status stays in the header.
+- **Changed** The picker has a fixed width, its words centred and a drawn chevron. After hours it says the slower
+  interval in a night tint, without a moon.
+- **Changed** The dashboard's picker menu is now the panel's. Working hours and its times share one row, then During
+  hours and After hours, or Check every.
+- **Added** A working-hours time steps with ↑ ↓ in its hour or its minutes. A click picks one; Enter or leaving the
+  field saves it.
+- **Changed** Shut down shows a red dot, "Shut down", since when, and what is stopped. A review let finish and the
+  queue show only when there are any.
+- **Changed** Shut down's question is plain rows: Stops, Keeps, Queued, Running, then "Stays off after a restart".
+  The panel asks the same lines.
+- **Changed** Check now and the picker stay in place while shut down, greyed, and their hover says why. The "The
+  watcher is off" strip is gone.
+- **Changed** The tab bar fills the main column. The links (Logs, Check for updates, Activity, Sessions, Errors) sit
+  at the top of the side column.
+- **Changed** On a phone: the title with the version in its corner, the header's buttons, the status, then the
+  control bar.
+- **Changed** The tour and the docs name the four areas: Header, Control bar, Main column and Side column.
+
 ### Releases take the README pictures again
 - **Fixed** Every release after v1.107.1 stopped at the README pictures and printed no reason. The headless Chrome
   closes by itself once the picture is written, so the theme script's `kill` failed and ended the script. The

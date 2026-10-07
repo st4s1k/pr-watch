@@ -219,7 +219,7 @@ release yet is never installed.
 
 **The version you run** is in the top bar: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, at
-the right of the tabs row, looks right away.
+the top of the side column, looks right away.
 
 **For the app:** a release is offered only once its DMG and `.sha256` are attached. On an Enterprise host `gh` must be
 logged in there to see the releases: the setup page has its **Log in**.

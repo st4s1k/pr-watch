@@ -1,0 +1,9 @@
+/* Undo last save's dialog (ui/configundo/configundo.js): one line per setting it changes back, the key small. Flat
+   selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .undolist { list-style: none; margin: 10px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+  .undolist li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.4; }
+  .undolist li:last-child { border-bottom: 0; }
+  .undolist b { font-weight: 600; }
+  .undolist .ukey { margin-left: 4px; color: var(--muted); font-size: 11px; }
+}

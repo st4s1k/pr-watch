@@ -1659,8 +1659,8 @@ def config_changes(old, new, values=False):
         if not one or not two:
             changes.append((f"repos.{(two or one)['name']} {'added' if two else 'removed'}", None, None))
             continue
-        changes += [(f"repos.{two['name']}.{field}", one.get(field), two[field]) for field in sorted(two)
-                    if one.get(field) != two[field]]
+        changes += [(f"repos.{two['name']}.{field}", one.get(field), two.get(field)) for field in sorted(set(one) | set(two))
+                    if one.get(field) != two.get(field)]   # also a repo's own setting that goes
     return changes if values else [key for key, *_ in changes]
 
 

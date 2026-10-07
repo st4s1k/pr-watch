@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Settings: Uninstall at the foot, clear Check and Undo
+- **Changed** Settings' bottom bar keeps only the status line, Check GitHub access, Undo last save and Save. Take the
+  tour, Re-run setup and a red Uninstall button end the sidebar of sections, under a line (on a phone: the end of the
+  list). Uninstall asks first and says what it stops and removes.
+- **Changed** Check is now Check GitHub access: its hover says what it reads, and its answer says what it read
+  ("3 repos and your login read: all good").
+- **Changed** Undo last save lists only the settings it changes back, now → back in Settings' words and units, and
+  which save it undoes; nothing changes until the red Undo these changes. With nothing to undo it is greyed, and its
+  hover says why.
+- **Fixed** Undo last save no longer puts back a version that changed since you opened it: it then changes nothing
+  and asks you to open it again.
+- **Fixed** The Activity panel's "Settings changed" line also names a repo's own setting that a save takes away.
+
 ## v1.106.0 · 2026-10-07
 
 ### The logs are one sheet of the dashboard: Events, Activity and Errors

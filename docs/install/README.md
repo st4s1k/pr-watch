@@ -237,9 +237,10 @@ How releases are made: [Development → Releases](../development/README.md#relea
 
 ## Uninstall
 
-**Uninstall PR Watch…** is in ⚙ Settings, in the app's menu-bar menu and on the setup page. Nothing of PR Watch keeps
-running after it: the watcher, the review sessions (a running pass is stopped and its lock comes off), every dashboard
-and the app stop; the watcher, the skill links, the session hook and the login item are removed. One dialog:
+**Uninstall** is at the foot of ⚙ Settings' sections; **Uninstall PR Watch…** is in the app's menu-bar menu and on
+the setup page. Nothing of PR Watch keeps running after it: the watcher, the review sessions (a running pass is
+stopped and its lock comes off), every dashboard and the app stop; the watcher, the skill links, the session hook
+and the login item are removed. One dialog says so first:
 
 - **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.

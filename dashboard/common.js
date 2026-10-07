@@ -260,23 +260,24 @@ try {
 async function uninstallPrWatch(button, busy = () => {}) {
   const label = button.textContent;
   const running = text => { button.disabled = !!text; button.textContent = text || label; };
-  const rows = list => `<ul class="plain">${list.join("")}</ul>`;
-  const body = "<p>Stops everything of PR Watch that runs: the watcher, the review sessions (a running pass is stopped and "
-    + "its lock comes off the PR), the dashboard and the app. Then removes the watcher, the skill links, the session hook "
-    + "and the login item. Your ticket notes and review records stay.</p>"
+  const rows = list => `<ul class="plain">${list.map(line => `<li>${esc(line)}</li>`).join("")}</ul>`, app = appHandler();
+  const body = rows(["The watcher, the review sessions and the dashboard stop.",
+    "The watcher, the skill links, the session hook and the login item are removed.",
+    ...(app ? ["The app moves to the Trash and quits."] : []),
+    "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
+    "Your ticket notes and review records stay."])
     + `<div class="pick"><label><input type="checkbox" id="dlgKeep" checked><span>Keep my settings <span class="meta">your `
-    + "settings, your own team presets and review marks stay, so a reinstall picks up where it left off. Unticked: "
-    + "everything PR Watch wrote goes (its settings, its state folder, its logs).</span></span></label></div>";
-  const choice = await ask({title: "Uninstall PR Watch?", sub: "Nothing of it keeps running.", body,
+    + "settings, your own team presets, review marks and logs stay in the state folder, so a reinstall picks up where "
+    + "it left off. Unticked: those go too.</span></span></label></div>";
+  const choice = await ask({title: "Uninstall PR Watch?", sub: "What happens: nothing of it keeps running.", body,
     buttons: [{label: "Cancel", value: "cancel"}, {label: "Uninstall", value: "go", danger: true}], focus: "cancel"});
   if (choice !== "go") return false;
   const keep = document.getElementById("dlgKeep").checked;
-  const app = appHandler();
   busy(true); running("Uninstalling…");
   if (app) app.postMessage("uninstall-start");           // the app no longer starts the dashboard again
   let r;
   try { r = await post("/api/setup/uninstall", {keep, inApp: !!app}); } catch (e) { r = {ok: false, lines: [String(e)]}; }
-  const lines = rows((r.lines || []).map(line => `<li>${esc(line)}</li>`));
+  const lines = rows(r.lines || []);
   if (!r.ok) {
     if (app) app.postMessage("uninstall-failed");
     busy(false); running("");
@@ -288,7 +289,7 @@ async function uninstallPrWatch(button, busy = () => {}) {
   busy("done");
   if (app) app.postMessage(keep ? "uninstalled-keep" : "uninstalled-all");   // the login item goes now; a quit trashes it
   await ask({title: "PR Watch is uninstalled", sub: left.length ? "Still running:" : "Nothing of PR Watch is running any more.",
-    body: (left.length ? `<div class="warnbox bad">${rows(left.map(line => `<li>${esc(line)}</li>`))}</div>` : "")
+    body: (left.length ? `<div class="warnbox bad">${rows(left)}</div>` : "")
       + `<details><summary>What it did</summary>${lines}</details>`,
     buttons: [{label: app ? "Quit PR Watch" : "Close", value: "close", primary: true}], focus: "close"});
   if (app) app.postMessage("uninstall-quit");

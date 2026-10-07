@@ -50,6 +50,14 @@ shipped is in `CHANGELOG.md`.
   changes, and comes back only from a Save. A rule left blank is dropped on Save, as an empty group is.
   Why: the maintainer: "when I mess up a field in settings, everything (many fields) become red, and when I fix it,
   red doesn't go away until I save" (one rule's problem turned every rule and group red until the next Save).
+- **Undo last save lists only what it changes back, and asks with a red button.** Each setting as Settings names it,
+  now → back in its shown units, and which save it undoes; the list comes from the server (`dashboard/configundo.py`),
+  the same diff the rollback applies, which refuses once config.json moved since. Nothing to undo: greyed, the hover
+  says why. Settings' bar holds only Save's parts (status, Check GitHub access, Undo, Save); Take the tour, Re-run
+  setup and a red Uninstall end the sidebar, under a line.
+  Why: the maintainer: "undo last save should open a dialog with only the diffs of what was changed, in a
+  confirmation dialog, those are destructive actions"; "last three colored text buttons can be on the left bottom
+  where the tabs are, at the most bottom just a big button with background Uninstall".
 - **Save is always in reach while there are changes.** Settings pins its Save row (with the count of changes) to the
   bottom of the sheet; leaving Settings or a preset with changes asks Save / Discard / Keep editing, and that Save
   is the sheet's Save, with its checks.
@@ -1637,6 +1645,9 @@ shipped is in `CHANGELOG.md`.
   And by about 5 KB for the failing-check pass on My PRs (`ui/ci/`: its reading folded under a check's line, Copy
   as prompt, its gallery state), its setting, its rules' box, its queue rows and the tour's words: the card shows it
   as it comes.
+  And by about 8 KB for Settings' foot and Undo last save's list (`ui/configundo/`, `ui/settingsfoot/`, the
+  Uninstall dialog's words, the tour's stop): Undo is a destructive action whose dialog must say at once what it
+  changes back.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

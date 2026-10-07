@@ -10,8 +10,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   The card never covers what it lights: on a phone or a short window, a long stop's words scroll inside the card.
 - The essentials first: the chip, the check menu, Check now, Automatic review, power, the bands, a card,
   My PRs, the review queue, ⚙ Settings.
-- Then Settings: it opens by itself and stops at each section, its key field lit, then Search and the Save bar. It
-  closes again and saves nothing.
+- Then Settings: it opens by itself and stops at each section, its key field lit, then Search, the Save bar and the
+  sidebar's foot (this tour, Re-run setup, Uninstall). It closes again and saves nothing.
 - Then an optional **More**: Notifications, the working hours, the tabs, Repos, Recent, the logs, Errors, Activity,
   Sessions, Updates, What's new, Themes, Support.
 - A stop with nothing to show yet (no PR in Your turn, nothing queued, nothing lately) shows an example tagged

@@ -342,7 +342,10 @@ class Pages(unittest.TestCase):
         self.assertIn("Undo last save puts back the version before the last save", page.js("$('cfgProblems').textContent"))
         page.click("#cfgUndo")
         page.wait("document.getElementById('dialog').classList.contains('open')")
-        page.click("#dlgB1")                               # Put it back
+        rows, _, buttons, focus = self.dialog(page, "Undo the last save?")
+        self.assertEqual((rows, buttons, focus), (["config.json: does not read now → the version before the last save"],
+                                                  ["Cancel", "Undo these changes"], "Cancel"))
+        page.click("#dlgB1")                               # Undo these changes
         page.wait("!$('settings').classList.contains('open') && !$('banner').classList.contains('show')")
         self.assertEqual(json.loads(box.read("config.json"))["repos"], json.loads(good)["repos"])
         page.click("#gearBtn")
@@ -2837,8 +2840,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(row), [True, "1 change · General"])
         self.type_in(page, "f_update_check_interval_n", "60")
         self.assertEqual(page.js(row), [True, "2 changes · General, Updates"])
-        shown = "['cfgSetup', 'cfgClose'].map(id => document.getElementById(id).getClientRects().length > 0)"
-        self.assertEqual(page.js(shown), [False, True], "pinned: Save and what goes with it, not Re-run setup")
+        shown = "['cfgUndo', 'cfgClose', 'cfgSetup'].map(id => document.getElementById(id).getClientRects().length > 0)"
+        self.assertEqual(page.js(shown), [False, True, True], "pinned: Save and what goes with it; the sidebar's foot stays")
         self.section(page, "reviews")                     # a long section: it scrolls, the bar stays
         self.assertGreater(page.js("(m => m.scrollHeight - m.clientHeight)(document.getElementById('cfgMain'))"), 0, "a section longer than its part")
         page.js("document.getElementById('cfgMain').scrollTop = 1e6; 0")
@@ -2881,7 +2884,7 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")                            # opened again: as saved, nothing pinned
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js(row), [False, ""])
-        self.assertEqual(page.js(shown), [True, True])
+        self.assertEqual(page.js(shown), [True, True, True])
         self.assertEqual(page.errors(), [])
 
     def test_settings_are_in_sections_with_a_sidebar(self):
@@ -2999,7 +3002,7 @@ class Pages(unittest.TestCase):
         self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride"))
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        parts = "['cfgNav', 'cfgMain', 'cfgBack'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none')"
+        parts = "['cfgSide', 'cfgMain', 'cfgBack'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none')"
         sums = "Object.fromEntries([...document.querySelectorAll('#cfgNav [data-sec]')].map(b => [b.dataset.sec, b.querySelector('.sum').textContent]))"
         sideways = "document.documentElement.scrollWidth <= innerWidth && (m => m.scrollWidth <= m.clientWidth)(document.getElementById('cfgMain'))"
         self.assertEqual(page.js(parts)[:2], [True, False], "first the list")
@@ -3239,7 +3242,7 @@ class Pages(unittest.TestCase):
         page.click(f"{web} .rstop")                       # Stop watching web: its rule says so, in red
         self.assertEqual(page.js(chosen)[1], ["acme/web", "acme/web (no longer watched)", True])
         page.click("#cfgCheck")                           # the form drawn again unsaved: each rule keeps its repo
-        page.wait("document.getElementById('cfgNote').textContent === 'All good. Nothing saved yet.'")
+        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgNote').textContent)")
         self.assertEqual(page.js(chosen), [["api2", "api2", False], ["acme/web", "acme/web (no longer watched)", True]])
         page.click(f"{web} .rundo")
         self.assertEqual(page.js(chosen)[1], ["acme/web", "web", False], "Undo: back as it was")
@@ -3560,7 +3563,7 @@ class Pages(unittest.TestCase):
         page.call("Emulation.clearDeviceMetricsOverride", {})
 
         page.click("#cfgCheck")                           # Check draws the form again: the stopped repo stays, with Undo
-        page.wait("document.getElementById('cfgNote').textContent === 'All good. Nothing saved yet.'")
+        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgNote').textContent)")
         self.assertEqual(page.js("[...document.querySelectorAll('#repoRows .rline.gone')].map(l => [l.dataset.repo, l.querySelector('.rundo').hidden])"),
                          [["acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", False]])
         page.click("#cfgSave")                            # the long-named repo stopped, web added, api renamed
@@ -3694,18 +3697,23 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_uninstall_from_settings_and_the_apps_menu(self):
-        """Item: Uninstall PR Watch… in Settings and in the app's menu (#uninstall): one dialog with Keep my settings,
+        """Item: Uninstall in Settings' sidebar and the app's menu (#uninstall): one dialog with Keep my settings,
         ticked (no holds to release any more); the result says whether anything still runs; in the app
         the page tells it (the login item goes, then Quit moves it to the Trash); the page reads nothing more."""
         fake = ("window.sent = []; window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
                 " post = async (path, body) => { sent.push(body); return {ok: true, lines: ['Removed the LaunchAgent.', 'Nothing of PR Watch is running any more.'], left: [], nothingLeft: true}; }; 0")
         page = self.page()
         page.click("#gearBtn")
-        self.assertEqual(page.js("[$('cfgUninstall').hidden, $('cfgUninstall').textContent]"), [False, "Uninstall PR Watch…"])
+        self.assertEqual(page.js("[$('cfgOut').hidden, $('cfgUninstall').textContent]"), [False, "Uninstall"])
         page.js(fake)
         page.click("#cfgUninstall")
         rows, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
-        self.assertEqual((rows, buttons, focus), ([], ["Cancel", "Uninstall"], "Cancel"))
+        self.assertEqual((rows, buttons, focus), ([
+            "The watcher, the review sessions and the dashboard stop.",
+            "The watcher, the skill links, the session hook and the login item are removed.",
+            "The app moves to the Trash and quits.",
+            "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
+            "Your ticket notes and review records stay."], ["Cancel", "Uninstall"], "Cancel"))
         self.assertEqual(page.js("[!!$('dlgRelease'), $('dlgKeep').checked]"), [False, True])
         page.click("#dlgB0")                              # Cancel: nothing runs
         page.wait("!document.getElementById('dialog').classList.contains('open')")
@@ -3726,6 +3734,104 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("told[2]"), "uninstall-quit")
         page.js("window.reads = 0; const real = window.fetch; window.fetch = (...a) => { reads++; return real(...a); }; load(); 0")
         self.assertEqual(page.js("reads"), 0, "its server stopped: the page reads nothing more")
+
+    def test_settings_bar_keeps_save_s_parts_and_the_sidebar_ends_with_uninstall(self):
+        """Item: Settings: Uninstall at the foot, clear Check and Undo. The bar keeps the status line, Check GitHub
+        access (its hover says what it reads) and Undo last save (and Save after a change); the sidebar ends with Take
+        the tour, Re-run setup, a line, then Uninstall, the word alone, full width on the theme's red, which asks
+        first: Cancel does nothing. Below 700 px the same three end the list of sections, and go with it when a
+        section opens."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn !== ''")
+        bar = "[...$('cfgActions').querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent)"
+        self.assertEqual(page.js(bar), ["Check GitHub access", "Undo last save"])
+        self.assertEqual(page.js("$('cfgCheck').title"), "Can each watched repo and your login be read from GitHub? Saves nothing.")
+        foot = "[...$('cfgFoot').querySelectorAll('button, [role=separator]')].map(e => e.getAttribute('role') || e.textContent)"
+        self.assertEqual(page.js(foot), ["Take the tour", "Re-run setup", "separator", "Uninstall"])
+        red = "(d => { d.style.background = 'var(--red)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })(document.createElement('div'))"
+        placed = ("(() => { const side = $('cfgSide').getBoundingClientRect(), f = $('cfgFoot').getBoundingClientRect(),"
+                  " n = $('cfgNav').getBoundingClientRect(), b = $('cfgUninstall').getBoundingClientRect();"
+                  f" return [Math.abs(f.bottom - side.bottom) < 1, n.bottom <= f.top + 1, b.width >= f.width - 30,"
+                  f" getComputedStyle($('cfgUninstall')).backgroundColor === {red}]; }})()")
+        self.assertEqual(page.js(placed), [True, True, True, True], "at the sidebar's bottom, under the sections, full width, red")
+        page.click("#cfgUninstall")
+        _, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
+        self.assertEqual((buttons, focus), (["Cancel", "Uninstall"], "Cancel"))
+        page.click("#dlgB0")
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[uninstalling, $('settings').classList.contains('open')]"), [False, True], "Cancel: nothing done")
+
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
+        page.js("new Promise(done => { const wait = () => innerWidth === 390"
+                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        page.js("$('settings').classList.remove('picked'); 0")   # the list of sections
+        listed = ("(() => { const last = [...$('cfgNav').querySelectorAll('[data-sec]')].pop().getBoundingClientRect(),"
+                  " f = $('cfgFoot'); return [f.getClientRects().length > 0, f.getBoundingClientRect().top >= last.bottom - 1]; })()")
+        self.assertEqual(page.js(listed), [True, True], "the foot ends the list of sections")
+        page.click('#cfgNav [data-sec="checking"]')
+        self.assertEqual(page.js("$('cfgFoot').getClientRects().length"), 0, "one section open: the list goes, its foot too")
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_undo_last_save_lists_only_what_it_changes(self):
+        """Item: Undo last save opens a dialog of only the settings it changes back, each as Settings names it (its
+        section and label, the key small), now → back in shown units, a list as + and −, never phone_access; it says
+        which save it undoes; Cancel (focused) changes nothing, Undo these changes (red) sends the preview's mark. No
+        backup: the button is greyed and its hover says why, no dialog."""
+        backup, kept = self.box.config + ".bak", None
+        if os.path.exists(backup):
+            with open(backup) as source:
+                kept = source.read()
+
+        def put_back():
+            if kept is None:
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(backup)
+            else:
+                with open(backup, "w") as out:
+                    out.write(kept)
+        self.addCleanup(put_back)
+        now = json.loads(self.box.read("config.json"))
+        back = dict(now, title="Undo test title", errors={"still_failing_minutes": 47}, phone_access=True,
+                    auto_review=dict(now.get("auto_review") or {}, max_wait=7200),
+                    repos=now["repos"] + [{"repo": "acme/extra", "name": "extra"}])
+        with open(backup, "w") as out:
+            json.dump(back, out)
+        saved = self.box.read("config.json")
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn !== '' && !$('cfgUndo').disabled")
+        page.click("#cfgUndo")
+        rows, _, buttons, focus = self.dialog(page, "Undo the last save?")
+        self.assertEqual((buttons, focus), (["Cancel", "Undo these changes"], "Cancel"))
+        self.assertEqual(len(rows), 4, rows)
+        self.assertRegex(rows[0], r"^General · Title: .+ → Undo test title title$")
+        self.assertRegex(rows[1], r"^Checking · Still failing after \(min\): \d+ → 47 errors\.still_failing_minutes$")
+        self.assertRegex(rows[2], r"^Reviews · Goes first after waiting: .+ → 2 h auto_review\.max_wait$")
+        self.assertEqual(rows[3], "Repos & rules · Repos: + extra repos")
+        self.assertRegex(page.js("$('dlgSub').textContent"), r"^It undoes the save of \d\d:\d\d(, from .+)?\. Only these change:$")
+        self.assertEqual(page.js("$('dlgB1').classList.contains('danger')"), True, "a destructive action: red")
+        page.click("#dlgB0")                              # Cancel: nothing changes
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(self.box.read("config.json"), saved)
+
+        mark = page.js("api.get('/api/config/undo').then(p => p.mark)")
+        page.js("window.posted = []; api.post = async (path, body) => { posted.push([path, body]);"
+                " return {ok: true, message: 'previous config restored'}; }; 0")
+        page.click("#cfgUndo")
+        self.dialog(page, "Undo the last save?")
+        page.click("#dlgB1")                              # Undo these changes: exactly what the preview showed
+        page.wait("!$('settings').classList.contains('open')")
+        self.assertEqual(page.js("posted"), [["/api/config/rollback", {"mark": mark}]])
+
+        os.remove(backup)                                 # nothing to undo: greyed, the hover says why
+        page.click("#gearBtn")
+        page.wait("cfgDrawn !== '' && $('cfgUndo').disabled")
+        self.assertEqual(page.js("$('cfgUndo').title"), "No earlier save to go back to.")
+        page.js("$('cfgUndo').click(); 0")
+        self.assertFalse(page.js("$('dialog').classList.contains('open')"), "never a dialog that lists nothing")
+        self.assertEqual(page.errors(), [])
 
     TOUR_NOW = ("[$('tour').hidden, $('tourCount').textContent, $('tourTitle').textContent, $('tourNext').textContent,"
                 " $('tourMore').hidden, $('tourBack').disabled]")
@@ -3771,7 +3877,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW), [False, "10 of 10", "Settings.", "Next", True, False], "Settings' own stops follow")
         page.js("tourAt = tourSteps.length - 1; showTourStep(); 0")
         page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 11 of 11", "Save.", "Done", False, False])
+        self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 12 of 12", "Tour, setup, Uninstall.", "Done", False, False])
         page.click("#tourMore")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 13", "Notifications."])
@@ -3781,7 +3887,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 13 of 13", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 11 of 11", "Save."], "Back from More: the last essential, in Settings")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 12 of 12", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
         page.js("tourBegin(0); tourAt = 6; showTourStep(); tourSteps[6] = {at: '#prs .card.merged', title: 'A PR.', text: ''}; 0")
         page.wait("document.getElementById('tourCount').textContent === '7 of 9'")   # the card went: so does its step
         self.assertEqual(page.js("$('tourTitle').textContent"), "My PRs.")
@@ -3904,22 +4010,22 @@ class Pages(unittest.TestCase):
         page = self.page()
         saved = self.box.read("config.json")
         sections = page.js("SECTIONS.map(([id]) => id)")
-        self.assertEqual(page.js("TOUR[0].filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save"],
-                         "a stop per section, in the sidebar's order, then Search and Save")
+        self.assertEqual(page.js("TOUR[0].filter(s => s.settings && !s.phone).map(s => s.settings)"), sections + ["search", "save", "foot"],
+                         "a stop per section, in the sidebar's order, then Search, Save and the sidebar's foot")
         page.js("startTour(); tourAt = tourSteps.findIndex(s => s.title === 'Settings.'); showTourStep(); 0")
         self.assertFalse(page.js("$('settings').classList.contains('open')"))
         page.click("#tourNext")
         page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(sections + ["search", "save"]):
+        for at, section in enumerate(sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(stop=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 11")
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 12")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
                 if section in sections:
                     self.assertEqual(now["shown"], [section], "its section is the one shown")
-            if at < 10:
+            if at < 11:
                 page.click("#tourNext")
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", False])
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Tour, setup, Uninstall.", "Done", False])
         page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.click("#tourBack")
         self.assertEqual(page.js("[$('tourTitle').textContent, $('settings').classList.contains('open'), $('page').inert]"),
@@ -3969,15 +4075,15 @@ class Pages(unittest.TestCase):
                 " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         page.js("startTour(); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
         page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(["list"] + sections + ["search", "save"]):
+        for at, section in enumerate(["list"] + sections + ["search", "save", "foot"]):
             now = page.js(self.TOUR_IN_SETTINGS)
             with self.subTest(phone=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 1} of 12")
+                self.assertEqual(now["count"], f"Settings · {at + 1} of 13")
                 self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
-                self.assertEqual(now["picked"], section not in ("list", "search"), "the list, or one section")
+                self.assertEqual(now["picked"], section not in ("list", "search", "foot"), "the list (with its foot), or one section")
                 if section in sections:
                     self.assertEqual(now["shown"], [section])
-            if at < 11:
+            if at < 12:
                 page.click("#tourNext")
         page.key("Escape", 27)
         page.call("Emulation.clearDeviceMetricsOverride", {})

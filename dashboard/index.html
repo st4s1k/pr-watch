@@ -366,7 +366,7 @@ a.item:hover { background: var(--grey-bg); }
 #settings.broken :is(#cfgNav, #cfgForm, #cfgSearch, #cfgCheck, #cfgSetup) { display: none; }   /* config.json does not read: only the problem, Undo */
 #cfgProblems { position: sticky; top: -14px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); margin-bottom: 8px; }
 #settings .actions { flex: none; margin: 0; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--panel); }
-#settings .actions.pinned .linkbtn, #settings .actions.pinned #cfgUndo { display: none; }   /* changes: Save and what goes with it */
+#settings .actions.pinned #cfgUndo { display: none; }   /* changes: Save and what goes with it */
 @media (max-width: 700px) {
   #settings { padding: 0; }
   #settings .sheet { height: 100vh; height: 100dvh; max-width: none; border-radius: 0; }
@@ -379,7 +379,7 @@ a.item:hover { background: var(--grey-bg); }
   .cfgnav .chev { display: inline; margin-left: auto; color: var(--muted); }
   .cfgnav .sum { display: block; order: 4; width: 100%; color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
   .cfgnav .apart { display: none; }
-  #settings:not(.picked) .cfgmain, #settings.picked .cfgnav, #settings.searching .cfgnav { display: none; }
+  #settings:not(.picked) .cfgmain { display: none; }   /* and the sidebar while one section is open: ui/settingsfoot/ */
   #settings.searching .cfgmain { display: block; }
   #settings.picked:not(.searching) .cfghead { display: none; }
   #settings:not(.searching) .cfgback { display: inline-block; margin-bottom: 8px; }
@@ -744,7 +744,10 @@ body.panel.perr .perrview { display: block; }
       <input type="search" id="cfgSearch" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
       <button class="cfgx" id="cfgClose" title="Close Settings" aria-label="Close Settings">✕</button></div>
     <div class="cfgbody">
-      <nav class="cfgnav" id="cfgNav" aria-label="Settings sections"></nav>
+      <div class="cfgside" id="cfgSide"><nav class="cfgnav" id="cfgNav" aria-label="Settings sections"></nav>
+        <div class="cfgfoot" id="cfgFoot"><button class="linkbtn" id="cfgTour" title="A short walk through the dashboard, one part at a time">Take the tour</button>
+          <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
+          <div class="cfgout" id="cfgOut" hidden><div class="cfgline" role="separator"></div><button id="cfgUninstall" title="Asks first, and says what it stops and removes">Uninstall</button></div></div></div>
       <div class="cfgmain" id="cfgMain">
         <button class="linkbtn cfgback" id="cfgBack">‹ Settings</button>
         <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
@@ -761,11 +764,8 @@ body.panel.perr .perrview { display: block; }
       <button id="cfgDiscard" hidden>Discard</button>
       <span class="note" id="cfgNote"></span>
       <span class="spacer"></span>
-      <button id="cfgCheck">Check</button>
-      <button id="cfgUndo" title="Put back the version before the last save">Undo last save</button>
-      <button class="linkbtn danger" id="cfgUninstall" title="Stop everything of PR Watch and remove it" hidden>Uninstall PR Watch…</button>
-      <button class="linkbtn" id="cfgTour" title="A short walk through the dashboard, one part at a time">Take the tour</button>
-      <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
+      <button id="cfgCheck" title="Can each watched repo and your login be read from GitHub? Saves nothing.">Check GitHub access</button>
+      <button id="cfgUndo" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>
       <button class="primary" id="cfgSave" hidden>Save</button>
     </div>
   </div>
@@ -3003,7 +3003,7 @@ async function loadConfig(at) {                         // at: a section or a fi
   yourRepos = {};                                       // the repo search reads GitHub's list again
   cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgRowRules = data.rowRules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
-  $("cfgUndo").disabled = !data.hasBackup;
+  configUndo.refresh($("cfgUndo"));
   loadRefs();
   loadTeams();
   loadPhone();
@@ -3865,7 +3865,7 @@ function readForm() {
   }).filter(r => r.repo || r.name);
   return cfg;
 }
-function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && !cfgLoaded)); }
+function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && (!cfgLoaded || !!$(id).dataset.none))); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
   if (cfgBroken) { $("cfgNote").textContent = "Not saved: config.json does not read."; return; }
@@ -3897,7 +3897,8 @@ async function sendConfig(check) {
       $("cfgNote").textContent = (data.errors || {})._ || (showProblems() ? "" : "Not saved.");
       return;
     }
-    if (check) { $("cfgNote").textContent = "All good. Nothing saved yet."; drawConfig(cfg, {}); return; }
+    const repoCount = ((data.config || cfg).repos || []).length;   // Check GitHub access says what it read (a save needs a repo)
+    if (check) { $("cfgNote").textContent = `${repoCount} repo${repoCount === 1 ? "" : "s"} and your login read: all good`; drawConfig(cfg, {}); return; }
     toast((data.applied || ["Saved"]).join(" · "));
     cfgDrawn = formNow();
     closeSettings(); load();
@@ -3905,13 +3906,9 @@ async function sendConfig(check) {
     $("cfgNote").textContent = "The dashboard did not answer.";
   } finally { setSaving(false); }
 }
-async function undoConfig() {
-  const choice = await ask({title: "Put back the previous config?", sub: "The version before the last save.",
-    buttons: [{label: "Cancel", value: "cancel"}, {label: "Put it back", value: "go", primary: true}], focus: "cancel"});
-  if (choice !== "go") return;
-  const data = await post("/api/config/rollback", {});
-  toast(data.message || (data.ok ? "Restored" : "Could not restore"), !data.ok);
-  if (data.ok) { if ($("settings").classList.contains("open")) closeSettings(); load(); }   // also from the page's red line
+async function undoConfig() {                          // Settings' bar, and the page's red line: only what it changes (ui/configundo/)
+  const done = await configUndo.open({ask, esc, when, toast, timeText, fields: FIELDS, sections: SECTIONS, sectionOf: sectionOfKey, form: $("cfgForm"), rules: cfgRules});
+  if (done) { if ($("settings").classList.contains("open")) closeSettings(); load(); }
 }
 $("gearBtn").onclick = openSettings;
 $("cfgClose").onclick = tryCloseSettings;
@@ -3924,8 +3921,8 @@ $("cfgDiscard").onclick = () => {                       // back to what Settings
 };
 $("cfgUndo").onclick = undoConfig;
 $("cfgSetup").onclick = () => { location.href = "/setup" + Q; };
-$("cfgUninstall").hidden = !LOCAL_PAGE;                 // the uninstall runs only on the Mac, never from the phone
-async function openUninstall() {                        // Settings' Uninstall PR Watch…, and the app's menu (#uninstall)
+$("cfgOut").hidden = !LOCAL_PAGE;                      // the uninstall runs only on the Mac, never from the phone
+async function openUninstall() {                        // Settings' Uninstall, and the app's menu (#uninstall)
   if (location.hash === "#uninstall") history.replaceState(null, "", location.pathname + location.search);
   if (!LOCAL_PAGE || uninstalling) return;
   if (!$("settings").classList.contains("open")) openSettings();
@@ -4109,7 +4106,8 @@ const TOUR = [[
   {settings: "phone", at: "#phoneField", title: "Phone.", text: "Your PRs and their buttons on your phone, on the same Wi-Fi as this Mac. Off until you turn it on; it stops by itself on another network."},
   {settings: "advanced", at: ".field:has(#f_state_dir)", title: "Advanced.", text: "The state folder, the watcher's name in macOS and the update branch. Nobody needs these day to day."},
   {settings: "search", at: "#cfgSearch", title: "Search.", text: "Finds a setting in every section by its name or its help. Escape clears it."},
-  {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change, with how many; leaving Settings with changes asks Save, Discard or Keep editing. Undo last save puts back the version before. The tour saved nothing."},
+  {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change, with how many; leaving Settings with changes asks Save, Discard or Keep editing. Check GitHub access reads each watched repo and your login from GitHub, and saves nothing. Undo last save lists only what it would change back, and asks first. The tour saved nothing."},
+  {settings: "foot", at: "#cfgFoot", title: "Tour, setup, Uninstall.", text: "At the foot of the sections: this tour, the guided setup again, and under a line, on the Mac, Uninstall. It says what it stops and removes, and asks first."},
 ], [
   {at: "#notifySw", title: "Notifications.", text: "A macOS notification for each new PR event. A critical error notifies even with this off."},
   {at: "#autoHours", menu: true, title: "Working hours.", text: "In the check menu of the status chip. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
@@ -4155,7 +4153,7 @@ function tourSettings(step) {                           // Settings is open at i
   }
 }
 function tourPicked(step) {                             // a phone: the list of sections at its stops, else one section
-  $("settings").classList.toggle("picked", !(step.settings === "list" || step.settings === "search" && settingsNarrow()));
+  $("settings").classList.toggle("picked", !(["list", "foot"].includes(step.settings) || step.settings === "search" && settingsNarrow()));
 }
 function tourDropSettings() {                           // Settings cannot show its form: no stop in it, back on the page
   tourSteps = tourSteps.filter(s => !s.settings); tourMissed = 0;

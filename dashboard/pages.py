@@ -30,7 +30,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
-         "ui/busyask/busyask.js")
+         "ui/busyask/busyask.js", "ui/configundo/configundo.js")
 UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/fold/fold.css",
@@ -40,7 +40,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.cs
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
-          "ui/busyask/busyask.css")
+          "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
 COMMON_JS = ("common.js", "native.js")
 

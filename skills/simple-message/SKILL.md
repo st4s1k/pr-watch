@@ -195,3 +195,10 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **A Jira comment that names a Slack decision links the Slack message.** "Decided: two colleagues on 30 Sep, in
   this [Slack thread](url)", not "(Slack thread, his message)". One link per thread or post it relies on. **Why:**
   2026-10-06, comments on a story for two PRs: "link slack there in the comments".
+- **Write the draft in the colleague's language, and talk to the maintainer in English.** A colleague who wrote in
+  Russian gets the reply in Russian. Domain words stay literal, never translated: order, parcel, label, basket, card,
+  billing, feed, and status values like `SETTLED`. Spoken team forms with the language's endings are fine
+  ("на релизе", "задеплоить"), dictionary translations are not ("выпуск", "развёртывание", "слияние"). Everything said to the
+  maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack messages and
+  said "in english with me"; then on the draft, "translated too literally we say ... and stuff, using domain words
+  literally to avoid confusion".

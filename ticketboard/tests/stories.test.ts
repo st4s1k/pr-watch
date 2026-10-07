@@ -106,7 +106,7 @@ test('a key with no story folder opens the stories, and asks whether to start it
   await command($, 'ABC-500')
   expect(calls.opened).toEqual(['ticketboard'])
   await settle(clock, () => asked.length > 0)
-  expect(asked).toEqual([['Start the ticket workflow for ABC-500, which has no story folder yet?', ['Start the workflow', 'Cancel']]])
+  expect(asked).toEqual([['Start the ticket workflow for ABC-500, which has no story folder yet?', ['Cancel', 'Start the workflow']]])
   expect(calls.commands).toEqual([])                          // cancelled: nothing starts
   const ui = await mount($)
   await has(ui, /^STORIES/)
@@ -122,6 +122,7 @@ test('with no story on any branch, /ticketboard opens the stories, to pick or st
   const ui = await mount($)
   await has(ui, /^STORIES/)
   await has(ui, 'No story folder: ABC-98')
+  expect(await ui.find({ key: 'view-board' })).toBeUndefined()   // no board to show
 })
 
 test('every stories row fits, the title keeps room, and back to branch shows only on a pick', () => {
@@ -206,12 +207,13 @@ test('a story with no branch asks first: Start runs the ticket-workflow skill an
   await ui.press({ key: 'pick-ABC-140' })
   await settle(clock, () => asked.length > 0)
   expect(asked[0]).toEqual(['Start the ticket workflow for ABC-140 (INV-9: Refund Notes Carry Their Reason)?',
-    ['Start the workflow', 'Show the board only', 'Cancel']])
+    ['Cancel', 'Show the board only', 'Start the workflow']])
   await clock.advance(1000)
   expect([calls.commands, shows(calls, 'ABC-100')]).toEqual([[], true])   // cancelled: the board as it was
   await ui.press({ key: 'pick-ABC-140' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
-  expect(calls.commands).toContain('/ticket-workflow start ABC-140')
+  await clock.advance(2000)
+  expect(calls.commands).toEqual(['/rename INV-9', '/ticket-workflow start ABC-140'])   // named first; the pick names it no more
   expect(shows(calls, 'ABC-140')).toBe(true)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })                    // a story with a branch opens at once, as before
@@ -227,7 +229,7 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   await ui.input({ key: 'start-key', text: 'abc-500' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
   expect(asked.map(([q]) => q)).toEqual(['Start the ticket workflow for ABC-500, which has no story folder yet?'])
-  expect(calls.commands).toContain('/ticket-workflow start ABC-500')
+  expect(calls.commands).toEqual(['/rename ABC-500', '/ticket-workflow start ABC-500'])   // the key, until its number is read
   await has(ui, 'Starting ')
   await has(ui, 'ABC-500')
   world.fake = FIXTURE.with({}, { '/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml':                // step 1 saved the export
@@ -235,5 +237,7 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   await settle(clock, () => shows(calls, 'ABC-500'), 15000)
   expect(shows(calls, 'ABC-500')).toBe(true)
   await hasNot(ui, 'Starting ')
+  await clock.advance(2000)
+  expect(calls.commands.length).toBe(2)                       // "Late fees" has no number: the key stays its name
 })
 

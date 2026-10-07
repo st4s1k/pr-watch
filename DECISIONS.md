@@ -200,3 +200,11 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   to find what is already done (story folder, branches, PRs, code) and begin at the first step not done; and how a
   start from the board works. The view's layout options moved to `state.ts` (`viewNow`), so `register.tsx` stays
   under 300 lines.
+- **0.24.1 the session is named first; Start is the last answer** (the maintainer: "the rename should go before ticket
+  workflow command, first thing"): on Start the board runs `/rename` (the story's ticket number, else the key) and then
+  `/ticket-workflow start KEY`; both wait for an idle session and run in that order, and the pick that follows names
+  it no more. A key with no story folder is named by the key, and by its ticket number once the export is read. The
+  question lists Cancel first and Start last, so a quick Enter never starts a workflow (seen live: Start was the
+  highlighted first answer). The Stories view hides "board" when there is no board to show. Seen live in
+  acme-accounts on main: `/ticketboard` opened the Stories view with its seven story folders as "no branch
+  yet", and `/ticketboard API-9999` asked; Cancel started nothing.

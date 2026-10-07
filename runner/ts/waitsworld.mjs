@@ -3,6 +3,7 @@
 // world: lockworld.mjs.
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { nap } from './waits.ts'
 import { python, readText, sayer } from './world.mjs'
 
 // Waits <seconds> with nothing else to do: a runner has one thing at a time
@@ -29,4 +30,11 @@ export function waitsWorld(f) {
     say: sayer(f),
     sleep,
   }
+}
+
+// The LoopWorld of runner/ts/waits.ts: state/STOPPED as bash's [ -f ], Pause, a nap that Stop ends early
+export function loopWorld(f) {
+  const waits = waitsWorld(f)
+  const stopped = join(f.s, 'STOPPED')
+  return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
 }

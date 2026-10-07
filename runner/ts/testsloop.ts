@@ -5,17 +5,13 @@
 // world comes in as a TestsJobWorld, the real one from cli.mjs (testsworld.mjs).
 import { queueBugs } from './bugitems.ts'
 import { suite, type SuiteWorld } from './suite.ts'
+import { NAP, type LoopWorld } from './waits.ts'
 
-export const NAP = 120                              // seconds between two looks
-
-export type TestsJobWorld = SuiteWorld & {
-  stopped(): boolean                                // state/STOPPED: the dev board's Stop
-  paused(): boolean                                 // state/PAUSED: the dev board's Pause
+export type TestsJobWorld = SuiteWorld & LoopWorld & {
   newestTag(): string                               // the newest release tag, vX.Y.Z, fetched first; '' when none
   commitOf(tag: string): string
   testedTag(): string                               // state/.tested-tag: the last tag tested
   tested(tag: string): void
-  nap(seconds: number): void                        // sleeps; Stop ends it early
 }
 
 // One look: 'stopped' after Stop (the job ends), 'again' after a run the Mac slept through (the same tag at once),

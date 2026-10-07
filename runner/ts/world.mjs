@@ -1,8 +1,10 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
 // and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
-// TEST. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a Claude session's: sessionworld.mjs.
+// TEST. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a Claude session's: sessionworld.mjs;
+// the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync,
+  writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
@@ -37,12 +39,27 @@ export const testsState = (file, step, tag, detail) =>
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
-// A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
-// (node's own stderr is ts's to read)
-export function python(...args) {
-  const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 1] })
+const runPython = (args, err) => {
+  const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })
   return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
 }
+
+// A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
+// (node's own stderr is ts's to read)
+export const python = (...args) => runPython(args, 1)
+
+// run(<log's file descriptor>), the log open for adding: a command's errors in queue.log, as bash's 2>>"$LOG"
+export function intoLog(log, run) {
+  const fd = openSync(log, 'a')
+  try {
+    return run(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+// The same Python run, its errors in queue.log
+export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(args, fd))
 
 const gitShow = (folder, what) => spawnSync('git', ['-C', folder, 'show', what], { encoding: 'utf8' }).stdout ?? ''
 

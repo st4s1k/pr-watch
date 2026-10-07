@@ -157,12 +157,16 @@ the settings and the cost in `runner/ts/sessionworld.mjs`, the health check and 
 RESULT and LAST_OUT, and now CUT (limited, offline or both), which `limited` and `offline` read; claude and live.py run
 side by side under node, claude's pid in `<answer>.pid` as before. A node that fails or is not there before a
 session, a `ready` or a `hold` is said once and tried again every 2 min (a `ready` whose STOP came ends); `nap` then
-waits the same way in bash.
+waits the same way in bash. The errors loop, `errors_loop` with `triage_prompt` (`ts errors-loop`:
+`runner/ts/errorsloop.ts`, errorwatch.py and the session in `runner/ts/errorsworld.mjs`), and the weekly groom session,
+`groom_week` with `groom_prompt` (`ts groom-week`: `runner/ts/groom.ts`, `state/.groomed`, groom.py and the commit of
+work.md in `runner/ts/groomworld.mjs`): node runs their sessions itself. A node that fails or is not there: the errors
+loop tries again every 2 min (what it was triaging comes again), the groom at the runner's next pass.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
 paused or the health check is red, `runner/errorwatch.py --take` (through `pr-watch-ctl.sh errors --json`: new or
-failing again, open, at most a batch per 10 min). A batch gets one short `triage` session (run-queue.sh's `session()`,
+failing again, open, at most a batch per 10 min). A batch gets one short `triage` session (`runner/ts/session.ts`,
 so Pause, a network drop and the cost line work as for the others): a PR Watch defect becomes an S · bug item
 (`queue-add.py --force`, unless the Bugs list or inbox/bugs has it: "already"), a network drop or a known passing thing
 queues nothing, and each outcome goes to `errorwatch.py --outcome` (`state/errors.json`, `runner/errorstore.py`).

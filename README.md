@@ -110,7 +110,8 @@ Layout:
 - `pictures/page-shots.py <out> NAME=PATH[|JS] … [--width] [--height] [--clip x,y,w,h | #selector] [--open]`: screenshots of any
   page of the sandbox app after its first read, with optional JS run on it first.
 - `runner/rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
-  runner calls it, and for any other clash `rebase_fix` (`runner/ts/rebase.ts`) starts one short session that settles it.
+  runner calls it, and for any other clash `rebase_fix` (`runner/ts/rebase.ts`) starts one short session that settles it
+  (a parse check of what it resolved, no test run: the tests job tests each release).
 - `old/restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
   superseded by `rebase_fix` (`runner/ts/rebase.ts`).
 
@@ -260,7 +261,10 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
   passes 3 of 3 alone (`state/flaky.log`), else the item is parked (`runner/park.py`: out of the queue into WORK.md's Waiting for
   the maintainer, its text in `parked/<slug>.item`, its build at `refs/parked/<slug>`, the queue goes on; two parked
-  in a row stop it). A session stopped by the account's usage limit is tried again after 30 min, never parked. Any
+  in a row stop it). A park finds the item by the title its build started with (the "start:" line; a build may rename
+  it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
+  that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
+  is tried again after 30 min, never parked. Any
   other stop (not STOP, not an empty queue): the watchdog starts one doctor session with the log (at most 3 in 12 h),
   which settles it (rebase, fix, ship through `run-queue.sh push`, or park) and ends READY <sha>, READY - or FAILED;
   the watchdog then starts the runner again or leaves it for the maintainer. All of it in queue.log; /progress names

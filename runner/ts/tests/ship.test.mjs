@@ -45,10 +45,17 @@ test('still failing after the fix session: parked, its files named (3 at most); 
   assert.ok(!w.steps.some((s) => s.startsWith('push')))
 })
 
+test('still failing: parked by the title its build started with, when it has one', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT, 'Old title.'), 'parked')
+  assert.ok(w.steps.some((s) => s.startsWith('park.py Old title. · it still does not parse')))
+})
+
 test('still failing and the park could not: stopping, said', async () => {
   const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
   w.sessions = [{ result: `READY ${FIXED} fix` }]
-  w.item = null
+  w.parked = false
   assert.equal(await ship(w, BUILT), 'stopping')
   assert.equal(w.said.at(-1), '  still failing after a fix session: stopping')
 })

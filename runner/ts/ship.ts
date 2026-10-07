@@ -1,8 +1,9 @@
 // A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), one fix session when it fails, then
 // the push and the release under the ship lock (push.ts); shipping never waits for tests (the tests job tests each
-// release). Still failing after the fix session, or a fix session that did not finish: the item is parked (park.ts)
-// and the queue goes on. A fix session stopped by the account's usage limit is tried again 30 min later, never
-// parked. Pure: the runner's world comes in as a ShipWorld, the real one in shipworld.mjs.
+// release). Still failing after the fix session, or a fix session that did not finish: the item is parked (park.ts,
+// found by the title its build started with) and the queue goes on. A fix session stopped by the account's usage
+// limit is tried again 30 min later, never parked. Pure: the runner's world comes in as a ShipWorld, the real one in
+// shipworld.mjs.
 import { nameOf } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
@@ -26,14 +27,15 @@ export const fixPrompt = (sha: string, log: string, fix: string, dev: string) =>
   'it, nor ../pr-watch-dev or ../pr-watch-bugs (the two runners build there). Never end your reply while something ' +
   'of yours runs. End with exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.'
 
-// <sha> checked, fixed once when it does not parse, pushed and released
-export async function ship(w: ShipWorld, sha: string): Promise<Shipped> {
+// <sha> checked, fixed once when it does not parse, pushed and released; <title>: its item's title as its build
+// started ('': by its subject)
+export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipped> {
   for (let fixes = 0; ;) {
     const check = syntaxCheck(w, sha)
     if (!check.bad.length) break
     if (fixes >= 1) {
       const why = `it still does not parse after a fix session (${check.bad.slice(0, NAMED).join(' ')}; log ${check.log})`
-      if (park(w, sha, why, '')) return 'parked'
+      if (park(w, sha, why, title)) return 'parked'
       w.say('  still failing after a fix session: stopping')
       return 'stopping'
     }
@@ -51,7 +53,7 @@ export async function ship(w: ShipWorld, sha: string): Promise<Shipped> {
       continue
     }
     const why = `the fix session did not finish (${end.result || 'no result line'}); log ${check.log}`
-    return park(w, sha, why, '') ? 'parked' : 'stopping'
+    return park(w, sha, why, title) ? 'parked' : 'stopping'
   }
   return (await pushAndRelease(w, sha)) ? 'shipped' : 'stopping'
 }

@@ -22,7 +22,7 @@ function fits(usage, given) {
 // in queue.log. Exit status 1
 function failed(error) {
   const line = errorLine(error)
-  if (name === 'ship' && args.length === 2) console.error(line)
+  if (name === 'ship' && args[1]) console.error(line)
   else sayer(f)(name === 'loop' ? `stopping: the loop failed in node (${line})` : `  ${name} failed in node: ${line}`)
   process.exit(1)
 }

@@ -30,17 +30,18 @@ const laneOf = (f) => (f.lane === 'bugs'
 const firstError = (text) =>
   (text.split('\n').find((l) => /^[A-Za-z]*Error|^usage/.test(l)) ?? firstLine(text)).slice(0, 200)
 
-// ship <sha> in a node of its own, beside the next build (bash's ( ship "$sha" ) &): its one-line answer once it gave
-// one (shipped, parked, stopping; a session's answer file when its node died in it). Node failing before: said once,
-// started again in 2 min; a wrong call is not; its node gone (an nvm update): '', the runner
-// stops and the watchdog's doctor settles the item. <how>: node, the part and the wait, for the tests
-export async function shipBeside(say, sha, how = { node: process.execPath, cli: CLI, again: AGAIN }) {
+// ship <sha> in a node of its own, beside the next build (bash's ( ship "$sha" ) &), <title> its item's title as its
+// build started (a park finds the item by it): its one-line answer once it gave one (shipped, parked, stopping; a
+// session's answer file when its node died in it). Node failing before: said once, started again in 2 min; a wrong
+// call is not; its node gone (an nvm update): '', the runner stops and the watchdog's doctor settles the item. <how>:
+// node, the part and the wait, for the tests
+export async function shipBeside(say, sha, title, how = { node: process.execPath, cli: CLI, again: AGAIN }) {
   const dir = mkdtempSync(join(tmpdir(), 'ship.'))
   const [end, errs] = [join(dir, 'answer'), join(dir, 'err')]
   try {
     for (let said = ''; ;) {
       const err = openSync(errs, 'w')               // a file, not a pipe: the loop may sleep while it runs
-      const child = spawn(how.node, ['--no-warnings', how.cli, 'ship', sha, end],
+      const child = spawn(how.node, ['--no-warnings', how.cli, 'ship', sha, end, title],
         { stdio: ['inherit', 'inherit', err] })
       closeSync(err)
       const code = await exited(child)
@@ -106,10 +107,10 @@ export function buildWorld(f) {
     prompt: () => readText(runner('prompt.md')),
     testLater: () => existsSync(join(f.s, '.test-later')),
     session: sessionIn(f, f.repo),
-    ship: (sha) => shipBeside(pass.say, sha),
+    ship: (sha, title) => shipBeside(pass.say, sha, title),
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
-    park: (sha, why) => park(shipping, sha, why, ''),
+    park: (sha, why, title) => park(shipping, sha, why, title),
     pushQueue: () => quietGit(f.dev, 'push', '-q', 'origin', 'HEAD:main'),
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

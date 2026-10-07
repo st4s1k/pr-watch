@@ -31,10 +31,12 @@ export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
   prompt(): string                                  // runner/prompt.md
   testLater(): boolean                              // state/.test-later: builders write tests and run none
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
-  ship(sha: string): Promise<string>                // shipped beside the next build: shipped, parked, or else
+  ship(sha: string, title: string): Promise<string>   // shipped beside the next build: shipped, parked, or else;
+                                                    // <title>: its item's as the build started ('': by its subject)
   lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
-  park(sha: string, why: string): boolean           // park.ts's: under Waiting for the maintainer, the queue goes on
+  park(sha: string, why: string, title: string): boolean   // park.ts's: under Waiting for the maintainer, the queue
+                                                    // goes on; the item found by <title>, as the build started
   pushQueue(): boolean                              // the build folder's HEAD (the queue change) pushed to main
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
 }
@@ -90,7 +92,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   w.devTree()
   if (first) {
     w.say(`shipping ${short(first)} first (the next item builds on it meanwhile)`)
-    shipping = w.ship(first)
+    shipping = w.ship(first, '')
     base = first
   }
   try {
@@ -143,7 +145,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (base && shipped !== base) {             // the item before got a fix, or was replayed over a release
           const moved = await w.replay(w.dev, sha, shipped, base)
           if (!moved) {
-            if (!w.park(sha, 'it does not rebase onto main after the item before it was fixed or parked')) {
+            if (!w.park(sha, 'it does not rebase onto main after the item before it was fixed or parked', item)) {
               w.say(`stopping: ${short(sha)} does not rebase onto the fixed item before`)
               return 'stopping'
             }
@@ -154,7 +156,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
           }
           sha = moved
         }
-        shipping = w.ship(sha)
+        shipping = w.ship(sha, item)
         base = sha
         netWait = NET_WAIT
       } else if (end.result.startsWith('WAITING')) {

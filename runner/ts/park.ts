@@ -18,18 +18,22 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
   baseCommits(sha: string): Commit[]                // origin/main..<sha>, oldest first
   keep(sha: string): boolean                        // that commit picked in the park folder (or there already); false:
                                                     // it clashed, given up
-  parkItem(subject: string, why: string, build: string): { name: string; slug: string } | null   // park.py: the item
-                                                    // that <subject> names moved; null when none matches
+  // park.py: the item that <subject> names moved; null when none matches. <anyway>: none matching, <subject> itself
+  // goes under Waiting for the maintainer and nothing leaves the queue
+  parkItem(subject: string, why: string, build: string, anyway: boolean): { name: string; slug: string } | null
   markParked(slug: string, sha: string): void       // refs/parked/<slug>
   commitParked(name: string): boolean               // WORK.md committed in the park folder and pushed to main
 }
 
-// <sha> (or '-': no build) parked with <why>; its item named by <title>, else by <sha>'s subject. False when it
-// could not (said in queue.log)
+// <sha> (or '-': no build) parked with <why>. Its item: the one <title> names (the title its build started with, as
+// the "start:" line said it), else the one <sha>'s subject names (a build may rename its item). A build with a title
+// whose item is not found either way is parked under that title anyway, nothing leaving the queue, so the runner goes
+// on (2026-10-07: the bug runner stopped for 12 h on an item its build had renamed); with no title (a park by hand)
+// it is not. False when it could not (said in queue.log)
 export function park(w: ParkWorld, sha: string, why: string, title: string): boolean {
   w.fetch()
   const built = sha !== '-'
-  const subject = title || (built ? w.subject(sha) : '')
+  const names = [title, built ? w.subject(sha) : ''].filter(Boolean)   // none: it would name the first item
   if (!w.parkTree()) {
     w.say('  park: no worktree')
     return false
@@ -38,9 +42,16 @@ export function park(w: ParkWorld, sha: string, why: string, title: string): boo
     if (!KEPT.some((k) => c.subject.startsWith(k)) || w.keep(c.sha)) continue
     w.say(`  park: could not keep ${`${short(c.sha)} ${c.subject}`.slice(0, 70)}`)
   }
-  const item = subject ? w.parkItem(subject, why, short(sha)) : null   // no subject would name the first item
+  let item: ReturnType<ParkWorld['parkItem']> = null
+  for (const name of names) item ??= w.parkItem(name, why, short(sha), false)
+  const first = names[0] ?? ''
+  const none = `  park: no queue item matches "${first.slice(0, 70)}"`
+  if (!item && built && title) {
+    item = w.parkItem(first, why, short(sha), true)
+    if (item) w.say(`${none}: parked under that title, nothing leaves the queue`)
+  }
   if (!item) {
-    w.say(`  park: no queue item matches "${subject.slice(0, 70)}"`)
+    w.say(none)
     return false
   }
   if (built) w.markParked(item.slug, sha)

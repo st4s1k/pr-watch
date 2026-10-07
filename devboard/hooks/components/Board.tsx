@@ -39,7 +39,6 @@ export type BoardView = { folds: Record<Fold, boolean>; tops: Record<ListKey, nu
 
 // What the board's buttons do
 export type BoardActions = {
-  close: () => void
   pause: () => void
   toggle: (fold: Fold) => void
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
@@ -117,7 +116,7 @@ function narrowColumn(p: Parts) {
 
 export function Board(p: BoardProps) {
   const { data: d, width: cols, view, on, problem } = p
-  const top = [<Header data={d} width={cols} problem={problem} onPause={on.pause} onClose={on.close} />,
+  const top = [<Header data={d} width={cols} problem={problem} onPause={on.pause} />,
     problem ? <Problem width={cols} problem={problem} /> : null]
   if (!d) return <Stack key="board">{top}</Stack>
   const parts = { ...p, data: d }

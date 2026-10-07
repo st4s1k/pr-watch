@@ -80,6 +80,16 @@ export function letGo() {
   return true
 }
 
+// A pane closes. The board's own ✕ or Escape (by the person) lets a selected list go first: false, it stays open.
+// Else the board closes: no 5 s reads, no list selected when it opens again. (No Close button: Header.tsx)
+export function closes(id: string, byPerson: boolean) {
+  if (id !== PANE) return true
+  if (byPerson && letGo()) return false
+  board.isOpen = false
+  view.selected = null
+  return true
+}
+
 // Moves a list `by` rows, within its ends
 export function moveList(key: ListKey, by: number) {
   const { n, rows } = lengths(board.data)[key]

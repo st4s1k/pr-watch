@@ -3,7 +3,7 @@
 // with a few reads of what was drawn. Nothing real runs.
 import { expect, mock } from 'claude-code/testing'
 import type { Elements, On, RenderElement } from 'claude-code'
-import type { Engine, Mounted } from 'claude-code/testing'
+import type { Engine, Mounted, Plugin } from 'claude-code/testing'
 import type { BoardData } from '../hooks/model.ts'
 import { Board, type BoardActions, type BoardView } from '../hooks/components/Board.tsx'
 import type { SessionRecord } from '../hooks/sessionname.ts'
@@ -113,6 +113,19 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
   return { calls, clock }
 }
 
+// Closes the board through its ui.close hook, as its ✕ does (but by a plugin: a selected list does not let go first).
+// A test's own `$` has no ui.close; an inline plugin's has: `test(name, { plugins: [CLOSER] }, body)`
+export const CLOSER: Plugin = {
+  name: 'closer',
+  register(on) {
+    on('command.run', { command: 'close-board' }, async ($) => {
+      await $.ui.close({ id: 'devboard' })
+      return {}
+    })
+  },
+}
+export const closeBoard = ($: Engine) => $.command.run({ command: 'close-board', args: '' } as never)
+
 export async function start($: Engine, cwd = HOME + '/Workspace/pr-watch', isInteractive = true) {
   await $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
 }
@@ -146,7 +159,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 }
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
-const NONE: BoardActions = { close: () => {}, pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {},
+const NONE: BoardActions = { pause: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {}, end: () => {}, scroll: () => {},
   suiteLog: () => {}, setting: () => {} }
 
 export type View = Partial<Record<Fold, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }

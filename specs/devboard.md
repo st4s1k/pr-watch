@@ -43,7 +43,8 @@ when the maintainer says so ("let's not rush with deleting stuff").
 ## Step 2: `/devboard`, a pane that stays current
 
 `/devboard` opens a pane (beside the transcript in a wide terminal, above the prompt otherwise), read again every
-5 s while it is open, nothing while it is closed. One block each:
+5 s while it is open, nothing while it is closed. Its own ✕ or Escape closes it; no Close button (the maintainer,
+2026-10-07: "there's already an x there, why do we need close"). One block each:
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.

@@ -214,3 +214,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   builders keep "pricing-builder" and "structural-builder" apart (the reader's `repoAlias` would give both "builder").
   A repo with no neighbour like it keeps its whole name. The reader hands it over as `repo`; ticket-workflow's table
   row for the H1 says so.
+- **0.24.3 sessions named the old way take the new name** (the maintainer: "notify sessions with same names to apply
+  the rename"): every session in a service repo runs the board, and the board knows its own session's name (`me`), so
+  no message is sent. A session whose name is the bare number of the story it shows (`API-018`, what 0.22 gave) is
+  renamed to the number with the repo (`API-018-billing`) by itself, once, after the reload this release brings.
+  Any other name is left alone until a story is picked.

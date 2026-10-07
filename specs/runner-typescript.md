@@ -93,5 +93,30 @@ state with the board.
    is v0.1.0 (bash: ".1.0"). The fix and park folders are checked out by force: a file left changed there no longer
    stops the checkout (bash's fix session then worked on the wrong commit).
 7. **The build loops:** run-queue.sh's `loop`, `apply_inbox`, `next_item`, `save_queue`; runner/tools-runner.sh.
+   Done 2026-10-07: `ts build-loop [sha] <end file>` runs the feature or the bug runner's loop (LANE) until it ends
+   (`runner/ts/buildloop.ts`; the inbox, the first item and the save in `runner/ts/inbox.ts`; git, inbox-apply.py,
+   groom.py, the gate, the build session, the replay and the park in `runner/ts/buildworld.mjs`), `ts tools-loop
+   <end file>` the tools runner's (`runner/ts/toolsloop.ts`; the check, the merge, the Done line and the park in
+   `runner/ts/toolsland.ts`; git, tools-work.py, tools-flight.py, check.sh and the land lock in
+   `runner/ts/toolsworld.mjs`); runner/tools-runner.sh is a few lines. Both are common.sh's `run_loop`: the end file
+   says "started" as the loop begins, then stopped, done or stopping (exit 0, 0, 1). Node failing before it began is
+   said once and tried again every 2 min, the loop's STOP ending that wait with its own words; node failing after,
+   the runner stops, said ("stopping: the loop failed in node"): the watchdog's doctor looks (the tools runner: left
+   for the maintainer), so a half-built item never builds twice. The item being shipped ships beside the next build
+   in a node of its own (`node cli.mjs ship`, as bash's `( ship ) &`): a node there failing before it answered is
+   said once and started again in 2 min; its node gone (an nvm update): said, and the runner stops for the doctor.
+   Node failing in the loop itself waits for the item being shipped and pushes the queue change first. The queue
+   change a pass took (the inbox, the order) is never lost: a build cut off builds again on it, and a loop that ends,
+   waits for a bug or stops without building on it pushes it (bash lost it: the inbox files were in inbox/done/
+   already). ts hands each part its STOP file (STOP), so bash and node name it once. The weekly groom runs in the loop
+   (`ts groom-week` stays, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
+   statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
+   `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own
+   pid. Gone, as nothing calls them any more: run-queue.sh's `first_item` and `replay`, common.sh's `ready`, `hold`,
+   `let_go` and `quiet_git` (`ts ready` and `ts hold` stay). A few small changes: the 30 s after an item or a park is
+   a nap STOP ends (bash: a plain sleep); the feature runner no longer clears the bug runner's `.bugs-idle`, which
+   made "no bugs queued" said again; a title wrapped onto two lines in WORK.md reads whole (bash: its first line
+   only); the tools runner's look for a merge under way reads MERGE_HEAD from the live folder (bash: from its own
+   folder). The prompts and the queue.log lines are the bash ones, word for word.
 8. **The watchdog, Stop and Start, the commands:** `watch`, `tools_watch`, runner/stop.sh, `start`, `stop`,
    `restart`, `status`; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node.

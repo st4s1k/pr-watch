@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""inbox-apply.py <WORK.md> <inbox folder>: puts the inbox in WORK.md, for the runner's apply_inbox (run-queue.sh).
+"""inbox-apply.py <WORK.md> <inbox folder>: puts the inbox in WORK.md, for the runner's apply (runner/ts/inbox.ts).
 First the removals (remove-<name>.txt: its first line, the title start of an item to drop), then the items
 (<NN>-<name>.item, each at its place NN), as runner/queuefile.py reads them. A file applied moves to <inbox>/done/;
 one that is not moves there as <name>.failed.

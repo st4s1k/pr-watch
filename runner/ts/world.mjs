@@ -2,9 +2,9 @@
 // and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
 // TEST, and for the shipping W, FIX, SHIPPED. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
 // Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
-// shipping's: shipworld.mjs.
+// shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools runner's: toolsworld.mjs.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync,
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync,
   writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -74,13 +74,14 @@ export function runInto(log, cmd, args, how) {
   }
 }
 
-const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on (common.sh's quiet_git)
+const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on
 
 // git -C <folder> <args>: what it printed, kept (a file's whole text too)
 export const git = (folder, ...args) =>
   spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
 
-// The same git, what it says on the tmux pane without the SSH warnings (common.sh's quiet_git); true when it went well
+// The same git, what it says on the tmux pane without the SSH warnings (it was common.sh's quiet_git); true when it
+// went well
 export const quietGit = (folder, ...args) => {
   const ran = git(folder, ...args)
   const said = ((ran.stdout ?? '') + (ran.stderr ?? '')).split('\n').filter((l) => l && !SSH_NOISE.test(l))
@@ -88,7 +89,25 @@ export const quietGit = (folder, ...args) => {
   return ran.status === 0
 }
 
+// A child process's exit status, once it ended; 127 when it never started
+export const exited = (child) => new Promise((done) => {
+  child.once('close', (code) => done(code ?? 1))
+  child.once('error', () => done(127))
+})
+
+// The same git: true when it went well; what it printed, trimmed
+export const gitOk = (folder, ...args) => git(folder, ...args).status === 0
+export const gitOut = (folder, ...args) => (git(folder, ...args).stdout ?? '').trim()
+
 const gitShow = (folder, what) => git(folder, 'show', what).stdout ?? ''
+
+export const isDir = (path) => {                     // as bash's [ -d <path> ]
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
 
 const items = (folder) => {                          // the inbox's item files, in name order
   try {
@@ -98,16 +117,17 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
-// The runner's folders, from the environment, with its lane and the lock it holds (HELD, common.sh hold); one of
-// <needed> missing: the part was not called through ts. The tools runner has no DEV or TEST: its parts need T, S, LOG.
-// The shipping's own: W (~/Workspace), FIX (the fix folder) and SHIPPED (the file of the last sha shipped)
+// The runner's folders, from the environment, with its lane, its STOP file (STOP: a loop ends after its item) and the
+// lock its caller holds (HELD); one of <needed> missing: the part was not called through ts. The tools runner has no
+// DEV or TEST: its parts need T, S, LOG. The shipping's own: W (~/Workspace), FIX (the fix folder) and SHIPPED (the
+// file of the last sha shipped)
 export const FOLDERS = ['T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST']
-export const HANDED = [...FOLDERS, 'W', 'FIX', 'SHIPPED', 'LANE', 'HELD']   // what ts hands a part
+export const HANDED = [...FOLDERS, 'W', 'FIX', 'SHIPPED', 'LANE', 'STOP', 'HELD']   // what ts hands a part
 export function folders(env = process.env, needed = FOLDERS) {
   const missing = needed.filter((k) => k !== 'TAG' && !env[k])
   if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
   return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST,
-    w: env.W, fix: env.FIX, shipped: env.SHIPPED, lane: env.LANE ?? '', held: env.HELD ?? '' }
+    w: env.W, fix: env.FIX, shipped: env.SHIPPED, lane: env.LANE ?? '', stop: env.STOP ?? '', held: env.HELD ?? '' }
 }
 
 // A command's environment: the runner's own, without what ts handed to node (bash never passed it on), with <extra>

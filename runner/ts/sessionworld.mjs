@@ -8,14 +8,9 @@ import { join } from 'node:path'
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
-import { python, readText } from './world.mjs'
+import { exited, python, readText } from './world.mjs'
 
 const fileStamp = (at) => isoSeconds(at).replace(/[-:]/g, '').replace('T', '-')   // 20261007-143005, this Mac's time
-
-const ended = (child) => new Promise((done) => {    // the process ended, or never started
-  child.once('close', done)
-  child.once('error', done)
-})
 
 // claude <args> in <dir>, its stream into live.py <answer> <label> (both children of this node, as the board's Watch
 // finds them: live.py names the session), its stderr added to <answer>.err, its pid in <answer>.pid while it runs (the
@@ -29,7 +24,7 @@ async function runClaude(f, dir, answer, label, args) {
   live.stdin.destroy()                              // claude has its own end of the pipe: live.py reads to its end
   claude.once('error', (e) => appendFileSync(answer + '.err', `claude: ${e.message}\n`))
   if (claude.pid) writeFileSync(answer + '.pid', claude.pid + '\n')
-  await Promise.all([ended(claude), ended(live)])
+  await Promise.all([exited(claude), exited(live)])
   rmSync(answer + '.pid', { force: true })
 }
 

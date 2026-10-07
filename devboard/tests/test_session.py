@@ -1,9 +1,9 @@
-"""One Claude session and its waits from bash (runner/common.sh: session, limited, offline, ready, hold, nap), the
+"""One Claude session and its waits from bash (runner/common.sh: session, limited, offline, nap; ts hold), the
 parts themselves in node (runner/ts/session.ts, waits.ts, hold.ts): RESULT, LAST_OUT and how it ended set for the
 caller; claude's pid in its answer's .pid while it runs, claude and live.py side by side (the dev board's Pause, Stop
-and Watch find it so); a session under a held lock starts while stopping now; a loop's STOP ends ready and nap; the
-lock taken for the runner's own pid; node missing said once and tried again in 2 min, but a session node died in
-never run again. The parts on made-up worlds: runner/ts/tests/session.test.mjs and waits.test.mjs. Everything in a
+and Watch find it so); a session under a held lock starts while stopping now; a loop's STOP ends a nap; the lock
+taken for the caller's pid; node missing said once and tried again in 2 min, but a session node died in never run
+again. The parts on made-up worlds: runner/ts/tests/session.test.mjs and waits.test.mjs. Everything in a
 temp HOME (test_toolsrunner.Home), a fake claude and a fake sleep first on PATH; never the live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -116,29 +116,12 @@ class Session(Home):
         self.assertEqual((len(self.calls()), self.sleeps()), (1, []))
         self.assertIn("  session failed in node (137)", self.log())
 
-    def test_ready_is_0_when_a_session_may_start_and_1_when_the_loops_stop_came(self):
-        out = self.run_sh('ready "$STOP"; echo "rc=$?"; touch "$STOP"; ready "$STOP"; echo "rc=$?"; ready; echo "rc=$?"')
-        self.assertEqual(out.split(), ["rc=0", "rc=1", "rc=0"])
-        node = shutil.which("node", path=self.env["PATH"])
-        out = self.run_sh('rm -f "$STOP"; ready "$STOP"; echo "rc=$?"', PATH=self.bare_path(), NODE_LATER=node)
-        self.assertEqual((re.findall(r"rc=\d", out), self.sleeps()), (["rc=0"], ["120"]))   # no node: again in 2 min
-
-    def test_hold_takes_the_lock_for_the_runner_from_a_holder_that_is_gone_and_let_go_frees_it(self):
+    def test_hold_takes_the_lock_for_its_caller_from_a_holder_that_is_gone(self):
         lock = os.path.join(self.s, ".ship.lock")
         write(os.path.join(lock, "pid"), "999999\n")
-        out = self.run_sh('hold "$S/.ship.lock"; echo "held=$HELD pid=$(cat "$S/.ship.lock/pid") me=$$"; let_go "$S/.ship.lock"; echo "held=$HELD"')
-        held, after = out.splitlines()
-        m = re.match(r"held=(\S+) pid=(\d+) me=(\d+)$", held)
-        self.assertEqual((m.group(1), m.group(2)), (lock, m.group(3)))
-        self.assertEqual(after, "held=")
-        self.assertFalse(os.path.exists(lock))
-
-    def test_hold_without_node_is_tried_again_in_2_min(self):
-        node = shutil.which("node", path=self.env["PATH"])
-        out = self.run_sh('hold "$S/.ship.lock"; echo "held=$HELD"', PATH=self.bare_path(), NODE_LATER=node)
-        self.assertIn("held=" + os.path.join(self.s, ".ship.lock"), out)
-        self.assertEqual(self.sleeps(), ["120"])
-        self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
+        out = self.run_sh('ts hold "$S/.ship.lock" $$; echo "pid=$(cat "$S/.ship.lock/pid") me=$$"')
+        m = re.match(r"pid=(\d+) me=(\d+)$", out.strip())
+        self.assertEqual(m.group(1), m.group(2))
 
     def test_a_nap_ends_at_once_on_its_file_with_node_or_without(self):
         write(os.path.join(self.s, "STOP"), "")
@@ -148,10 +131,6 @@ class Session(Home):
         self.run_sh('nap 1800; nap 61 "$S/none"', PATH=self.bare_path())     # no node: the same wait in bash
         self.assertEqual(self.sleeps(), ["30", "30", "30"])
         self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
-
-    def test_ready_without_node_ends_on_the_loops_stop(self):
-        out = self.run_sh('touch "$STOP"; ready "$STOP"; echo "rc=$?"', PATH=self.bare_path())
-        self.assertEqual((re.findall(r"rc=\d", out), self.sleeps()), (["rc=1"], []))
 
 
 if __name__ == "__main__":

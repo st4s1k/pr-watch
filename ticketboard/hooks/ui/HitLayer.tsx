@@ -1,12 +1,45 @@
-// A hit layer over its parent, the whole of it: a Client (hit.tsx) that draws nothing and tells scroll.ts of a click and
-// of the keys after it, by its key `hit-<key>`, as devboard's do
+// Clicks, as on devboard: plain boxes and text hear none, so every card and loose row has a hit layer laid over it (a
+// Client, hit.tsx, that draws nothing), and the pane one under all of it. Each tells scroll.ts of a click and of the keys
+// after it, by its key `hit-<key>`: a click on the Sessions card selects it, anywhere else lets it go. A card's or a
+// row's buttons and boxes are drawn over its layer, where their room is, so they still take their own clicks.
+import { blanked, segWidth, type Row } from '../rows/text.ts'
 import { drawing } from './context.ts'
+import { Line } from './Line.tsx'
+import { Segment } from './Segment.tsx'
 
 export function HitLayer({ key }: { key: string }) {
   const { Box, Client } = drawing().el
   return (
     <Box key={'hl-' + key} position="absolute" top={0} left={0} right={0} bottom={0}>
       <Client key={'hit-' + key} module="../hit.tsx" width="100%" height="100%" />
+    </Box>
+  )
+}
+
+// The buttons and boxes of `rows`, each over its room: the rows start `dy` rows down and `dx` columns in
+export function lifted(rows: Row[], dx: number, dy: number) {
+  const { Box } = drawing().el
+  return rows.flatMap((row, y) => {
+    let x = 0
+    return row.segs.flatMap((seg, i) => {
+      const at = x
+      x += segWidth(seg)
+      if (!('btn' in seg) && !('input' in seg)) return []
+      return [<Box key={'lift-' + ('btn' in seg ? seg.btn.key : seg.input.key)} position="absolute" top={dy + y} left={dx + at}>
+        <Segment seg={seg} at={i} />
+      </Box>]
+    })
+  })
+}
+
+// A loose row (the buttons under the cards), its hit layer over it, its buttons over that
+export function LayeredLine({ row }: { row: Row }) {
+  const { Box } = drawing().el
+  return (
+    <Box key={'w-' + row.key} flexDirection="column">
+      <Line row={blanked(row)} />
+      <HitLayer key={row.key} />
+      {lifted([row], 0, 0)}
     </Box>
   )
 }

@@ -49,7 +49,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
     ['sessions', sessionRows(data, w, view.talk || {})],                      // the other sessions on this Mac, to message
     ['channels', channelRows(data, w, view.rejoining || [], Boolean(view.auto))],   // joined, then the story folder's
   ]
-  for (const [key, rows] of more) if (rows.length) nodes.push(key === 'sessions' ? { ...card(key, rows), hit: true, selected: Boolean(view.talk?.selected) } : card(key, rows))
+  for (const [key, rows] of more) if (rows.length) nodes.push(key === 'sessions' ? { ...card(key, rows), selected: Boolean(view.talk?.selected) } : card(key, rows))
   // Keycap buttons under the cards, in line with the cards' text
   const buttons: Seg[] = []
   if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'Open WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })

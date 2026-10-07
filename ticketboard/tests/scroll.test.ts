@@ -53,7 +53,7 @@ test('the wheel over the selected card moves it a session a step, slowly; at its
   expect(wheel({ ...base, by: 30 })).toBe(6)                                          // a page key
 })
 
-test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the wheel move it; a click elsewhere lets it go', async ($, on) => {
+test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the wheel move it; a click anywhere else lets it go', async ($, on) => {
   const dir = await FIXTURE.sessionsDir()
   const files = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [dir + '/' + (300 + i) + '.json', JSON.stringify({ pid: 300 + i,
     sessionId: 's-many-' + i, cwd: '/work/acme-invoices', kind: 'interactive', entrypoint: 'cli', name: 'acme-' + i, status: 'idle', statusUpdatedAt: 900000 })]))
@@ -80,4 +80,11 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
   await clock.advance(1000)
   await $.ui.focus({ component: 'Pane', requestId: 'ticketboard', plugin: 'ticketboard', element: 'refresh', origin: { kind: 'person' } } as never)
   expect(await edge()).toBeUndefined()                                                // a click elsewhere lets it go
+  for (const elsewhere of ['story', 'subtasks', 'buttons', 'bg']) {                  // another card, the button row, the margins
+    await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-sessions' })
+    expect(await edge()).toBe('permission')
+    await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + elsewhere })
+    expect([elsewhere, await edge()]).toEqual([elsewhere, undefined])
+  }
+  expect(await ui.find({ key: 'refresh' })).toBeDefined()                            // the buttons are still drawn, over the layers
 })

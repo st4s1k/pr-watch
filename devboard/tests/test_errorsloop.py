@@ -13,7 +13,7 @@ import re
 import unittest
 
 from test_session import CLAUDE
-from test_toolsrunner import Home, write
+from test_toolsrunner import Home, task, write
 
 # The fake errorwatch.py: each call in ~/ew.log; --take prints ~/batch.json once (then []) and a warning on stderr;
 # --settle says the batch in words; --settle and --untake of a batch press Stop (after the items), so the loop ends
@@ -65,7 +65,7 @@ class ErrorsLoop(Home):
         self.assertIn("errors: 2 new: Boom now; Bang", r.stdout)             # on the tmux pane too
         call = self.calls()[0]
         self.assertEqual(call["cwd"], self.repo)
-        self.assertTrue(call["argv"][1].endswith("\n\nThe records (JSON):\n" + BATCH), call["argv"][1][-200:])
+        self.assertTrue(task(call["argv"][1]).endswith("\n\nThe records (JSON):\n" + BATCH), call["argv"][1][-200:])
         self.assertIn(f"run {self.t}/runner/queue-add.py --force error-<id>", call["argv"][1])
 
     def test_a_triage_that_does_not_finish_gives_the_batch_back(self):

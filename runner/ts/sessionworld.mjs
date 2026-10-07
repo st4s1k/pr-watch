@@ -1,10 +1,11 @@
 // One Claude session's world (runner/ts/session.ts), read and written for real: the lane's settings
 // (runner/settings.py), the answer files in sessions/, claude itself with its stream through runner/live.py, what it
-// cost (usage/usage.py), the file its caller reads its end from; the waits are waitsworld.mjs's. Its folders:
-// world.mjs's folders(); <dir>: the folder the session runs in.
+// cost (usage/usage.py), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
+// are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
 import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { guardSettings } from './screen.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
 import { exited, fileStamp, python, readText } from './world.mjs'
@@ -32,6 +33,7 @@ export function sessionWorld(f, dir, got) {
     ...waitsWorld(f),
     lane: f.lane,
     held: f.held,
+    guard: guardSettings(f.t),
     now: () => new Date(),
     settings: () => settingsOf(python(join(f.t, 'runner', 'settings.py'), f.lane, '--says-default').out),
     answerFile: (label) => {

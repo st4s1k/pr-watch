@@ -1,7 +1,8 @@
 """One Claude session and its waits, the parts alone (node runner/ts/cli.mjs session, hold, nap; runner/ts/session.ts,
 waits.ts, hold.ts): its end file with its answer, its result and how it was cut (the usage limit, the network);
 claude's pid in its answer's .pid while it runs, claude and live.py side by side (the dev board's Pause, Stop and Watch
-find it so); a session under a held lock starts while stopping now; node dying in a session leaves its answer named; a
+find it so); its prompt with the screen rule, and the screen guard in its --settings refusing open; a session under
+a held lock starts while stopping now; node dying in a session leaves its answer named; a
 file ends a nap; the lock taken for the caller's pid. The parts on made-up worlds: runner/ts/tests/session.test.mjs and
 waits.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude first on PATH; never the live state/.
 
@@ -10,6 +11,7 @@ waits.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude
 import json
 import os
 import re
+import subprocess
 import time
 import unittest
 
@@ -58,12 +60,26 @@ class Session(Home):
         self.assertEqual([result, cut], ["READY abc1234 build", ""])
         self.assertRegex(answer, "^" + re.escape(os.path.join(self.t, "sessions")) + r"/\d{8}-\d{6}-build\.txt$")
         call = self.calls()[0]
-        self.assertEqual(call["argv"][:2], ["-p", "Do the task."])
+        self.assertEqual(call["argv"][0], "-p")
+        self.assertTrue(call["argv"][1].startswith("Do the task.\n\nNothing on the maintainer's screen "), call["argv"][1])
         self.assertEqual(os.path.realpath(call["cwd"]), self.repo)
         self.assertEqual(call["pidfiles"], [os.path.basename(answer) + ".pid"])  # Pause and Stop end it by that pid
         self.assertTrue(any(re.search(r"live\.py \S+ build$", c) for c in call["beside"]), call["beside"])
         self.assertFalse([n for n in os.listdir(os.path.join(self.t, "sessions")) if n.endswith(".pid")])   # gone after
         self.assertRegex(self.log(), r"  build session: READY abc1234 build · .* · default · default · workflows off\n")
+
+    def test_its_settings_run_the_tools_screen_guard_which_refuses_open_and_lets_the_headless_browser_through(self):
+        self.session("triage")
+        argv = self.calls()[0]["argv"]
+        self.assertEqual(argv[-2], "--settings")
+        hook = json.loads(argv[-1])["hooks"]["PreToolUse"][0]
+        self.assertEqual(hook["matcher"], "Bash|Monitor")
+        command = hook["hooks"][0]["command"]
+        self.assertIn(os.path.join(self.t, "runner", "screenguard.py"), command)
+        for said, rc in [("open -a Safari page.html", 2), ("python3 tests/browser.py shot a.html a.png", 0)]:
+            tool = json.dumps({"tool_name": "Bash", "tool_input": {"command": said}})
+            ran = subprocess.run(["/bin/sh", "-c", command], input=tool, capture_output=True, text=True, timeout=30)
+            self.assertEqual(ran.returncode, rc, said + ran.stderr)
 
     def test_the_usage_limit_and_the_network_are_read_from_its_end(self):
         self.assertEqual(self.session("fix", ANSWER="", ERR="You've hit your limit · resets 3pm")[1:], ["", "limited"])

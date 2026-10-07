@@ -1,22 +1,25 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
-// .how, the workflows note for a build only, its result and its queue.log line, a session the network or a Pause cut
+// .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log line, a session the network or a Pause cut
 // off going on in the same session (at most 6 times), one that cannot, the usage limit and the network read from the
 // end of its answer and its stderr, and the end its caller reads. The bash side: devboard/tests/test_session.py and
 // test_settings.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SCREEN_RULE } from '../screen.ts'
 import { claudeArgs, cutOffPrompt, endLines, limited, offline, resultOf, session, settingsOf, sinceOf,
   WORKFLOWS_NOTE } from '../session.ts'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
+const GUARD = '{"hooks":"the screen guard"}'
+const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as claude gets it
 
 // A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
 // Pause and the health check at each look
 function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', paused = () => false } = {}) {
   const files = new Map()
   const w = {
-    lane, held: '', said: [], slept: [], calls: [], begun: [],
+    lane, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
     settings: () => settingsOf(said),
     answerFile: (label) => ANSWER.replace('build', label),
@@ -45,8 +48,8 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
 test("a session runs on its lane's settings and says its result, its cost and what it ran on", async () => {
   const w = world({ lane: 'tools' })
   const end = await session(w, 'Do the task.', 'build')
-  assert.deepEqual(w.calls[0].args, ['-p', 'Do the task.', '--model', 'opus', '--permission-mode', 'auto', '--effort', 'max',
-    '--output-format', 'stream-json', '--verbose'])
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
+    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--settings', GUARD])
   assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\n')
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
@@ -56,20 +59,33 @@ test("a session runs on its lane's settings and says its result, its cost and wh
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how', async () => {
   const w = world({ said: 'default default off' })
   await session(w, 'Do it.', 'fix')
-  assert.deepEqual(w.calls[0].args, ['-p', 'Do it.', '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose'])
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
+    '--verbose', '--settings', GUARD])
   assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
-  assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }).slice(0, 4), ['-p', 'x', '--resume', 's1'])
+  assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
 })
 
 test('workflows on: a build gets the note after its prompt, no other session does', async () => {
   const build = world({ said: 'default default on' })
   await session(build, 'Build it.', 'build')
-  assert.equal(build.calls[0].args[1], `Build it.\n\n${WORKFLOWS_NOTE}`)
+  assert.equal(build.calls[0].args[1], `${ruled('Build it.')}\n\n${WORKFLOWS_NOTE}`)
   assert.match(build.said[0], / · default · default · workflows on$/)
   const fix = world({ said: 'default default on' })
   await session(fix, 'Fix it.', 'fix')
-  assert.equal(fix.calls[0].args[1], 'Fix it.')
+  assert.equal(fix.calls[0].args[1], ruled('Fix it.'))
+})
+
+test('every session gets the screen rule after its task and the screen guard; one cut off keeps the guard', async () => {
+  for (const label of ['build', 'fix', 'rebase', 'triage', 'doctor', 'groom']) {
+    const w = world()
+    await session(w, `The ${label} task.`, label)
+    assert.equal(w.calls[0].args[1], ruled(`The ${label} task.`), label)
+    assert.deepEqual(w.calls[0].args.slice(-2), ['--settings', GUARD], label)
+  }
+  const cut = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
+  await session(cut, 'Do it.', 'build')
+  assert.deepEqual(cut.calls[1].args.slice(-2), ['--settings', GUARD])   // its rule: in the session it goes on in
 })
 
 test('cut off by the network: it goes on in the same session after a minute, told so, and its result counts', async () => {

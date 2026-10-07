@@ -15,7 +15,7 @@ import subprocess
 import unittest
 
 from test_shipping import ShipHome
-from test_toolsrunner import git, write
+from test_toolsrunner import git, task, write
 
 # The fake claude: $STOP_FILE pressed; one step of $PLAN a call ("build <file>": that file committed in ../pr-watch-dev
 # on the prompt's base, READY; "nothing": no result line); its call in $CALLS
@@ -72,7 +72,7 @@ class BuildLoop(ShipHome):
         self.assertRegex(log, SAID + subject + "\n")
         [call] = self.sessions()
         self.assertIn(f"build on commit {queued}, not origin/main", call["argv"][1])
-        self.assertTrue(call["argv"][1].endswith("Your item: First item."))
+        self.assertTrue(task(call["argv"][1]).endswith("Your item: First item."))
         built = self.shipped()
         self.assertEqual(git(self.repo, "rev-parse", f"{built}^"), queued)              # the item on its base
         self.assertEqual(self.main(), built)                                            # pushed with its base

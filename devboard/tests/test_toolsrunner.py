@@ -113,6 +113,11 @@ def write(path, text, mode=None):
         os.chmod(path, mode)
 
 
+def task(prompt):
+    """A session's task: its prompt without the screen rule every runner session gets after it (runner/ts/screen.ts)."""
+    return prompt.split("\n\nNothing on the maintainer's screen ")[0]
+
+
 def git(folder, *args):
     return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -248,7 +253,7 @@ class Built(Loop):
         prompt = call["argv"][1]
         self.assertTrue(prompt.startswith("You are the tools runner's build session"))       # never "a fresh pr-watch" (the
         self.assertIn("on branch tools/first-item", prompt)                                  # feature runner's build reader)
-        self.assertTrue(prompt.endswith("Your item: First item."))
+        self.assertTrue(task(prompt).endswith("Your item: First item."))
         f = self.flight()
         self.assertEqual((f["stage"], f["note"], f["by"], f["item"]), ("done", "the board reloads by itself", "runner", "First item."))
         log = self.log()

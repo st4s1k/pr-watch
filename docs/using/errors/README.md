@@ -46,7 +46,9 @@ An Error or a Critical one is also a macOS notification:
 ## Health
 
 On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; the
-dashboard runs it every 5 minutes.
+dashboard runs it every 5 minutes. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to
+the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit
+for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
 - **Watcher**: loaded, and its last check recent enough (or Manual, or shut down, which it says).
 - **Each repo**: its last good check; amber once older than three intervals.

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Health's Check again says it is checking, then what came of it
+- **Changed** Errors → Health: pressed, Check again reads "Checking…" with a spinner while it runs and the lines dim.
+  Then a line next to the heading says what came of it: "Checked 15:12 · nothing changed", or "1 changed: Skills" in
+  amber, its line lit for a few seconds (a part changed when its colour did, or it came or went), or "Check failed:
+  the dashboard did not answer" in red, the lines kept.
+
 ## v1.96.1 · 2026-10-07
 
 ### After an update the dashboard server runs the new code, never a mix

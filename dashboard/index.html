@@ -592,17 +592,6 @@ a.item:hover { background: var(--grey-bg); }
 .eresolved:not([open]) > summary { padding-bottom: 4px; }
 .eresolved > .eitem:first-of-type { padding-top: 0; }
 .errempty, .preempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
-/* Health, on top of the Errors panel: one line per part, a dot in its level's colour, the fix under a problem */
-.health { padding: 0 0 10px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
-.health .hhead { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
-.health h3 { margin: 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.hline { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 13px; }
-.hline .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--green); }
-.hline.amber .dot { background: var(--amber); } .hline.red .dot { background: var(--red); }
-.hline b { flex: none; font-weight: 650; }
-.hline .htext { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
-.hline.amber .htext { color: var(--amber); } .hline.red .htext { color: var(--red); font-weight: 550; }
-.hfix { font-size: 12.5px; margin: 0 0 4px 17px; overflow-wrap: anywhere; }
 /* Activity: what pr-watch did under your name, the rows as in Recent */
 #actList .item { padding: 9px 4px; border-radius: 8px; }
 #actList .item .what { overflow-wrap: anywhere; }
@@ -806,7 +795,7 @@ body.panel.perr .perrview { display: block; }
           <button class="linkbtn" id="errBundle" title="For a bug report: one zip of the logs, the errors and the settings, tokens and passwords blanked out, shown in Finder">Support bundle</button></div></div>
       <button id="errClose">Close</button></div>
     <section class="health" aria-labelledby="healthTitle">
-      <div class="hhead"><h3 id="healthTitle">Health</h3>
+      <div class="hhead"><h3 id="healthTitle">Health</h3><span class="hsaid" id="healthSaid" aria-live="polite"></span>
         <button class="linkbtn" id="healthAgain" title="Run the self-check now, and ask gh again who it is logged in as">Check again</button></div>
       <div id="healthList" aria-live="polite"><div class="hline"><span class="htext">Checking…</span></div></div>
     </section>
@@ -2003,7 +1992,7 @@ async function load() {
     toastNotices();
     noteVersion();
     if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
-    if (errorsOpen()) { loadErrors(); loadHealth(false); }
+    if (errorsOpen()) { loadErrors(); healthCheck.load(); }
     if (activityOpen()) loadActivity();
   } catch (failure) {
     panelOpened = 0;                                   // an answer too: the page says it lost its server
@@ -2600,7 +2589,7 @@ function openErrors() {
   $("errorsPanel").classList.add("open"); syncLayers();
   $("errTitle").focus();
   loadErrors();
-  loadHealth(false);
+  healthCheck.load();
 }
 function closeErrors() {
   $("errorsPanel").classList.remove("open"); syncLayers();
@@ -2688,26 +2677,7 @@ function copyError(id) {                                // the row as text; with
   };
   try { navigator.clipboard.writeText(r.text).then(() => toast("Copied the details"), fallback); } catch (e) { fallback(); }
 }
-let healthData = null;
-async function loadHealth(fresh) {                      // the self-check; what it reports shows in the list below it
-  try {
-    const data = await api.get("/api/health", fresh ? {fresh: 1} : {});
-    if (!healthData || JSON.stringify(data.checks) !== JSON.stringify(healthData.checks)) {
-      healthData = data;
-      $("healthList").innerHTML = (data.checks || []).map(healthRow).join("");
-      loadErrors();
-    }
-  } catch (failure) {
-    if (!healthData) $("healthList").innerHTML = '<div class="hline"><span class="htext">The dashboard did not answer.</span></div>';
-  }
-}
-function healthRow(h) {
-  const word = {green: "OK", amber: "Warning", red: "Problem"}[h.level] || h.level;
-  return `<div class="hline ${esc(h.level)}" data-health="${esc(h.id)}"><span class="dot" role="img" aria-label="${word}" title="${word}"></span>`
-    + `<b>${esc(h.name)}</b><span class="htext">${esc(h.text)}</span></div>`
-    + (h.level !== "green" && h.fix ? `<div class="hfix"><b>Fix:</b> ${esc(h.fix)}</div>` : "");
-}
-$("healthAgain").onclick = () => loadHealth(true);
+const healthCheck = healthUi.mount({list: $("healthList"), line: $("healthSaid"), button: $("healthAgain"), onChange: loadErrors});   // ui/health/
 $("errLogs").hidden = !LOCAL_PAGE;                       // Finder opens on the Mac, never from the phone
 for (const [id, action] of [["errLogs", "reveal-logs"], ["errBundle", "support-bundle"]])
   $(id).onclick = async () => {

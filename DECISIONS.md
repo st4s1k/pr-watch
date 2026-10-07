@@ -1443,6 +1443,8 @@ shipped is in `CHANGELOG.md`.
   And by about 1.5 KB for the note next to Auto-fix of what waits for a session on the PR's branch (`ui/telling/`:
   its words and the sessions on other branches, the card's empty line moved out of index.html; the tour's words):
   "No Claude session on <branch>" read as if nothing went on.
+  And by about 4 KB for Health's Check again (`ui/health/`: "Checking…", the line of what came of it, the changed
+  lines lit; Health's code moved out of index.html with it): "I press check, get no visual feedback".
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

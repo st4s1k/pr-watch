@@ -14,7 +14,7 @@ metadata:
 # Writing standard
 
 One place for every writing rule: the rules for every text, then the practices by kind of text, then the learned
-rules. A skill that writes for people says "Write to the writing-std skill." and keeps only its own templates and
+rules. A skill that writes for people says "Follow the writing-std skill." and keeps only its own templates and
 steps.
 
 Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
@@ -262,3 +262,10 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack messages and
   said "in english with me"; then on the draft, "translated too literally we say легах and stuff, using domain words
   literally to avoid confusion".
+- **A title says what changes, in the words a reader would use.** Write "Release notes follow the writing-std
+  rules", not "Release notes are written to the writing-std skill". This holds for queue item titles, commit
+  subjects, headings and status lines. Writers' phrases ("written to a standard") and the runners' own words
+  ("ship", "lane", "in flight") need a plain word instead, or five words that explain them. **Why:** 2026-10-08, the
+  maintainer read a queue item titled "Release notes are written to the writing-std skill" and asked "what does
+  release notes are written to the writing-std skill?", then "this is why language and it's usage is important, we
+  even created a skill for that".

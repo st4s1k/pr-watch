@@ -7,10 +7,11 @@ Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
   health, errorwatch and errorstore), `common.sh` (what the runners share: `say`, `session`, `ready`, `limited`,
-  `offline`; sourced by run-queue.sh and the tools runner), `ship.py` (build sessions run it), `prompt.md` (the build
-  sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they share; run-queue.sh
-  has the same at its top: `T`, `S`); the tools runner: `tools-runner.sh`, `prompt-tools.md` (its build sessions'
-  prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
+  `offline`, `nap`, `hold`, the last six run by their parts in `ts/`; sourced by run-queue.sh and the tools
+  runner), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py` (where every
+  Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`); the tools
+  runner: `tools-runner.sh`, `prompt-tools.md` (its build sessions' prompt) and `tools-work.py` (work.md's first
+  item, an item under Done or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
   below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below); `ts.sh` and `ts/`: the runner's
@@ -141,14 +142,22 @@ The runner moves to TypeScript one part at a time while it runs (`specs/runner-t
 command of `runner/ts/cli.mjs` (node reads and writes the files, the part itself is a pure `.ts` file beside it), and
 the bash that called it calls `ts <command>` (`runner/ts.sh`: the first node that runs `.ts` files, 22.18 or newer, on
 PATH, else Homebrew's, else nvm's newest; board/progress.py finds node the same way). No node, or a part that fails,
-says so in one queue.log line, not again while the trouble stays the same. The state files it writes are described
-once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types. Moved so far: `tests_state`
-(`ts tests-state`, tests-job.json); `queue_bugs` and `queue_flakes` (`ts queue-bugs`, `ts queue-flakes`: the failed
+says so in one queue.log line, not again while that part's trouble stays the same. The state files it writes are
+described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types. Moved so far:
+`tests_state` (`ts tests-state`, tests-job.json); `queue_bugs` and `queue_flakes` (`ts queue-bugs`, `ts queue-flakes`: the failed
 tests read as the board reads them, `devboard/hooks/reader/failedtests.ts`; the files and queue-add.py in
 `runner/ts/world.mjs`; ts hands the part the runner's folders, T, S, LOG, TAG, DEV, REPO and TEST); the tests job
 itself, `tests_job` with `suite`, `named` and `slept` (`ts tests-job`: the loop in `runner/ts/testsloop.ts`, the
 suite and its rerun alone in `runner/ts/suite.ts`, git, tests/run.sh and the clocks in `runner/ts/testsworld.mjs`;
-tests/run.sh never sees those folders; a node that fails or is not there is said once and tried again every 2 min).
+tests/run.sh never sees those folders; a node that fails or is not there is said once and tried again every 2 min);
+one Claude session and its waits, common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold` (`ts session`,
+`ts ready`, `ts nap`, `ts hold`: `runner/ts/session.ts`, `runner/ts/waits.ts`, `runner/ts/hold.ts`; claude, live.py,
+the settings and the cost in `runner/ts/sessionworld.mjs`, the health check and the clock in
+`runner/ts/waitsworld.mjs`, the lock folders in `runner/ts/lockworld.mjs`; ts hands them the lane, LANE, and the lock the runner holds, HELD). `session` still sets
+RESULT and LAST_OUT, and now CUT (limited, offline or both), which `limited` and `offline` read; claude and live.py run
+side by side under node, claude's pid in `<answer>.pid` as before. A node that fails or is not there before a
+session, a `ready` or a `hold` is said once and tried again every 2 min (a `ready` whose STOP came ends); `nap` then
+waits the same way in bash.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless

@@ -1,6 +1,6 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
 // and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
-// TEST. The tests job's own world: testsworld.mjs.
+// TEST. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a Claude session's: sessionworld.mjs.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -37,6 +37,13 @@ export const testsState = (file, step, tag, detail) =>
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
+// A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
+// (node's own stderr is ts's to read)
+export function python(...args) {
+  const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 1] })
+  return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
+}
+
 const gitShow = (folder, what) => spawnSync('git', ['-C', folder, 'show', what], { encoding: 'utf8' }).stdout ?? ''
 
 const items = (folder) => {                          // the inbox's item files, in name order
@@ -47,12 +54,15 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
-// The runner's folders, from the environment; one missing: the part was not called through ts
+// The runner's folders, from the environment, with its lane and the lock it holds (HELD, common.sh hold); one of
+// <needed> missing: the part was not called through ts. The tools runner has no DEV or TEST: its parts need T, S, LOG
 export const FOLDERS = ['T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST']
-export function folders(env = process.env) {
-  const missing = FOLDERS.filter((k) => k !== 'TAG' && !env[k])
+export const HANDED = [...FOLDERS, 'LANE', 'HELD']   // what ts hands a part
+export function folders(env = process.env, needed = FOLDERS) {
+  const missing = needed.filter((k) => k !== 'TAG' && !env[k])
   if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
-  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST }
+  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST,
+    lane: env.LANE ?? '', held: env.HELD ?? '' }
 }
 
 // A queue.log line, as common.sh's say: in queue.log and on the tmux pane

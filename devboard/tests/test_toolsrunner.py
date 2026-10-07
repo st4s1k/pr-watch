@@ -123,6 +123,7 @@ class Home(unittest.TestCase):
                         TMUX_LOG=os.path.join(self.home, "tmux.log"), TMUX_ALIVE=os.path.join(self.home, "alive"), TOOLS=self.t,
                         PATH=os.path.join(self.home, "bin") + ":" + os.environ["PATH"])
         self.env.pop("LANE", None)
+        self.env.pop("SESSION_DIR", None)                                                 # a runner's own session has it
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         write(os.path.join(self.home, "bin", "tmux"), TMUX, 0o755)
         self.assertEqual(shutil.which("tmux", path=self.env["PATH"]), os.path.join(self.home, "bin", "tmux"))   # never the real one
@@ -137,7 +138,8 @@ class Home(unittest.TestCase):
 
     def bash(self, call, script="runner/tools-runner.sh"):
         text = f'eval "$(sed \'/^case "${{1:-}}" in/,$d\' {script})"; {call}'   # its functions, not its commands
-        return subprocess.run(["/bin/bash", "-c", text, "./" + script], cwd=self.t, env=self.env, capture_output=True, text=True)
+        return subprocess.run(["/bin/bash", "-c", text, "./" + script], cwd=self.t, env=self.env, capture_output=True, text=True,
+                              timeout=120)                                         # a wait that never ends fails, not hangs
 
     def plan(self, *steps):
         write(self.env["PLAN"], "".join(s + "\n" for s in steps))

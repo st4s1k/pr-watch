@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.96.0 · 2026-10-07
 
 ### Next to Auto-fix, the card says the finding waits for a session on the PR's branch
 - **Changed** With a PR's Auto-fix on and no Claude session on its branch, the note next to the switch says "The

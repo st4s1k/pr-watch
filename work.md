@@ -10,7 +10,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+1. **The groom's questions leave once their item is gone.** *(S · bug)* Seen 2026-10-07 17:54: /progress and the board
+   still asked "drop it?" about two bug items the maintainer dropped at 16:11 (inbox/bugs 11 and 15, moved to
+   inbox/bugs/done as .dropped). state/groom.json keeps its asks until the next groom. A question whose item is in no
+   list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue) is not shown, and the next groom clears
+   it. Tests: an ask whose item was dropped by hand is not shown; one whose item is still there is.
+2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -19,7 +24,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices

@@ -24,7 +24,7 @@ test('a line each under the top: the runner\'s, the bug runner\'s and the tools 
   expect(faces(b, 'set-bugs-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(faces(b, 'set-tools-line')).toEqual(['model: default (not known yet) ▾', 'effort: default (not known yet) ▾', '[ workflows off ]'])
   expect(said(must(b, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases/)
-  expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  work\.md: its builds, fixes run on/)
+  expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  builds, fixes run on/)
   const tools = { ...RUNNING, settings: { tools: { model: 'opus', effort: 'max', workflows: true } }, default_model: { '': '', bugs: '', tools: 'Opus 5.5' } }
   expect(faces(board(tools, 140), 'set-tools-line')).toEqual(['model: opus ▾', 'effort: max ▾', '[ workflows on ]'])
   expect(faces(board(tools, 140), 'set-runner-line')[0]).toBe('model: default (not known yet) ▾')   // a read with no runner's: the default

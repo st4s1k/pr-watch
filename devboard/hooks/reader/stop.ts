@@ -27,6 +27,6 @@ export function quiet(data: BoardData) {
 
 // The stop for /progress's Stop row: how, since when and what it waits for; once ended, that nothing runs
 export function stopWords(st: Stop): string[] {
-  if (st.ended) return ['by you at ' + st.ended + ': nothing runs', 'Start (run-queue.sh start) starts it all again; interrupted items build again']
+  if (st.ended) return ['by you at ' + st.ended + ': nothing runs', 'press Start (or run-queue.sh start) to go on; interrupted items build again']
   return [(st.how === 'now' ? 'now' : 'after the current items') + ', pressed at ' + st.since + (st.waits ? ' · waits for ' + st.waits : '')]
 }

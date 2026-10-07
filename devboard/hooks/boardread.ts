@@ -22,7 +22,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // progress.py took them: --peek leaves the last look as it was, --all says the last 12 h, --since <ISO> from then
 export async function progressText(io: Io, given: string, args = '') {
   const since = /--since\s+(\S+)/.exec(args)?.[1]
-  if (/--since/.test(args) && !iso(since)) return '/progress --since takes a time as 2026-10-07T08:00; nothing read.'
+  if (/--since/.test(args) && !iso(since)) return 'Nothing read. Give --since a time like 2026-10-07T08:00.'
   try {
     const { data, from } = await boardRead(io, given, { json: false, peek: /--peek\b/.test(args), all: /--all\b/.test(args), since })
     return text(data, from).join('\n')

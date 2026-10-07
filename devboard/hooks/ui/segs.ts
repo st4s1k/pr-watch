@@ -17,3 +17,8 @@ export const spinner = (key: string): PaintSeg => ({ key, draw: { kind: 'spin' }
 export const busyDot = (key: string): PaintSeg => ({ key, draw: { kind: 'dot', color: 'success' }, columns: 1 })
 
 export const units = (m: number) => (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + ' M units'
+
+// A card the read has nothing for yet, and how to start a runner that is not running ("Start it again", "Then start
+// it"): said once, the same on each card
+export const NOT_READ: TextSeg = { t: 'Not read yet.', d: true }
+export const startWith = (lead: string): TextSeg[] => [{ t: lead + ' with ', c: 'inactive' }, { t: 'run-queue.sh start' }, { t: '.', c: 'inactive' }]

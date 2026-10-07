@@ -107,6 +107,14 @@ class Progress(unittest.TestCase):
         self.assertEqual(said,
                          ["--no-warnings", os.path.join(self.t, "devboard", "progress.mjs"), "--peek", "--json"])
 
+    def test_progress_py_with_no_node_says_what_to_do(self):
+        write(os.path.join(self.t, "runner", "ts.sh"), "find_node() { return 1; }\n")    # no node that runs .ts files
+        r = subprocess.run(["/usr/bin/python3", os.path.join(self.t, "board", "progress.py")],
+                           capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertEqual(r.stderr, "progress.py: no node 22.18 or newer found. Install one (brew install node), "
+                                   "then run progress.py again.\n")
+
 
 if __name__ == "__main__":
     unittest.main()

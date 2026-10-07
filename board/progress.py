@@ -24,5 +24,5 @@ def node():
 if __name__ == "__main__":
     found = node()
     if not found:
-        sys.exit("progress.py: no node that runs TypeScript (22.18 or newer); the read runs in node now (devboard/progress.mjs)")
+        sys.exit("progress.py: no node 22.18 or newer found. Install one (brew install node), then run progress.py again.")
     os.execv(found, [found, "--no-warnings", CLI, *sys.argv[1:]])

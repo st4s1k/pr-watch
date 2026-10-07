@@ -72,6 +72,6 @@ test('/progress --all and --since say from when; a --since that is no time reads
   const later = await $.command.run({ command: 'progress', args: '--since 2026-10-07T10:00 --peek' } as never)
   expect(String(later.text)).not.toMatch(/^Released/m)                     // nothing released since: no Released section
   const bad = await $.command.run({ command: 'progress', args: '--since 08:00' } as never)
-  expect(bad.text).toBe('/progress --since takes a time as 2026-10-07T08:00; nothing read.')
+  expect(bad.text).toBe('Nothing read. Give --since a time like 2026-10-07T08:00.')
   expect(calls.writes.map(([path]) => path)).not.toContain(TOOLS + '/state/.progress-seen')
 })

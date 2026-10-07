@@ -141,6 +141,9 @@ export const MANY_RELEASES = Array.from({ length: 8 }, (_, i) =>
 export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
 export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub', "Claude's servers"] } }
 
+// Paused by the usage gate: no build starts until the week is on pace again
+export const GATED: BoardData = { ...RUNNING, runner: { ...RUNNING.runner, paused: { until: 'Tue 14:00', next_look: '11:02' } } }
+
 export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
   steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
 

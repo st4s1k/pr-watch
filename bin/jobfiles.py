@@ -1,6 +1,6 @@
 """What a running job uses, and keeping it through an update (bin/update.py).
 
-A job is a background session (bin/background.py) while its pass runs (a review, a private review, a conflict pass)
+A job is a background session (bin/background.py) while its pass runs (a review, a private review, a short pass)
 and a review pass run by hand (its status loop, bin/review-status.py). Job files
 are what a job runs or reads: JOB_PATHS (the scripts, the skills, the hooks a session is given, the LaunchAgent);
 the rest of a release is the app's: APP_PATHS (the app, the dashboard's pages, the docs). An update that changes no
@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
+import shortpass  # noqa: E402
 
 JOB_PATHS = ("bin/", "skills/", "launchd/")
 APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
@@ -72,7 +73,7 @@ def changed(old_root, new_root):
 
 def running(config):
     """The jobs that run now, each {"pr": "api #212" (None: a review run by hand), "kind": "review" | "private review"
-    | "conflict pass" | "recheck" (a pass typed into a session whose own pass is over, or a reopened one)
+    | a short pass's ("conflict pass", "failing-check pass") | "recheck" (a pass typed into a session whose own pass is over, or a reopened one)
     | "review run by hand", "step": "step 4/6 Find" (a review's, once it has one) or None, "stop": [repo, PR] (a pass
     Stop can stop) or None, "kept": its scripts go through a link (keep() keeps them)}."""
     import background                                 # here: it imports the sessions' modules
@@ -83,7 +84,7 @@ def running(config):
     for name, record in background.load(background.home(config, "sessions.json"), {}).items():
         if not isinstance(record, dict) or record.get("passEndedAt") or not record.get("repo"):
             continue
-        kind = "conflict pass" if record.get("conflict") else "private review" if record.get("private") else "review"
+        kind = shortpass.noun(record) or ("private review" if record.get("private") else "review")
         shown = background.progress(config, record.get("name") or name) if kind == "review" else None
         linked = os.path.lexists(home(config, str(record.get("session"))))
         jobs.append(job(record, kind, f"step {shown['step']}/{shown['of']} {shown['name']}" if shown and shown["step"]

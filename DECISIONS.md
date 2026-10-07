@@ -822,6 +822,22 @@ shipped is in `CHANGELOG.md`.
   The first look at a repo only notes what conflicts.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
   "how about running it but only if there are conflicts, it may comment suggestions and solutions".
+- **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
+  already has each PR's failing checks (others' PRs and yours, required or not); one failing at a PR's head queues one
+  short session per (head, check), after the full reviews in its queue, decided as an event and counted toward the
+  daily limit. Code reads what the session needs (`bin/checkread.py`: the job's attempts on the commit, its failed
+  log's error lines and end, main's last runs of the same workflow, the artifacts); the session reads the failing
+  test and the code it runs and writes per check a verdict (the PR, flaky or infra) and what failed, why and a
+  suggested fix. Others' PRs: one fold per check whose summary is its line (`&nbsp;❌&nbsp;&nbsp;<b>test</b>
+  (required) — the verdict`, a `<br>` right after it, none at its end) in a "Failing checks" section of the triage
+  note, edited in place; with no note yet, a comment of its own that the next note takes in; a check that turns green
+  leaves the section, and the section goes with the last one. Your PRs: under the check's line on the card, with
+  Copy as prompt; nothing on GitHub. No lock, approval or change request. `investigate_checks`, on by default, global
+  and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpass.py`). The
+  card has no Send to channel: the channels are gone.
+  Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
+  failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the
+  spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
   word on its first line. The ones that need you come first and open; the rest are one line. A click on the first
@@ -898,8 +914,8 @@ shipped is in `CHANGELOG.md`.
   charged to that pass; unknown when git cannot tell; a description-only pass is never charged), and units a pass
   with their share (a session resumed later, by Open terminal or your session's message, adds its use to its pass's line): PR
   Watch cannot read the plan's 5-hour window (only an unpublished address with Claude Code's keychain login could),
-  and units weigh tokens as the plan does, so the shares compare. The failing-test pass (queued) adds its row to the
-  table.
+  and units weigh tokens as the plan does, so the shares compare. The failing-check pass has its row in the
+  table (`checks`).
   Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
   risks?", then "yes and I want it configurable in settings": Sonnet only where a miss is cheap and visible, Opus
   everywhere else, measured for a week.
@@ -1514,6 +1530,9 @@ shipped is in `CHANGELOG.md`.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).
+  And by about 5 KB for the failing-check pass on My PRs (`ui/ci/`: its reading folded under a check's line, Copy
+  as prompt, its gallery state), its setting, its rules' box, its queue rows and the tour's words: the card shows it
+  as it comes.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

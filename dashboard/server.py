@@ -270,6 +270,7 @@ import phone_legacy  # noqa: E402
 import prwatch  # noqa: E402
 import qr  # noqa: E402
 import sessionend  # noqa: E402
+import shortpass  # noqa: E402
 import switches  # noqa: E402
 import threadcarry  # noqa: E402
 sys.path.insert(0, HERE)
@@ -858,7 +859,7 @@ def status():
             key = f"{repo['name']}#{pr['number']}"
             pr = with_level(config, entry, dict(pr, myOpenThreads=threads.get(pr["number"], 0)),
                             marks.get(str(pr["number"])))
-            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), conflictQueued=sessions.get("conflicts", {}).get(key),
+            pr = with_progress(dict(pr, background=sessions["sessions"].get(key), queued=sessions["queue"].get(key), **shortpass.queued(sessions, key),
                                     past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
             pr = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt")) or pr
             turn = turn_of(pr)
@@ -1779,10 +1780,8 @@ def apply_preset(config, preset):
 def rule_text(rule):
     """What a rule sets, for the preview: "Full review, manual approve"."""
     parts = [prwatch.LEVEL_NAMES[rule["review_level"]]] if rule.get("review_level") in prwatch.LEVEL_NAMES else []
-    if isinstance(rule.get("auto_approve"), bool):
-        parts.append("auto approve" if rule["auto_approve"] else "manual approve")
-    if isinstance(rule.get("suggest_conflicts"), bool):
-        parts.append("suggest conflict fixes" if rule["suggest_conflicts"] else "no conflict fixes")
+    parts += [prwatch.SWITCH_WORDS[key][not rule[key]] for key in prwatch.RULE_SWITCHES
+              if isinstance(rule.get(key), bool)]
     return ", ".join(parts) or "nothing"
 
 

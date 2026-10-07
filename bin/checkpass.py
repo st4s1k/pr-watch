@@ -1,0 +1,305 @@
+"""A failing check gets a short pass that investigates it and suggests a fix (the maintainer: "if tests fail, comment
+with an investigation result and fix suggestion"). Finding it is code: the cards' read already has each PR's failing
+checks (bin/cardread.py, "ci"), others' PRs and yours, required or not.
+
+The check (look(), after each repo's cards' read): a check failing at a PR's head that no pass was queued for at that
+head is one event line ("test failed") and, once per (head, check), a failing-check pass in line (bin/background.py,
+the queue and workers of its kind, after the full reviews there: bin/shortpass.py). Decided as an event: automatic
+review, the working hours, its repo's Auto review, the size limit and the daily limit (counted). The setting
+investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
+reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
+The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, Read, Grep and Glob, in pr-watch's
+own clone at the PR's head, never your folder): `watch-prs.py checks-start` prints per check what bin/checkread.py
+reads; the session writes per check a verdict line and the details into one file; `checks-end` keeps them.
+On GitHub (others' PRs): one fold per failing check (bin/failingchecks/words.py), as a "Failing checks" section of
+the PR's triage note, edited in place (an edit notifies nobody); with no triage note yet, a comment of its own, taken
+into the next triage note (end-pass: into_note(), noted()). A check that turns green leaves the section, and the
+section goes (the comment deleted) when none is left. Never a lock, an approval or a change request. Your PRs: on the
+My PRs card under the check's line (card()), nothing on GitHub. The record: bin/failingchecks/record.py.
+"""
+import os
+import shlex
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import checkread  # noqa: E402
+import prwatch  # noqa: E402
+import rebase  # noqa: E402
+import shortevent  # noqa: E402
+import triagenote  # noqa: E402
+from failingchecks import api as failingchecks  # noqa: E402
+
+SOURCE = "failing-check investigation"
+NOUN = "failing-check pass"                            # how the logs name it (bin/shortpass.py)
+GONE = "the checks went green, the PR moved on, or the investigation is off"   # why one in line did not start
+AGAIN = "A new failing check, or a push that fails one, starts another."       # after one that died
+KEPT = ("name", "required", "url", "at")               # a failing check as the record keeps it
+SETTING, FAILED, READS = "investigate_checks", "failing-check look failed", "cards"   # its switch; its look's
+
+
+def failed_text(names):
+    return ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "") + " failed"
+
+
+def look(config, repo, cards, background_on, posts=True, forget=True, queue=None, log=None):
+    """The check of one repo, after its cards' read (cards: {"prs": others', "mine": yours}, each with its "ci").
+    posts: gh posts as you there (else nothing changes on GitHub); forget: drop the records of PRs not listed.
+    queue(repo, number, lines, why, data, private): puts a pass in line; log(line): one events.log line. Returns what
+    to say in actions.log."""
+    state, name, said = config["state_dir"], repo["name"], []
+    data = failingchecks.read(state, name)
+    first = failingchecks.LOOK not in data
+    prs = [dict(pr, mine=False) for pr in cards.get("prs") or []] \
+        + [dict(pr, mine=True, author=repo["me"]) for pr in cards.get("mine") or []]
+    if forget:
+        failingchecks.forget(state, name, [pr["number"] for pr in prs])
+    for pr in prs:
+        number, head, mine = int(pr["number"]), str(pr.get("head") or "")[:7], pr["mine"]
+        if pr.get("draft") and not mine:               # another's draft: not looked at, its record kept
+            continue
+        kept = data.get(str(number)) or {}
+        failing = [{key: check.get(key) for key in KEPT} for check in (pr.get("ci") or {}).get("failing") or []]
+        fresh = failingchecks.due(kept, head, [check["name"] for check in failing])
+        queued = (kept.get("queued") or []) if kept.get("head") == head else []
+        read = {"head": head, "author": pr.get("author"), "mine": mine, "failing": failing, "queued": queued + fresh}
+        now = dict(kept, **read)
+        if now != kept:                                # only what the check reads: a pass's end may write meanwhile
+            failingchecks.change(state, name, number, read)
+        if posts and not mine and failingchecks.block(now) != (kept.get("posted") or {}).get("block", ""):
+            try:                                       # a check went green or red again, the head moved, a post failed
+                said += publish(config, repo, number, now)
+            except Exception as failure:               # tried again at the next check: its record still differs
+                said.append(f"{name} PR {number}: failing checks not updated on GitHub: "
+                            f"{prwatch.one_line(failure, 160)}")
+        if not fresh or first:
+            continue
+        if not mine and prwatch.pr_settings(config, repo, pr.get("author"))["review_level"] == "none":
+            continue                                   # Not reviewed: nothing at all
+        line = f"PR {number} ({pr.get('lines')} lines): {failed_text(fresh)}"
+        decision = shortevent.decide(config, repo, pr, SETTING, NOUN, background_on, queue,
+                                     {"head": head, "names": [check["name"] for check in failing]})
+        if log:
+            log(f"{name} {line} · review: {decision}")
+        said.append(f"{name} PR {number}: {failed_text(fresh)}: {decision}")
+    if first:
+        failingchecks.change(state, name, failingchecks.LOOK, {"at": prwatch.clock().strftime(prwatch.STAMP)})
+    return said
+
+
+def ours(repo, number):
+    """(the latest triage note of yours on the PR {id, body}, or None; the failing-checks comments of yours: ids)."""
+    found = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{int(number)}/comments?per_page=100",
+                       timeout=60) or []
+    mine = [c for c in found
+            if isinstance(c, dict) and (c.get("user") or {}).get("login") == repo["me"] and c.get("id")]
+    notes = [c for c in mine if triagenote.TRIAGE.match(c.get("body") or "")]
+    return (notes[-1] if notes else None), [c["id"] for c in mine if failingchecks.is_comment(c.get("body"))]
+
+
+def comment_api(repo, comment_id, *args):
+    prwatch.gh(repo["host"], "api", *args, f"repos/{repo['repo']}/issues/comments/{int(comment_id)}", timeout=60)
+
+
+def publish(config, repo, number, kept):
+    """The PR's section on GitHub as it reads now (failingchecks.block()): in its triage note, edited in place; with
+    no triage note, a comment of its own, edited in place; nothing left: the section taken out, the comment deleted.
+    Returns what to say."""
+    block, tag, posted = failingchecks.block(kept), f"{repo['name']} PR {number}", None
+    note, comments = ours(repo, number)
+    if note and (block or failingchecks.has_section(note.get("body"))):
+        comment_api(repo, note["id"], "-X", "PATCH", "-f", f"body={failingchecks.into(note.get('body'), block)}")
+        said, posted = f"failing checks {'in' if block else 'taken out of'} its triage note", {"where": "note",
+                                                                                              "id": note["id"]}
+    elif block and comments:                           # its comment of its own: edited in place
+        comment_api(repo, comments[-1], "-X", "PATCH", "-f", f"body={failingchecks.comment(block)}")
+        said, posted, comments = "failing checks updated in their comment", {"where": "comment",
+                                                                             "id": comments[-1]}, comments[:-1]
+    elif block:
+        new = prwatch.gh(repo["host"], "api", "-X", "POST", f"repos/{repo['repo']}/issues/{int(number)}/comments",
+                         "-f", f"body={failingchecks.comment(block)}", timeout=60) or {}
+        said, posted = "failing checks posted as one comment", {"where": "comment", "id": new.get("id")}
+    else:
+        said = "no failing checks any more"
+    for comment_id in comments:                        # taken into the note, or gone with the section
+        comment_api(repo, comment_id, "-X", "DELETE")
+    failingchecks.change(config["state_dir"], repo["name"], number,
+                         {"posted": dict(posted, block=block) if block else None})
+    said += f"; {len(comments)} comment{'s' if len(comments) > 1 else ''} of its own deleted" if comments else ""
+    return [f"{tag}: {said}"]
+
+
+def into_note(config, repo, number, text):
+    """end-pass: the triage note about to be posted, with the PR's failing-checks section (the comment of its own,
+    taken in)."""
+    kept = failingchecks.of(config["state_dir"], repo["name"], number)
+    block = failingchecks.block(kept) if kept and not kept.get("mine") else ""
+    return failingchecks.into(text, block) if text.strip() and (block or failingchecks.has_section(text)) else text
+
+
+def noted(config, repo, number, note_id):
+    """end-pass, once the new triage note is up: the failing-checks comment of its own deleted (the note has its
+    section now), and the section recorded there. A delete that fails is logged; the comment goes at the section's
+    next change (publish() deletes every one of its own)."""
+    kept = failingchecks.of(config["state_dir"], repo["name"], number)
+    posted = kept.get("posted") or {}
+    if posted.get("where") == "comment" and posted.get("id"):
+        try:
+            comment_api(repo, posted["id"], "-X", "DELETE")
+        except Exception as failure:
+            prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: failing checks' comment not deleted: "
+                                                    f"{prwatch.one_line(failure, 160)}")
+    if kept:
+        block = failingchecks.block(kept)
+        failingchecks.change(config["state_dir"], repo["name"], number,
+                             {"posted": {"where": "note", "id": note_id, "block": block} if block else None})
+
+
+def still_due(config, repo, entry):
+    """Just before a queued pass starts: None when it is no longer due (its head moved, none of its checks fails now,
+    every one was read already, the setting is off now), else ""."""
+    given = entry.get("checks") or {}
+    kept = failingchecks.of(config["state_dir"], repo["name"], entry["pr"])
+    if kept.get("head") != given.get("head") or not unread(kept):
+        return None
+    author = repo["me"] if entry.get("private") else kept.get("author")
+    return "" if prwatch.pr_settings(config, repo, author)[SETTING] else None
+
+
+def unread(kept):
+    """The failing checks at the record's head that no pass read at that head."""
+    found = kept.get("found") or {}
+    return [check for check in kept.get("failing") or []
+            if (found.get(check["name"]) or {}).get("head") != kept.get("head")]
+
+
+# ---------- the session ----------
+
+PROMPT = """Investigate the failing checks of PR {pr} of {full} ({url}) and suggest a fix: one short pass, then stop. \
+pr-watch started this session in the background (tmux session {name}); its session id is {session}. {whose}
+It runs in don't-ask mode: each Bash call is one plain command with its values written in (no ;, &&, |, $(...)).
+1. Run {watch} checks-start {repo} {pr} {session}: it checks out the PR's head in this folder and prints, per failing \
+check, its attempts on this commit, its failed log's error lines and end, main's last runs of the same workflow and \
+its artifacts. Read the failing test and the code it runs with Read, Grep and Glob. The same short view of \
+another run's failed log (one of main's): {watch} checks-log {repo} {pr} {session} <run>; a whole failed log: gh run \
+view <run> --log-failed as written. An artifact's files (a scan's report): {watch} checks-artifact {repo} {pr} \
+{session} <run> <name>.
+2. Per check, in this order: its attempts (red, then green on the same commit: a flaky check, the PR innocent, no \
+code change); the failing test and the code it runs against what the PR changes; main's runs (the same failure \
+there: not this PR); infra when the runner, the network or a service failed.
+3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
+"Verdict: <the PR, flaky or infra, and what to do, in one sentence>", then three or four bullets: "- What failed: \
+..." (the test, the assertion, the first error line), "- Why ...", "- Suggestion: ..." with a small code snippet when \
+the fix is in the code (the author decides). A check that is not required does not block the merge: say so. Plain \
+words; no other text.
+4. Run {watch} checks-end {repo} {pr} {session} ({where}).
+To stop early: {watch} checks-end {repo} {pr} {session} --none.
+The pass has {limit} minutes. When it is done, say so in one line and wait; this window closes {stay} minutes after."""
+
+
+def prompt(config, repo, number, session, name, own, private, limit, stay, here):
+    watch = shlex.quote(os.path.join(here, "watch-prs.py"))
+    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), name=name, session=session,
+                         whose="This PR is your person's own: nothing goes to GitHub." if private else
+                         "No lock, no review, no approval: a section of the PR's triage note.",
+                         watch=watch, repo=repo["name"], file=shlex.quote(os.path.join(own, failingchecks.FILE_NAME)),
+                         where="it keeps them on the My PRs card" if private else
+                         "it puts them in the PR's triage note, or one comment while it has none",
+                         limit=limit, stay=stay)
+
+
+COMMANDS = ("checks-start", "checks-log", "checks-artifact", "checks-end")
+
+
+def allowed_tools(own, spelled, here):
+    """The session's whole list: its commands (in `here`), a failed log as gh prints it, reading, and writing only in
+    its own folder."""
+    watch = os.path.join(here, "watch-prs.py")
+    return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)"]
+            + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS]
+            + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+
+
+def start_info(config, repo, number, own, folder):
+    """checks-start: the PR's head checked out in the session's `folder` (pr-watch's own), then per check to read what
+    bin/checkread.py reads, printed. 0, or 3 when nothing is left to read."""
+    kept = failingchecks.of(config["state_dir"], repo["name"], number)
+    checks = unread(kept)
+    if not checks:
+        print(f"Nothing fails at PR {number}'s head that a pass has not read: stop with checks-end --none.")
+        return 3
+    pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
+                    "headRefOid,baseRefName,files", timeout=60) or {}
+    head = pr.get("headRefOid") or ""
+    if not head.startswith(kept["head"]):
+        print(f"PR {number} moved to {head[:7]} since its checks failed at {kept['head']}: "
+              "stop with checks-end --none.")
+        return 3
+    rebase.AUTH.clear()
+    rebase.AUTH.update(rebase.auth(folder, repo))
+    rebase.git(folder, "fetch", "--quiet", "origin",
+               f"+refs/pull/{int(number)}/head:refs/remotes/origin/pr/{int(number)}")
+    moved = rebase.git(folder, "checkout", "--quiet", "--detach", head)[0] == 0
+    failingchecks.change(config["state_dir"], repo["name"], number,
+                         {"reading": {"head": kept["head"], "names": [check["name"] for check in checks]}})
+    try:                                               # an older pass's file is never kept again
+        os.remove(os.path.join(own, failingchecks.FILE_NAME))
+    except OSError:
+        pass
+    files = [one.get("path") for one in pr.get("files") or []]
+    branch = prwatch.gh_text(repo["host"], "api", f"repos/{repo['repo']}", "--jq", ".default_branch") or "main"
+    print(f"PR {number} of {repo['repo']}: head {head[:12]}" + (" (checked out in this folder)" if moved else
+          " (not checked out: the files here are not the PR's)") + f", into {pr.get('baseRefName')}.")
+    print(f"It changes {len(files)} files: " + ", ".join(files[:40]) + (" …" if len(files) > 40 else ""))
+    print(f"Write the findings to: {os.path.join(own, failingchecks.FILE_NAME)}\n")
+    for check in checks:                               # one that does not read: said, the next one still read
+        try:
+            print("\n".join(checkread.check_text(repo, check, branch)))
+        except Exception as failure:
+            print(f"=== {check['name']}: could not read it: {prwatch.one_line(failure, 300)}. Its page: "
+                  f"{check.get('url')}\n")
+    return 0
+
+
+def end(config, repo, number, own, private, none=False):
+    """checks-end: (exit code, message). The file read into the record; your PR: kept for the card; else the PR's
+    section put on GitHub (publish()). --none: nothing kept or posted."""
+    if none:
+        return 0, f"{NOUN} ended; nothing posted"
+    kept = failingchecks.of(config["state_dir"], repo["name"], number)
+    reading = kept.get("reading") or {}
+    if not reading.get("names"):
+        return 0, "checks-start gave no check to read: nothing posted"
+    found, problem = failingchecks.read_findings(own, reading["names"])
+    if problem:
+        return 1, problem
+    stamp = prwatch.clock().strftime(prwatch.STAMP)
+    kept = failingchecks.change(config["state_dir"], repo["name"], number, {"found": dict(
+        kept.get("found") or {}, **{name: dict(one, head=reading["head"], at=stamp) for name, one in found.items()})})
+    if private:
+        prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: failing checks read, kept on its card")
+        return 0, "kept on the My PRs card; nothing went to GitHub"
+    problem = prwatch.login_problem(repo["host"], repo["me"])
+    if problem:
+        return 1, problem
+    said = publish(config, repo, number, kept)
+    for line in said:
+        prwatch.log_action(config["state_dir"], line)
+    return 0, "; ".join(said)
+
+
+def card(config, repo_name, pr):
+    """Your PR's card's "ci" (bin/minechecks.py), each failing check with what a pass found ("found": {verdict,
+    details, at}) when one read it at this head."""
+    kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")
+    if not kept or not isinstance(ci, dict) or kept.get("head") != str(pr.get("head") or "")[:7]:
+        return ci
+    read = {name for name, *_ in failingchecks.shown(kept)}
+    found = kept.get("found") or {}
+    said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "at")}
+    return dict(ci, failing=[dict(check, found=said(check["name"])) if check.get("name") in read else check
+                             for check in ci.get("failing") or []])
+
+
+if __name__ == "__main__":
+    sys.exit(__doc__)

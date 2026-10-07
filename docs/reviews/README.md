@@ -97,7 +97,8 @@ pass at once.
   (in Manual, at the next **Check now**). `0`: never wait.
 
 **Model and effort.** ⚙ Settings → Reviews → **Model per review**: a model and an effort per kind of session (full
-review, recheck, your first private review, your private recheck, description-only, conflict, answering your session).
+review, recheck, your first private review, your private recheck, description-only, conflict, failing-check,
+answering your session).
 
 - Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, named
   in the list ("Default (Opus 5.5)", "Default (high)"). Opus everywhere by default; your private recheck on Sonnet, as
@@ -293,6 +294,28 @@ on, one short pass in its queue (PR reviews, or My PRs for yours), after the ful
   request or triage note.
 - Once per (PR head, set of conflicting files). The comment is deleted by the check when the conflict is gone. The
   first look at a repo only notes what conflicts; a pass comes when main or the PR moves.
+
+### Failing-check passes: what failed, why, a suggested fix
+
+The cards' read already knows each PR's failing checks (others' PRs and yours, required or not). A check failing at
+a PR's head is one event (*"test failed"*) and, with Investigate failing checks on, one short pass in its queue,
+after the full reviews there, once per (head, check) (`bin/checkpass.py`):
+
+- `watch-prs.py checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
+  check, read in code (`bin/checkread.py`): its attempts on this commit and the workflow's other runs there (red,
+  then green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last
+  runs of the same workflow (the same failure there: not the PR) and its artifacts. The session reads the failing
+  test and the code it runs; `checks-log` prints more of a run's log, `checks-artifact` downloads an artifact into
+  its own folder (a scan's findings may be only there); `gh run view <run> --log-failed` is on its list as written.
+- It writes per check a verdict (the PR, flaky or infra, and what to do) and what failed, why and a suggested fix.
+  `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
+  inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no
+  triage note yet, one comment of its own, which the next triage note takes in. A check that is not required says
+  it does not block the merge. Your own PR: under the check's line on its My PRs card, with Copy as prompt; nothing
+  on GitHub.
+- A check that turns green leaves the section; the section goes, and the comment is deleted, when none is left. A
+  push starts over at the new head. No lock, approval or change request. The first look at a repo only notes what
+  fails.
 
 ## A session you open *(without background sessions)*
 

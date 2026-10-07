@@ -33,7 +33,7 @@ page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings**
 **Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept 4 weeks, live first.
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 
-One row per session: a review pass, a private review or recheck, a conflict pass, a reopened session (also one
+One row per session: a review pass, a private review or recheck, a conflict pass, a failing-check pass, a reopened session (also one
 reopened to answer your session). Each row says its PR, its job and its head, then what it is now: **running**,
 **idle, open for questions until 18:27**, or **ended** with when and why (**finished: 2 findings**, **replaced by a
 newer review**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took

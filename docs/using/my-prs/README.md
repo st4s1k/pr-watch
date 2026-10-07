@@ -17,6 +17,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   GitHub. Red when GitHub requires the check: the card's edge and word go red (the review's word stays, *"Nothing
   found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. Running
   checks say nothing; a check green again leaves at the next check. The Stale main check keeps its own line.
+- Under a failing check, once its short pass has read it (Investigate failing checks, on by default): the verdict
+  (the PR, a flaky test, or infra) as a fold's line, with what failed, why and a suggested fix inside, and **Copy as
+  prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
+  green again or the PR moves to a new head.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
   changes.

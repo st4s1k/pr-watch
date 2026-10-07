@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A failing check gets a short pass that investigates it and suggests a fix
+- **Added** A check that fails on a PR (others' and yours, required or not) gets one short pass per check and head,
+  after the full reviews in its queue. pr-watch reads in code what it needs: the job's attempts on the commit, the
+  end and error lines of its failed log, main's last runs of the same workflow and the run's artifacts. The session
+  reads the failing test and the code it runs, and says per check what failed, why (the PR, a flaky test, or infra)
+  and a suggested fix.
+- **Added** Others' PRs: one fold per check, its line the summary (❌ test (required) — the verdict), in a "Failing
+  checks" section of the PR's triage note, edited in place; with no triage note yet, one comment of its own, which the
+  next triage note takes in. A check that turns green leaves the section; the section goes with the last one.
+- **Added** Your PRs: the verdict folds under the check's line on the My PRs card, with what failed, why and the fix
+  inside and Copy as prompt. Nothing goes to GitHub.
+- **Added** Settings → Reviews → Investigate failing checks, on by default; rules can set it per repo or author
+  (investigate failing checks, no check investigation). Not reviewed PRs get nothing. Model per review has a row for
+  the failing-check pass.
+
 ## v1.100.0 · 2026-10-07
 
 ### Your PR's card says when its checks fail

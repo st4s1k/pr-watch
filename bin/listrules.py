@@ -88,7 +88,7 @@ def review_rules(raw):
             if rule["review_level"] not in prwatch.LEVEL_NAMES:
                 return groups, rules, (field, say("rule_level", number))
             cleaned["review_level"] = rule["review_level"]
-        for key in ("auto_approve", "suggest_conflicts"):
+        for key in prwatch.RULE_SWITCHES:
             if isinstance(rule.get(key), bool):
                 cleaned[key] = rule[key]
         for kind in ("rule_sets", "rule_where"):

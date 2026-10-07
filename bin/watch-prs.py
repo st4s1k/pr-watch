@@ -56,7 +56,9 @@ Usage:
                                               forbid (approve or request on Comments only, approve with Approve by
                                               itself off, request with only asks on the description or title open, on
                                               a PR into its default branch); --note: the triage note posted
-                                              last and your older ones deleted; then mark <head> (also
+                                              last (with the PR's Failing checks section, its own comment then
+                                              deleted: bin/checkpass.py) and your older ones deleted; then mark
+                                              <head> (also
                                               when the pass found nothing new; --no-mark: an early stop only, exit 4
                                               with a verdict, a note or the status at step 6) and release. Each
                                               step is tried, the release always; exit 1 when one failed, 3 when
@@ -101,15 +103,17 @@ Usage:
                                               shows (exit 1 and why, when it does not read: fix it and run it
                                               again); --none: an early stop, nothing recorded. Either way the
                                               session's pass is over, as with release.
-    watch-prs.py conflict-start <repo> <pr> <session>
-                                              the start of a conflict pass (bin/conflicts.py): per conflicting
-                                              file, the PR's change, main's change since its base and the merge's
-                                              conflict hunks, and the file to write; exit 3: no conflict now.
-    watch-prs.py conflict-end <repo> <pr> <session> [--none]
-                                              its end: the suggestions file posted as one PR comment (the earlier
-                                              one deleted), or on your own PR kept for its My PRs card (nothing on
-                                              GitHub); exit 1 and why when the file does not read; --none: nothing.
-                                              Either way the session's pass is over, as with release.
+    watch-prs.py conflict-start <repo> <pr> <session>, conflict-end <repo> <pr> <session> [--none]
+                                              a conflict pass (bin/conflicts.py): per conflicting file both sides'
+                                              changes and the hunks (exit 3: no conflict now); its end posts the
+                                              suggestions as one comment, or keeps them for your card.
+    watch-prs.py checks-start|checks-end [--none]|checks-log <run>|checks-artifact <run> <name>, each after
+                 <repo> <pr> <session>        a failing-check pass (bin/checkpass.py): per failing check its
+                                              attempts, log, main's runs and artifacts (exit 3: nothing to read);
+                                              checks-log: the short view of a run's failed log; checks-artifact: its
+                                              files, in the pass's folder; its end puts the findings in the triage
+                                              note (one comment while none) or keeps them for your card (exit 1 and
+                                              why when the file does not read). Ends: the pass is over, as release.
 
 A PR needs a pass when, compared with the last mark:
   - it is open, not a draft, not the reviewer's own ("me" in config.json), and has never been marked;
@@ -145,6 +149,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import cardread  # noqa: E402
+import checkpass  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
@@ -157,6 +162,7 @@ import selfreview  # noqa: E402
 import reviewdecision  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfstart  # noqa: E402
+import shortcommands  # noqa: E402
 import ticketkey  # noqa: E402
 import triagenote  # noqa: E402
 import sidebyside  # noqa: E402
@@ -819,14 +825,15 @@ def approval_problem(repo, number, pr, head):
     return None
 
 
-def post_note(repo, number, text, path):
+def post_note(repo, number, text, path, posted=lambda new: None):
     """Posts the triage note `text` (from `path`) last, then deletes our older triage notes: one note per PR, the
-    latest."""
+    latest; posted(its id): the failing checks' comment taken in (bin/checkpass.py)."""
     text = text.strip()
     if not text:
         raise RuntimeError(f"{path} is empty")
     new = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments", "--input", "-",
                      "--jq", "{id: .id}", payload=json.dumps({"body": text}), timeout=60)["id"]
+    posted(new)
     comments = prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/issues/{number}/comments?per_page=100",
                           timeout=60) or []
     old = [comment for comment in comments if (comment.get("user") or {}).get("login") == repo["me"]
@@ -1114,7 +1121,9 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 if note:
                     with open(note) as source:
                         text = source.read()
-                print(post_note(repo, number, triagenote.held(text, head, hold) if hold else text, note or "the note"))
+                text = checkpass.into_note(config, repo, number, triagenote.held(text, head, hold) if hold else text)
+                print(post_note(repo, number, text, note or "the note",
+                                lambda new: checkpass.noted(config, repo, number, new)))
             except Exception as failure:
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
@@ -1205,41 +1214,14 @@ def self_main(config, action, args):
     sys.exit(code)
 
 
-def conflict_main(config, action, args):
-    """conflict-start and conflict-end: the short pass that suggests how to resolve a conflict with main
-    (bin/conflicts.py)."""
-    import conflicts
-    if len(args) not in (3, 4) or (action == "conflict-start" and len(args) != 3) \
-            or (len(args) == 4 and args[3] != "--none"):
-        sys.exit(f"usage: watch-prs.py {action} <repo> <pr> <session>" + (" [--none]" if action == "conflict-end" else ""))
-    repo, number = pr_args(config, args)
-    session = session_arg(args[2])
-    own = background.home(config, background.session_name(repo["name"], number))
-    private = conflicts.record(config, repo["name"], number).get("author") == repo["me"]   # yours: nothing on GitHub
-    if action == "conflict-start":
-        os.makedirs(own, exist_ok=True)
-        code = conflicts.start_info(config, repo, number, own)
-        if code == 0:
-            background.begun(config, session)
-        sys.exit(code)
-    try:
-        code, message = conflicts.end(config, repo, number, own, private, none=len(args) == 4)
-    except Exception as failure:                          # gh: the comment was not posted
-        code, message = 1, f"not posted: {prwatch.one_line(failure, 200)}"
-    print(message)
-    if code == 0:
-        background.ended(config, session)
-    sys.exit(code)
-
-
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("check", "waiting", "mark", "claim", "release", "heartbeat", "owner",
                                                 "hide", "resolve", "threads", "tidy", "start-pass", "end-pass",
-                                                "self-start", "self-end", "conflict-start", "conflict-end"):
+                                                "self-start", "self-end", *shortcommands.COMMANDS):
         sys.exit(__doc__)
     config = prwatch.load()
-    if sys.argv[1] in ("conflict-start", "conflict-end"):
-        conflict_main(config, sys.argv[1], sys.argv[2:])
+    if sys.argv[1] in shortcommands.COMMANDS:
+        shortcommands.main(config, sys.argv[1], sys.argv[2:], pr_args, session_arg)
     elif sys.argv[1] in ("self-start", "self-end"):
         self_main(config, sys.argv[1], sys.argv[2:])
     elif sys.argv[1] in ("start-pass", "end-pass"):

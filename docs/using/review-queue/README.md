@@ -24,6 +24,9 @@ reviews of yours). Each has its own workers: one worker is one review running.
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
 - A push to the code a running review already reads is not shown again; it runs only if that review ends by itself
   with nothing recorded (a Stop takes it off too). A newer push shows ("again after the pass that runs now").
+- A short pass has its own row after the reviews of its queue: "conflict with main: suggestions" or "failing
+  checks: an investigation" while it waits, "Suggesting how to resolve its conflicts" or "Investigating its failing
+  checks" while it runs. It keeps its place: it cannot be dragged, and Go first does not move it.
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".

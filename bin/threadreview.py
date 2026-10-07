@@ -22,6 +22,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 import selfreview  # noqa: E402
+import shortpass  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -67,11 +68,11 @@ def text_of(config, repo_name, number, messages):
 
 
 def review_pass(config, repo_name, number):
-    """The sessions.json record of the PR's private review in its own window, or None (none, or a conflict pass:
+    """The sessions.json record of the PR's private review in its own window, or None (none, or a short pass:
     no review to answer in it)."""
     records = background.load(background.home(config, "sessions.json"), {})
     record = records.get(background.session_name(repo_name, number))
-    return record if isinstance(record, dict) and not record.get("conflict") else None
+    return record if isinstance(record, dict) and not shortpass.kind(record) else None
 
 
 def busy(config, repo_name, number):

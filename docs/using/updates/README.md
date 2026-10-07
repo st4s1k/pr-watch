@@ -30,7 +30,7 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 A release that changes only the app (the dashboard, the app itself) installs at once, also while reviews run: the app
 restarts and the cards show each review's step again. A release that changes the review machinery (`bin/`,
-`skills/`) waits while a job runs: a review, a private review, a conflict pass, a recheck, a review run by
+`skills/`) waits while a job runs: a review, a private review, a conflict pass, a failing-check pass, a recheck, a review run by
 hand. **Update** then asks first:
 
 ![Update to v1.57.0? Changes, Running, finish or stop](update-jobs.png)

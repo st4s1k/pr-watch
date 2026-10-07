@@ -29,6 +29,7 @@ import fullreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
+import shortpass  # noqa: E402
 
 LOG = "sessions.log"
 KEPT_DAYS = 28
@@ -48,10 +49,11 @@ def tmux_of(record):
 
 
 def job_of(config, record):
-    """What a sessions.json record's session does, in words: a conflict pass, your private review (a recheck after the
-    first one, the description alone), else a review of someone else's PR (a full one when you asked)."""
-    if record.get("conflict"):
-        return "conflict pass"
+    """What a sessions.json record's session does, in words: a short pass (a conflict pass, a failing-check pass), your
+    private review (a recheck after the first one, the description alone), else a review of someone else's PR (a full
+    one when you asked)."""
+    if shortpass.kind(record):
+        return shortpass.noun(record)
     if record.get("private"):
         return PRIVATE_JOBS[selfrecheck.kind(selfreview.read(config, record.get("repo"), record.get("pr")), record)]
     return "full review" if fullreview.pressed(record) else "review"
@@ -107,7 +109,7 @@ def died(how, server):
 
 def finished(config, record):
     """A finished pass's end: "finished: 2 findings" for a private review that recorded its own, else "finished"."""
-    if not record.get("private") or record.get("conflict"):
+    if not record.get("private") or shortpass.kind(record):
         return "finished"
     review = selfreview.read(config, record.get("repo"), record.get("pr")) or {}
     found = review.get("findings") if str(review.get("reviewedAt") or "") >= str(record.get("startedAt") or "~") else None

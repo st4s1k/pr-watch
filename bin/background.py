@@ -154,7 +154,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import claudelogin  # noqa: E402
-import conflicts  # noqa: E402
 from filelock import locked  # noqa: E402
 import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
@@ -177,6 +176,7 @@ import sessionend  # noqa: E402
 import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 import sessionmemory  # noqa: E402
+import shortpass  # noqa: E402
 import startsoon  # noqa: E402
 import switchoff  # noqa: E402
 
@@ -386,7 +386,7 @@ PUSH_TO = re.compile(r": pushed [0-9a-f]+ -> ([0-9a-f]{7,40})$")   # an event li
 
 
 def queue(config, repo, number, lines, why, retried=False, asked=False, event=None, private=False, pushed=False,
-          head=None, text=None, conflict=None, text_only=False, full=False):
+          head=None, text=None, short_pass=None, text_only=False, full=False):
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (first; full:
@@ -398,7 +398,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     until your pushes stop (the entry's "wait" with "pushes", prwatch.quiet_until). head, text: the head (and for a
     private review the title-and-description hash) it is for; an event line's push names its head. A push to the
     head the pass of that PR that runs now reads is kept, never shown (shown(): it runs only if that pass records
-    nothing). conflict: a conflict pass (bin/conflicts.py: {head, main, files, after}; True with why None to take one
+    nothing). short_pass: a short pass (bin/shortpass.py: {kind: its data}; {kind: True} with why None to take one
     off), an entry of its own next to the PR's review. text_only: a private pass on the title and description alone
     (bin/selfdescribe.py), unless its entry in line reads more. Returns what to log: a wait that starts, or ends at
     this event, or that the running pass reads it."""
@@ -421,7 +421,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
     with locked(path):
         entries = load(path, [])
         old = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)
-               and bool(entry.get("conflict")) == bool(conflict)]
+               and shortpass.kind(entry) == shortpass.kind(short_pass)]
         entries = [entry for entry in entries if entry not in old]
         if why and any(entry.get("why") == "auto" for entry in old):
             why = "auto"                                  # counted once already
@@ -444,7 +444,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                          **({"placed": rank} if rank is not None else {}),
                          **({"private": True} if private else {}),
                          **({selfdescribe.KEY: True} if text_only and all(e.get(selfdescribe.KEY) for e in old) else {}),
-                         **({"conflict": conflict} if isinstance(conflict, dict) else {}),
+                         **({shortpass.kind(short_pass): shortpass.data(short_pass)} if shortpass.data(short_pass) else {}),
                          **({"head": head} if head else {}), **({"text": text} if head and text else {}))
             if pushed and not asked and not retried and prwatch.quiet_minutes(config):   # you push: one pass once
                 entry["wait"] = {"since": (waited or {}).get("since") or at, "pushes": True}  # you stop, at the latest
@@ -513,7 +513,7 @@ def settle_waits(config, now, fresh):
     waiting = [entry for entry in load(path, []) if isinstance(entry.get("wait"), dict)]
     by_name, quiet, changes, said = {repo["name"]: repo for repo in config["repos"]}, prwatch.quiet_minutes(config), {}, []
     for entry in waiting:
-        key, tag = (entry.get("repo"), entry.get("pr"), entry.get("at"), bool(entry.get("conflict"))), \
+        key, tag = (entry.get("repo"), entry.get("pr"), entry.get("at"), shortpass.kind(entry)), \
             f"{entry.get('repo')} PR {entry.get('pr')}"
         end = prwatch.quiet_until(config, entry)
         if end is None:
@@ -537,7 +537,7 @@ def settle_waits(config, now, fresh):
         with locked(path):
             entries = load(path, [])
             for entry in entries:                         # not one replaced by a newer event meanwhile
-                key = (entry.get("repo"), entry.get("pr"), entry.get("at"), bool(entry.get("conflict")))
+                key = (entry.get("repo"), entry.get("pr"), entry.get("at"), shortpass.kind(entry))
                 if key in changes:
                     entry.pop("wait", None)
                     if changes[key]:
@@ -765,23 +765,23 @@ def start(config, repo, entry, where, now, session=None):
     if server_of(name):                                   # an older window of this PR, still open for questions
         kill(name)
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
-    conflict = entry.get("conflict") if isinstance(entry.get("conflict"), dict) else None   # conflicts.py's short pass
+    pass_kind = shortpass.module(entry)                   # a short pass (bin/shortpass.py): its own prompt and list
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
     kind = selfrecheck.kind(selfreview.read(config, repo["name"], number), entry)   # what a private pass reads
     flags, choice = reviewmodels.chosen(config, reviewmodels.kind_of(entry, private and kind, not private and latest(
         config, repo["name"], number)))                   # its kind's model and effort (Settings → Reviews)
-    prompt = conflicts.prompt(config, repo, number, session, name, own, private, limit, stay, here) if conflict \
+    prompt = pass_kind.prompt(config, repo, number, session, name, own, private, limit, stay, here) if pass_kind \
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
-    tools = conflicts.allowed_tools(own, spelled, here) if conflict \
+    tools = pass_kind.allowed_tools(own, spelled, here) if pass_kind \
         else selfreview.allowed_tools(config, repo["name"], spelled, here, number) if private \
         else allowed_tools(config, own, here)
     done = tmux("new-session", "-d", "-s", name, "-c", where, "-e", f"PR_WATCH_BACKGROUND={name}",
                 "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}", "-e", f"PATH={pane_path(claude)}", "-e", NO_BYTECODE,
                 claude, prompt, "--session-id", session,
-                "--name", f"{'conflict pass' if conflict else 'private review' if private else 'review'} {repo['name']} #{number}",
+                "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
                 "--permission-mode", "dontAsk", "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
-                *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private and not conflict else []),
+                *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private and not pass_kind else []),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
@@ -793,7 +793,7 @@ def start(config, repo, entry, where, now, session=None):
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
                 **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
-                **({"conflict": conflict} if conflict else {}))          # a conflict pass: no claim, no lock
+                **shortpass.slot(entry))                               # a short pass: no claim, no lock
 
 
 def prompt_of(config, repo, number, session, own, here, flag=""):
@@ -852,8 +852,8 @@ def end_pass(config, record, why):
     """After a pass was stopped or its session died: its claim released, its lock dismissed and folded away (as the
     skill's own end would). Not the lock when another session has claimed the PR since (e.g. one you opened after
     this one died): that session's lock is the one on it. A private review has none of these: its steps stop.
-    Returns a note for the log ("" when all worked). A conflict pass holds none either."""
-    if record.get("conflict"):
+    Returns a note for the log ("" when all worked). A short pass holds none either."""
+    if shortpass.kind(record):
         return ""
     if record.get("private"):                             # the loop of its steps only (self-start's)
         passloop.stop(home(config, record["name"], "status"))
@@ -901,7 +901,7 @@ def ended(config, session, now=None, head=None):
                 save_sessions(config, sessions)
                 startsoon.freed(config)                   # its worker takes the next (the tick, between checks)
                 break
-    if over and over.get("private") and not over.get("conflict"):
+    if over and over.get("private") and not shortpass.kind(over):
         passfound.record(config, over)
     jobwait.ended(config)
 
@@ -916,7 +916,7 @@ def begun(config, session):
         for record in sessions.values():
             if record.get("session") == session and not record.get("begun"):
                 record["begun"] = stamp(prwatch.clock())
-                if record.get("conflict"):                # conflicts.py: no head of a private review to read
+                if shortpass.kind(record):                # a short pass: no head of a private review to read
                     save_sessions(config, sessions)
                     return
                 read = load(selfreview.start_path(config, record["repo"], record["pr"]), {})   # self-start's, just
@@ -930,7 +930,7 @@ def shown(config, entry, sessions, claims, repos):
     (it runs after that pass only if the pass ends by itself with nothing recorded; a Stop or a death drops it:
     drop_hidden()), or one for the head that PR is reviewed at already
     (its start drops it). A Review now or a retry is always shown."""
-    if entry.get("asked") or entry.get("retried") or entry.get("conflict"):
+    if entry.get("asked") or entry.get("retried") or shortpass.kind(entry):
         return True
     head, text = readsnow.entry_reads(config, entry)
     if readsnow.already_read(readsnow.reads_now(config, entry.get("repo"), entry.get("pr"), sessions, claims), head, text):
@@ -955,7 +955,7 @@ def drop_hidden(config, running, repo_name, number):
     with locked(path):
         entries = load(path, [])
         kept = [entry for entry in entries if (entry.get("repo"), str(entry.get("pr"))) != (repo_name, str(number))
-                or entry.get("asked") or entry.get("retried") or entry.get("conflict")
+                or entry.get("asked") or entry.get("retried") or shortpass.kind(entry)
                 or not readsnow.already_read(running, *readsnow.entry_reads(config, entry))]
         if len(kept) == len(entries):
             return []
@@ -965,8 +965,7 @@ def drop_hidden(config, running, repo_name, number):
 
 def noun(entry):
     """How actions.log names a pass: "private review" for your own PR (My PRs), else "background review"."""
-    return "conflict pass" if entry.get("conflict") else "private review" if entry.get("private") \
-        else "background review"
+    return shortpass.noun(entry) or ("private review" if entry.get("private") else "background review")
 
 
 # ---------- each watcher cycle ----------
@@ -1041,8 +1040,8 @@ def start_next(config, needs, now, skip=()):
         if picked is None:
             break
         repo, entry = picked
-        if entry.get("conflict"):                         # it reads only what conflict-start prints: pr-watch's own
-            repo = dict(repo, folder="")                  # clone, never your folder
+        if shortpass.kind(entry):                         # a short pass works in pr-watch's own clone, never your
+            repo = dict(repo, folder="")                  # folder
         tag = f"{repo['name']} PR {entry['pr']}"
         try:
             where = checkout(config, repo)                # a first clone or a fetch takes a while: not under the
@@ -1054,7 +1053,7 @@ def start_next(config, needs, now, skip=()):
         if prwatch.off_state(config):                     # Shut down during the clone or fetch: it stays in
             break                                         # line, nothing starts
         try:                                              # marked while it waited (a pass that ended just
-            line = conflicts.still_due(prwatch.reread(config), repo, entry) if entry.get("conflict") \
+            line = shortpass.module(entry).still_due(prwatch.reread(config), repo, entry) if shortpass.kind(entry) \
                 else fullreview.due(repo, entry["pr"], bool(entry.get("private"))) if fullreview.pressed(entry) \
                 else private_line(config, repo, entry["pr"]) if entry.get("private") \
                 else waiting_line(repo, entry["pr"])      # after a check read the marks): no second pass
@@ -1064,19 +1063,18 @@ def start_next(config, needs, now, skip=()):
             continue
         started_again(config, failing, repo["name"])
         if line is None:
-            queue(config, repo, entry["pr"], None, None, conflict=bool(entry.get("conflict")))
-            said.append((f"{tag}: {noun(entry)} not started: " + ("the conflict changed or is gone, or its "
-                         "suggestions are off" if entry.get("conflict") else nothing_new(config, repo, entry['pr'], entry)),
-                         None))
+            queue(config, repo, entry["pr"], None, None, short_pass=shortpass.taken(entry))
+            said.append((f"{tag}: {noun(entry)} not started: " + (shortpass.module(entry).GONE if shortpass.kind(entry)
+                                                                  else nothing_new(config, repo, entry['pr'], entry)), None))
             continue
         config, now_repo = prwatch.reread(config, repo)   # the clone, the fetch and the check took a while
-        if now_repo and entry.get("conflict"):
+        if now_repo and shortpass.kind(entry):
             now_repo = dict(now_repo, folder="")
         why = switched_off(config, now_repo, entry, prwatch.clock())
         if why is None:                                   # outside the hours or shut down now: it waits
             break
         if why:
-            queue(config, repo, entry["pr"], None, None, conflict=bool(entry.get("conflict")))
+            queue(config, repo, entry["pr"], None, None, short_pass=shortpass.taken(entry))
             said.append((f"{tag}: {noun(entry)} not started: {why}", None))
             continue
         repo = now_repo
@@ -1104,7 +1102,7 @@ def start_next(config, needs, now, skip=()):
         if (left or {}).get("copy") != copy:              # the same PR's folder: own_copy() made it again
             drop_copy(config, left)
         started_again(config, failing, "")
-        queue(config, repo, entry["pr"], None, None, conflict=bool(entry.get("conflict")))   # started: off the queue
+        queue(config, repo, entry["pr"], None, None, short_pass=shortpass.taken(entry))   # started: off the queue
         if entry.get("why") == "hours":                   # decided now, so counted now
             prwatch.count_auto(config)
         said.append((f"{tag}: {noun(entry)} started (tmux {record['name']})", None))
@@ -1224,19 +1222,20 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
                      for entry in entries]
         entries = [entry for entry in entries if on and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
-                        or entry.get("conflict") or fullreview.pressed(entry))]   # conflicts.py's check, or due()
+                        or shortpass.kind(entry) or fullreview.pressed(entry))]   # a short pass's own check, or due()
         if pick and on:
             claims = prwatch.live_claims(config, now)
-            windows = {name for name, record in load(home(config, "sessions.json"), {}).items()   # a review's window
-                       if not (isinstance(record, dict) and record.get("conflict"))} \
-                | set(load(home(config, "reopened.json"), {}))
+            windows = {name: shortpass.kind(record)      # each open window: its pass's short kind, None for a review
+                       for name, record in load(home(config, "sessions.json"), {}).items()}
+            windows.update(dict.fromkeys(load(home(config, "reopened.json"), {})))
             for entry in in_order(entries, config, now):
                 if entry["repo"] in skip or queue_of(entry) in full or f"{entry['repo']}#{entry['pr']}" in runs \
-                        or (by_name[entry["repo"]].get("folder") in folders and not entry.get("conflict")):
+                        or (by_name[entry["repo"]].get("folder") in folders and not shortpass.kind(entry)):
                     continue
-                if entry.get("conflict") and (session_name(entry["repo"], entry["pr"]) in windows
-                                              or reopened_name(entry["repo"], entry["pr"]) in windows):
-                    continue                              # the review's window, open for questions: after it closes
+                if shortpass.kind(entry) and any(windows.get(name, shortpass.kind(entry)) != shortpass.kind(entry)
+                                                 for name in (session_name(entry["repo"], entry["pr"]),
+                                                              reopened_name(entry["repo"], entry["pr"]))):
+                    continue                              # another pass's window, open for questions: after it closes
                 quiet = prwatch.quiet_until(config, entry)
                 if quiet and quiet > now:                 # it waits for its author: a burst of events, one pass
                     continue
@@ -1272,9 +1271,9 @@ def in_order(entries, config=None, now=None):
                      key=lambda e: (late[id(e)], e.get("lines") or 0, e.get("at") or ""))
         return asked + old + sorted((e for e in group if e not in asked and e not in old),
                                     key=lambda e: (bool(e.get("retried")), e.get("lines") or 0, e.get("at") or ""))
-    return [e for private in (False, True) for conflict in (False, True)   # conflict passes after the full reviews
+    return [e for private in (False, True) for is_short in (False, True)   # short passes after the full reviews
             for e in line([e for e in entries if bool(e.get("private")) == private
-                           and bool(e.get("conflict")) == conflict])]
+                           and bool(shortpass.kind(e)) == is_short])]
 
 
 def settle(config, sessions, now):
@@ -1320,7 +1319,7 @@ def settle_one(config, sessions, name, now):
             record["told"] = True
             refused(config, record)
             for message in (DIED, OVER):                  # the passes of this repo work again
-                for kind in ("background review", "private review", "conflict pass"):
+                for kind in ("background review", "private review", *shortpass.nouns()):
                     mended(config, message.format(tag=tag, what=kind, limit=record["limit"]), record["repo"])
         if why:
             if server:                                    # also a window whose Claude Code has ended
@@ -1343,8 +1342,8 @@ def settle_one(config, sessions, name, now):
         sessionhistory.ended(config, record, sessionhistory.died(how, server), now)
         died = DIED.format(tag=tag, what=what)
         failed(config, record, "error", died, f"tmux {name}{note}\n{screen}",
-               f"{POSTED_NOTHING} A new conflict (main or the PR moved) starts another. Why it ended: in the details."
-               if record.get("conflict") else
+               f"{POSTED_NOTHING} {shortpass.module(record).AGAIN} Why it ended: in the details."
+               if shortpass.kind(record) else
                f"{POSTED_NOTHING} Review now on its My PRs card starts it again. Why it ended: in the details."
                if private else
                f"{CAME_OFF} Its next event or Review now on its card starts a new pass. Why it ended: in the "
@@ -1372,11 +1371,11 @@ def settle_one(config, sessions, name, now):
             then, more = "It is tried once more at the next Check now.", "; one more try at the next Check now"
         if again:
             queue(config, repo, int(record["pr"]), record.get("lines"), "auto", retried=True,
-                  asked=bool(record.get("asked")), private=bool(record.get("private")), conflict=record.get("conflict"),
+                  asked=bool(record.get("asked")), private=bool(record.get("private")), short_pass=shortpass.slot(record),
                   text_only=bool(record.get(selfdescribe.KEY)), full=fullreview.pressed(record))
         over = OVER.format(tag=tag, what=what, limit=record["limit"])
         failed(config, record, "warning", over, f"tmux {name}{note}",
-               OVER_HINT.format(off=POSTED_NOTHING if private or record.get("conflict") else CAME_OFF, then=then))
+               OVER_HINT.format(off=POSTED_NOTHING if private or shortpass.kind(record) else CAME_OFF, then=then))
         return [(f"{over} (tmux {name}){note}"
                  + ("; queued again, once" if again else "; stopped there twice, not tried again"),
                  f"{short}: review stopped after {record['limit']} min{more}")] \
@@ -1548,7 +1547,7 @@ def save_sessions(config, sessions):
         before = json.dumps(past, sort_keys=True)
         for record in sessions.values():
             if not isinstance(record, dict) or not record.get("session") or not record.get("repo") \
-                    or record.get("conflict"):            # a conflict pass: Reopen stays on the PR's review
+                    or shortpass.kind(record):            # a short pass: Reopen stays on the PR's review
                 continue
             key = f"{record['repo']}#{record['pr']}"
             kept = [old for old in past.get(key, []) if isinstance(old, dict)]
@@ -1853,12 +1852,12 @@ def newer_refusal(config, session, tmux_name=None):
     newer = None
     for record in load(home(config, "sessions.json"), {}).values():
         if isinstance(record, dict) and (record.get("repo"), str(record.get("pr"))) == key \
-                and record.get("session") != mine.get("session") and not record.get("conflict"):
+                and record.get("session") != mine.get("session") and not shortpass.kind(record):
             newer = (record.get("head"), record.get("startedAt"), "is running since")
     if newer is None:
         waiting = [entry for entry in load(home(config, "queue.json"), [])
                    if isinstance(entry, dict) and (entry.get("repo"), str(entry.get("pr"))) == key
-                   and not entry.get("conflict")]
+                   and not shortpass.kind(entry)]
         if waiting:
             newer = (waiting[0].get("head"), waiting[0].get("at"), "is queued since")
     if newer is None:
@@ -2074,7 +2073,7 @@ def reorder(config, keys, by="you"):
     path = home(config, "queue.json")
     with locked(path):
         entries = load(path, [])
-        queued = {f"{entry.get('repo')}#{entry.get('pr')}": entry for entry in entries if not entry.get("conflict")}
+        queued = {f"{entry.get('repo')}#{entry.get('pr')}": entry for entry in entries if not shortpass.kind(entry)}
         if keys is None:
             changed = [entry for entry in entries if "placed" in entry]
             for entry in changed:
@@ -2150,7 +2149,7 @@ def hurry(config, repo, number, front=False):
     with locked(path):
         entries = load(path, [])
         mine = [entry for entry in entries if (entry.get("repo"), entry.get("pr")) == (repo["name"], number)
-                and not entry.get("conflict")]            # a conflict pass keeps its place
+                and not shortpass.kind(entry)]            # a short pass keeps its place
         for entry in mine:                                # to the end: asked in the same second, press order holds
             entry.update(asked=True, at=stamp(prwatch.clock()), **({"front": True} if front else {fullreview.KEY: True}))
             entry.pop("placed", None)                     # out of your order: to the very front
@@ -2264,10 +2263,10 @@ def listing(config):
                    else {}),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
                 **({"private": True} if record.get("private") else {}),
-                **({"conflict": True} if record.get("conflict") else {})}
+                **shortpass.taken(record)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
-    waiting, apart, places = {}, {}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
+    waiting, apart, places = {}, {kind: {} for kind in shortpass.KINDS}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
@@ -2281,10 +2280,11 @@ def listing(config):
         quiet = quiet if quiet and quiet > prwatch.clock() else None
         repo = by_name.get(entry.get("repo")) or {}
         key = f"{entry['repo']}#{entry['pr']}"
-        if entry.get("conflict"):                         # a conflict pass: apart, never the card's Review now or
-            apart[key] = {"why": entry.get("why"), "at": entry.get("at"), "conflict": True,   # Go first
-                          **({"private": True} if entry.get("private") else {}),
-                          **({"retried": True} if entry.get("retried") else {})}
+        if shortpass.kind(entry):                         # a short pass: apart, never the card's Review now or
+            apart[shortpass.kind(entry)][key] = {"why": entry.get("why"), "at": entry.get("at"),   # Go first
+                                                 **shortpass.taken(entry),
+                                                 **({"private": True} if entry.get("private") else {}),
+                                                 **({"retried": True} if entry.get("retried") else {})}
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
         ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
@@ -2307,8 +2307,8 @@ def listing(config):
     on, why = active(config)
     failing = failed.get("") if on else None
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}
-    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "conflicts": apart,
-            "running": running,
+    return {"active": on, "why": why, "failing": failing, "sessions": sessions, "queue": waiting, "running": running,
+            **{shortpass.LISTED[kind]: found for kind, found in apart.items()},
             "runs": runs, "atOnce": {queue: prwatch.at_once(config, queue) for queue in prwatch.AT_ONCE_QUEUES}}
 
 

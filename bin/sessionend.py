@@ -8,7 +8,7 @@ later; one with open findings stays open for questions as before and ends at the
 or marked, at once for a mark on its card (now()). It stays while someone has its window open (the dashboard's
 terminal, tmux attach: it ends at the turn after they leave) and while a question of your session waits for its
 answer; your session's last message to it counts as input (its time open for questions starts again), and one after
-it has ended reopens it with its memory (bin/threadreview.py). Other people's PRs and conflict passes keep
+it has ended reopens it with its memory (bin/threadreview.py). Other people's PRs and short passes keep
 their time open for questions: a pass ready for your approval may be asked why. Every end of a finished pass's window
 goes into actions.log with its why (close_why(), ended()); one with nothing to answer is kept in
 <state_dir>/background/ended.json until its session is reopened, and its card says "session ended: nothing to
@@ -27,6 +27,7 @@ from filelock import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import shortpass  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 NOTHING = "nothing to answer"
@@ -52,7 +53,7 @@ def nothing_left(config, record):
     """Why a finished private review (its sessions.json record) has nothing left to answer (nothing_open()); "" while
     a finding is open, for a pass that recorded nothing (an early stop: the card shows an older review), and for any
     other pass."""
-    if not record.get("private") or record.get("conflict"):
+    if not record.get("private") or shortpass.kind(record):
         return ""
     review = selfreview.read(config, record.get("repo"), record.get("pr")) or {}
     try:
@@ -71,7 +72,7 @@ def busy(config, record, name, server, tmux):
 def replied(config, record):
     """(when your session last wrote to the review of this private pass's PR since the pass started, or None; True
     while a question of it since then waits for the review's answer) (bin/thread/): its window answers it."""
-    if not record.get("private") or record.get("conflict") or not record.get("repo"):
+    if not record.get("private") or shortpass.kind(record) or not record.get("repo"):
         return None, False
     entry = thread.of(config["state_dir"], record["repo"], record["pr"])
     since = [message for message in entry.get("log") or [] if message["at"] >= str(record.get("startedAt") or "")]

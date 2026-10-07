@@ -1,0 +1,13 @@
+"""The failingchecks feature: what a failing-check pass found on each PR, kept in the state folder, and how it reads on
+GitHub (README.md beside it: what it takes, what it gives, the file it owns). It hooks nothing: the watcher's check,
+the pass's commands, end-pass's triage note and the My PRs card (bin/checkpass.py, dashboard/mine.py) call these."""
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from failingchecks import findings, record, words  # noqa: E402
+
+FILE_NAME, LOOK, NOT_REQUIRED = findings.FILE_NAME, record.LOOK, words.NOT_REQUIRED
+read, of, change, forget, due = record.read, record.of, record.change, record.forget, record.due   # the record
+shown, block = record.shown, record.block              # what the section says now
+into, has_section, comment, is_comment = words.into, words.has_section, words.comment, words.is_comment   # on GitHub
+read_findings, parse_findings = findings.read, findings.parse   # the pass's file

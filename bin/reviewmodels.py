@@ -13,7 +13,7 @@ A session's kind is decided as it starts (kind_of()), from what the start knows:
 a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind, model and effort go into the
 session's record and its line in sessions.log (bin/sessionhistory.py), for its card, the Sessions sheet and Activity.
 
-The failing-test pass (queued) adds its row to KINDS.
+The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass.
 """
 import os
 import sys
@@ -22,6 +22,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fullreview  # noqa: E402
 from listrules import one_of  # noqa: E402
+import shortpass  # noqa: E402
 
 OWN = "default"                                        # Claude Code's own: no flag
 ANSWERS = "channel"                                    # the review answering your session: its key from channels
@@ -32,6 +33,7 @@ KINDS = (                                              # (key, its row in Settin
     ("mine_recheck", "Your private recheck"),
     ("description", "Description-only pass"),
     ("conflict", "Conflict pass"),
+    ("checks", "Failing-check pass"),
     (ANSWERS, "Answering your session"),
 )
 LABELS = dict(KINDS)
@@ -142,13 +144,13 @@ def word(record):
 
 
 def kind_of(entry, private_kind, earlier):
-    """The kind of a pass about to start (entry: its queue entry): a conflict pass; your private review's
+    """The kind of a pass about to start (entry: its queue entry): a short pass; your private review's
     (private_kind: selfrecheck.kind(), None for someone else's PR); else a review of someone else's PR, a recheck
     when a pass of this Mac read it to its end before (earlier: its latest, background.latest(); one stopped at its
     time limit has no end: its retry is a full review still) and you did not ask for a full one (Review now), else
     a full review."""
-    if entry.get("conflict"):
-        return "conflict"
+    if shortpass.kind(entry):                          # a short pass (bin/shortpass.py): its kind is its row
+        return shortpass.kind(entry)
     if private_kind:
         return PRIVATE[private_kind]
     return "recheck" if earlier and earlier.get("passEndedAt") and not fullreview.pressed(entry) else "full"

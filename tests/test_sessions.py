@@ -841,17 +841,20 @@ class ReviewLevels(unittest.TestCase):
         settings = prwatch.pr_settings
         self.assertEqual(settings(config, api, "LENA")["review_level"], "full", "repo + author beats every other")
         self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api",
-                                                                "suggest_conflicts": "global"})
+                                                                "suggest_conflicts": "global",
+                                                                "investigate_checks": "global"})
         self.assertEqual(settings(config, web, "lena")["review_level"], "comments", "the later author rule wins")
         self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "dotnet")
         self.assertEqual(settings(config, api, "james")["review_level"], "comments", "a repo rule beats the global one")
         self.assertTrue(settings(config, api, "james")["auto_approve"])
         self.assertEqual(settings(config, web, "james"), {"review_level": "full", "auto_approve": False,
-                                                          "suggest_conflicts": True,
+                                                          "suggest_conflicts": True, "investigate_checks": True,
                                                           "why": {"review_level": "global", "auto_approve": "global",
-                                                                  "suggest_conflicts": "global"}})
+                                                                  "suggest_conflicts": "global",
+                                                                  "investigate_checks": "global"}})
         self.assertEqual(settings(dict(config, rules=[]), dict(web, review_level="none"), "james")["why"],
-                         {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global"},
+                         {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global",
+                          "investigate_checks": "global"},
                          "a repo's own key is its repo layer")
         self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
 

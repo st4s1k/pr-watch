@@ -6,6 +6,12 @@ of yours new or pushed meanwhile goes in line at the next check, as after automa
 off (auto_review.enabled) stops them all, yours too.
 
 The maintainer: "need an autoreview toggle near auto rebase for my prs"."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shortpass  # noqa: E402
 
 KEY = "auto_review.mine.on"                            # its settings.log key
 OFF = "Auto review is off for My PRs"                  # why one does not start, in actions.log
@@ -19,8 +25,8 @@ def on(config):
 
 def stops(entry):
     """True for a queue entry the switch stops: a private review in line by itself, not one asked for with Review now,
-    nor a conflict pass (not a review: its repo's Auto review stops it)."""
-    return bool(entry.get("private")) and not entry.get("asked") and not entry.get("conflict")
+    nor a short pass (not a review: its repo's Auto review stops it)."""
+    return bool(entry.get("private")) and not entry.get("asked") and not shortpass.kind(entry)
 
 
 def stopped(config, entry):

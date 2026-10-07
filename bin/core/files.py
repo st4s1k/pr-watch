@@ -111,6 +111,19 @@ def drop_keys(path, keys):
     return dropped
 
 
+def keep_only(path, wanted):
+    """A file of {key: {id: …}}: only the ids wanted[key] holds stay, under its lock; a key left empty goes."""
+    if not os.path.exists(path):
+        return
+    with locked(path):
+        data = read_tables(path)
+        kept = {key: {one: value for one, value in entries.items() if one in wanted.get(key, ())}
+                for key, entries in data.items()}
+        kept = {key: entries for key, entries in kept.items() if entries}
+        if kept != data:
+            write_json(path, kept)
+
+
 def sweep_temp(folder, older=3600, now=None):
     """Removes the temporary files write_text left in `folder` (".<name>.<random>.tmp") when its process was killed
     mid-write (a repo's read stopped at its time limit): those older than `older` seconds. Returns how many."""

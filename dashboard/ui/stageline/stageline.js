@@ -4,7 +4,9 @@
 // current one a blue ring, waiting hollow, under each its name and a few words. The running review's ring is cut in one
 // part per step of the review ("3 steps ring"): done blue, skipped dim, the current one breathing, the rest grey; any
 // other current point's ring is whole and breathes. The result's point: amber findings, green nothing found, red a
-// pass that stopped before its end. Shown while a review waits or runs
+// pass that stopped before its end; on yours it counts the teammates' open comments too ("3 findings · 4 from
+// reviewers", or "4 from reviewers" alone: ui/teamcomments/), never "Nothing open" while one is. Shown while a review
+// waits or runs
 // (also Review now's), while the next check queues it (yours: nextCheckQueues), and after a review here on a card
 // automatic review handles (autoHandled: bin/autohandled.py), until the next pass. stages() builds them from what the
 // status already has (the watcher's next check, the queue entry and its preparing mark, bin/preparing.py, the
@@ -37,8 +39,9 @@ const stageLine = (() => {
     if (open && !open.reviewed) return {tone: "red", words: "stopped before its end"};   // its window open, no finished steps
     const r = pr.review;
     if (mine && r) {                                    // your private review, of an older head too until the next pass
-      const all = r.findings || [], left = all.filter(f => !f.mark).length;
-      return left ? {tone: "amber", words: findings(left), mark: String(left)}
+      const all = r.findings || [], left = all.filter(f => !f.mark).length, team = teamUi.open(pr).length;
+      const words = [left && findings(left), team && `${team} from reviewers`].filter(Boolean).join(" · ");
+      return left + team ? {tone: "amber", words, mark: String(left + team)}
         : {tone: "green", words: all.length ? "Nothing open" : "Nothing found"};
     }
     if (mine || !(open || pr.past)) return null;        // others': a review of this Mac's
@@ -106,6 +109,8 @@ const stageLine = (() => {
       steps: ["done", "skipped", "working", "waiting", "waiting", "waiting"].map(state => ({state}))}}, ran)}, pr), props: mine},
     "1 finding": {pr: Object.assign({past, review: {findings: [{id: "f1"}]}}, pr), props: mine},
     "nothing found": {pr: Object.assign({past, review: {findings: []}}, pr), props: mine},
+    "comments from reviewers": {pr: Object.assign({past, review: {findings: [{id: "f1", mark: "done"}]}, fromReviewers: {changesRequested: [],
+      threads: [{id: "PRRT_1", by: "lena", comments: []}, {id: "PRRT_2", by: "sam", comments: []}]}}, pr), props: mine},
     "stopped": {pr: Object.assign({background: Object.assign({}, ran, {phase: "open", endedAt: ago(1)})}, pr), props: mine},
   }}), {stages, html, tick, nextIn});
 })();

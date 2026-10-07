@@ -1,15 +1,17 @@
 #!/usr/bin/python3
 """What waits for your decision on My PRs, plainly. A call is a finding gone to you ("your call": the review and your
-session did not agree, bin/settle/), a push of the settled fixes held by something only you can clear
-(bin/pushfixes.py: changes in your checkout that are not the fixes, a commit hook), or a dev session Auto-fix
-could not start (bin/devstart.py: no clone, the branch gone, too many running). Each shows on its card (an amber
+session did not agree, bin/settle/), a teammate's comment your session left to you ("your call" with why:
+bin/teamcomments/), a push of the settled fixes held by something only you can clear (bin/pushfixes.py: changes in
+your checkout that are not the fixes, a commit hook), or a dev session Auto-fix could not start (bin/devstart.py: no
+clone, the branch gone, too many running). Each shows on its card (an amber
 "needs your call" at the end of the first line, the card first in My PRs: dashboard/ui/needsyou/), in the page's
 header ("Needs you · 2"), in the menu-bar icon's count and its panel (/api/summary: count()), and as one
 notification when it is new (announce(), never again for the same one).
 
 Kept: <state_dir>/needsyou.json, {"<repo>#<PR>": {"shown": [<call key>, …]}}: the calls already notified. A call's
-key is new each time: a finding's names when it went to you, a held push its patch; a failed start's is its ticket and
-reason, so a start that fails again the same way is not notified again.
+key is new each time: a finding's names when it went to you, a comment's when your session left it to you, a held
+push its patch; a failed start's is its ticket and reason, so a start that fails again the same way is not notified
+again.
 """
 import os
 import sys
@@ -25,6 +27,7 @@ import selfreview  # noqa: E402
 from core import files  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 FILE = "needsyou.json"                                 # in the state folder
@@ -35,10 +38,14 @@ def path(config):
     return os.path.join(config["state_dir"], FILE)
 
 
-def of(config, repo_name, number, record=None, head=None):
-    """[{"key", "id", "text"}]: one PR's calls, the findings gone to you first; record: its private review (read when
-    None), head: the PR's head (the review's when None: a push held at another head is not this one's)."""
+def of(config, repo_name, number, record=None, head=None, current=True):
+    """[{"key", "id", "text"}]: one PR's calls, the findings gone to you first, the teammates' comments left to you
+    last; record: its private review (read when None), head: the PR's head (the review's when None: a push held at
+    another head is not this one's); current False: that review is not of the head, so only the comments count."""
     state_dir = config["state_dir"]
+    comments = teamcomments.calls(state_dir, repo_name, number)
+    if not current:
+        return comments
     record = (selfreview.read(config, repo_name, number) or {}) if record is None else record or {}
     entries = settle.of(state_dir, repo_name, number)
     found = [{"key": f"call:{one}:{entries[one].get('at')}", "id": one,
@@ -47,18 +54,18 @@ def of(config, repo_name, number, record=None, head=None):
     held = fixpush.shown(fixpush.of(state_dir, repo_name, number), record, head or record.get("head"))
     if held and held["needs"]:
         found.append({"key": f"push:{record['local']['patch']}", "id": "", "text": held["text"]})
-    return found + devstart.call(config, repo_name, number)
+    return found + devstart.call(config, repo_name, number) + comments
 
 
 def count(config):
-    """The calls of your open PRs on the last check's cards, of a private review of each one's head as its card shows
-    them (dashboard/mine.py): the menu-bar icon's count, read from the state folder alone."""
+    """The calls of your open PRs on the last check's cards, those of a private review only when it is of each one's
+    head, as its card shows them (dashboard/mine.py): the menu-bar icon's count, read from the state folder alone."""
     total = 0
     for name, cards in cardread.load(config)["repos"].items():
         for pr in cards.get("mine") or []:
             record, head = selfreview.read(config, name, pr["number"]), pr.get("head") or ""
-            if selfreview.current(record, head) and not selfreview.edited(record, head):
-                total += len(of(config, name, pr["number"], record, head))
+            current = selfreview.current(record, head) and not selfreview.edited(record, head)
+            total += len(of(config, name, pr["number"], record, head, current))
     return total
 
 

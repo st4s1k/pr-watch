@@ -1,0 +1,47 @@
+"""Post on a teammate's comment on its My PRs card: the reply your session drafted (said.py), posted on GitHub in your
+name as a reply in the comment's thread, exactly as drafted and once (claimed under said.json's lock before the call).
+One GraphQL write, never tried again once it reached GitHub (core/github.py). A call that never reached GitHub, or
+that GitHub refused, gives the draft back for another Post; one that may have landed (it timed out after it was sent)
+keeps it posted, so a second click never posts it twice, until the next read shows whether it landed (said.landed():
+not there, Post comes back). Nothing is posted without your click; pr-watch never resolves the thread."""
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock, github, log  # noqa: E402
+from teamcomments import read, said  # noqa: E402
+
+REPLY = """mutation($thread: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }"""
+TIMEOUT = 30                                           # s: a click waits for it
+
+
+def sent(text):
+    """True when a failed call may have reached GitHub and landed: a network failure after it was sent (a timeout), not
+    one that never left (github.NEVER_SENT) nor GitHub's refusal (an HTTP 4xx, a GraphQL error)."""
+    return github.transient(text) and not github.NEVER_SENT.search(text)
+
+
+def post(host, state_dir, key, thread):
+    """(status, answer) for Post on `thread` (as read) of the PR `key`, "<repo>#<number>": {"ok", "message"}."""
+    name = key.rsplit("#", 1)[0]
+    repo = next((entry for entry in host.config().get("repos") or [] if entry["name"] == name), None)
+    if not repo:
+        return 404, {"ok": False, "message": f"{key}: its repo is no longer watched"}
+    draft = said.claim(state_dir, key, thread["id"], host.clock().strftime(clock.STAMP))
+    if not draft:
+        return 409, {"ok": False, "message": f"{key}: nothing to post on {read.label(thread)}: no reply drafted, or "
+                                             "it is posted already"}
+    try:
+        host.github.gh(repo["host"], "api", "graphql", "-f", f"query={REPLY}", "-f", f"thread={thread['id']}",
+                       "-f", f"body={draft}", timeout=TIMEOUT)
+    except Exception as failure:
+        text = log.one_line(failure, 200)
+        if not sent(text):
+            said.unclaim(state_dir, key, thread["id"])
+            return 502, {"ok": False, "message": f"Not posted: {text}"}
+        said.unclaim(state_dir, key, thread["id"], unsure=True)
+        return 504, {"ok": False, "message": f"Maybe posted: {text}. It is not posted again; the next read shows "
+                                             "whether it landed, and Post comes back if it did not"}
+    host.log(state_dir, f"{key}: your reply to {thread.get('by')}'s comment at {read.place(thread)} posted on GitHub "
+                        f"by your Post: {log.one_line(draft, 160)}")
+    return 200, {"ok": True, "message": f"{key}: your reply to {thread.get('by')} is posted on GitHub"}

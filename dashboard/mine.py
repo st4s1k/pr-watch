@@ -77,8 +77,9 @@ def cards(config, repos, sessions, past):
     line's Next check), "autoHandled" (automatic review takes it by itself: bin/autohandled.py), its
     own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
-    waits for your call (bin/needsyou.py: of the review of its head alone) and its teammates' open comments and change
-    requests ("fromReviewers": bin/teamcomments/, read by the check). past(repo name, number): the card's
+    waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
+    teammates' open comments with your session's word on each and change requests ("fromReviewers":
+    bin/teamcomments/, read by the check). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands, kept, today = [], hands_over(config, sessions["active"]), {}, prwatch.auto_today(config)
@@ -89,7 +90,8 @@ def cards(config, repos, sessions, past):
             kept["sessions"] = presence.sessions()
         return kept["sessions"]
     by_name = {repo["name"]: repo for repo in config["repos"]}
-    team = teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"])   # read once, not per card
+    team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not
+            teamcomments.words(config["state_dir"]))                                       # per card
     for repo in repos:
         records = selfreview.records(config, repo["name"])
         rebased = rebaseresults.results(config, repo["name"])
@@ -118,8 +120,7 @@ def cards(config, repos, sessions, past):
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
                               settle=pushfixes.top(debates, push), fixPush=push,
-                              calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"])
-                              if current else [],
+                              calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
                               autoHandled=autohandled.handled(config, by_name.get(repo["name"]), pr, sessions["active"],
                                                               mine=True, done_today=today),

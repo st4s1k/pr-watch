@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from kit import Kit  # noqa: E402
-from teamcomments import api  # noqa: E402
+from teamcomments import api, post  # noqa: E402
 
 NOW = "2026-10-07T16:00:00Z"
 REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}]
@@ -184,6 +184,146 @@ class TeamComments(unittest.TestCase):
         self.assertEqual([(c["text"], c["opens"]) for c in api.take(kit.state_dir, "api", 12)],
                          [("And the retry?", False)])
         self.assertEqual([words[:2] for _, words, _ in kit.github.calls if words[:2] != READ], [], "nothing on GitHub")
+
+    # ---------- your session's word on a comment, the calls, Auto-push's view, Post ----------
+
+    def said_by_session(self, kit, thread_id, state, why="because", reply="", head="h1", at=NOW):
+        """Your session's word on a thread, having seen every comment of it the check read."""
+        seen = api.newest(next(one for one in api.found(kit.state_dir)["api#12"]["threads"] if one["id"] == thread_id))
+        api.say(kit.state_dir, "api#12", thread_id, state, why, reply, at, head=head, seen=seen)
+
+    def test_your_sessions_word_shows_under_the_comment_and_its_label_names_it(self):
+        """Item: "A teammate's comment goes through the same flow as a finding": the session reports per comment
+        (fixed and staged, your call with why, not changed with why), shown under the comment."""
+        kit = self.kit(pr(thread("T1", said(812, "lena", "x"), said(813, "lena", "y")), thread("T2", said(9, "sam", "z"))))
+        self.cards(kit)
+        self.check(kit)
+        record = api.found(kit.state_dir)["api#12"]
+        self.assertEqual([api.label(one) for one in record["threads"]], ["c812", "c9"])
+        self.assertEqual(api.named(record, "c813")["id"], "T1", "a reply told to the session names its thread too")
+        self.assertIsNone(api.named(record, "c7"))
+        self.said_by_session(kit, "T1", "fixed", "the save runs in the transaction now", reply="Done, see the diff.")
+        [fixed, other] = self.card(kit)["threads"]
+        self.assertEqual((fixed["said"]["state"], fixed["said"]["why"], fixed["said"]["reply"]),
+                         ("fixed", "the save runs in the transaction now", "Done, see the diff."))
+        self.assertFalse(fixed["answered"], "a draft not posted answers nothing")
+        self.assertIsNone(other["said"])
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1")["waiting"], ["c9"])
+        later = dict(said(814, "lena", "Still outside it."), createdAt="2026-10-07T16:30:00Z")
+        kit.github.answers[READ] = pr(thread("T1", said(812, "lena", "x"), said(813, "lena", "y"), later),
+                                      thread("T2", said(9, "sam", "z")))
+        self.cards(kit, updated="2026-10-07T15:05:00Z")
+        self.check(kit)
+        self.assertIsNone(self.card(kit)["threads"][0]["said"], "the teammate answered after the word: it no longer holds")
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1")["waiting"], ["c812", "c9"], "it waits for a new word")
+        kit.github.answers[READ] = pr(thread("T2", said(9, "sam", "z")))
+        self.cards(kit, updated="2026-10-07T15:10:00Z")
+        self.check(kit)
+        self.assertEqual(api.words(kit.state_dir), {}, "a thread resolved on GitHub loses its word")
+
+    def test_your_call_is_a_call_and_auto_push_waits_for_every_open_comment(self):
+        """"your call" is amber "needs your call" like a finding's (bin/needsyou.py takes calls()); Auto-push waits
+        for comments too: one with no word waits for your session, a fix said after the review's read waits for it."""
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x")), thread("T2", said(2, "sam", "y")),
+                          thread("T3", said(3, "kim", "w"))))
+        self.cards(kit)
+        self.check(kit)
+        flow = lambda: api.flow(kit.state_dir, "api", 12, "h1", "2026-10-07T16:30:00Z")  # noqa: E731
+        self.assertEqual(flow(), {"calls": [], "waiting": ["c1", "c2", "c3"], "fixed": [], "unread": []})
+        self.said_by_session(kit, "T1", "your call", "it asks for a new table")
+        self.said_by_session(kit, "T2", "fixed", at="2026-10-07T17:00:00Z")
+        self.said_by_session(kit, "T3", "not changed")
+        self.assertEqual(flow(), {"calls": ["c1"], "waiting": [], "fixed": ["c2"], "unread": ["c2"]})
+        self.assertEqual([(one["id"], one["text"]) for one in api.calls(kit.state_dir, "api", 12)],
+                         [("c1", "c1 from lena: it asks for a new table")])
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h2", "2026-10-07T17:30:00Z")["fixed"], [],
+                         "a fix said on another head is not this push's")
+        kit.routes()[("POST", api.MARK)]({"repo": "api", "pr": 12, "id": "T1", "mark": "left as is"}, kit.state_dir)
+        self.assertEqual(api.calls(kit.state_dir, "api", 12), [], "your mark settles it")
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1", "2026-10-07T17:30:00Z"),
+                         {"calls": [], "waiting": [], "fixed": ["c2"], "unread": []}, "read since: it may go")
+        self.assertEqual(api.fixes(kit.state_dir, "api", 12), {"c2": "sam at src/db.py:42: because"})
+        api.pushed(kit.state_dir, "api", 12, ["f1", "c2"], "4a1b2c3d")
+        self.assertEqual(self.card(kit)["threads"][1]["said"]["pushed"], "4a1b2c3d")
+        self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1", "2026-10-07T17:30:00Z")["fixed"], [],
+                         "pushed: the next push does not name it")
+
+    def test_post_sends_exactly_the_draft_once_and_nothing_without_it(self):
+        """Each reply the session drafted shows under its comment with Post: one click posts it on GitHub in your
+        name; nothing is posted without it, and a second click posts nothing."""
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x")), thread("T2", said(2, "sam", "y"))))
+        self.cards(kit)
+        self.check(kit)
+        draft = "Moved the save inside the transaction:\n\n```\nwith tx(): save()\n```"
+        self.said_by_session(kit, "T1", "fixed", reply=draft)
+        self.said_by_session(kit, "T2", "not changed")
+        writes = lambda: [words for _, words, _ in kit.github.calls if "query=" + post.REPLY in words]  # noqa: E731
+        self.assertEqual(writes(), [], "nothing posted by the word alone")
+        handler = kit.routes()[("POST", api.POST)]
+        status, answer = handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)
+        self.assertEqual((status, answer["ok"]), (200, True), answer)
+        self.assertEqual(writes(), [("api", "graphql", "-f", "query=" + post.REPLY, "-f", "thread=T1",
+                                     "-f", "body=" + draft)], "exactly the draft, in its thread")
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)[0], 409, "once")
+        self.assertEqual(len(writes()), 1)
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T2"}, kit.state_dir)[0], 409, "no draft: nothing")
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T9"}, kit.state_dir)[0], 404)
+        self.assertEqual(handler({"repo": "api", "pr": 12}, kit.state_dir)[0], 400)
+        [posted, _] = self.card(kit)["threads"]
+        self.assertTrue(posted["answered"], "posted: answered at once, not counted, before the next read")
+        self.assertEqual(posted["said"]["posted"], NOW)
+        lena = dict(said(5, "lena", "No, the retry is still outside."), createdAt="2026-10-07T16:10:00Z")
+        kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), lena), thread("T2", said(2, "sam", "y")))
+        self.cards(kit, updated="2026-10-07T16:15:00Z")
+        self.check(kit)
+        self.assertFalse(self.card(kit)["threads"][0]["answered"], "lena answered your post: open again")
+
+    def test_a_post_that_may_have_landed_is_never_posted_twice_and_the_next_read_settles_it(self):
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
+        self.cards(kit)
+        self.check(kit)
+        self.said_by_session(kit, "T1", "not changed", reply="It stays: the retry wraps it.")
+        kit.github.answers[("api", "graphql", "-f", "query=" + post.REPLY)] = RuntimeError("gh api: timed out after 30 s")
+        handler = kit.routes()[("POST", api.POST)]
+        status, answer = handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)
+        self.assertEqual((status, answer["message"].split(".")[0]), (504, "Maybe posted: gh api: timed out after 30 s"))
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)[0], 409, "not posted again")
+        del kit.github.answers[("api", "graphql", "-f", "query=" + post.REPLY)]
+        kit.clock.move(minutes=5)
+        self.cards(kit, updated="2026-10-07T16:04:00Z")
+        self.check(kit)                                   # the next read: no reply of yours there, it did not land
+        [shown] = self.card(kit)["threads"]
+        self.assertEqual((shown["answered"], "posted" in shown["said"]), (False, False), "open, and Post is back")
+        self.assertEqual(handler({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)[0], 200)
+        mine = dict(said(6, "me", "It stays: the retry wraps it."), createdAt="2026-10-07T16:06:00Z")
+        kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), mine))
+        self.cards(kit, updated="2026-10-07T16:07:00Z")
+        kit.clock.move(minutes=5)
+        self.check(kit)
+        self.assertTrue(self.card(kit)["threads"][0]["answered"], "there: answered, as GitHub says")
+
+    def test_comments_told_in_the_older_words_are_told_once_more(self):
+        """Before this item your session never heard the command that says what it did with a comment, and Auto-push
+        waits for that word: an open comment told in the older words is told again, once."""
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
+        self.cards(kit)
+        self.check(kit)
+        os.makedirs(os.path.join(kit.state_dir, api.FOLDER), exist_ok=True)
+        with open(os.path.join(kit.state_dir, api.FOLDER, "told.json"), "w") as out:
+            json.dump({"api#12": {"ids": [1]}}, out)        # as an older version wrote it
+        [again] = api.take(kit.state_dir, "api", 12)
+        self.assertEqual((again["id"], again["label"]), (1, "c1"))
+        self.assertEqual(api.take(kit.state_dir, "api", 12), [], "once")
+
+    def test_a_post_github_refuses_can_be_posted_again(self):
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
+        self.cards(kit)
+        self.check(kit)
+        self.said_by_session(kit, "T1", "your call", reply="Needs a decision from the team.")
+        kit.github.answers[("api", "graphql", "-f", "query=" + post.REPLY)] = RuntimeError("HTTP 403: no right")
+        status, answer = kit.routes()[("POST", api.POST)]({"repo": "api", "pr": 12, "id": "T1"}, kit.state_dir)
+        self.assertEqual((status, answer["message"]), (502, "Not posted: HTTP 403: no right"))
+        self.assertNotIn("posted", self.card(kit)["threads"][0]["said"], "the draft is there to post again")
 
 
 if __name__ == "__main__":

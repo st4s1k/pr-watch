@@ -1,32 +1,42 @@
 """The teammates' comments feature: a teammate's open review thread on a PR of yours shows on its My PRs card as a
 finding, "from <login>", and a change request turns the card amber (README.md beside it: what it takes, what it
 gives, the files it owns). register(host) plugs it in; the dashboard calls card() for each card, the carry take() for
-what your session is told with the PR's Auto-fix on (bin/teamcarry.py)."""
+what your session is told with the PR's Auto-fix on (bin/teamcarry.py), your session's command say() (bin/
+commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from teamcomments import cards, marks, read, routes, told  # noqa: E402
+from teamcomments import cards, marks, read, routes, said, settled, told  # noqa: E402
 
-FOLDER, MARK, MARKS = read.FOLDER, routes.MARK, marks.MARKS
+FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
+STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
+label, place, named = read.label, read.place, read.named   # a thread's short name, its place, the thread a name names
+newest = read.newest                                   # its newest teammate's comment: what a word has seen
 card = cards.card                                      # (state_dir, repo name, number) -> the card's part, or None
 take = told.take                                       # (state_dir, repo name, number, ready) -> the ones to tell
-found, marked = read.read, marks.of                    # (state_dir) -> the read, your marks: card() takes them
+found, marked, words = read.read, marks.of, said.of    # (state_dir) -> the read, your marks, your session's words
+say = said.say                                         # your session's word on one thread (bin/commentreport.py)
+flow, calls = settled.flow, settled.calls             # what waits: for Auto-push, and the calls
+fixes, pushed = settled.fixes, settled.pushed          # the commit's words; Auto-push carried these fixes
+unasked, asked = settled.unasked, said.asked           # the fixes the review was not asked to read; asked now
 
 
 def after_check(host, config, state_dir, at):
-    """The check's turn: your PRs that moved read again, the marks and the told comments of what is gone dropped.
-    Never raises."""
+    """The check's turn: your PRs that moved read again, the marks, words and told comments of what is gone dropped, a
+    post that timed out settled by the read. Never raises."""
     read.refresh(host, config, state_dir, at)
     try:
         now = read.read(state_dir)
         marks.prune(state_dir, now)
+        said.prune(state_dir, now)
+        said.landed(state_dir, now)                       # a post that timed out: there, or Post comes back
         told.prune(state_dir, now)
     except OSError:                                       # tried again at the next check
         pass
 
 
 def register(host):
-    """Reads your PRs' teammates' comments after each check of the watcher (check) and keeps the card's marks
-    (routes)."""
+    """Reads your PRs' teammates' comments after each check of the watcher (check), keeps the card's marks and posts
+    a drafted reply on your Post (routes)."""
     host.on("check", lambda config, state_dir, at: after_check(host, config, state_dir, at))
-    host.on("routes", routes.table)
+    host.on("routes", lambda: routes.table(host))

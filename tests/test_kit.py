@@ -126,6 +126,9 @@ class TheKit(unittest.TestCase):
         self.assertEqual(files.drop_keys(path, ["api#1", "web#9"]), ["api#1"])
         self.assertEqual(set(files.read_tables(path)), {"api#2"})
         self.assertEqual(files.drop_keys(os.path.join(kit.state_dir, "none.json"), ["api#2"]), [])
+        files.write_json(path, {"api#1": {"T1": "done", "T2": "done"}, "api#2": {"T3": "done"}})
+        files.keep_only(path, {"api#1": {"T2"}})
+        self.assertEqual(files.read_tables(path), {"api#1": {"T2": "done"}}, "only the ids still wanted; an empty key goes")
 
 
 class TheAppsHost(unittest.TestCase):
@@ -133,7 +136,9 @@ class TheAppsHost(unittest.TestCase):
     every part keeps."""
 
     def test_the_errors_feature_is_plugged_in(self):
-        self.assertEqual(sorted(prwatch.HOST.routes()), [("GET", "/api/errors"), ("POST", "/api/errors/acknowledge")])
+        self.assertEqual(sorted(prwatch.HOST.routes()), [
+            ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
+            ("POST", "/api/merged/remove"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")])
         self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30}})
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)

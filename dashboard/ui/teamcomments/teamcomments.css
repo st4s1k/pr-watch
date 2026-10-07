@@ -5,5 +5,8 @@
   .finding .tfrom { font-weight: 600; margin-right: 6px; }
   .finding .tout { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 6px; }
   .finding .tanswered { display: block; color: var(--muted); }
+  .finding .tdraft { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line); }   /* the reply drafted */
+  .finding .tdraft .tdhead { color: var(--muted); font-size: 12.5px; margin-right: 8px; }
+  .finding .tdraft .tdtext { white-space: pre-wrap; overflow-wrap: anywhere; }   /* its lines as written */
   .fromreviewers-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

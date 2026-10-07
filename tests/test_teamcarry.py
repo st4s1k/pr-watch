@@ -81,9 +81,12 @@ class TeamCarry(unittest.TestCase):
         self.assertEqual(len(self.sent), 1, "told once")
         name, text = self.sent[0]
         self.assertEqual(name, "API-12")
-        self.assertIn(f"lena on GitHub: src/db.py:42 · a new thread · {URL}1\nWrap it in a transaction.", text)
+        self.assertIn(f"lena on GitHub: c1 · src/db.py:42 · a new thread · {URL}1\nWrap it in a transaction.", text)
         self.assertIn("a teammate's comment on the PR, not one of the review's findings", text)
-        self.assertIn("pr-watch never answers or resolves it on GitHub", text)
+        self.assertIn("comment api 199 <c-id> fixed|\"your call\"|\"not changed\" \"<why, one line>\" --reply", text,
+                      "the one command that says what it did with each comment")
+        self.assertIn("your user posts it with one click on the My PRs card. Never answer or resolve the comment on "
+                      "GitHub yourself.", text)
         self.assertNotIn("reply api 199", text, "pr-watch's reply command is for its own findings")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199)), {},
                          "no reply under a finding")

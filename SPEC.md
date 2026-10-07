@@ -64,8 +64,8 @@ and Jira cache in the temp folder).
   per name. A subtask key names it after its story.
 - With no story on the branch, `/ticketboard` opens the Stories view. It lists the stories of local branches, then
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
-  or typing a key, asks first (Start the workflow / Show the board only / Cancel). Start runs
-  `/ticket-workflow start KEY` and shows the story, or "Starting KEY" until its export is saved.
+  or typing a key, asks first (Cancel / Show the board only / Start the workflow). Start renames the session first,
+  then runs `/ticket-workflow start KEY`, and shows the story, or "Starting KEY" until its export is saved.
 - A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
 - Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it

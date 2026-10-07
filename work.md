@@ -14,7 +14,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
    the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
    ui.close): test what the close does as a plain function instead.
-2. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
+2. **queue-add refuses what queue-insert cannot read; a failed insert is never silent.** *(S · bug)* Seen
+   2026-10-07 03:26: two items whose first line began "1. **" passed queue-add (its place printed) and failed in
+   apply_inbox (queuefile.title: no match); the removal beside one of them went through, so the queue lost item 18
+   until it was put back by hand at 04:00. queue-add checks the file the way queue-insert reads it (the bold title
+   first, no number; or it strips the number) and refuses with why. apply_inbox: an item that fails says so in
+   queue.log in one plain line with its file and the error (not only a traceback), and the board's notifications show
+   it; a removal and an item from the same moment are applied both or neither. Tests: a numbered item file is
+   refused by queue-add; a failing insert leaves a "not queued" line and a notification.
+3. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
    button, which would also be a graceful shutdown of all devboard operations and sessions, different from pause ...
    Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to this. The header: [ Pause ] [ Stop ];
    Stop asks "Stop now" · "After the current items" · "Cancel". Stop now: every runner session ends (not kept for a
@@ -24,10 +32,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    run-queue.sh start, interrupted items build again from scratch. Kept: the queues, the inbox, the logs, the
    branches of interrupted builds. Never touched: the maintainer's interactive sessions. Commands run-queue.sh
    stop-all [now|after] and start; tests with fake tmux and claude, never the live loops.
-3. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done

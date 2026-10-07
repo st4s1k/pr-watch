@@ -21,7 +21,7 @@ manner yes would be nice, off by default, but allowed to opt in".
 
 ## Then (the runner, in pr-watch-tools, after this ships; not part of the build)
 
-release_cut passes --prerelease; the tests job, when the full suite passes on a tag, promotes it (`release.sh
+release_cut (now `releaseCut`, runner/ts/release.ts) passes --prerelease; the tests job, when the full suite passes on a tag, promotes it (`release.sh
 --promote`); a failed run leaves it a pre-release and queues its bugs as today. The maintainer turns Beta updates on
 on his own Mac.
 

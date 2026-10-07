@@ -31,7 +31,7 @@ state with the board.
    `ts queue-flakes` (`runner/ts/bugitems.ts`, its files and queue-add.py in `runner/ts/world.mjs`); the failed tests
    read as the board reads them (`reader/failedtests.ts`, `failedLines`: the lines failed-tests.py prints); ts hands
    each part the runner's folders (T, S, LOG, TAG, DEV, REPO). `runner/failed-tests.py` stays for `named` and `suite`
-   (step 3) and `ship`'s park (step 6), and goes once nothing calls it.
+   (step 3) and `ship`'s park (step 6), and goes once nothing calls it (gone in step 6).
 3. **The tests job:** `tests_job`, with `suite`, `named` and `slept` (the full suite, its rerun alone, a run the Mac
    slept through). Done 2026-10-07: `ts tests-job` runs the whole job in node until Stop (`runner/ts/testsloop.ts`,
    `runner/ts/suite.ts`; git, tests/run.sh, the clocks and the switches in `runner/ts/testsworld.mjs`); `tests_job`
@@ -40,7 +40,7 @@ state with the board.
    sleep. The suite's `quick` mode, which nothing called, is gone, with `runner/quick-modules.py`. A release that
    cannot be checked out is said in queue.log and counts as failed, nothing queued; the next release tries again (the
    bash ended the job there). The tag is marked tested as soon as its suite ends, so a step after it that fails never
-   runs the suite again. `runner/failed-tests.py` stays for `ship`'s park (step 6).
+   runs the suite again. `runner/failed-tests.py` stays for `ship`'s park (step 6; gone there).
 4. **One Claude session and its waits:** runner/common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold`.
    Done 2026-10-07: `ts session <label> <folder> <end file> <prompt>`, `ts ready [file]`, `ts nap <seconds> [file]`,
    `ts hold <lock> <pid>` (`runner/ts/session.ts`, `runner/ts/waits.ts`, `runner/ts/hold.ts`; the real world in
@@ -70,7 +70,28 @@ state with the board.
    in node, the tests job and the errors loop, share `until_stop` (run-queue.sh) and `loopWorld` (waitsworld.mjs).
    A loop in node keeps the TypeScript it started with: a change to `runner/ts/` reaches the errors loop and the
    tests job at their next start (Stop and Start), not at `restart` (step 8's).
-6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`.
+6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`. Done
+   2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
+   `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (`runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
+   `release.ts`, `rebase.ts`, `park.ts`; git, the merge drivers, the parsers, park.py, bin/release.sh and the ship lock
+   in `runner/ts/shipworld.mjs`). Each writes its one-line answer in a file named last, which run-queue.sh's `answer`
+   reads into ANSWER (`ship`: shipped, parked or stopping, still 0, 2 or 1 for the loop); node runs the fix and rebase
+   sessions itself (session.ts's session, with the ship lock as HELD while it holds it). Once one started (after its
+   waits) the answer file names it: node failing then, the bash side does not run the part again (step 4's rule: a
+   session that started is never run again), so `ship` says stopping and the watchdog's doctor settles it, and the
+   loop's replay parks the next item.
+   The retry is common.sh's `answered`, shared with `session`, which no longer tries a wrong call (2) again either. ts hands the shipping W, FIX
+   and SHIPPED too; ../pr-watch-ship, ../pr-watch-release and the park folder are node's (shipworld.mjs). The ship lock
+   is held by node's own pid, so a node that died mid-push lets go (bash's `$$` would hold it forever). The loop's
+   own replay of the next item onto a fixed one is `ts replay` too, the same replay as the push's: the merge drivers
+   (bash's CL) are named once, in node. A node that fails or is not there: said once, tried again every 2 min; a wrong
+   call (2) is not tried again. A park whose check still fails names the files that do not parse: it named
+   runner/failed-tests.py's failures, never any in a parse log; that script is gone. A park with no build and no title
+   parks nothing (an empty subject named the first item). park.py's title (a call missed when queuefile.py took it)
+   works again. The words of queue.log say "the check again in 30 min" and "log" where they said "the suite"; a fix
+   session with no result line parks with "(no result line)" (bash: "()"); with no release tag yet the next version
+   is v0.1.0 (bash: ".1.0"). The fix and park folders are checked out by force: a file left changed there no longer
+   stops the checkout (bash's fix session then worked on the wrong commit).
 7. **The build loops:** run-queue.sh's `loop`, `apply_inbox`, `next_item`, `save_queue`; runner/tools-runner.sh.
 8. **The watchdog, Stop and Start, the commands:** `watch`, `tools_watch`, runner/stop.sh, `start`, `stop`,
    `restart`, `status`; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node.

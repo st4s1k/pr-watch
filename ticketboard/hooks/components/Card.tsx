@@ -4,11 +4,12 @@
 // that each button and box where its room is, so they still take their own clicks.
 import { blanked, CARD_PAD, cardWidth, segWidth, type CardNode, type Row } from '../rows/text.ts'
 import { drawing } from '../ui/context.ts'
+import { HitLayer } from '../ui/HitLayer.tsx'
 import { Line } from '../ui/Line.tsx'
 import { Segment } from '../ui/Segment.tsx'
 
 export function Card({ card, cols }: { card: CardNode; cols: number }) {
-  const { Box, Client } = drawing().el
+  const { Box } = drawing().el
   const frame = (rows: Row[]) => (
     <Box key={card.key} flexDirection="column" width={cardWidth(cols)} borderStyle="round" paddingX={CARD_PAD}
       {...(card.selected ? { borderColor: 'permission' as const } : { borderDimColor: true })}>
@@ -27,9 +28,7 @@ export function Card({ card, cols }: { card: CardNode; cols: number }) {
   return (
     <Box key={'w-' + card.key} flexDirection="column" width={cardWidth(cols)}>
       {frame(card.rows.map(blanked))}
-      <Box key={'hl-' + card.key} position="absolute" top={0} left={0} right={0} bottom={0}>
-        <Client key={'hit-' + card.key} module="../hit.tsx" width="100%" height="100%" />
-      </Box>
+      <HitLayer key={card.key} />
       {lifted.map(({ seg, y, x }, i) => (
         <Box key={'lift-' + ('btn' in seg ? seg.btn.key : 'input' in seg ? seg.input.key : i)} position="absolute" top={1 + y} left={1 + CARD_PAD + x}>
           <Segment seg={seg} at={i} />

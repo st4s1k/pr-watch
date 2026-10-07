@@ -3,9 +3,11 @@
 // page; "▸ N ended" unfolds the ended conversations. A click in it (its hit layer, hit.tsx) selects it, its edge blue:
 // then the wheel over it moves it a session a step, no faster than one every STEP_MS, and the arrow and page keys a
 // session or a page; at its ends it keeps them, so the pane does not scroll. A click elsewhere or another button lets
-// it go, and so does Escape (the next one closes the pane). With it not selected, the pane scrolls as usual.
+// it go, and so does Escape (the next one closes the pane). With it not selected, the pane scrolls as usual. A click
+// anywhere off it lands on a hit layer too, the pane's own under everything (the maintainer: "clicking out of the card
+// should deselect same as devboard"); a layer holding the keyboard then moves the pane with the scroll keys.
 import type { EngineInterface, On } from 'claude-code'
-import { board as layout, cardBox } from './lines.ts'
+import { board as layout, cardBox, height } from './lines.ts'
 import { clampTop, scrolled, SHOWN } from './rows/sessions.ts'
 import { board, PANE, sessionsView as sv, viewNow } from './state.ts'
 
@@ -31,7 +33,17 @@ export function wheel(t: Tick): number | null {
   return t.now - t.last < STEP_MS || !t.by ? to(0) : to(Math.sign(t.by))
 }
 
+// The row the window goes to for a scroll key while the card does not take it: up and down a row, PageUp and PageDown a
+// window less a row, Home and End the ends; null when it stays (another key, or already there). Pure.
+export function boardRow(key: string, offset: number, bodyRows: number, total: number) {
+  const last = Math.max(0, total - bodyRows)
+  const step = ({ up: -1, down: 1, pageup: -(bodyRows - 1), pagedown: bodyRows - 1 } as Record<string, number>)[key]
+  const to = key === 'home' ? 0 : key === 'end' ? last : step != null ? Math.max(0, Math.min(last, offset + step)) : null
+  return to === null || to === offset ? null : to
+}
+
 const count = () => scrolled(board.data, viewNow().talk || {})
+const laid = () => layout(board.data, sv.cols, board.opened, board.problem, viewNow())
 
 async function select($: EngineInterface) {
   sv.selected = true
@@ -64,11 +76,18 @@ export function registerScroll(on: On) {
     return { element: e.element }
   })
 
-  // The hit layer: a click selects the card; a key moves it while it is selected
+  // A hit layer: a click on the card selects it, anywhere else lets it go; a key moves the card while it is selected,
+  // else the pane, to a row marker (components/Pane.tsx)
   on('ui.message', { requestId: PANE, element: /^hit-/ }, async ($, e) => {
     const d = (e.data || {}) as { down?: boolean; key?: string }
-    if (d.down) await select($)
-    else if (sv.selected && d.key && KEYS[d.key]) move($, KEYS[d.key]!)
+    if (d.down) {
+      if (e.element === 'hit-sessions') await select($)
+      else letGo($)
+    } else if (sv.selected && d.key && KEYS[d.key]) move($, KEYS[d.key]!)
+    else if (d.key) {
+      const to = boardRow(d.key, sv.offset, sv.bodyRows, height(laid()))
+      if (to !== null) await $.ui.scroll({ in: PANE, to: { key: 'row-' + to }, block: 'start' }).catch(() => {})
+    }
     return {}
   })
 
@@ -87,9 +106,8 @@ export function registerScroll(on: On) {
   on('ui.scroll', { requestId: PANE }, async ($, e, next) => {
     if (!sv.selected) return next(e)
     const now = await $.clock.now()
-    const nodes = layout(board.data, sv.cols, board.opened, board.problem, viewNow())
     const top = clampTop(sv.top, count())
-    const to = wheel({ by: e.by, pointer: e.pointer, box: cardBox(nodes, sv.cols, 'sessions'), offset: sv.offset, n: count(), top, now,
+    const to = wheel({ by: e.by, pointer: e.pointer, box: cardBox(laid(), sv.cols, 'sessions'), offset: sv.offset, n: count(), top, now,
       last: sv.lastWheel, selected: sv.selected })
     if (to === null) return next(e)
     if (to !== top) {

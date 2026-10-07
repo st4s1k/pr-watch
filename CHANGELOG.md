@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.98.0 · 2026-10-07
 
 ### One dev session per ticket: every PR of a ticket tells the same session, chosen once
 - **Changed** A My PRs card no longer lists the sessions on its branch as round buttons, where one click changed

@@ -1,0 +1,102 @@
+// The Sessions card scrolls as devboard's lists do (the maintainer, 2026-10-08: "there are too many sessions on screen
+// add spoiler in the card and scrolling", then "yes, with the wheel too, like devboard"). ▲ ▼ select it and move it a
+// page; "▸ N ended" unfolds the ended conversations. A click in it (its hit layer, hit.tsx) selects it, its edge blue:
+// then the wheel over it moves it a session a step, no faster than one every STEP_MS, and the arrow and page keys a
+// session or a page; at its ends it keeps them, so the pane does not scroll. A click elsewhere or another button lets
+// it go, and so does Escape (the next one closes the pane). With it not selected, the pane scrolls as usual.
+import type { EngineInterface, On } from 'claude-code'
+import { board as layout, cardBox } from './lines.ts'
+import { clampTop, scrolled, SHOWN } from './rows/sessions.ts'
+import { board, PANE, sessionsView as sv, viewNow } from './state.ts'
+
+export const STEP_MS = 90
+const KEYS: Record<string, number> = { up: -1, down: 1, pageup: -SHOWN, pagedown: SHOWN }
+const OURS = new Set(['hit-sessions', 'sess-up', 'sess-down'])     // the focus landing on these keeps the card selected
+
+// What a wheel tick does to the card: its new first session, or null when the pane scrolls as usual (not selected, the
+// wheel elsewhere, a list short enough to show whole). Over the card it moves a session a step, whatever the tick's
+// size; an arrow (no pointer, `by` ±1) a session, a page key a page. `box` is the card in the pane's body, `offset` the
+// pane's scroll when it was drawn, `now` and `last` the time now and of the last move. Pure.
+export type Tick = {
+  by: number; pointer?: { row: number; column: number }; box: { top: number; left: number; width: number; height: number } | null
+  offset: number; n: number; top: number; now: number; last: number; selected: boolean
+}
+export function wheel(t: Tick): number | null {
+  if (!t.selected || t.n <= SHOWN) return null
+  const to = (step: number) => clampTop(t.top + step, t.n)
+  if (!t.pointer) return to(Math.abs(t.by) > 1 ? Math.sign(t.by) * SHOWN : Math.sign(t.by))
+  const row = t.offset + t.pointer.row
+  const b = t.box
+  if (!b || row < b.top || row >= b.top + b.height || t.pointer.column < b.left || t.pointer.column >= b.left + b.width) return null
+  return t.now - t.last < STEP_MS || !t.by ? to(0) : to(Math.sign(t.by))
+}
+
+const count = () => scrolled(board.data, viewNow().talk || {})
+
+async function select($: EngineInterface) {
+  sv.selected = true
+  sv.selectedAt = await $.clock.now()
+  $.ui.invalidate('ui.render')
+}
+
+function letGo($: EngineInterface) {
+  if (!sv.selected) return false
+  sv.selected = false
+  $.ui.invalidate('ui.render')
+  return true
+}
+
+function move($: EngineInterface, by: number) {
+  sv.top = clampTop(clampTop(sv.top, count()) + by, count())
+  $.ui.invalidate('ui.render')
+}
+
+export function registerScroll(on: On) {
+  on('ui.press', { plugin: 'ticketboard', requestId: PANE, element: /^sess-(up|down|ended)$/ }, async ($, e) => {
+    if (e.element === 'sess-ended') {
+      sv.showEnded = !sv.showEnded
+      letGo($)
+      $.ui.invalidate('ui.render')
+    } else {
+      await select($)
+      move($, e.element === 'sess-up' ? -SHOWN : SHOWN)
+    }
+    return { element: e.element }
+  })
+
+  // The hit layer: a click selects the card; a key moves it while it is selected
+  on('ui.message', { requestId: PANE, element: /^hit-/ }, async ($, e) => {
+    const d = (e.data || {}) as { down?: boolean; key?: string }
+    if (d.down) await select($)
+    else if (sv.selected && d.key && KEYS[d.key]) move($, KEYS[d.key]!)
+    return {}
+  })
+
+  // The focus ring moving anywhere else by the person (a click elsewhere, another button) lets it go
+  on('ui.focus', { requestId: PANE }, async ($, e, next) => {
+    if (sv.selected && e.origin && e.origin.kind === 'person' && !OURS.has(e.element || '') && (await $.clock.now()) - sv.selectedAt > 400) letGo($)
+    return next(e)
+  })
+
+  // The pane's ✕ or Escape: the selected card lets go first; the next closes the pane
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    if (e.origin && e.origin.kind === 'person' && letGo($)) return { deny: 'the selected card let go first' }
+    return next(e)
+  })
+
+  on('ui.scroll', { requestId: PANE }, async ($, e, next) => {
+    if (!sv.selected) return next(e)
+    const now = await $.clock.now()
+    const nodes = layout(board.data, sv.cols, board.opened, board.problem, viewNow())
+    const top = clampTop(sv.top, count())
+    const to = wheel({ by: e.by, pointer: e.pointer, box: cardBox(nodes, sv.cols, 'sessions'), offset: sv.offset, n: count(), top, now,
+      last: sv.lastWheel, selected: sv.selected })
+    if (to === null) return next(e)
+    if (to !== top) {
+      sv.top = to
+      sv.lastWheel = now
+      $.ui.invalidate('ui.render')
+    }
+    return {}
+  })
+}

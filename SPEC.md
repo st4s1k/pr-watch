@@ -67,6 +67,9 @@ and Jira cache in the temp folder).
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
   or typing a key, asks first (Cancel / Show the board only / Start the workflow). Start renames the session first,
   then runs `/ticket-workflow start KEY`, and shows the story, or "Starting KEY" until its export is saved.
+- The Sessions card shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
+  conversations into "▸ N ended". As devboard's lists: a click in it selects it (blue edge), then the wheel over it and
+  the arrow and page keys move it; a click elsewhere, another button or Escape lets it go.
 - A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
   plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
 - Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it

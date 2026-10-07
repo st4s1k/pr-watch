@@ -3,7 +3,7 @@
 // with the merge drivers, rebase-resolve.sh, the parsers, park.py, bin/release.sh, the ship lock, a Claude session in
 // ../pr-watch. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
@@ -12,17 +12,9 @@ import { lockWorld } from './lockworld.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
-import { git, ownEnv, python, quietGit, runInto, sayer } from './world.mjs'
+import { git, gitOk as ok, gitOut as out, isDir, ownEnv, python, quietGit, runInto, sayer } from './world.mjs'
 
 const PARSE = 'import ast, sys; ast.parse(sys.stdin.read(), sys.argv[1])'
-
-const isDir = (path) => {                            // as bash's [ -d <path> ]
-  try {
-    return statSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
 // merge by themselves, docs pictures keep main's (runner/changelog.attributes)
@@ -30,9 +22,6 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
   '-c', `merge.changelog.driver=${t}/runner/changelog-merge.py %O %A %B`, '-c', 'merge.keepmain.driver=true',
   '-c', `merge.workmd.driver=${t}/runner/workmd-merge.py %O %A %B`,
   '-c', `merge.ratchet.driver=${t}/runner/ratchet-merge.py %O %A %B`]
-
-const ok = (dir, ...args) => git(dir, ...args).status === 0
-const out = (dir, ...args) => (git(dir, ...args).stdout ?? '').trim()
 
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the bash side reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again

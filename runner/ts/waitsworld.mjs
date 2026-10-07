@@ -1,10 +1,10 @@
-// The waits' world (runner/ts/waits.ts), read for real: state/STOPPED and state/PAUSED, the health check
-// (runner/health.py), the clock. Its folders come from the runner, as ts passes them (runner/ts.sh). The lock's
-// world: lockworld.mjs.
-import { existsSync, statSync } from 'node:fs'
+// The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED and state/PAUSED, the health check
+// (runner/health.py), the clock, a loop's STOP file, the usage gate and its idle mark. Its folders come from the
+// runner, as ts passes them (runner/ts.sh). The lock's world: lockworld.mjs.
+import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nap } from './waits.ts'
-import { python, readText, sayer } from './world.mjs'
+import { python, pythonLogged, readText, sayer } from './world.mjs'
 
 // Waits <seconds> with nothing else to do: a runner has one thing at a time
 export const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000)
@@ -37,4 +37,18 @@ export function loopWorld(f) {
   const waits = waitsWorld(f)
   const stopped = join(f.s, 'STOPPED')
   return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
+}
+
+// The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (STOP, as ts hands it), the usage gate and the
+// loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle)
+export function passWorld(f, idle) {
+  const mark = join(f.s, idle)
+  return {
+    ...waitsWorld(f),
+    stop: f.stop,
+    unstop: () => rmSync(f.stop, { force: true }),
+    gate: () => pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate').ok,   // its errors in queue.log
+    idle: () => existsSync(mark),
+    setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
+  }
 }

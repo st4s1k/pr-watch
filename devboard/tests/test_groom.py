@@ -1,8 +1,8 @@
-"""Queue grooming (runner/groom.py, run-queue.sh apply_inbox, the tools runner's groom_tools): one order for every list (Pinned first
-items on top, other Pinned ones in place, then size, then kind, move-outs last), the place queue-add.py gives a new
-item from that same order, the weekly session's drops and questions, and the runner's apply that sorts and logs each
-move. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads, a file not applied says
-why in queue.log, and a removal and an item from the same moment go both or neither. Everything runs in temp
+"""Queue grooming (runner/groom.py): one order for every list (Pinned first items on top, other Pinned ones in place,
+then size, then kind, move-outs last), the place queue-add.py gives a new item from that same order, the weekly
+session's drops and questions. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads,
+and a removal and an item from the same moment go both or neither. The runners' apply that sorts and logs each move:
+test_buildloop.py (the feature runner's inbox) and test_toolsrunner.py (the tools' work.md). Everything runs in temp
 folders: made-up WORK.md and work.md files, temp git repos, a temp HOME.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -288,79 +288,6 @@ class Weekly(unittest.TestCase):
                                       " · 1 asked: A polish (queue: maybe in v1.89.0)")
         with self.assertRaises(SystemExit):
             G.main(["drop", "queue", "Not there", "x"])
-
-
-class Runner(unittest.TestCase):
-    """run-queue.sh's own functions, sourced without its commands, with HOME a temp folder."""
-
-    def setUp(self):
-        self.home = tempfile.mkdtemp()
-        self.tools = os.path.join(self.home, "tools")
-        os.makedirs(os.path.join(self.tools, "inbox"))
-        shutil.copy(os.path.join(TOOLS, "run-queue.sh"), self.tools)
-        shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(self.tools, "runner"),
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        self.base = repo(os.path.join(self.home, "Workspace", "pr-watch"), {"WORK.md": WORK})
-
-    def tearDown(self):
-        shutil.rmtree(self.home)
-
-    def bash(self, call, script="run-queue.sh"):
-        script_text = f'eval "$(sed \'/^case "${{1:-}}" in/,$d\' {script})"; {call}'   # bash 3.2 cannot source <(…)
-        env = dict(os.environ, HOME=self.home, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
-                   GIT_COMMITTER_EMAIL="t@t")
-        return subprocess.run(["/bin/bash", "-c", script_text, "./" + script], cwd=self.tools, env=env, capture_output=True, text=True)   # $0: its T
-
-    def test_every_apply_sorts_the_list_in_one_commit_with_the_inbox_and_logs_each_move(self):
-        with open(os.path.join(self.tools, "inbox", "01-new.item"), "w") as f:
-            f.write("**A new bug-free polish.** *(S · polish)* Text.\n")
-        r = self.bash(f"apply_inbox {self.base}")
-        sha = r.stdout.strip().splitlines()[-1]
-        qwt = os.path.join(self.home, "Workspace", "pr-watch-queue")
-        self.assertEqual(git(qwt, "log", "-1", "--format=%s", sha),
-                         "WORK.md: queued A new bug-free polish.; groomed: 1 moved by the queue rule")
-        queue = git(qwt, "show", f"{sha}:WORK.md").split("## Queue (in order)")[1]
-        self.assertEqual([l.split("**")[1] for l in queue.splitlines() if l[:1].isdigit()],
-                         ["A small behaviour.", "A new bug-free polish.", "A polish.", "A feature."])
-        log = open(os.path.join(self.tools, "state", "queue.log")).read()
-        self.assertIn("  groomed: 4 → 1 A small behaviour.", log)
-        self.assertEqual(self.bash(f"apply_inbox {sha}").stdout.strip(), sha)    # in order, nothing new: no commit
-
-    def test_an_item_the_apply_cannot_read_says_so_in_queue_log_and_its_removal_waits_with_it(self):
-        inbox = os.path.join(self.tools, "inbox")
-        open(os.path.join(inbox, "remove-old.txt"), "w").write("A feature\n")
-        open(os.path.join(inbox, "18-new.item"), "w").write("1. **A feature, rewritten.** *(M · feature)* Text.\n")
-        sha = self.bash(f"apply_inbox {self.base}").stdout.strip().splitlines()[-1]
-        qwt = os.path.join(self.home, "Workspace", "pr-watch-queue")
-        self.assertIn("**A feature.**", git(qwt, "show", f"{sha}:WORK.md"))        # nothing lost
-        self.assertNotIn("queued", git(qwt, "log", "-1", "--format=%s", sha))
-        log = open(os.path.join(self.tools, "state", "queue.log")).read()
-        self.assertRegex(log, r"\d\d:\d\d   not queued: 18-new.item: its first line starts with a number")
-        self.assertIn("  not dropped: remove-old.txt: held: 18-new.item from the same moment was not queued\n", log)
-        self.assertEqual(sorted(os.listdir(os.path.join(inbox, "done"))), ["18-new.item.failed", "remove-old.txt.failed"])
-
-    def test_an_apply_that_fails_whole_says_so_and_leaves_the_inbox_as_it_was(self):
-        open(os.path.join(self.tools, "runner", "inbox-apply.py"), "w").write("raise SystemExit('boom')\n")
-        open(os.path.join(self.tools, "inbox", "01-new.item"), "w").write("**New.** *(S · bug)* Text.\n")
-        self.bash(f"apply_inbox {self.base}")
-        log = open(os.path.join(self.tools, "state", "queue.log")).read()
-        self.assertIn("boom\n", log)
-        self.assertIn("  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)\n", log)
-        self.assertTrue(os.path.exists(os.path.join(self.tools, "inbox", "01-new.item")))
-
-    def test_the_tools_queue_is_sorted_and_committed_never_over_an_edit_in_progress(self):
-        repo(self.tools, {"work.md": "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n"})
-        with open(os.path.join(self.tools, "work.md"), "a") as f:
-            f.write("3. **Being written.** *(S · polish)* x\n")
-        self.bash("groom_tools", "runner/tools-runner.sh")                         # the tools runner's, before each item
-        self.assertEqual(git(self.tools, "log", "--format=%s"), "start")         # an edit in progress: left alone
-        git(self.tools, "checkout", "-q", "--", "work.md")
-        self.bash("groom_tools", "runner/tools-runner.sh")
-        self.assertEqual(git(self.tools, "log", "-1", "--format=%s"), "work.md: groomed by the runner (the queue rule)")
-        self.assertIn("1. **Small.**", open(os.path.join(self.tools, "work.md")).read())
-        self.assertEqual(git(self.tools, "status", "--porcelain", "--", "work.md"), "")
-        self.assertIn("[tools]   groomed the tools' queue: 2 → 1 Small.", open(os.path.join(self.tools, "state", "queue.log")).read())
-        self.assertNotEqual(self.bash("groom_tools").returncode, 0)              # the feature runner no longer has it
 
 
 if __name__ == "__main__":

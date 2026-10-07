@@ -1,0 +1,119 @@
+// The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
+// folder and the queue's own folder; runner/inbox-apply.py and groom.py; usage.py's gate; the weekly groom
+// (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of its own; the replay and
+// the park (shipworld.mjs). Its folders and its STOP file come from run-queue.sh, as ts passes them (runner/ts.sh); what
+// else the lane has of its own (its inbox, list and queue folder) from LANE.
+import { spawn } from 'node:child_process'
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { groomWeek } from './groom.ts'
+import { groomWorld } from './groomworld.mjs'
+import { park } from './park.ts'
+import { replay } from './rebase.ts'
+import { sessionIn } from './sessionworld.mjs'
+import { shipWorld } from './shipworld.mjs'
+import { passWorld } from './waitsworld.mjs'
+import { exited, firstLine, git, gitOk, gitOut, isDir, pythonLogged, quietGit, readText, sayer } from './world.mjs'
+
+const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
+const AGAIN = 120                                    // seconds before a ship whose node failed is started again
+
+// What the feature runner and the bug runner each have of their own
+const laneOf = (f) => (f.lane === 'bugs'
+  ? { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', queue: join(f.w, 'pr-watch-queue-bugs') }
+  : { inbox: join(f.t, 'inbox'), list: 'Queue', queue: join(f.w, 'pr-watch-queue') })
+
+// A node's first error, as ts says it (runner/ts.sh's first_error)
+const firstError = (text) =>
+  (text.split('\n').find((l) => /^[A-Za-z]*Error|^usage/.test(l)) ?? firstLine(text)).slice(0, 200)
+
+// ship <sha> in a node of its own, beside the next build (bash's ( ship "$sha" ) &): its one-line answer once it gave
+// one (shipped, parked, stopping; a session's answer file when its node died in it). Node failing before: said once,
+// started again in 2 min; a wrong call is not (common.sh's answered); its node gone (an nvm update): '', the runner
+// stops and the watchdog's doctor settles the item. <how>: node, the part and the wait, for the tests
+export async function shipBeside(say, sha, how = { node: process.execPath, cli: CLI, again: AGAIN }) {
+  const dir = mkdtempSync(join(tmpdir(), 'ship.'))
+  const [end, errs] = [join(dir, 'answer'), join(dir, 'err')]
+  try {
+    for (let said = ''; ;) {
+      const err = openSync(errs, 'w')               // a file, not a pipe: the loop may sleep while it runs
+      const child = spawn(how.node, ['--no-warnings', how.cli, 'ship', sha, end],
+        { stdio: ['inherit', 'inherit', err] })
+      closeSync(err)
+      const code = await exited(child)
+      const answer = readText(end).split('\n')[0]
+      if (code === 0 || code === 2 || answer) return answer
+      const trouble = code === 127 ? `ship: no node at ${how.node} any more`
+        : `ship failed in node (${code}): ${firstError(readText(errs))}`
+      if (trouble !== said) say(`  ${trouble}`)
+      if (code === 127) return ''
+      said = trouble
+      await new Promise((again) => setTimeout(again, how.again * 1000))
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (the loop, and Stop's end in runner/stop.sh)
+export function saveWorld(f) {
+  return {
+    fetch: () => {
+      quietGit(f.repo, 'fetch', '-q', 'origin')
+    },
+    parentOf: (sha) => gitOut(f.repo, 'rev-parse', '-q', '--verify', `${sha}^`),
+    mainHead: () => gitOut(f.repo, 'rev-parse', 'origin/main'),
+    changedIn: (sha) => splitLines(gitOut(f.repo, 'diff', '--name-only', `${sha}^`, sha)),
+    pushMain: (sha) => quietGit(f.repo, 'push', '-q', 'origin', `${sha}:main`),
+    say: sayer(f),
+  }
+}
+
+// The BuildWorld of runner/ts/buildloop.ts
+export function buildWorld(f) {
+  const lane = laneOf(f)
+  const pass = passWorld(f, '.bugs-idle')            // only the bug runner waits for an item; the feature runner ends
+  const shipping = shipWorld(f)
+  const work = join(lane.queue, 'WORK.md')
+  const runner = (name) => join(f.t, 'runner', name)
+  return {
+    ...pass,
+    ...saveWorld(f),
+    lane: f.lane,
+    dev: f.dev,
+    list: lane.list,
+    devTree: () => {
+      if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
+    },
+    groom: () => groomWeek(groomWorld(f)),
+    // the inbox, in the queue's own folder
+    queueTree: (commit) => (isDir(lane.queue) || gitOk(f.repo, 'worktree', 'add', '-q', '--detach', lane.queue, commit))
+      && gitOk(lane.queue, 'checkout', '-q', '--detach', commit) && gitOk(lane.queue, 'reset', '-q', '--hard', commit),
+    applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox),
+    sortList: () => splitLines(pythonLogged(f.log, runner('groom.py'), 'sort', work, lane.list.toLowerCase()).out)
+      .filter(Boolean),
+    commitQueue: (message) => (gitOk(lane.queue, 'commit', '-qam', message) ? gitOut(lane.queue, 'rev-parse', 'HEAD') : ''),
+    subject: (sha) => gitOut(f.repo, 'log', '-1', '--format=%s', sha),
+    queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
+    workAt: (sha) => git(f.repo, 'show', `${sha}:WORK.md`).stdout ?? '',
+    pull: () => {
+      quietGit(f.repo, 'pull', '-q', '--ff-only')
+    },
+    // the build and its ship
+    prompt: () => readText(runner('prompt.md')),
+    testLater: () => existsSync(join(f.s, '.test-later')),
+    session: sessionIn(f, f.repo),
+    ship: (sha) => shipBeside(pass.say, sha),
+    lastShipped: () => readText(f.shipped).trim(),
+    replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
+    park: (sha, why) => park(shipping, sha, why, ''),
+    pushQueue: () => quietGit(f.dev, 'push', '-q', 'origin', 'HEAD:main'),
+    setAside: (base) => {
+      git(f.dev, 'stash', '-q', '-u')
+      git(f.dev, 'checkout', '-q', '--detach', base)
+    },
+  }
+}

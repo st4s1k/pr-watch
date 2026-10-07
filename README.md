@@ -6,12 +6,12 @@ name this Mac's paths), so they live outside the repo.
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
 - `runner/`: the helpers run-queue.sh calls (queue-*, park, rebase-resolve, changelog-merge, live,
-  health, errorwatch and errorstore), `common.sh` (what the runners share: `say`, `session`, `ready`, `limited`,
-  `offline`, `nap`, `hold`, the last six run by their parts in `ts/`; sourced by run-queue.sh and the tools
-  runner), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py` (where every
-  Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`); the tools
-  runner: `tools-runner.sh`, `prompt-tools.md` (its build sessions' prompt) and `tools-work.py` (work.md's first
-  item, an item under Done or parked);
+  health, errorwatch and errorstore), `common.sh` (what the runners share: `say`, `run_loop`, `session`, `limited`,
+  `offline`, `nap`; the loops, the session and the nap run by their parts in `ts/`; sourced by run-queue.sh and the
+  tools runner), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py` (where
+  every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`); the
+  tools runner: `tools-runner.sh` (a few lines: its loop runs in node, `ts/toolsloop.ts`), `prompt-tools.md` (its
+  build sessions' prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
   below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below); `ts.sh` and `ts/`: the runner's
@@ -161,7 +161,7 @@ waits the same way in bash. The errors loop, `errors_loop` with `triage_prompt` 
 `runner/ts/errorsloop.ts`, errorwatch.py and the session in `runner/ts/errorsworld.mjs`), and the weekly groom session,
 `groom_week` with `groom_prompt` (`ts groom-week`: `runner/ts/groom.ts`, `state/.groomed`, groom.py and the commit of
 work.md in `runner/ts/groomworld.mjs`): node runs their sessions itself. A node that fails or is not there: the errors
-loop tries again every 2 min (what it was triaging comes again), the groom at the runner's next pass. The shipping,
+loop tries again every 2 min (what it was triaging comes again); the groom runs inside the build loop (below). The shipping,
 `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree` and `rebase_fix` (`ts ship`, `ts park`, `ts push`,
 `ts replay`, `ts fix-tree`: `runner/ts/ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts` and `park.ts`; git,
 the merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`; ts hands them W,
@@ -171,6 +171,19 @@ the runner for the watchdog's doctor; the loop's replay parks the next item). Th
 onto a fixed one is `ts replay` too: the merge drivers are named once, in node. A node that fails or is not there is
 said once and tried again every 2 min (a wrong call is not, nor now a wrong `session`: common.sh's `answered`). A park for a check still failing names the files that do
 not parse (runner/failed-tests.py, which read a suite log and so named none, is gone).
+The build loops, run-queue.sh's `loop` with `apply_inbox`, `next_item` and `save_queue` (`ts build-loop`:
+`runner/ts/buildloop.ts`, the inbox, the first item and the save in `runner/ts/inbox.ts`, git, inbox-apply.py,
+groom.py, the gate, the build session, the replay and the park in `runner/ts/buildworld.mjs`), and the tools runner
+(`ts tools-loop`: `runner/ts/toolsloop.ts`, the check, the merge and the park in `runner/ts/toolsland.ts`, git,
+tools-work.py, tools-flight.py, check.sh and the land lock in `runner/ts/toolsworld.mjs`): common.sh's `run_loop`
+runs each. Node failing before the loop began is said once and tried again every 2 min (its STOP ends that wait);
+after, the runner stops, said ("stopping: the loop failed in node"), so a half-built item never builds twice. The
+item being shipped ships beside the next build in a node of its own (`ts ship`'s part, as bash's `( ship ) &`); the
+weekly groom runs in the loop (`ts groom-week` by hand); `save_queue` stays for Stop's end (`ts save-queue`). The
+queue change a pass took (the inbox, the order) is never lost: a build cut off builds again on it, and a loop that
+ends or waits without building on it pushes it first. ts hands each part its STOP file too. The tools runner's land
+lock holds node's own pid. common.sh's `ready`, `hold` and `quiet_git`, which only the loops called, are gone
+(`ts ready`, `ts hold` stay).
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
@@ -214,16 +227,17 @@ queues, the inbox, the logs, the branches. Never touched: your own sessions. Spe
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
-(`runner/tools-runner.sh loop`, LANE=tools; `run-queue.sh start` starts it, `stop-tools` or `stop` ends it after its
-item) builds work.md's queue one item at a time: the same waits as the others (STOP-tools, Pause, the health check,
-the usage gate), work.md put in order (`groom_tools`, its alone now), then the first item: a fresh worktree of the
+(`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
+`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time: the same waits as the others (STOP-tools, Pause, the health check,
+the usage gate), work.md put in order (`groomTools`, its alone now), then the first item: a fresh worktree of the
 tools' main at `~/Workspace/pr-watch-tools.wt/runner` on branch `tools/<slug>` (the board's types copied in), one
 build session there (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or
 `PARKED`; then the runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that
 moved), one fix session when it fails, `git merge --ff-only` into main (held while the live folder's own edits are
 in the way), the item under work.md's Done with its commit and the commit's paragraph (`runner/tools-work.py`), the
 worktree and branch gone. Still failing, a clash with main or a session that asks: the item goes under work.md's
-"Waiting for the maintainer", its branch kept. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/):
+"Waiting for the maintainer", its branch kept. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and the board's reader and statefiles.ts, which
+the runner's TypeScript reads with):
 `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files; restart-wait
 runs in its own tmux session, so the tools runner never waits on itself); the board reloads by itself. Each stage in
 `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog starts a tools runner that ended with no

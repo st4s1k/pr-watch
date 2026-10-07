@@ -1,4 +1,4 @@
-"""The shipping from bash: ship, park, push_and_release and the loop's replay (run-queue.sh) run by node
+"""The shipping from bash: ship, park, push_and_release and the loop's replay (run-queue.sh, ts replay) run by node
 (runner/ts/ship.ts and the parts it calls, the real world in shipworld.mjs) on real git: a built item that parses is
 pushed, released and marked shipped; one that does not gets one fix session in ../pr-watch-fix; still failing, it is
 parked with its base's queue changes; a main that moved is replayed over, a clash settled by one rebase session, which
@@ -76,7 +76,9 @@ if result:
 SAID = r"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d "              # say's stamp, at a line's start
 
 
-class Shipping(Home):
+class ShipHome(Home):
+    """A temp HOME with ../pr-watch, its bare origin, ../pr-watch-dev and ../pr-watch-release, and a fake release.sh."""
+
     def setUp(self):
         super().setUp()
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
@@ -137,6 +139,8 @@ class Shipping(Home):
         except OSError:
             return []
 
+
+class Shipping(ShipHome):
     def test_a_build_that_parses_is_pushed_released_and_marked_shipped(self):
         sha = self.commit({"tool.py": "print(1)\n", "run.sh": "echo hi\n"})
         self.assertIn("rc=0", self.queue(f"ship {sha}"))
@@ -208,7 +212,7 @@ class Shipping(Home):
         first = self.commit({"a.py": "a = 1\n"})
         second = self.commit({"b.py": "b = 1\n"}, "Second item. Built.", on=first)
         fixed = self.commit({"a.py": "a = 2\n"}, "First item. Fixed.")
-        out = self.queue(f'replay "$DEV" {second} {fixed} {first} && echo "moved=$ANSWER"')
+        out = self.queue(f'answer replay "$DEV" {second} {fixed} {first} && echo "moved=$ANSWER"')   # the loop's
         moved = re.search(r"moved=(\w+)", out).group(1)
         self.assertEqual(git(self.repo, "rev-parse", f"{moved}^"), fixed)
         self.assertEqual(git(self.dev, "rev-parse", "HEAD"), moved)

@@ -20,8 +20,9 @@
 # Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again every 30 min); a session builds and commits
 # the first queue item in ../pr-watch-dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
-# one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The
-# shipping runs in node (runner/ts/ship.ts and the parts it calls).
+# one short fix session, then the check again; still failing parks the item (park) and the queue goes on. The loop
+# runs in node (runner/ts/buildloop.ts, its inbox runner/ts/inbox.ts), the shipping too (runner/ts/ship.ts and the
+# parts it calls).
 # The tests job (tmux pr-watch-tests, beside the builds; the maintainer, 2026-10-06: "tests can be a separate parallel
 # job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
 # release tag in ../pr-watch-test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
@@ -68,20 +69,13 @@ REPO="$W/pr-watch"; DEV="$W/pr-watch-dev"; TEST="$W/pr-watch-test"   # the shipp
                                     # ../pr-watch-release, ../pr-watch-park): runner/ts/shipworld.mjs
 LOG="$S/queue.log"; STOP="$S/STOP"
 LANE=${LANE:-}                      # "": the feature runner (the Queue); bugs: the bug runner (the Bugs); tools: runner/tools-runner.sh
-if [ "$LANE" = bugs ]; then
-  DEV="$W/pr-watch-bugs"; FIX="$W/pr-watch-bugfix"; SHIPPED="$S/.shipped-bugs"; INBOX="$T/inbox/bugs"
-  STOP="$S/STOP-bugs"; SECTION="Bugs"; TAG="[bugs] "; QWT="$W/pr-watch-queue-bugs"
+if [ "$LANE" = bugs ]; then         # the lane's inbox, list and queue folder: runner/ts/buildworld.mjs
+  DEV="$W/pr-watch-bugs"; FIX="$W/pr-watch-bugfix"; SHIPPED="$S/.shipped-bugs"; STOP="$S/STOP-bugs"; TAG="[bugs] "
 else
-  FIX="$W/pr-watch-fix"; SHIPPED="$S/.shipped"; INBOX="$T/inbox"; SECTION="Queue"; TAG=""; QWT="$W/pr-watch-queue"
+  FIX="$W/pr-watch-fix"; SHIPPED="$S/.shipped"; TAG=""
 fi
-. "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline, nap, hold, ts: shared with the tools runner
+. "$T/runner/common.sh"               # say, run_loop, session, limited, offline, nap, ts: shared with the tools runner
 . "$T/runner/stop.sh"                 # Stop and Start: stop_all, stop_wait, start_again
-
-first_item() {                      # the first queue item's bold title, from WORK.md on origin/main
-  git -C "$REPO" fetch -q origin 2>/dev/null
-  git -C "$REPO" show origin/main:WORK.md | awk '/^## Queue \(in order\)/{q=1; next} /^## /{q=0} q && /^1\. \*\*/{print; exit}' \
-    | sed -E 's/^1\. \*\*([^*]+)\*\*.*/\1/'
-}
 
 answer() {                          # answer <command> <args>: that part by node (ts), handed last a file for its one-line
   local end                         # answer (common.sh answered); sets ANSWER. Node failing after a session of its
@@ -96,11 +90,6 @@ push_and_release() {                # the doctor's push: <sha> pushed and releas
 
 fix_tree() {                        # a clean worktree at <sha> for a fix session: ../pr-watch-fix (../pr-watch-bugfix)
   answer fix-tree "$1"; [ "$ANSWER" = ready ]
-}
-
-replay() {                          # replay <folder> <sha> <onto> <from>: <from>..<sha> onto <onto>, checked out in that
-  answer replay "$@"                # folder (ts replay: runner/ts/rebase.ts); a clash that is not only docs pictures
-  case "$ANSWER" in ""|*[!0-9a-f]*) return 1 ;; esac   # gets one short session in the fix folder; ANSWER: the new sha
 }
 
 tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
@@ -138,117 +127,13 @@ ship() {                            # ship <sha>: the parse check, one fix sessi
   return 1
 }
 
-apply_inbox() {                     # apply_inbox <commit>: on top of it, one commit the next item builds on: the queue
-  local q="$QWT" f out titles moved msg   # items from inbox/<position>-<name>.item and the removals, then its list
-  # in its order (runner/groom.py: Pinned items, the queue rule; each move in queue.log); prints that commit (or <commit>)
-  [ -d "$q" ] || git -C "$REPO" worktree add -q --detach "$q" "$1" >/dev/null 2>&1 || { echo "$1"; return; }
-  git -C "$q" checkout -q --detach "$1" && git -C "$q" reset -q --hard "$1" || { echo "$1"; return; }
-  out=$(/usr/bin/python3 "$T/runner/inbox-apply.py" "$q/WORK.md" "$INBOX" 2>>"$LOG") \
-    || say "  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)" >/dev/null
-  printf '%s\n' "$out" | grep -E '^not (queued|dropped): ' | while IFS= read -r f; do say "  $f" >/dev/null; done   # never silent
-  titles=$(printf '%s\n' "$out" | grep -vE '^not (queued|dropped): ' | grep . | awk 'NR > 1 {printf "; "} {printf "%s", $0}')
-  moved=$(/usr/bin/python3 "$T/runner/groom.py" sort "$q/WORK.md" "$(echo "$SECTION" | tr 'A-Z' 'a-z')" 2>>"$LOG")
-  [ -n "$moved" ] && printf '%s\n' "$moved" | while IFS= read -r f; do say "  groomed: $f" >/dev/null; done   # stdout: the commit
-  msg=${titles:+queued $titles}
-  [ -n "$moved" ] && msg="${msg:+$msg; }groomed: $(printf '%s\n' "$moved" | wc -l | tr -d ' ') moved by the queue rule"
-  [ -n "$msg" ] && git -C "$q" commit -qam "WORK.md: $msg" && { git -C "$q" rev-parse HEAD; return; }
-  echo "$1"
-}
+save_queue() {                      # save_queue <base>: a build that did not finish must not lose the inbox items applied
+  ts save-queue "$1"                # in its base: pushed when it is one WORK.md-only commit on main (Stop's end,
+}                                   # runner/stop.sh; ts save-queue: runner/ts/inbox.ts)
 
-groom_week() {                      # once a week (the feature runner): one short session drops what it proves shipped or
-  ts groom-week || true             # duplicated, and asks about the rest (ts groom-week: runner/ts/groom.ts). No node:
-}                                   # said once (ts), tried at the next pass; one that dies in its session waits a week
-
-next_item() {                       # the first queue item as of <commit> (the item being tested removed itself there)
-  git -C "$REPO" fetch -q origin 2>/dev/null
-  git -C "$REPO" show "$1:WORK.md" | awk -v h="## $SECTION (in order)" '$0 == h {q=1; next} /^## /{q=0} q && /^1\. \*\*/{print; exit}' \
-    | sed -E 's/^1\. \*\*([^*]+)\*\*.*/\1/'
-}
-
-save_queue() {                      # a build that does not finish must not lose the inbox items applied in its base:
-  quiet_git -C "$REPO" fetch -q origin  # push that base when it is one WORK.md-only commit on main (2026-10-03: a failed
-  [ "$(git -C "$REPO" rev-parse "$1^" 2>/dev/null)" = "$(git -C "$REPO" rev-parse origin/main)" ] || return 0   # trial lost 7)
-  [ "$(git -C "$REPO" diff --name-only "$1^" "$1")" = "WORK.md" ] || return 0
-  quiet_git -C "$REPO" push -q origin "$1:main" && say "  pushed the queue change (the build did not finish)"
-}
-
-loop() {                            # item N+1 builds on item N while N's suite runs (one build and one suite at a time)
-  local last="" tries=0 wait_net=300 base="" ship_pid="" base_used sha parks=0
-  [ -d "$DEV" ] || git -C "$REPO" worktree add -q --detach "$DEV" origin/main >/dev/null 2>&1
-  if [ -n "${FIRST:-}" ]; then                     # start <sha>: that built commit is tested and shipped while the next builds on it
-    say "shipping ${FIRST:0:7} first (the next item builds on it meanwhile)"
-    ( ship "$FIRST" ) & ship_pid=$!; base=$FIRST
-  fi
-  finish() {                                       # 2 from ship: parked, the queue goes on (two in a row: something larger)
-    local rc=0; [ -n "$ship_pid" ] && { wait "$ship_pid"; rc=$?; }; ship_pid=""
-    case $rc in
-      0) parks=0 ;;
-      2) parks=$((parks + 1)); [ $parks -ge 2 ] && { say "stopping: two items parked in a row"; exit 1; } ;;
-      *) say "stopping: the item being tested failed"; exit 1 ;;
-    esac
-  }
-  while :; do
-    [ -f "$STOP" ] && { finish; say "stopped (STOP file)"; rm -f "$STOP"; exit 0; }
-    if ! /usr/bin/python3 "$T/usage/usage.py" --gate 2>>"$LOG"; then
-      finish; say "paused by the usage gate; looking again in 30 min"; nap 1800; continue
-    fi
-    groom_week                      # once a week: what shipped or is there twice leaves the lists
-    quiet_git -C "$REPO" fetch -q origin
-    base_used=${base:-$(git -C "$REPO" rev-parse origin/main)}
-    local before=$base_used; base_used=$(apply_inbox "$base_used")   # new items, removals, the list's order: in the
-    [ "$base_used" != "$before" ] && say "$(git -C "$REPO" log -1 --format=%s "$base_used")"   # next item's base
-    echo "$base_used" > "$S/.queue-base${LANE:+-$LANE}"   # Stop now pushes it when only the queue changed (save_queue)
-    local item; item=$(next_item "$base_used")
-    if [ -z "$item" ] && [ "$LANE" = bugs ]; then  # no bug waits: look again in 5 min, from main
-      finish; base=""; [ -f "$S/.bugs-idle" ] || { say "no bugs queued: waiting for one"; touch "$S/.bugs-idle"; }
-      nap 300; continue
-    fi
-    rm -f "$S/.bugs-idle" 2>/dev/null
-    [ -z "$item" ] && { finish; say "the queue is empty: done"; exit 0; }
-    if [ "$item" = "$last" ]; then tries=$((tries + 1)); else last="$item"; tries=1; fi
-    [ "$tries" -gt 2 ] && { finish; say "no progress on \"$item\" twice: stopping"; exit 1; }
-    quiet_git -C "$REPO" pull -q --ff-only
-    ready "$STOP" || continue       # paused, or the health check red: nothing new starts; a stop meanwhile ends it
-    say "start: $item${ship_pid:+ (while the item before is tested)}"
-    session "$(cat "$T/runner/prompt.md")
-
-RUNNER NOTE, overrides step 1's base: build on commit $base_used, not origin/main: \`git -C ../${DEV##*/} checkout -B <branch> $base_used\`.$( [ "$LANE" = bugs ] && printf '%s' " You are the BUG runner: your build folder is ../pr-watch-bugs wherever the steps say ../pr-watch-dev (never touch ../pr-watch-dev: the feature runner builds there), and your item is the first of WORK.md's \"## Bugs (in order)\" list, not the Queue: remove it from that list when you commit, as the steps say for the Queue.") It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder's may be one item behind).$( [ -f "$S/.test-later" ] && printf '%s' "
-
-TEST LATER, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-06: \"can you write the tests for the features, don't run them, deliver the features\", then \"tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later\"): write the tests step 3 asks for, that would fail without the change, but run none: no tests/run.sh, no test class, not the tour's page test, not a module. The runner checks only that your scripts parse, then releases; the tests job runs the full suite on each release beside the builds and queues what fails as bug items. The one exception: the item \"The full suite runs in under 15 min\" runs tests, as its spec says.")
-
-Your item: $item" build
-    case "$RESULT" in
-      READY*)
-        sha=$(echo "$RESULT" | awk '{print $2}')
-        finish
-        if [ -n "$base" ] && [ "$(cat "$SHIPPED" 2>/dev/null)" != "$base" ]; then      # the item before got a fix, or was replayed over a release
-          if replay "$DEV" "$sha" "$(cat "$SHIPPED")" "$base"; then
-            sha=$ANSWER
-          else
-            park "$sha" "it does not rebase onto main after the item before it was fixed or parked" \
-              || { say "stopping: ${sha:0:7} does not rebase onto the fixed item before"; exit 1; }
-            parks=$((parks + 1)); [ $parks -ge 2 ] && { say "stopping: two items parked in a row"; exit 1; }
-            base=""; sleep 30; continue
-          fi
-        fi
-        ( ship "$sha" ) & ship_pid=$!; base=$sha; wait_net=300 ;;
-      WAITING*) finish; quiet_git -C "$DEV" push -q origin HEAD:main && say "  pushed the queue change"; base="" ;;
-      *)
-        if limited; then
-          say "  the account's usage limit: the same item again in 30 min"   # nothing is lost: the item is built again
-          git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
-          tries=$((tries - 1)); nap 1800; continue
-        fi
-        if offline; then
-          say "  the network, the API or the login is down: the same item again in $((wait_net / 60)) min"
-          git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
-          tries=$((tries - 1)); nap "$wait_net"; wait_net=$(( wait_net * 2 > 3600 ? 3600 : wait_net * 2 )); continue
-        fi
-        finish; save_queue "$base_used"; say "stopping: the build session did not finish"; exit 1 ;;
-    esac
-    sleep 30
-  done
-}
+loop() {                            # the feature or bug runner's loop (LANE), by node until it ends (ts build-loop:
+  run_loop "stopped (STOP file)" build-loop ${FIRST:+"$FIRST"}   # runner/ts/buildloop.ts, the inbox runner/ts/inbox.ts);
+}                                   # FIRST: a built commit shipped first while the next item builds on it
 
 last_stop() {                       # the runner's last stop line in queue.log, "<line number>:<line>": not the watchdog's own
   grep -n -E '^[0-9-]{10} [0-9:]{5} ([^ ].*)?(stopping|stopped \(STOP|the queue is empty)' "$LOG" \

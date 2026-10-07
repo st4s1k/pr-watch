@@ -22,7 +22,8 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`), one item at a time:
+tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; since 2026-10-07 run by
+node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolsland.ts`), one item at a time:
 
 1. Waits as the others do: STOP-tools, Pause, the health check, the usage gate. work.md put in the queue rule's order
    (groom.py; the feature runner no longer does it). An empty queue waits, never stops.
@@ -40,7 +41,8 @@ tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-que
    board, tried every 2 min. Main moved meanwhile: back to 4.
 6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
    in progress there: it waits). The worktree and the branch go.
-7. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/): `run-queue.sh restart`; each runner that runs
+7. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and devboard/hooks/reader/ and
+   devboard/hooks/statefiles.ts, which the runner's TypeScript reads with): `run-queue.sh restart`; each runner that runs
    (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
    `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). The
    item stays Live until every runner restarted, then Done. Board-only items: Done at once, "the board reloads by
@@ -50,7 +52,8 @@ Parked: the item moves under work.md's "Waiting for the maintainer" (made after 
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
-that stopped with a reason ("stopping: …", "no progress on … twice") or by STOP-tools is left as it is.
+that stopped with a reason ("stopping: …", "no progress on … twice") or by STOP-tools is left as it is. Node failing
+after the loop began says "stopping: the loop failed in node", so its item, maybe half built, waits for the maintainer.
 
 ## What stays
 

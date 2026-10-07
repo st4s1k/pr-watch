@@ -148,7 +148,7 @@ class Stop(Home):
 
     def test_while_stopping_now_no_session_and_no_push_starts(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
-        waits = [self.spawn(call) for call in ("ready", "push_and_release abc1234")]   # the push in node (push.ts)
+        waits = [self.spawn(call) for call in ("ts ready", "push_and_release abc1234")]   # the push in node (push.ts)
         time.sleep(1.5)
         self.assertEqual([p.poll() for p in waits], [None, None])        # both still wait
         self.assertFalse(os.path.exists(self.state(".ship.lock")))
@@ -157,22 +157,14 @@ class Stop(Home):
 
     def test_while_stopping_now_a_lock_held_before_may_start_the_session_it_needs(self):   # the push's own:
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")                           # test_shipping.py
-        r = self.queue_sh('mv "$S/STOPPED" "$S/was"; hold "$S/.ship.lock"; mv "$S/was" "$S/STOPPED"; '   # before Stop now
-                          'ready; echo "a rebase starts"; let_go "$S/.ship.lock"; echo "held: [$HELD]"')
+        r = self.queue_sh('mv "$S/STOPPED" "$S/was"; ts hold "$S/.ship.lock" $$; mv "$S/was" "$S/STOPPED"; '   # before
+                          'HELD="$S/.ship.lock" ts ready; echo "a rebase starts"')                           # Stop now
         self.assertIn("a rebase starts", r.stdout)                       # its session starts, so the push can end
-        self.assertIn("held: []", r.stdout)
-        self.assertFalse(os.path.exists(self.state(".ship.lock")))
 
     def test_a_tools_merge_under_way_finishes_first(self):
         merging = self.process("tools-runner", 30)
         write(self.state(".tools-land.lock/pid"), f"{merging.pid}\n")
         self.assertEqual(self.queue_sh("under_way").stdout.strip(), "a tools merge under way")
-
-    def test_a_stop_while_a_runner_waits_for_resume_ends_it_before_its_next_item(self):
-        write(self.state("PAUSED"), "")
-        write(self.state("STOP-tools"), "")
-        r = self.bash('ready "$STOP"; echo "ready: $?"')                 # the tools runner's STOP
-        self.assertIn("ready: 1", r.stdout)
 
     def test_stop_now_pushes_the_queue_items_a_killed_build_had_taken(self):
         write(self.state(".queue-base"), "abc1234\n")
@@ -193,7 +185,7 @@ class Stop(Home):
 
     def test_after_the_current_items_a_push_still_goes(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 after\n")
-        r = self.queue_sh('hold "$S/.ship.lock"; cat state/.ship.lock/pid; let_go "$S/.ship.lock"')
+        r = self.queue_sh('ts hold "$S/.ship.lock" $$; cat state/.ship.lock/pid')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(r.stdout.strip().isdigit())
 

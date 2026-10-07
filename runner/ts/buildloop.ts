@@ -1,0 +1,186 @@
+// The feature and bug runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
+// while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the weekly groom
+// (groom.ts), the inbox on the base (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build
+// session in ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
+// It ends when the queue is empty, at STOP, when an item does not move twice, or after two parked items in a row; the
+// bug runner waits for a bug instead of ending. A session stopped by the account's usage limit or the network is
+// built again later on the same base, never parked. The queue change a pass took is never lost: pushed when the loop
+// ends or waits without building on it. Pure: the runner's world comes in as a BuildWorld, the real one from cli.mjs
+// (buildworld.mjs).
+import { applyInbox, firstItem, saveQueue, type InboxWorld, type SaveWorld } from './inbox.ts'
+import { nameOf, short } from './names.ts'
+import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import type { SessionEnd } from './session.ts'
+import { nap, ready } from './waits.ts'
+
+export const LIMIT_WAIT = 1800                      // seconds before the same item again after the account's usage limit
+export const NET_WAIT = 300                         // before the same item again after the network dropped, doubled
+export const LONGEST_NET_WAIT = 3600                // each time up to an hour
+export const MOST_PARKS = 2                         // items parked in a row before the runner stops
+
+export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
+  lane: string                                      // '' the feature runner, bugs the bug runner
+  dev: string                                       // its build folder: ../pr-watch-dev (../pr-watch-bugs)
+  list: string                                      // its WORK.md list: Queue (Bugs)
+  devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
+  groom(): Promise<unknown>                         // the weekly groom session (groom.ts)
+  subject(sha: string): string
+  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now pushes it (runner/stop.sh)
+  workAt(sha: string): string                       // WORK.md as of that commit
+  pull(): void                                      // ../pr-watch pulled, a fast-forward only
+  prompt(): string                                  // runner/prompt.md
+  testLater(): boolean                              // state/.test-later: builders write tests and run none
+  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
+  ship(sha: string): Promise<string>                // shipped beside the next build: shipped, parked, or else
+  lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
+  replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
+  park(sha: string, why: string): boolean           // park.ts's: under Waiting for the maintainer, the queue goes on
+  pushQueue(): boolean                              // the build folder's HEAD (the queue change) pushed to main
+  setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
+}
+
+const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-bugs wherever the steps say ' +
+  '../pr-watch-dev (never touch ../pr-watch-dev: the feature runner builds there), and your item is the first of ' +
+  'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say ' +
+  'for the Queue.'
+
+const TEST_LATER = '\n\nTEST LATER, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-06: "can you ' +
+  'write the tests for the features, don\'t run them, deliver the features", then "tests can be a separate parallel ' +
+  'job on the release tag or something, and you can add bugfixes to the queue later"): write the tests step 3 asks ' +
+  'for, that would fail without the change, but run none: no tests/run.sh, no test class, not the tour\'s page test, ' +
+  'not a module. The runner checks only that your scripts parse, then releases; the tests job runs the full suite on ' +
+  'each release beside the builds and queues what fails as bug items. The one exception: the item "The full suite ' +
+  'runs in under 15 min" runs tests, as its spec says.'
+
+// The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
+export const buildPrompt = (prompt: string, base: string, dev: string, bugs: boolean, testLater: boolean,
+  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
+  `not origin/main: \`git -C ../${nameOf(dev)} checkout -B <branch> ${base}\`.${bugs ? BUG_NOTE : ''} It holds the ` +
+  'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
+  'Read WORK.md and DECISIONS.md from ../pr-watch-dev after the checkout (this folder\'s may be one item behind).' +
+  `${testLater ? TEST_LATER : ''}\n\nYour item: ${item}`
+
+// The loop until it ends; <first>: a built commit to ship first while the next item builds on it ('': none)
+export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> {
+  const built = tries()
+  let netWait = NET_WAIT
+  let base = ''                                     // the item being shipped: the next one builds on it
+  let start = ''                                    // a queue change not built on yet: the next pass starts on it
+  let used = ''                                     // this pass's base: the inbox applied on top of base or main
+  let parks = 0
+  let shipping: Promise<string> | null = null
+  const parked = () => {                            // false when two in a row: something larger is wrong
+    parks++
+    if (parks < MOST_PARKS) return true
+    w.say('stopping: two items parked in a row')
+    return false
+  }
+  const finish = async () => {                      // the item being shipped, waited for; false: the runner stops
+    if (!shipping) return true
+    const shipped = await shipping
+    shipping = null
+    if (shipped === 'shipped') parks = 0
+    else if (shipped === 'parked') return parked()
+    else {
+      w.say('stopping: the item being tested failed')
+      return false
+    }
+    return true
+  }
+  w.devTree()
+  if (first) {
+    w.say(`shipping ${short(first)} first (the next item builds on it meanwhile)`)
+    shipping = w.ship(first)
+    base = first
+  }
+  try {
+    for (;;) {
+      if (w.came(w.stop)) {
+        if (!(await finish())) return 'stopping'
+        if (start) saveQueue(w, start)              // the inbox items it took stay in the queue
+        return stopped(w, 'stopped (STOP file)')
+      }
+      if (!w.gate()) {
+        if (!(await finish())) return 'stopping'
+        gateWait(w)
+        continue
+      }
+      await w.groom()                               // once a week: what shipped or is there twice leaves the lists
+      w.fetch()
+      const from = start || base || w.mainHead()
+      start = ''
+      used = applyInbox(w, from)                    // new items, removals, the list's order: in the next item's base
+      if (used !== from) w.say(w.subject(used))
+      w.queueBase(used)
+      const item = firstItem(w.workAt(used), w.list)   // the item being shipped removed itself there
+      if (w.lane === 'bugs') {
+        if (!item) {                                // no bug waits: look again in 5 min, from main
+          if (!(await finish())) return 'stopping'
+          saveQueue(w, used)
+          base = ''
+          idleWait(w, 'no bugs queued: waiting for one')
+          continue
+        }
+        w.setIdle(false)
+      }
+      if (!item || built.stuck(item)) {
+        if (!(await finish())) return 'stopping'
+        saveQueue(w, used)
+        w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
+        return item ? 'stopping' : 'done'
+      }
+      w.pull()
+      if (!ready(w, w.stop, '')) {                  // paused, or the health check red: a STOP meanwhile ends it
+        start = used
+        continue
+      }
+      w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
+      const end = await w.session(buildPrompt(w.prompt(), used, w.dev, w.lane === 'bugs', w.testLater(), item), 'build')
+      if (end.result.startsWith('READY')) {
+        let sha = end.result.split(/\s+/)[1] ?? ''
+        if (!(await finish())) return 'stopping'
+        const shipped = w.lastShipped()
+        if (base && shipped !== base) {             // the item before got a fix, or was replayed over a release
+          const moved = await w.replay(w.dev, sha, shipped, base)
+          if (!moved) {
+            if (!w.park(sha, 'it does not rebase onto main after the item before it was fixed or parked')) {
+              w.say(`stopping: ${short(sha)} does not rebase onto the fixed item before`)
+              return 'stopping'
+            }
+            if (!parked()) return 'stopping'
+            base = ''
+            nap(w, BETWEEN, w.stop)
+            continue
+          }
+          sha = moved
+        }
+        shipping = w.ship(sha)
+        base = sha
+        netWait = NET_WAIT
+      } else if (end.result.startsWith('WAITING')) {
+        if (!(await finish())) return 'stopping'
+        if (w.pushQueue()) w.say('  pushed the queue change')
+        base = ''
+      } else if (end.limited || end.offline) {      // nothing is lost: the item is built again on the same base
+        w.say(end.limited ? "  the account's usage limit: the same item again in 30 min"
+          : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)
+        w.setAside(used)
+        start = used
+        built.again()
+        nap(w, end.limited ? LIMIT_WAIT : netWait, w.stop)
+        if (!end.limited) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
+        continue
+      } else {
+        if (!(await finish())) return 'stopping'
+        saveQueue(w, used)
+        w.say('stopping: the build session did not finish')
+        return 'stopping'
+      }
+      nap(w, BETWEEN, w.stop)
+    }
+  } catch (error) {                                 // node failing midway: the item being shipped ends first and the
+    await shipping                                  // queue change is kept; then the runner stops (common.sh's run_loop
+    if (used) saveQueue(w, used)                    // says so)
+    throw error
+  }
+}

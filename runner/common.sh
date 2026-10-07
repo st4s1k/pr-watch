@@ -1,20 +1,15 @@
 # common.sh: what the runners share, sourced by run-queue.sh (the feature and bug runners, the tests job, the errors
-# loop, the watchdog) and runner/tools-runner.sh (the tools runner): the log line, git without its SSH noise, one
-# headless Claude session, and the waits before one starts. The script that sources it sets first:
+# loop, the watchdog) and runner/tools-runner.sh (the tools runner): the log line, a loop run by node, one headless
+# Claude session and how it ended, and a nap. The script that sources it sets first:
 #   T     the tools root                  S    its state/            LOG  state/queue.log
 #   REPO  ~/Workspace/pr-watch            LANE "" (the feature runner), bugs or tools: its sessions' settings
 #   TAG   the start of its queue.log lines ("", "[bugs] ", "[tools] ", "errors: ")
-# and may set SESSION_DIR, the folder a session runs in (REPO when not set; the tools runner: its worktree), and STOP,
-# the file that ends its loop after its item (nap wakes on it). The session and the waits themselves are TypeScript
-# (runner/ts/session.ts, waits.ts, hold.ts), run by node through ts (runner/ts.sh).
+# and may set SESSION_DIR, the folder a session runs in (REPO when not set), and STOP, the file that ends its loop after
+# its item (nap wakes on it). The loops, the session and the waits themselves are TypeScript (runner/ts/buildloop.ts,
+# toolsloop.ts, session.ts, waits.ts), run by node through ts (runner/ts.sh).
 # macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
 
 say() { echo "$(date '+%Y-%m-%d %H:%M') $TAG$*" | tee -a "$LOG"; }
-quiet_git() {                       # git, without the SSH warnings; git's own exit status
-  local out rc; out=$(git "$@" 2>&1); rc=$?
-  [ -n "$out" ] && printf '%s\n' "$out" | grep -v 'post-quantum\|store now\|upgraded'
-  return $rc
-}
 . "$T/runner/ts.sh"                 # ts: the runner's parts in TypeScript (runner/ts/), by node
 
 answered() {                        # answered <file> <command> <args>: ts <command> <args> until node answered in <file>
@@ -24,6 +19,20 @@ answered() {                        # answered <file> <command> <args>: ts <comm
     [ $rc = 0 ] || [ $rc = 2 ] || [ -s "$1" ] && return 0
     sleep 120
   done
+}
+
+run_loop() {                        # run_loop <words> <command> [args]: a runner's loop, by node until it ends (ts <command>
+  local end rc how                  # [args] <end file>, which says "started", then stopped, done or stopping); the script
+  end=$(mktemp "${TMPDIR:-/tmp}/loop.XXXXXX")   # then exits so (stopping: 1). Node failing before the loop began: said
+  while :; do                       # once (ts), again in 2 min, and $STOP ends that wait with <words>; node failing after
+    ts "${@:2}" "$end"; rc=$?       # it began: stopping, said (never run again: its item may be half built)
+    [ $rc = 0 ] || [ $rc = 2 ] || [ -s "$end" ] && break
+    nap 120
+    [ -f "$STOP" ] && { rm -f "$STOP" "$end"; say "$1"; exit 0; }
+  done
+  how=$(cat "$end"); rm -f "$end"
+  case "$how" in stopped|done) exit 0 ;; stopping) exit 1 ;; esac
+  say "stopping: the loop failed in node (its error above in queue.log)"; exit 1
 }
 
 session() {                         # session <prompt file or text> <label>: one headless Claude session (runner/ts/session.ts:
@@ -41,21 +50,6 @@ limited() {                         # the last session stopped on the account's 
 offline() {                         # the last session died on the network, the API or its login (no network, VPN off, an
   case " ${CUT:-} " in *" offline "*) return 0 ;; esac; return 1   # outage, "Not logged in")
 }
-
-ready() {                           # ready [file]: returns once a Claude session may start (runner/ts/waits.ts: not paused,
-  until ts ready "${1:-}"; do       # not stopping now, the health check green); 1 when that file came (a loop's STOP).
-    [ -n "${1:-}" ] && [ -f "$1" ] && return 1   # Node failing: said once (ts), again in 2 min
-    sleep 120
-  done
-  [ -z "${1:-}" ] || [ ! -f "$1" ]
-}
-
-HELD=""                             # the lock this shell holds (hold): its sessions may start while stopping now
-hold() {                            # hold <lock folder>: one step at a time (runner/ts/hold.ts: the ship lock, the tools'
-  until ts hold "$1" "$$"; do sleep 120; done   # land lock; a holder that is gone lets go; none taken while stopping
-  HELD=$1                           # now). Its pid: the runner's own process (bash 3.2 has no BASHPID)
-}
-let_go() { rm -rf "$1"; HELD=""; }
 
 nap() {                             # nap <seconds> [file]: sleeps, 30 s at a time; $STOP (or that file) ends it early
   local f=${2:-${STOP:-}} n=$(( ($1 + 29) / 30 ))   # (runner/ts/waits.ts). Node failing: the same wait here, as the

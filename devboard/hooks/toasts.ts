@@ -29,7 +29,7 @@ export function toasts(d: BoardData): Toast[] {
     const names = j.failed.slice(0, 2).map((f) => shortTest(f.test)).join(', ') + (j.failed.length > 2 ? ' and ' + (j.failed.length - 2) + ' more' : '')
     const inQueue = j.failed.filter((f) => f.queued || f.already).length
     out.push({ key: 'tests-failed:' + j.tag,
-      text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' → ' + plural(inQueue, 'bug item') + ' queued' : '') })
+      text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' · ' + plural(inQueue, 'bug item') + ' queued' : '') })
   }
   // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one)
   for (const n of d.not_applied || []) {

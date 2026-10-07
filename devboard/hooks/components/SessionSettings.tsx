@@ -18,8 +18,8 @@ import { LANES, options, shown, type Lane, type Part } from '../settings.ts'
 type OnSet = (lane: Lane, part: Part, value?: string) => void
 type SessionSettingsProps = { data: BoardData; width: number; models: string[]; onSet: OnSet }
 
-const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'its builds, fixes, rebases'],
-  tools: ['tools runner', 'work.md: its builds, fixes'] }
+const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'builds, fixes, rebases'],
+  tools: ['tools runner', 'builds, fixes'] }
 const NAMED = 14                                       // the runner's name, padded
 
 function Settings({ lane, d, width, models, onSet }: { lane: Lane; d: BoardData; width: number; models: string[]; onSet: OnSet }) {

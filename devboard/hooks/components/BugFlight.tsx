@@ -5,6 +5,7 @@ import { pad, type Seg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
+import { NOT_READ, startWith } from '../ui/segs.ts'
 import { After, Journey, meta, StageLine } from './Flight.tsx'
 import { bugEdge } from '../working.ts'
 
@@ -30,7 +31,7 @@ export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps)
     return (
       <BoardCard key="bug-flight" width={width}>
         {title([], false)}
-        <Line key="bf-none" width={iw} segs={[{ t: 'progress.py says nothing of it yet', d: true }]} />
+        <Line key="bf-none" width={iw} segs={[NOT_READ]} />
       </BoardCard>
     )
   }
@@ -47,7 +48,7 @@ export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps)
       {stopped && s.item ? say('bf-on', 'on', [{ t: s.item }]) : null}
       {stopped && s.said ? say('bf-said', 'said', [{ t: s.said, d: true }]) : null}
       {stopped || r.state === 'off'
-        ? <Line key="bf-start" width={iw} segs={[{ t: 'run-queue.sh start' }, { t: ' starts it' + (stopped ? ' again.' : '.'), c: 'inactive' }]} /> : null}
+        ? <Line key="bf-start" width={iw} segs={startWith(stopped ? 'Start it again' : 'Start it')} /> : null}
       {r.state === 'paused' && r.paused ? <Line key="bf-pause" width={iw} segs={[{ t: 'Looks again ' + r.paused.next_look + '.', c: 'inactive' }]} /> : null}
       {f ? [
         <Line key="bf-title" width={iw} segs={[{ t: f.item, b: true }]} />,
@@ -55,7 +56,7 @@ export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps)
         <Journey key="journey-bugs" stages={f.stages} width={iw} />,
         ...f.stages.map((x) => <StageLine stage={x} width={iw} lane="bug-" />),
         <After key="bf-next" next={f.next} width={iw} noun="bug" />,
-      ] : r.state === 'waiting' ? <Line key="bf-wait" width={iw} segs={[{ t: 'No bug in its list. It looks at main every 5 min.', d: true }]} />
+      ] : r.state === 'waiting' ? <Line key="bf-wait" width={iw} segs={[{ t: 'No bug queued. It looks at main every 5 min.', d: true }]} />
         : stopped || r.state === 'off' || (r.state === 'paused' && r.paused) ? null
           : <Line key="bf-none" width={iw} segs={[{ t: 'Nothing builds or ships now.', c: 'inactive' }]} />}
     </BoardCard>

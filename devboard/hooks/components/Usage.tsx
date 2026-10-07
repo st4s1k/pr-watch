@@ -66,7 +66,7 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
     return (
       <BoardCard key="usage" width={width}>
         <Eyebrow key="u-h" width={iw} title="Usage this week" />
-        <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave nothing', c: 'warning' }]} />
+        <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave no numbers yet.', c: 'warning' }]} />
       </BoardCard>
     )
   }

@@ -42,7 +42,7 @@ const stoppedWords = (s: Stopped) => {
   return s.item && why.length < ROOM - 30 ? fit(why + ' (on "', s.item, '")', ROOM) : why
 }
 
-const STATE: Record<string, string> = { off: 'not running (run-queue.sh start starts it)', waiting: 'waiting for an item',
+const STATE: Record<string, string> = { off: 'not running (start it with run-queue.sh start)', waiting: 'waiting for an item',
   stopping: 'stops after this item', restarting: 'restarts after this item' }
 
 // A runner as a row needs it: its state, what it does, what waits in its list and inbox, its words when it waits for
@@ -81,7 +81,7 @@ function build(d: BoardData): string[] {
     ...(d.settled || []).filter((l) => !l.includes('parked')),       // a parked one is under Needs your answer
     ...notApplied(d, ''),
     ...(d.watchdog.since || []).map((l) => 'watchdog: ' + l),
-    ...(!d.watchdog.running && !d.stop ? ['watchdog: not running (run-queue.sh start starts it)'] : []),
+    ...(!d.watchdog.running && !d.stop ? ['watchdog: not running (start it with run-queue.sh start)'] : []),
   ]
   return lane({ state, stopped: r.stopped, paused: r.paused, doing: now, count: d.queue?.count ?? 0, inbox: d.inbox.length,
     idle: (d.queue?.count ? 'between items' : 'waiting for an item') + (r.last ? ' · last: ' + r.last : ''), more }, !!d.stop)

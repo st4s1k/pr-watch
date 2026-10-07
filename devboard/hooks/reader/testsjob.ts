@@ -188,6 +188,6 @@ export function words(b: TestsJob | null | undefined): string[] {
   if (b.state === 'passed' || b.state === 'failed') return [last, ...next]
   const lasts = last ? ['last: ' + last] : []
   if (b.state === 'idle') return ['waits for the next release', ...lasts, ...next]
-  return ['not running: new releases go untested (run-queue.sh start starts it)', ...(b.stopped ? ['it stopped during ' + b.tag] : []),
+  return ['not running: new releases go untested (start it with run-queue.sh start)', ...(b.stopped ? ['it stopped during ' + b.tag] : []),
     ...lasts, ...next]
 }

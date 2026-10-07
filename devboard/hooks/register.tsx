@@ -38,7 +38,7 @@ const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
 const COMMANDS = [
   { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions' },
-  { name: 'progress', description: 'How the runners do, in plain lines: released, shipped, built, tests, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
+  { name: 'progress', description: 'How the runners do: released, running now, what needs your answer, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
 ]
 const KEEP = 'Keep it running'
 const END = 'End it'
@@ -88,7 +88,7 @@ async function read($: EngineInterface) {
     board.problem = ''
     board.updated = afterVersionRead(board.updated)
   } catch (err) {
-    board.problem = "could not read the runners' state: " + message(err)
+    board.problem = "Could not read the runners' state: " + message(err)
   }
   $.ui.status(statusText())
   $.ui.invalidate('ui.render')

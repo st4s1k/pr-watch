@@ -115,7 +115,7 @@ test('not running is off, with its last result or where it stopped', () => {
   const state = { state: 'idle', tag: 'v1.77.0', minutes: 38, lastDone: { tag: 'v1.77.0', state: 'passed', at: iso('01:19') } }
   const b = block(state, [...ITEMS, ...PASSED], NOW, false, {}, 'v1.77.1')
   expect([b.state, b.result, b.next]).toEqual(['off', 'passed', 'v1.77.1'])
-  expect(words(b)).toEqual(['not running: new releases go untested (run-queue.sh start starts it)', 'last: v1.77.0 passed (38 min, 01:19)',
+  expect(words(b)).toEqual(['not running: new releases go untested (start it with run-queue.sh start)', 'last: v1.77.0 passed (38 min, 01:19)',
     'v1.77.1 is next'])
   const mid = block({ state: 'running', tag: 'v1.77.1', since: iso('01:20') }, ITEMS, NOW, false, {}, 'v1.77.1')
   expect([mid.state, mid.stopped]).toEqual(['off', true])

@@ -64,7 +64,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 === 95 columns (live) ===
 ◆ pr-watch dev  what the development flow runs             ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, do… [ default (not known yet) ] [ xhigh ] [ workflows off ]
-bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] [ workflows off ]
+bug runner  builds, fixes, rebases run… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -151,7 +151,7 @@ status: build █████████▌ 27/~26 min · release ~01:19 · bug
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
 ◆ pr-watch dev  what the development flow runs             ● live · 10:41 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, do… [ default (not known yet) ] [ xhigh ] [ workflows off ]
-bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] [ workflows off ]
+bug runner  builds, fixes, rebases run… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 1 of 3 in 12 h
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ STUCK  2 things wait on nobody                                                              │
@@ -227,7 +227,7 @@ status: release █████───── 2/~4 min · bug release 1/~3 min 
 === 140 columns (live) ===
 ◆ pr-watch dev  what the development flow runs                                                          ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
-bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
+bug runner  builds, fixes, rebases run on                                            [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -284,7 +284,7 @@ status: build █████████▌ 27/~26 min · release ~01:19 · bug
 === Watch open on both In flight cards, 140 columns (live): under the two top columns, side by side; each column ends at its own height ===
 ◆ pr-watch dev  what the development flow runs                                                          ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
-bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
+bug runner  builds, fixes, rebases run on                                            [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
 ✓ nothing stuck
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -562,7 +562,7 @@ status: push after the check · bug release 1/~3 min · tests v1.77.1 9/~29 min 
 -- waiting
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  waiting for a bug                                                        │
-│ No bug in its list. It looks at main every 5 min.                                        │
+│ No bug queued. It looks at main every 5 min.                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 -- stopped
@@ -570,7 +570,7 @@ status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 │ BUGS IN FLIGHT  stopped at 01:40                                                         │
 │ why   the build session did not finish                                                   │
 │ on    The bug runner's second item has a rather long title so that it gets cut in the l… │
-│ run-queue.sh start starts it again.                                                      │
+│ Start it again with run-queue.sh start.                                                 │
 │ test_the_setup_page_chooses_your_team fails on v1.76.3                                   │
 │  abcdef1    1.10 M units · 40 replies   release ~01:13                                   │
 │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ━━━━ ━━━━ ━━━━━━━━━━━━━ │
@@ -584,7 +584,7 @@ status: push after the check · ✕ bug runner stopped · tests v1.77.1 9/~29 mi
 -- off
 ╭──────────────────────────────────────────────────────────────────────────────────────────╮
 │ BUGS IN FLIGHT  not running                                                              │
-│ run-queue.sh start starts it.                                                            │
+│ Start it with run-queue.sh start.                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 status: push after the check · tests v1.77.1 9/~29 min · week 22 %
 
@@ -616,7 +616,7 @@ status: release █████───── 2/~4 min · week 20 %
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  the full suite on each … [ Log ] │
 │ ✕ v1.72.3 failed             41 min · 11:46 │
-│ 2 failed → 2 bug items queued               │
+│ 2 failed · 2 bug items queued               │
 │   test_a_hidden_page_runs_nothing    queued │
 │   test_the_session_is_kept   already queued │
 ╰─────────────────────────────────────────────╯
@@ -632,7 +632,7 @@ status: release █████───── 2/~4 min · week 20 %
 ╭─────────────────────────────────────────────╮
 │ TESTS JOB  not running                      │
 │ New releases go untested.                   │
-│ run-queue.sh start starts it.               │
+│ Start it with run-queue.sh start.           │
 │ It stopped during v1.72.3.                  │
 │ ✓ v1.72.3 passed   38 min · yesterday 23:59 │
 │ 1094 tests                                  │

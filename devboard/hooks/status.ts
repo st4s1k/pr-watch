@@ -6,7 +6,7 @@ const amount = (x: Stage) => x.value + (/^of /.test(x.unit) ? '/' + x.unit.slice
 
 export function statusLine(d: BoardData) {
   const r = d.runner
-  if (d.stop) return d.stop.ended ? '■ stopped by you at ' + d.stop.ended + ' · Start starts it all again'
+  if (d.stop) return d.stop.ended ? '■ stopped by you at ' + d.stop.ended + ' · press Start to go on'
     : '■ stopping ' + (d.stop.how === 'now' ? 'now' : 'after the current items') + (d.stop.waits ? ' · waits for ' + cut(d.stop.waits, 60) : '')
   if (!r.running) {
     const s = r.stopped || {}

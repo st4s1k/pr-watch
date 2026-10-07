@@ -139,14 +139,14 @@ test('a stop and a pause come first; Build says why it stopped, what failed, the
     '          failed: test_pages.Pages.test_uninstall_from_settings: AssertionError: 1 != 0 : its serve…',
     '          inbox at 11:00: not queued: x.item: no title',
     '          watchdog: left for the maintainer: no result line (00:37)',
-    '          watchdog: not running (run-queue.sh start starts it)',
-    '  Tests   not running: new releases go untested (run-queue.sh start starts it)',
+    '          watchdog: not running (start it with run-queue.sh start)',
+    '  Tests   not running: new releases go untested (start it with run-queue.sh start)',
     '          last: v1.72.2 passed (38 min, yesterday 23:59)',
   ])
   const byYou = text({ ...d, pause: null, runner: { running: false, stopped: null }, stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }, TODAY)
   expect(byYou.slice(byYou.indexOf('Running now') + 1, byYou.indexOf('Running now') + 5)).toEqual([
     '  Stop    by you at 18:03: nothing runs',
-    '          Start (run-queue.sh start) starts it all again; interrupted items build again',
+    '          press Start (or run-queue.sh start) to go on; interrupted items build again',
     '  Build   stopped by you',
     '          52 in its list, 1 more in the inbox',
   ])                                                                          // and no alarm about the watchdog

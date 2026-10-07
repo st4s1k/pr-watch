@@ -184,7 +184,7 @@ test("the Bugs row says the bug runner's state, and what waits when it builds no
   const b: Bugs = { runner: { running: true, state: 'waiting' }, flight: null, building: null, queue: { next: [], count: 0 }, inbox: ['x'] }
   expect(said({ bugs: b }, '  Bugs ')).toBe('  Bugs    waiting for a bug (it looks at main every 5 min)\n          nothing in its list, 1 in the inbox')
   const off: Bugs = { ...b, runner: { running: false, state: 'off' }, inbox: ['x', 'y'], queue: { next: [], count: 2 } }
-  expect(said({ bugs: off }, '  Bugs ')).toBe('  Bugs    not running (run-queue.sh start starts it)\n          2 in its list, 2 more in the inbox')
+  expect(said({ bugs: off }, '  Bugs ')).toBe('  Bugs    not running (start it with run-queue.sh start)\n          2 in its list, 2 more in the inbox')
   expect(said({ bugs: off, stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }, '  Bugs '))
     .toMatch(/^  Bugs    stopped by you\n/)                                    // the board's Stop: no alarm
   const building: Bugs = { ...b, building: { item: 'A bug.', minutes: 4, seconds: 0, note: '', label: 'build' }, flight: BUGS_BUILDING.flight }

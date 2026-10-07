@@ -1,6 +1,7 @@
 // An item parked (runner/ts/park.ts) on a made-up world: its base's queue changes picked onto main with it (a clash
-// said, the rest go on), park.py on the item its title or its build's subject names, refs/parked for a build, the
-// commit pushed under the ship lock, the park's main the last shipped. The bash side: devboard/tests/
+// said, the rest go on), park.py on the item its title (as its build started) names, else its build's subject, a build
+// whose item neither names parked under its title anyway, refs/parked for a build, the commit pushed under the ship
+// lock, the park's main the last shipped. The bash side: devboard/tests/
 // test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -44,12 +45,46 @@ test('no build and no title: nothing parked (no subject would name the first ite
   assert.deepEqual(w.said, ['  park: no queue item matches ""'])
 })
 
-test('no item matches: said, nothing pushed', () => {
+test('a renamed item: found by the title its build started with, its subject never asked', () => {
+  const w = shipKit()
+  w.matches = (name) => name === 'Old title.'
+  assert.equal(park(w, 'abcdef0123', WHY, 'Old title.'), true)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('park.py')), [`park.py Old title. · ${WHY} · abcdef0`])
+})
+
+test("the title matches nothing: the item its build's subject names", () => {
+  const w = shipKit()
+  w.matches = (name) => name.startsWith('First item.')
+  assert.equal(park(w, 'abcdef0123', WHY, 'Old title.'), true)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('park.py')), [`park.py Old title. · ${WHY} · abcdef0`,
+    `park.py First item. What it does. · ${WHY} · abcdef0`])
+})
+
+test('a build whose item nothing matches: parked under its first title anyway, the queue goes on', () => {
+  const w = shipKit()
+  w.matches = () => false
+  assert.equal(park(w, 'abcdef0123', WHY, 'Gone item.'), true)
+  assert.deepEqual(w.steps.slice(-6), [`park.py Gone item. · ${WHY} · abcdef0 · anyway`,
+    'refs/parked/gone-item abcdef0123', 'hold', 'commit parked Gone item.', 'let go', 'shipped parked0'])
+  assert.deepEqual(w.said, [
+    '  park: no queue item matches "Gone item.": parked under that title, nothing leaves the queue',
+    `  parked "Gone item.": ${WHY} (Waiting for the maintainer; the queue goes on)`])
+})
+
+test('a build with no title (a park by hand) whose item nothing matches: said, nothing pushed', () => {
+  const w = shipKit()
+  w.matches = () => false
+  assert.equal(park(w, 'abcdef0123', WHY, ''), false)
+  assert.deepEqual(w.said, ['  park: no queue item matches "First item. What it does."'])
+  assert.ok(!w.steps.some((s) => s.endsWith('anyway') || s === 'hold'))
+})
+
+test('no build and no item matches: said, nothing pushed (a title typed by hand)', () => {
   const w = shipKit()
   w.item = null
-  assert.equal(park(w, 'abc', WHY, 'Gone item'), false)
+  assert.equal(park(w, '-', WHY, 'Gone item'), false)
   assert.deepEqual(w.said, ['  park: no queue item matches "Gone item"'])
-  assert.ok(!w.steps.includes('hold'))
+  assert.ok(!w.steps.some((s) => s.endsWith('anyway') || s === 'hold'))
 })
 
 test('the push failed: said, the lock let go, nothing shipped; no worktree: said', () => {

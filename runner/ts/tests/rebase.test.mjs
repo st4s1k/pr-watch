@@ -1,7 +1,7 @@
 // An item moved onto a main that moved (runner/ts/rebase.ts) on a made-up world: git's rebase first, a clash settled
 // by one short session in the fix folder, its answer kept only when it sits on top of main, a dropped network the same
-// rebase again later (5 min, doubled up to an hour), the session's task. The bash side: devboard/tests/
-// test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+// rebase again later (5 min, doubled up to an hour), the session's task (no test run in it). The bash side:
+// devboard/tests/test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -69,7 +69,16 @@ test('the waits double up to an hour', async () => {
 test("the session's task names the fix folder, the commits, main, and its one last line", () => {
   const task = rebasePrompt('abc', 'origin/main', 'fork', 'pr-watch-bugfix')
   assert.match(task, /^A rebase stopped with conflicts in \.\.\/pr-watch-bugfix: the queue item abc \(commits fork\.\.abc\) /)
+  assert.match(task, /In \.\.\/pr-watch-bugfix only: resolve each conflict/)
+  assert.doesNotMatch(task, /pr-watch-fix/)
   assert.match(task, /is being moved onto origin\/main \(main, or the item before it after a fix\)\./)
   assert.match(task, /keep origin\/main's\. CHANGELOG\.md: /)
   assert.match(task, /End with exactly one last line: READY <full sha of the rebased item> rebase, or FAILED rebase · <why>\.$/)
+})
+
+test("the session's task runs no tests: a parse check only, as the build's (the tests job tests each release)", () => {
+  const task = rebasePrompt('abc', 'origin/main', 'fork', 'pr-watch-fix')
+  assert.doesNotMatch(task, /run\.sh|TEST_JOBS|unittest|pytest|node --test/)
+  assert.match(task, /still parse \(python3 -m py_compile, bash -n\)/)
+  assert.match(task, /Run no tests at all, not even a module or a test file: the tests job tests each release\./)
 })

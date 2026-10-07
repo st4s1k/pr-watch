@@ -11,14 +11,15 @@ import { test } from 'node:test'
 import { shipBeside } from '../buildworld.mjs'
 
 // A fake cli.mjs: each call takes the next step of $SHIP_PLAN ("fail": an error before any answer, "wrong": exit 2,
-// else that answer written in the file named last); its calls in $SHIP_CALLS
+// "args": its sha and title as the answer, else that answer) written in its answer file; its calls in $SHIP_CALLS
 const FAKE = `import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 const calls = process.env.SHIP_CALLS
 appendFileSync(calls, process.argv.slice(2, 4).join(' ') + '\\n')
 const step = process.env.SHIP_PLAN.split(',')[readFileSync(calls, 'utf8').trim().split('\\n').length - 1]
 if (step === 'fail') throw new Error('boom')
 if (step === 'wrong') process.exit(2)
-writeFileSync(process.argv.at(-1), step + '\\n')
+const [sha, end, title] = process.argv.slice(3)
+writeFileSync(end, (step === 'args' ? sha + ' ' + title : step) + '\\n')
 `
 
 async function ship(plan, how = {}) {
@@ -29,15 +30,17 @@ async function ship(plan, how = {}) {
   process.env.SHIP_CALLS = join(dir, 'calls')
   const said = []
   try {
-    const answer = await shipBeside((line) => said.push(line), 'sha1', { node: process.execPath, cli, again: 0, ...how })
+    const answer = await shipBeside((line) => said.push(line), 'sha1', 'First item.',
+      { node: process.execPath, cli, again: 0, ...how })
     return { answer, said }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
 
-test("the ship's answer, from ship <sha> <answer file>", async () => {
+test("the ship's answer, from ship <sha> <answer file> <title>", async () => {
   assert.deepEqual(await ship('parked'), { answer: 'parked', said: [] })
+  assert.deepEqual(await ship('args'), { answer: 'sha1 First item.', said: [] })
 })
 
 test('node failing before an answer: said once, started again, then its answer', async () => {

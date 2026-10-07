@@ -119,8 +119,9 @@ export function shipWorld(f, end = '') {
       git(park, 'cherry-pick', '--abort')
       return false
     },
-    parkItem: (subject, why, build) => {
-      const ran = python(join(f.t, 'runner', 'park.py'), join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'))
+    parkItem: (subject, why, build, anyway) => {
+      const ran = python(join(f.t, 'runner', 'park.py'), join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'),
+        ...(anyway ? ['--anyway'] : []))
       if (!ran.ok) return null
       const [name = '', slug = ''] = ran.out.split('\t')
       return { name, slug }

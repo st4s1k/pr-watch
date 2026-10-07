@@ -3,7 +3,8 @@
 pushed, released and marked shipped; one that does not gets one fix session in ../pr-watch-fix; still failing, it is
 parked with its base's queue changes; a main that moved is replayed over, a clash settled by one rebase session, which
 starts even when Stop now came after the push took the ship lock; park by hand with no build, a park's base queue
-change there already or clashing, the bug runner's folders; the next item moved onto a fixed one; the fix folder made
+change there already or clashing, the bug runner's folders, a renamed item found by the title its build started with,
+a build whose item nothing matches parked under its title; the next item moved onto a fixed one; the fix folder made
 clean; node dying in a session ships nothing. The parts themselves, on made-up worlds: runner/ts/tests/ship.test.mjs
 and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a clone at ~/Workspace/pr-watch,
 a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
@@ -263,9 +264,31 @@ class Shipping(ShipHome):
         self.assertEqual(len(self.sessions()), 1)
         self.assertEqual(self.main(), self.base)
 
-    def test_a_park_no_item_matches_fails(self):
+    def test_a_park_with_no_build_that_no_item_matches_fails(self):
         self.assertIn("rc=1", self.queue("park", "-", "why", "Gone item"))
         self.assertRegex(self.log(), SAID + r'  park: no queue item matches "Gone item"\n')
+
+    def test_a_renamed_item_parks_under_the_title_its_build_started_with(self):
+        sha = self.commit({"bad.py": "def (\n"}, "Renamed item. Built.")
+        self.plan("noop")
+        self.assertIn("rc=2", self.queue("ship", sha, "", "First item."))
+        queue, waiting = git(self.repo, "show", "origin/main:WORK.md").split("## Waiting for the maintainer")
+        self.assertNotIn("First item.", queue)
+        self.assertIn("**First item.** Parked by the queue runner", waiting)
+        self.assertEqual(git(self.repo, "rev-parse", "refs/parked/first-item"), sha)
+
+    def test_a_build_whose_item_nothing_matches_parks_under_its_title_and_the_queue_goes_on(self):
+        sha = self.commit({"tool.py": "print(1)\n"}, "Renamed item. Built.")
+        self.assertIn("rc=0", self.queue("park", sha, "why", "Gone item"))
+        queue, waiting = git(self.repo, "show", "origin/main:WORK.md").split("## Waiting for the maintainer")
+        self.assertIn("**First item.**", queue)
+        self.assertIn("**Second item.**", queue)
+        self.assertIn("**Gone item** Parked by the queue runner", waiting)
+        self.assertIn("No queue item had this title any more: nothing left the queue.", waiting)
+        self.assertEqual(git(self.repo, "rev-parse", "refs/parked/gone-item"), sha)
+        self.assertFalse(os.path.exists(os.path.join(self.t, "parked", "gone-item.item")))
+        self.assertEqual(self.shipped(), self.main())
+        self.assertRegex(self.log(), SAID + r'  park: no queue item matches "Gone item": parked under that title')
 
 
 if __name__ == "__main__":

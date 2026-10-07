@@ -96,12 +96,13 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
   return out
 }
 
-// The usage gate's pause: when the week is on pace again and when the runner looks next
+// The usage gate's pause: when the week is on pace again (or the week's last 12 h start, when that comes first) and
+// when the runner looks next
 export function paused(log: string[]): GatePause | null {
   const last = log[log.length - 1]
   if (!last || !last.includes('paused by the usage gate')) return null
   const note = log.slice(0, -1).reverse().find((l) => l.startsWith('Build paused:')) || ''
-  const m = /On pace again about (\w+ \d\d:\d\d)/.exec(note)
+  const m = /(?:On pace again about|No pause from) (\w+ \d\d:\d\d)/.exec(note)
   const at = stamp(last)
   return { until: m ? m[1]! : '', next_look: at ? hm(plusMinutes(at, 30)) : '' }
 }

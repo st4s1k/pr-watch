@@ -13,7 +13,7 @@ test('/progress answers in plain lines from the same read as the board, no proce
   const lines = String(text).split('\n')
   expect(lines[0]).toBe('Released v1.72.3 (00:36): The Review now card test passes every time')
   expect(lines).toContain('Inbox (joins the queue at the next build): An update says the app restarts')
-  expect(lines.at(-1)).toBe('Usage: 20% of the week, 20 % behind of the calendar (40%; builds pause at 5 % ahead, off from 95 % of the week).')
+  expect(lines.at(-1)).toBe('Usage: 20% of the week, 20 % behind of the calendar (40%; builds pause past 5 % ahead, no pause from Sun 20:00).')
   expect(calls.reads).toBe(1)
   expect(calls.runs.filter((argv) => argv.some((a) => a.includes('python')))).toEqual([])
 })

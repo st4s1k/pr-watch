@@ -84,8 +84,9 @@ the time of the look (`state/.progress-seen`). Only where the board runs; elsewh
    the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the weekly groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when.
 7. **Releases**: the last 5, with time and title.
-8. **Usage**: % of the week and of the 5 h window, against the calendar, the gate's numbers (gate.json) and when it
-   opens.
+8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
+   gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",
+   and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07).
 9. **Log**: queue.log's last 30 lines, new ones on top.
 10. **Errors** (2026-10-06, replacing the hand-over of PR Watch's new error records to the board's session; the
     maintainer: "I wanna see errors acked in devboard and the status of their processing, and I want to be able to

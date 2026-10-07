@@ -10,25 +10,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* queue_bugs and queue_flakes
-   move to runner/ts/ (specs/runner-typescript.md, step 2).
-   Pinned: after "The runner in TypeScript, in steps".
-2. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
+1. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
    runner/ts/ (specs/runner-typescript.md, step 3).
    Pinned: after "The runner in TypeScript, step 2".
-3. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
+2. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
    ready, limited, offline, nap and hold move to runner/ts/ (specs/runner-typescript.md, step 4).
    Pinned: after "The runner in TypeScript, step 3".
-4. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
+3. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
    triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
    Pinned: after "The runner in TypeScript, step 4".
-5. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+4. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
    fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
    Pinned: after "The runner in TypeScript, step 5".
-6. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+5. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-7. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+6. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -138,3 +135,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   devboard/check.sh runs a fifth check, runner: node's own tests for runner/ts/ (the plugin's tests cannot import from
   outside devboard/). The other seven steps are in specs/runner-typescript.md and are queued in work.md as steps 2 to 8,
   pinned in order. Devboard 1.9.1 (the board reloads by itself); the runner side goes live when the runners restart.
+- **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* 72e24ea: queue_bugs and
+  queue_flakes moved to TypeScript: runner/ts/bugitems.ts decides, runner/ts/world.mjs reads and writes (WORK.md and the
+  inbox, queue-add.py, queue.log, tests-job.json, flaky.log), and run-queue.sh calls ts queue-bugs and ts queue-flakes;
+  ts now hands each part the runner's folders (T, S, LOG, TAG, DEV, REPO). The failed tests are read the board's way
+  (reader/failedtests.ts, new failedLines: the lines failed-tests.py prints; a name with a letter outside ASCII now
+  reads too). The old bash and the new part, run side by side on the same log, gave the same items, queue.log, flaky.log
+  and tests-job.json. Two small changes: a title wrapped onto two lines in WORK.md counts as queued, and a test is
+  marked queued only when queue-add.py took it; the board no longer counts a refused item as queued.
+  runner/failed-tests.py stays for named, suite and ship's park (steps 3 and 6). You see the same board. Devboard 1.9.2
+  (the board reloads by itself); the runner side is live at the runners' restart.

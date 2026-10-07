@@ -27,6 +27,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    build starts, over it it waits; the last 12 h never wait; a high % mid-week still waits; a drop of the week's % with
    the same reset records a refill and the line restarts from it. After it ships, tell the maintainer to turn the gate
    on (it is off in gate.json).
+2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+   apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
+   prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
+   queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices
+   (a control says what it does, one word for one thing everywhere, an error says what to do next, sentence case).
+   Same features and places; only words change, and a line may get shorter. A test runs the standard's sentence check
+   (over 25 words) on the board's drawn text in its gallery states. Before/after of the changed lines in the commit
+   body, so the maintainer can read them in one place.
 
 ## Done
 

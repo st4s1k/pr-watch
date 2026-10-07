@@ -10,13 +10,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The groom runs once a day, not once a week.** *(S · behaviour)* The maintainer, 2026-10-07: "once a week is
+1. **A rebase never stops a runner: no test runs in it, and a park finds its item by the title it started with.** *(S · bug)*
+   Seen 2026-10-07 04:05, the bug runner stopped for 12 h: its rebase session for "test_changed … fails on v1.92.0"
+   (5c8e2fe, a clash in WORK.md and tests/test_changed.py) rebased it to 637d3a4, then ran test_changed, which the
+   permission check refused, and ended FAILED ("not verified"); the park then looked for the title the build had
+   changed the item to ("The core-file test of tests by changed files counts every feature's ow…"), found none, and
+   the runner stopped. Fix: the rebase prompt says what the build prompt says (test-later: a parse check, no test
+   run; the tests job tests the release); a park looks the item up by the title the build started with (the one
+   in the "start:" line), and when that fails too it parks under that title in Waiting for the maintainer and the
+   runner goes on with the next item. Tests: a rebase prompt has no test command; a renamed item parks under its
+   first title; a park that finds nothing never stops the loop.
+2. **The groom runs once a day, not once a week.** *(S · behaviour)* The maintainer, 2026-10-07: "once a week is
    too slow, what happens once a week?", then "ok" to once a day (one short session, about 0.1-0.3 % of the week
    each). runner/ts/groom.ts: WEEK becomes DAY (24 h between two groom sessions), groomWeek and the 'groom-week' part
    renamed to say day; every word that says weekly or "once a week" says daily or "once a day" (groom.ts, its prompt,
    buildloop.ts, parts.mjs, groomworld.mjs's commit line, groom.py's help, devboard/hooks/prompts.ts, the board's and
    /progress's "The weekly groom asks you about"). Tests: a groom 23 h ago does not run again, one 25 h ago does.
-2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+3. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -25,7 +35,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+4. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices

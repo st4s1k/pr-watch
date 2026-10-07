@@ -10,27 +10,25 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
-   TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
-2. **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* queue_bugs and queue_flakes
+1. **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* queue_bugs and queue_flakes
    move to runner/ts/ (specs/runner-typescript.md, step 2).
    Pinned: after "The runner in TypeScript, in steps".
-3. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
+2. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
    runner/ts/ (specs/runner-typescript.md, step 3).
    Pinned: after "The runner in TypeScript, step 2".
-4. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
+3. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
    ready, limited, offline, nap and hold move to runner/ts/ (specs/runner-typescript.md, step 4).
    Pinned: after "The runner in TypeScript, step 3".
-5. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
+4. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
    triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
    Pinned: after "The runner in TypeScript, step 4".
-6. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+5. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
    fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
    Pinned: after "The runner in TypeScript, step 5".
-7. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+6. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-8. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+7. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -129,3 +127,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   twin in the board (noted on both sides) until the runner is TypeScript. Devboard 1.9.0: the board reloads by itself;
   the runners never used board/, so their restart after the merge changes nothing. What waits: the progress skill
   (pr-watch's .claude/skills/progress) can say "type /progress" instead of calling board/progress.py, whenever you want.
+- **The runner in TypeScript, in steps.** *(XL · behaviour)* d873d18: Step 1 of 8: the runner has a home for its
+  TypeScript. runner/ts/ holds the parts (a pure .ts file each, run by node with no build step, through
+  runner/ts/cli.mjs), and run-queue.sh calls them with ts (runner/ts.sh). ts uses the first node that can run .ts files
+  (22.18 or newer): on PATH, else Homebrew's, else nvm's newest. board/progress.py now finds node the same way. When
+  there is no such node, or a part fails, ts writes one queue.log line and does not repeat it while the problem stays
+  the same. The first part moved: the tests job's tests-job.json, which an embedded Python script used to write, is now
+  written by runner/ts/testsjob.ts. A side-by-side run gave the same file. Its fields are described once, in
+  devboard/hooks/statefiles.ts, and the board's reader reads the file with the same types. You see the same board.
+  devboard/check.sh runs a fifth check, runner: node's own tests for runner/ts/ (the plugin's tests cannot import from
+  outside devboard/). The other seven steps are in specs/runner-typescript.md and are queued in work.md as steps 2 to 8,
+  pinned in order. Devboard 1.9.1 (the board reloads by itself); the runner side goes live when the runners restart.

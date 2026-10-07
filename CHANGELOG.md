@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.107.0 · 2026-10-07
 
 ### A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to post
 - **Added** Your session says what it did with each teammate's comment, with one command per comment:

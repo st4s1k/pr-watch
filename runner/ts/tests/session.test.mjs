@@ -1,0 +1,138 @@
+// One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
+// .how, the workflows note for a build only, its result and its queue.log line, a session the network or a Pause cut
+// off going on in the same session (at most 6 times), one that cannot, the usage limit and the network read from the
+// end of its answer and its stderr, and the end the bash side reads. The bash side: devboard/tests/test_session.py and
+// test_settings.py. Run by node's own test runner (devboard/check.sh runner):
+//   node --test runner/ts/tests/*.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { claudeArgs, cutOffPrompt, endLines, limited, offline, resultOf, session, settingsOf, sinceOf,
+  WORKFLOWS_NOTE } from '../session.ts'
+
+const ANSWER = '/t/sessions/20261007-104100-build.txt'
+
+// A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
+// Pause and the health check at each look
+function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', paused = () => false } = {}) {
+  const files = new Map()
+  const w = {
+    lane, held: '', said: [], slept: [], calls: [], begun: [],
+    now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
+    settings: () => settingsOf(said),
+    answerFile: (label) => ANSWER.replace('build', label),
+    started: (answer) => w.begun.push(answer),
+    write: (path, text) => files.set(path, text),
+    read: (path) => files.get(path) ?? '',
+    claude: async (answer, label, args) => {
+      w.calls.push({ label, args })
+      const run = runs.shift() ?? {}
+      files.set(answer, run.answer ?? '')
+      files.set(answer + '.err', run.err ?? '')
+      files.set(answer + '.sid', run.sid ?? '')
+    },
+    usage: (since) => `$0.42 since ${since}`,
+    stopped: () => '',
+    paused,
+    came: () => false,
+    red: () => null,
+    say: (line) => w.said.push(line),
+    sleep: (s) => w.slept.push(s),
+    files,
+  }
+  return w
+}
+
+test("a session runs on its lane's settings and says its result, its cost and what it ran on", async () => {
+  const w = world({ lane: 'tools' })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.deepEqual(w.calls[0].args, ['-p', 'Do the task.', '--model', 'opus', '--permission-mode', 'auto', '--effort', 'max',
+    '--output-format', 'stream-json', '--verbose'])
+  assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\n')
+  assert.deepEqual(w.begun, [ANSWER])
+  assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
+  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false })
+})
+
+test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how', async () => {
+  const w = world({ said: 'default default off' })
+  await session(w, 'Do it.', 'fix')
+  assert.deepEqual(w.calls[0].args, ['-p', 'Do it.', '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose'])
+  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\n')
+  assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
+  assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }).slice(0, 4), ['-p', 'x', '--resume', 's1'])
+})
+
+test('workflows on: a build gets the note after its prompt, no other session does', async () => {
+  const build = world({ said: 'default default on' })
+  await session(build, 'Build it.', 'build')
+  assert.equal(build.calls[0].args[1], `Build it.\n\n${WORKFLOWS_NOTE}`)
+  assert.match(build.said[0], / · default · default · workflows on$/)
+  const fix = world({ said: 'default default on' })
+  await session(fix, 'Fix it.', 'fix')
+  assert.equal(fix.calls[0].args[1], 'Fix it.')
+})
+
+test('cut off by the network: it goes on in the same session after a minute, told so, and its result counts', async () => {
+  const w = world({ runs: [{ answer: '', err: 'API Error: ECONNRESET\n', sid: 's1\n' }, { answer: 'READY abc build\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls.length, 2)
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(false), '--resume', 's1'])
+  assert.match(cutOffPrompt(false), /^You were cut off mid-work \(the network or Claude's servers dropped\); it is back now\./)
+  assert.deepEqual(w.slept, [60])
+  assert.equal(w.said[0], '  build session cut off (the network, the API or the login): it goes on in the same session when it is green')
+  assert.equal(end.result, 'READY abc build')
+})
+
+test('cut off by a Pause: it waits for Resume, then goes on at once, told the maintainer paused it', async () => {
+  const looks = [false, true, true]                                  // free at the start; paused at the cut and at the
+  const paused = () => looks.shift() ?? false                        // next look; then Resume
+  const w = world({ runs: [{ answer: '', sid: 's9' }, { answer: 'WAITING for the maintainer\n' }], paused })
+  const end = await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(true), '--resume', 's9'])
+  assert.match(cutOffPrompt(true), /\(the maintainer paused the runners\)/)
+  assert.deepEqual(w.said.slice(0, 3), ['  build session cut off (paused by you): it goes on in the same session when it is green',
+    'paused by you: no Claude session starts until Resume', 'resumed: nothing paused, the health check is green'])
+  assert.deepEqual(w.slept, [30])                                   // ready's look, no minute after a Pause
+  assert.equal(end.result, 'WAITING for the maintainer')
+})
+
+test('at most 6 times on; no session id, or not cut off by the network or a Pause: it ends with no result', async () => {
+  const cut = { answer: 'Error: overloaded\n', sid: 's1' }
+  const w = world({ runs: Array(9).fill(cut) })
+  const end = await session(w, 'x', 'build')
+  assert.equal(w.calls.length, 7)
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true })
+  assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
+  const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
+  await session(noSid, 'x', 'build')
+  assert.equal(noSid.calls.length, 1)
+  const quiet = world({ runs: [{ answer: 'I stopped.\n', sid: 's1' }] })
+  await session(quiet, 'x', 'build')
+  assert.equal(quiet.calls.length, 1)
+})
+
+test('the usage limit: the last 5 lines of its answer or its stderr, any case', () => {
+  assert.equal(limited("Claude AI usage limit reached|1759845600\n", ''), true)
+  assert.equal(limited('', "You've hit your weekly limit · resets Oct 9\n"), true)
+  assert.equal(limited('', 'API Error: Rate limit\n'), true)
+  assert.equal(limited('usage limit\n1\n2\n3\n4\n5\n', ''), false)  // too far up
+  assert.equal(limited('READY abc build\n', 'nothing\n'), false)
+})
+
+test('the network: the last 3 lines of its answer or its stderr, any case', () => {
+  assert.equal(offline('', "API Error: Can't reach the API\n"), true)
+  for (const said of ['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT', 'Overloaded', 'a network error', 'Not logged in · Please run /login']) {
+    assert.equal(offline(said, ''), true, said)
+  }
+  assert.equal(offline('ECONNRESET\n1\n2\n3\n', ''), false)        // too far up
+  assert.equal(offline('READY abc build', ''), false)
+})
+
+test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for the bash side', () => {
+  assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
+  assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')
+  assert.equal(resultOf('All done.\n'), '')
+  assert.equal(endLines({ result: 'READY a b', answer: '/a.txt', limited: false, offline: false }), '/a.txt\nREADY a b\n\n')
+  assert.equal(endLines({ result: '', answer: '/a.txt', limited: true, offline: true }), '/a.txt\n\nlimited offline\n')
+  assert.equal(sinceOf(new Date(Date.UTC(2026, 9, 7, 8, 5, 9, 999))), '2026-10-07T08:05:09Z')
+})

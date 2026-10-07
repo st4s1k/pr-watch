@@ -20,7 +20,7 @@ LANE=tools; TAG="[tools] "
 WT="$T.wt/runner"                   # where each item is built: ~/Workspace/pr-watch-tools.wt/runner
 RUNNER_FILES='^(run-queue\.sh|runner/|board/|usage/|hooks/)'   # merged: the runners restart (bash keeps a script it runs)
 LAND="$S/.tools-land.lock"          # held from the merge to the Done line and its In flight: Stop now lets it finish
-. "$T/runner/common.sh"             # say, session, ready, limited, offline, nap, hold: as the other runners have them
+. "$T/runner/common.sh"             # say, session, ready, limited, offline, nap, hold, ts: as the other runners have them
 
 flight() { /usr/bin/python3 "$T/runner/tools-flight.py" "$@" >/dev/null 2>>"$LOG"; }   # the board's Tools In flight
 

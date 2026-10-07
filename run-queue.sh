@@ -75,9 +75,8 @@ else
 fi
 CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true
     -c "merge.workmd.driver=$T/runner/workmd-merge.py %O %A %B" -c "merge.ratchet.driver=$T/runner/ratchet-merge.py %O %A %B")   # the two runners' WORK.md lists and the test ratchet merge by themselves  # replays keep CHANGELOG.md whole
-. "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline, nap, hold: shared with the tools runner
+. "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline, nap, hold, ts: shared with the tools runner
 . "$T/runner/stop.sh"                 # Stop and Start: stop_all, stop_wait, start_again
-. "$T/runner/ts.sh"                   # ts: the runner's parts in TypeScript (runner/ts/), by node
 
 first_item() {                      # the first queue item's bold title, from WORK.md on origin/main
   git -C "$REPO" fetch -q origin 2>/dev/null

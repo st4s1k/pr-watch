@@ -1,7 +1,8 @@
 """The runner's parts in TypeScript, from bash (runner/ts.sh): node found (the first that runs .ts files: on PATH, else
 nvm's newest by number), the tests job's tests_state written by node (runner/ts/cli.mjs) as the Python before it wrote
 it; a wrong call, a part that fails or no node said in queue.log once while it stays the same, never a traceback; a
-node that went away looked for again. The part itself: runner/ts/tests/testsjob.test.mjs. Everything in a temp HOME
+node that went away looked for again; a part's trouble said once even when another part runs well between its
+tries. The part itself: runner/ts/tests/testsjob.test.mjs. Everything in a temp HOME
 (test_toolsrunner.Home); never the live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -77,6 +78,19 @@ class RunnerTs(Home):
         said = re.findall(r"  tests-state failed in node \(1\): (.*)", self.log())
         self.assertEqual(len(said), 2, self.log())                            # once, then once more after it ran well
         self.assertTrue(said[0].startswith("Error: EISDIR"), said[0])
+
+    def test_a_part_failing_is_said_once_while_another_part_runs_well_between_its_tries(self):
+        job = os.path.join(self.t, "state", "tests-job.json")
+        os.makedirs(job)                                                      # a folder where the file goes: rename fails
+        self.queue_sh("tests_state idle; ts nap 0; tests_state idle; ts nap 0; tests_state idle")
+        self.assertEqual(len(re.findall(r"  tests-state failed in node", self.log())), 1, self.log())
+
+    def test_two_parts_failing_by_turns_are_each_said_once(self):
+        write(os.path.join(self.t, "runner", "ts", "cli.mjs"), "throw new Error('broken')\n")
+        self.queue_sh("ts tests-job; ts nap 120; ts tests-job; ts nap 120; ts tests-job")
+        log = self.log()
+        self.assertEqual([len(re.findall(rf"  {part} failed in node \(1\): Error: broken", log)) for part in ("tests-job", "nap")],
+                         [1, 1], log)
 
     def test_a_node_that_went_away_is_looked_for_again(self):
         r = self.queue_sh('NODE=/gone/bin/node; tests_state idle; echo rc=$?; tests_state paused v1.4.0')

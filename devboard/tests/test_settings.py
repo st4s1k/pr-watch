@@ -1,7 +1,7 @@
 """The runners' session settings: runner/settings.py reads what the dev board wrote (state/sessions.json), each part
 checked, the defaults otherwise; run-queue.sh's session() starts claude with that lane's --model and --effort, adds the
 workflows note to a build's prompt when they are on, writes what it runs on beside its answer (<answer>.how) and says
-it in its queue.log line. A made-up claude on PATH, a temp HOME: nothing real runs.
+it in its queue.log line (the session itself: runner/ts/session.ts, through node). A made-up claude on PATH, a temp HOME: nothing real runs.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -74,6 +74,8 @@ class Session(unittest.TestCase):
         shutil.copy(os.path.join(TOOLS, "run-queue.sh"), self.tools)
         shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(self.tools, "runner"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(os.path.join(TOOLS, "usage"), os.path.join(self.tools, "usage"), ignore=shutil.ignore_patterns("*.json"))
+        shutil.copytree(os.path.join(TOOLS, "devboard", "hooks"), os.path.join(self.tools, "devboard", "hooks"))   # what
+        # the runner's parts in TypeScript share with the board (runner/ts/: the session itself)
         write(os.path.join(self.tools, "state", "health.json"),
               json.dumps({"green": True, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "failing": [], "red_since": None}))
         self.bin = os.path.join(self.home, "bin")
@@ -89,7 +91,8 @@ class Session(unittest.TestCase):
             write(os.path.join(self.tools, "state", "sessions.json"), json.dumps(settings))
         env = dict(os.environ, HOME=self.home, LANE=lane, ARGS=self.args, PATH=self.bin + ":" + os.environ["PATH"], **more)
         script = 'eval "$(sed \'/^case "${1:-}" in/,$d\' run-queue.sh)"; session "Do the task." ' + label
-        r = subprocess.run(["/bin/bash", "-c", script, "./run-queue.sh"], cwd=self.tools, env=env, capture_output=True, text=True)
+        r = subprocess.run(["/bin/bash", "-c", script, "./run-queue.sh"], cwd=self.tools, env=env, capture_output=True, text=True,
+                           timeout=60)
         with open(self.args) as f:
             args = f.read().splitlines()
         with open(os.path.join(self.tools, "state", "queue.log")) as f:

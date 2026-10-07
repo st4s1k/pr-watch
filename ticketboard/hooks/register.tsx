@@ -1,13 +1,13 @@
-// ticketboard: one story's ticket-workflow progress in a pane (/ticketboard [key], or the mcp__ticketboard__open tool
-// the skill calls) and a status line. The story is the checked-out branch's until another is picked (Stories view,
-// command, tool); the pick is kept and names the session. reader/ reads, lines.ts lays out, components/ draw, timing.ts
-// says how often. The board's own events are here (the validator follows $ within one file); features have files of their own.
+// ticketboard: one story's ticket-workflow progress in a pane (/ticketboard [key], or the skill's open tool) and a status
+// line; the story is the branch's until one is picked (Stories, command, tool), kept and naming the session. reader/ reads,
+// lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
 import { registerRename, sessionName } from './rename.ts'
+import { registerScroll } from './scroll.ts'
 import { registerStart } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
@@ -15,7 +15,7 @@ import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, channels, jira, look, PANE, talk, viewNow, wire } from './state.ts'
+import { board, channels, jira, look, PANE, sessionsView, talk, viewNow, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
@@ -187,6 +187,7 @@ export const register: Register = (on) => {
   registerRename(on)
   registerMerges(on)
   registerStart(on)
+  registerScroll(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)
@@ -286,6 +287,7 @@ export const register: Register = (on) => {
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
     look.surface = e.surface
     const cols = Math.max(60, e.props?.bodyColumns || e.viewport?.columns || 80)
+    Object.assign(sessionsView, { cols, offset: e.props?.scroll?.offset || 0 })   // where a wheel tick lands (scroll.ts)
     const context: Drawing = {
       el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal', palette: paletteFor(look.theme),
       frame: look.frame, spinning: [], onPress: (what) => press($, what),

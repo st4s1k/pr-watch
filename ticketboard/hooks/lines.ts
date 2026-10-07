@@ -11,7 +11,7 @@ import { stackCard } from './rows/stack.ts'
 import { openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
 import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
-import { card, CARD_PAD, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
+import { card, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
 
 export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
@@ -49,7 +49,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
     ['sessions', sessionRows(data, w, view.talk || {})],                      // the other sessions on this Mac, to message
     ['channels', channelRows(data, w, view.rejoining || [], Boolean(view.auto))],   // joined, then the story folder's
   ]
-  for (const [key, rows] of more) if (rows.length) nodes.push(card(key, rows))
+  for (const [key, rows] of more) if (rows.length) nodes.push(key === 'sessions' ? { ...card(key, rows), hit: true, selected: Boolean(view.talk?.selected) } : card(key, rows))
   // Keycap buttons under the cards, in line with the cards' text
   const buttons: Seg[] = []
   if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'Open WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
@@ -63,6 +63,18 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
 
 // Every row of the board, cards opened up: for tests and for counting the pane's height
 export const allRows = (nodes: BoardNode[]): Row[] => nodes.flatMap((n) => (n.k === 'card' ? n.rows : [n]))
+// Where a card is in the pane's body: its first row and its height, from the top of the drawing; null when it is not
+// drawn. The wheel over it, and not elsewhere, moves it once it is selected (scroll.ts)
+export function cardBox(nodes: BoardNode[], cols: number, key: string): { top: number; left: number; width: number; height: number } | null {
+  let top = EDGE_Y
+  for (const n of nodes) {
+    const h = n.k === 'card' ? n.rows.length + 2 : 1
+    if (n.k === 'card' && n.key === key) return { top, left: EDGE_X, width: cardWidth(cols), height: h }
+    top += h + 1
+  }
+  return null
+}
+
 export const height = (nodes: BoardNode[]) => 2 * EDGE_Y + nodes.reduce((h, n) => h + (n.k === 'card' ? n.rows.length + 2 : 1), 0) +
   Math.max(0, nodes.length - 1)
 

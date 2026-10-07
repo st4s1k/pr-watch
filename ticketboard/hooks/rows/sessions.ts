@@ -1,21 +1,45 @@
 // The sessions card: one row per other Claude session on this Mac (name, repo and branch, busy or idle and since
 // when, message, and close once talked to). Under one with a conversation: its last message (all of them when
-// opened), a delivery notice, the box being typed. A session that ended keeps its conversation, dim. Pure.
-import type { BoardData, Convos, Msg, Session } from '../model.ts'
+// opened), a delivery notice, the box being typed. The sessions that ended keep their conversations, folded into one
+// row until it is pressed. SHOWN of them at a time, from `top`; ▲ ▼ in the title move them a page, and once the card
+// is selected (a click in it) the wheel and the arrow keys a row (scroll.ts), as devboard's lists. Pure.
+import type { BoardData, Convos, Data, Msg, Session } from '../model.ts'
 import { ago, fit, label, pad, spread, T, widthOf, type Row, type Seg } from './text.ts'
 
-// The conversations and what the person does with them: whose are opened, whose box is open, its lines so far
-export type Talk = { convo: Convos; open: string[]; composing: string; draft: string[] }
+// The conversations and what the person does with them: whose are opened, whose box is open, its lines so far; the
+// first session shown, the ended ones unfolded, the card selected
+export type Talk = { convo: Convos; open: string[]; composing: string; draft: string[]; top: number; showEnded: boolean; selected: boolean }
+
+export const SHOWN = 6
+export const clampTop = (top: number, n: number) => Math.max(0, Math.min(top, n - SHOWN))
+
+// The live sessions, and the ended ones that still hold a conversation
+export function sessionLists(data: Data | null, convo: Convos) {
+  const live = (data && data.ok && data.sessions) || []
+  const ended: Session[] = Object.keys(convo).filter((k) => !convo[k]!.closed && !live.some((x) => x.sessionId === k))
+    .map((k) => ({ sessionId: k, name: convo[k]!.name || k, ended: true }))
+  return { live, ended }
+}
+
+// How many sessions the card scrolls through
+export const scrolled = (data: Data | null, talk: Partial<Talk>) => {
+  const { live, ended } = sessionLists(data, talk.convo || {})
+  return live.length + (talk.showEnded ? ended.length : 0)
+}
 
 export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>): Row[] {
   const convo = talk.convo || {}
-  const live = data.sessions || []
-  const ended: Session[] = Object.keys(convo).filter((k) => !convo[k]!.closed && !live.some((x) => x.sessionId === k))
-    .map((k) => ({ sessionId: k, name: convo[k]!.name || k, ended: true }))
-  const list = [...live, ...ended]
-  if (!list.length) return []
-  const rows: Row[] = [{ key: 'sess-h', segs: spread([label('Sessions', 10)], [T('on this Mac', { d: true })], w) }]
-  const nameW = Math.min(18, Math.max(...list.map((x) => x.name.length)) + 2)
+  const { live, ended } = sessionLists(data, convo)
+  const all = [...live, ...(talk.showEnded ? ended : [])]
+  if (!live.length && !ended.length) return []
+  const top = clampTop(talk.top || 0, all.length)
+  const list = all.slice(top, top + SHOWN)
+  const scrolls = all.length > SHOWN
+  const arrows: Seg[] = scrolls ? [T('  '), { btn: { key: 'sess-up', label: '▲', press: 'sess-up', plain: true, ...(top ? {} : { dim: true }) } },
+    T(' '), { btn: { key: 'sess-down', label: '▼', press: 'sess-down', plain: true, ...(top + SHOWN < all.length ? {} : { dim: true }) } }] : []
+  const rows: Row[] = [{ key: 'sess-h', segs: spread([label('Sessions', 10), ...(scrolls ? [T(`${top + 1}–${top + list.length} of ${all.length}`, { d: true })] : [])],
+    [T('on this Mac', { d: true }), ...arrows], w) }]
+  const nameW = Math.min(18, Math.max(4, ...all.map((x) => x.name.length)) + 2)                   // all: no jump as it scrolls
   const room = w - 3 - 2 - 6
   const msgRow = (key: string, m: Msg): Row => ({
     key,
@@ -44,6 +68,10 @@ export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>): Ro
     shown.forEach((m, i) => rows.push(msgRow('sess-msg-' + x.sessionId + '-' + i, m)))
     if (c && c.notice) rows.push({ key: 'sess-note-' + x.sessionId, segs: [T('   ◷ ', { c: 'amber' }), T(fit(c.notice, w - 5), { c: 'amber' })] })
     if (talk.composing === x.sessionId) rows.push(...composeRows(x, talk.draft || [], w))
+  }
+  if (ended.length) {
+    rows.push({ key: 'sess-ended', segs: [T(' '), { btn: { key: 'sess-ended', label: (talk.showEnded ? '▾ ' : '▸ ') + ended.length + ' ended',
+      press: 'sess-ended', plain: true, dim: true } }] })
   }
   return rows
 }

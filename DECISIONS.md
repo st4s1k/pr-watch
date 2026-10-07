@@ -236,3 +236,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   minutes."); hints in plain sentences, no colons. Long reasons now wrap instead of being cut. Kept: check.sh's "ALL
   CHECKS PASSED" (create-mod's contract), the " · " between facts on a row (the board splits a state on it), and no
   backticks (rule 13), since the pane would show them as typed.
+- **0.26.0 the Sessions card scrolls, and folds what ended** (the maintainer, 2026-10-08: "there are too many sessions
+  on screen add spoiler in the card and scrolling", then, after devboard's way was described, "yes, with the wheel
+  too, like devboard"): six sessions at a time from a first one; ▲ ▼ in the title move a page and show "1–6 of 14";
+  the ended conversations fold into "▸ N ended" (closed by default). Like devboard's lists: the card carries a hit
+  layer (`hit.tsx`, a Client that draws nothing and posts the pointer going down and the keys), its buttons and the
+  message box drawn over it where their room is (`Card.tsx`); a click selects it (blue edge), then the wheel over it
+  moves it a session a step (no faster than one every 90 ms) and the arrow and page keys a session or a page, at its
+  ends keeping the tick so the pane does not jump. A click elsewhere or another button (the focus ring moving, 400 ms
+  after the click) lets it go, and Escape lets it go before it closes the pane. Where the wheel is over comes from
+  `cardBox` (the pane's layout is a column of cards a line apart) and the pane's scroll as last drawn. `scroll.ts` holds
+  the hooks and the pure `wheel()`.

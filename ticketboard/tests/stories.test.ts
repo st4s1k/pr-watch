@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { BoardData, StoryRow, Subtask } from '../hooks/model.ts'
 import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, settle, start, stubs, type Calls } from './kit.ts'
-import { WORK } from './readkit.ts'
+import { STORY, WORK } from './readkit.ts'
 
 const ABC_110 = ['/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-110.xml', '/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-111.xml']
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
@@ -55,21 +55,26 @@ test('a pick is kept for the session: a reload or a resume shows the picked stor
   expect(shows(calls, 'ABC-100')).toBe(true)
 })
 
-test('a pick names the session after its story by /rename, once per story; a subtask key names it after its story', async ($, on) => {
-  const { calls, clock } = stubs(on)
+test('a pick names the session by /rename after its story\'s ticket number, else its key; once per name', async ($, on) => {
+  const { calls, clock, world } = stubs(on)
   const ui = await opened($)
   expect(calls.commands).toEqual([])                          // opening the board is no pick
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
   await settle(clock, () => calls.commands.length > 0)
-  expect(calls.commands).toEqual(['/rename ABC-110'])
+  expect(calls.commands).toEqual(['/rename INV-8'])           // "ABC-110 — INV-8: Credit Notes Name…"
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
-  await clock.advance(100)
-  expect(calls.commands).toEqual(['/rename ABC-110'])         // the same story again: no second rename
-  await command($, 'ABC-102')
+  await clock.advance(2000)
+  expect(calls.commands).toEqual(['/rename INV-8'])           // the same story again: no second rename
+  await command($, 'ABC-102')                                 // a subtask: its story's number
   await settle(clock, () => calls.commands.length > 1)
-  expect(calls.commands).toEqual(['/rename ABC-110', '/rename ABC-100'])
+  expect(calls.commands.at(-1)).toBe('/rename INV-7')
+  world.fake = FIXTURE.edit(WORK, (t) => t.replace('# ABC-100 — INV-7: ', '# ABC-100 — '))
+    .edit(STORY + '/ABC-100.xml', (t) => t.replaceAll('INV-7: ', ''))
+  await command($, 'ABC-100')                                 // no ticket number in the title: the key
+  await settle(clock, () => calls.commands.length > 2)
+  expect(calls.commands).toEqual(['/rename INV-8', '/rename INV-7', '/rename ABC-100'])
 })
 
 test('a new start reads the kept pick once it knows which session it is', async ($, on) => {

@@ -1,5 +1,6 @@
-// The session named after the chosen story by /rename (the maintainer, 2026-10-07: "choosing a ticket in the board
-// automatically renames the session with /rename to the parent ticket number"). A choice leaves the key in
+// The session named after the chosen story by /rename: the ticket number its title starts with (ABC-7:), else its key (the maintainer,
+// 2026-10-07: "renames the session with /rename to the parent ticket number", then "the ticket number like API-018
+// instead of API-... if possible? api as a fallback"). A choice leaves the key in
 // board.nameDue (register.tsx); this file's own timer runs /rename, because $.command.run refuses inside /ticketboard's
 // command.run hook, and a timer started from that hook still counts as inside it.
 import type { On } from 'claude-code'

@@ -13,7 +13,7 @@ From the top:
    theme and ⚙ Settings. Under it the controls row: **Check now**, **Notifications**, **Automatic review**,
    and power at its right end.
 2. **The tabs**: **All**, one tab per repo, then **My PRs**. Each counts the PRs that wait for you. On the right:
-   **Events log**, **Actions log**, **Check for updates**, **Activity**, **Sessions** and **Errors**.
+   **Logs**, **Check for updates**, **Activity**, **Sessions** and **Errors**.
 3. **The PRs**, on the left, in bands by who has the next move: **Your turn** first.
 4. **The side column**: the **Review queue**, your **Repos**, and **Recent**.
 
@@ -34,7 +34,8 @@ Each has its own page, with its picture:
 - [Errors](errors/README.md): every problem once, what to do, and the health check.
 - [Activity](activity/README.md): everything pr-watch did under your name, and Sessions: every Claude session it
   started, live or ended, and any rogue one.
-- [Logs](logs/README.md): the Logs window, the events log and the actions log.
+- [Logs](logs/README.md): one sheet with the tabs Events, Activity and Errors: what the watcher saw, what pr-watch
+  did, every error as it happened.
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
 - [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
 - [Themes](themes/README.md): Auto, Light, Dark and the colour themes.

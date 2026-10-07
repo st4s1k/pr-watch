@@ -586,11 +586,6 @@ a.item:hover { background: var(--grey-bg); }
 .eresolved:not([open]) > summary { padding-bottom: 4px; }
 .eresolved > .eitem:first-of-type { padding-top: 0; }
 .errempty, .preempty { color: var(--muted); padding: 22px 0 8px; text-align: center; }
-/* Activity: what pr-watch did under your name, the rows as in Recent */
-#actList .item { padding: 9px 4px; border-radius: 8px; }
-#actList .item .what { overflow-wrap: anywhere; }
-#actList .item .when { font-variant-numeric: tabular-nums; }
-#activityPanel .pager { padding: 8px 0; border-bottom: 0; }
 /* /panel: this page in the menu-bar icon's panel, 300 px, small system type, like a native menu. Line 1, buttons
    only: Power at the far left, at the right one joined shape, the interval then Check now; a line, then the state
    in full; four count tiles that pick the
@@ -803,18 +798,6 @@ body.panel.perr .perrview { display: block; }
     <div id="errList" aria-live="polite"></div>
   </div>
 </div>
-<div class="modal" id="activityPanel">
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="actTitle">
-    <div class="errhead"><div><h2 id="actTitle" tabindex="-1">Activity</h2><div class="path" id="actPath"></div></div>
-      <button id="actClose">Close</button></div>
-    <div class="errbar">
-      <label>Kind <select id="actKind"><option value="">All</option></select></label>
-      <label>Repo <select id="actRepo"><option value="">All</option></select></label>
-    </div>
-    <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
-    <div id="actList" aria-live="polite"></div>
-  </div>
-</div>
 <div class="modal term" id="termPanel">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="termTitle">
     <div class="errhead"><div><h2 id="termTitle" tabindex="-1">Terminal</h2><div class="path" id="termPath"></div></div>
@@ -876,6 +859,8 @@ const ICON = {
 const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"], resolved: ["me", "check"], main: ["me", "main"],
   released: ["green", "unlock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
+logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
+  whenAgo, selectOptions, pagerHtml, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
@@ -886,8 +871,9 @@ let recentPage = 1;                                     // Recent's page: kept a
 const RECENT_PER_PAGE = 5;
 
 function parseHash() {                                  // #api, #api/209 (a card), #api/209/terminal (its terminal), #settings,
-  const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #activity, #sessions, #update, #whatsnew
-  if (!h || ["settings", "errors", "activity", "sessions", "update", "whatsnew", "uninstall", "tour"].includes(h) || h.startsWith("settings/")) return null;
+  const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #logs/<tab>, #sessions, #update, #whatsnew
+  if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall", "tour"].includes(h)
+      || h.startsWith("settings/") || h.startsWith("logs/")) return null;
   if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
     const [, repo, pr] = h.split("/");
@@ -915,7 +901,7 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   if (/^#settings(\/|$)/.test(location.hash)) { openSettings(); return; }
   if (location.hash === "#errors") { openErrors(); return; }
   if (location.hash === "#update" || location.hash === "#whatsnew") { openFromHash(); return; }
-  if (location.hash === "#activity") { openActivity(); return; }
+  if (logSheet.fromHash(location.hash)) { logSheet.open(logSheet.fromHash(location.hash)); return; }   // ui/logsheet/
   if (location.hash === "#sessions") { sessionSheet.open(); return; }
   if (location.hash === "#uninstall") { openUninstall(); return; }
   if (location.hash === "#tour") { openTourFromHash(); return; }
@@ -1949,13 +1935,13 @@ async function load() {
     const local = state.update && state.update.local;       // new code on disk (an update): reload
     if (local && !firstLocal) firstLocal = local;
     else if (local && local !== firstLocal && !dialogBusy && !$("dialog").classList.contains("open")
-             && !$("settings").classList.contains("open") && !errorsOpen() && !activityOpen() && !sessionSheet.shown() && !tourShown()) { location.reload(); return; }
+             && !$("settings").classList.contains("open") && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown()) { location.reload(); return; }
     render();
     toastNotices();
     noteVersion();
     if (state.update && state.update.installing && !installWatch) installWatch = setTimeout(() => { installWatch = 0; load(); }, 2000);
     if (errorsOpen()) { loadErrors(); healthCheck.load(); }
-    if (activityOpen()) loadActivity();
+    logSheet.refresh();                                 // its Activity tab reads again with the page
   } catch (failure) {
     panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) downSince = Date.now();
@@ -2001,7 +1987,7 @@ function seenVersion(version) {                         // kept in ui.json: ever
 }
 function quietForWhatsNew() {                           // nothing of the person's open that What's new would cover
   return !dialogBusy && !$("dialog").classList.contains("open") && !$("settings").classList.contains("open")
-    && !tourShown() && !errorsOpen() && !activityOpen() && !termShown() && !presetsOpen();
+    && !tourShown() && !errorsOpen() && !logSheet.shown() && !termShown() && !presetsOpen();
 }
 let whatsNewOpen = null;                                // What's new open by itself: its close, run once
 function afterLayer() { if (state && !versionNoted) setTimeout(noteVersion, 0); }   // a sheet closed: What's new may wait for it
@@ -2038,14 +2024,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 function topLayer() {                                  // Team presets… opens over Settings
   return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
-    : activityOpen() ? $("activityPanel") : sessionSheet.layer();
+    : logSheet.layer() || sessionSheet.layer();
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
   const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
   $("page").inert = !!top && !inline; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "activityPanel", "sessionsPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog"));
+  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel"].forEach(id => $(id).inert = top === $("dialog"));
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
 document.addEventListener("keydown", e => {
@@ -2146,7 +2132,6 @@ document.addEventListener("keydown", e => {
   }
   else if (errorsOpen()) closeErrors();
   else if (panelErrOpen) panelErrors(false);
-  else if (activityOpen()) closeActivity();
   else return;                                            // nothing to close: in the app's panel, it closes the panel
   e.preventDefault();
 });
@@ -2420,13 +2405,6 @@ $("hoursFrom").onchange = saveHours;
 $("hoursOn").onchange = saveHours;
 $("hoursTo").onchange = saveHours;
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action, a));
-// Events log and Actions log: the Logs window, one of it (its name): a second click brings it up at that tab. The
-// desktop app opens it as a window of its own
-function openLogs(name) {
-  const win = window.open(`/logs${Q}#${name}`, "prwatch-logs", "popup,width=1000,height=760");
-  if (win) { try { win.focus(); } catch (e) { /* the app's window */ } }
-}
-document.querySelectorAll("button[data-logs]").forEach(b => b.onclick = () => openLogs(b.dataset.logs));
 document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
 if (!PANEL) headerFit.mount(document.querySelector("header"), {busy: () => $("ring").classList.contains("checking")});   // ui/headerfit/
@@ -2547,6 +2525,7 @@ function renderErrorsBtn() {                            // "Errors", and a badge
   const html = "Errors" + (e.open ? `<span class="badge ${colour}">${e.open}</span>` : "");
   if (b.innerHTML !== html) b.innerHTML = html;
   b.setAttribute("aria-label", e.open ? `Errors: ${e.open} open` : "Errors");
+  store.put("errors", e);                               // ui/logsheet/: its link to this sheet says the count
 }
 function openErrors() {
   if (!errorsOpen()) errorsReturn = remember();
@@ -2658,32 +2637,7 @@ $("errClose").onclick = closeErrors;
 $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPanel") closeErrors(); });
 if (location.hash === "#errors") openErrors();
 
-// ---------- Activity: what pr-watch did under your name (actions.log, the review passes), newest first ----------
-const ACT_KINDS = {guard: ["Old Stale-main guard", "", "lock"], review: ["Review passes", "blue", "eye"],
-  update: ["Updates", "green", "update"], config: ["Settings changed", "", "gear"]};
-let activityData = null, activityReturn = null, activityPage = 1, activityFocus = null;
-function activityOpen() { return $("activityPanel").classList.contains("open"); }
-function openActivity() {
-  if (!activityOpen()) activityReturn = remember();
-  $("activityPanel").classList.add("open"); syncLayers();
-  $("actTitle").focus();
-  loadActivity();
-}
-function closeActivity() {
-  $("activityPanel").classList.remove("open"); syncLayers();
-  if (location.hash === "#activity") history.replaceState(null, "", location.pathname + location.search);
-  giveBack(activityReturn); activityReturn = null;
-}
-async function loadActivity() {                         // one page, filtered on the server: actions.log only grows
-  const q = `&kind=${encodeURIComponent($("actKind").value)}&repo=${encodeURIComponent($("actRepo").value)}&page=${activityPage}`;
-  try {
-    const data = await (await fetch("/api/activity" + Q + q, {cache: "no-store"})).json();
-    if (activityData && JSON.stringify(data) === JSON.stringify(activityData) && !activityFocus) return;
-    activityData = data; activityPage = data.page; drawActivity();
-  } catch (failure) {
-    if (!activityData) $("actList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>';
-  }
-}
+// ---------- Logs: Events, Activity and Errors in one sheet (ui/logsheet/, mounted with the page's other sheets) ----------
 function selectOptions(select, options) {               // [[value, label]]; the one chosen stays while it is there
   const list = options.map(o => o.join("=")).join("\n");
   if (select.dataset.list === list) return;
@@ -2691,49 +2645,6 @@ function selectOptions(select, options) {               // [[value, label]]; the
   select.innerHTML = '<option value="">All</option>' + options.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join("");
   select.value = options.some(([v]) => v === chosen) ? chosen : ""; select.dataset.list = list;
 }
-function activityRow(item) {
-  const [, colour, icon] = ACT_KINDS[item.kind] || ["", "", "dot"];
-  const inner = `<span class="icon ${colour}">${ICON[icon]}</span><div><div class="what">${esc(item.text)}</div>`
-    + `<div class="when" title="${esc(item.at)} (UTC)">${esc(whenAgo(item.at))}</div></div>`;
-  const title = esc(item.detail || item.text), open = {config: "settings", update: "whatsnew"}[item.kind];
-  if (item.url) return `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="${title}">${inner}</a>`;
-  const release = item.kind === "update" && whatsNew.releaseOf(item.detail || item.text);   // the log's own line
-  if (release) return `<a class="item" href="#whatsnew" data-release="${esc(release)}" title="${title}">${inner}</a>`;
-  return open ? `<a class="item" href="#${open}" data-act-open="${open}" title="${title}">${inner}</a>` : `<div class="item" title="${title}">${inner}</div>`;
-}
-function drawActivity() {
-  const d = activityData;
-  $("actPath").textContent = d.path ? `From actions.log, settings.log and the review marks in ${d.path}` : "";
-  selectOptions($("actKind"), Object.keys(ACT_KINDS).filter(k => k !== "guard" || d.kinds[k] || $("actKind").value === k)   // the old guard's: only while it has lines
-    .map(k => [k, `${ACT_KINDS[k][0]} (${d.kinds[k] || 0})`]));
-  selectOptions($("actRepo"), (d.repos || []).map(r => [r, r])); modelWeek.draw($("actModels"), {lines: d.models});   // ui/modelweek/
-  const filtered = !!($("actKind").value || $("actRepo").value), saved = remember();
-  $("actList").innerHTML = d.items.length ? d.items.map(activityRow).join("") : `<div class="errempty">${filtered
-    ? "Nothing matches these filters." : "Nothing yet. Each review pass, update and settings change shows here."}</div>`;
-  $("actList").querySelectorAll("[data-act-open]").forEach(a => a.onclick = e => {
-    e.preventDefault();
-    if (a.dataset.actOpen === "settings") { closeActivity(); openSettings(); } else showWhatsNew();
-  });
-  openRelease($("actList"));
-  const nav = $("actPager");
-  nav.hidden = d.pages <= 1;
-  nav.innerHTML = nav.hidden ? "" : pagerHtml(d, "data-act-page");
-  nav.querySelectorAll("[data-act-page]").forEach(b => b.onclick = () => {
-    const key = b.dataset.actPage;
-    activityPage = key === "prev" ? d.page - 1 : key === "next" ? d.page + 1 : Number(key);
-    activityFocus = key; loadActivity();
-  });
-  if (activityFocus) {                                  // keep the keyboard on the pager: the same button, or the page
-    const twin = nav.querySelector(`[data-act-page="${activityFocus}"]`);
-    (twin && !twin.disabled ? twin : nav.querySelector('[aria-current="page"]') || $("actTitle")).focus();
-    activityFocus = null;
-  } else keepFocus(saved);
-}
-$("activityBtn").onclick = openActivity;
-$("actClose").onclick = closeActivity;
-["actKind", "actRepo"].forEach(id => $(id).onchange = () => { activityPage = 1; loadActivity(); });
-$("activityPanel").addEventListener("click", e => { if (e.target.id === "activityPanel") closeActivity(); });
-if (location.hash === "#activity") openActivity();
 
 whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
   if (!state || asleep()) return;
@@ -3184,7 +3095,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
   wireRepos();
   wireRules();
-  reviewModels.wire($("cfgForm"), {week: () => tryCloseSettings().then(() => $("settings").classList.contains("open") || openActivity())});
+  reviewModels.wire($("cfgForm"), {week: () => tryCloseSettings().then(() => $("settings").classList.contains("open") || logSheet.open("activity"))});
   drawRefs();
   drawTeams();
   cfgEdited();
@@ -4208,9 +4119,9 @@ const TOUR = [[
     example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
       draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),
         author: {login: "alex-kim", name: "Alex Kim"}})}},
-  {at: ["#eventsLog", "#actionsLog"], title: "The logs.", text: "Events log: what the watcher saw on GitHub. Actions log: what pr-watch did under your name. Both open in the Logs window."},
-  {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it."},
-  {at: "#activityBtn", title: "Activity.", text: "Everything pr-watch did under your name: review passes, updates, settings changes. On top, the numbers of the week per kind of session and model."},
+  {at: "#logsBtn", title: "Logs.", text: "One sheet with three tabs. Events: what the watcher saw on GitHub, by day, new lines as they come. Activity: what pr-watch did under your name. Errors: every error as it happened."},
+  {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it. Each time one happened is in the Logs sheet, under Errors."},
+  {at: "#activityBtn", title: "Activity.", text: "The Logs sheet at its Activity tab: everything pr-watch did under your name, review passes, updates, settings changes. On top, the numbers of the week per kind of session and model."},
   {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used. A rogue one is red: End it closes it."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},

@@ -1,6 +1,7 @@
 """The errors feature on the test kit (tests/kit.py): what it hooks, what a report writes and announces, the check
 point's "works again", its routes and its settings. Seconds: no install, no dashboard, no watcher, no other feature.
 Its older tests, which start the dashboard and the watcher, are tests/test_errors.py."""
+import json
 import os
 import sys
 import unittest
@@ -9,7 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from errors import api  # noqa: E402
+from errors import api, history  # noqa: E402
 from kit import Kit  # noqa: E402
 
 FAILED = "web watch failed: gh pr list: timed out after 30 s"
@@ -37,7 +38,7 @@ class Plugin(unittest.TestCase):
         second = kit.report("watcher", "error", AGAIN, repo="web")
         self.assertEqual((first["new"], first["count"], second["new"], second["count"]), (True, 1, False, 2))
         self.assertEqual(second["message"], AGAIN, "the newest message kept")
-        self.assertEqual(kit.files(), ["errors.log", "errors.log.lock"])
+        self.assertEqual(kit.files(), ["errors-history.log", "errors.log", "errors.log.lock"])
         [record] = api.read_errors(kit.state_dir)
         self.assertEqual((record["firstSeen"], record["lastSeen"]), ("2026-10-06T10:00:00Z", "2026-10-06T10:01:00Z"))
         self.assertEqual([kind for kind, _, _ in kit.reported], ["report", "report"], "the host saw both")
@@ -45,10 +46,47 @@ class Plugin(unittest.TestCase):
     def test_a_token_never_reaches_errors_log(self):
         kit = self.kit()
         kit.report("updates", "error", "gh failed with ghp_" + "a" * 36, detail="Authorization: token ghp_" + "b" * 36)
-        with open(os.path.join(kit.state_dir, "errors.log")) as log:
-            written = log.read()
-        self.assertNotIn("ghp_", written)
-        self.assertIn("<secret>", written)
+        for name in ("errors.log", "errors-history.log"):
+            with self.subTest(file=name), open(os.path.join(kit.state_dir, name)) as log:
+                written = log.read()
+                self.assertNotIn("ghp_", written)
+                self.assertIn("<secret>", written)
+
+    def history(self, kit, older=False):
+        with open(api.history_path(kit.state_dir, older=older)) as log:
+            return [json.loads(line) for line in log]
+
+    def test_each_occurrence_is_one_line_of_the_error_history(self):
+        """The maintainer: "add an error log to the logs then as well". errors.log keeps one record per error;
+        errors-history.log every time it happened, in time order, with its own message and repo."""
+        kit = self.kit()
+        first = kit.report("watcher", "error", FAILED, repo="web", detail="Traceback: one")
+        kit.clock.move(minutes=1)
+        kit.report("watcher", "error", AGAIN, repo="web")
+        kit.clock.move(minutes=1)
+        third = kit.report("updates", "warning", "The update check failed")
+        self.assertEqual(len(api.read_errors(kit.state_dir)), 2, "the tracker: one record per error")
+        self.assertEqual(self.history(kit), [
+            {"at": "2026-10-06T10:00:00Z", "id": first["id"], "source": "watcher", "severity": "error", "repo": "web",
+             "message": FAILED, "detail": "Traceback: one"},
+            {"at": "2026-10-06T10:01:00Z", "id": first["id"], "source": "watcher", "severity": "error", "repo": "web",
+             "message": AGAIN, "detail": None},
+            {"at": "2026-10-06T10:02:00Z", "id": third["id"], "source": "updates",
+             "severity": "warning", "repo": None, "message": "The update check failed", "detail": None}])
+        self.assertEqual(oct(os.stat(api.history_path(kit.state_dir)).st_mode & 0o777), "0o600", "as errors.log")
+
+    def test_the_error_history_moves_aside_past_its_size_keeping_one_older_file(self):
+        kit = self.kit()
+        self.addCleanup(setattr, history, "HISTORY_MAX", history.HISTORY_MAX)
+        kit.report("watcher", "error", "first")
+        history.HISTORY_MAX = os.path.getsize(api.history_path(kit.state_dir)) + 50   # the next one goes over
+        kit.report("watcher", "error", "second")
+        self.assertEqual(([e["message"] for e in self.history(kit, older=True)], [e["message"] for e in self.history(kit)]),
+                         (["first"], ["second"]))
+        kit.report("watcher", "error", "third " + "x" * 60)
+        self.assertEqual(([e["message"] for e in self.history(kit, older=True)], [e["message"][:5] for e in self.history(kit)]),
+                         (["second"], ["third"]), "one older file: it is replaced")
+        self.assertNotIn("errors-history.log.2", kit.files())
 
     def test_an_error_is_announced_once_then_still_failing_after_its_minutes(self):
         kit = self.kit()

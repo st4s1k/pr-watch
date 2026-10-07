@@ -11,7 +11,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import STAMP, parse_stamp  # noqa: E402
 from core.log import one_line  # noqa: E402
-from errors import announcing, records  # noqa: E402
+from errors import announcing, history, records  # noqa: E402
 
 REOPEN_AFTER = timedelta(hours=1)                      # an acknowledged error this long gone comes back when it recurs
                                                        # (unless its caller says when it works again: recovered())
@@ -49,7 +49,9 @@ def report(host, source, severity, message, detail=None, fix_hint=None, link=Non
     automatic update that failed is tried again by itself 30 min later, without a notification).
 
     group: one record for one failure met in several places (network_failure: "offline:<host>"), whatever the
-    message: `repo` then names the place, and the record lists the places of this stretch after its message."""
+    message: `repo` then names the place, and the record lists the places of this stretch after its message.
+
+    Each occurrence also goes, one line, to errors-history.log (history.py): the Logs sheet's Errors tab."""
     try:
         at = at or host.clock().strftime(STAMP)
         config = host.config()
@@ -59,15 +61,17 @@ def report(host, source, severity, message, detail=None, fix_hint=None, link=Non
         if detail and len(detail) > DETAIL_MAX:
             detail = "…" + detail[-DETAIL_MAX:]              # a traceback ends with what matters
         key = records.group_key(source, group) if group else records.error_key(source, message, repo)
+        ident = hashlib.sha1(key.encode()).hexdigest()[:12]
         fields = {"severity": severity if severity in records.SEVERITIES else "error", "message": message,
                   "detail": detail, "fixHint": one_line(records.redact(fix_hint)) if fix_hint else None,
                   "lastSeen": at,
                   "link": records.redact(link) if isinstance(link, str) and re.match(r"https?://", link) else None}
 
         def add(kept):
+            history.append(state_dir, dict(fields, at=at, id=ident, source=source, repo=repo))   # under its lock
             record = next((found for found in kept if found.get("key") == key), None)
             if record is None:
-                record = {"id": hashlib.sha1(key.encode()).hexdigest()[:12], "key": key, "source": source,
+                record = {"id": ident, "key": key, "source": source,
                           "count": 0, "firstSeen": at, "acknowledged": False, "acknowledgedAt": None}
                 kept.append(record)
                 new = True

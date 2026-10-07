@@ -21,14 +21,18 @@ Errors panel. The first feature built as a plugin (ARCHITECTURE.md): the pattern
 | `settings` | config.json's `errors` block: `still_failing_minutes` (30) |
 
 `api.py` also gives what other parts read: `read_errors`, `errors_summary`, `error_text`, `resolved`,
-`errors_path`, `error_key`, `redact`, `notices` (the dashboard's toasts), `notice_text`; and on the host it was
-registered with: `acknowledge`, `announce_recovered` (the dashboard's health check), `scripts_back` (the watcher's
-start). prwatch.py binds those to its host, so `prwatch.report(...)` and the rest work as before.
+`errors_path`, `history_path`, `HISTORY_FILE`, `HISTORY_FIELDS`, `error_key`, `redact`, `notices` (the dashboard's
+toasts), `notice_text`; and on the host it was registered with: `acknowledge`, `announce_recovered` (the dashboard's
+health check), `scripts_back` (the watcher's start). prwatch.py binds those to its host, so `prwatch.report(...)` and
+the rest work as before.
 
 ## The files it owns
 
 - `<state_dir>/errors.log`: JSON lines, oldest first, readable by this user only; `errors.log.1` the older records
   past 256 KB; `errors.log.lock` its lock (the watcher and the dashboard write it side by side).
+- `<state_dir>/errors-history.log`: every occurrence, one JSON line each (time, id, source, severity, repo, message,
+  detail), appended under errors.log's lock and never rewritten; `errors-history.log.1` the one older file past 5 MB.
+  The dashboard's Logs sheet shows it (its Errors tab, through `GET /api/logs?name=errors`).
 - `<state_dir>/.scripts-gone`: written by the LaunchAgent's guard when the scripts are gone; removed at the next start.
 
 ## Its parts
@@ -38,6 +42,7 @@ start). prwatch.py binds those to its host, so `prwatch.report(...)` and the res
 | `api.py` | `register(host)`, and the names others may use |
 | `records.py` | errors.log: keys, secrets blanked out, read and written whole under its lock, a record as text |
 | `announcing.py` | the rules of when an error is announced (pure) |
+| `history.py` | errors-history.log: each occurrence appended, the file moved aside past 5 MB |
 | `model.py` | `report`, `recovered`, announcements, acknowledge: on the host |
 | `routes.py` | the Errors panel's addresses |
 | `tests/` | its tests on the test kit (`tests/kit.py`): seconds, no install, no dashboard |

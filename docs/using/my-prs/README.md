@@ -165,7 +165,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   (**Tell API-12 again** sends the open findings once more). Another session on the ticket gets nothing, and the card
   says so in amber: *"API-7 is on this ticket too: it gets nothing"*. **Tell another session…** opens a menu of the
   ticket's sessions; the one you pick is told by every PR of the ticket from now on, nothing else on the card changes
-  it. When the ticket's session ends, PR Watch says so once (in the Actions log) and the card asks which one is next;
+  it. When the ticket's session ends, PR Watch says so once (in actions.log) and the card asks which one is next;
   nothing is told meanwhile, and one that comes back is the ticket's again. None: no line; next to the PR's
   Auto-fix, *"The finding waits for a session on ABC-123 (its key in the session's branch or name); the first one you
   open there gets it."* (with no ticket, the PR's branch; *"The 2 findings wait"* when several are open; one gone to

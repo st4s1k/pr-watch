@@ -28,6 +28,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
          "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
+         "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js")
 UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
@@ -36,7 +37,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.cs
           "ui/thread/thread.css",
           "ui/telling/telling.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",
           "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/stageline/stageline.css",
-          "ui/sessions/sessions.css",
+          "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css")
@@ -54,7 +55,7 @@ def joined(names):
 
 
 def page(name, ui, title):
-    """The page `name` (index.html, setup.html, logs.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
+    """The page `name` (index.html, setup.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
     title: the dashboard's title."""
     html = read(name)
     for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css")),

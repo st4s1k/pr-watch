@@ -82,8 +82,9 @@ after a switch's name, here and on the dashboard, says what it does on and off, 
 | Ask a finished review about what it found | **Reopen terminal** on its card: its session again, with its memory. |
 | Pick the model per kind of review | ⚙ Settings → Reviews → **Model per review**: a model and an effort for each kind of session (full review, recheck, your first private review, your private recheck, description-only, conflict, failing-check, answering your session). Opus by default; your private recheck tries Sonnet, judged by Activity's **Models this week**. Default says what it is: "Default (Opus 5.5)", "Default (high)". [More](docs/configuration/reviews/README.md#model-per-review). |
 | See every session it started, and any rogue one | **Sessions**, next to Activity: each Claude session PR Watch started, live or ended, with its job, its model, why it ended, its actions and its use of your usage; a rogue one is red, with **End it**. [More](docs/using/activity/README.md#sessions). |
+| Read the logs | **Logs**, in the tabs row: one sheet with **Events** (what the watcher saw on GitHub, by day, new lines as they come), **Activity** (what pr-watch did under your name) and **Errors** (every error as it happened). [More](docs/using/logs/README.md). |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
-| Use the keyboard | **⌘R** Check now, **⌘1** the dashboard, **⌘L** the logs, **⌘,** Settings, **⌘F** find; the **PR** menu sets the interval. All of them: [the app's menus](docs/install/README.md#its-menus-and-keys). |
+| Use the keyboard | **⌘R** Check now, **⌘1** the dashboard, **⌘L** the Logs sheet, **⌘,** Settings, **⌘F** find; the **PR** menu sets the interval. All of them: [the app's menus](docs/install/README.md#its-menus-and-keys). |
 
 Every part of the dashboard, each with its picture: [docs/using](docs/using/README.md).
 

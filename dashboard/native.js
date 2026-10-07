@@ -22,7 +22,7 @@ document.addEventListener("contextmenu", e => {
   e.preventDefault();
 });
 
-function focusSearch() {                               // the search field that shows (Settings', the logs' filter)
+function focusSearch() {                               // the search field that shows (Settings', the Events filter)
   const field = [...document.querySelectorAll('input[type="search"]')]
     .find(el => el.getClientRects().length && !el.closest("[inert]"));
   if (field) { field.focus(); field.select(); }
@@ -30,7 +30,7 @@ function focusSearch() {                               // the search field that 
 }
 const MENU = {                                         // the app's menu bar: what each command does in the page
   find: () => focusSearch() || typeof openSettings === "function" && (openSettings(), focusSearch()),
-  logs: () => typeof openLogs === "function" && (openLogs("events"), true),
+  logs: () => typeof logSheet === "object" && (logSheet.open("events"), true),   // the Logs sheet (ui/logsheet/)
   updates: () => !!document.getElementById("checkUpd") && (document.getElementById("checkUpd").click(), true),
 };
 window.prwatchMenu = name => !!(MENU[name] && MENU[name]());   // false: nothing to do here (the app beeps)

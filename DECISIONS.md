@@ -1028,10 +1028,21 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup? move the
   channels to my global skills and leave them there"; and no rushed deletes (2026-10-05: "let's not rush with
   deleting stuff"). Before: "if it will be a part of this app it should be a part of the repo".
-- **The app opens its own pages in a window of its own; every other address in the browser.** The Logs window is
-  the first: one of it, its size remembered, brought up at the tab asked for when opened again; in a browser it is a
-  popup window. The log files stay one click away (Show the file in Finder).
-  Why: the maintainer: "events log and actions log should open in a new popup window instead of opening as a file".
+- **The logs are one sheet of the dashboard: Events, Activity and Errors; the Errors sheet stays apart.** No window
+  of their own: a sheet built like Errors (title, the open tab's file, Close), its tabs Events (events.log: a row
+  per event in Activity's style, an icon per kind, the event in bold, time, age and details under it; by day, new
+  lines followed), Activity (actions.log's actions, in place of the old Actions tab; the rest stays in the file) and
+  Errors (errors-history.log: every occurrence of an error, one JSON line, appended under errors.log's lock, past
+  5 MB moved to .1, one older file kept). The Errors sheet stays the tracker, one record per error with health, Acknowledge and the Support
+  bundle: status, not a log; the Logs sheet's tab row links to it with its open count. The app opens its own pages
+  in its one window, every other address in the browser; /logs leads to the sheet. A sheet's title takes the focus
+  when it opens (screen readers) and draws no ring. Its code loads with the page (dashboard_bytes raised): it is
+  the Logs window's page, moved in.
+  Why: the maintainer (2026-10-03): "events log needs a design overhaul btw, it shouldn't be a separate window,
+  inconsistent with other logs"; "errors is something status related doesn't belong there"; "add an error log to
+  the logs then as well"; "what's up with that green outline on the title?"; on the rows, asked "what do you
+  think?", took Activity's style. It replaces "The app opens its own pages in a window of its own" (from "events
+  log and actions log should open in a new popup window instead of opening as a file").
 - **A click on the menu-bar icon opens its panel; a right click the plain menu.** The panel is the dashboard page at
   /panel under the icon: the same controls, actions and theme, never a second copy of them. Opening it never
   activates the app, so it shows on the Space you are on, also over a full-screen app; only Dashboard, Settings and

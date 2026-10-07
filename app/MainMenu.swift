@@ -97,12 +97,11 @@ extension AppDelegate {
 
     @objc func showErrors(_ sender: Any?) { leaveSetup { go in if go { self.show(hash: "errors", activate: true) } } }
 
-    /// Find… in the window in front (the dashboard's, the Logs window); Logs and Check for Updates… in the dashboard's
-    /// page, once it has painted. A page with nothing to do for it: a beep, as macOS does.
+    /// Find…, Logs (the dashboard's Logs sheet) and Check for Updates… in the dashboard's page, once it has painted. A
+    /// page with nothing to do for it: a beep, as macOS does.
     @objc func pageCommand(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
-        if name == "find", NSApp.keyWindow === logsWindow, let logs = logsWeb { return run(name, in: logs) }
-        if name != "logs" || web.url == nil { show(hash: nil, activate: true) }
+        show(hash: nil, activate: true)                   // the window to the front; its page stays as it is
         whenPainted { self.run(name, in: self.web) }
     }
 

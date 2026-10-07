@@ -10,20 +10,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
-   button, which would also be a graceful shutdown of all devboard operations and sessions, different from pause ...
-   Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to this. The header: [ Pause ] [ Stop ];
-   Stop asks "Stop now" · "After the current items" · "Cancel". Stop now: every runner session ends (not kept for a
-   resume); a push or release under way finishes first (ship lock); a running suite ends; every loop ends (the three
-   runners, the tests job, the errors loop, the health loop, the watchdog). After the current items: each loop
-   finishes its item, then the same. Stopped: an amber "stopped by you at HH:MM", the header [ Start ]; Start runs
-   run-queue.sh start, interrupted items build again from scratch. Kept: the queues, the inbox, the logs, the
-   branches of interrupted builds. Never touched: the maintainer's interactive sessions. Commands run-queue.sh
-   stop-all [now|after] and start; tests with fake tmux and claude, never the live loops.
-2. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+1. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-3. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+2. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -92,3 +82,16 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   written within 10 minutes of each other go both or neither, so a failed rewrite no longer drops the item it replaced.
   The dev board (1.7.2) shows each such line of the last day as a red toast and notification, and /progress lists them.
   The board reloads by itself; the runners' apply is live at the runners' restart.
+- **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* d6559c4: The dev board's top line is
+  now [ Pause ] [ Stop ]. Stop asks "Stop now", "After the current items" or "Cancel" and runs run-queue.sh stop-all
+  now|after (runner/stop.sh), which writes state/STOPPED and ends everything from its own tmux session, pr-watch-stop.
+  Stop now: no Claude session and no push starts any more; a push or release under way, or a tools merge with its Done
+  line, finishes first; then every loop ends (the three runners, the tests job and its suite, the errors loop, the
+  health loop, the watchdog), and every runner session with it, not kept for a resume. After the current items: each
+  loop finishes its item and ends by itself, then the same. The inbox items a killed build had taken are pushed, and
+  what a build left uncommitted goes on a branch stopped/<folder>-<time>, so the next build starts clean. You see an
+  amber "Stopped by you at HH:MM" card (never red, no toast, no Stuck row) and [ Start ], which runs run-queue.sh start:
+  the stop ends, a Pause with it, and everything starts again; interrupted items build again from scratch. While it
+  stops, the card says what it waits for, and the top line shows Pause, Stop and Start. Only a "claude -p" whose pid a
+  runner wrote is ended: your own sessions are never touched. Devboard 1.8.0 (the board reloads by itself); the runner
+  side is live at the runners' restart.

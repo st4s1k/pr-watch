@@ -10,16 +10,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
-   triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
-   Pinned: after "The runner in TypeScript, step 4".
-2. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+1. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
    fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
    Pinned: after "The runner in TypeScript, step 5".
-3. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+2. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-4. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+3. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -163,3 +160,15 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   between two failed tries no longer says it again; common.sh sources ts.sh, so the tools runner has ts too. You see the
   same board and the same queue.log lines; stopping_now stays in bash for stop.sh until step 8. Live at the runners'
   restart.
+- **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* b964112: The errors
+  loop and the weekly groom session now run in node: run-queue.sh's errors_loop calls ts errors-loop
+  (runner/ts/errorsloop.ts, with errorwatch.py and the session in runner/ts/errorsworld.mjs) and groom_week calls ts
+  groom-week (runner/ts/groom.ts, with state/.groomed, groom.py and the work.md commit in runner/ts/groomworld.mjs);
+  both run their triage or groom session in node itself. The prompts are the bash ones word for word, and the queue.log
+  lines, Stop, Pause, the health check, the records given back and settled are as before, so you see the same board and
+  the same "errors: " and "groom: " lines. A few small changes: the groom now waits 7 full days between runs (the bash's
+  find let it run after 6); runner/groom.py is executable, as the groom prompt runs it directly; the tests job and the
+  errors loop share one bash loop (until_stop) and one wait for Stop; a node that fails or is missing is said once, the
+  errors loop tries again every 2 min and gets back what it was triaging, the groom tries again at the runner's next
+  pass. A change to runner/ts/ reaches the errors loop and the tests job at their next Stop and Start, not at restart
+  (step 8). Live at the runners' restart.

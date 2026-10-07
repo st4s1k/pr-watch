@@ -16,24 +16,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    renamed to say day; every word that says weekly or "once a week" says daily or "once a day" (groom.ts, its prompt,
    buildloop.ts, parts.mjs, groomworld.mjs's commit line, groom.py's help, devboard/hooks/prompts.ts, the board's and
    /progress's "The weekly groom asks you about"). Tests: a groom 23 h ago does not run again, one 25 h ago does.
-2. **The usage gate keeps the week on pace: a build waits while the week is ahead of the calendar.** *(M · behaviour)*
-   The maintainer, 2026-10-07 (the week at 94 % on Wednesday with the gate off): "we are going to calculate an adequate
-   gate to pause builds during the week, pacing mechanism, so that we could stretch the use of claude for the whole
-   week", then "queue it" to the rule below. The numbers (usage split by who, 2026-10-07): a week is about 900 M units
-   (1 % about 9 M); the maintainer 8-9 % a working day, 15-25 % a heavy one; PR Watch's own reviews 1-4 % a day; the
-   runners flat out 23-26 % a day, so they can have about 40 % of a week. The rule (usage/usage.py --gate):
-   1. A build starts only while the week used is at or under the pace line (gate.json points: the slack above the
-     line, 0 by default; the board's Gate box sets it as today).
-   2. No pause in the last 12 h before the weekly reset: what is left is used.
-   3. Gone: "no pause once 100 - points % is used" and "from a calendar of 100 - points %" (2 replaces them).
-   4. A refill (the plan's Full reset: the week's % drops with the same reset time): the line starts again from it,
-     pace = (now - refill) / (reset - refill); the refill's moment kept in state/usage-refill.json, read live.
-   The pause's words and the board's Gate row say it plainly: "on pace" or "2 % ahead · on pace again about Thu 14:20",
-   and "no pause from Sun 20:00" (board/progress.py, devboard/hooks/gate.ts and their texts). Tests: under the line a
-   build starts, over it it waits; the last 12 h never wait; a high % mid-week still waits; a drop of the week's % with
-   the same reset records a refill and the line restarts from it. After it ships, tell the maintainer to turn the gate
-   on (it is off in gate.json).
-3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices
@@ -232,3 +215,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   runner); node failing says its error in one line, a loop's as "stopping: the loop failed in node (<error>)" so the
   watchdog's doctor looks, also when it does not load. Live at the runners' restart; the tests job and the errors loop
   take the new code at the next Stop and Start; the board reloads by itself (devboard 1.9.5, comments only).
+- **The usage gate keeps the week on pace: a build waits while the week is ahead of the calendar.** *(M · behaviour)*
+  4fa9e78: usage/usage.py --gate now lets a build start only while the week used is at or under the pace line plus
+  gate.json's points (0 by default), never pauses in the last 12 h before the weekly reset, and drops the old "no pause
+  from 100 - points %" rule, so a high week mid-week still waits. A refill (the week's % falls to under half with the
+  same reset time) is kept in state/usage-refill.json and the pace line starts again from it; the estimates and the
+  calibration count from it too. The pause's words, usage.py's line, /progress and the board's Gate row say "on pace" or
+  "2 % ahead · on pace again about Thu 14:20", and "no pause from Sun 20:00"; the week's bar loses its off stretch and
+  is red only while builds wait. The gate is live once merged (the runners call usage.py at each build); the board
+  reloads by itself (devboard 1.10.0). It waits for the maintainer to turn the gate on in the Gate box (it is off in
+  gate.json), its points at 0 for the plain pace line.

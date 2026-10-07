@@ -1,5 +1,6 @@
 """Tests by changed files (tests/run.sh --changed, tests/changed.py: ARCHITECTURE.md's map read backwards), and the
 runner finding each feature's own tests in bin/<feature>/tests/ (tests/parallel.py)."""
+import glob
 import json
 import os
 import subprocess
@@ -15,6 +16,17 @@ import parallel  # noqa: E402
 GUARDS = ["test_architecture", "test_layers"]
 
 
+def every_features_tests():
+    """Each feature's own tests (bin/<f>/tests/test_*.py of a folder with an api.py), as unittest names them, found
+    here so the test does not trust the code it checks; a feature added with its tests joins the list."""
+    found = []
+    for path in glob.glob(os.path.join(REPO, "bin", "*", "tests", "test_*.py")):
+        feature = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        if os.path.isfile(os.path.join(REPO, "bin", feature, "api.py")):
+            found.append((feature, os.path.splitext(os.path.basename(path))[0]))
+    return [f"{feature}.tests.{module}" for feature, module in sorted(found)]
+
+
 class Changed(unittest.TestCase):
 
     def test_a_features_file_runs_its_own_tests_its_older_module_those_that_import_it_and_the_guards(self):
@@ -23,10 +35,12 @@ class Changed(unittest.TestCase):
         self.assertIn("test_faults", found, "it imports errors.model")
 
     def test_a_core_file_runs_the_kits_tests_every_features_and_those_that_import_core(self):
+        kit = ["test_kit"] + every_features_tests()
+        self.assertIn("errors.tests.test_plugin", kit)
         found = changed.tests_of(["bin/core/github.py"])
-        self.assertEqual(found[:2] + found[-2:], ["test_kit", "errors.tests.test_plugin"] + GUARDS)
+        self.assertEqual(found[:len(kit)] + found[-2:], kit + GUARDS)
         self.assertIn("test_ghreads", found, "it imports core.github: the real gh_run")
-        self.assertEqual(changed.tests_of(["tests/kit.py"]), ["test_kit", "errors.tests.test_plugin", "test_docs"],
+        self.assertEqual(changed.tests_of(["tests/kit.py"]), kit + ["test_docs"],
                          "test_docs reads its pointer into ARCHITECTURE.md")
         self.assertIn("test_docs", changed.tests_of(["bin/core/host.py"]), "the same")
 

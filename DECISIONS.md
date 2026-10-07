@@ -247,3 +247,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   after the click) lets it go, and Escape lets it go before it closes the pane. Where the wheel is over comes from
   `cardBox` (the pane's layout is a column of cards a line apart) and the pane's scroll as last drawn. `scroll.ts` holds
   the hooks and the pure `wheel()`.
+- **0.26.1 a click anywhere off the Sessions card lets it go** (the maintainer: "clicking out of the card should deselect
+  same as devboard"): 0.26.0 let it go only when the focus ring moved, so a click on text or blank room did nothing.
+  Now every card and the button row carry a hit layer over them, their buttons and the message box drawn over that
+  (`ui/HitLayer.tsx`), and the gaps and margins are boxes with layers of their own; a click on any layer but the
+  card's lets it go. Seen live: a layer under the others (devboard's `bg-root`) hears nothing in the pane, since what
+  is drawn over it takes the click; a click on another card's text, on the gap above the card and on a button
+  (Message, then Cancel) all behaved. A layer holding the keyboard moves the pane with the scroll keys, to a row marker
+  (`boardRow`). Rows no longer light up under the pointer, as on devboard. The auto-rejoin test, which runs 100 s of
+  the board's timers, gets 20 s: it once passed 5 s on a busy machine.

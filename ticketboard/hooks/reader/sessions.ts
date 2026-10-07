@@ -3,7 +3,7 @@
 import type { Session, SlackLink, StoryRow } from '../model.ts'
 import type { Facts } from './facts.ts'
 import { has, readXml, storyIndex, type Tickets } from './tickets.ts'
-import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain, trimChars } from './words.ts'
+import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain, pool, trimChars } from './words.ts'
 
 type Me = { name: string; sessionId: string } | null
 
@@ -16,30 +16,32 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
   const ownPid = await facts.ownPid()
   const now = await facts.nowMs()
   let me: Me = null
-  const out: (Session & { started: number })[] = []
+  // The files first, then each folder's repo and branch, several at a time
+  const live: Record<string, any>[] = []                     // session files, read defensively
   for (const f of files) {
-    let s: Record<string, any>                                // a session file, read defensively
+    let s: Record<string, any>
     try {
       s = JSON.parse((await facts.read(join(dir, f))) || '')
     } catch {
       continue
     }
-    const pid = s.pid
-    if (!Number.isInteger(pid) || !(await facts.alive(pid))) continue
-    if (pid === ownPid) {
-      me = { name: s.name || '', sessionId: s.sessionId || '' }
-      continue
-    }
+    if (Number.isInteger(s.pid) && (await facts.alive(s.pid))) live.push(s)
+  }
+  const others: Record<string, any>[] = []
+  for (const s of live) {
     const name: string = s.name || ''
     const cwd: string = s.cwd || ''
-    if (s.entrypoint === 'sdk-cli' || (s.kind || 'interactive') !== 'interactive' || name.startsWith('review ')) continue
-    if (state && (cwd.replace(/\/+$/, '') + '/').startsWith(state.replace(/\/+$/, '') + '/')) continue
-    const [repo, branch] = await facts.gitInfo(cwd)
-    const since = s.statusUpdatedAt || s.updatedAt || 0
-    out.push({ name, sessionId: s.sessionId || '', pid, cwd, repo, branch, status: s.status || '', for_s: Math.max(0, Math.floor((now - since) / 1000)),
-      socket: s.messagingSocketPath || '', started: s.startedAt || 0,
-      story: Boolean(repo) && [...storyRepos].some((r) => repo === r || r.endsWith('-' + repo) || repo.endsWith('-' + r)) })
+    if (s.pid === ownPid) me = { name, sessionId: s.sessionId || '' }
+    else if (s.entrypoint === 'sdk-cli' || (s.kind || 'interactive') !== 'interactive' || name.startsWith('review ')) continue
+    else if (!(state && (cwd.replace(/\/+$/, '') + '/').startsWith(state.replace(/\/+$/, '') + '/'))) others.push(s)
   }
+  const out = await pool(others, 6, async (s) => {
+    const [repo, branch] = await facts.gitInfo(s.cwd || '')
+    const since = s.statusUpdatedAt || s.updatedAt || 0
+    return { name: s.name || '', sessionId: s.sessionId || '', pid: s.pid, cwd: s.cwd || '', repo, branch, status: s.status || '',
+      for_s: Math.max(0, Math.floor((now - since) / 1000)), socket: s.messagingSocketPath || '', started: s.startedAt || 0,
+      story: Boolean(repo) && [...storyRepos].some((r) => repo === r || r.endsWith('-' + repo) || repo.endsWith('-' + r)) }
+  })
   // A resumed session leaves its old file behind, sometimes with that process still alive: never this session under
   // another pid, and one entry per session, the newest
   const mine = me?.sessionId

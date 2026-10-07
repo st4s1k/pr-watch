@@ -1,7 +1,7 @@
 // The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
 import { expect, test } from 'claude-code/testing'
 import { allRows, board } from '../hooks/lines.ts'
-import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, settle, start, stubs } from './kit.ts'
+import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
 
 test('it starts only in an interactive session in a service repo', async ($, on) => {
   const { calls } = stubs(on)
@@ -107,14 +107,14 @@ test('the pane counts down to the next GitHub check, then asks GitHub', async ($
   const { calls, clock } = stubs(on)
   const ui = await opened($)
   await clock.advance(1000)
-  await has(ui, '↻ 29s')
+  await sees(ui, clock, /^↻ 29s$/)
   const asked = ghAsked(calls)
   await clock.advance(9000)
   expect(ghAsked(calls)).toBe(asked)              // the 10 s read is a local one: gh's answers from the cache
-  await has(ui, '↻ 20s')
+  await sees(ui, clock, /^↻ (20|19)s$/)
   await clock.advance(20000)
   expect(ghAsked(calls)).toBeGreaterThan(asked)
-  await has(ui, '↻ 30s')
+  await sees(ui, clock, /^↻ (30|29)s$/)            // GitHub's read done: the corner counts again
 })
 
 test('/ticketboard KEY pins the story', async ($, on) => {

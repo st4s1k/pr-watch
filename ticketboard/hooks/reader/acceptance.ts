@@ -48,8 +48,8 @@ export async function acceptanceFromTable(facts: Facts, rows: AcRow[], subs: Rea
     else if (!s) g = ['open', 'named, in no subtask of this story', '']
     else {
       const ref = merged ? 'origin/main' : main ? 'origin/' + main.branch : ''
-      const missing: string[] = []
-      for (const [cls, method] of r.tests) if (ref && (await facts.testPresent(s.repo || '', ref, cls, method)) === false) missing.push(cls + '#' + method)
+      const found = ref ? await Promise.all(r.tests.map(([cls, method]) => facts.testPresent(s.repo || '', ref, cls, method))) : []
+      const missing = r.tests.filter((_, i) => found[i] === false).map(([cls, method]) => cls + '#' + method)
       g = missing.length ? ['missing', 'test not found: ' + missing.join(', '), ''] : merged ? ['met', 'met in ' + s.key + pr, '']
         : main?.ci_state === 'failed' ? ['failing', 'CI failing in ' + s.key + pr, '']
         : main?.ci_state === 'running' ? ['running', 'in ' + s.key + pr + ', CI running', '']

@@ -57,9 +57,10 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       return ran('', 1)
     }
     if (cmd === 'find' && argv.includes('-prune')) return ran((await f().files(argv[1]!)).join('\n'))
-    if (cmd === 'find') {
-      const repo = argv[1]!.replace(/\/\.git\/.*$/, '')
-      return ran((await f().branches(repo)).map((n) => repo + '/.git/refs/heads/' + n).join('\n'))
+    if (cmd === 'find') {                           // every repo's loose refs, from its .git folder
+      const repos = [...new Set(argv.slice(1, argv.indexOf('-type')).map((p) => p.replace(/\/\.git\/.*$/, '')))]
+      const lines = await Promise.all(repos.map(async (repo) => (await f().branches(repo)).map((n) => repo + '/.git/refs/heads/' + n)))
+      return ran(lines.flat().join('\n'))
     }
     if (cmd === '/bin/sh') return ran(String(await f().ownPid()) + '\n')
     if (cmd === '/bin/kill') return ran('', (await f().alive(Number(argv[2]))) ? 0 : 1)

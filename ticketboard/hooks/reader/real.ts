@@ -21,7 +21,21 @@ export type Io = {
 
 const GH_CACHE_S = 30
 const JIRA_CACHE_S = 120
-let ghQueue: Promise<unknown> = Promise.resolve()          // one gh call at a time
+const TEST_CACHE_S = 24 * 3600               // whether a test is in a commit never changes: a day, to stay small
+// gh calls run GH_AT_ONCE at a time per module: one at a time made a cold story wait some 17 s (2026-10-07)
+const GH_AT_ONCE = 4
+let ghRunning = 0
+const ghWaiting: (() => void)[] = []
+async function ghSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (ghRunning >= GH_AT_ONCE) await new Promise<void>((go) => ghWaiting.push(go))
+  ghRunning += 1
+  try {
+    return await work()
+  } finally {
+    ghRunning -= 1
+    ghWaiting.shift()?.()
+  }
+}
 let claudePid = 0
 
 async function sha1(text: string) {
@@ -65,9 +79,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
     return value
   }
   const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), GH_CACHE_S, () => {
-    const turn = ghQueue.then(() => ran(['gh', ...argv], repo, 60000))
-    ghQueue = turn.catch(() => {})
-    return turn.then((out) => (out ? JSON.parse(out) as T : null))
+    return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
   const config = async (key: string) => (await ran([join(await home(), '.claude/skills/open-channel/config.sh'), key], undefined, 20000))?.trim() || ''
   const root = async (cwd: string) => (await ran(['git', 'rev-parse', '--show-toplevel'], cwd))?.trim() || null
@@ -108,7 +120,23 @@ export function makeFacts(io: Io, fresh = false): Facts {
     return value
   }
   const me = () => jira<{ accountId?: string }>('/rest/api/3/myself', {}).then((m) => m.accountId || '')
-  const refs = new Map<string, Promise<string[]>>()            // each repo's branch names, read once per Facts
+  const commits = new Map<string, Promise<string | null>>()   // a repo's ref → its commit, once per Facts
+  const folders = new Map<string, Promise<[string, string]>>()  // a folder's repo and branch, once per Facts
+  // Every repo's loose refs beside this one, from one `find` over all their .git folders, read once per Facts
+  let looseRefs: Promise<Map<string, string[]>> | null = null
+  const loose = (parent: string) => (looseRefs ||= (async () => {
+    const repos = ((await io.list(parent)) || []).filter((e) => e.dir).map((e) => join(parent, e.name))
+    const out = new Map<string, string[]>()
+    if (!repos.length) return out
+    // a folder with no .git, or no origin, makes find complain and exit 1: what it found is still printed
+    const r = await io.run(['find', ...repos.flatMap((p) => [join(p, '.git/refs/heads'), join(p, '.git/refs/remotes/origin')]), '-type', 'f'], undefined, 30000)
+      .catch(() => ({ code: 1, stdout: '', stderr: '' }))
+    for (const line of r.stdout.split('\n').filter(Boolean)) {
+      const m = /^(.*)\/\.git\/refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(line)
+      if (m) out.set(m[1]!, [...(out.get(m[1]!) || []), m[2]!])
+    }
+    return out
+  })())
 
   return {
     root, head,
@@ -128,17 +156,25 @@ export function makeFacts(io: Io, fresh = false): Facts {
       const out = ((await ran(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo)) || '').trim()
       return out.includes('/') ? out.slice(out.indexOf('/') + 1) : 'main'
     },
+    // Whether `cls` has a `method` at `ref`, kept per commit: a warm read greps nothing
     async testPresent(repo, ref, cls, method) {
-      if (!repo || !(await ran(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], repo))) return null
-      const simple = cls.split('.').at(-1)!
-      // no \b: git grep -E does not know it, so the end of the name is spelled out
-      const files = ((await ran(['git', 'grep', '-l', '-E', '(class|object|record) ' + simple + '([^A-Za-z0-9_$]|$)', ref, '--', '*.java', '*.kt', '*.groovy'], repo)) || '')
-        .split(/\s+/).filter(Boolean)
-      for (const f of files) {
-        const path = f.includes(':') ? f.slice(f.indexOf(':') + 1) : f
-        if ((await ran(['git', 'grep', '-q', '-w', method, ref, '--', path], repo)) !== null) return true
-      }
-      return false
+      if (!repo) return null
+      const at = repo + '\n' + ref
+      if (!commits.has(at)) commits.set(at, ran(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], repo).then((o) => o?.trim() || null))
+      const sha = await commits.get(at)
+      if (!sha) return null
+      const found = await cached<{ present: boolean }>(JSON.stringify(['test', repo, sha, cls, method]), TEST_CACHE_S, async () => {
+        const simple = cls.split('.').at(-1)!
+        // no \b: git grep -E does not know it, so the end of the name is spelled out
+        const files = ((await ran(['git', 'grep', '-l', '-E', '(class|object|record) ' + simple + '([^A-Za-z0-9_$]|$)', sha, '--', '*.java', '*.kt', '*.groovy'], repo)) || '')
+          .split(/\s+/).filter(Boolean)
+        for (const f of files) {
+          const path = f.includes(':') ? f.slice(f.indexOf(':') + 1) : f
+          if ((await ran(['git', 'grep', '-q', '-w', method, sha, '--', path], repo)) !== null) return { present: true }
+        }
+        return { present: false }
+      })
+      return found ? found.present : null
     },
     async siblings(r) {
       const parent = dirname(r)
@@ -148,25 +184,22 @@ export function makeFacts(io: Io, fresh = false): Facts {
     // every repo of the workspace can be asked on each read
     async keyBranches(repo, keys) {
       if (!keys.length) return []
-      if (!refs.has(repo)) {
-        refs.set(repo, (async () => {
-          const git = join(repo, '.git')
-          if (!(await io.stat(git))?.dir) return []
-          const out = await ran(['find', join(git, 'refs/heads'), join(git, 'refs/remotes/origin'), '-type', 'f'])
-          const names = (out || '').split('\n').filter(Boolean).map((p) => p.replace(/^.*\/\.git\/refs\/(heads|remotes\/origin)\//, ''))
-          const packed = (await io.read(join(git, 'packed-refs'))) || ''
-          names.push(...[...packed.matchAll(/^\w+ refs\/(?:heads|remotes\/origin)\/(\S+)$/gm)].map((m) => m[1]!))
-          return names
+      const names = [...((await loose(dirname(repo))).get(repo) || [])]
+      const packed = (await io.read(join(repo, '.git/packed-refs'))) || ''
+      names.push(...[...packed.matchAll(/^\w+ refs\/(?:heads|remotes\/origin)\/(\S+)$/gm)].map((m) => m[1]!))
+      return [...new Set(names.filter((n) => n !== 'HEAD' && keyOf(n, keys)))].sort()
+    },
+    gitInfo(cwd) {
+      if (!folders.has(cwd)) {
+        folders.set(cwd, (async (): Promise<[string, string]> => {
+          const r = cwd && (await io.stat(cwd))?.dir ? await root(cwd) : null
+          if (!r) return ['', '']
+          const [url, branch] = await Promise.all([ran(['git', 'remote', 'get-url', 'origin'], r), head(r)])
+          const u = (url || '').trim()
+          return [u ? (u.replace(/\/+$/, '').split('/').at(-1)!.split(':').at(-1) || '').replace(/\.git$/, '') : basename(r), branch]
         })())
       }
-      return [...new Set((await refs.get(repo)!).filter((n) => n !== 'HEAD' && keyOf(n, keys)))].sort()
-    },
-    async gitInfo(cwd) {
-      const r = cwd && (await io.stat(cwd))?.dir ? await root(cwd) : null
-      if (!r) return ['', '']
-      const url = ((await ran(['git', 'remote', 'get-url', 'origin'], r)) || '').trim()
-      const name = url ? (url.replace(/\/+$/, '').split('/').at(-1)!.split(':').at(-1) || '').replace(/\.git$/, '') : basename(r)
-      return [name, await head(r)]
+      return folders.get(cwd)!
     },
     async prsFor(repo, branch) {
       // GitHub's head: search matches a prefix, and finds merged follow-ups whose branch is deleted

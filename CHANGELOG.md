@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.3 · 2026-10-07
 
 ### The test of what a core file runs counts every feature's own tests
 - **Fixed** `test_changed` no longer expects only the errors feature's tests when a core file or `tests/kit.py`

@@ -42,6 +42,20 @@ state with the board.
    bash ended the job there). The tag is marked tested as soon as its suite ends, so a step after it that fails never
    runs the suite again. `runner/failed-tests.py` stays for `ship`'s park (step 6).
 4. **One Claude session and its waits:** runner/common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold`.
+   Done 2026-10-07: `ts session <label> <folder> <end file> <prompt>`, `ts ready [file]`, `ts nap <seconds> [file]`,
+   `ts hold <lock> <pid>` (`runner/ts/session.ts`, `runner/ts/waits.ts`, `runner/ts/hold.ts`; the real world in
+   `runner/ts/sessionworld.mjs`, `runner/ts/waitsworld.mjs` and `runner/ts/lockworld.mjs`). common.sh keeps the names: `session` reads the end
+   file node writes (the answer file, the result line, then "limited" and "offline" when they hold) into LAST_OUT,
+   RESULT and CUT, and `limited` and `offline` read CUT, so they say what the session's end said. ts hands the parts
+   LANE and HELD too; common.sh sources ts.sh (the tools runner has ts now). claude and live.py run side by side under
+   node (the board's Watch finds a session so), claude's pid in `<answer>.pid` while it runs (Pause and Stop end it by
+   that). Node failing before a session, a `ready` or a `hold`: said once (ts), tried again every 2 min; a session
+   that started is never run again for it; a `ready` whose STOP came ends. `nap` without node waits the same way in
+   bash (its twin: the loops wait on nap while node is away). `ready` looks at its file itself after node, so a STOP
+   that came meanwhile ends it. The tests job's nap is the same nap now. `stopping_now` stays in
+   bash for runner/stop.sh (step 8), next to its twin `stopsNow`. A part's trouble is said once until that part runs
+   well (ts keeps each part's), so a nap that runs well between two failed tries does not say it again. The Python
+   the parts call (live.py, settings.py, usage.py, health.py) says its errors on the tmux pane, as from bash.
 5. **The errors loop and the weekly groom session:** `errors_loop`, `triage_prompt`, `groom_week`
    (`runner/errorstore.py`'s reading is in the board already).
 6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`.

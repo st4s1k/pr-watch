@@ -6,7 +6,9 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, writeFileSy
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
-import { bugWorld, firstLine, FOLDERS, logLines, readText } from './world.mjs'
+import { nap } from './waits.ts'
+import { waitsWorld } from './waitsworld.mjs'
+import { bugWorld, firstLine, HANDED, logLines, readText } from './world.mjs'
 
 const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on (common.sh's quiet_git)
 const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
@@ -19,24 +21,22 @@ const quietGit = (folder, ...args) => {               // what git says on the tm
   if (said.length) console.log(said.join('\n'))
 }
 
-// tests/run.sh's environment: the runner's own, without the folders ts handed to node (bash never passed them on)
+// tests/run.sh's environment: the runner's own, without what ts handed to node (bash never passed it on)
 const runEnv = (jobs) => {
   const env = { ...process.env, TEST_JOBS: String(jobs) }
-  for (const k of FOLDERS) delete env[k]
+  for (const k of HANDED) delete env[k]
   return env
 }
-
-// Waits <ms> with nothing else to do: the job has one thing at a time
-const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 // The TestsJobWorld of runner/ts/testsloop.ts
 export function testsWorld(f) {
   const stopped = join(f.s, 'STOPPED')
   const testedTag = join(f.s, '.tested-tag')
+  const waits = waitsWorld(f)
   return {
     ...bugWorld(f),
     stopped: () => existsSync(stopped),
-    paused: () => existsSync(join(f.s, 'PAUSED')),
+    paused: waits.paused,
     newestTag: () => {
       quietGit(f.repo, 'fetch', '-q', '--tags', 'origin')
       return newestRelease(git(f.repo, 'tag', '--sort=-v:refname').stdout ?? '')
@@ -44,9 +44,7 @@ export function testsWorld(f) {
     commitOf: (tag) => (git(f.repo, 'rev-list', '-n1', tag).stdout ?? '').trim(),
     testedTag: () => readText(testedTag).trim(),
     tested: (tag) => writeFileSync(testedTag, tag + '\n'),
-    nap: (seconds) => {                                 // 30 s at a time, as common.sh's nap; Stop ends it early
-      for (let n = Math.ceil(seconds / 30); n > 0 && !existsSync(stopped); n--) wait(30000)
-    },
+    nap: (seconds) => nap(waits, seconds, stopped),     // Stop ends it early
     checkout: (sha) => {
       const ran = git(f.test, 'checkout', '-q', '--detach', sha)
       return ran.status === 0 ? '' : firstLine(ran.stderr ?? '') || 'git checkout failed'

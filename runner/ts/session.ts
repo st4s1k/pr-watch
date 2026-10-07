@@ -1,0 +1,113 @@
+// One headless Claude session (it was runner/common.sh's session, with limited and offline): it starts once ready
+// (waits.ts); one the network or a Pause cut off goes on in the same session when it is green again (at most 6
+// times). Its model, effort and workflows: the dev board's for the runner's lane (state/sessions.json, read once: a
+// session keeps them to its end; "default": no --model, no --effort, Claude Code's own). Its answer, the last READY,
+// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to the bash that called it.
+// Pure: the runner's world comes in as a SessionWorld, the real one from cli.mjs (sessionworld.mjs).
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { ready, type WaitsWorld } from './waits.ts'
+
+export const MOST_CUTS = 6                          // a cut-off session goes on at most this many times
+export const AFTER_DROP = 60                        // seconds before it goes on after the API dropped, the network up
+
+export type Settings = { model: string; effort: string; flows: string }   // as settings.py says them: '' when not said
+
+export type SessionWorld = WaitsWorld & {
+  lane: string                                      // '' the feature runner, bugs or tools
+  held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
+  now(): Date
+  settings(): Settings                              // this lane's, from runner/settings.py <lane> --says-default
+  answerFile(label: string): string                 // a new answer file: sessions/<time>-<label>.txt
+  started(answer: string): void                     // tells the bash side a session started (common.sh session)
+  write(path: string, text: string): void
+  read(path: string): string                        // '' when none
+  claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
+  // its stream through runner/live.py (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
+  usage(since: string): string                      // what it cost: usage/usage.py --since <since>
+}
+
+// How a session ended: its result line ('' when none), its answer file, and whether the account's usage limit or the
+// network stopped it
+export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean }
+
+// The words a build prompt gets when the dev board turned workflows on for this lane
+export const WORKFLOWS_NOTE = 'WORKFLOWS ON, overrides step 4\'s "No Workflow tool" for the review only (the ' +
+  'maintainer, 2026-10-06: "yes and it should be a part of the dashboard session configuration alonside model, ' +
+  'effort, and workflows toggle"; he turned it on in the dev board): run step 4\'s review as ONE workflow: 3 or 4 ' +
+  'reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs and the tour; ' +
+  'tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it ' +
+  'keeps (at most two rounds). No other workflow anywhere in your task.'
+
+// What a session that was cut off is told when it goes on
+export const cutOffPrompt = (paused: boolean) => `You were cut off mid-work (${paused ? 'the maintainer paused the ' +
+  'runners' : 'the network or Claude\'s servers dropped'}); it is back now. A step of yours may have been stopped ` +
+  'halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from ' +
+  'where you were. End as your task says, with its one last line.'
+
+const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
+// No network, VPN off, an outage; "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too")
+const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in/i
+
+const anyLine = (texts: string[], n: number, said: RegExp) =>   // in the last <n> lines of one of <texts>, as tail -n
+  texts.some((t) => splitLines(t).slice(-n).some((l) => said.test(l)))
+
+// The session stopped on the account's usage limit (the week's or the 5 h window's): the last 5 lines of its answer
+// and of its stderr
+export const limited = (answer: string, err: string) => anyLine([answer, err], 5, LIMITED)
+
+// The session died on the network, the API or its login: the last 3 lines of its answer and of its stderr
+export const offline = (answer: string, err: string) => anyLine([answer, err], 3, OFFLINE)
+
+// Its result: the last READY, WAITING, FAILED or PARKED line of its answer
+export const resultOf = (answer: string) =>
+  answer.split('\n').filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
+
+// claude's arguments: the prompt, the session to go on in, the lane's model and effort
+export const claudeArgs = (prompt: string, sid: string, s: Settings) => ['-p', prompt,
+  ...(sid ? ['--resume', sid] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
+  ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose']
+
+// The lane's settings as settings.py says them: "default" is Claude Code's own, so not passed
+export function settingsOf(said: string): Settings {
+  const [model = '', effort = '', ...flows] = said.trim().split(/\s+/)
+  return { model: model === 'default' ? '' : model, effort: effort === 'default' ? '' : effort, flows: flows.join(' ') }
+}
+
+// The time the session started, as usage.py --since takes it: 2026-10-07T12:30:00Z
+export const sinceOf = (at: Date) => at.toISOString().replace(/\.\d+Z$/, 'Z')
+
+// The session's end as the bash side reads it (common.sh session): its answer file, its result line, then the words
+// limited and offline when they hold
+export const endLines = (end: SessionEnd) => [end.answer, end.result,
+  [end.limited ? 'limited' : '', end.offline ? 'offline' : ''].filter(Boolean).join(' ')].join('\n') + '\n'
+
+// One session of <task> named <label> (build, fix, rebase, doctor, triage, groom), until it answers or stops for good
+export async function session(w: SessionWorld, task: string, label: string): Promise<SessionEnd> {
+  const since = sinceOf(w.now())
+  const s = w.settings()
+  const how = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
+  let prompt = s.flows === 'on' && label === 'build' ? `${task}\n\n${WORKFLOWS_NOTE}` : task
+  let sid = ''
+  let answer = ''
+  let result = ''
+  for (let cuts = 0; ; cuts++) {
+    ready(w, '', w.held)
+    answer = w.answerFile(label)
+    w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n`)   // the dev board's Watch names it; with the lane, its
+    w.started(answer)                               // "default (Opus 5.5)" finds what live.py saw (<answer>.model)
+    await w.claude(answer, label, claudeArgs(prompt, sid, s))
+    result = resultOf(w.read(answer))
+    if (result) break
+    const paused = w.paused()
+    const sids = w.read(answer + '.sid')
+    if (!(paused || offline(w.read(answer), w.read(answer + '.err'))) || cuts >= MOST_CUTS || !sids) break
+    sid = sids.split('\n')[0] ?? ''
+    w.say(`  ${label} session cut off (${paused ? 'paused by you' : 'the network, the API or the login'}): it goes ` +
+      'on in the same session when it is green')
+    prompt = cutOffPrompt(paused)
+    if (!paused) w.sleep(AFTER_DROP)                // the API dropped with the network up: not at once
+  }
+  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${how}`)
+  const [text, err] = [w.read(answer), w.read(answer + '.err')]
+  return { result, answer, limited: limited(text, err), offline: offline(text, err) }
+}

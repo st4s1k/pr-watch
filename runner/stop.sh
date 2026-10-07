@@ -5,7 +5,7 @@
 #   stop_all now|after   writes state/STOPPED, then the end runs in tmux pr-watch-stop (the caller never waits)
 #   stop_wait            the end: waits as Stop asked, then every loop ends, then what is left of the runners' sessions
 #   start_again          Start, before run-queue.sh start starts everything: the stop is over
-# Stop now: no Claude session and no push starts any more (common.sh ready, hold); a push or release under way (the
+# Stop now: no Claude session and no push starts any more (runner/ts/waits.ts, hold.ts); a push or release under way (the
 # ship lock, with a session it needs) or a tools merge (its land lock) finishes; then every loop ends (the three runners, the tests job and its
 # suite, the errors loop, the health loop, the watchdog) and every runner session with it, not kept for a resume.
 # After the current items: each loop finishes its item and ends by itself, then the same.
@@ -14,6 +14,10 @@
 # build left uncommitted goes on a new branch stopped/<folder>-<time>, so the next build starts clean. Never touched:
 # the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 # tmux sessions).
+
+stopping_now() {                    # Stop now was pressed (state/STOPPED, its first line "<time> now"); runner/ts/waits.ts
+  [ "$(sed -n '1s/^[^ ]* //p' "$S/STOPPED" 2>/dev/null)" = now ]   # reads it the same way (stopsNow), for ready and hold
+}
 
 LOOPS="pr-watch-queue pr-watch-bugs pr-watch-tools-runner pr-watch-tests pr-watch-errors pr-watch-watchdog"
 BUILDS="pr-watch-dev pr-watch-bugs pr-watch-fix pr-watch-bugfix"   # the runners' build folders under ~/Workspace

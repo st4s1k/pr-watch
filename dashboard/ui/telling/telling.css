@@ -15,7 +15,7 @@
   .tellline .tellalso { margin-top: 4px; font-size: var(--text-s); color: var(--amber); }
   .tellline .tmenu { display: grid; justify-items: start; gap: 2px; margin-top: 6px; }
   .tellline .tmenurow { display: flex; align-items: baseline; gap: 6px; padding: var(--space-xs) 6px; border: 0;
-    border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+    border-radius: 6px; background: none; color: inherit; font: inherit; }
   .tellline .tmenurow:hover, .tellline .tmenurow:focus-visible { background: var(--grey-bg); }
   .tellline .tmenustate { color: var(--muted); }
 }

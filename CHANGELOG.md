@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A finding's "earlier" toggle and the session menu's rows show the arrow
+- **Fixed** A finding's "N earlier" toggle and the rows of a PR's "tell another session" menu showed the hand
+  pointer. They are plain controls, so they now show the arrow, as every other control in the app does. Only
+  links show the hand.
+
 ## v1.106.5 · 2026-10-07
 
 ### The stage ring's blue dot sits in the ring's exact centre

@@ -1608,6 +1608,22 @@ class Background(unittest.TestCase):
         self.assertEqual(self.started(), ["pr-watch-api-215"])
         self.assertEqual(sorted(os.listdir(own)), ["notes.md"])
 
+    def test_its_card_says_get_code_while_the_start_step_clones_and_the_session_keeps_its_wait(self):
+        """Item: "Each PR card shows its review's stages on one line" (bin/preparing.py): while the start step makes
+        the repo's first clone, the PR's queue entry is marked "clone" (its card's Get code says so); the mark is gone
+        once the session runs, and the session keeps when its PR went in line (its card's "waited 3 min")."""
+        mark = os.path.join(self.box.state, "background", "preparing.json")
+        self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=mark)
+        cloned = [call.get("peek") or {} for call in self.box.calls()   # the conflict check clones too, unmarked
+                  if call["args"][:3] == ["repo", "clone", "acme/api"]]
+        self.assertEqual([(peek.get("key"), peek.get("what")) for peek in cloned[:1]], [("api#215", "clone")],
+                         "the review's first clone of api, under its PR's mark")
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertFalse(os.path.exists(mark), "gone once its session runs: the card reads the pass")
+        record = json.loads(self.box.state_file("background/sessions.json"))["pr-watch-api-215"]
+        self.assertRegex(record.get("queuedAt") or "", r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertLessEqual(record["queuedAt"], record["startedAt"])
+
     def test_its_own_copy_is_trusted_and_the_rest_of_claude_json_stays(self):
         path = os.path.join(self.box.home, ".claude.json")
         mine = {"numStartups": 7, "projects": {"/somewhere/else": {"allowedTools": [], "hasTrustDialogAccepted": False}}}

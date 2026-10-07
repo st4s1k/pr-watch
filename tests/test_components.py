@@ -8,6 +8,7 @@ import sys
 import unittest
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -658,6 +659,85 @@ class Components(unittest.TestCase):
         self.assertEqual([[row[0], row[-1]] for row in lines], [[1, 1]] * 3, "the step and × on one line, header too")
         self.assertGreater(lines[1][1], 1, "what it did wraps")
         self.assertGreater(lines[1][2], 1, "why wraps")
+
+    def test_each_card_shows_its_review_stages_on_one_line(self):
+        """Item: "Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result"
+        (ui/stageline/). The maintainer: "at what stage am I now? a line with points stages would be nice in the PR
+        card". Each of the five drawn from a fixed status: the current one with its words, the done ones' words; the
+        result amber, green or red; no line on a PR automatic review does not take (its repo's switch off)."""
+        page = self.dashboard()
+        now = datetime.now(timezone.utc).replace(second=30, microsecond=0)   # mid-minute: each when() the same
+        at = lambda minutes: (now - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        helpers = "{page: {when, span, countdown, spinner: ICON.spinner}}"   # the page's, as stageProps() gives them
+        line = lambda pr, props: page.js(f"stageLine.stages({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
+        drawn = lambda pr, props: [[s["state"], s["words"], s.get("tone") or ""] for s in line(pr, props)]  # noqa: E731
+        seen = "seen " + page.js(f"when({json.dumps(at(9))})")
+        ended_check = (datetime.now(timezone.utc) - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        watcher = {"running": True, "interval": 300, "lastEnd": ended_check}   # the next check in 3 min, as the page counts
+        mine = {"watcher": watcher, "mine": True}
+        pr = {"repo": "api", "number": 69, "head": "05cea1e" + "0" * 33, "autoHandled": True}
+        rest = [["wait", "", ""], ["wait", "", ""], ["wait", "6 steps", ""], ["wait", "", ""]]
+        coming = dict(pr, nextCheckQueues=True)
+        self.assertEqual(drawn(coming, mine), [["now", "in 3 min · or Check now", ""]] + rest, "1: switched on, nothing yet")
+        for w, said in (({"running": True, "interval": 0}, "Check now"), (dict(watcher, asked=True), "checking now"),
+                        ({"running": False, "interval": 300}, "the watcher is stopped"), ({"off": {}}, "the watcher is off")):
+            self.assertEqual(drawn(coming, dict(mine, watcher=w))[0], ["now", said, ""], w)
+        self.assertIsNone(line(pr, mine), "the next check queues nothing (seen while its switch was off): no promise")
+        queued = dict(pr, queued={"why": "auto", "at": at(9), "place": 2})
+        self.assertEqual(drawn(queued, dict(mine, queueWords="2nd · 2 workers, both busy")),
+                         [["done", seen, ""], ["now", "2nd · 2 workers, both busy", ""]] + rest[1:], "2: seen and queued")
+        getting = dict(queued, queued=dict(queued["queued"], preparing={"what": "fetch", "at": at(6)}))
+        self.assertEqual(drawn(getting, mine)[:3], [["done", seen, ""], ["done", "waited 3 min", ""],
+                                                    ["now", "fetching 05cea1e", ""]], "3: a worker took it")
+        self.assertEqual(drawn(dict(getting, queued=dict(getting["queued"], preparing={"what": "clone", "at": at(6)})),
+                               mine)[2], ["now", "cloning the repo", ""])
+        running = dict(pr, background={"phase": "reviewing", "startedAt": at(6), "queuedAt": at(9), "progress": None})
+        self.assertEqual(drawn(running, mine)[1:4], [["done", "waited 3 min", ""], ["now", "starting the reviewer", ""],
+                                                     ["wait", "6 steps", ""]], "3: no Lock step yet")
+        lock = {"step": 3, "of": 6, "name": "Code", "detail": "no ticket · reading the code"}
+        reviewing = dict(running, background=dict(running["background"], progress=lock))
+        self.assertEqual(drawn(reviewing, mine), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
+                                                  ["now", "3/6 · reading the code", ""], ["wait", "", ""]], "4: its step")
+        reviewed = {"steps": [{"name": "Lock", "state": "done"}], "title": "4 steps done, 2 skipped"}
+        past = {"at": at(0), "startedAt": at(6), "queuedAt": at(9), "head": "05cea1e"}
+        found = dict(pr, past=past, current=True, review={"head": pr["head"], "findings": [{"id": "f1"}]})
+        self.assertEqual(drawn(found, mine), [["done", seen, ""], ["done", "waited 3 min", ""], ["done", "05cea1e", ""],
+                                              ["done", "6 min", ""], ["res", "1 finding", "amber"]], "5: the result")
+        self.assertEqual(drawn(dict(found, review={"head": pr["head"], "findings": []}), mine)[4],
+                         ["res", "Nothing found", "green"])
+        self.assertEqual(drawn(dict(found, current=False), mine)[4], ["res", "1 finding", "amber"],
+                         "pushed since: the result stays until the next pass")
+        self.assertEqual(drawn(dict(found, current=False, nextCheckQueues=True), mine)[0][0], "now", "the next check queues it")
+        ended = {"phase": "open", "startedAt": at(6), "queuedAt": at(9), "endedAt": at(1)}
+        self.assertEqual(drawn(dict(pr, background=ended), mine)[4], ["res", "stopped before its end", "red"],
+                         "its window open with no finished steps: it broke off")
+        self.assertEqual(drawn(dict(pr, background=dict(ended, reviewed=reviewed), review={"findings": []}), mine)[3:],
+                         [["done", "5 min", ""], ["res", "Nothing found", "green"]])
+        self.assertIsNone(line(dict(pr, background=dict(ended, checks=True)), mine), "a failing check's short pass: no review")
+        self.assertEqual(drawn(dict(found, background=dict(ended, checks=True, phase="reviewing")), mine)[4],
+                         ["res", "1 finding", "amber"], "the review's result, while a short pass runs")
+        others = {"watcher": watcher, "mine": False}
+        theirs = dict(pr, past=past, turn="ready", readyAt=at(0))
+        self.assertEqual(drawn(theirs, others)[4], ["res", "Nothing found", "green"])
+        self.assertEqual(drawn(dict(theirs, turn="author", readyAt=None, myOpenThreads=2), others)[4],
+                         ["res", "2 findings", "amber"])
+        self.assertEqual(drawn(dict(theirs, turn="me"), others)[4][0], "res", "news: the result stays until the next pass")
+        html = lambda pr, props: page.js(f"stageLine.html({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
+        self.assertEqual(html(dict(theirs, autoHandled=False), others), "", "its repo's switch off: no line")
+        self.assertEqual(html(dict(pr, turn="me"), others), "", "others': no review here yet, nothing queued")
+        self.assertEqual(html(found, dict(mine, folded=True)), "", "the result folds away with the card")
+        self.assertIn('class="now"', html(dict(queued, autoHandled=False), mine), "Review now's pass: its line")
+        shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {{autoHandled: true,"
+                        f" turn: 'me', queued: {json.dumps(queued['queued'])}}}); renderPrs();"
+                        " const card = () => document.getElementById(`pr-${pr.repo}-${pr.number}`), line = card().querySelector('.api');"
+                        " const said = [line.querySelectorAll('li').length, line.querySelector('li.now b').textContent,"
+                        " !!line.querySelector('li.now .p svg')]; Object.assign(pr, {autoHandled: false, queued: null}); renderPrs();"
+                        " return said.concat([!!card().querySelector('.api')]); })()")
+        self.assertEqual(shown, [5, "Queue", True, False], "on the page, under the card's first line; gone with its switch")
+        ticked = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = stageLine.html({json.dumps(coming)},"
+                         f" Object.assign({json.dumps(mine)}, {helpers})); stageLine.tick(d, {{running: true, interval: 0}}, {{when, countdown}});"
+                         " return d.querySelector('[data-stage-next]').textContent; })()")
+        self.assertEqual(ticked, "Check now", "its countdown follows the watcher each second")
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

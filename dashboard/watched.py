@@ -45,6 +45,7 @@ STATE = (                                                 # in the state folder:
     ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)
     ("background/sessions.json", "pr"),                   # a pass started or ended
     ("background/queue.json", "pr"),
+    ("background/preparing.json", "pr"),                  # the start step gets a PR's code: its card's Get code
     ("background/failing.json", "pr"),
     ("ui.json", "ui"),                                    # the theme, picked in another page
 )

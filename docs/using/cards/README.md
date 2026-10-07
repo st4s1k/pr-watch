@@ -28,6 +28,22 @@ its opening).
 - **Quiet**, folded: approved by you, drafts, and the PRs merged within the last day (below).
 - **Not reviewed**, folded: a rule in ⚙ Settings leaves them out. Never hidden.
 
+## The review's stages
+
+Under a card's title, one line of five points: done ones green ✓, the current one blue with a spinner, the rest
+hollow, each with a few words under it. It shows while the PR's review waits or runs (Review now's too), while the
+next check will queue it (your own PRs), and after a review on this Mac while automatic review handles the PR (its
+switches on, no limit or rule keeping it), until the next pass. A card automatic review does not handle shows none:
+its reason says why.
+
+| Stage | Current | Done |
+|---|---|---|
+| **Next check** | *"in 3 min · or Check now"*, *"Check now"* in Manual, *"checking now"* | *"seen 15:10"* |
+| **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
+| **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
+| **Review** | *"3/6 · reading the code"*; the six steps fold open under the card as before | how long it took |
+| **Result** | amber *"1 finding"*, green *"Nothing found"*, red *"stopped before its end"* | |
+
 ## A card
 
 - The repo, then the title: a click opens the PR on GitHub. Its number, its author.

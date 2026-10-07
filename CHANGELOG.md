@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result; switching Auto review on checks at once.
+- **Added** A card shows its review's stages on one line under its first line, yours and others': Next check ("in
+  3 min · or Check now", "Check now" in Manual), Queue (where it waits: "2nd · 2 workers, both busy"), Get code
+  ("fetching 05cea1e", then "starting the reviewer"), Review ("3/6 · reading the code") and Result (amber "1
+  finding", green "Nothing found", red when the review stopped before its end). Done ones are green with their
+  words ("seen 15:10", "waited 3 min", "6 min"), the current one blue with a spinner. It shows while a review waits
+  or runs, while the next check will queue your PR, and after a review on this Mac while automatic review handles
+  the PR, until the next pass; a folded My PRs card shows it until the result. A card automatic review does not
+  handle (its repo's switch off, over a limit) shows none.
+- **Changed** Turning Automatic review, a repo's Auto review or My PRs' Auto review on starts a check at once, from
+  its switch on the page, in the menu-bar panel or on the phone, so what it finds is queued now instead of at the
+  next check. Off starts nothing; in Manual only Check now checks.
+- **Fixed** A PR of yours over a size or daily limit no longer says "Starts by itself" outside the working hours.
+
 ## v1.103.0 · 2026-10-07
 
 ### A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session

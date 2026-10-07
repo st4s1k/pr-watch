@@ -10,6 +10,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
+import autohandled  # noqa: E402
 import checkpass  # noqa: E402
 import conflicts  # noqa: E402
 import findingwords  # noqa: E402
@@ -35,18 +36,18 @@ from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 
 
-def hands_over(config, active):
+def hands_over(config, active, in_manual=False):
     """True when the checks queue your PRs' private reviews by themselves: automatic review starts sessions (active:
     background.active()) and My PRs' Auto review is on (bin/minereview.py), the watcher is not shut down and not in
     Manual (there only Check now checks; a check_interval that is not a number: nothing is checked), and the
-    dashboard is no dry run (DRY_RUN=1)."""
+    dashboard is no dry run (DRY_RUN=1). in_manual: in Manual too, where Check now's check queues them."""
     if os.environ.get("DRY_RUN") == "1":
         return False
     try:
         manual = not prwatch.check_interval_now(config)
     except (TypeError, ValueError):
         return False
-    return bool(active) and minereview.on(config) and not manual and not prwatch.off_state(config)
+    return bool(active) and minereview.on(config) and (in_manual or not manual) and not prwatch.off_state(config)
 
 
 def handed(read):
@@ -57,10 +58,8 @@ def handed(read):
 def starts_by_itself(config, repo, pr, hands):
     """True for a card the check that read it queues at its end (hands: hands_over()): its head not seen yet
     (selfnews.unseen), within its switches and limits, or outside the working hours (it waits for them)."""
-    if not (hands and repo and selfnews.unseen(config, repo["name"], pr["number"], pr["head"])):
-        return False
-    auto, words = prwatch.review_decision(config, repo, pr.get("lines"))
-    return auto or words.startswith(prwatch.OUTSIDE)
+    return bool(hands and repo and selfnews.unseen(config, repo["name"], pr["number"], pr["head"])
+                and autohandled.allowed(config, repo, pr))
 
 
 def title_switches(config):
@@ -74,14 +73,16 @@ def cards(config, repos, sessions, past):
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
-    read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
-    the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
+    read it queues it: no Review now), "nextCheckQueues" (the same, also in Manual at Check now's check: its stage
+    line's Next check), "autoHandled" (automatic review takes it by itself: bin/autohandled.py), its
+    own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
     waits for your call (bin/needsyou.py: of the review of its head alone) and its teammates' open comments and change
     requests ("fromReviewers": bin/teamcomments/, read by the check). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
-    found, hands, kept = [], hands_over(config, sessions["active"]), {}
+    found, hands, kept, today = [], hands_over(config, sessions["active"]), {}, prwatch.auto_today(config)
+    checked = hands_over(config, sessions["active"], in_manual=True)   # the next check queues them, Check now's in Manual
 
     def listed():                                         # Claude Code's session list: once, and only if a card needs it
         if "sessions" not in kept:
@@ -104,14 +105,15 @@ def cards(config, repos, sessions, past):
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
             current = selfreview.current(record, pr["head"]) and not selfreview.edited(record, pr["head"])
             push = pushfixes.card(config, repo["name"], pr["number"], record, pr["head"])
+            queues = not (running or queued or current) and starts_by_itself(config, by_name.get(repo["name"]), pr,
+                                                                             checked and handed(repo))
             debates = settle.card((record or {}).get("findings"), settle.of(config["state_dir"], repo["name"],
                                                                             pr["number"]))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
                               current=current, edited=selfreview.edited(record, pr["head"]),
-                              startsByItself=not (running or queued or current)
-                              and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),
+                              startsByItself=queues and hands, nextCheckQueues=queues,
                               rebase=rebase.card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
@@ -119,6 +121,8 @@ def cards(config, repos, sessions, past):
                               calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"])
                               if current else [],
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
+                              autoHandled=autohandled.handled(config, by_name.get(repo["name"]), pr, sessions["active"],
+                                                              mine=True, done_today=today),
                               fromReviewers=teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)))
     return found
 

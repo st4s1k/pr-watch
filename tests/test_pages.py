@@ -667,7 +667,8 @@ class Pages(unittest.TestCase):
                          ["My PRs 6Auto-rebase?Auto review?Enable Auto-fix?", "2 need you · 1 reviewing · 1 queued · 1 not reviewed · 1 clean · private, nothing goes to GitHub"])
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.band.mine > h2')).textTransform"), "none")
         folded = "[...document.querySelectorAll('.minecard:not(.open)')].map(c => [...c.children].map(e => e.className))"
-        self.assertEqual(page.js(f"setMine(), {folded}"), [["top"]] * 4, "folded: one line")
+        self.assertEqual(page.js(f"setMine(), {folded}"), [["top", "api"], ["top", "api"], ["top"], ["top"]],
+                         "folded: one line, and the review's stages while a review runs or waits (ui/stageline/)")
         self.assertEqual(page.js("setMine(), [...document.querySelectorAll('.minecard .acts')].map(a => [a.closest('.card').id, a.textContent])"),
                          [["mine-api-1", "Review now"], ["mine-api-2", "Review now"], ["mine-api-3", "Stop"],
                           ["mine-api-5", "Review now"], ["mine-api-6", "Review now"]],
@@ -7527,8 +7528,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#lineBox > h2').textContent"), "Review queue")
         self.assertEqual(page.js("document.querySelector('#pr-web-81 .revnow').textContent"), "Queued", "Review now's answer")
         self.assertIn("Queued for a background review", page.js("document.querySelector('#pr-web-81 .revnow').title"))
-        self.assertEqual(page.js("state.autoReview.hours.from = '08:00', [mineLineText({place: 2}), mineLineText({}),"
-                                 " mineLineText({why: 'hours'}),"
+        self.assertEqual(page.js("state.autoReview.hours.from = '08:00', [queueLineText({place: 2}), queueLineText({}),"
+                                 " queueLineText({why: 'hours'}),"
                                  " mineQuietText(new Date(Date.now() + 600000).toISOString()).split(' · ').slice(0, 2).join(' · ')]"),
                          ["Queued · 2nd", "Queued · starts next", "Queued · starts at 08:00",
                           "Queued · waits until you stop pushing"])

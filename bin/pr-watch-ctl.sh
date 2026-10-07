@@ -178,7 +178,7 @@ run_now() {
     || { rm -f "$STATE/.pr-watchd.check-now"; echo "Could not start a check: $out"; exit 1; }
 }
 
-rebase_soon() {                                                 # Auto-rebase on: a check now, quietly
+check_soon() {                                  # Automatic review, Auto review or Auto-rebase on: a check now, quietly
   [ -z "$(off)" ] && ! manual && loaded || return 0   # Manual: only Check now checks
   mkdir -p "$STATE" && : > "$STATE/.pr-watchd.check-now"
   "$LAUNCHCTL" kickstart "$DOMAIN/$LABEL" > /dev/null 2>&1 || rm -f "$STATE/.pr-watchd.check-now"
@@ -191,15 +191,15 @@ case "$1" in
   quit)        quit_all ;;
   reopen)      reopen ;;
   run)         run_now ;;
-  auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} ;;
+  auto-review-on)  "$PY" "$HERE/prwatch.py" set-auto-review true ${2:+"$2"} && check_soon ;;
   auto-review-off) "$PY" "$HERE/prwatch.py" set-auto-review false ${2:+"$2"} ;;
-  auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true ${2:+"$2"} && rebase_soon ;;
+  auto-rebase-on)  "$PY" "$HERE/prwatch.py" set-auto-rebase true ${2:+"$2"} && check_soon ;;
   auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ${2:+"$2"} ;;
   auto-fix-on)     "$PY" "$HERE/prwatch.py" set-auto-fix true ;;
   auto-fix-off)    "$PY" "$HERE/prwatch.py" set-auto-fix false ;;
   auto-push-on)    "$PY" "$HERE/prwatch.py" set-auto-push true ;;
   auto-push-off)   "$PY" "$HERE/prwatch.py" set-auto-push false ;;
-  mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true ;;
+  mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true && check_soon ;;
   mine-review-off) "$PY" "$HERE/prwatch.py" set-mine-review false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;

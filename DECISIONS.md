@@ -1246,6 +1246,29 @@ shipped is in `CHANGELOG.md`.
   and shows only where a review can approve (Full review or "as above"); a value on a Comments only or Not reviewed
   rule is dropped on Save.
   Why: the maintainer: "what does you approve mean", then "auto approve and manual approve is good enough".
+- **A PR card shows its review's stages.** Under a card's first line (My PRs and others' PRs), five points joined by
+  a line: Next check ("in 3 min · or Check now", Manual "Check now", done "seen 15:10"), Queue (the queue's own
+  words, done "waited 3 min"), Get code (from the start step's clone or fetch to the Lock step: "fetching 05cea1e",
+  "starting the reviewer", done the short head), Review ("3/6 · reading the code", done its time) and Result (amber
+  findings, green "Nothing found", red a review whose window is open with no finished steps: it stopped before its
+  end). Done green ✓, the current one blue with the page's spinner, waiting hollow. It shows while a review waits or
+  runs (Review now's too), while the next check will queue it (your own PRs, `nextCheckQueues`: never a promise the
+  check does not keep), and after a review on this Mac while automatic review handles the PR (sessions start, its
+  switches on, no limit or rule keeping it, whatever the hour: `bin/autohandled.py`), until the next pass. A short
+  pass (a failing check's, a conflict's) is no review there. A folded My PRs card shows it until the result. One
+  module builds it from what the status already has (`ui/stageline/`, with its gallery states); the start step keeps
+  a "preparing" mark until the session runs (`bin/preparing.py`, watched: the card follows at once), and each
+  session keeps when its PR went in line. The page grows by about 11 KB (the component, its style and gallery
+  states, the tour's words): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-06): "when I toggle Auto-review, no idea what's going on, what is being prepared,
+  what are the stages of autoreview, at what stage am I now? a line with points stages would be nice in the PR
+  card"; "yes" to the mockup's column B and its words.
+- **Turning automatic review on checks at once.** Automatic review, a repo's Auto review or My PRs' Auto review
+  switched on starts a check, as Check now does (`pr-watch-ctl.sh` check_soon, as Auto-rebase on did already): its
+  switch on the page, in the panel or on the phone (not a Save in Settings), also outside the working hours; one
+  running checks again right after it. Off starts nothing; in Manual only Check now checks (as with Power on).
+  Why: the maintainer (2026-10-06): a switch flip only wrote the setting and nothing started until the next check;
+  "yes" to "switching Auto review on starts a check at once".
 
 ## How we build
 

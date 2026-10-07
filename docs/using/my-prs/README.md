@@ -24,6 +24,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
   changes.
+- Under its first line, its private review's stages: **Next check** (while the next check will queue it),
+  **Queue**, **Get code**, **Review**, **Result**, as on [others' cards](../cards/README.md#the-reviews-stages); a
+  folded card shows them until the result, which folds away with it. None while My PRs' Auto review or its repo's
+  is off, but while a Review now's review waits or runs.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - Your PRs merged within the last day wait in **Merged**, the last group, folded: violet, *"merged 14:41 by sam"*,

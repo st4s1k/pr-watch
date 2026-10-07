@@ -136,7 +136,6 @@ PR_WATCH_TMUX and PR_WATCH_CLAUDE replace tmux and claude (the tests point one a
 PR_WATCH_NOW fixes the clock.
 """
 import contextlib
-import fcntl
 import glob
 import json
 import os
@@ -163,6 +162,7 @@ import minereview  # noqa: E402
 import passcard  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
+import preparing  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
@@ -562,6 +562,11 @@ def start_decision(config, repo, entry, now):
 
 # ---------- one session ----------
 
+def clone_of(config, repo):
+    """pr-watch's own clone of a repo with no folder of yours (repos[].folder): <state_dir>/checkouts/<name>."""
+    return os.path.join(config["state_dir"], "checkouts", repo["name"])
+
+
 def checkout(config, repo):
     """The folder a session for this repo runs in, fetched: its repos[].folder, else <state_dir>/checkouts/<name>, a
     clone pr-watch keeps (gh repo clone the first time, without file contents until they are read). The fetch moves
@@ -571,7 +576,7 @@ def checkout(config, repo):
             raise RuntimeError(f"folder {repo['folder']} not found")
         where = repo["folder"]
     else:
-        where = os.path.join(config["state_dir"], "checkouts", repo["name"])
+        where = clone_of(config, repo)
         if not os.path.exists(os.path.join(where, ".git")):
             shutil.rmtree(where, ignore_errors=True)      # a clone that broke off halfway
             os.makedirs(os.path.dirname(where), exist_ok=True)
@@ -787,7 +792,7 @@ def start(config, repo, entry, where, now, session=None):
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     return dict({"name": name, "repo": repo["name"], "pr": number, "session": session, "startedAt": stamp(now),
-                 "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where, **choice},
+                 "limit": limit, "stay": stay, "lines": entry.get("lines"), "where": where, "queuedAt": entry.get("at"), **choice},
                 **({"retried": True} if entry.get("retried") else {}),   # its second try, after its time limit
                 **({"asked": True} if entry.get("asked") else {}),       # Review now: its retry too, repo off or not
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
@@ -1043,6 +1048,8 @@ def start_next(config, needs, now, skip=()):
         if shortpass.kind(entry):                         # a short pass works in pr-watch's own clone, never your
             repo = dict(repo, folder="")                  # folder
         tag = f"{repo['name']} PR {entry['pr']}"
+        cloned = repo.get("folder") or os.path.exists(os.path.join(clone_of(config, repo), ".git"))
+        preparing.mark(config, repo["name"], entry, preparing.FETCH if cloned else preparing.CLONE)   # its card
         try:
             where = checkout(config, repo)                # a first clone or a fetch takes a while: not under the
                                                           # sessions lock (a release or a Stop does not wait)
@@ -1079,6 +1086,7 @@ def start_next(config, needs, now, skip=()):
             continue
         repo = now_repo
         sweep_copies(config, load(path, {}))             # starts take turns (start.lock): none is made meanwhile
+        preparing.mark(config, repo["name"], entry, preparing.START)
         session = str(uuid.uuid4())                       # its folder is named after it
         copy = own_copy(config, repo, entry, where, session)
         if copy is None and where in slots(config, load(path, {}))[1]:   # no worktree: the clone is in use
@@ -1106,6 +1114,7 @@ def start_next(config, needs, now, skip=()):
         if entry.get("why") == "hours":                   # decided now, so counted now
             prwatch.count_auto(config)
         said.append((f"{tag}: {noun(entry)} started (tmux {record['name']})", None))
+    preparing.clear(config)                               # its card reads the rest from the pass
     if not load(home(config, "queue.json"), []):
         failing = {}                                      # nothing waits: a failure that comes back is said again
     if failing != known:
@@ -1531,7 +1540,7 @@ def tell(config, said):
 # always a new session: the hook refuses any change from an older one (newer_refusal()).
 
 PAST_KEPT = 5
-PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "startedAt", "passEndedAt", "kind")
+PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "queuedAt", "startedAt", "passEndedAt", "kind")
 REOPENED = "-reopened"
 
 
@@ -2116,7 +2125,7 @@ def next_start(config, key, short, first):
         return (f"{short} is queued: it starts at {first} after {mine['folderBusy'].replace('#', ' #')}, which works "
                 f"in {key.split('#')[0]}'s own folder"), False
     free = found["atOnce"][queue] - len(found["runs"][queue])   # its queue's slots that no pass takes
-    start = free > 0 and not starting(config)             # starting: another PR's clone or fetch runs
+    start = free > 0 and not preparing.starting(config)   # starting: another PR's clone or fetch runs
     if place <= free and start:
         return f"{short}: review starting in the background", True
     if place > 1 and ahead:
@@ -2197,16 +2206,6 @@ def private_line(config, repo, number):
     return f"PR {number} ({pr['additions'] + pr['deletions']} lines)"
 
 
-def starting(config):
-    """True while a start runs, a cycle's or Review now's: it holds start.lock, through a first clone or a fetch."""
-    with open(home(config, "start.lock"), "w") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-    return False
-
-
 def why_not(config, repo, lines, text):
     """A decision that does not review ("notify only (...)"), in plain words for Review now."""
     settings = config["auto_review"]
@@ -2234,7 +2233,7 @@ def progress(config, name):
 
 def listing(config):
     """{"active", "why", "failing": {why, since} while no PR can start (not logged in, tmux) else None, "sessions":
-    {"web#77": {name, phase "reviewing"|"open", startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
+    {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt,
     asking (since when it may wait for an answer, or None), attach, progress (a running pass's progress()), reviewed
     (an ended pass's steps: only then), begun (a running private review's self-start: only then)}}, "queue":
     {"web#78": {why "auto"|"hours", at, retried (its one more try after its time limit: only then), asked (Review
@@ -2244,7 +2243,8 @@ def listing(config):
     those), quietUntil, unanswered, open (while it waits for its author: when it starts at the latest, and the
     reviewer's comments unanswered and open; only then), pushes (a private review that waits until your pushes stop:
     only then), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
-    at a time: only then)}}, "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
+    at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then)}},
+    "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
     same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by side)}: the files as the last
     turn (a cycle, the time keeper) left them; never an entry for the head a running pass reads, or one reviewed
     already (shown())."""
@@ -2257,7 +2257,7 @@ def listing(config):
                 "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
-                "session": record.get("session"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
+                "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
                 **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status")))
                    else {}),
@@ -2303,7 +2303,7 @@ def listing(config):
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
             **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
-            **({"folderBusy": folder} if folder and not quiet else {}))
+            **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
     on, why = active(config)
     failing = failed.get("") if on else None
     runs = {queue: [key for key in running if queue_of(sessions[key]) == queue] for queue in prwatch.AT_ONCE_QUEUES}

@@ -148,17 +148,17 @@ class Stop(Home):
 
     def test_while_stopping_now_no_session_and_no_push_starts(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
-        waits = [self.spawn(call) for call in ("ready", "ship_lock")]
+        waits = [self.spawn(call) for call in ("ready", "push_and_release abc1234")]   # the push in node (push.ts)
         time.sleep(1.5)
         self.assertEqual([p.poll() for p in waits], [None, None])        # both still wait
         self.assertFalse(os.path.exists(self.state(".ship.lock")))
         self.assertIn("Stop now pressed: no Claude session starts", self.log())
         self.assertNotIn("stopping", self.log())                         # the watchdog's word for a runner's own stop
 
-    def test_while_stopping_now_a_push_under_way_may_start_the_session_it_needs(self):
-        write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
-        r = self.queue_sh('mv "$S/STOPPED" "$S/was"; ship_lock; mv "$S/was" "$S/STOPPED"; '   # took it before Stop now
-                          'ready; echo "a rebase starts"; ship_unlock; echo "held: [$HELD]"')
+    def test_while_stopping_now_a_lock_held_before_may_start_the_session_it_needs(self):   # the push's own:
+        write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")                           # test_shipping.py
+        r = self.queue_sh('mv "$S/STOPPED" "$S/was"; hold "$S/.ship.lock"; mv "$S/was" "$S/STOPPED"; '   # before Stop now
+                          'ready; echo "a rebase starts"; let_go "$S/.ship.lock"; echo "held: [$HELD]"')
         self.assertIn("a rebase starts", r.stdout)                       # its session starts, so the push can end
         self.assertIn("held: []", r.stdout)
         self.assertFalse(os.path.exists(self.state(".ship.lock")))
@@ -193,7 +193,7 @@ class Stop(Home):
 
     def test_after_the_current_items_a_push_still_goes(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 after\n")
-        r = self.queue_sh("ship_lock; cat state/.ship.lock/pid; ship_unlock")
+        r = self.queue_sh('hold "$S/.ship.lock"; cat state/.ship.lock/pid; let_go "$S/.ship.lock"')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(r.stdout.strip().isdigit())
 

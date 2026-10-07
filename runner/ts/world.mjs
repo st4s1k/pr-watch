@@ -1,7 +1,8 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
 // and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
-// TEST. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a Claude session's: sessionworld.mjs;
-// the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs.
+// TEST, and for the shipping W, FIX, SHIPPED. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
+// Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
+// shipping's: shipworld.mjs.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync,
   writeFileSync } from 'node:fs'
@@ -61,7 +62,33 @@ export function intoLog(log, run) {
 // The same Python run, its errors in queue.log
 export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(args, fd))
 
-const gitShow = (folder, what) => spawnSync('git', ['-C', folder, 'show', what], { encoding: 'utf8' }).stdout ?? ''
+// <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
+// not start)
+export function runInto(log, cmd, args, how) {
+  mkdirSync(dirname(log), { recursive: true })
+  const fd = openSync(log, 'w')
+  try {
+    return spawnSync(cmd, args, { ...how, stdio: ['ignore', fd, fd] })
+  } finally {
+    closeSync(fd)
+  }
+}
+
+const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on (common.sh's quiet_git)
+
+// git -C <folder> <args>: what it printed, kept (a file's whole text too)
+export const git = (folder, ...args) =>
+  spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+
+// The same git, what it says on the tmux pane without the SSH warnings (common.sh's quiet_git); true when it went well
+export const quietGit = (folder, ...args) => {
+  const ran = git(folder, ...args)
+  const said = ((ran.stdout ?? '') + (ran.stderr ?? '')).split('\n').filter((l) => l && !SSH_NOISE.test(l))
+  if (said.length) console.log(said.join('\n'))
+  return ran.status === 0
+}
+
+const gitShow = (folder, what) => git(folder, 'show', what).stdout ?? ''
 
 const items = (folder) => {                          // the inbox's item files, in name order
   try {
@@ -72,14 +99,22 @@ const items = (folder) => {                          // the inbox's item files, 
 }
 
 // The runner's folders, from the environment, with its lane and the lock it holds (HELD, common.sh hold); one of
-// <needed> missing: the part was not called through ts. The tools runner has no DEV or TEST: its parts need T, S, LOG
+// <needed> missing: the part was not called through ts. The tools runner has no DEV or TEST: its parts need T, S, LOG.
+// The shipping's own: W (~/Workspace), FIX (the fix folder) and SHIPPED (the file of the last sha shipped)
 export const FOLDERS = ['T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST']
-export const HANDED = [...FOLDERS, 'LANE', 'HELD']   // what ts hands a part
+export const HANDED = [...FOLDERS, 'W', 'FIX', 'SHIPPED', 'LANE', 'HELD']   // what ts hands a part
 export function folders(env = process.env, needed = FOLDERS) {
   const missing = needed.filter((k) => k !== 'TAG' && !env[k])
   if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
   return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST,
-    lane: env.LANE ?? '', held: env.HELD ?? '' }
+    w: env.W, fix: env.FIX, shipped: env.SHIPPED, lane: env.LANE ?? '', held: env.HELD ?? '' }
+}
+
+// A command's environment: the runner's own, without what ts handed to node (bash never passed it on), with <extra>
+export const ownEnv = (extra) => {
+  const env = { ...process.env, ...extra }
+  for (const k of HANDED) delete env[k]
+  return env
 }
 
 // A queue.log line, as common.sh's say: in queue.log and on the tmux pane

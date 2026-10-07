@@ -5,7 +5,7 @@ name this Mac's paths), so they live outside the repo.
 
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
-- `runner/`: the helpers run-queue.sh calls (queue-*, park, failed-tests, rebase-resolve, changelog-merge, live,
+- `runner/`: the helpers run-queue.sh calls (queue-*, park, rebase-resolve, changelog-merge, live,
   health, errorwatch and errorstore), `common.sh` (what the runners share: `say`, `session`, `ready`, `limited`,
   `offline`, `nap`, `hold`, the last six run by their parts in `ts/`; sourced by run-queue.sh and the tools
   runner), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py` (where every
@@ -80,7 +80,7 @@ Layout:
   progress.py took them). Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.3): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
@@ -111,9 +111,9 @@ Layout:
 - `pictures/page-shots.py <out> NAME=PATH[|JS] … [--width] [--height] [--clip x,y,w,h | #selector] [--open]`: screenshots of any
   page of the sandbox app after its first read, with optional JS run on it first.
 - `runner/rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
-  runner calls it, and for any other clash `rebase_fix` starts one short session that settles it.
+  runner calls it, and for any other clash `rebase_fix` (`runner/ts/rebase.ts`) starts one short session that settles it.
 - `old/restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
-  superseded by `rebase_fix` in run-queue.sh.
+  superseded by `rebase_fix` (`runner/ts/rebase.ts`).
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
@@ -130,7 +130,7 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
 `runner/prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
-shell scripts parse (`syntax_check`, from git, seconds), pushes and releases (minor with an **Added**, else patch):
+shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds), pushes and releases (minor with an **Added**, else patch):
 shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
@@ -161,7 +161,16 @@ waits the same way in bash. The errors loop, `errors_loop` with `triage_prompt` 
 `runner/ts/errorsloop.ts`, errorwatch.py and the session in `runner/ts/errorsworld.mjs`), and the weekly groom session,
 `groom_week` with `groom_prompt` (`ts groom-week`: `runner/ts/groom.ts`, `state/.groomed`, groom.py and the commit of
 work.md in `runner/ts/groomworld.mjs`): node runs their sessions itself. A node that fails or is not there: the errors
-loop tries again every 2 min (what it was triaging comes again), the groom at the runner's next pass.
+loop tries again every 2 min (what it was triaging comes again), the groom at the runner's next pass. The shipping,
+`syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree` and `rebase_fix` (`ts ship`, `ts park`, `ts push`,
+`ts replay`, `ts fix-tree`: `runner/ts/ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts` and `park.ts`; git,
+the merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`; ts hands them W,
+FIX and SHIPPED): each writes its answer in a file the bash reads (`answer`, run-queue.sh), and node runs the fix and
+rebase sessions itself; while one runs that file names it, so node failing then runs no session twice (a ship stops
+the runner for the watchdog's doctor; the loop's replay parks the next item). The ship lock's pid is node's own, so a node that died lets go. The loop's move of the next item
+onto a fixed one is `ts replay` too: the merge drivers are named once, in node. A node that fails or is not there is
+said once and tried again every 2 min (a wrong call is not, nor now a wrong `session`: common.sh's `answered`). A park for a check still failing names the files that do
+not parse (runner/failed-tests.py, which read a suite log and so named none, is gone).
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless

@@ -168,7 +168,7 @@ export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true,
 export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
   runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
 
-// Stopped by you (Stop, runner/stop.sh, 2026-10-07): stopping now while a push finishes, after the current items, and
+// Stopped by you (Stop, runner/ts/stop.ts, 2026-10-07): stopping now while a push finishes, after the current items, and
 // everything ended; the runners' own stops are quiet then (hooks/reader/stop.ts)
 export const STOPPING_NOW: BoardData = { ...SHIPPING, stop: { how: 'now', since: '18:02', waits: 'a push or release under way', ended: '' } }
 export const STOPPING_AFTER: BoardData = { ...SHIPPING, bugs: BUGS_OFF, runner: { ...RUNNING.runner, running: false },

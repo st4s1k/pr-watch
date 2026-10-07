@@ -1,8 +1,8 @@
-"""The tests job from bash: tests_job (run-queue.sh) runs the job by node (runner/ts/testsloop.ts, suite.ts, the real
+"""The tests job: run-queue.sh tests runs the job by node (runner/ts/testsloop.ts, suite.ts, the real
 world in testsworld.mjs) with git and a fake tests/run.sh: a new release tag tested in ../pr-watch-test and passed, a
 failure that fails alone too queued as a bug item, a flake, the queue.log lines as the board reads them, tests-job.json
 and .tested-tag, the quick checks of a release that changes only text, Stop pressed during a run, the runner's folders
-kept from tests/run.sh, a part that fails in node and no node said once. The parts themselves, on a made-up world:
+kept from tests/run.sh, a part that fails in node said once, no node said. The parts themselves, on a made-up world:
 runner/ts/tests/suite.test.mjs and testsloop.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the
 live state/.
 
@@ -65,9 +65,7 @@ class TestsJob(Home):
 
     def run_job(self, **env):
         self.env.update(env)
-        r = self.bash("tests_job; echo rc=$?", "run-queue.sh")
-        self.assertIn("rc=0", r.stdout, r.stderr + self.log())
-        return r
+        return self.ok(self.run_queue("tests"))
 
     def runs(self):
         return read(os.path.join(self.home, "runs.log")).splitlines()
@@ -132,16 +130,13 @@ class TestsJob(Home):
         os.makedirs(os.path.join(self.t, "state", "tests-job.json"))                # where the file goes: a folder
         self.run_job()
         log = self.log()
-        self.assertEqual(len(re.findall(r"  tests-job failed in node \(1\): Error: EISDIR", log)), 1, log)
+        self.assertEqual(len(re.findall(r"  the tests job failed in node: Error: EISDIR", log)), 1, log)
         self.assertRegex(log, SAID + r"tests: stopped by you\n$")
 
-    def test_no_node_is_said_once_and_stop_still_ends_the_job(self):
-        write(os.path.join(self.t, "state", "STOPPED"), "2026-10-07T18:02:00 now\n")
-        self.run_job(PATH=self.bare_path())
-        log = self.log()
-        self.assertEqual(len(re.findall("no node that runs TypeScript", log)), 1)
-        self.assertRegex(log, SAID + r"tests: stopped by you\n$")
-
+    def test_no_node_is_said_and_nothing_runs(self):
+        self.assertEqual(self.run_queue("tests", PATH=self.bare_path()).returncode, 1)
+        self.assertEqual(self.log().count("no node that runs TypeScript (22.18 or newer): tests did not run"), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.home, "runs.log")))
 
 if __name__ == "__main__":
     unittest.main()

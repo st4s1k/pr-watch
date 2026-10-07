@@ -2,7 +2,7 @@
 // lock, so the two runners and a doctor's push take turns; replayed over main first when main got a release or the
 // other runner's item since the item's base (../pr-watch-ship, never ../pr-watch-test, where the tests job runs). No
 // network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world
-// comes in as a PushWorld, the real one from cli.mjs (shipworld.mjs).
+// comes in as a PushWorld, the real one in shipworld.mjs.
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
 import { releaseCut, type ReleaseWorld } from './release.ts'

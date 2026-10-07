@@ -19,12 +19,12 @@ this.
 
 ## What happens
 
-`run-queue.sh stop-all now|after` (runner/stop.sh) writes `state/STOPPED` ("<time> now|after") and starts its end in
-tmux `pr-watch-stop`, so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
+`run-queue.sh stop-all now|after` (runner/stop.sh; since step 8 of specs/runner-typescript.md runner/ts/stop.ts)
+writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop`, so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 
-- **Stop now**: no Claude session starts any more (common.sh `ready`) and no push either (`hold`, the ship lock); a
-  push or release under way (the ship lock, with a rebase session it needs) or a tools merge with its Done line and
+- **Stop now**: no Claude session starts any more (`ready`, runner/ts/waits.ts) and no push either (`hold`,
+  runner/ts/hold.ts, the ship lock); a push or release under way (the ship lock, with a rebase session it needs) or a tools merge with its Done line and
   its In flight (`.tools-land.lock`) finishes. Then
   every loop ends: the three runners, the tests job and its suite, the errors loop, the health loop, the watchdog; then
   every runner session still alive, not kept for a resume (a `sessions/*.pid` whose pid is a `claude -p` that
@@ -35,7 +35,7 @@ tmux `pr-watch-stop`, so the board never waits. The end first ends a restart und
   check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
   Stop now.
 - Then: the inbox items a killed build had taken (its base, a WORK.md-only commit, `state/.queue-base[-bugs]`) are
-  pushed to main (`save_queue`), so the queue keeps them; what a build left uncommitted in `../pr-watch-dev`, `../pr-watch-bugs`, `../pr-watch-fix`,
+  pushed to main (`save_queue`, runner/ts/inbox.ts), so the queue keeps them; what a build left uncommitted in `../pr-watch-dev`, `../pr-watch-bugs`, `../pr-watch-fix`,
   `../pr-watch-bugfix` or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".

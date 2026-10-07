@@ -1,0 +1,139 @@
+// The maintainer's switches (they were run-queue.sh's start, start-tools, stop, stop-bugs, stop-tools, pause, resume,
+// status, stop-tests, stop-errors and unwatch): which tmux session runs which loop, each started once; the runners
+// stopped after their items; Pause and Resume; the status in a few lines. Pure: the runner's world comes in as a
+// ControlWorld, the real one from commands.mjs (controlworld.mjs).
+import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+
+export type TmuxWorld = {
+  has(name: string): boolean                        // that tmux session runs
+  start(name: string, command: string): void        // started detached: the caller never waits
+  kill(name: string): void
+  running(pattern: string): boolean                 // a process whose command line matches runs (pgrep -f)
+}
+
+export type ControlWorld = TmuxWorld & {
+  t: string                                         // the tools root
+  log: string                                       // state/queue.log
+  there(name: string): boolean                      // state/<name> is there
+  touch(name: string): void
+  remove(name: string): void
+  read(name: string): string                        // state/<name>, '' when none
+  write(name: string, text: string): void
+  append(name: string, line: string): void          // a line added to state/<name>
+  named(start: string): string[]                    // the files in state/ whose names begin so, in name order
+  pids(): string[]                                  // the pids the runners' sessions wrote (sessions/*.pid)
+  end(pid: string): void                            // that process ended (kill)
+  tail(n: number): string[]                         // queue.log's last <n> lines
+  say(line: string): void                           // a queue.log line
+  print(line: string): void                         // to the caller
+  now(): Date
+  sleep(seconds: number): void
+}
+
+export const WATCHDOG = 'pr-watch-watchdog'
+export const HEALTH = 'pr-watch-health'
+export const ERRORS = 'pr-watch-errors'
+export const TESTS = 'pr-watch-tests'
+export const QUEUE = 'pr-watch-queue'
+export const BUGS = 'pr-watch-bugs'
+export const TOOLS = 'pr-watch-tools-runner'
+export const RESTART = 'pr-watch-restart'
+export const STOP = 'pr-watch-stop'
+
+// Each runner's tmux session and the file that stops it after its item
+export const RUNNERS = [{ name: QUEUE, stop: 'STOP' }, { name: BUGS, stop: 'STOP-bugs' },
+  { name: TOOLS, stop: 'STOP-tools' }]
+
+const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it works (the lid still sleeps); nice: the
+// Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the
+// tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the
+// maintainer: "even our services run under 15 min")
+
+// A runner's tmux command; <first>: a built commit the feature runner ships first
+const runnerCommand = (t: string, name: string, first: string) => name === BUGS
+  ? `LANE=bugs ${NICE} ${t}/run-queue.sh loop`
+  : name === TOOLS ? `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop` : `FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
+
+const once = (w: ControlWorld, name: string, command: string) => {
+  if (!w.has(name)) w.start(name, command)
+}
+
+export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, `${NICE} ${w.t}/run-queue.sh watch`)   // awake
+// while it watches
+
+// A runner started, its STOP file gone first; false when it runs already
+export function startRunner(w: ControlWorld, name: string, first = ''): boolean {
+  if (w.has(name)) return false
+  w.remove(RUNNERS.find((r) => r.name === name)?.stop ?? 'STOP')
+  w.start(name, runnerCommand(w.t, name, first))
+  return true
+}
+
+// run-queue.sh start [sha]: every loop that does not run starts (the watchdog, the health loop, the errors loop, the
+// tests job, the three runners); with a sha the feature runner tests and ships that built commit first
+export function startAll(w: ControlWorld, first: string) {
+  startWatchdog(w)
+  once(w, HEALTH, `${w.t}/run-queue.sh health`)    // health.json every 30 s: the runners and the dev board read it
+  once(w, ERRORS, `nice -n 10 ${w.t}/run-queue.sh errors`)   // PR Watch's new error records, triaged
+  once(w, TESTS, `${NICE} ${w.t}/run-queue.sh tests`)   // the full suite on each release
+  startRunner(w, BUGS)
+  startRunner(w, TOOLS)
+  if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
+  if (!w.has(RESTART)) w.remove('.restarting')      // a restart that waits keeps its mark
+  w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
+}
+
+export function startTools(w: ControlWorld) {
+  startRunner(w, TOOLS)
+  w.print(`the tools runner runs: tmux attach -t ${TOOLS}`)
+}
+
+// run-queue.sh stop, stop-bugs, stop-tools: the runners named stop after the item each runs now
+export const STOPS: Record<string, { files: string[]; said: string }> = {
+  stop: { files: RUNNERS.map((r) => r.stop), said: 'the three runners stop after the item each runs now' },
+  'stop-bugs': { files: ['STOP-bugs'], said: 'the bug runner stops after the item it runs now' },
+  'stop-tools': { files: ['STOP-tools'], said: 'the tools runner stops after the item it runs now' },
+}
+export function stopAfter(w: ControlWorld, command: string) {
+  const how = STOPS[command]!
+  for (const f of how.files) w.touch(f)
+  w.print(how.said)
+}
+
+// run-queue.sh stop-tests, stop-errors, unwatch: that loop ends now (start starts it); the errors loop's batch comes
+// again at its next start
+export const OFFS: Record<string, { name: string; what: string }> = {
+  'stop-tests': { name: TESTS, what: 'the tests job' },
+  'stop-errors': { name: ERRORS, what: 'the errors loop' },
+  unwatch: { name: WATCHDOG, what: 'the watchdog' },
+}
+export function turnOff(w: ControlWorld, command: string) {
+  const off = OFFS[command]!
+  w.kill(off.name)
+  w.print(`${off.what} is off (start turns it on)`)
+}
+
+// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on
+export function pause(w: ControlWorld) {
+  w.write('PAUSED', isoSeconds(w.now()) + '\n')
+  for (const pid of w.pids()) w.end(pid)
+  w.say('paused by you: the Claude sessions stop now and go on at Resume')
+  w.print('paused')
+}
+
+export function resume(w: ControlWorld) {
+  w.remove('PAUSED')
+  w.say('resume pressed')
+  w.print('resumed (each runner goes on once the health check is green)')
+}
+
+// run-queue.sh status: what runs, the tests job's state, the log's last lines
+export function status(w: ControlWorld) {
+  const on = (name: string) => (w.has(name) ? 'running' : 'not running')
+  w.print(on(QUEUE))
+  w.print(`bug runner: ${on(BUGS)}`)
+  w.print(`tools runner: ${on(TOOLS)}`)
+  w.print(`tests job: ${w.has(TESTS) ? w.read('tests-job.json').replace(/[\n ]/g, '').slice(0, 160) : 'not running'}`)
+  w.print(`errors loop: ${on(ERRORS)}`)
+  for (const line of w.tail(8)) w.print(line)
+}

@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sleep, waitsWorld } from './waitsworld.mjs'
-import { readText } from './world.mjs'
+import { alive, readText } from './world.mjs'
 
 // The LockWorld of runner/ts/hold.ts
 export function lockWorld(f) {
@@ -24,13 +24,7 @@ export function lockWorld(f) {
       } catch {}
     },
     holder: (lock) => readText(join(lock, 'pid')).trim(),
-    alive: (pid) => {                               // as bash's kill -0
-      try {
-        return process.kill(Number(pid), 0)
-      } catch {
-        return false
-      }
-    },
+    alive,
     drop: (lock) => rmSync(lock, { recursive: true, force: true }),
   }
 }

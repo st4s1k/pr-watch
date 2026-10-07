@@ -1,6 +1,6 @@
 // The groom session's world (runner/ts/groom.ts), read and written for real: state/.groomed (when the last one
 // began), runner/groom.py (state/groom.json), a Claude session in ../pr-watch, and the tools' work.md committed in the
-// tools' git. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
+// tools' git. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

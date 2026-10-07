@@ -1,8 +1,8 @@
-"""The tools runner from bash (runner/tools-runner.sh loop, run by node: runner/ts/toolsloop.ts and toolsland.ts, the
+"""The tools runner (runner/tools-runner.sh loop, run by node: runner/ts/toolsloop.ts and toolsland.ts, the
 real world in toolsworld.mjs; runner/tools-work.py): work.md's first item built by one session in a fresh worktree of
 the tools' main, the runner's own check, one fix session, the fast-forward merge, the item under Done with its commit,
 a park under "Waiting for the maintainer" with its branch kept, a rebase on a main that moved, the restart after runner
-files, a merge that waits for the live folder's own edits, work.md groomed, no node said once. Each test runs the loop
+files, a merge that waits for the live folder's own edits, work.md groomed, no node said. Each test runs the loop
 for one item: the fake claude presses STOP-tools as it runs. The parts on made-up worlds: runner/ts/tests/toolsloop and
 toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a file
 BROKEN is there), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
@@ -137,8 +137,9 @@ class Home(unittest.TestCase):
                         GIT_COMMITTER_EMAIL="t@t", PLAN=os.path.join(self.home, "plan"), CALLS=os.path.join(self.home, "calls"),
                         TMUX_LOG=os.path.join(self.home, "tmux.log"), TMUX_ALIVE=os.path.join(self.home, "alive"), TOOLS=self.t,
                         PATH=os.path.join(self.home, "bin") + ":" + os.environ["PATH"])
-        self.env.pop("LANE", None)
-        self.env.pop("SESSION_DIR", None)                                                 # a runner's own session has it
+        for name in ("LANE", "SESSION_DIR", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "STOP", "HELD",
+                     "FIRST"):                                                    # a runner's own session may have them
+            self.env.pop(name, None)
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         write(os.path.join(self.home, "bin", "tmux"), TMUX, 0o755)
         self.assertEqual(shutil.which("tmux", path=self.env["PATH"]), os.path.join(self.home, "bin", "tmux"))   # never the real one
@@ -151,10 +152,20 @@ class Home(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home)
 
-    def bash(self, call, script="runner/tools-runner.sh"):
-        text = f'eval "$(sed \'/^case "${{1:-}}" in/,$d\' {script})"; {call}'   # its functions, not its commands
-        return subprocess.run(["/bin/bash", "-c", text, "./" + script], cwd=self.t, env=self.env, capture_output=True, text=True,
-                              timeout=120)                                         # a wait that never ends fails, not hangs
+    def run_queue(self, *args, **env):
+        """run-queue.sh <args>, as the maintainer, the board or a tmux session runs it: by node (runner/ts/cli.mjs)."""
+        return subprocess.run(["/bin/bash", "./run-queue.sh", *args], cwd=self.t, env=dict(self.env, **env),
+                              capture_output=True, text=True, timeout=120)   # a wait that never ends fails, not hangs
+
+    def part(self, *args, **env):
+        """One of the runner's parts alone (node runner/ts/cli.mjs <args>), node found as run-queue.sh finds it."""
+        return subprocess.run(["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node "$@"', "part", *args], cwd=self.t,
+                              env=dict(self.env, **env), capture_output=True, text=True, timeout=120)
+
+    def ok(self, ran):
+        """<ran> exited 0: its output, else its errors and queue.log said."""
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr + self.log())
+        return ran
 
     def fake_usage(self):
         """usage.py: its gate open, unless $GATE_RC; $GATE_STOP pressed at each gate (a loop's nap ends at once)."""
@@ -167,8 +178,11 @@ class Home(unittest.TestCase):
         return git(self.t, "show", "main:work.md")
 
     def log(self):
-        with open(os.path.join(self.t, "state", "queue.log")) as f:
-            return f.read()
+        try:
+            with open(os.path.join(self.t, "state", "queue.log")) as f:
+                return f.read()
+        except OSError:
+            return ""
 
     def flight(self):
         try:
@@ -369,11 +383,17 @@ class Pass(Loop):
         self.assertIn("[tools] the tools' queue is empty: waiting for an item\n", self.log())
         self.assertTrue(os.path.exists(os.path.join(self.t, "state", ".tools-idle")))
 
-    def test_no_node_is_said_once_and_stop_tools_ends_the_wait(self):
-        write(self.env["STOP_FILE"], "")
-        self.loop(PATH=self.bare_path())
-        self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
+    def test_no_node_is_said_and_nothing_runs(self):
+        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=dict(self.env, PATH=self.bare_path()),
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("[tools] no node that runs TypeScript (22.18 or newer): loop did not run\n", self.log())
         self.assertEqual(self.calls() if os.path.exists(self.env["CALLS"]) else [], [])
+
+    def test_anything_but_loop_says_what_it_does(self):
+        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "start"], cwd=self.t, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("tools-runner.sh loop      the loop", r.stdout)
 
 
 class Work(unittest.TestCase):

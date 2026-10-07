@@ -1,7 +1,7 @@
 // One step at a time (it was runner/common.sh's hold): the ship lock (the two runners and a doctor take turns to push
 // and release) and the tools runner's land lock are folders; whoever made the folder holds it, its pid inside. A holder
 // that is gone lets go. While stopping now none is taken: a step under way finishes, then the stop ends everything
-// (runner/stop.sh). Pure: the lock's world comes in as a LockWorld, the real one from cli.mjs (waitsworld.mjs).
+// (stop.ts). Pure: the lock's world comes in as a LockWorld, the real one in waitsworld.mjs.
 import { stopsNow, type WaitsWorld } from './waits.ts'
 
 export const LOOK = 5                               // seconds between two tries
@@ -14,7 +14,7 @@ export type LockWorld = Pick<WaitsWorld, 'stopped' | 'sleep'> & {
   drop(lock: string): void                          // the folder gone
 }
 
-// Returns once <lock> is held for <pid> (the runner's own process: bash 3.2 has no BASHPID)
+// Returns once <lock> is held for <pid> (the process that holds it: a node's own pid lets go when it dies)
 export function hold(w: LockWorld, lock: string, pid: string) {
   for (;;) {
     if (!stopsNow(w.stopped()) && w.make(lock)) {

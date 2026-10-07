@@ -1,17 +1,16 @@
-"""The shipping from bash: ship, park, push_and_release and the loop's replay (run-queue.sh, ts replay) run by node
+"""The shipping from run-queue.sh (ship, park, push) and the parts replay and fix-tree, run by node
 (runner/ts/ship.ts and the parts it calls, the real world in shipworld.mjs) on real git: a built item that parses is
 pushed, released and marked shipped; one that does not gets one fix session in ../pr-watch-fix; still failing, it is
 parked with its base's queue changes; a main that moved is replayed over, a clash settled by one rebase session, which
 starts even when Stop now came after the push took the ship lock; park by hand with no build, a park's base queue
 change there already or clashing, the bug runner's folders; the next item moved onto a fixed one; the fix folder made
-clean; node failing tried again, a wrong call not, a session that started never again. The parts themselves, on made-up worlds:
-runner/ts/tests/ship.test.mjs and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a
-clone at ~/Workspace/pr-watch, a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
+clean; node dying in a session ships nothing. The parts themselves, on made-up worlds: runner/ts/tests/ship.test.mjs
+and its neighbours. Everything in a temp HOME (test_toolsrunner.Home): a bare origin, a clone at ~/Workspace/pr-watch,
+a fake bin/release.sh, a fake claude; never the live state/ or a real GitHub.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
 import os
-import re
 import subprocess
 import unittest
 
@@ -118,9 +117,10 @@ class ShipHome(Home):
     def main_moves(self, files):
         git(self.dev, "push", "-q", "origin", self.commit(files, "Another item. On main.") + ":main")
 
-    def queue(self, call):
-        r = self.bash(call + "; echo rc=$?", "run-queue.sh")
-        return r.stdout + r.stderr
+    def queue(self, *args, part=False):
+        """run-queue.sh <args> (part: one of the runner's parts alone): what it said, then rc=<its exit status>."""
+        r = (self.part if part else self.run_queue)(*args)
+        return f"{r.stdout}{r.stderr}rc={r.returncode}"
 
     def shipped(self):
         with open(os.path.join(self.t, "state", ".shipped")) as f:
@@ -143,7 +143,7 @@ class ShipHome(Home):
 class Shipping(ShipHome):
     def test_a_build_that_parses_is_pushed_released_and_marked_shipped(self):
         sha = self.commit({"tool.py": "print(1)\n", "run.sh": "echo hi\n"})
-        self.assertIn("rc=0", self.queue(f"ship {sha}"))
+        self.assertIn("rc=0", self.queue("ship", sha))
         self.assertEqual(self.main(), sha)
         self.assertEqual(self.shipped(), sha)
         self.assertEqual(self.released(), ["v1.3.0"])
@@ -157,7 +157,7 @@ class Shipping(ShipHome):
     def test_a_build_that_does_not_parse_gets_one_fix_session_then_ships(self):
         sha = self.commit({"bad.py": "def (\n"})
         self.plan("fixparse")
-        self.assertIn("rc=0", self.queue(f"ship {sha}"))
+        self.assertIn("rc=0", self.queue("ship", sha))
         fixed = self.main()
         self.assertNotEqual(fixed, sha)
         self.assertEqual(git(self.repo, "show", f"{fixed}:bad.py"), "x = 1")
@@ -173,7 +173,7 @@ class Shipping(ShipHome):
                              "WORK.md: queued Third item.")
         sha = self.commit({"bad.py": "def (\n"}, on=queued)
         self.plan("noop")
-        self.assertIn("rc=2", self.queue(f"ship {sha}"))
+        self.assertIn("rc=2", self.queue("ship", sha))
         work = git(self.repo, "show", "origin/main:WORK.md")
         queue, waiting = work.split("## Waiting for the maintainer")
         self.assertNotIn("First item.", queue)
@@ -188,7 +188,7 @@ class Shipping(ShipHome):
     def test_a_main_that_moved_is_replayed_over(self):
         self.main_moves({"other.txt": "theirs\n"})
         sha = self.commit({"tool.py": "print(1)\n"})
-        self.assertIn("rc=0", self.queue(f"ship {sha}"))
+        self.assertIn("rc=0", self.queue("ship", sha))
         head = self.main()
         self.assertEqual(git(self.repo, "log", "--format=%s", "-2", head).splitlines(), ["First item. Built.", "Another item. On main."])
         self.assertRegex(self.log(), SAID + rf"  {sha[:7]} replayed over main: {head[:7]}\n")
@@ -201,7 +201,7 @@ class Shipping(ShipHome):
         write(os.path.join(self.repo, ".git", "hooks", "post-checkout"),   # the push took the ship lock
               f'#!/bin/bash\n[ -f "{stopped}" ] || echo "2026-10-07T18:02:00 now" > "{stopped}"\n', 0o755)
         self.plan("settle")
-        self.assertIn("rc=0", self.queue(f"ship {sha}"))
+        self.assertIn("rc=0", self.queue("ship", sha))
         self.assertTrue(os.path.exists(stopped))
         self.assertEqual(git(self.repo, "show", "origin/main:app.py"), "x = 2\nx = 3")
         [call] = self.sessions()
@@ -212,22 +212,17 @@ class Shipping(ShipHome):
         first = self.commit({"a.py": "a = 1\n"})
         second = self.commit({"b.py": "b = 1\n"}, "Second item. Built.", on=first)
         fixed = self.commit({"a.py": "a = 2\n"}, "First item. Fixed.")
-        out = self.queue(f'answer replay "$DEV" {second} {fixed} {first} && echo "moved=$ANSWER"')   # the loop's
-        moved = re.search(r"moved=(\w+)", out).group(1)
+        moved = self.queue("replay", self.dev, second, fixed, first, part=True).split()[0]   # the loop's own
         self.assertEqual(git(self.repo, "rev-parse", f"{moved}^"), fixed)
         self.assertEqual(git(self.dev, "rev-parse", "HEAD"), moved)
 
     def test_park_by_hand_with_no_build_and_push_by_hand(self):
-        r = subprocess.run(["/bin/bash", "./run-queue.sh", "park", "-", "the look is not settled", "Second item"],
-                           cwd=self.t, env=self.env, capture_output=True, text=True, timeout=120)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.ok(self.run_queue("park", "-", "the look is not settled", "Second item"))
         waiting = git(self.repo, "show", "origin/main:WORK.md").split("## Waiting for the maintainer")[1]
         self.assertIn("**Second item.** Parked by the queue runner", waiting)
         self.assertIn("the look is not settled; nothing was built", waiting)
         sha = self.commit({"tool.py": "print(1)\n"}, on=self.main())
-        r = subprocess.run(["/bin/bash", "./run-queue.sh", "push", sha], cwd=self.t, env=self.env, capture_output=True,
-                           text=True, timeout=120)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.ok(self.run_queue("push", sha))
         self.assertEqual(self.main(), sha)
         self.assertEqual(self.released(), ["v1.3.0"])
 
@@ -237,7 +232,7 @@ class Shipping(ShipHome):
         there = self.commit({"WORK.md": queued}, "WORK.md: queued Third item.")         # on main already
         skills = self.commit({"skills/x.md": "mine\n"}, "Skills: edits from other sessions", on=there)   # clashes
         sha = self.commit({"tool.py": "print(1)\n"}, on=skills)
-        self.assertIn("rc=0", self.queue(f'park {sha} "the look is not settled"'))
+        self.assertIn("rc=0", self.queue("park", sha, "the look is not settled"))
         self.assertRegex(self.log(), SAID + rf"  park: could not keep {skills[:7]} Skills: edits from other sessions\n")
         self.assertEqual(git(self.repo, "show", "origin/main:skills/x.md"), "theirs")
         work = git(self.repo, "show", "origin/main:WORK.md")
@@ -246,7 +241,7 @@ class Shipping(ShipHome):
 
     def test_the_bug_runner_parks_in_its_own_folder(self):
         self.env["LANE"] = "bugs"
-        self.assertIn("rc=0", self.queue('park - "why" "Second item"'))
+        self.assertIn("rc=0", self.queue("park", "-", "why", "Second item"))
         self.assertTrue(os.path.isdir(os.path.join(self.home, "Workspace", "pr-watch-park-bugs")))
         with open(os.path.join(self.t, "state", ".shipped-bugs")) as f:
             self.assertEqual(f.read().strip(), self.main())
@@ -254,34 +249,23 @@ class Shipping(ShipHome):
 
     def test_the_fix_folder_is_made_clean_at_the_commit(self):
         sha = self.commit({"tool.py": "print(1)\n"})
-        self.assertIn("rc=0", self.queue(f"fix_tree {sha}"))
+        self.assertIn("rc=0", self.queue("fix-tree", sha, part=True))
         self.assertEqual(git(self.fix, "rev-parse", "HEAD"), sha)
         write(os.path.join(self.fix, "tool.py"), "left over\n")
-        self.assertIn("rc=0", self.queue(f"fix_tree {self.base}"))
+        self.assertIn("rc=0", self.queue("fix-tree", self.base, part=True))
         self.assertEqual(git(self.fix, "rev-parse", "HEAD"), self.base)
         self.assertEqual(git(self.fix, "status", "--porcelain"), "")
 
-    def test_node_dying_after_its_session_started_never_runs_it_again(self):
+    def test_node_dying_in_its_session_ships_nothing(self):
         sha = self.commit({"bad.py": "def (\n"})
         self.plan("die", "fixparse")
-        self.assertIn("rc=1", self.queue(f"ship {sha}"))                      # stopping: the doctor settles it
+        self.assertIn("rc=137", self.queue("ship", sha))                    # the runner stops: the doctor settles it
         self.assertEqual(len(self.sessions()), 1)
         self.assertEqual(self.main(), self.base)
 
     def test_a_park_no_item_matches_fails(self):
-        self.assertIn("rc=1", self.queue('park - "why" "Gone item"'))
+        self.assertIn("rc=1", self.queue("park", "-", "why", "Gone item"))
         self.assertRegex(self.log(), SAID + r'  park: no queue item matches "Gone item"\n')
-
-    def test_node_failing_is_tried_again_and_a_wrong_call_is_not(self):
-        tries = os.path.join(self.home, "tries")
-        out = self.queue(f'ts() {{ echo x >> {tries}; [ "$(wc -l < {tries})" -ge 2 ] && echo shipped > "${{!#}}"; return 1; }}; '
-                         'sleep() { :; }; ship abc')
-        self.assertIn("rc=0", out)
-        os.remove(tries)
-        out = self.queue(f'ts() {{ echo x >> {tries}; return 2; }}; sleep() {{ :; }}; park abc why; echo "[$ANSWER]"')
-        self.assertIn("[]", out)
-        with open(tries) as f:
-            self.assertEqual(len(f.read().split()), 1)
 
 
 if __name__ == "__main__":

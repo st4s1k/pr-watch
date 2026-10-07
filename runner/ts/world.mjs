@@ -1,13 +1,13 @@
-// The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
-// and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
-// TEST, and for the shipping W, FIX, SHIPPED. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
+// The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
+// queue.log line, git and queue-add.py. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
 // Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
 // shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools runner's: toolsworld.mjs.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync,
   writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { fileURLToPath } from 'node:url'
+import { isoSeconds, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { testsJobNext } from './testsjob.ts'
@@ -37,6 +37,18 @@ const writeWhole = (path, data) => {                 // never half a file: the b
 // tests-job.json after <step> of the tests job (runner/ts/testsjob.ts)
 export const testsState = (file, step, tag, detail) =>
   writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
+
+// A time in a file's name: 20261007-143005, this Mac's time
+export const fileStamp = (at) => isoSeconds(at).replace(/[-:]/g, '').replace('T', '-')
+
+// That process runs, as bash's kill -0
+export const alive = (pid) => {
+  try {
+    return process.kill(Number(pid), 0)
+  } catch {
+    return false
+  }
+}
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
@@ -117,27 +129,35 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
-// The runner's folders, from the environment, with its lane, its STOP file (STOP: a loop ends after its item) and the
-// lock its caller holds (HELD); one of <needed> missing: the part was not called through ts. The tools runner has no
-// DEV or TEST: its parts need T, S, LOG. The shipping's own: W (~/Workspace), FIX (the fix folder) and SHIPPED (the
-// file of the last sha shipped)
-export const FOLDERS = ['T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST']
-export const HANDED = [...FOLDERS, 'W', 'FIX', 'SHIPPED', 'LANE', 'STOP', 'HELD']   // what ts hands a part
-export function folders(env = process.env, needed = FOLDERS) {
-  const missing = needed.filter((k) => k !== 'TAG' && !env[k])
-  if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
-  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST,
-    w: env.W, fix: env.FIX, shipped: env.SHIPPED, lane: env.LANE ?? '', stop: env.STOP ?? '', held: env.HELD ?? '' }
+// The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..), its state/ and
+// queue.log, ~/Workspace's pr-watch folders, and what the lane (LANE: '' the feature runner, bugs, tools) has of its
+// own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item) and
+// the start of its queue.log lines; HELD: the lock its caller holds
+const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
+export function folders(env = process.env) {
+  const s = join(T, 'state')
+  const w = join(env.HOME ?? '', 'Workspace')
+  const lane = env.LANE ?? ''
+  const bugs = lane === 'bugs'
+  return { t: T, s, log: join(s, 'queue.log'), w, repo: join(w, 'pr-watch'), test: join(w, 'pr-watch-test'),
+    dev: join(w, bugs ? 'pr-watch-bugs' : 'pr-watch-dev'), fix: join(w, bugs ? 'pr-watch-bugfix' : 'pr-watch-fix'),
+    shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
+      ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '' }
 }
 
-// A command's environment: the runner's own, without what ts handed to node (bash never passed it on), with <extra>
+// What the runner takes from its environment (its lane, the lock its caller holds, a built commit to ship first), and
+// the folders its bash once handed its parts (a runner started before step 8 still has them)
+export const TAKEN = ['LANE', 'HELD', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP']
+
+// A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
+// runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>
 export const ownEnv = (extra) => {
   const env = { ...process.env, ...extra }
-  for (const k of HANDED) delete env[k]
+  for (const k of TAKEN) delete env[k]
   return env
 }
 
-// A queue.log line, as common.sh's say: in queue.log and on the tmux pane
+// A queue.log line: in queue.log and on the tmux pane
 export const sayer = (f) => (line) => {
   const text = `${ymdhm(new Date())} ${f.tag}${line}`
   appendFileSync(f.log, text + '\n')
@@ -166,5 +186,5 @@ export function bugWorld(f) {
   }
 }
 
-// A suite log's lines; no log: an error, which ts says in queue.log
+// A suite log's lines; no log: an error, which cli.mjs says in queue.log
 export const logLines = (path) => splitLines(readFileSync(path, 'utf8'))

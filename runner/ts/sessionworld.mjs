@@ -1,16 +1,13 @@
 // One Claude session's world (runner/ts/session.ts), read and written for real: the lane's settings
 // (runner/settings.py), the answer files in sessions/, claude itself with its stream through runner/live.py, what it
-// cost (usage/usage.py), the file the bash side reads its end from; the waits are waitsworld.mjs's. Its folders come
-// from the runner, as ts passes them (runner/ts.sh); <dir>: the folder the session runs in.
+// cost (usage/usage.py), the file its caller reads its end from; the waits are waitsworld.mjs's. Its folders:
+// world.mjs's folders(); <dir>: the folder the session runs in.
 import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
-import { exited, python, readText } from './world.mjs'
-
-const fileStamp = (at) => isoSeconds(at).replace(/[-:]/g, '').replace('T', '-')   // 20261007-143005, this Mac's time
+import { exited, fileStamp, python, readText } from './world.mjs'
 
 // claude <args> in <dir>, its stream into live.py <answer> <label> (both children of this node, as the board's Watch
 // finds them: live.py names the session), its stderr added to <answer>.err, its pid in <answer>.pid while it runs (the
@@ -28,8 +25,8 @@ async function runClaude(f, dir, answer, label, args) {
   rmSync(answer + '.pid', { force: true })
 }
 
-// The SessionWorld of runner/ts/session.ts; <got>: the file the bash side reads the session's end from ('': a part in
-// node runs the session, no bash side waits for it)
+// The SessionWorld of runner/ts/session.ts; <got>: the file its caller reads the session's end from ('': the part
+// that runs it waits for it itself)
 export function sessionWorld(f, dir, got) {
   return {
     ...waitsWorld(f),
@@ -41,7 +38,7 @@ export function sessionWorld(f, dir, got) {
       mkdirSync(join(f.t, 'sessions'), { recursive: true })
       return join(f.t, 'sessions', `${fileStamp(new Date())}-${label}.txt`)
     },
-    started: (answer) => {                          // node failing after this: the bash side does not run it again
+    started: (answer) => {                          // node failing after this: its caller does not run it again
       if (got) writeFileSync(got, answer + '\n')
     },
     write: (path, text) => writeFileSync(path, text),

@@ -120,3 +120,26 @@ state with the board.
    folder). The prompts and the queue.log lines are the bash ones, word for word.
 8. **The watchdog, Stop and Start, the commands:** `watch`, `tools_watch`, runner/stop.sh, `start`, `stop`,
    `restart`, `status`; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node.
+   Done 2026-10-07: run-queue.sh and runner/tools-runner.sh hand their arguments to `runner/ts/cli.mjs`
+   (`runner/ts.sh`'s `run_node`; bash stays node's parent, so the board still finds `run-queue.sh <command>` and
+   `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its first lines, as before. run-queue.sh's
+   commands are `runner/ts/commands.mjs`: the switches (start, start-tools, stop, stop-bugs, stop-tools, pause,
+   resume, status, stop-tests, stop-errors, unwatch: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`),
+   the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
+   `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
+   shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
+   (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-week, replay, fix-tree,
+   tools-watch, save-queue); `ship <sha> [answer file]` is one command for both (the ship beside the next build names its answer
+   file). The answer files and the end files the bash read are gone, with them the bash retries: node runs the whole
+   runner, so a node that went away no longer matters mid-run. The runner's folders come from where cli.mjs is, $HOME
+   and LANE (`world.mjs`'s `folders`; what bash once handed the parts is never passed on to tests/run.sh, check.sh or
+   the restart). Node failing: in a loop that runs until Stop (the tests job, the errors loop: `untilstop.ts`'s
+   `untilStop`) said once and tried again every 2 min, Stop ending that wait; in a build loop (`loopExit`): "stopping:
+   the loop failed in node (<its error>)", one line (bash said the error and the stop on two), also when it does not
+   load or a promise fails that nobody waited for; anywhere else: "<command> failed in node: <its error>" in
+   queue.log; the ship beside the next build says its child's error itself, once (the child tells it on stderr); exit
+   1. No node: one queue.log line ("no
+   node that runs TypeScript (22.18 or newer): <command> did not run") and nothing runs; the 2 min retries of steps 3
+   to 7 are gone with the bash that made them. The doctor's prompt now says run-queue.sh's commands run in node
+   (runner/ts/); the rest of every prompt and every queue.log line is the bash ones, word for word. Gone:
+   runner/common.sh, runner/stop.sh, ts.sh's `ts` (`find_node` and `run_node` stay).

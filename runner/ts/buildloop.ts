@@ -5,8 +5,8 @@
 // It ends when the queue is empty, at STOP, when an item does not move twice, or after two parked items in a row; the
 // bug runner waits for a bug instead of ending. A session stopped by the account's usage limit or the network is
 // built again later on the same base, never parked. The queue change a pass took is never lost: pushed when the loop
-// ends or waits without building on it. Pure: the runner's world comes in as a BuildWorld, the real one from cli.mjs
-// (buildworld.mjs).
+// ends or waits without building on it. Pure: the runner's world comes in as a BuildWorld, the real one in
+// buildworld.mjs.
 import { applyInbox, firstItem, saveQueue, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { nameOf, short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
@@ -25,7 +25,7 @@ export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(): Promise<unknown>                         // the weekly groom session (groom.ts)
   subject(sha: string): string
-  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now pushes it (runner/stop.sh)
+  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now pushes it (stop.ts)
   workAt(sha: string): string                       // WORK.md as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
@@ -179,8 +179,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       nap(w, BETWEEN, w.stop)
     }
   } catch (error) {                                 // node failing midway: the item being shipped ends first and the
-    await shipping                                  // queue change is kept; then the runner stops (common.sh's run_loop
-    if (used) saveQueue(w, used)                    // says so)
+    await shipping                                  // queue change is kept; then the runner stops (untilstop.ts's
+    if (used) saveQueue(w, used)                    // loopExit says so)
     throw error
   }
 }

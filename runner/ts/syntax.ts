@@ -1,6 +1,6 @@
 // The one check before a push (it was run-queue.sh's syntax_check): each Python and shell script the item changed
 // parses, read from git (no checkout, no test run: the tests job tests each release). Seconds. Pure: the runner's
-// world comes in as a CheckWorld, the real one from cli.mjs (shipworld.mjs).
+// world comes in as a CheckWorld, the real one in shipworld.mjs.
 import { short } from './names.ts'
 
 export type Parser = 'python' | 'bash'

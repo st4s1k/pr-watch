@@ -3,8 +3,8 @@
 // one item at a time, beside the feature and bug runners. Each pass: STOP-tools, the usage gate, work.md put in order
 // (runner/groom.py), then its first item: a fresh worktree of the tools' main on branch tools/<slug>, one build session
 // there (runner/prompt-tools.md, the lane's settings), then toolsland.ts's check, merge or park. An empty queue waits,
-// never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a ToolsWorld, the real one
-// from cli.mjs (toolsworld.mjs).
+// never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a ToolsWorld, the real one in
+// toolsworld.mjs.
 import { short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'

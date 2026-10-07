@@ -47,7 +47,7 @@ function Stopped({ data: d, width }: BannerProps) {
   )
 }
 
-// Stopped by you (Stop, runner/stop.sh): amber, never red. While it stops, how and what it waits for, and the
+// Stopped by you (Stop, runner/ts/stop.ts): amber, never red. While it stops, how and what it waits for, and the
 // states; once everything ended, what Start does and what was kept
 function ByYou({ data: d, width }: BannerProps) {
   const iw = inside(width)

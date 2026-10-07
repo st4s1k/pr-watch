@@ -2,7 +2,7 @@
 // job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
 // release tag, beside the builds, one at a time (a newer tag waits; the tags in between are covered by it); what still
 // fails alone becomes an S · bug item (bugitems.ts). Its state in tests-job.json, for the board. Pure: the runner's
-// world comes in as a TestsJobWorld, the real one from cli.mjs (testsworld.mjs).
+// world comes in as a TestsJobWorld, the real one in testsworld.mjs.
 import { queueBugs } from './bugitems.ts'
 import { suite, type SuiteWorld } from './suite.ts'
 import { NAP, type LoopWorld } from './waits.ts'

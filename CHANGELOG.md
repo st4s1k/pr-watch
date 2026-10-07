@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Every tab of the Logs sheet shows the newest on top
+- **Changed** Events and Errors list the newest on top, as Activity does: the days newest first (Today, Yesterday,
+  then each day), in a day the newest row first; Show older sits at the list's bottom.
+- **Changed** Follow new lines goes. A new line appears on top; while you have scrolled down the view holds still and
+  a "3 new" line at the top takes you up.
+- **Changed** Every tab's foot says "newest first"; Activity's foot also says how many actions there are in all.
+
 ## v1.106.3 · 2026-10-07
 
 ### The test of what a core file runs counts every feature's own tests

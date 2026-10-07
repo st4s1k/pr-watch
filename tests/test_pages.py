@@ -5859,6 +5859,7 @@ class Pages(unittest.TestCase):
                          "the numbers of the week per kind and model, over the list")
         rows = page.js(self.ACTS)
         self.assertEqual(rows[:2], ["api #214 review pass running (session 5e55a0b1)", "api #214 review pass done at 2140000"])
+        self.assertEqual(page.js("$('actFoot').textContent"), "37 actions · newest first", "the foot, as the other tabs'")
         self.assertIn("web #80 held: checks ran on old main", rows)
         link = page.js("[...document.querySelectorAll('#actList a.item')].find(a => a.textContent.includes('web #80 held')).href")
         self.assertEqual(link, "https://github.com/acme/web/pull/80")
@@ -5887,6 +5888,7 @@ class Pages(unittest.TestCase):
                                                          "web #74 released: checks now on latest main", "web #74 held: conflicts with main"])
         self.assertEqual(choose("actRepo", "web"), ["web #80 held: checks ran on old main",
                                                     "web #74 released: checks now on latest main", "web #74 held: conflicts with main"])
+        self.assertEqual(page.js("$('actFoot').textContent"), "37 actions · newest first", "all of them, as Events' foot")
         self.assertTrue(page.js("document.getElementById('actPager').hidden"))
         choose("actKind", "config")
         self.assertEqual(page.js("$('actList').textContent.trim()"), "Nothing matches these filters.")
@@ -6389,15 +6391,17 @@ class Pages(unittest.TestCase):
 
     # ---------- the Logs sheet ----------
 
-    def test_the_logs_sheet_groups_events_by_day_and_follows_new_ones(self):
+    def test_the_logs_sheet_groups_events_by_day_newest_on_top_and_takes_new_ones_on_top(self):
         """The maintainer: "events log needs a design overhaul btw, it shouldn't be a separate window, inconsistent
         with other logs". One sheet like Errors: the tabs Events, Activity and Errors (#logs/<tab>); an event a row in
         Activity's style (an icon per kind, the event in bold, under it the time, the age and the details), grouped
-        by day under Today, Yesterday or the day in full; Repo and a text filter, kept while another tab shows; the
-        newest at the bottom, and a line written to the file appears there by itself; scrolling up pauses the
-        follow; the last 1000 lines first, Show older for the rest; the foot names the file and its lines. The
-        Errors tab: every error as it happened, by severity and source, its detail folded. The tab row links to the
-        Errors sheet, the tracker."""
+        by day under Today, Yesterday or the day in full; Repo and a text filter, kept while another tab shows. Then
+        "in logs view everything should be newest on top", "consistency and predictibility": the days newest first,
+        in a day the newest row first; a line written to the file appears on top by itself; while the view is
+        scrolled down it holds still and a "1 new" line at the top takes you up; the last 1000 lines first, Show
+        older at the list's bottom for the rest; the foot names the file and its lines, "newest first". The Errors
+        tab: every error as it happened, by severity and source, its detail folded, newest on top too. The tab row
+        links to the Errors sheet, the tracker."""
         box = Sandbox()
         self.addCleanup(box.close)
         _, base, token = box.start_server()
@@ -6418,21 +6422,21 @@ class Pages(unittest.TestCase):
         full = f"{('Monday Tuesday Wednesday Thursday Friday Saturday Sunday').split()[three.weekday()]} {three.day} " \
                f"{'Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec'.split()[three.month - 1]}"
         self.assertEqual(page.js("[...document.querySelectorAll('#eventsList .lday h3')].map(h => h.textContent)"),
-                         [full, "Yesterday", "Today"])
+                         ["Today", "Yesterday", full], "the days newest first")
         self.assertEqual(page.js("[...document.querySelectorAll('#eventsList .item .what')].map(w => w.textContent)"),
-                         ["web #81: new PR by lena · Move the footer", "api #209: new replies or reviews from james",
-                          "web #80: pushed 0700000 → 0800000"])
+                         ["web #80: pushed 0700000 → 0800000", "api #209: new replies or reviews from james",
+                          "web #81: new PR by lena · Move the footer"], "the newest on top")
         whens = page.js("[...document.querySelectorAll('#eventsList .item .when')].map(w => w.textContent)")
-        self.assertRegex(whens[0], r"^12:05 · [23] d ago · 120 lines · review: notify only \(off\)$")
-        self.assertRegex(whens[2], r"^12:05 · .+ · 52 lines · review: auto$")
+        self.assertRegex(whens[0], r"^12:05 · .+ · 52 lines · review: auto$")
+        self.assertRegex(whens[2], r"^12:05 · [23] d ago · 120 lines · review: notify only \(off\)$")
         self.assertEqual(page.js("[...document.querySelectorAll('#eventsList .item .icon')].map(i => i.className)"),
                          ["icon me", "icon me", "icon me"], "Recent's icon per kind: new, reply, push")
         self.assertEqual(page.js("(a => [a.href, a.target])(document.querySelector('#eventsList a.item'))"),
-                         ["https://github.com/acme/web/pull/81", "_blank"])
-        self.assertEqual(page.js("[$('logsTitle').textContent, document.activeElement.id, $('eventsFollow').checked,"
+                         ["https://github.com/acme/web/pull/80", "_blank"])
+        self.assertEqual(page.js("[$('logsTitle').textContent, document.activeElement.id, !!$('eventsFollow'), $('eventsNew').hidden,"
                                  " $('eventsFoot').textContent, $('logsEventsCount').textContent, $('logsPath').textContent]"),
-                         ["Logs", "logsTitle", True, "events.log · 3 lines · newest at the bottom", "3",
-                          f"From events.log in {box.state}"])
+                         ["Logs", "logsTitle", False, True, "events.log · 3 lines · newest first", "3",
+                          f"From events.log in {box.state}"], "no Follow new lines: no new line yet")
         self.assertEqual(page.js("getComputedStyle($('logsTitle')).outlineStyle"), "none", "no ring on the focused title")
         self.assertEqual(page.js("[...document.querySelectorAll('.ltabs [role=tab]')].map(t => [t.dataset.logtab, t.getAttribute('aria-selected')])"),
                          [["events", "true"], ["activity", "false"], ["errors", "false"]])
@@ -6455,10 +6459,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#errorsList .item')].map(r => [r.querySelector('.icon').className,"
                                  " r.querySelector('.what').textContent, r.querySelector('.when').textContent.split(' · ').slice(2).join(' · '),"
                                  " !!r.querySelector('details')])"),
-                         [["icon amber", "The update check failed", "warning · updates", False],
-                          ["icon red", "web watch failed: HTTP 502", "error · watcher · web", True]])
-        self.assertEqual(page.js("[$('errorsFoot').textContent, $('logsPath').textContent]"),
-                         ["errors-history.log · 2 lines · newest at the bottom", f"From errors-history.log in {box.state}"])
+                         [["icon red", "web watch failed: HTTP 502", "error · watcher · web", True],
+                          ["icon amber", "The update check failed", "warning · updates", False]], "the newest on top")
+        self.assertEqual(page.js("[document.querySelector('#errorsList .lday h3').textContent, $('errorsFoot').textContent, $('logsPath').textContent]"),
+                         ["Today", "errors-history.log · 2 lines · newest first", f"From errors-history.log in {box.state}"])
         page.js("$('errorsSeverity').value = 'error'; $('errorsSeverity').dispatchEvent(new Event('change', {bubbles: true})); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#errorsList .item .what')].map(w => w.textContent)"),
                          ["web watch failed: HTTP 502"])
@@ -6472,31 +6476,52 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "events.log"), "a") as log:   # enough to scroll, then one more, live
             log.writelines(f"{at(0, 3)} web PR {100 + i} (1 line): pushed a{i} -> b{i}\n" for i in range(60))
         page.wait("document.querySelectorAll('#eventsList .item').length === 63", timeout=10)
-        self.assertTrue(page.js("logSheet.views().events.atBottom()"), "follow keeps the newest in view")
-        self.assertEqual(page.js("$('eventsFoot').textContent"), "events.log · 63 lines · newest at the bottom")
+        first = "document.querySelector('#eventsList .item .what').textContent"
+        self.assertEqual(page.js(f"[{first}, logSheet.views().events.atTop(), $('eventsNew').hidden]"),
+                         ["web #159: pushed a59 → b59", True, True], "at the top: the new rows show there")
+        self.assertEqual(page.js("$('eventsFoot').textContent"), "events.log · 63 lines · newest first")
+        seen = ("(row => Math.round(row.getBoundingClientRect().top))([...document.querySelectorAll('#eventsList .item')]"
+                ".find(r => r.querySelector('.what').textContent === 'web #130: pushed a30 → b30'))")
+        page.js("$('eventsList').scrollTop = 900; $('eventsList').dispatchEvent(new Event('scroll')); 0")
+        where = page.js(seen)
         with open(os.path.join(box.state, "events.log"), "a") as log:
             log.write(f"{at(0, 3)} web PR 99 (1 line): pushed c -> d\n")
         page.js("(v => Promise.all([v.follow(), v.follow(), v.showOlder()]))(logSheet.views().events) && 0")   # a slow answer while the next ask is due: once
         page.wait("document.querySelectorAll('#eventsList .item').length >= 64", timeout=10)
         self.assertEqual(page.js("new Promise(done => setTimeout(() => done([document.querySelectorAll('#eventsList .item').length,"
                                  " logSheet.views().events.total()]), 3500))"), [64, 64])
+        self.assertEqual(page.js(f"[$('eventsNew').hidden, $('eventsNew').textContent, {first},"
+                                 " $('eventsNew').parentElement.classList.contains('fresh')]"),
+                         [False, "1 new", "web #99: pushed c → d", True], "scrolled down: \"1 new\" on top, the day headings under it")
+        self.assertLessEqual(abs(page.js(seen) - where), 1, "the view holds still (a part of a pixel aside)")
+        page.click("#eventsNew")
+        self.assertEqual(page.js("[$('eventsList').scrollTop, $('eventsNew').hidden, logSheet.views().events.fresh(),"
+                                 " document.activeElement.id]"), [0, True, 0, "eventsList"], "it takes you up; the keyboard stays")
+        page.js("$('eventsList').scrollTop = 900; $('eventsList').dispatchEvent(new Event('scroll')); 0")
+        with open(os.path.join(box.state, "events.log"), "a") as log:
+            log.writelines(f"{at(0, 3)} web PR {97 - i} (1 line): pushed g -> h\n" for i in range(2))
+        page.wait("document.querySelectorAll('#eventsList .item').length === 66", timeout=10)
+        self.assertEqual(page.js("$('eventsNew').textContent"), "2 new")
         page.js("$('eventsList').scrollTop = 0; $('eventsList').dispatchEvent(new Event('scroll')); 0")
-        self.assertFalse(page.js("$('eventsFollow').checked"), "scrolling up pauses the follow")
-        page.js("$('eventsFollow').click(); 0")
-        self.assertTrue(page.js("logSheet.views().events.atBottom()"))
+        self.assertTrue(page.js("$('eventsNew').hidden"), "up by hand: seen")
         with open(os.path.join(box.state, "events.log"), "a") as log:
             log.writelines(f"{at(0, 4)} api PR {300 + i} (1 line): pushed e -> f\n" for i in range(1000))
         page.open("about:blank")                          # a new load, not a change of the hash: the last 1000 first
         page.open(f"{base}/?t={token}#logs/events")
         page.wait("typeof logSheet === 'object' && document.querySelectorAll('#eventsList .item').length === 1000", timeout=20)
-        self.assertEqual(page.js("[document.querySelector('#eventsList .item .what').textContent, $('eventsFoot').textContent]"),
-                         ["api #300: pushed e → f", "events.log · 1064 lines · newest at the bottom"], "the last 1000 first")
+        self.assertEqual(page.js(f"[{first}, $('eventsFoot').textContent, $('eventsList').lastElementChild.id]"),
+                         ["api #1299: pushed e → f", "events.log · 1066 lines · newest first", "eventsOlder"],
+                         "the last 1000 first, the newest on top, Show older at the bottom")
+        page.js("$('eventsList').scrollTop = $('eventsList').scrollHeight; 0")
+        bottom = page.js("$('eventsList').scrollTop")
         page.js("logSheet.views().events.showOlder(); logSheet.views().events.showOlder(); 0")   # pressed twice while it loads: once
-        page.wait("document.querySelectorAll('#eventsList .item').length === 1064 && !$('eventsOlder')")
+        page.wait("document.querySelectorAll('#eventsList .item').length === 1066 && !$('eventsOlder')")
         time.sleep(0.5)
-        self.assertEqual(page.js("document.querySelectorAll('#eventsList .item').length"), 1064)
-        self.assertEqual(page.js("document.querySelector('#eventsList .item .what').textContent"),
-                         "web #81: new PR by lena · Move the footer")
+        self.assertEqual(page.js("document.querySelectorAll('#eventsList .item').length"), 1066)
+        self.assertEqual(page.js(f"[{first}, [...document.querySelectorAll('#eventsList .item .what')].pop().textContent,"
+                                 " $('eventsList').scrollTop]"),
+                         ["api #1299: pushed e → f", "web #81: new PR by lena · Move the footer", bottom],
+                         "the older rows come under the others; the view stays")
         self.assertTrue(page.js("!$('eventsReveal').hidden"), "Show the file in Finder, on the Mac")
         page.click("#eventsReveal")
         page.wait("$('toastText').textContent === 'events.log shown in Finder'")

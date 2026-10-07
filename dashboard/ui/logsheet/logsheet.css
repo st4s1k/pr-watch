@@ -1,5 +1,5 @@
 /* The Logs sheet (ui/logsheet/): built like Errors and Activity; it stays within the window and its tab's list scrolls
-   inside it, so the tab row, the filters and the file line stay in view. Its tabs: a line under the one shown */
+   inside it, so the tab row and the foot stay in view (in Events and Errors the filters too). Its tabs: a line under the one shown */
 @layer components {
   #logsPanel .sheet { display: flex; flex-direction: column; max-height: calc(100vh - 80px); }
   .ltabs { display: flex; align-items: center; gap: 8px; flex: none; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
@@ -11,13 +11,20 @@
   .ltabs .linkbtn { font-size: 13px; }
   .lpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .lpane[hidden] { display: none; }
-  #logs-activity { overflow-y: auto; }
+  #logs-activity .lscroll { flex: 1; min-height: 0; overflow-y: auto; }
   .lbar { flex: none; }
   .lbar .lfilters { display: contents; }
   .lbar input[type="search"] { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px;
     border: 1px solid var(--line); background: var(--bg); color: var(--text); }
-  .llist { flex: 1; min-height: 120px; overflow-y: auto; font-variant-numeric: tabular-nums; }
-  .llist .older { display: block; margin: 10px auto 2px; }
+  .lwrap { flex: 1; min-height: 120px; display: flex; flex-direction: column; position: relative; }
+  .llist { flex: 1; min-height: 0; overflow-y: auto; font-variant-numeric: tabular-nums; }
+  .llist .older { display: block; margin: 10px auto; }
+  /* "3 new": a line over the list's top while the view is further down; it takes you up */
+  .lwrap .lnew { position: absolute; top: 0; left: 0; right: 0; z-index: 2; box-sizing: border-box; height: 32px; padding: 0;
+    border-radius: 0; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 12.5px; font-weight: 650;
+    text-align: center; }
+  .lwrap.fresh .lday h3 { top: 32px; }                 /* the day you read stays named under it */
+  .llist:focus { outline: none; }                       /* "3 new" leaves the focus here: no ring, as a sheet's title */
   .lday h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 0 4px; font-size: 12px; font-weight: 650;
     letter-spacing: .06em; color: var(--muted); text-transform: uppercase; background: var(--panel); }
   .lday .item { padding: 8px 2px; border-radius: 8px; }   /* a little tighter than Activity's: a day fits */

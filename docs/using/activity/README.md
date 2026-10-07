@@ -5,7 +5,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the tabs row, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page.
+**Activity**, in the tabs row, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page; the foot
+says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
   started, finished, stopped or closed.

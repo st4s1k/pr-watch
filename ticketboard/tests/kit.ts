@@ -86,6 +86,17 @@ export function stubs(on: On, opts: Options = {}) {
   return { calls, clock, world }
 }
 
+// The person's answers to the board's questions ($.ui.ask), in turn; each question and its options are kept
+export function answers(on: On, labels: string[]) {
+  const asked: [string, string[]][] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => {
+    const q = (e as unknown as { questions: { question: string; options: { label: string }[] }[] }).questions[0]!
+    asked.push([q.question, q.options.map((o) => o.label)])
+    return { result: { questions: [q], answers: { [q.question]: labels[asked.length - 1] || 'Cancel' } } } as never
+  })
+  return asked
+}
+
 // The engine's own calls, as a person or Claude makes them
 export const start = ($: Engine, isInteractive = true, cwd = CWD) => $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
 export const command = ($: Engine, args = '') => $.command.run({ command: 'ticketboard', args } as never)

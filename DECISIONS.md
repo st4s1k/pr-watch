@@ -184,3 +184,19 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   is open, so a reload, a new session or a pick never announces an old merge; a merge while the module was not
   loaded is not told. Sent from the file's own timer, as `/rename` is, because a read can run inside `/ticketboard`'s
   command hook. Not yet seen live on a real merge.
+- **0.24.0 a ticket can be started from the board, asked first** (the maintainer: "I want to be able to open a
+  ticketboard even if there are no branches", "what if I want to start working on a ticket, it should trigger the
+  ticket workflow, but be careful, maybe update ticketworkflow, because it also opens the ticket board, chicken and the
+  egg", "it should show only the story view, for me to choose, and I want a confirmation dialog in this case, so that I
+  won't start a ticket workflow by accident on the wrong ticket", "a story can be implemented already, or partially,
+  ticketworkflow skill should be able to handle that"): with no story on the branch, `/ticketboard` opens the Stories
+  view instead of a message. The view now also lists the repo's story folders that have no local branch ("no branch
+  yet"; an epic's folder is none), and ends with a box for a ticket key. A story with no branch, a typed key, or a key
+  given to `/ticketboard` with no story folder asks in Claude Code's own question dialog: "Start the workflow", "Show
+  the board only" (when there is a board to show), "Cancel". Start shows the story, or "Starting KEY" until the skill's
+  step 1 saves the export, and runs `/ticket-workflow start KEY`. A story with a branch opens at once, as before. The
+  question waits on `start.ts`'s own timer, because a hook may not wait on a person. No loop: only the person's answer
+  starts the skill, and the skill's `mcp__ticketboard__open` call only reads. ticket-workflow now says, on every start,
+  to find what is already done (story folder, branches, PRs, code) and begin at the first step not done; and how a
+  start from the board works. The view's layout options moved to `state.ts` (`viewNow`), so `register.tsx` stays
+  under 300 lines.

@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { BoardData, StoryRow, Subtask } from '../hooks/model.ts'
-import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, settle, start, stubs, type Calls } from './kit.ts'
+import { answers, BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, settle, start, stubs, type Calls } from './kit.ts'
 import { STORY, WORK } from './readkit.ts'
 
 const ABC_110 = ['/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-110.xml', '/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-111.xml']
@@ -13,7 +13,8 @@ test('the stories view: s lists the stories of the local branches, each with its
   const ui = await opened($)
   await ui.press({ key: 'view-stories' })
   await has(ui, /^STORIES/)
-  await has(ui, 'acme-invoices · local branches')
+  await has(ui, 'acme-invoices · branches and story folders')
+  await has(ui, 'no branch yet')                              // ABC-140: saved, not started
   await has(ui, /^this branch · ABC-103 tests/)
   await has(ui, /^Blocked/)
   await has(ui, '⎇ ABC-102')
@@ -98,23 +99,29 @@ test('a story with no board keeps the pick and says why', async ($, on) => {
   await has(ui, /^STORIES/)
 })
 
-test('a key with no story folder says why and opens the stories to pick one', async ($, on) => {
-  const { calls } = stubs(on)
+test('a key with no story folder opens the stories, and asks whether to start it', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  const asked = answers(on, ['Cancel'])
   await start($)
   await command($, 'ABC-500')
   expect(calls.opened).toEqual(['ticketboard'])
-  expect(calls.toasts).toEqual(['No ticket board: no story folder for ABC-500'])
+  await settle(clock, () => asked.length > 0)
+  expect(asked).toEqual([['Start the ticket workflow for ABC-500, which has no story folder yet?', ['Start the workflow', 'Cancel']]])
+  expect(calls.commands).toEqual([])                          // cancelled: nothing starts
   const ui = await mount($)
   await has(ui, /^STORIES/)
   await ui.press({ key: 'view-board' })
   await has(ui, /^ABC-100$/)
 })
 
-test('with no story on any branch, /ticketboard says why and opens nothing', async ($, on) => {
+test('with no story on any branch, /ticketboard opens the stories, to pick or start one', async ($, on) => {
   const { calls } = stubs(on, { fake: FIXTURE.with({ head: 'main', local: ['main', 'feature/ABC-98'] }) })
   await start($)
   await command($)
-  expect([calls.opened, calls.toasts]).toEqual([[], ['No ticket board: no story folder for ABC-98']])
+  expect([calls.opened, calls.toasts]).toEqual([['ticketboard'], []])
+  const ui = await mount($)
+  await has(ui, /^STORIES/)
+  await has(ui, 'No story folder: ABC-98')
 })
 
 test('every stories row fits, the title keeps room, and back to branch shows only on a pick', () => {
@@ -190,3 +197,43 @@ test('a pick is seen at once: the pane says which story it opens while it reads'
   for (const columns of [80, 95, 140]) for (const r of allRows(board(BOARD, columns, [], '', { opening: { key: 'ABC-110', title: 'x'.repeat(200) } })))
     expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
 })
+
+test('a story with no branch asks first: Start runs the ticket-workflow skill and shows the story; Cancel does nothing', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  const asked = answers(on, ['Cancel', 'Start the workflow'])
+  const ui = await opened($)
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-140' })
+  await settle(clock, () => asked.length > 0)
+  expect(asked[0]).toEqual(['Start the ticket workflow for ABC-140 (INV-9: Refund Notes Carry Their Reason)?',
+    ['Start the workflow', 'Show the board only', 'Cancel']])
+  await clock.advance(1000)
+  expect([calls.commands, shows(calls, 'ABC-100')]).toEqual([[], true])   // cancelled: the board as it was
+  await ui.press({ key: 'pick-ABC-140' })
+  await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
+  expect(calls.commands).toContain('/ticket-workflow start ABC-140')
+  expect(shows(calls, 'ABC-140')).toBe(true)
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-110' })                    // a story with a branch opens at once, as before
+  expect(asked.length).toBe(2)
+  expect(shows(calls, 'ABC-110')).toBe(true)
+})
+
+test('a key typed in the Stories view asks first; with no story folder the pane says it starts until the export is there', async ($, on) => {
+  const { calls, clock, world } = stubs(on)
+  const asked = answers(on, ['Start the workflow'])
+  const ui = await opened($)
+  await ui.press({ key: 'view-stories' })
+  await ui.input({ key: 'start-key', text: 'abc-500' })
+  await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
+  expect(asked.map(([q]) => q)).toEqual(['Start the ticket workflow for ABC-500, which has no story folder yet?'])
+  expect(calls.commands).toContain('/ticket-workflow start ABC-500')
+  await has(ui, 'Starting ')
+  await has(ui, 'ABC-500')
+  world.fake = FIXTURE.with({}, { '/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml':                // step 1 saved the export
+    '<rss version="0.92"><channel><item><title>[ABC-500] Late fees</title><key>ABC-500</key><summary>Late fees</summary><type>Story</type><status>To Do</status></item></channel></rss>' })
+  await settle(clock, () => shows(calls, 'ABC-500'), 15000)
+  expect(shows(calls, 'ABC-500')).toBe(true)
+  await hasNot(ui, 'Starting ')
+})
+

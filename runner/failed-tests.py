@@ -7,8 +7,9 @@ exception's line ("AssertionError: never true: ...", "browser.BrowserError: Chro
 A check of tests/run.sh that is no test (its "== <name>" section ends in "FAIL <words>": the company strings, the
 syntax, temp folders) is one line too, "FAIL check.<name-with-dashes>: <words> (<file:line>, …)", never the matched
 text itself (the strings check's lines hold the very words it forbids): the board names it, the tests job queues it.
-The dev board reads the same in TypeScript (devboard/hooks/reader/failedtests.ts): a change here goes there too.
-"""
+The dev board, and the tests job's bug items (runner/ts/bugitems.ts), read the same in TypeScript
+(devboard/hooks/reader/failedtests.ts): a change here goes there too. This file goes once named, suite and ship's park
+read it there too (specs/runner-typescript.md)."""
 import re
 import sys
 

@@ -79,7 +79,7 @@ Layout:
   progress.py took them). Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.1): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.2): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
@@ -134,17 +134,19 @@ shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
-item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `state/tests-job.json` (written by
-`runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests` ends it. While `state/.test-later`
-exists the build prompt says to write tests and run none.
+item ("<test> fails on vX.Y.Z", at most 8 per run; `runner/ts/bugitems.ts`). Its state, for the devboard:
+`state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
+ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
 The runner moves to TypeScript one part at a time while it runs (`specs/runner-typescript.md`). A part that moved is a
 command of `runner/ts/cli.mjs` (node reads and writes the files, the part itself is a pure `.ts` file beside it), and
 the bash that called it calls `ts <command>` (`runner/ts.sh`: the first node that runs `.ts` files, 22.18 or newer, on
 PATH, else Homebrew's, else nvm's newest; board/progress.py finds node the same way). No node, or a part that fails,
 says so in one queue.log line, not again while the trouble stays the same. The state files it writes are described
 once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types. Moved so far: `tests_state`
-(`ts tests-state`, tests-job.json). `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (cli.mjs, plain
-JavaScript, it does not).
+(`ts tests-state`, tests-job.json); `queue_bugs` and `queue_flakes` (`ts queue-bugs`, `ts queue-flakes`: the failed
+tests read as the board reads them, `devboard/hooks/reader/failedtests.ts`; the files and queue-add.py in
+`runner/ts/world.mjs`; ts hands the part the runner's folders, T, S, LOG, TAG, DEV and REPO). `tsc -p devboard`
+checks the `.ts` parts in `runner/ts/` too (cli.mjs and world.mjs, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
 paused or the health check is red, `runner/errorwatch.py --take` (through `pr-watch-ctl.sh errors --json`: new or
@@ -229,8 +231,8 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   a stopped runner by hand).
 - Flaky tests (2026-10-04, DECISIONS "A flaky test is a bug"): a test that fails in the full run and passes alone
   (in the rerun, or 3 of 3 alone after a fix session) goes into `state/flaky.log` and becomes an S · bug queue item at once
-  (`queue_flakes`, through `runner/queue-add.py`: "<test> passes every time."); a test flaky before gets "rewrite it or
-  delete it". The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
+  (`queue_flakes`, `runner/ts/bugitems.ts`, through `runner/queue-add.py`: "<test> passes every time."); a test
+  flaky before gets "rewrite it or delete it". The rerun after a failed full run takes only the failed tests by name (their class when a setUpClass
   broke or a part hung); full runs and quick checks at TEST_JOBS=4.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test

@@ -1,0 +1,127 @@
+// This Mac's other Claude sessions (the Sessions card), the stories of this repo's local branches (the Stories view),
+// and the Slack thread links in a story's notes.
+import type { Session, SlackLink, StoryRow } from '../model.ts'
+import type { Facts } from './facts.ts'
+import { has, readXml, storyIndex, type Tickets } from './tickets.ts'
+import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain } from './words.ts'
+
+type Me = { name: string; sessionId: string } | null
+
+// The other Claude sessions on this Mac, from Claude Code's session files: live ones only, not headless ones, not PR
+// Watch's own (named "review …", or in its state folder). Each with its repo, branch, busy or idle and since when;
+// this story's repos first, then the latest active. And this session's own name and id.
+export async function listSessions(facts: Facts, state: string, storyRepos: Set<string>): Promise<[Session[], Me]> {
+  const dir = await facts.sessionsDir()
+  const files = ((await facts.list(dir)) || []).filter((e) => !e.dir && e.name.endsWith('.json')).map((e) => e.name).sort()
+  const ownPid = await facts.ownPid()
+  const now = await facts.nowMs()
+  let me: Me = null
+  const out: (Session & { started: number })[] = []
+  for (const f of files) {
+    let s: Record<string, any>                                // eslint-disable-line @typescript-eslint/no-explicit-any
+    try {
+      s = JSON.parse((await facts.read(join(dir, f))) || '')
+    } catch {
+      continue
+    }
+    const pid = s.pid
+    if (!Number.isInteger(pid) || !(await facts.alive(pid))) continue
+    if (pid === ownPid) {
+      me = { name: s.name || '', sessionId: s.sessionId || '' }
+      continue
+    }
+    const name: string = s.name || ''
+    const cwd: string = s.cwd || ''
+    if (s.entrypoint === 'sdk-cli' || (s.kind || 'interactive') !== 'interactive' || name.startsWith('review ')) continue
+    if (state && (cwd.replace(/\/+$/, '') + '/').startsWith(state.replace(/\/+$/, '') + '/')) continue
+    const [repo, branch] = await facts.gitInfo(cwd)
+    const since = s.statusUpdatedAt || s.updatedAt || 0
+    out.push({ name, sessionId: s.sessionId || '', pid, cwd, repo, branch, status: s.status || '', for_s: Math.max(0, Math.floor((now - since) / 1000)),
+      socket: s.messagingSocketPath || '', started: s.startedAt || 0,
+      story: Boolean(repo) && [...storyRepos].some((r) => repo === r || r.endsWith('-' + repo) || repo.endsWith('-' + r)) })
+  }
+  // A resumed session leaves its old file behind, sometimes with that process still alive: never this session under
+  // another pid, and one entry per session, the newest
+  const mine = me?.sessionId
+  const newest = new Map<string, (typeof out)[number]>()
+  for (const e of out) {
+    const n = newest.get(e.sessionId)
+    if (e.sessionId && e.sessionId !== mine && (!n || e.started > n.started)) newest.set(e.sessionId, e)
+  }
+  const kept = out.filter((e) => !e.sessionId || (e.sessionId !== mine && newest.get(e.sessionId) === e))
+    .map(({ started: _, ...e }) => e)
+  kept.sort((a, b) => Number(!a.story) - Number(!b.story) || (a.for_s || 0) - (b.for_s || 0))
+  return [kept, me]
+}
+
+// The stories of this repo's local branches, for the board's Stories view: each branch's key leads to its story folder,
+// one row per story with its branches; the story shown is listed too when no branch has it. A session whose name
+// carries the story's key, a subtask's key or its code (API-013) is on that story; any other one is on the story of its
+// checked-out branch. The checked-out branch's story first, then by the newest commit; closed ones after. Returns the
+// rows and the branches with no story folder.
+export async function storyList(facts: Facts, tickets: Tickets, service: string, head: string, shown: string, local: string[],
+  sessions: Session[]): Promise<[StoryRow[], string[]]> {
+  const headKeys = new Set(keysIn(head))
+  const index = storyIndex(tickets)
+  const folders = new Map<string, string[]>()
+  const nofolder: string[] = []
+  for (const b of local) {
+    const keys = keysIn(b)
+    if (!keys.length) continue
+    const folder = keys.map((k) => index.get(k)).find(Boolean)
+    if (folder) folders.set(folder, [...(folders.get(folder) || []), b])
+    else nofolder.push(b)
+  }
+  if (shown && index.has(shown) && !folders.has(index.get(shown)!)) folders.set(index.get(shown)!, [])
+  type Row = StoryRow & { keys: Set<string>; names: Set<string>; rank: number }
+  const out: Row[] = []
+  let rank = 0
+  for (const [folder, branches] of folders) {
+    const name = basename(folder)
+    const files = tickets.files.get(folder) || []
+    const x = has(tickets, folder, name + '.xml') ? readXml(await facts.read(join(folder, name + '.xml'))) : null
+    const h1 = has(tickets, folder, 'WORK.md') ? ((await facts.read(join(folder, 'WORK.md'))) || '').split(/\r?\n/).find((l) => l.startsWith('# '))?.slice(2).trim() || '' : ''
+    const key = isKey(name) ? name : keysIn(h1)[0] || name
+    const title = plain(x?.summary || '') || plain(h1.replace(/^[A-Z][A-Z0-9]+-\d+\s*[—–-]\s*/, ''))
+    const code = /^([A-Z][A-Z0-9]*-\d+):/.exec(title)?.[1] || ''
+    const keys = new Set([key, ...(x?.subtasks || []), ...files.filter((f) => f.endsWith('.xml') && isKey(f.slice(0, -4))).map((f) => f.slice(0, -4))])
+    const status = x?.status || ''
+    out.push({ key, title, status, kind: (x?.type || '').toLowerCase(), subtasks: (x?.subtasks || []).length, branches, sessions: [],
+      this: [...keys].some((k) => headKeys.has(k)), shown: key === shown, closed: CLOSED.has(status.toLowerCase()),
+      keys, names: new Set([...keys, ...(code ? [code] : [])]), rank: branches.length ? rank : local.length })
+    rank += 1
+  }
+  // Sessions: by name first (several sessions share one folder, so one branch), else by their branch
+  const says = (text: string, k: string) => new RegExp('(?<![\\w-])' + escapeRe(k) + '(?!\\d)').test(text || '')
+  for (const sess of sessions) {
+    const named = out.filter((r) => [...r.names].some((k) => says(sess.name, k)))
+    const on = named.length ? named : out.filter((r) => sess.repo === service && keysIn(sess.branch || '').some((k) => r.keys.has(k)))
+    for (const r of on) if (!r.sessions.includes(sess.name)) r.sessions.push(sess.name)
+  }
+  const last = (key: string) => Number((key.match(/\d+/g) || ['0']).at(-1))
+  out.sort((a, b) => Number(a.closed) - Number(b.closed) || Number(!a.this) - Number(!b.this) || a.rank - b.rank || last(b.key) - last(a.key))
+  return [out.map(({ keys: _, names: __, rank: ___, ...r }) => r), nofolder]
+}
+
+const SLACK = /https:\/\/[\w.-]+\.slack\.com\/archives\/[A-Z0-9]+\/p\d+(?:\?[^\s)>\]`]*)?/g
+const trim = (s: string, chars: string) => s.replace(new RegExp('^[' + escapeRe(chars) + ']+|[' + escapeRe(chars) + ']+$', 'g'), '')
+
+// Slack thread links in the story folder's notes (WORK.md, SLACK-*.md, JIRA-*.md), each with its file and the words
+// around it. No Slack access: the links only.
+export async function slackLinks(facts: Facts, folder: string): Promise<SlackLink[]> {
+  const out: SlackLink[] = []
+  const seen = new Set<string>()
+  const files = ((await facts.list(folder)) || []).map((e) => e.name).filter((f) => f === 'WORK.md' || /^(SLACK|JIRA)-.*\.md$/.test(f)).sort()
+  for (const f of files) {
+    const text = await facts.read(join(folder, f))
+    for (const line of (text || '').split(/\r?\n/)) {
+      for (const url of line.match(SLACK) || []) {
+        if (seen.has(url)) continue
+        seen.add(url)
+        const words = trim(plain(line.split(url).join('').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')), ' -*:()[]<>')
+        out.push({ url, file: f, what: words.slice(0, 80) })
+      }
+    }
+  }
+  return out
+}

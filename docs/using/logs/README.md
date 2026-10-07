@@ -9,7 +9,7 @@ it happened. Read it when you need the exact history of a PR. Back to [Using the
 **Logs**, in the tabs row, opens the Logs sheet at **Events**; **Activity**, further along the row, opens it at
 **Activity**. So do **Logs** in the menu-bar panel and the app's **View → Logs** (⌘L). A sheet like Errors, over the
 dashboard; the line under its title names the file the open tab reads. The address `#logs/events`, `#logs/activity`
-or `#logs/errors` opens it at that tab.
+or `#logs/errors` opens it at that tab. Every tab shows the newest on top, and its foot says so: **newest first**.
 
 - **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, resolved comments. A row per event, with the
   icon of its kind, as in Recent: the event in bold (`web #81: new PR by lena · Move the footer`), under it the time,
@@ -17,17 +17,18 @@ or `#logs/errors` opens it at that tab.
   a PR opens it on GitHub. The tab says how many lines the file has.
 - **Activity**: what pr-watch did under your name: review passes, updates, settings changes. See
   [Activity](../activity/README.md).
-- **Errors**: every error as it happened, in time order: the icon by severity, the message, under it the time, the
+- **Errors**: every error as it happened, newest first: the icon by severity, the message, under it the time, the
   severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** sheet keeps one row
   per error with its count and Acknowledge: **Errors · 2 open**, at the right of the tabs, opens it.
 
 Events and Errors:
 
-- Grouped by day under **Today**, **Yesterday** or the day in full, newest at the bottom.
+- Grouped by day under **Today**, **Yesterday** or the day in full: the days newest first, in a day the newest row
+  first.
 - **Repo** and a text filter (Events: a PR number, a person, a word); **Severity** and **Source** (Errors). A tab's
   filters stay while another tab shows.
-- **Follow new lines**: new lines appear as they are written and the view stays at the bottom. Scrolling up pauses
-  it. **Show older** loads the lines before the last 1000.
+- New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
+  line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000.
 - **Show the file in Finder**: the file itself (`events.log`, `errors-history.log` in the state folder), to copy it
   or open it in another app. Only on the Mac itself.
 

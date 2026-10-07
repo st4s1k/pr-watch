@@ -2,6 +2,7 @@
 // GET /api/activity: actions.log, settings.log and the review passes, a page at a time, filtered on the server (Kind,
 // Repo; actions.log only grows); over the list the numbers of the week per kind of session and model
 // (ui/modelweek/). A review pass's row opens its PR, a settings change Settings, an update its release in What's new.
+// The foot, as the other tabs': how many in all (the filters aside) and "newest first"; the rest scrolls above it.
 const activityTab = (() => {
   const KINDS = {guard: ["Old Stale-main guard", "", "lock"], review: ["Review passes", "blue", "eye"],
     update: ["Updates", "green", "update"], config: ["Settings changed", "", "gear"]};
@@ -31,6 +32,8 @@ const activityTab = (() => {
       if (a.dataset.actOpen === "settings") deps.openSettings(); else deps.showWhatsNew();
     });
     deps.openRelease($("actList"));
+    const all = Object.values(data.kinds).reduce((sum, n) => sum + n, 0);   // the whole log, as the other tabs' feet
+    $("actFoot").textContent = `${all} ${all === 1 ? "action" : "actions"} · newest first`;
     const nav = $("actPager");
     nav.hidden = data.pages <= 1;
     nav.innerHTML = nav.hidden ? "" : deps.pagerHtml(data, "data-act-page");
@@ -61,11 +64,12 @@ const activityTab = (() => {
   // changed (the sheet's path line follows)}
   function mount(el, given) {
     deps = given;
-    el.innerHTML = `<div class="errbar">
+    el.innerHTML = `<div class="lscroll"><div class="errbar">
         <label>Kind <select id="actKind"><option value="">All</option></select></label>
         <label>Repo <select id="actRepo"><option value="">All</option></select></label></div>
       <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
-      <div id="actList" aria-live="polite"></div>`;
+      <div id="actList" aria-live="polite"></div></div>
+      <div class="lfoot"><span id="actFoot"></span></div>`;
     ["actKind", "actRepo"].forEach(id => $(id).onchange = () => { page = 1; load(); });
   }
   return {mount, load, row, data: () => data,

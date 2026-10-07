@@ -4117,7 +4117,7 @@ const TOUR = [[
     example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
       draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),
         author: {login: "alex-kim", name: "Alex Kim"}})}},
-  {at: "#logsBtn", title: "Logs.", text: "One sheet with three tabs. Events: what the watcher saw on GitHub, by day, new lines as they come. Activity: what pr-watch did under your name. Errors: every error as it happened."},
+  {at: "#logsBtn", title: "Logs.", text: "One sheet with three tabs, each newest on top. Events: what the watcher saw on GitHub, by day; new lines come in on top. Activity: what pr-watch did under your name. Errors: every error as it happened."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it. Each time one happened is in the Logs sheet, under Errors."},
   {at: "#activityBtn", title: "Activity.", text: "The Logs sheet at its Activity tab: everything pr-watch did under your name, review passes, updates, settings changes. On top, the numbers of the week per kind of session and model."},
   {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used. A rogue one is red: End it closes it."},

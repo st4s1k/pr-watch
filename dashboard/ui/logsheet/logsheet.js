@@ -1,15 +1,16 @@
 // ---------- Logs: one sheet with the tabs Events, Activity and Errors ----------
 // The maintainer: "events log needs a design overhaul btw, it shouldn't be a separate window, inconsistent with other
 // logs". Events: what the watcher saw on GitHub (events.log); Activity: what pr-watch did under your name
-// (ui/activity/); Errors: every error as it happened (errors-history.log). Events and Errors follow new lines
-// (ui/logfollow/), each row in Activity's style (ui/logrow/). The path line names the open tab's file. The Errors
-// sheet stays apart, the tracker (one row per error): the tab row links to it with its open count. Opens from the
-// header's Logs and Activity links, the panel's Logs row, the app's View > Logs (⌘L) and #logs/<tab> (#activity too).
+// (ui/activity/); Errors: every error as it happened (errors-history.log). Every tab newest on top; Events and Errors
+// take new lines on top as they come (ui/logfollow/), each row in Activity's style (ui/logrow/). The path line names
+// the open tab's file. The Errors sheet stays apart, the tracker (one row per error): the tab row links to it with its
+// open count. Opens from the header's Logs and Activity links, the panel's Logs row, the app's View > Logs (⌘L) and
+// #logs/<tab> (#activity too).
 const logSheet = (() => {
   const TABS = {events: "Events", activity: "Activity", errors: "Errors"};
   const TIPS = {events: "What the watcher saw on GitHub: new PRs, pushes, replies, resolved comments",
     activity: "What pr-watch did under your name: review passes, updates, settings changes",
-    errors: "Every error as it happened, in time order"};
+    errors: "Every error as it happened, newest first"};
   const SEVERITY = {critical: ["red", "error"], error: ["red", "error"], warning: ["amber", "error"], info: ["blue", "dot"]};
   const EVERY = 3000;                                   // a new line shows within 3 s
   const $ = id => document.getElementById(id);

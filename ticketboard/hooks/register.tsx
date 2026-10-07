@@ -287,7 +287,7 @@ export const register: Register = (on) => {
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
     look.surface = e.surface
     const cols = Math.max(60, e.props?.bodyColumns || e.viewport?.columns || 80)
-    Object.assign(sessionsView, { cols, offset: e.props?.scroll?.offset || 0 })   // where a wheel tick lands (scroll.ts)
+    Object.assign(sessionsView, { cols, offset: e.props?.scroll?.offset || 0, bodyRows: e.props?.scroll?.bodyRows || sessionsView.bodyRows })   // scroll.ts
     const context: Drawing = {
       el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal', palette: paletteFor(look.theme),
       frame: look.frame, spinning: [], onPress: (what) => press($, what),

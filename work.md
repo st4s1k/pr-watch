@@ -23,6 +23,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart." Once it is live,
    the pr-watch-dev session adds one line to the format note at the top of PR Watch's CHANGELOG.md: each entry is
    written to the writing-std skill.
+2. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
+   bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
+   stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
+   so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
+   passes in 0.1 s, so the stall is rare. Fix: write the text to a temp file and parse that file (Python reads the
+   path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
+   once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
+   no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
 
 ## Done
 

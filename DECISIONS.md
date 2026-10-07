@@ -141,3 +141,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   linked ticket's news is its status, assignee and comments only: another team's field moves (Rank, Roadmap) are left
   out. read.py keeps each link's words (`how`) and where a ticket hangs (`via`); no extra Jira calls.
 - **Status line** reads `⚠ ticketboard: API-3654 · 11/18 · 4271 waits merge · …`: Claude Code adds the `⚠` and name.
+- **0.20.0 the reader in TypeScript** (the maintainer: "I'm fine with the cost, 1800 lines is worth converting into a
+  filestructure with typescript"): read.py and its 71 tests are gone. The reader is `hooks/reader/`, eleven files of at
+  most 300 lines, run inside the mod: no Python and no Node to find. It reads through one `Facts` interface;
+  `reader/real.ts` implements it once over a small `Io` (run a program, read, write, list and stat a file, fetch, three
+  variables, the clock), which `hooks/facts.ts` builds from `$` and `tools/compare.mjs` from Node. gh answers are cached
+  30 s and Jira's 2 minutes in the temp folder, as before; one gh call at a time per module (read.py's lock across
+  processes is gone). Proof: on the fixture the board is read.py's to the last field, and on four real stories (API-018,
+  API-013, API-4546, API-3654) board and Jira card were the same as read.py's, after one fix (a Slack note's leading
+  "- "). Tests: read.py's tests moved over (`reader-*.test.ts`, against a fake made from the fixture, which
+  `tools/fixture.mjs` turns into a module since a test has no file system); the pane tests now answer the engine's own
+  calls (git, gh, find, ps, the files, Jira) from the fixture (`tests/engine.ts`), so they run the real reader end to
+  end. A press now hands its work back, so a test waits for it.

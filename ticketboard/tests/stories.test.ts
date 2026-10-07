@@ -1,17 +1,15 @@
 // Which story the board shows: the Stories view (rows/stories.ts) and a pick; and one key with a row per repo
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.ts'
-import type { BoardData, Data, StoryRow, Subtask } from '../hooks/model.ts'
-import { BOARD, command, fits, has, hasNot, lastRead, mount, opened, opens, said, start, stubs } from './kit.ts'
+import type { BoardData, StoryRow, Subtask } from '../hooks/model.ts'
+import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, start, stubs, type Calls } from './kit.ts'
+import { WORK } from './readkit.ts'
 
-// A closed story with a local branch, and a branch whose key has no story folder
-const CLOSED_130: StoryRow = { key: 'ABC-130', title: 'Retired export', status: 'Closed', kind: 'story', subtasks: 0, branches: ['feature/ABC-130-fix'],
-  sessions: [], this: false, shown: false, closed: true }
-const WORK_ONLY_120: StoryRow = { key: 'ABC-120', title: 'Archive invoices older than seven years', status: '', kind: '', subtasks: 0, branches: ['feature/ABC-120'],
-  sessions: [], this: false, shown: false, closed: false }
+const ABC_110 = ['/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-110.xml', '/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-111.xml']
+const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
 
 test('the stories view: s lists the stories of the local branches, each with its branches; a press shows its board; closed ones fold', async ($, on) => {
-  const { calls } = stubs(on, { board: { ...BOARD, stories: [...BOARD.stories, CLOSED_130] } })
+  const { calls } = stubs(on, { fake: FIXTURE.with({ local: [...FIXTURE.f.local!, 'feature/ABC-130-fix'] }) })   // a closed story's branch
   const ui = await opened($)
   await ui.press({ key: 'view-stories' })
   await has(ui, /^STORIES/)
@@ -27,23 +25,26 @@ test('the stories view: s lists the stories of the local branches, each with its
   await ui.press({ key: 'stories-closed' })
   expect(await ui.find({ key: 'pick-ABC-130' })).toBeDefined()
   await ui.press({ key: 'pick-ABC-110' })
-  expect(lastRead(calls).slice(-2)).toEqual(['--key', 'ABC-110'])
+  expect(shows(calls, 'ABC-110')).toBe(true)
   await has(ui, /^SUBTASK/)
+  await has(ui, /· {2}pinned$/)
 })
 
 test('picking the checked-out branch\'s own story follows the branch: no key is pinned', async ($, on) => {
-  const { calls } = stubs(on, { board: () => ({ ...BOARD, pinned: true }) })
+  const { calls } = stubs(on)
   await start($)
   await command($, 'ABC-110')
   const ui = await mount($)
+  await has(ui, /· {2}pinned$/)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-100' })
-  expect(lastRead(calls)).not.toContain('--key')
+  expect(shows(calls, 'ABC-100')).toBe(true)
+  await hasNot(ui, /· {2}pinned$/)
 })
 
 test('a pick is kept for the session: a reload or a resume shows the picked story again; back to branch forgets it', async ($, on) => {
   const saved = new Map<string, unknown>()
-  const { calls } = stubs(on, { store: saved, board: (argv) => ({ ...BOARD, pinned: argv.includes('--key') }) })
+  const { calls } = stubs(on, { store: saved })
   const ui = await opened($)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
@@ -51,42 +52,47 @@ test('a pick is kept for the session: a reload or a resume shows the picked stor
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'follow-branch' })
   expect(saved.get('pick:s-own')).toBe('')
-  expect(lastRead(calls)).not.toContain('--key')
+  expect(shows(calls, 'ABC-100')).toBe(true)
 })
 
 test('a new start reads the kept pick once it knows which session it is', async ($, on) => {
   const saved = new Map<string, unknown>([['pick:s-own', 'ABC-110']])
-  const { calls } = stubs(on, { store: saved, board: (argv) => ({ ...BOARD, pinned: argv.includes('--key') }) })
+  const { calls } = stubs(on, { store: saved })
   await start($)
   await command($)
-  expect(lastRead(calls).slice(-2)).toEqual(['--key', 'ABC-110'])
+  expect(shows(calls, 'ABC-110')).toBe(true)
   await command($, 'ABC-100')                                  // a key given later wins, and is kept
   expect(saved.get('pick:s-own')).toBe('ABC-100')
 })
 
 test('a story with no board keeps the pick and says why', async ($, on) => {
-  let answer: Data = { ...BOARD, stories: [...BOARD.stories, WORK_ONLY_120] }
-  const { calls } = stubs(on, { board: () => answer })
+  const { calls, world } = stubs(on)
   const ui = await opened($)
   await ui.press({ key: 'view-stories' })
-  answer = { ok: false, service: 'acme-invoices', why: 'no story folder for ABC-120', stories: BOARD.stories }
-  await ui.press({ key: 'pick-ABC-120' })
-  expect(calls.toasts.at(-1)).toBe('No board for ABC-120: no story folder for ABC-120')
-  expect(lastRead(calls)).not.toContain('--key')    // read again as before
+  world.fake = FIXTURE.with({}, Object.fromEntries(ABC_110.map((p) => [p, null])))   // its exports gone meanwhile
+  await ui.press({ key: 'pick-ABC-110' })
+  expect(calls.toasts.at(-1)).toBe('No board for ABC-110: no story folder for ABC-110')
+  expect(shows(calls, 'ABC-100')).toBe(true)                  // read again as before
   await has(ui, /^STORIES/)
 })
 
-test('with no story on the branch, /ticketboard opens the stories to pick one', async ($, on) => {
-  const { calls } = stubs(on, { board: { ok: false, service: 'acme-invoices', why: 'no ticket key on this branch', stories: BOARD.stories } })
+test('a key with no story folder says why and opens the stories to pick one', async ($, on) => {
+  const { calls } = stubs(on)
   await start($)
-  await command($)
+  await command($, 'ABC-500')
   expect(calls.opened).toEqual(['ticketboard'])
-  expect(calls.toasts).toEqual(['No ticket board: no ticket key on this branch'])
+  expect(calls.toasts).toEqual(['No ticket board: no story folder for ABC-500'])
   const ui = await mount($)
   await has(ui, /^STORIES/)
   await ui.press({ key: 'view-board' })
-  await has(ui, 'no ticket key on this branch')
-  expect(await ui.find({ key: 'view-stories' })).toBeDefined()
+  await has(ui, /^ABC-100$/)
+})
+
+test('with no story on any branch, /ticketboard says why and opens nothing', async ($, on) => {
+  const { calls } = stubs(on, { fake: FIXTURE.with({ head: 'main', local: ['main', 'feature/ABC-98'] }) })
+  await start($)
+  await command($)
+  expect([calls.opened, calls.toasts]).toEqual([[], ['No ticket board: no story folder for ABC-98']])
 })
 
 test('every stories row fits, the title keeps room, and back to branch shows only on a pick', () => {
@@ -109,7 +115,7 @@ test('every stories row fits, the title keeps room, and back to branch shows onl
   expect(keys({ ...BOARD, pinned: true })).toEqual(['view-board', 'follow-branch', 'refresh'])
 })
 
-// One key with branches in two repos (read.py reads every repo with a branch of the key)
+// One key with branches in two repos (the reader reads every repo with a branch of the key)
 const home102 = BOARD.subtasks.find((s) => s.key === 'ABC-102')!
 const platform102: Subtask = { ...home102, id: 'ABC-102@platform', part: 'platform', repo: '/work/acme-platform', current: false, active: false,
   steps: home102.steps.map((st) => ({ ...st, fact: ({ 'Hand over': 'PR #360 into main · CI passed', Merged: '' } as Record<string, string>)[st.name] ?? st.fact })),
@@ -137,11 +143,17 @@ test('a key in two repos: a row each, the repo before the title, each opens alon
 })
 
 test('a press on the second repo\'s row opens that row only; its PR opens', async ($, on) => {
-  const { calls } = stubs(on, { board: TWO_REPOS })
+  // ABC-102 in invoices and platform: Where names both, and platform has its branch and PR #360
+  const fake = FIXTURE.edit(WORK, (t) => t.replace('| ABC-102 | Publish revision from invoices.revision | dev.one | invoices |',
+    '| ABC-102 | Publish revision from invoices.revision | dev.one | invoices, platform |')).with({
+    refs: { ...FIXTURE.f.refs, 'acme-platform': ['feature/ABC-102', 'feature/ABC-101', 'main'] },
+    repo_prs: { 'acme-platform': { ...FIXTURE.f.prs, 'feature/ABC-102': { number: 360, state: 'OPEN', baseRefName: 'main', title: '[ABC-102] Schema half',
+      url: 'https://github.example/acme/acme-platform/pull/360' } } } })
+  const { calls } = stubs(on, { fake })
   const ui = await opened($)
   await ui.press({ key: 'row-ABC-102@platform' })
   await ui.press({ key: 'pr-ABC-102@platform-360' })
   expect(opens(calls)).toEqual(['https://github.example/acme/acme-platform/pull/360'])
-  await has(ui, 'PR #360 into main · CI passed')
+  await has(ui, 'PR #360 into main')
   await hasNot(ui, 'PR #152 into feature/ABC-99 · CI running')
 })

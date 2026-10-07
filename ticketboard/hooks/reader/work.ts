@@ -1,6 +1,6 @@
 // A story's WORK.md as the ticket-workflow skill writes it (its section "What the ticket board reads" is the contract):
 // the heading, the subtask table, the blocker, the build order, Done, In progress, Todo per subtask, Acceptance. Pure.
-import { firstClause, keysIn, plain } from './words.ts'
+import { firstClause, keysIn, plain, trimChars } from './words.ts'
 
 export type Bullet = { text: string; box: boolean | null; more: string[]; full: string; loose?: boolean }
 export type TodoBlock = { heading: string; items: Bullet[]; notes: string[]; base: string; text: string }
@@ -107,14 +107,6 @@ export function ranges(ns: number[]): string {
     i = j + 1
   }
   return 'AC ' + out.join(', ')
-}
-
-const trimChars = (s: string, chars: string) => {
-  let a = 0
-  let b = s.length
-  while (a < b && chars.includes(s[a]!)) a += 1
-  while (b > a && chars.includes(s[b - 1]!)) b -= 1
-  return s.slice(a, b)
 }
 
 function blocker(secs: [string, string[]][]): Work['blocker'] {

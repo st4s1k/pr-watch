@@ -81,7 +81,7 @@ export function registerChannels(on: On) {
   // Outermost (registered first): register.tsx's own start runs inside next and says whether this is a service repo
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const result = await next(e)
-    if (!board.reader) return result
+    if (!board.service) return result
     try {
       channels.auto = (await $.store.get(AUTO_KEY)) === true
     } catch {
@@ -104,7 +104,7 @@ export function registerChannels(on: On) {
 
   // A join, an open or a write to a channel file in this session: note it, and read again once the call is done
   on('tool.call', async ($, e, next) => {
-    if (!board.reader) return next(e)
+    if (!board.service) return next(e)
     const changed = note(fromToolCall(e.tool, e))
     const result = await next(e)
     if (changed) wire.refresh()
@@ -112,7 +112,7 @@ export function registerChannels(on: On) {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (board.reader && note(fromUserText(e.text))) wire.refresh()
+    if (board.service && note(fromUserText(e.text))) wire.refresh()
     return next(e)
   })
 }

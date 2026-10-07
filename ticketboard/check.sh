@@ -1,7 +1,7 @@
 #!/bin/bash
 # check.sh: every check of ticketboard in one run: its tests (claude plugin test), the type check (tsc), the plugin
-# check (claude plugin validate) and the reader's tests (read.py, Python's unittest). One line each; a failed one shows
-# the end of its output. Exits 0 when all passed.
+# check (claude plugin validate), and that the fixture modules the tests import are current (tools/fixture.mjs). One
+# line each; a failed one shows the end of its output. Exits 0 when all passed.
 set -u
 D=$(cd "$(dirname "$0")" && pwd)
 failed=""; skipped=""
@@ -22,6 +22,6 @@ else
   run types tsc -p "$D" --noEmit
 fi
 run plugin claude plugin validate "$D"
-run reader python3 "$D/tests/test_read.py"
+run fixture node "$D/tools/fixture.mjs" --check
 [ -z "$failed" ] && { echo "ALL CHECKS PASSED$skipped"; exit 0; }
 echo "FAILED:$failed"; exit 1

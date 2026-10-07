@@ -1,18 +1,18 @@
-// What the board's tests share: the stubs that stand for the engine (process.run answers read.py's --probe, --json and
-// --jira from the ABC-100 fixture), the pane mounted as a surface draws it, and a few reads of the laid-out rows.
+// What the board's tests share: the stubs that stand for the engine (the reader's git, gh, files and Jira answered from
+// the ABC-100 fixture by tests/engine.ts), the pane mounted as a surface draws it, and a few reads of the laid-out rows.
 // Nothing real runs.
 import { expect, mock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Engine, Mounted } from 'claude-code/testing'
 import { board, cardWidth, innerWidth, rowWidth, type View } from '../hooks/lines.ts'
-import type { BoardData, Data, Jira } from '../hooks/model.ts'
+import type { BoardData } from '../hooks/model.ts'
 import type { BoardNode, Row } from '../hooks/rows/text.ts'
+import { answerFrom, type World } from './engine.ts'
+import { CWD, FakeFacts } from './fakefacts.ts'
 import BOARD from './fixture/board.js'
 
-export { BOARD }
-export const CWD = '/work/acme-invoices'
-export const PROBE = { service: 'acme-invoices', key: 'ABC-102', branch: 'feature/ABC-102' }
-export const NOT_A_SERVICE = { service: null, key: null }
+export { BOARD, CWD, FakeFacts }
+export const FIXTURE = new FakeFacts()
 
 export const pane = (columns: number) => ({
   plugin: 'ticketboard',
@@ -23,7 +23,8 @@ export const pane = (columns: number) => ({
 }) as const
 
 type Options = {
-  probe?: object; board?: Data | ((argv: string[]) => Data); placed?: boolean; store?: Map<string, unknown>; sendFails?: string; jira?: Jira
+  fake?: FakeFacts; state?: string; watching?: string[]; messages?: object[]
+  placed?: boolean; store?: Map<string, unknown>; sendFails?: string
 }
 export type Calls = {
   sends: { to: unknown; text: string }[]; commands: string[]; prompts: string[]; blits: string[]; runs: string[][]
@@ -33,8 +34,10 @@ export type Calls = {
 export function stubs(on: On, opts: Options = {}) {
   const calls: Calls = { sends: [], commands: [], prompts: [], blits: [], runs: [], registered: [], tools: [], status: [], toasts: [], opened: [] }
   const clock = mock.clock(on)
-  const ran = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }) as never
+  const world: World = { fake: opts.fake || FIXTURE, state: opts.state, watching: opts.watching, written: new Map() }
+  answerFrom(on, world, calls.runs, () => clock.now())
   on('session.start', ($, e) => ({ cwd: e.cwd }) as never)
+  on('session.messages', () => ({ value: opts.messages || [] }) as never)
   on('command.register', ($, e) => {
     calls.registered.push(e.name)
     return { value: undefined } as never
@@ -42,13 +45,6 @@ export function stubs(on: On, opts: Options = {}) {
   on('tool.register', ($, e) => {
     calls.tools.push(e.name)
     return { value: undefined } as never
-  })
-  on('process.run', ($, e) => {
-    calls.runs.push([...e.argv])
-    const data = typeof opts.board === 'function' ? opts.board([...e.argv]) : opts.board
-    const answer = e.argv.includes('--probe') ? (opts.probe || PROBE) : e.argv.includes('--jira') ? (opts.jira || { ...BOARD.jira, story: 'ABC-100' })
-      : e.argv.includes('--json') ? (data || BOARD) : null
-    return ran(answer ? JSON.stringify(answer) : '')
   })
   on('ui.status', ($, e) => {
     calls.status.push(e.text)
@@ -87,7 +83,7 @@ export function stubs(on: On, opts: Options = {}) {
     calls.opened.push(e.id)
     return { value: opts.placed === false ? { isPlaced: false, reason: '100 columns, 144 needed unasked' } : { isPlaced: true } } as never
   })
-  return { calls, clock }
+  return { calls, clock, world }
 }
 
 // The engine's own calls, as a person or Claude makes them
@@ -108,7 +104,14 @@ export type Ui = Awaited<ReturnType<typeof mount>>
 export const has = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const hasNot = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeUndefined()
 export const opens = (calls: Calls) => calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
-export const lastRead = (calls: Calls) => calls.runs.filter((r) => r.includes('--json')).at(-1) || []
+// Until `done` says so: the clock moved on a little at a time, so a read a timer started can finish (it awaits many
+// engine calls); at most `ms`
+export async function settle(clock: { advance: (ms: number) => Promise<void> }, done: () => boolean, ms = 2000) {
+  for (let t = 0; t < ms && !done(); t += 10) await clock.advance(10)
+}
+
+// GitHub asked: the gh calls made so far (the reader caches them 30 s; a fresh read asks again)
+export const ghAsked = (calls: Calls) => calls.runs.filter((r) => r[0] === 'gh').length
 
 // Reads of the laid-out board: a card by key, a row's text (button labels in place)
 export const cardOf = (nodes: BoardNode[], key: string): Row[] => {

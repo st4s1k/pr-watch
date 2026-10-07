@@ -1,0 +1,68 @@
+<!doctype html><html data-theme="springnight"><head><meta charset="utf-8"><title>stageact</title><style>:root { --bg:#1b1f23; --panel:#23292d; --line:#343c41; --text:#e8eded; --muted:#a2adb0; --blue:#6cb8ff; --green:#86d66a; }
+body { background: #0c0e10; color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; }
+.sheet { padding: 28px 32px; max-width: 760px; }
+h1 { font-size: 17px; font-weight: 650; margin: 0 0 18px; }
+.opt { background: linear-gradient(180deg, #252b2f, #1e2327); border: 1px solid #30383d; border-radius: 12px; padding: 14px 18px 12px; margin-bottom: 14px; }
+.opt.rec { border-color: rgba(108,184,255,.45); box-shadow: 0 0 0 1px rgba(108,184,255,.15); }
+.lab { font-weight: 650; font-size: 14px; }
+.cap { color: var(--muted); font-size: 12.5px; margin: 3px 0 10px; }
+.foot { color: var(--muted); font-size: 12.5px; }
+.sl { list-style: none; display: flex; margin: 6px 0 2px; padding: 0; }
+.sl li { flex: 1; position: relative; text-align: center; font-size: 12px; color: var(--muted); }
+.sl li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+.sl li:first-child::before { display: none; }
+.sl li.done::before, .sl li.now::before { background: var(--green); }
+.sl .p { position: relative; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0 auto 5px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); font-size: 11px; font-weight: 800; color: #0d1a08; }
+.sl .p.g { background: var(--green); border-color: var(--green); }
+.sl b { display: block; font-weight: 600; color: var(--text); }
+.sl li.now b { color: var(--blue); }
+.sl li.wait b { color: var(--muted); font-weight: 500; }
+.sl small { display: block; font-size: 11.5px; }
+/* today */
+.p.ring { border-color: var(--blue); color: var(--blue); }
+.spin { width: 12px; height: 12px; animation: turn 1s linear infinite; }
+.spin.off { margin-right: 5px; margin-bottom: 2px; }
+@keyframes turn { to { transform: rotate(360deg); } }
+/* 1 pulse */
+.p.solid:not(.g) { background: var(--blue); border-color: var(--blue); }
+.p.pulse::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--blue); animation: breathe 2s ease-out infinite; }
+@keyframes breathe { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.1); opacity: 0; } }
+/* 2 flow */
+.p.glow { box-shadow: 0 0 0 3px rgba(108,184,255,.18), 0 0 12px rgba(108,184,255,.7); }
+.sl li.flow::before { background: linear-gradient(90deg, var(--green) 0%, var(--green) 30%, transparent 30%) ; }
+.sl li.flow::after { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; z-index: 0;
+  background: repeating-linear-gradient(90deg, rgba(108,184,255,.15) 0 6px, var(--blue) 6px 12px); background-size: 24px 2px; animation: flow .8s linear infinite;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 40%); mask: linear-gradient(90deg, transparent, #000 40%); }
+@keyframes flow { to { background-position: 24px 0; } }
+/* 3 steps ring */
+.p.steps { border: 0; background: var(--panel); width: 26px; height: 26px; margin-top: -3px; margin-bottom: 2px; }
+.p.steps::after { content: ""; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 8px rgba(108,184,255,.8); }
+.p.steps svg { width: 26px; height: 26px; }
+.p.steps path { fill: none; stroke-width: 3.6; stroke-linecap: round; }
+.p.steps .d { stroke: var(--blue); }
+.p.steps .c { stroke: var(--blue); animation: glowc 1.6s ease-in-out infinite; }
+.p.steps .w { stroke: #56636a; }
+@keyframes glowc { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style></head><body><div class="sheet">
+<h1>A running step: what shows it is busy</h1>
+
+<div class="opt"><div class="lab">Today: the spinner, off centre</div>
+<div class="cap">The text spinner keeps its right margin inside the circle. Fix either way: no margin there.</div>
+<ol class="sl"><li class="done"><span class="p solid g">✓</span><b>Next check</b><small>seen</small></li><li class="done"><span class="p solid g">✓</span><b>Queue</b><small>taken</small></li><li class="done"><span class="p solid g">✓</span><b>Get code</b><small>f503b2e</small></li><li class="now"><span class="p ring"><svg class="spin off" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><b>Review</b><small>reading · 6 min</small></li><li class="wait"><span class="p"></span><b>Result</b><small>&nbsp;</small></li></ol></div>
+
+<div class="opt"><div class="lab">1 · A soft pulse</div>
+<div class="cap">A solid blue point; a ring breathes out of it every 2 s. Calm, says "working", nothing turns.</div>
+<ol class="sl"><li class="done"><span class="p solid g">✓</span><b>Next check</b><small>seen</small></li><li class="done"><span class="p solid g">✓</span><b>Queue</b><small>taken</small></li><li class="done"><span class="p solid g">✓</span><b>Get code</b><small>f503b2e</small></li><li class="now"><span class="p solid pulse"></span><b>Review</b><small>reading · 6 min</small></li><li class="wait"><span class="p"></span><b>Result</b><small>&nbsp;</small></li></ol></div>
+
+<div class="opt"><div class="lab">2 · Flow into the step</div>
+<div class="cap">The line into the running step carries light toward it, like work arriving. The point is solid with a glow.</div>
+<ol class="sl"><li class="done"><span class="p solid g">✓</span><b>Next check</b><small>seen</small></li><li class="done"><span class="p solid g">✓</span><b>Queue</b><small>taken</small></li><li class="done"><span class="p solid g">✓</span><b>Get code</b><small>f503b2e</small></li><li class="now flow"><span class="p solid glow"></span><b>Review</b><small>reading · 6 min</small></li><li class="wait"><span class="p"></span><b>Result</b><small>&nbsp;</small></li></ol></div>
+
+<div class="opt rec"><div class="lab">3 · The review's own steps in its ring (recommended)</div>
+<div class="cap">The ring is cut in six, one per step of the review (the reviewing card's six). Done steps blue, the current one breathes. It says how far along, not only "busy".</div>
+<ol class="sl"><li class="done"><span class="p solid g">✓</span><b>Next check</b><small>seen</small></li><li class="done"><span class="p solid g">✓</span><b>Queue</b><small>taken</small></li><li class="done"><span class="p solid g">✓</span><b>Get code</b><small>f503b2e</small></li><li class="now"><span class="p steps"><svg viewBox="0 0 24 24"><path class="d" d="M13.10 3.07 A9 9 0 0 1 19.19 6.58"/><path class="d" d="M20.28 8.48 A9 9 0 0 1 20.28 15.52"/><path class="c" d="M19.19 17.42 A9 9 0 0 1 13.10 20.93"/><path class="w" d="M10.90 20.93 A9 9 0 0 1 4.81 17.42"/><path class="w" d="M3.72 15.52 A9 9 0 0 1 3.72 8.48"/><path class="w" d="M4.81 6.58 A9 9 0 0 1 10.90 3.07"/></svg></span><b>Review</b><small>reading · step 3 of 6</small></li><li class="wait"><span class="p"></span><b>Result</b><small>&nbsp;</small></li></ol></div>
+
+<p class="foot">With "reduce motion" on, nothing moves in any of them: the pulse and flow stand still, the ring keeps its filled steps.</p>
+</div>
+</body></html>

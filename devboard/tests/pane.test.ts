@@ -135,8 +135,8 @@ test('reduced motion: nothing on the board moves', async ($, on) => {
 test('a read that fails says why, in the pane and the status line', async ($, on) => {
   const { calls } = stubs(on, [RUNNING], { fail: 'gone' })
   const ui = await opened($)
-  await has(ui, "✕ could not read the runners' state: no read in /fixture/read.json")
-  expect(calls.status.at(-1)).toBe("could not read the runners' state: no read in /fixture/read.json")
+  await has(ui, "✕ Could not read the runners' state: no read in /fixture/read.json")
+  expect(calls.status.at(-1)).toBe("Could not read the runners' state: no read in /fixture/read.json")
 })
 
 test('Pause runs run-queue.sh pause and the banner shows at once', async ($, on) => {

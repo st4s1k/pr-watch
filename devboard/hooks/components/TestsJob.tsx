@@ -6,7 +6,7 @@ import { plural, shortTest, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
-import { spinner } from '../ui/segs.ts'
+import { NOT_READ, spinner, startWith } from '../ui/segs.ts'
 import { Journey } from './Flight.tsx'
 
 type TestsJobProps = { job?: Job | null; width: number; onLog?: () => void }
@@ -26,7 +26,7 @@ function result(j: Job, iw: number) {
   if (j.result !== 'failed') return []
   const n = j.failed.length
   const inQueue = j.failed.filter((f) => f.queued || f.already).length      // queued now, or by an earlier release
-  const what = !n ? 'nothing named · see the suite log' : n + ' failed → ' + plural(inQueue, 'bug item') + ' queued'
+  const what = !n ? 'nothing named · see the suite log' : n + ' failed · ' + plural(inQueue, 'bug item') + ' queued'
   const shown = j.failed.slice(0, 3)
   return [<Line key="t-r" width={iw} right={right} segs={[{ t: '✕', c: 'error', b: true }, { t: ' ' + j.tag + ' failed', c: 'error', b: true }]} />,
     <Line key="t-r2" width={iw} segs={[{ t: what, c: 'error' }]} />,
@@ -57,7 +57,7 @@ export function TestsJob({ job: j, width, onLog }: TestsJobProps) {
     return (
       <BoardCard key="tests" width={width}>
         <Eyebrow key="t-h" width={iw} title="Tests job" extra="the full suite on each release" />
-        <Line key="t-none" width={iw} segs={[{ t: 'progress.py says nothing of it yet', d: true }]} />
+        <Line key="t-none" width={iw} segs={[NOT_READ]} />
       </BoardCard>
     )
   }
@@ -68,7 +68,7 @@ export function TestsJob({ job: j, width, onLog }: TestsJobProps) {
       <BoardCard key="tests" width={width} edge="warning">
         <Eyebrow key="t-h" width={iw} title="Tests job" extra="not running" tone="warning" buttons={logButton(j, onLog)} />
         <Line key="t-off" width={iw} segs={[{ t: 'New releases go untested.', c: 'warning' }]} />
-        <Line key="t-start" width={iw} segs={[{ t: 'run-queue.sh start' }, { t: ' starts it.', c: 'inactive' }]} />
+        <Line key="t-start" width={iw} segs={startWith('Start it')} />
         {j.stopped ? <Line key="t-stop" width={iw} segs={[{ t: 'It stopped during ' + j.tag + '.', d: true }]} /> : null}
         {done}
       </BoardCard>

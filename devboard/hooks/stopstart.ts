@@ -10,8 +10,9 @@ import { board, PANE, paths, statusText } from './state.ts'
 export const NOW = 'Stop now'
 export const AFTER = 'After the current items'
 const CANCEL = 'Cancel'
-export const STOP_QUESTION = 'Stop everything the dev flow runs? Stop now: every runner session ends; a push or release ' +
-  'under way finishes first. After the current items: each loop finishes its item first. Your own sessions stay.'
+export const STOP_QUESTION = 'Stop everything the development flow runs? Stop now: every runner session ends, but a push or ' +
+  'release under way finishes first. After the current items: everything that runs finishes its item first. ' +
+  'Your own sessions stay.'
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 

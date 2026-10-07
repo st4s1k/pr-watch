@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { WIDE } from '../hooks/components/Board.tsx'
 import type { Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BY_YOU, EVERY, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER, STOPPING_NOW, STUCK,
+import { BY_YOU, EVERY, GATED, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER, STOPPING_NOW, STUCK,
   WATCHED } from './fixtures.ts'
 import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, said, stubs } from './kit.tsx'
 
@@ -59,6 +59,7 @@ test('banners: red when the runner stopped, amber when it stops after this item,
   expect(edgeOf(must(board(STOPPING, 80), 'banner'))).toBe('warning')
   expect(find(board(SHIPPING, 80), 'banner')).toBeUndefined()
   expect(find(board(STOPPED, 80), 'b-f0')).toBeUndefined()            // its failed tests are in Stuck now
+  expect(said(must(red, 'b1'))).toBe(' ✕  The runner stopped at 00:37. Start it again with run-queue.sh start.')   // what to do, not cut
   expect(find(board(SHIPPING, 80), 'states')).toBeDefined()
   const { calls } = stubs(on, [STOPPED])
   const ui = await opened($)
@@ -71,6 +72,7 @@ test('stopping: the amber banner and the next build held', async ($, on) => {
   const { calls } = stubs(on, [STOPPING])
   const ui = await opened($, 140)
   await has(ui, 'The runner stops after this item.')
+  expect(said(must(board(STOPPING, 80), 'b1'))).toBe(' ‖  The runner stops after this item. Then start it with run-queue.sh start.')   // not cut
   await has(ui, ' runner: stopping')
   await has(ui, ' Next build held: ')
   expect(calls.status.at(-1)).toMatch(/^‖ stops after this item · release /)
@@ -107,16 +109,17 @@ test('paused: an amber banner says by whom and until when, the top button says R
 test('stopped by you: an amber banner, never red; the top line says Start once it ended, all three while it stops', () => {
   const ended = must(board(STOPPED_BY_YOU, 80), 'banner')
   expect(edgeOf(ended)).toBe('warning')
-  expect(said(ended)).toBe(' ■  Stopped by you at 18:03. Nothing runs until Start.Start builds the interrupted items again from scratch.' +
+  expect(said(ended)).toBe(' ■  Stopped by you at 18:03. Press Start to go on.Start builds the interrupted items again from scratch.' +
     'Kept: the queues, the inbox, the logs, the branches of interrupted builds.')
   expect(said(ended)).not.toMatch(/runner stopped|The runner stopped/)
   expect(labels(board(STOPPED_BY_YOU, 80), 'head')).toEqual(['Start'])
+  expect(said(must(board(STOPPED_BY_YOU, 60), 'b1'))).toBe(' ■  Stopped by you at 18:03. Press Start to go on.')   // not cut at 60
   expect(said(must(board(STOPPING_NOW, 80), 'banner'))).toMatch(/Stopping now \(pressed at 18:02\)\. Waits for a push or release under way\./)
   const after = must(board(STOPPING_AFTER, 140), 'banner')
   expect(said(after)).toMatch(/Stopping after the current items \(pressed at 18:02\)\. Waits for the bug runner, the tests job, on their items\./)
   expect(said(after)).toMatch(/runner: stopped by you/)                  // amber: its own stop is no alarm
   for (const d of [STOPPING_NOW, STOPPING_AFTER]) expect(labels(board(d, 80), 'head')).toEqual(['Pause', 'Stop', 'Start'])
-  expect(statusLine(STOPPED_BY_YOU)).toBe('■ stopped by you at 18:03 · Start starts it all again')
+  expect(statusLine(STOPPED_BY_YOU)).toBe('■ stopped by you at 18:03 · press Start to go on')
   expect(statusLine(STOPPING_NOW)).toBe('■ stopping now · waits for a push or release under way')
   expect(statusLine(STOPPING_AFTER)).toMatch(/^■ stopping after the current items · waits for the bug runner/)
 })
@@ -127,9 +130,9 @@ test('a planned restart is no mark: the states line says it restarts, no amber b
   expect(said(must(board(d, 80), 'states'))).toMatch(/runner: restarts after this item/)
 })
 
-test('the status line says a pause by the gate, and a build as the pane does', () => {
-  const paused = { ...RUNNING, runner: { ...RUNNING.runner, paused: { until: 'Tue 14:00', next_look: '11:02' } } }
-  expect(statusLine(paused)).toBe('◐ paused by the usage gate until about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
+test('the status line and the banner say a pause by the gate, and a build as the pane does', () => {
+  expect(statusLine(GATED)).toBe('◐ paused by the usage gate until about Tue 14:00 · build █████───── 15/~30 min · release ~12:10 · week 20 %')
+  expect(said(must(board(GATED, 80), 'b1'))).toMatch(/^ ◐  The usage gate pauses builds until about Tue 14:00 · looks again 11:02/)
 })
 
 test('Show opens the sessions in two groups with End on the runner\'s own, none of PR Watch\'s; Log opens the log', async ($, on) => {

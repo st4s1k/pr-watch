@@ -169,5 +169,11 @@ resume) or named by hand. The names come from Claude Code's own records, `~/.cla
   latest release once a day when online, before a check and never during one), the plugin check, the Python
   parts' unittest and the runner's parts in TypeScript (`node --test runner/ts/tests/*.test.mjs`: the plugin's tests
   cannot import from outside devboard/); a failed type check names the TypeScript version that raised it.
+- Its words follow `specs/writing-std.md` (the maintainer, 2026-10-07: "you can apply those standards to the mods as
+  well and skills, their outputs or displays"): what it draws, its toasts, its status line, its questions, /progress
+  and board/progress.py's lines. A control says what it does, one word for one thing, an error says what to do next.
+  A line stays as short as it was: the board cuts a line, never wraps it. The queue.log lines it shows stay as the
+  runner writes them, because its readers read them word for word. `tests/writing.test.ts` runs the standard's
+  sentence check (no sentence over 25 words, `tests/sentences.ts`) on every state the board draws.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.

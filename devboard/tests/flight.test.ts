@@ -51,10 +51,10 @@ test('the bug runner: its own In flight, a stage a line, and its state in words'
   expect(findAll(must(card, 'st-bug-Release'), 'Raster')[0]?.props?.key).toBe('spin-bug-release')
   expect(moving.find((m) => m.key === 'spin-bug-release')?.draw).toEqual({ kind: 'spin' })
   expect(said(must(card, 'bf-next'))).toMatch(/^◐ Next bug: Bug number 2 +2 of ~15 min$/)
-  expect(texts(must(board(RUNNING, 95), 'bug-flight')).join('|')).toBe('BUGS IN FLIGHT|  waiting for a bug|No bug in its list. It looks at main every 5 min.')
+  expect(texts(must(board(RUNNING, 95), 'bug-flight')).join('|')).toBe('BUGS IN FLIGHT|  waiting for a bug|No bug queued. It looks at main every 5 min.')
   const stopped = must(board({ ...RUNNING, bugs: BUGS_STOPPED }, 95), 'bug-flight')
   expect(edgeOf(stopped)).toBe('error')
-  expect(texts(stopped).join('|')).toMatch(/stopped at 01:40\|why   \|the build session did not finish\|on    \|Bug number 2\.\|run-queue.sh start\| starts it again\./)
+  expect(texts(stopped).join('|')).toMatch(/stopped at 01:40\|why   \|the build session did not finish\|on    \|Bug number 2\.\|Start it again with \|run-queue\.sh start\|\./)
   expect(edgeOf(must(board({ ...RUNNING, bugs: BUGS_OFF }, 95), 'bug-flight'))).toBe('warning')
   expect(said(must(board(RUNNING, 95), 'states'))).toMatch(/runner: running   ● bug runner: waiting for a bug   ● watchdog on/)
   expect(statusLine({ ...SHIPPING, bugs: BUGS_BUILDING })).toBe('release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %')
@@ -82,8 +82,8 @@ test('the tests job: passed with how long and when; idle waits for the next rele
   expect(texts(must(board(RUNNING, 95), 'tests')).slice(0, 4).join('|')).toBe('TESTS JOB|  waits for the next release|✓| v1.72.2 passed')
   const off = must(board(STOPPED, 95), 'tests')
   expect(edgeOf(off)).toBe('warning')
-  expect(texts(off).filter((t) => t.trim()).slice(0, 5).join('|'))
-    .toBe('TESTS JOB|  not running|New releases go untested.|run-queue.sh start| starts it.')
+  expect(texts(off).filter((t) => t.trim()).slice(0, 6).join('|'))
+    .toBe('TESTS JOB|  not running|New releases go untested.|Start it with |run-queue.sh start|.')
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB_OFF, result: null, stopped: true, tag: 'v1.72.3' } }, 95), 't-stop')))
     .toBe('It stopped during v1.72.3.')
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB, result: null, tag: '' } }, 95), 't-none'))).toBe('Nothing tested yet.')
@@ -93,7 +93,7 @@ test('a failed tests job run shows in red: its tests and the bug items queued, i
   const { calls } = stubs(on, [FAILING])
   const ui = await opened($, 140)
   expect((await ui.find({ type: 'Text', text: ' v1.72.3 failed' }))?.props.color).toBe('error')
-  expect((await ui.find({ type: 'Text', text: '1 failed → 1 bug item queued' }))?.props.color).toBe('error')
+  expect((await ui.find({ type: 'Text', text: '1 failed · 1 bug item queued' }))?.props.color).toBe('error')
   await has(ui, '  test_a_hidden_page_runs_nothing')
   await has(ui, 'queued')
   await has(ui, '41 min · 11:46')
@@ -101,12 +101,12 @@ test('a failed tests job run shows in red: its tests and the bug items queued, i
   const already = { ...JOB_FAILED, failed: [{ ...JOB_FAILED.failed[0]!, queued: false, already: true },
     { test: 'test_x.A.test_b', error: '', queued: false, already: false }] }
   const card = must(board({ ...SHIPPING, tests_job: already }, 95), 'tests')
-  expect(said(must(card, 't-r2'))).toBe('2 failed → 1 bug item queued')
+  expect(said(must(card, 't-r2'))).toBe('2 failed · 1 bug item queued')
   expect(texts(must(card, 't-f0')).at(-1)).toBe('already queued')
 })
 
 test('a failed check that is no test is named on the tests job card', () => {
   const j = { ...JOB_RUNNING, state: 'idle', result: 'failed', minutes: 21, at: '19:05',
     failed: [{ test: 'check.no-personal-or-company-strings-in-tracked-files', error: '', queued: true, already: false }] }
-  expect(texts(must(board({ ...SHIPPING, tests_job: j }, 140), 'tests')).join('|')).toMatch(/1 failed → 1 bug item queued\|  no-personal-or-company-strings/)
+  expect(texts(must(board({ ...SHIPPING, tests_job: j }, 140), 'tests')).join('|')).toMatch(/1 failed · 1 bug item queued\|  no-personal-or-company-strings/)
 })

@@ -10,10 +10,10 @@ this.
 - While it stops: an amber card, "Stopping now (pressed at 18:02). Waits for a push or release under way." (or
   "Stopping after the current items ... Waits for the tests job, the errors loop, on their items."), the states line
   under it; the top line [ Pause ] [ Stop ] [ Start ] (Stop again to make it now, Start to go on).
-- Stopped: an amber card, "Stopped by you at 18:03. Nothing runs until Start.", what Start does and what was kept;
+- Stopped: an amber card, "Stopped by you at 18:03. Press Start to go on.", what Start does and what was kept;
   the top line [ Start ]. Never red: no toast, no Stuck row, no "runner stopped" for it. The status line under the
-  prompt: "■ stopped by you at 18:03 · Start starts it all again".
-- /progress: "Stopped by you at 18:03: nothing runs ... Start (run-queue.sh start) starts it all again".
+  prompt: "■ stopped by you at 18:03 · press Start to go on".
+- /progress: "Stopped by you at 18:03: nothing runs ... press Start (or run-queue.sh start) to go on".
 - queue.log: "stop: Stop pressed (now) ...", "stop: waits: ...", "stop: kept what pr-watch-dev had uncommitted:
   branch stopped/pr-watch-dev-<time>", "stop: everything ended (stopped by you) ...", "stop: Start pressed ...".
 

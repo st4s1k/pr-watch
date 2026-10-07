@@ -32,7 +32,7 @@ test('toasts come from the 30 s timer even while the pane is open, and say nothi
   await clock.advance(5000)
   expect(calls.toasts).toEqual([])
   await clock.advance(25000)
-  expect(calls.toasts).toEqual(['Tests failed on v1.72.3: test_a_hidden_page_runs_nothing → 1 bug item queued',
+  expect(calls.toasts).toEqual(['Tests failed on v1.72.3: test_a_hidden_page_runs_nothing · 1 bug item queued',
     "The tests never show a notification on the Mac's screen has cost 8.6 M, twice a usual build (3.2 M)"])   // its build ran at 2.7x
   expect(toasts(FAILING).map((n) => n.key)).toEqual(['release:v1.72.3', 'tests-failed:v1.72.3', "costly:The tests never show a notification on the Mac's screen"])
   await clock.advance(30000)

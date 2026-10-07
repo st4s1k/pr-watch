@@ -6,7 +6,7 @@ import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
-import { chip } from '../ui/segs.ts'
+import { chip, startWith } from '../ui/segs.ts'
 import { toolsState } from '../toolsrunner.ts'
 import { bugState } from './BugFlight.tsx'
 
@@ -37,7 +37,7 @@ function Stopped({ data: d, width }: BannerProps) {
   return (
     <BoardCard key="banner" width={width} edge="error">
       <Line key="b1" width={iw} segs={[chip('✕', 'error'), { t: ' ' }, { t: 'The runner stopped' + (s.time ? ' at ' + s.time : '') + '.', b: true },
-        { t: ' Nothing builds until ', c: 'inactive' }, { t: 'run-queue.sh start' }, { t: '.', c: 'inactive' }]} />
+        { t: ' ' }, ...startWith('Start it again')]} />
       {s.why ? say('b-why', 'why', [{ t: s.why, b: true }]) : null}
       {s.item ? say('b-on', 'on', [{ t: s.item }]) : null}
       {s.said ? say('b-said', 'said', [{ t: s.said }]) : null}
@@ -57,7 +57,7 @@ function ByYou({ data: d, width }: BannerProps) {
     <BoardCard key="banner" width={width} edge="warning">
       {s.ended ? [
         <Line key="b1" width={iw} segs={[chip('■', 'warning'), { t: ' ' }, { t: 'Stopped by you at ' + s.ended + '.', c: 'warning', b: true },
-          { t: ' Nothing runs until ', c: 'inactive' }, { t: 'Start' }, { t: '.', c: 'inactive' }]} />,
+          { t: ' Press ', c: 'inactive' }, { t: 'Start' }, { t: ' to go on.', c: 'inactive' }]} />,
         <Line key="b-start" width={iw} segs={[{ t: 'Start builds the interrupted items again from scratch.', c: 'inactive' }]} />,
         <Line key="b-kept" width={iw} segs={[{ t: 'Kept: the queues, the inbox, the logs, the branches of interrupted builds.', c: 'inactive' }]} />,
       ] : [
@@ -91,12 +91,12 @@ function Paused({ data: d, width }: BannerProps) {
 function held(d: BoardData): TextSeg[] | null {
   const r = d.runner
   if (r.paused) {
-    return [chip('◐', 'warning'), { t: ' ' }, { t: 'Builds are paused by the usage gate', c: 'warning', b: true },
+    return [chip('◐', 'warning'), { t: ' ' }, { t: 'The usage gate pauses builds', c: 'warning', b: true },
       { t: (r.paused.until ? ' until about ' + r.paused.until : '') + ' · looks again ' + r.paused.next_look, c: 'inactive' }]
   }
   if (r.stopping) {
     return [chip('‖', 'warning'), { t: ' ' }, { t: 'The runner stops after this item.', c: 'warning', b: true },
-      { t: ' Nothing new starts until ', c: 'inactive' }, { t: 'run-queue.sh start' }, { t: '.', c: 'inactive' }]
+      { t: ' ' }, ...startWith('Then start it')]
   }
   return null
 }

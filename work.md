@@ -10,10 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
-   tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
-   Pinned: after "The runner in TypeScript, step 6".
-2. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+1. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -180,3 +177,18 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   every park failed on a missing title). runner/failed-tests.py is gone. The fix and park folders are checked out by
   force. The maintainer sees the same queue.log lines, except "the check again in 30 min" and "log" where they said "the
   suite". Live at the runners' restart; the board reloads by itself (devboard 1.9.4, a comment only).
+- **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* dab3d58: The feature and bug runners' loop
+  and the tools runner now run in node: run-queue.sh's loop calls ts build-loop (runner/ts/buildloop.ts; the inbox, the
+  first item and the save in runner/ts/inbox.ts; git, the Python and the sessions in runner/ts/buildworld.mjs), and
+  runner/tools-runner.sh is a few lines that call ts tools-loop (runner/ts/toolsloop.ts; the check, the merge and the
+  park in runner/ts/toolsland.ts; the real world in runner/ts/toolsworld.mjs). What both loops do alike at each pass is
+  runner/ts/pass.ts, and common.sh's run_loop runs each. The prompts and the queue.log lines are the bash ones, word for
+  word, so you see the same board. The item being shipped ships beside the next build in a node of its own, as bash's (
+  ship ) &. Node failing before a loop begins is said once and tried again every 2 min (its STOP ends that wait); after
+  it began, the loop waits for the item being shipped, keeps the queue change, and the runner stops, said ("stopping:
+  the loop failed in node"), so a half-built item never builds twice. A few small changes: the queue change a pass took
+  (the inbox, the order) is no longer lost after a usage-limit or network retry, a Stop while paused, or an empty queue;
+  the feature runner no longer clears the bug runner's .bugs-idle; a WORK.md title wrapped onto two lines or with a * in
+  it reads whole; the 30 s between items is a nap that STOP ends; ts hands each part its STOP file; the board's reader
+  and statefiles.ts count as runner files for the tools runner's restart. common.sh's ready, hold, let_go and quiet_git
+  and run-queue.sh's replay and first_item, which nothing called any more, are gone. Live at the runners' restart.

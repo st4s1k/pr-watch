@@ -55,7 +55,8 @@ that stopped with a reason ("stopping: …", "no progress on … twice") or by S
 ## What stays
 
 - `run-queue.sh stop` stops the three runners after their items; `stop-tools` the tools runner alone; `start` starts
-  what does not run; `restart` restarts only what runs.
+  what does not run; `restart` restarts only what runs. The dev board's Stop (`stop-all now|after`,
+  specs/stop-start.md) ends the tools runner with everything else; a merge and its Done line finish first.
 - The feature runner's weekly groom session may still drop a tools item it proves shipped (`groom.py drop tools`).
 - Building a tools item by hand still works: say its stages with `runner/tools-flight.py … --by hand`.
 - The runner never pushes: the tools have no remote.

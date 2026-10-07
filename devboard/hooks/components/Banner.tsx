@@ -1,6 +1,6 @@
-// The runner's state: red when it stopped, amber when it is paused (by you, or by the health check: no network),
-// stops after this item or the gate holds it; else one line of the runners' (the runner, the bug runner, the tools
-// runner) and the watchdog's states
+// The runner's state: amber when you stopped everything (Stop), red when it stopped, amber when it is paused (by you,
+// or by the health check: no network), stops after this item or the gate holds it; else one line of the runners' (the
+// runner, the bug runner, the tools runner) and the watchdog's states
 import type { BoardData } from '../model.ts'
 import { pad, segsWidth, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
@@ -16,7 +16,8 @@ type BannerProps = { data: BoardData; width: number }
 function states(d: BoardData): TextSeg[] {
   const r = d.runner
   const w = d.watchdog
-  const runner: TextSeg = !r.running ? { c: 'error', t: ' runner: stopped' } : r.restarting ? { c: 'inactive', t: ' runner: restarts after this item' }
+  const runner: TextSeg = !r.running ? (d.stop ? { c: 'warning', t: ' runner: stopped by you' } : { c: 'error', t: ' runner: stopped' })
+    : r.restarting ? { c: 'inactive', t: ' runner: restarts after this item' }
     : r.paused ? { c: 'warning', t: ' runner: paused' }
     : r.stopping ? { c: 'warning', t: ' runner: stopping' } : { c: 'success', t: ' runner: running' }
   const b = d.bugs?.runner
@@ -42,6 +43,28 @@ function Stopped({ data: d, width }: BannerProps) {
       {s.said ? say('b-said', 'said', [{ t: s.said }]) : null}
       <Line key="b-side" width={iw} segs={states(d)} />
       {d.watchdog.last ? <Line key="b-wd" width={iw} segs={[{ t: d.watchdog.last, c: 'inactive' }]} /> : null}
+    </BoardCard>
+  )
+}
+
+// Stopped by you (Stop, runner/stop.sh): amber, never red. While it stops, how and what it waits for, and the
+// states; once everything ended, what Start does and what was kept
+function ByYou({ data: d, width }: BannerProps) {
+  const iw = inside(width)
+  const s = d.stop!
+  const how = s.how === 'now' ? 'now' : 'after the current items'
+  return (
+    <BoardCard key="banner" width={width} edge="warning">
+      {s.ended ? [
+        <Line key="b1" width={iw} segs={[chip('■', 'warning'), { t: ' ' }, { t: 'Stopped by you at ' + s.ended + '.', c: 'warning', b: true },
+          { t: ' Nothing runs until ', c: 'inactive' }, { t: 'Start' }, { t: '.', c: 'inactive' }]} />,
+        <Line key="b-start" width={iw} segs={[{ t: 'Start builds the interrupted items again from scratch.', c: 'inactive' }]} />,
+        <Line key="b-kept" width={iw} segs={[{ t: 'Kept: the queues, the inbox, the logs, the branches of interrupted builds.', c: 'inactive' }]} />,
+      ] : [
+        <Line key="b1" width={iw} segs={[chip('■', 'warning'), { t: ' ' }, { t: 'Stopping ' + how + ' (pressed at ' + s.since + ').', c: 'warning', b: true },
+          ...(s.waits ? [{ t: ' Waits for ', c: 'inactive' as const }, { t: s.waits }, { t: '.', c: 'inactive' as const }] : [])]} />,
+        <Line key="b-side" width={iw} segs={states(d)} />,
+      ]}
     </BoardCard>
   )
 }
@@ -79,6 +102,7 @@ function held(d: BoardData): TextSeg[] | null {
 }
 
 export function Banner({ data: d, width }: BannerProps) {
+  if (d.stop) return <ByYou data={d} width={width} />
   if (!d.runner.running) return <Stopped data={d} width={width} />
   if (d.pause) return <Paused data={d} width={width} />
   const side = states(d)

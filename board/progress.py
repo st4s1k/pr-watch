@@ -28,6 +28,7 @@ from progresserrors import errors  # noqa: E402
 from progressflight import build_minutes, built_waiting, flight, shipping, size_kind  # noqa: E402
 from progresslists import held, queue, release_subjects, releases, sessions, usage  # noqa: E402
 import defaultmodel  # noqa: E402
+import progressstop  # noqa: E402
 import progresstools  # noqa: E402
 import settings  # noqa: E402   runner/settings.py: the runners' session settings (state/sessions.json)
 from progressrunner import (bug_runner, bug_tree, building, failing, lanes, not_applied, paused, planned,  # noqa: E402
@@ -119,6 +120,9 @@ def main():
         data["log"] = [f"{when(stamp(l))} {l[17:240]}" for l in log if stamp(l)][-30:][::-1]
         data["errors"], data["errors_counts"] = errors(log)   # the Errors card: what the runner's triage made of each
     data["tools"] = progresstools.tools(log, table)       # the tools' own queue (work.md), its item in flight, its runner
+    data["stop"] = progressstop.stop()                    # the dev board's Stop: how, since when, what it waits for
+    if data["stop"]:
+        progressstop.quiet(data)                          # stopped by you: no runner's stop is an alarm
     data["settings"] = settings.read()                    # each runner's sessions: model, effort, workflows
     data["default_model"] = defaultmodel.words(os.path.join(T, "sessions"))   # and which model "default" is
     data["default_effort"] = defaultmodel.efforts(os.path.join(T, "sessions"), data["settings"])   # and which effort
@@ -220,8 +224,11 @@ def text(d, start):
         lines.append((f"Paused by you since {p['since']}: no Claude session starts until Resume" if p["by"] == "you" else
                       f"Paused since {p['since']}: no network, it goes on by itself when the health check is green")
                      + (f" (not answering: {', '.join(p['waiting_for'])})" if p["waiting_for"] else "") + ".")
+    st = d.get("stop")
+    if st:
+        lines.append(progressstop.words(st))
     r = d["runner"]
-    if not r["running"]:
+    if not r["running"] and not st:
         lines.append(f"The runner is NOT running. Last line: {r['last']}")
         s = r["stopped"]
         if s:
@@ -235,7 +242,7 @@ def text(d, start):
     if asks:
         lines.append("The weekly groom asks you about: " + "; ".join(f"{a['title']} ({a['list']}: {a['why']})" for a in asks) + ".")
     lines += [f"Watchdog: {l}" for l in d["watchdog"]["since"]]
-    if not d["watchdog"]["running"]:
+    if not d["watchdog"]["running"] and not st:
         lines.append("The watchdog is not running (run-queue.sh start starts it).")
     u = d["usage"]
     if u:

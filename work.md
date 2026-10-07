@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Queue changes from the inbox reach main at once, never only in a build's base.** *(S · bug)* Seen again
-   2026-10-07 17:21-18:00: apply_inbox put five changes (two removals, the flow with Merge, the merged list,
-   writing-std) into the base of the item it then built; the usage limit cut that build at 17:34, the commit never
-   reached main, the inbox files sat in inbox/done, and at 18:00 the runner built the dropped "writing-standard" item
-   (stopped by hand, files put back). Same weakness as 2026-10-04 (a park dropped 11 items). Fix: a WORK.md-only inbox
-   commit is pushed to main by itself before the build starts (with the ship lock, replayed over main like any push);
-   only then are its inbox files moved to done. Tests: a build that fails, parks or is cut leaves the queue changes on
-   main; the inbox files stay until the push succeeds.
-2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+1. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -27,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices
@@ -271,3 +263,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   WORK.md or work.md cannot be read, every question stays. The next groom still starts state/groom.json afresh (now
   tested). Board 1.10.2; the board reloads by itself. Seen while building: the board's Queue and Bugs cards list only
   items tagged right after their title, so 7 of today's 11 Bugs are missing there; a separate fix.
+- **Queue changes from the inbox reach main at once, never only in a build's base.** *(S · bug)* c1bf447: Each pass's
+  queue change (the inbox's new items and removals, the list's order) is now pushed to main alone before its build
+  starts, under the ship lock and replayed over main when main moved, so a build that fails, parks or is cut by the
+  usage limit takes no queue change with it. inbox-apply.py leaves the files it applied in the inbox; the runner moves
+  them to inbox/done only once the change is on main (one that queue-add.py moved down a place meanwhile is found by the
+  rest of its name), and a push that cannot happen stops the runner with the files kept. When an item is being shipped,
+  the pass first waits for that ship to end (its push and release, about a minute; longer if its parse check needs a fix
+  session), because the change replayed over a main without that item clashes on WORK.md's renumbered list: a pass with
+  a queue change no longer builds beside the ship before it. queue.log says " pushed the queue change to main: <sha>".
+  Live at the runners' restart.

@@ -4,7 +4,7 @@ Newest first. The changes since the last release sit on top under "## Unreleased
 then one to four bullets that start with **Added**, **Changed** or **Fixed**. `bin/release.sh vX.Y.Z` turns
 that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes on GitHub, and the dashboard
 shows it before an update and in "What's new". The sections from before the first release
-("## <date> · <title>") stay as they are.
+("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
 ## v1.108.0 · 2026-10-08
 

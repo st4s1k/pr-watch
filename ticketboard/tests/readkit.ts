@@ -1,4 +1,4 @@
-// What the reader's tests share: the board read from the fixture (read.py's tests' `board()`), and its edits
+// What the reader's tests share: the board read from the fixture, and its edits
 import { expect } from 'claude-code/testing'
 import { build } from '../hooks/reader/build.ts'
 import type { Ref } from '../hooks/reader/chans.ts'
@@ -30,7 +30,7 @@ export const sub = (b: BoardData, key: string) => {
   return s
 }
 
-// WORK.md with every `old` replaced by `now`, each `old` there first (read.py's tests' `edited`)
+// WORK.md with every `old` replaced by `now`, each `old` there first
 export function edited(...pairs: [string, string][]): FakeFacts {
   return FAKE.edit(WORK, (text) => pairs.reduce((t, [old, now]) => {
     expect(t.includes(old)).toBe(true)

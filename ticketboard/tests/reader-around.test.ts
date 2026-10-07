@@ -1,5 +1,5 @@
 // The reader around the story: the channels this session joined, the other sessions, the Jira card, Slack links,
-// the stories of the local branches (read.py's tests, moved over)
+// the stories of the local branches (read.py's tests until 0.20.0)
 import { expect, test } from 'claude-code/testing'
 import { joinedChannels } from '../hooks/reader/chans.ts'
 import { adfFirstLine, chains, wording } from '../hooks/reader/jira.ts'
@@ -109,6 +109,7 @@ test('slack: the thread links in the story notes, with their file', async () => 
   expect(links.map((l) => [l.file, l.url])).toEqual([['SLACK-ARCHITECT.md', 'https://acme.slack.com/archives/C0123/p1700000000123456'],
     ['WORK.md', 'https://acme.slack.com/archives/C0999/p1700000000999999?thread_ts=1']])
   expect(links[0]!.what).toBe('Asked the architect')
+  expect(links[1]!.what).toBe('QA thread')                                   // a list item loses its dash
 })
 
 test('stories: one row per story of a local branch, the branch\'s story first; the branches with no story folder', async () => {

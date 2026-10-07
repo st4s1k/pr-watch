@@ -1,7 +1,7 @@
-// What read.py prints (--json, --jira), as the board uses it. Types only, no code. read.py is the source of truth:
+// What the reader (reader/build.ts) gives, as the board uses it. Types only, no code. The reader is the source of truth:
 // a field it adds is typed here when the board starts to read it.
 
-// A colour in read.py's words; the drawing turns it into a theme key
+// A colour in the reader's words; the drawing turns it into a theme key
 export type Tone = 'green' | 'blue' | 'amber' | 'red' | 'dim'
 export type StepState = 'done' | 'now' | 'failed' | 'todo'
 

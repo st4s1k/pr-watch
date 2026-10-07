@@ -3,7 +3,7 @@
 import type { Session, SlackLink, StoryRow } from '../model.ts'
 import type { Facts } from './facts.ts'
 import { has, readXml, storyIndex, type Tickets } from './tickets.ts'
-import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain } from './words.ts'
+import { basename, CLOSED, escapeRe, isKey, join, keysIn, plain, trimChars } from './words.ts'
 
 type Me = { name: string; sessionId: string } | null
 
@@ -18,7 +18,7 @@ export async function listSessions(facts: Facts, state: string, storyRepos: Set<
   let me: Me = null
   const out: (Session & { started: number })[] = []
   for (const f of files) {
-    let s: Record<string, any>                                // eslint-disable-line @typescript-eslint/no-explicit-any
+    let s: Record<string, any>                                // a session file, read defensively
     try {
       s = JSON.parse((await facts.read(join(dir, f))) || '')
     } catch {
@@ -104,7 +104,6 @@ export async function storyList(facts: Facts, tickets: Tickets, service: string,
 }
 
 const SLACK = /https:\/\/[\w.-]+\.slack\.com\/archives\/[A-Z0-9]+\/p\d+(?:\?[^\s)>\]`]*)?/g
-const trim = (s: string, chars: string) => s.replace(new RegExp('^[' + escapeRe(chars) + ']+|[' + escapeRe(chars) + ']+$', 'g'), '')
 
 // Slack thread links in the story folder's notes (WORK.md, SLACK-*.md, JIRA-*.md), each with its file and the words
 // around it. No Slack access: the links only.
@@ -118,7 +117,7 @@ export async function slackLinks(facts: Facts, folder: string): Promise<SlackLin
       for (const url of line.match(SLACK) || []) {
         if (seen.has(url)) continue
         seen.add(url)
-        const words = trim(plain(line.split(url).join('').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')), ' -*:()[]<>')
+        const words = trimChars(plain(line.split(url).join('').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')), ' -*:()[]<>')
         out.push({ url, file: f, what: words.slice(0, 80) })
       }
     }

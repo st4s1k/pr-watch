@@ -1,9 +1,11 @@
-// The Jira card's own read (read.py --jira): on a 2-minute timer of its own (read.py caches its answers), never
+// The Jira card's own read (the reader's jiraOnly): on a 2-minute timer of its own (Jira's answers cached), never
 // holding up the board's read, since a cold Jira takes about 15 s; and its "mark read" button, whose record is kept in
 // $.store for every session. register.tsx asks for a read through wire.refreshJira after a pick.
 import type { EngineInterface, On } from 'claude-code'
 import { statusLine } from './lines.ts'
 import type { Jira } from './model.ts'
+import { jiraOnly } from './reader/build.ts'
+import { makeFacts } from './reader/real.ts'
 import { board, jira, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 
@@ -15,11 +17,9 @@ const failed = (text: string): Jira => ({ ok: false, why: 'Jira read failed: ' +
 async function readJira($: EngineInterface) {
   const asked = board.pinned
   try {
-    const argv = ['/usr/bin/python3', board.reader, '--jira', '--cwd', board.cwd, '--jira-seen', JSON.stringify(jira.seen)]
-    if (board.pinned) argv.push('--key', board.pinned)
-    const r = await $.process.run(argv, { cwd: board.cwd, timeoutMs: 120000 })
+    const card = await jiraOnly(makeFacts(wire.io!), board.cwd, board.pinned, board.tickets, jira.seen)
     if (asked !== board.pinned) return         // a pick came meanwhile: this answer is the last story's
-    jira.last = r.exitCode === 0 ? JSON.parse(r.stdout) as Jira : failed(r.stderr.trim().split('\n').pop() || 'exit ' + r.exitCode)
+    jira.last = card
   } catch (err) {
     jira.last = failed(message(err))
   }
@@ -28,7 +28,7 @@ async function readJira($: EngineInterface) {
 }
 
 function refreshJira($: EngineInterface) {
-  if (!jira.inflight) jira.inflight = readJira($).finally(() => { jira.inflight = null })
+  if (!jira.inflight) jira.inflight = readJira($).catch(() => {}).finally(() => { jira.inflight = null })
   return jira.inflight
 }
 
@@ -36,7 +36,7 @@ export function registerJira(on: On) {
   // Outermost (registered before register.tsx's own): its start runs inside next and says whether this is a service repo
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const result = await next(e)
-    if (!board.reader) return result
+    if (!board.service) return result
     try {
       const saved = await $.store.get(SEEN_KEY)
       if (saved && typeof saved === 'object') jira.seen = saved as Record<string, string>

@@ -1,17 +1,15 @@
 // The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
 import { expect, test } from 'claude-code/testing'
 import { allRows, board } from '../hooks/lines.ts'
-import type { BoardData } from '../hooks/model.ts'
-import { BOARD, callTool, command, has, hasNot, mount, NOT_A_SERVICE, opened, opens, said, start, stubs } from './kit.ts'
+import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, settle, start, stubs } from './kit.ts'
 
 test('it starts only in an interactive session in a service repo', async ($, on) => {
-  const { calls } = stubs(on, { probe: NOT_A_SERVICE })
-  await start($)
+  const { calls } = stubs(on)
   await start($, false)
+  expect(calls.runs.length).toBe(0)                 // a non-interactive start never even looks
+  await start($, true, '/work/tools')               // a repo with no folder under the tickets folder
   expect(calls.registered).toEqual([])
   expect(calls.tools).toEqual([])
-  // the non-interactive start never even asks read.py
-  expect(calls.runs.length).toBe(1)
 })
 
 test('in a service repo it adds the command and the tool, and a status line', async ($, on) => {
@@ -20,6 +18,7 @@ test('in a service repo it adds the command and the tool, and a status line', as
   expect(calls.registered).toEqual(['ticketboard'])
   expect(calls.tools).toEqual(['open'])
   await clock.advance(1000)
+  await settle(clock, () => calls.status.length > 0)
   expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
 })
 
@@ -97,8 +96,11 @@ test('each PR number opens its PR: in its row, in the opened steps, in the stack
 test('Refresh reads again at once, past the gh cache', async ($, on) => {
   const { calls } = stubs(on)
   const ui = await opened($)
+  const asked = ghAsked(calls)
+  await command($)                                  // a read within 30 s: gh's answers come from the cache
+  expect(ghAsked(calls)).toBe(asked)
   await ui.press({ key: 'refresh' })
-  expect(calls.runs.at(-1)).toContain('--fresh')
+  expect(ghAsked(calls)).toBeGreaterThan(asked)
 })
 
 test('the pane counts down to the next GitHub check, then asks GitHub', async ($, on) => {
@@ -106,21 +108,22 @@ test('the pane counts down to the next GitHub check, then asks GitHub', async ($
   const ui = await opened($)
   await clock.advance(1000)
   await has(ui, '↻ 29s')
-  const fresh = () => calls.runs.filter((r) => r.includes('--fresh')).length
+  const asked = ghAsked(calls)
   await clock.advance(9000)
-  expect(fresh()).toBe(0)                       // the 10 s read is a local one
+  expect(ghAsked(calls)).toBe(asked)              // the 10 s read is a local one: gh's answers from the cache
   await has(ui, '↻ 20s')
   await clock.advance(20000)
-  expect(fresh()).toBe(1)
+  expect(ghAsked(calls)).toBeGreaterThan(asked)
   await has(ui, '↻ 30s')
 })
 
 test('/ticketboard KEY pins the story', async ($, on) => {
-  const { calls } = stubs(on)
+  stubs(on)
   await start($)
-  await command($, 'abc-100')
-  const read = calls.runs.find((r) => r.includes('--json')) || []
-  expect(read.slice(-2)).toEqual(['--key', 'ABC-100'])
+  await command($, 'abc-110')
+  const ui = await mount($)
+  await has(ui, 'ABC-110')
+  await has(ui, /· {2}pinned$/)
 })
 
 test('the tool opens the board for the key it is given', async ($, on) => {
@@ -142,7 +145,7 @@ test('in a narrow terminal the tool says to type /ticketboard', async ($, on) =>
 })
 
 test('the tool says what is missing when there is no story folder yet', async ($, on) => {
-  const { calls } = stubs(on, { board: { ok: false, service: 'acme-invoices', why: 'no story folder for ABC-500' } })
+  const { calls } = stubs(on)
   on('tool.call', () => ({ result: 'claude code answered' }) as never)
   await start($)
   const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-500' })
@@ -158,8 +161,7 @@ test('only what runs moves: the CI running dot spins, nothing else is repainted'
 })
 
 test('nothing spins when nothing runs', async ($, on) => {
-  const quiet: BoardData = { ...BOARD, subtasks: BOARD.subtasks.map((s) => (s.group === 'running' ? { ...s, group: 'waiting', tone: 'amber' as const } : s)) }
-  const { calls, clock } = stubs(on, { board: quiet })
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ runs: {} }) })     // no CI running
   await opened($)
   await clock.advance(1000)
   expect(calls.blits).toEqual([])

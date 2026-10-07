@@ -11,7 +11,7 @@ export type Drawing = {
   palette: Palette
   frame: number                             // the spinner frame the Rasters are painted at
   spinning: { key: string; tone: Tone }[]   // filled as the board draws: register.tsx repaints them with $.ui.blit
-  onPress: (what: string) => void           // a Button's press, by its `press` word (rows/text.ts)
+  onPress: (what: string) => Promise<void>  // a Button's press, by its `press` word (rows/text.ts); settles when done
 }
 
 let current: Drawing | null = null

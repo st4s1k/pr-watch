@@ -1,5 +1,5 @@
 // WORK.md files written before the skill's current shape, follow-up work, the Acceptance table, blockers; and one key
-// with branches in several repos (read.py's tests, moved over)
+// with branches in several repos (read.py's tests until 0.20.0)
 import { expect, test } from 'claude-code/testing'
 import { acMentions, acNumbers } from '../hooks/reader/work.ts'
 import { repoAlias, whereRepos } from '../hooks/reader/words.ts'

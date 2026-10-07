@@ -1,4 +1,4 @@
-// ticketboard's layout: read.py's JSON laid out as cards of rows for a given width. Pure, no $.
+// ticketboard's layout: the reader's answer laid out as cards of rows for a given width. Pure, no $.
 // The look: rounded cards with padding (story, planning, subtasks, branches, acceptance, next, Jira, Slack, sessions,
 // channels), a gradient story bar, one segmented track per subtask, a dot and a word for its state, opened steps as a
 // small tree, keycap buttons under the cards. Each card's rows are built in rows/; this file puts them in order.
@@ -16,7 +16,7 @@ import { card, CARD_PAD, EDGE_Y, fit, innerWidth, T, type BoardNode, type Row, t
 export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
 
-// What the board shows besides read.py's answer: the countdown, a refresh running, the channels being rejoined, the
+// What the board shows besides the reader's answer: the countdown, a refresh running, the channels being rejoined, the
 // auto-rejoin toggle, the last Jira read, the view (board or stories), the closed stories folded or not, the talks
 export type View = {
   left?: number | null; checking?: boolean; rejoining?: string[]; auto?: boolean; jira?: Jira | null

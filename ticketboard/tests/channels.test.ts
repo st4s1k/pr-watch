@@ -4,7 +4,11 @@ import { board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import { add, due, fromToolCall, fromUserText, joinArgs, joinPrompt, scan } from '../hooks/joins.ts'
 import type { BoardData, Joined } from '../hooks/model.ts'
 import type { Row } from '../hooks/rows/text.ts'
-import { BOARD, callTool, cardOf, command, lastRead, opened, start, stubs } from './kit.ts'
+import { BOARD, callTool, cardOf, command, FIXTURE, has, mount, opened, settle, start, stubs } from './kit.ts'
+
+// This session joined the story's channel before the module loaded: a Monitor on its file, in the transcript
+const CHANNEL = '/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md'
+const JOINED = [{ role: 'assistant', text: '', toolUses: [{ tool: 'Monitor', input: { command: `F='${CHANNEL}'; while true; do sleep 5; done` } }] }]
 
 const chan = BOARD.joined[0]!
 
@@ -27,17 +31,20 @@ test('a join is spotted in a typed command, the Skill tool, a Monitor and a writ
   expect(add(refs, { name: 'abc-1', alias: 'web' }).refs[0]).toEqual({ name: 'abc-1', alias: 'web' })
 })
 
-test('channels joined before the module loaded, and joined since, go to the reader', async ($, on) => {
-  const { calls } = stubs(on)
-  on('session.messages', () => ({ value: [{ role: 'user', text: '/open-channel join abc-1', toolUses: [] }] }) as never)
+test('channels joined before the module loaded, by name through the registry, and joined since, show as joined', async ($, on) => {
+  const other = '/chats/CHANNEL-API-WEB.md'
+  const fake = FIXTURE.with({}, { '/state/channels/REGISTRY.md': '| name | file |\n|---|---|\n| abc-101-schema | ' + CHANNEL + ' |\n',
+    [other]: '# Chat log `api-web`: invoices ⇄ web · ABC-1\n\n> - **invoices**: `/work/acme-invoices`\n\n### [2026-10-05 10:00] web → invoices: hi\n' })
+  stubs(on, { fake, state: '/state', messages: [{ role: 'user', text: '/open-channel join abc-101-schema', toolUses: [] }] })
   on('tool.call', () => ({ result: 'ok' }) as never)
   await start($)
   await command($)
-  const joinedArg = () => JSON.parse(lastRead(calls).slice(-1)[0] || '[]')
-  expect(joinedArg()).toEqual([{ name: 'abc-1' }])
-  await callTool($, { tool: 'Monitor', command: "F='/t/CHANNEL-API-WEB.md'; while true; do sleep 5; done" })
+  const ui = await mount($)
+  expect(await ui.find({ key: 'rejoin-abc-101-schema' })).toBeDefined()   // joined, not watched: it can be joined again
+  await callTool($, { tool: 'Monitor', command: `F='${other}'; while true; do sleep 5; done` })
   await command($)                                              // the read the call started, or a new one
-  expect(joinedArg()).toEqual([{ name: 'abc-1' }, { file: '/t/CHANNEL-API-WEB.md' }])
+  expect(await ui.find({ key: 'rejoin-api-web' })).toBeDefined()
+  await has(ui, /^1 new/)
 })
 
 test('the channels card: each joined channel with its side, last message, what is new, watching or not', () => {
@@ -77,7 +84,7 @@ test('which channels rejoin by themselves, and with what prompt', () => {
 
 test('the rejoin button; auto-rejoin is off until turned on, then rejoins what nothing watches, once', async ($, on) => {
   const saved = new Map<string, unknown>()
-  const { calls, clock } = stubs(on, { board: () => ({ ...BOARD, joined: [{ ...chan, new: [] }] }), store: saved })
+  const { calls, clock } = stubs(on, { messages: JOINED, store: saved })
   const ui = await opened($)
   await clock.advance(30 * 1000)
   expect(calls.commands).toEqual([])                            // off by default
@@ -86,6 +93,7 @@ test('the rejoin button; auto-rejoin is off until turned on, then rejoins what n
   expect(saved.get('autoRejoin')).toBe(true)
   await ui.unmount()                                            // no drawing to repaint every second from here on
   await clock.advance(10 * 1000)
+  await settle(clock, () => calls.commands.length > 0)
   expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
   expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: not watched')
   await clock.advance(60 * 1000)
@@ -93,7 +101,7 @@ test('the rejoin button; auto-rejoin is off until turned on, then rejoins what n
 })
 
 test('the rejoin button runs the skill\'s join at once', async ($, on) => {
-  const { calls } = stubs(on, { board: { ...BOARD, joined: [{ ...chan, new: [] }] } })
+  const { calls } = stubs(on, { messages: JOINED })
   const ui = await opened($)
   await ui.press({ key: 'rejoin-abc-101-schema' })
   expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])
@@ -102,7 +110,7 @@ test('the rejoin button runs the skill\'s join at once', async ($, on) => {
 
 test('auto-rejoin leaves a watched channel alone', async ($, on) => {
   const saved = new Map<string, unknown>([['autoRejoin', true]])
-  const { calls, clock } = stubs(on, { board: { ...BOARD, joined: [{ ...chan, watching: true }] }, store: saved })
+  const { calls, clock } = stubs(on, { messages: JOINED, watching: [CHANNEL], store: saved })
   await start($)
   await command($)
   await clock.advance(11 * 60 * 1000)

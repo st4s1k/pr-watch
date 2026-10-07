@@ -1,5 +1,5 @@
 // The tickets folder: where each ticket's Jira export sits, which story folder it belongs to, and what an export says.
-// One listing of the whole folder per read (Facts.files), walked as read.py walked it: a folder's own files first,
+// One listing of the whole folder per read (Facts.files), walked top-down: a folder's own files first,
 // then its sub-folders by name, dot folders left out.
 import type { Facts } from './facts.ts'
 import { basename, dirname, isKey } from './words.ts'

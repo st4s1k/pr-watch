@@ -3,17 +3,20 @@
 // the auto-rejoin toggle.
 import type { Ref } from './joins.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
+import type { Io } from './reader/real.ts'
 
 export const PANE = 'ticketboard'
 
 export const board = {
-  reader: '',                          // read.py's path, set once the session is a service repo
+  service: '',                         // this repo's name, set once the session is a service repo
+  tickets: '',                         // the tickets folder (pr-watch's config, else ~/Workspace/tickets)
+  stateDir: '',                        // pr-watch's state folder (its channels registry)
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
   restored: false,                     // the pick this session kept ($.store pick:<session id>) was looked for
   known: false,                        // a story was found: only then do the timers read
   isOpen: false,
-  data: null as Data | null,           // read.py's last answer
+  data: null as Data | null,           // the reader's last answer
   problem: '',                         // why the last read failed, if it did
   inflight: null as Promise<void> | null,   // the read that runs now: one at a time
   opened: [] as string[],              // subtasks whose steps are shown
@@ -27,7 +30,7 @@ export const board = {
 }
 
 export const jira = {
-  last: null as Jira | null,           // the last Jira read (read.py --jira), apart from the board's own read
+  last: null as Jira | null,           // the last Jira read, apart from the board's own read
   seen: {} as Record<string, string>,  // the person's own "seen": ticket key → Jira updated; in $.store, for every session
   inflight: null as Promise<void> | null,
 }
@@ -59,6 +62,7 @@ export const channels = {
 // closure over its own $: the validator follows $ within one file only, so $ never crosses a file. A feature's own
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
+  io: null as Io | null,                                   // facts.ts: the reader's way out, through $
   refresh: (): void => {},                                 // register.tsx: read the board again (a channel was joined)
   refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)

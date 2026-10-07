@@ -1,7 +1,7 @@
 // ticketboard's joins: which channels this session joined, opened or wrote to, from what it did. Pure, no $.
 // A channel counts when the session ran `/open-channel join <name> [alias]` (typed, or the Skill tool), started a
 // Monitor on a channel file (the open-channel skill's watch), or wrote one (Write, Edit, a Bash append).
-// A ref is { file } or { name, alias? }; read.py finds a name's file in the open-channel registry.
+// A ref is { file } or { name, alias? }; the reader finds a name's file in the open-channel registry.
 import type { Joined } from './model.ts'
 
 export type Ref = { file?: string; name?: string; alias?: string }

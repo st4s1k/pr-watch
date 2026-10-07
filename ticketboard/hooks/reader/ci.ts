@@ -13,7 +13,7 @@ commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typen
 ... on CheckRun{name status conclusion isRequired(pullRequestNumber:$number)}
 ... on StatusContext{context state isRequired(pullRequestNumber:$number)}}}}}}}}}}`
 
-type Raw = Record<string, any>    // eslint-disable-line @typescript-eslint/no-explicit-any -- GitHub's JSON, read defensively
+type Raw = Record<string, any>    // GitHub's JSON, read defensively
 
 // GraphQL's pullRequest as plain facts: checks as {name, bucket, required} (bucket as `gh pr checks` names them), the
 // review decision, approvals, change requests, unresolved threads, and of those the comments to answer (unresolved,

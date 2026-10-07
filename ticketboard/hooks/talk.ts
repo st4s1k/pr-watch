@@ -9,7 +9,7 @@ import { message } from './text.ts'
 
 const live = () => (board.data && board.data.ok ? board.data : null)
 
-// This session's conversations, kept in $.store, once read.py has said which session this is
+// This session's conversations, kept in $.store, once the reader has said which session this is
 async function loadConvo($: EngineInterface) {
   const data = live()
   const me = data && data.me && data.me.sessionId
@@ -116,7 +116,7 @@ export function registerTalk(on: On) {
   // Outermost (registered before register.tsx's own): its start runs inside next and says whether this is a service repo
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const result = await next(e)
-    if (board.reader) wire.afterRead.talk = () => loadConvo($)
+    if (board.service) wire.afterRead.talk = () => loadConvo($)
     return result
   })
 
@@ -136,7 +136,7 @@ export function registerTalk(on: On) {
   on('session.receive', async ($, e, next) => {
     const data = live()
     const kind = String((e.origin && e.origin.kind) || '')
-    if (board.reader && data) {
+    if (board.service && data) {
       if (isNotice(e.text)) {
         const k = noticeKey(data.sessions, talk.convo, e.text)
         if (k) {
@@ -160,7 +160,7 @@ export function registerTalk(on: On) {
   on('session.send', async ($, e, next) => {
     const result = await next(e)
     const data = live()
-    if (board.reader && data && e.origin && e.origin.kind === 'model' && result && result.isDelivered) {
+    if (board.service && data && e.origin && e.origin.kind === 'model' && result && result.isDelivered) {
       const k = peerKey(data.sessions, e.to)
       const peer = (data.sessions || []).find((x) => x.sessionId === k)
       if (k) {

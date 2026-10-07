@@ -1,20 +1,23 @@
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane (/ticketboard [key], or the
 // mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
 // is picked (the Stories view, the command, the tool); the pick is kept for the session. Every fact comes from
-// `read.py --json`; lines.ts lays it out, components/ draw it. Open, the pane asks GitHub every 30 s (Refresh: at once)
+// the reader (reader/); lines.ts lays it out, components/ draw it. Open, the pane asks GitHub every 30 s (Refresh: at once)
 // and reads the local files every 10 s; closed, one read a minute for the status line. Only in an interactive session
 // in a service repo; read only. The board's own events are here (the validator follows $ within one file); the talks
 // (talk.ts), the channels (channels.ts) and the Jira read (jira.ts) have hooks of their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
+import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
-import type { Data } from './model.ts'
+import { build } from './reader/build.ts'
+import { probe } from './reader/locate.ts'
+import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
 import { board, channels, jira, look, PANE, talk, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
-import { lastLine, message } from './text.ts'
+import { message } from './text.ts'
 import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, REJOINING_MS, TICK_MS } from './timing.ts'
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
@@ -32,14 +35,9 @@ async function read($: EngineInterface, fresh: boolean) {
     // the theme stays as it was
   }
   try {
-    const argv = ['/usr/bin/python3', board.reader, '--json', '--cwd', board.cwd]
-    if (fresh) argv.push('--fresh')
-    if (channels.joined.length) argv.push('--joined', JSON.stringify(channels.joined))
-    if (board.pinned) argv.push('--key', board.pinned)
-    const r = await $.process.run(argv, { cwd: board.cwd, timeoutMs: 120000 })
-    if (r.exitCode !== 0) throw new Error('exit ' + r.exitCode + ': ' + lastLine(r.stderr))
+    const data = await build(makeFacts(wire.io!, fresh), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
+      joined: channels.joined, jiraSeen: null })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
-    const data = JSON.parse(r.stdout) as Data
     board.data = data
     board.problem = ''
     if (board.pinned && data.ok && !data.pinned) board.pinned = ''
@@ -55,7 +53,8 @@ async function read($: EngineInterface, fresh: boolean) {
 }
 
 function refresh($: EngineInterface, fresh = false) {
-  if (!board.inflight) board.inflight = read($, fresh).finally(() => { board.inflight = null })
+  // a read nobody awaits never throws into nothing (a reload or a test's end unloads the module mid-read)
+  if (!board.inflight) board.inflight = read($, fresh).catch(() => {}).finally(() => { board.inflight = null })
   return board.inflight
 }
 
@@ -181,24 +180,21 @@ async function press($: EngineInterface, what: string) {
 }
 
 export const register: Register = (on) => {
+  registerFacts(on)                          // first: its start hands the reader its Io before the others run
   registerTalk(on)
   registerChannels(on)
   registerJira(on)
 
   on('session.start', async ($, e, next) => {
-    if (!e.isInteractive) return next(e)
-    const script = $.plugin.root + '/read.py'
-    let probe: { service?: string | null; key?: string | null } | null = null
-    try {
-      const r = await $.process.run(['/usr/bin/python3', script, '--probe', '--cwd', e.cwd], { cwd: e.cwd, timeoutMs: 20000 })
-      probe = r.exitCode === 0 ? JSON.parse(r.stdout) : null
-    } catch {
-      probe = null
-    }
-    if (!probe || !probe.service) return next(e)
-    board.reader = script
+    if (!e.isInteractive || !wire.io) return next(e)
+    const facts = makeFacts(wire.io)
+    board.tickets = (await facts.config('tickets_dir')) || (await wire.io.vars()).HOME + '/Workspace/tickets'
+    const found = await probe(facts, e.cwd, board.tickets).catch(() => null)
+    if (!found || !found.service) return next(e)
+    board.service = found.service
+    board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
-    board.known = Boolean(probe.key)
+    board.known = Boolean(found.key)
     wire.refresh = () => { if (board.known) refresh($) }
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(TICK_MS, () => tick($))
@@ -223,7 +219,7 @@ export const register: Register = (on) => {
   })
 
   on('command.run', { command: 'ticketboard' }, async ($, e) => {
-    if (!board.reader) return {}
+    if (!board.service) return {}
     const key = String(e.args || '').trim().toUpperCase()
     if (key && !KEY.test(key)) {
       $.ui.toast('/ticketboard takes a ticket key, such as ABC-123')
@@ -248,7 +244,7 @@ export const register: Register = (on) => {
   })
 
   on('tool.call', { tool: 'mcp__ticketboard__open' }, async ($, e) => {
-    if (!board.reader) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
+    if (!board.service) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
     const key = String((e as { key?: unknown }).key || '').trim().toUpperCase()
     if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
     const before = board.pinned
@@ -284,7 +280,7 @@ export const register: Register = (on) => {
     const cols = Math.max(60, e.props?.bodyColumns || e.viewport?.columns || 80)
     const context: Drawing = {
       el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal', palette: paletteFor(look.theme),
-      frame: look.frame, spinning: [], onPress: (what) => { press($, what) },
+      frame: look.frame, spinning: [], onPress: (what) => press($, what),
     }
     const nodes = layout(board.data, cols, board.opened, board.problem, {
       left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed,

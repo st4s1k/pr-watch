@@ -1,5 +1,5 @@
 // The reader on the fixture's story: which story, its subtasks' steps and states, the PRs and CI, the bar, the stack;
-// and how a story is found (read.py's tests, moved over)
+// and how a story is found (read.py's tests until 0.20.0)
 import { expect, test } from 'claude-code/testing'
 import { prInfo, NO_REVIEW } from '../hooks/reader/ci.ts'
 import { probe } from '../hooks/reader/locate.ts'

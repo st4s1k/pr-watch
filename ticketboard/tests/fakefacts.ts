@@ -1,4 +1,4 @@
-// The reader's Facts answered from the fixture, as read.py's FakeFacts answered: git and gh from facts.json (refs per
+// The reader's Facts answered from the fixture: git and gh from facts.json (refs per
 // repo, PRs per branch or per repo, checks, reviews, runs), files from tests/fixture/ under /fixture, sessions and Jira
 // from facts.json. A test changes either with `with`: facts merged, files added, changed or removed (null).
 import { JiraError, type Check, type Entry, type Facts, type GhPr, type JiraEvent, type JiraIssue, type Review, type Run } from '../hooks/reader/facts.ts'
@@ -20,7 +20,12 @@ export const TICKETS = ROOT + '/tickets'
 export const CWD = '/work/acme-invoices'
 
 export class FakeFacts implements Facts {
-  constructor(readonly f: FactsFile = DATA.facts, readonly fs: Record<string, string> = DATA.files) {}
+  readonly f: FactsFile
+  readonly fs: Record<string, string>
+  constructor(f: FactsFile = DATA.facts, fs: Record<string, string> = DATA.files) {   // plain fields: Node loads this file too
+    this.f = f
+    this.fs = fs
+  }
 
   // A copy with facts merged in, and files added, changed or (null) removed
   with(facts: Partial<FactsFile> = {}, files: Record<string, string | null> = {}): FakeFacts {

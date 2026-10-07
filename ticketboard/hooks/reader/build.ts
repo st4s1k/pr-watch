@@ -1,4 +1,4 @@
-// The whole board for one story, as read.py --json gave it: the story, planning, a row per subtask and repo, the bar,
+// The whole board for one story: the story, planning, a row per subtask and repo, the bar,
 // the legend, acceptance, the branches, next and waits, the PRs that need you, channels, sessions, stories, Slack; and
 // the Jira card alone, for the board's own Jira timer.
 import type { BoardData, Data, Jira, Tone } from '../model.ts'

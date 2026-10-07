@@ -12,10 +12,10 @@ import { Card } from './Card.tsx'
 export function Pane({ nodes, cols }: { nodes: BoardNode[]; cols: number }) {
   const { Box } = drawing().el
   return (
-    <Box key="root" flexDirection="column">
+    <Box key="root" flexDirection="column" width={cols}>
       <HitLayer key="bg" />
       {Array.from({ length: height(nodes) }, (_, i) => <Box key={'row-' + i} position="absolute" top={i} left={0} width={0} height={1} />)}
-      <Box key="board" flexDirection="column" paddingX={EDGE_X} paddingY={EDGE_Y} rowGap={1}>
+      <Box key="board" flexDirection="column" marginX={EDGE_X} marginY={EDGE_Y} rowGap={1}>
         {nodes.map((n) => (n.k === 'card' ? <Card card={n} cols={cols} /> : <LayeredLine row={n} />))}
       </Box>
     </Box>

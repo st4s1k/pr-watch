@@ -2,9 +2,9 @@
 reply in the parts the page draws so it reads as written (dashboard/replytext.py); the findings whose last word is
 your session's question, waiting for the review's answer, and why when it is late (at once when the review asked in
 its own window instead: "the review asks: …"); the findings told to your session that wait for its answer (with the
-PR's Auto-fix on: Send does not send them again); and which Claude session on the PR's branch pr-watch tells
-(bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last message failed (Tell again
-sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says none."""
+PR's Auto-fix on: Send does not send them again); and which Claude session pr-watch tells, the PR's ticket's own
+(bin/ticketsession.py, bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
+message failed (Tell again sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says none."""
 import os
 import sys
 from datetime import timedelta
@@ -18,6 +18,7 @@ import findingwords  # noqa: E402
 import prwatch  # noqa: E402
 import replytext  # noqa: E402
 import threadreview  # noqa: E402
+import ticketsession  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -75,8 +76,9 @@ def of(config, repo_name, number, review, listed, now=None):
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
         branch, found = (review or {}).get("branch"), listed()
-        shown["tell"] = devtell.card(config, repo_name, number, branch,
-                                     devsession.on_branch(config, repo_name, branch, found),
+        chosen = ticketsession.chosen(config, repo_name, number, review, found)
+        shown["tell"] = devtell.card(config, repo_name, number, branch, chosen["sessions"],
                                      devsession.elsewhere(config, repo_name, branch, found),
-                                     len(findingwords.open_findings(settle.work(review, settled))))
+                                     len(findingwords.open_findings(settle.work(review, settled))),
+                                     chosen["ticket"], chosen["ended"])
     return shown if any(shown.values()) else None

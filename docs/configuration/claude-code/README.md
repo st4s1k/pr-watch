@@ -11,7 +11,8 @@ Open it with ⚙, or the link `#settings/claude`.
 
 A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, so you can say
 "review the first one". On the branch of a PR of yours whose own Auto-fix is on, it is told the PR's open findings
-once, at its start or its next prompt, unless pr-watch told it already ([My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)).
+once, at its start or its next prompt, unless pr-watch told it already or another session is the PR's ticket's
+([My PRs](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)).
 Nothing is written in the repo: one hook in `~/.claude/settings.json`, at a session's start and at each prompt, finds
 the repo by its GitHub address and the PR by the branch. More in [Reviews](../../reviews/README.md#the-list-of-waiting-prs-in-your-sessions).
 

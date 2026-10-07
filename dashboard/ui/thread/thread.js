@@ -33,12 +33,12 @@ const threadUi = (() => {
     const at = toldAt(pr, f);
     return `<button class="linkbtn${at ? " fsent" : ""}" data-thread-send="${esc(keyOf(pr))}" data-id="${esc(f.id)}" title="${at
       ? "Told to your session, no answer yet: a press sends nothing"
-      : "Tells the Claude session on this PR's branch this finding; it answers with one pr-watch command, shown here"}">${at
+      : "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here"}">${at
       ? `sent to ${esc(sessionName(pr))} at ${esc(when(at))}` : "Send to my session"}</button>`;
   }
   function sendAllButton(pr, local) {                   // the card's foot: the open findings not told yet
     if (!local || pr.review.findings.every(f => f.mark || toldAt(pr, f))) return "";
-    return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" title="The open findings not told yet, to the Claude session on this PR's branch in one message">Send all to my session</button>`;
+    return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" title="The open findings not told yet, to the PR's ticket's Claude session in one message">Send all to my session</button>`;
   }
   function bind(root) {
     root.querySelectorAll(".thread .tmore").forEach(earlier => earlier.ontoggle = () => earlier.open && foldUi.bind(earlier));   // its folds, once shown

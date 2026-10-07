@@ -1,7 +1,8 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
 PR's Auto-fix switch (bin/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
-telling, Tell again and a session picked (bin/devtell.py). Which PR of yours, its private review, and what the press may do; what it owes the session on the
-PR's branch goes at once (bin/threadcarry.py, in a background thread)."""
+telling, Tell again and Tell another session… (bin/devtell.py, bin/ticketsession.py). Which PR of yours, its
+private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
+in a background thread)."""
 import os
 import sys
 import threading
@@ -10,7 +11,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
 import background  # noqa: E402
-import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import presence  # noqa: E402
@@ -18,6 +18,7 @@ import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
+import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -60,7 +61,7 @@ def open_ids(config, repos, request):
 
 def send(config, repos, request):
     """Send to my session (an "id": that finding; none: every open one): (ok, message). The findings go to the session
-    on the PR's branch (also with the PR's Auto-fix off: a press is yours), but one told by itself that waits for its
+    of the PR's ticket (also with the PR's Auto-fix off: a press is yours), but one told by itself that waits for its
     answer (Auto-fix on) is not sent again."""
     try:
         repo, number, ids = open_ids(config, repos, request)
@@ -83,7 +84,7 @@ def send(config, repos, request):
 
 def auto_fix(config, repos, request):
     """A PR's own Auto-fix switch (bin/autofix.py; "on": true or false): (ok, message). On, its open findings go to
-    the Claude session on its branch now, then each new wave by itself; off, nothing more by itself. While its review
+    its ticket's Claude session now, then each new wave by itself; off, nothing more by itself. While its review
     runs, or with nothing open, only the switch moves: what comes next goes by itself."""
     try:
         repo, number, _ = yours(config, repos, request)
@@ -98,7 +99,7 @@ def auto_fix(config, repos, request):
     try:
         _, _, ids = open_ids(config, repos, request)
     except Refused:
-        return True, f"{name} #{number}: Auto-fix on: each new finding goes to the Claude session on its branch"
+        return True, f"{name} #{number}: Auto-fix on: each new finding goes to its ticket's Claude session"
     devtell.owe(config, name, number, ids)
     return True, f"{name} #{number}: Auto-fix on: {', '.join(ids)} {'goes' if len(ids) == 1 else 'go'} to its Claude " \
         "session now, then each new finding" + hears(config, name, number)
@@ -126,12 +127,14 @@ def auto_push(config, repos, request):
 
 
 def hears(config, name, number):
-    """Who on the PR's branch is told (the telling line's first), in the toast's words."""
-    tell, branch = devtell.of(config, name, number), (selfreview.read(config, name, number) or {}).get("branch")
-    there = devsession.ordered(devsession.on_branch(config, name, branch, presence.sessions()),
-                               tell.get("pick"), (tell.get("told") or {}).get("session"))
+    """Who is told: the PR's ticket's own session (the telling line's), in the toast's words."""
+    review = selfreview.read(config, name, number) or {}
+    chosen = ticketsession.chosen(config, name, number, review, presence.sessions())
+    there = ticketsession.told(chosen)
+    if chosen["ended"]:
+        return f"; {chosen['ended']['name']} ended: pick the session told next on the card"
     if not there:
-        return f"; no Claude session on {branch or 'its branch'} to tell"
+        return f"; no Claude session on {chosen['ticket'] or review.get('branch') or 'its branch'} to tell"
     who = there[0]["name"] or "its Claude session"
     return f"; telling {who}" if there[0]["messaging"] else f"; {who} takes no session messages: Copy as prompt"
 
@@ -144,23 +147,35 @@ def carry(config, name, number):
 PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": auto_push}   # on a PR of yours
 
 
+def switch(config, name, number, do, session, who=None):
+    """Tell another session… on the telling line: the session picked is the PR's ticket's from now on, for every PR
+    of it (bin/ticketsession.py)."""
+    return ticketsession.switch(config, name, number, session, who)
+
+
+TELLS = {"switch": switch}                             # the telling line's presses on the ticket; the PR's own (Stop
+                                                       # telling, Tell again): devtell.press
+
+
 def mac_only(body, remote):
-    """An answer as the page gets it: the phone's status (alone, or with an action's answer) has no picker of your
-    sessions, whose rows show what you typed in them."""
+    """An answer as the page gets it: the phone's status (alone, or with an action's answer) never shows what you
+    typed in your sessions (each one's latest request, its hover on the Mac)."""
     if not remote or not isinstance(body, dict):
         return body
     if isinstance(body.get("status"), dict):
         return dict(body, status=mac_only(body["status"], remote))
     if not any((pr.get("thread") or {}).get("tell") for pr in body.get("myPrs") or []):
         return body
-    strip = lambda tell: {key: value for key, value in tell.items() if key != "sessions"}   # noqa: E731
+    unasked = lambda one: {key: value for key, value in one.items() if key != "asked"}   # noqa: E731
+    strip = lambda tell: dict(unasked(tell), **({"also": [unasked(one) for one in tell["also"]]}   # noqa: E731
+                                                if tell.get("also") else {}))
     return dict(body, myPrs=[dict(pr, thread=dict(pr["thread"], tell=strip(pr["thread"]["tell"])))
                              if (pr.get("thread") or {}).get("tell") else pr for pr in body["myPrs"]])
 
 
 def action(config, repos, request, remote):
     """One thread press (ACTIONS) on a PR of the last read (repos): (HTTP code, its answer). It tells your sessions: on
-    the Mac only. A Send goes to the session on the PR's branch at once (a press is yours: also with the PR's Auto-fix
+    the Mac only. A Send goes to the PR's ticket's session at once (a press is yours: also with the PR's Auto-fix
     off), and so do the open findings when its Auto-fix goes on."""
     if remote:
         return 400, {"ok": False, "message": "Your sessions are told only from the Mac itself."}
@@ -174,7 +189,8 @@ def action(config, repos, request, remote):
         number = int(request.get("pr"))
     except (TypeError, ValueError):
         return 400, {"ok": False, "message": "which PR?"}
-    ok, message = devtell.press(config, name, number, request.get("do"), request.get("session"), request.get("name"))
+    tells = TELLS.get(request.get("do"), devtell.press)
+    ok, message = tells(config, name, number, request.get("do"), request.get("session"), request.get("name"))
     if ok:
         carry(config, name, number)
     return 200 if ok else 400, {"ok": ok, "message": message}

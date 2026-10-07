@@ -1,7 +1,7 @@
 // ---------- Auto-fix: Enable Auto-fix next to My PRs' title (auto_fix.on), and each PR's own Auto-fix on its card ----------
 // Enable Auto-fix sends nothing by itself: on, each My PRs card with open findings (or its own on) gets its own
-// Auto-fix switch (bin/autofix.py, off by default). A PR's Auto-fix on sends its open findings to the Claude session
-// on its branch now, then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
+// Auto-fix switch (bin/autofix.py, off by default). A PR's Auto-fix on sends its open findings to its ticket's Claude
+// session now (bin/ticketsession.py), then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
 // that, so you read a wave and mark what you do not want first. Beside it, while it is on, Auto-push
 // (bin/pushfixes.py, on by default): once every finding is settled the session pushes exactly the change the review
 // read, and pushLine() says so under the findings ("pushed 4a1b2c3 · fixes f1, f3", or why not); off, the fixes stay

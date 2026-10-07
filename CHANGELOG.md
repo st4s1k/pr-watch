@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### One dev session per ticket: every PR of a ticket tells the same session, chosen once
+- **Changed** A My PRs card no longer lists the sessions on its branch as round buttons, where one click changed
+  who got the findings. Every PR of a ticket tells the same Claude session: the first one that works on the ticket
+  (on a branch of it, or with its key in its name) keeps it. A subtask counts for its story, read from your
+  tickets folder or Jira with no Claude session; a PR with no ticket key has a session of its own.
+- **Added** The card says "Telling API-12 · ABC-123 · told 00:22", the session's last request in its hover.
+  Another session on the ticket gets nothing, and the card says so in amber; Tell another session… picks the one
+  every PR of the ticket tells.
+- **Added** When the ticket's session ends, PR Watch says so once and the card asks which session is next;
+  nothing is told meanwhile. A session that comes back is the ticket's again.
+
 ## v1.97.1 · 2026-10-07
 
 ### Buy me a coffee keeps its words while the header has room

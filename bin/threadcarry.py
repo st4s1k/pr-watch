@@ -1,14 +1,14 @@
 #!/usr/bin/python3
 """pr-watch carries each PR's threads (bin/thread/) to the side it is for, so no side watches anything: what your
 session says (bin/threadreply.py) goes to the review (bin/threadreview.py), and what the review says, a private review's
-result and a mark you set on the card go to the Claude session on the PR's branch through Claude Code's messaging
+result and a mark you set on the card go to the PR's ticket's Claude session through Claude Code's messaging
 (bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/autofix.py): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
-session) and the review's answers to what your session said. The one told stays the one told while it is on the
-branch, unless you pick another.
+session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the
+same for all its PRs (bin/ticketsession.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
-  (Stop telling, a Send) or, with its Auto-fix on, a session on the branch to tell gets one run, claimed once. First,
+  (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
   a PR whose findings are all settled, with its Auto-push on, gets the one command that pushes them
   (bin/pushfixes.py: offer()).
 - reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
@@ -29,7 +29,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autofix  # noqa: E402
-import devsession  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import needsyou  # noqa: E402
@@ -38,6 +37,7 @@ import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
 import threadreview  # noqa: E402
+import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -57,16 +57,16 @@ def claimable(entry, now):
 
 def due(config, now, start=None, found=None, look=None):
     """The turn: each PR with something to carry gets one run, claimed once: in a process of its own (start(repo, pr),
-    else spawn()) when it has something slow to do (a message for the review, or one for a session on the branch),
-    else here (what nobody takes is passed). A session on the branch is looked for (git) only while the one told no
-    longer runs or another was picked. A message sent long enough ago is delivered or not (devtell.settle()).
+    else spawn()) when it has something slow to do (a message for the review, or one for a session on the ticket),
+    else here (what nobody takes is passed). The ticket's sessions are looked for (git) only while the one told no
+    longer runs or is no longer the ticket's own. A message sent long enough ago is delivered or not (devtell.settle()).
     Returns what to log; a failure is one warning, never the turn's."""
     said, listed = [], {}
 
-    def sessions():                                       # Claude Code's list, read once per turn and only if needed
-        if "found" not in listed:
+    def sessions():                                       # Claude Code's list, read once per turn and only if needed;
+        if "found" not in listed:                         # None: no list on this Mac (nobody seen gone)
             listed["found"] = presence.sessions() if found is None else found
-        return listed["found"] or []
+        return listed["found"]
     try:
         devtell.settle(config, now)
         for key in autofix.read(config):                  # all settled: the push's one command goes to your side
@@ -82,11 +82,11 @@ def due(config, now, start=None, found=None, look=None):
             to_you = [] if held(tell) else thread.due(entry, thread.YOU)[0]
             owed = bool(to_review or to_you or tell.get("owed") or tell.get("findings"))
             told = (tell.get("told") or {}).get("session")
-            if not owed and (not auto or told in {one["session"] for one in sessions()}
-                             and tell.get("pick") in (None, told)):
+            if not owed and (not auto or told in {one["session"] for one in sessions() or []}
+                             and ticketsession.keeps(config, repo_name, number, told)):
                 continue
             planned = plan(config, repo_name, number, tell, to_you,
-                           sessions_on_branch(config, repo_name, number, sessions(), look))
+                           ticket_sessions(config, repo_name, number, sessions(), look))
             if not (owed or planned) or not thread.claim(config["state_dir"], repo_name, number, now):
                 continue
             if planned or to_review:
@@ -107,12 +107,12 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     line owed to one you stopped telling, then with the PR's Auto-fix on the open findings for a session told the first
     time, else the new messages for your side (with Auto-fix off only the review's answers and a debate's end or your
     pick: thread.ASKED); the messages wait for the next run behind the first three. A finding gone to you is never
-    told as work to do (bin/settle/). sessions: devsession.on_branch()'s. Writes and sends nothing."""
+    told as work to do (bin/settle/). sessions: ticket_sessions()'s, the ticket's own first. Writes and sends
+    nothing."""
     auto, told = autofix.active(config, repo_name, number), (tell.get("told") or {}).get("session")
     push = auto and pushfixes.active(config, repo_name, number)   # your session pushes the settled fixes
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
-    sessions = devsession.ordered(sessions, tell.get("pick"), told)
     target = sessions[0] if sessions and sessions[0]["messaging"] else None   # else the hook's way, at its next prompt
     if tell.get("findings") and target:
         ids = list(tell["findings"])
@@ -189,8 +189,8 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
                 prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: your session's message did not reach the "
                                f"review: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                                state_dir=state_dir, repo=repo_name)
-        on_branch = sessions_on_branch(config, repo_name, number, presence.sessions() if found is None else found, look)
-        lines, passed = your_side(config, repo_name, number, to_you, now, on_branch, send)
+        there = ticket_sessions(config, repo_name, number, presence.sessions() if found is None else found, look)
+        lines, passed = your_side(config, repo_name, number, to_you, now, there, send)
         if passed and not stuck:
             thread.given(state_dir, repo_name, number, thread.YOU, end)
         return said + lines
@@ -198,10 +198,11 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
         thread.release(state_dir, repo_name, number)
 
 
-def sessions_on_branch(config, repo_name, number, found, look=None):
-    """The sessions on the PR's branch (devsession.on_branch())."""
-    branch = (selfreview.read(config, repo_name, number) or {}).get("branch")
-    return devsession.on_branch(config, repo_name, branch, found, look)
+def ticket_sessions(config, repo_name, number, found, look=None):
+    """The sessions a run may tell about the PR: its ticket's own first, then the others on the ticket (Stop telling's
+    line may be owed to one); none while the ticket's own is gone (bin/ticketsession.py)."""
+    review = selfreview.read(config, repo_name, number)
+    return ticketsession.told(ticketsession.chosen(config, repo_name, number, review, found, look))
 
 
 # ---------- what pr-watch says by itself ----------
@@ -271,6 +272,7 @@ def forget(config, repos):
     settle.drop(config["state_dir"], gone)
     autofix.drop(config, gone)
     devtell.drop(config, gone)
+    ticketsession.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)
     return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]
@@ -290,8 +292,8 @@ def logged(config, repo_name, number):
 
 
 def pressed(config, repo_name, number):
-    """A press on the card (Send, Stop telling, Tell again, a session picked): a run now, claimed as the turn claims
-    one (the dashboard runs it in a background thread); with one running, the next turn does it."""
+    """A press on the card (Send, Stop telling, Tell again, another session for the ticket): a run now, claimed as the
+    turn claims one (the dashboard runs it in a background thread); with one running, the next turn does it."""
     if thread.claim(config["state_dir"], repo_name, number, prwatch.clock()):
         logged(config, repo_name, number)
 

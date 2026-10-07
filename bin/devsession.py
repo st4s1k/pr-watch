@@ -1,9 +1,8 @@
 #!/usr/bin/python3
-"""Which Claude session works on a PR's branch: the one pr-watch tells its findings (bin/devtell.py). From Claude
-Code's own session list (bin/presence.py): a session that runs now, in a clone of the PR's repo (its git origin) on
-the PR's head branch; never one pr-watch started (its reviews run on its own tmux server; its messenger and the queue
-runner's builds are headless). Several: the one you picked on the card
-first, then the one told already, then the most recent discussion (its log written last, else its last busy or idle).
+"""Your Claude sessions, from Claude Code's own session list (bin/presence.py): the repo and branch of each one's
+folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
+tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
+own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()).
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """
@@ -55,16 +54,9 @@ def recent(one):
         return 0.0
 
 
-def on_branch(config, repo_name, branch, found, look=None):
-    """[{session, name, cwd, busy, since, messaging}] of the sessions on `branch` of the repo, the most recent
-    discussion first. found: presence.sessions() (None: no list on this Mac); look(folder): (repo short name,
-    branch), place() when not given."""
-    if not found or not branch:
-        return []
-    look = look or (lambda folder: place(config, folder))
-    there = [one for one in yours(found) if look(one["cwd"]) == (repo_name, branch)]
-    return [{key: one.get(key) for key in ("session", "name", "cwd", "busy", "since", "messaging")}
-            for one in sorted(there, key=recent, reverse=True)]
+def row(one):
+    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging}."""
+    return {key: one.get(key) for key in ("session", "name", "pid", "cwd", "busy", "since", "messaging")}
 
 
 def elsewhere(config, repo_name, branch, found, look=None):
@@ -86,13 +78,6 @@ def yours(found):
     headless builds), each with its folder. found: presence.sessions(), or None."""
     return [one for one in found or [] if not one.get("pr_watch") and not one.get("headless") and one.get("session")
             and one.get("cwd")]
-
-
-def ordered(sessions, *first):
-    """The sessions with these first, in this order, while they are among them: the one you picked, then the one told
-    (it stays the one told while it is on the branch), then the most recent discussion."""
-    rank = {session: at for at, session in enumerate(one for one in first if one)}
-    return sorted(sessions, key=lambda one: rank.get(one["session"], len(rank)))
 
 
 def prompt_text(entry):

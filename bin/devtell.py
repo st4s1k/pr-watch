@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""pr-watch tells the Claude session on your PR's branch (bin/devsession.py) what the PR's threads have for it
+"""pr-watch tells your PR's ticket's Claude session (bin/ticketsession.py) what the PR's threads have for it
 (bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/autofix.py), the open findings
 when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
 of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
@@ -10,10 +10,10 @@ It has SendMessage and ListAgents and nothing else (ToolSearch loads them when d
 CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no
 session of pr-watch stays open for it.
 
-Each PR's telling, <state_dir>/tell.json: {"<repo>#<PR>": {pick: the session picked on the card, stopped: the one you
-stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told: {session, name, at,
-what, status, notice, log}}}. A message sent that its session's log did not take within DELIVERY s is "not
-delivered" (settle()).
+Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
+{"<repo>#<PR>": {stopped: the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press
+owes it, told: {session, name, at, what, status, notice, log}}}. A message sent that its session's log did not take
+within DELIVERY s is "not delivered" (settle()).
 """
 import json
 import os
@@ -169,7 +169,8 @@ def verdict(done):
 
 
 def send(config, target, text):
-    """The message to the session (target: devsession.on_branch()'s), by one `claude -p` run: (status, notice)."""
+    """The message to the session (target: a row of bin/ticketsession.py's chosen()), by one `claude -p` run:
+    (status, notice)."""
     import background                                     # here: its import is heavy, and the hook needs none of it
     claude = background.tool("claude")
     if not claude:
@@ -193,15 +194,16 @@ def size(session):
 
 
 def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
-    """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder is where the
-    review may read your fixes. A held one is an info in Errors (Claude Code's rule), a failed one a warning."""
+    """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder, a clone of the
+    PR's repo, is where the review may read your fixes. A held one is an info in Errors (Claude Code's rule), a failed
+    one a warning."""
     name = target["name"] or "the session"
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
                                                 "at": now.strftime(prwatch.STAMP), "what": what, "status": status,
                                                 "notice": notice or None, "log": log, "ids": list(ids) or None}})
     if status in TOOK:
         thread.told(config["state_dir"], repo_name, number, ids, now)
-        if target.get("cwd"):
+        if target.get("cwd") and target.get("repo", repo_name) == repo_name:   # a ticket's PRs span repos
             thread.seen_in(config["state_dir"], repo_name, number, target["cwd"])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
                                             f"messaging: {status}" + (f": {notice}" if notice else ""))
@@ -239,13 +241,11 @@ def settle(config, now):
 
 # ---------- the card ----------
 
-PRESSES = {"pick": "{name} is the session told from now on",
-           "stop": "Stopped telling {name}: nothing more about this PR goes to it",
+PRESSES = {"stop": "Stopped telling {name}: nothing more about this PR goes to it",
            "again": "Telling {name} again: the open findings go first"}
 
-
 def owe(config, repo_name, number, ids, paid=False):
-    """A Send press on the card: these findings go to the session on the branch (also with Auto-fix off); paid: they
+    """A Send press on the card: these findings go to the ticket's session (also with Auto-fix off); paid: they
     went (or nobody is there to take them), and leave the list (a press meanwhile keeps its own)."""
     with files.locked(path(config)):
         data = read(config)
@@ -258,37 +258,40 @@ def owe(config, repo_name, number, ids, paid=False):
 
 
 def press(config, repo_name, number, do, session, name=None):
-    """A session picked on the card, Stop telling, or Tell again: (ok, message)."""
+    """Stop telling or Tell again on the card: (ok, message)."""
     if do not in PRESSES or not session:
         return False, "which session?"
-    changes = {"pick": {"pick": session, "stopped": None, "owed": None},
-               "stop": {"stopped": session, "owed": "stop"},
+    changes = {"stop": {"stopped": session, "owed": "stop"},
                "again": {"stopped": None, "owed": None, "told": None}}[do]
     change(config, repo_name, number, changes)
     return True, PRESSES[do].format(name=name or "that session")
 
 
-def card(config, repo_name, number, branch, sessions, others=(), waits=0):
-    """The card's telling line: {state, branch, name, session, busy, since, told, sessions, waits, others}. state:
-    "off" (the PR's Auto-fix off: nothing by itself), "none" (no session on the branch: the note next to Auto-fix says
-    that `waits` open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another
-    branch: devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it:
-    the hook tells it at its next prompt). sessions: the picker's rows, each with its latest request, only when
-    several are on the branch (sessions: devsession.on_branch(); ordered as the run orders them)."""
+def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None):
+    """The card's telling line: {state, branch, ticket, name, session, busy, since, asked, told, also, ended, waits,
+    others}. sessions: the ticket's that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story,
+    None when it names none (one session per PR); ended: {name, at} while the ticket's own is gone, then none of
+    `sessions` is told and the line asks which one is next ("Tell another session…": `also`). state: "off" (the PR's
+    Auto-fix off: nothing by itself), "none" (no session on the ticket: the note next to Auto-fix says that `waits`
+    open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another branch:
+    devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it: the hook
+    tells it at its next prompt), "ended". also: the ticket's other sessions, which get nothing, each with its latest
+    request for its hover (asked)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
-    sessions = devsession.ordered(sessions, tell.get("pick"), (tell.get("told") or {}).get("session"))
-    shown = {"state": "off" if not auto else "none", "branch": branch or "its branch"}
+    shown = {"state": "off" if not auto else "none", "branch": branch or "its branch", "ticket": ticket}
+    rows = lambda some: [{"session": one["session"], "name": one["name"] or "an unnamed session",   # noqa: E731
+                          "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
+                         for one in some]
+    if ended:
+        return dict(shown, state="ended", ended=ended, also=rows(sessions))
     if not sessions:
         return dict(shown, waits=waits, others=list(others)) if auto else shown
     target, told = sessions[0], tell.get("told") or {}
     shown.update(name=target["name"] or "an unnamed session", session=target["session"], busy=target["busy"],
-                 since=target["since"], told={key: told.get(key) for key in ("at", "what", "status", "notice")}
+                 since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
+                 told={key: told.get(key) for key in ("at", "what", "status", "notice")}
                  if told.get("session") == target["session"] else None)
     if auto:
         shown["state"] = "stopped" if tell.get("stopped") == target["session"] \
             else "telling" if target["messaging"] else "no messaging"
-    if len(sessions) > 1:
-        shown["sessions"] = [{"session": one["session"], "name": one["name"] or "an unnamed session",
-                              "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
-                             for one in sessions]
     return shown

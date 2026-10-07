@@ -1,0 +1,152 @@
+#!/usr/bin/python3
+"""Which story a ticket key is part of, found with no Claude session: a subtask's parent, else the key itself. First
+the tickets folder (tickets_dir), where the jira-ticket skill files each export in its story's folder
+(<service>/<EPIC>/<ROOT>/<KEY>.xml: the folder that holds a key's export is named after its story); else, with a Jira
+site set, the skill's jira-root.sh (Jira's own export, two small requests) in a process of its own, no story known
+meanwhile; with no Jira login, or no answer, the key itself, asked again after AGAIN. Kept per key in
+<state_dir>/ticketroots.json: {key: {"story", "from": "folder" or "jira"}, or {"asked": when, "why": what failed}}.
+
+Why: the maintainer, on one dev session per ticket (bin/ticketsession.py): "can you determine the ticket automatically
+without token usage from the subtask in the PR title?"
+
+    ticketroot.py ask <KEY>    asks Jira for the key's story and keeps it
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import prwatch  # noqa: E402
+import ticketkey  # noqa: E402
+from core import files  # noqa: E402
+
+FILE = "ticketroots.json"                              # in the state folder
+DEPTH = 5                                              # _external/<service>/<EPIC>/<ROOT>/<KEY>.xml
+AGAIN = timedelta(hours=1)                             # a key found nowhere is asked again after it
+ASK_LIMIT = 90                                         # s jira-root.sh may take
+ROOT_SCRIPT = os.path.join(os.path.dirname(HERE), "skills", "jira-ticket", "jira-root.sh")
+ANSWER = re.compile(r"->\s*(\S+)")                     # jira-root.sh: "<KEY> <type> -> <ROOT> (parent …)"
+LOOK_AGAIN = 60                                        # s the tickets folder's walk is kept
+walked = {}                                            # {folder: (when, index())}
+
+
+def path(config):
+    return os.path.join(config["state_dir"], FILE)
+
+
+def read(config):
+    return files.read_tables(path(config))
+
+
+def keep(config, key, value):
+    with files.locked(path(config)):
+        data = read(config)
+        data[key] = value
+        prwatch.write_json(path(config), data)
+
+
+def index(folder):
+    """{key: its story} of every export in the tickets folder: the folder holding a key's export, when that folder is
+    named after a key, else the key itself. One walk, kept LOOK_AGAIN s (each card read asks for each session's
+    branch key)."""
+    base = os.path.expanduser(folder or "")
+    kept = walked.get(base)
+    if kept and time.monotonic() < kept[0] + LOOK_AGAIN:
+        return kept[1]
+    found = {}
+    for at, folders, names in os.walk(base) if base else ():
+        deep = os.path.relpath(at, base).count(os.sep) + (at != base)
+        folders[:] = [one for one in folders if not one.startswith(".")] if deep < DEPTH else []
+        story = os.path.basename(at)
+        for name in names:
+            key = name[:-4] if name.endswith(".xml") else ""
+            if ticketkey.KEY.fullmatch(key):
+                found.setdefault(key, story if ticketkey.KEY.fullmatch(story) else key)
+    walked[base] = (time.monotonic(), found)
+    return found
+
+
+def in_folder(folder, key):
+    """The story of `key` by the tickets folder (index()), or None when no folder holds its export."""
+    return index(folder).get(key)
+
+
+def due(kept, now):
+    """True when a key found nowhere may be asked again."""
+    try:
+        return not kept.get("asked") or now >= prwatch.parse_stamp(kept["asked"]) + AGAIN
+    except (TypeError, ValueError):
+        return True
+
+
+def pending(kept, now):
+    """True while Jira is asked for the key: no answer and no failure yet, within twice its run's limit."""
+    try:
+        return bool(kept.get("asked")) and "why" not in kept \
+            and now < prwatch.parse_stamp(kept["asked"]) + timedelta(seconds=2 * ASK_LIMIT)
+    except (TypeError, ValueError):
+        return False
+
+
+def story(config, key, now=None, ask=None):
+    """The story `key` is part of: None while Jira is asked (a session chosen meanwhile would be the subtask's), the
+    key itself when nothing says (no Jira site or login, no answer). The tickets folder first, at each call (an export
+    may come in later). ask(config, key): asks Jira in the background (spawn() when not given), once per AGAIN."""
+    kept, now = read(config).get(key) or {}, now or prwatch.clock()
+    if kept.get("story"):
+        return kept["story"]
+    found = in_folder(config.get("tickets_dir"), key)
+    if found:
+        keep(config, key, {"story": found, "from": "folder"})
+        return found
+    if pending(kept, now):
+        return None
+    if not config.get("jira_site") or not due(kept, now):
+        return key
+    with files.locked(path(config)):                    # one ask per key, also when two reads find it at once
+        data = read(config)
+        now_kept = data.get(key) or {}
+        if now_kept.get("story") or pending(now_kept, now) or not due(now_kept, now):
+            return now_kept.get("story") or (None if pending(now_kept, now) else key)
+        data[key] = {"asked": now.strftime(prwatch.STAMP)}
+        prwatch.write_json(path(config), data)
+    (ask or spawn)(config, key)
+    return None
+
+
+def answer(done):
+    """The story of jira-root.sh's run, or None (no login, no such key, no answer)."""
+    found = ANSWER.search(done.stdout or "") if done.returncode == 0 else None
+    return found.group(1) if found and ticketkey.KEY.fullmatch(found.group(1)) else None
+
+
+def asked(config, key, run=None, now=None):
+    """Jira asked for the key's story (run(key): jira-root.sh's finished run); its answer kept, else why not."""
+    done = (run or (lambda one: prwatch.outside([ROOT_SCRIPT, one], timeout=ASK_LIMIT, stdin=subprocess.DEVNULL)))(key)
+    found = answer(done)
+    keep(config, key, {"story": found, "from": "jira"} if found else
+         {"asked": (now or prwatch.clock()).strftime(prwatch.STAMP),
+          "why": prwatch.one_line(done.stderr or f"exit {done.returncode}", 200)})
+    return found
+
+
+def spawn(config, key):
+    """asked() in a process of its own: a card read never waits for Jira."""
+    subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__), "ask", key], cwd=HERE, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) != 2 or args[0] != "ask" or not ticketkey.KEY.fullmatch(args[1]):
+        sys.exit(__doc__)
+    asked(prwatch.load(), args[1])
+
+
+if __name__ == "__main__":
+    main()

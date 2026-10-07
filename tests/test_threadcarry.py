@@ -1,8 +1,7 @@
-"""pr-watch tells the Claude session on your PR's branch each new finding, and carries the thread of each finding both
-ways (bin/devsession.py, bin/devtell.py, bin/threadcarry.py, bin/threadreview.py). The maintainer: "we gotta signal a
-dev session from another session that a channel needs listening to", "just find the session with the same branch, and
-only show the picker if there are multiple", "if it's off no messaging, if it's on, fixing found issues
-automatically", then "what do channels do then if we found a solution without them?". No sandbox: temporary
+"""pr-watch tells your PR's dev session each new finding, and carries the thread of each finding both ways
+(bin/ticketsession.py, bin/devtell.py, bin/threadcarry.py, bin/threadreview.py). The maintainer: "we gotta signal a
+dev session from another session that a channel needs listening to", "one dev session per ticket", "if it's off no
+messaging, if it's on, fixing found issues automatically", then "what do channels do then if we found a solution without them?". No sandbox: temporary
 folders, a fake session list and log, a fake `claude`, the review's window and the clock given."""
 import json
 import os
@@ -23,13 +22,13 @@ import autofix  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
-import minethread  # noqa: E402
 import paneinput  # noqa: E402
 import presence  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 import threadreview  # noqa: E402
+import ticketsession  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)
@@ -39,7 +38,7 @@ WINDOW = "pr-watch-api-199"
 
 
 def session(name, cwd="/work/api", messaging=True, **more):
-    return dict({"pid": 1, "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False, "tmux": "",
+    return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False, "tmux": "",
                  "pr_watch": False, "headless": False, "messaging": messaging, "since": "2026-10-06T08:00:00Z"}, **more)
 
 
@@ -91,7 +90,7 @@ class Carry(unittest.TestCase):
 
     # ---------- which session ----------
 
-    def test_only_a_session_on_the_prs_branch_counts_the_newest_discussion_first_and_the_picked_one_before_it(self):
+    def test_only_a_session_on_the_prs_branch_counts_for_a_pr_with_no_ticket_the_newest_discussion_first(self):
         found = [session("main", "/work/api-main"), session("web", "/work/web"), session("API-12"),
                  session("review", tmux="pr-watch-api-199", pr_watch=True), session("runner", headless=True),
                  session("API-7", "/work/api-2"), session("nowhere", "/tmp")]
@@ -101,10 +100,11 @@ class Carry(unittest.TestCase):
             path = os.path.join(logs, f"id-{name}.jsonl")
             open(path, "w").close()
             os.utime(path, (when, when))
-        there = devsession.on_branch(self.config, "api", BRANCH, found, self.look)
+        own = ticketsession.of_pr(self.config, "api", 199, self.review)
+        there = ticketsession.on_ticket(self.config, own, "api", BRANCH, found, self.look)
         self.assertEqual([one["name"] for one in there], ["API-7", "API-12"], "the most recent discussion first")
-        self.assertEqual([one["name"] for one in devsession.ordered(there, "id-API-12")], ["API-12", "API-7"])
-        self.assertEqual(devsession.on_branch(self.config, "api", BRANCH, None, self.look), [], "no list on this Mac")
+        self.assertEqual(ticketsession.chosen(self.config, "api", 199, self.review, None, self.look),
+                         {"ticket": None, "sessions": [], "ended": None}, "no list on this Mac: nobody chosen")
 
     def test_the_latest_request_is_the_first_line_of_the_last_prompt_typed(self):
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
@@ -218,7 +218,7 @@ class Carry(unittest.TestCase):
         self.run_once()
         self.assertEqual(self.sent, [])
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []),
-                         {"state": "none", "branch": BRANCH, "waits": 0, "others": []})
+                         {"state": "none", "branch": BRANCH, "ticket": None, "waits": 0, "others": []})
 
     def test_with_none_on_the_branch_the_sessions_in_the_repo_on_another_branch_are_named_with_theirs(self):
         """The maintainer, on "No Claude session on <branch>" beside sessions busy in the repo's folder: "why is nothing
@@ -228,7 +228,7 @@ class Carry(unittest.TestCase):
         others = devsession.elsewhere(self.config, "api", BRANCH, found, self.look)
         self.assertEqual(others, [{"name": "main", "branch": "main"}, {"name": "an unnamed session", "branch": "main"}])
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
-                         {"state": "none", "branch": BRANCH, "waits": 2, "others": others})
+                         {"state": "none", "branch": BRANCH, "ticket": None, "waits": 2, "others": others})
         self.assertEqual(devsession.elsewhere(self.config, "api", BRANCH, [session("API-12")], self.look), [],
                          "one on the PR's branch is not elsewhere")
         self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
@@ -237,7 +237,7 @@ class Carry(unittest.TestCase):
                          "a session on the branch is told: nobody else is named")
         autofix.put(self.config, "api", 199, False, "test")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
-                         {"state": "off", "branch": BRANCH}, "Auto-fix off: no note, so nobody named")
+                         {"state": "off", "branch": BRANCH, "ticket": None}, "Auto-fix off: no note, so nobody named")
 
     def test_a_claude_code_without_messaging_gets_no_send_the_hooks_way(self):
         self.found = [session("API-12", messaging=False)]
@@ -245,31 +245,21 @@ class Carry(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "no messaging")
 
-    # ---------- several, pick, stop ----------
+    # ---------- several, stop ----------
 
-    def test_two_on_the_branch_picking_the_other_switches_the_sends_and_one_that_leaves_is_dropped(self):
-        self.found = [session("API-12"), session("API-7", "/work/api-2")]
+    def test_two_on_the_branch_the_first_seen_is_told_and_keeps_it_the_other_gets_nothing(self):
+        """One dev session per ticket (bin/ticketsession.py): a PR with no ticket key is its own ticket."""
+        self.found = [session("API-12"), session("API-7", "/work/api-2", since="2026-10-06T07:00:00Z")]
         self.run_once()
         self.assertEqual(self.sent[0][0], "API-12")
-        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
-        self.assertEqual([one["name"] for one in card["sessions"]], ["API-12", "API-7"], "a picker of only those")
-        self.assertEqual(devtell.press(self.config, "api", 199, "pick", "id-API-7", "API-7"),
-                         (True, "API-7 is the session told from now on"))
-        self.run_once(T0 + timedelta(minutes=1))
-        self.assertEqual(self.sent[1][0], "API-7")
-        self.assertIn("2 open findings", self.sent[1][1])
-        self.found = [session("API-12"), session("API-7", "/work/api-main")]   # it left the branch
+        card = devtell.card(self.config, "api", 199, BRANCH, threadcarry.ticket_sessions(self.config, "api", 199,
+                                                                                         self.found, self.look))
+        self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7"]),
+                         "API-7 is named: it gets nothing")
+        self.found = [session("API-12", "/work/api-main"), session("API-7", "/work/api-2")]   # API-12 left the branch
         threadcarry.reviewed(self.config, "api", 199, self.review, T0)
-        self.run_once(T0 + timedelta(minutes=2))
-        self.assertEqual(self.sent[2][0], "API-12", "the one that left is dropped at the next send")
-
-    def test_the_phone_gets_no_picker_of_your_sessions(self):
-        tell = {"state": "telling", "name": "API-12", "sessions": [{"name": "API-12", "asked": "what you typed"}]}
-        body = {"ok": True, "status": {"myPrs": [{"repo": "api", "thread": {"tell": tell}}, {"repo": "web"}]}}
-        phone = minethread.mac_only(body, True)
-        self.assertEqual(phone["status"]["myPrs"][0]["thread"]["tell"], {"state": "telling", "name": "API-12"})
-        self.assertIn("sessions", body["status"]["myPrs"][0]["thread"]["tell"], "the Mac's answer is untouched")
-        self.assertIs(minethread.mac_only(body, False), body)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual([name for name, _ in self.sent], ["API-12", "API-12"], "still the PR's own: no switch by itself")
 
     def test_stop_telling_says_so_once_then_nothing_and_tell_again_sends_the_findings(self):
         self.run_once()
@@ -487,22 +477,23 @@ class Carry(unittest.TestCase):
 
     # ---------- the hook ----------
 
-    def test_the_hook_is_silent_for_a_session_told_already_and_tells_another_the_findings_once(self):
+    def test_the_hook_is_silent_for_a_session_told_already_and_for_another_one_on_the_pr(self):
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
                 mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
                 mock.patch.object(presence, "messaging", return_value=True):
             self.run_once()
             self.assertEqual(threadhint.line(self.config, "id-API-12", "/work/api", T0), "", "told by its message")
-            said = threadhint.line(self.config, "id-API-7", "/work/api-2", T0)
+            self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api-2", T0), "",
+                             "API-12 is the PR's own session: another one hears nothing")
+            os.remove(devtell.path(self.config))
+            os.remove(ticketsession.path(self.config))
+            said = threadhint.line(self.config, "id-API-9", "/work/api", T0)
             self.assertIn("2 open findings of the private review at 1111111", said)
             self.assertIn("reply api 199", said)
             self.assertTrue(said.endswith(threadhint.FROM))
-            self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api-2", T0), "", "once per review")
-            self.assertEqual(devtell.of(self.config, "api", 199)["told"]["session"], "id-API-12",
-                             "a message it took is kept over a hook's line to another")
-            os.remove(devtell.path(self.config))
-            threadhint.line(self.config, "id-API-9", "/work/api", T0)
+            self.assertEqual(threadhint.line(self.config, "id-API-9", "/work/api", T0), "", "once per review")
             self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "prompt", "the first told: by its hook")
+            self.assertEqual(ticketsession.read(self.config)["api#199"]["session"], "id-API-9", "and the PR's own")
 
     # ---------- the messenger ----------
 

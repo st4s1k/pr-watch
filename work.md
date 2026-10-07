@@ -41,7 +41,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    a Check at 4 h is a hang and gets one doctor; a
    Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
    watchdog's code changing restarts the watchdog; each runner prompt starts with charter.md.
-2. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
+2. **The check that changed files still parse can never stall a runner.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
    bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
    stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
    so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
@@ -49,6 +49,22 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
    once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
    no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
+3. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
+   (2026-10-08): "the styles don't match ... are you using a different style for the mockup? I like the mockup style
+   it's cleaner, more modern". The My PRs header shipped with the app's older parts (the big switch, flat green,
+   full-strength glow, words wrapping) instead of the accepted mockup's values. runner/prompt.md: an item that names a
+   mockup or an accepted picture copies that mockup's CSS values (its extra.css) and maps them onto theme tokens only
+   where a token has the same value. Before the commit, the builder shoots the built part at the mockup's width
+   (pictures/shoot.py), puts it next to the mockup in one picture, looks, and fixes every difference; that picture
+   goes in the commit. The review subagent gets both pictures and fails a visible difference. Tests: the prompt names
+   the step; an item with a mockup path and no side-by-side picture in its commit is refused by ship.py.
+   Confirmed: "yes" (2026-10-08).
+4. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+   Found by the pr-watch-dev session (2026-10-08): "Release notes are written to the writing-std skill" passed its
+   check five times from 02:03 to 02:17, because each queue or spec commit on main made the tools runner rebase and
+   check again. Fix: when the commits main gained touch only work.md, specs/, notes/, mockups/ or runner/charter.md,
+   the runner rebases and merges without a new check; any other file checks again, as now. Tests: a work.md-only
+   commit on main merges at once; a runner/ change checks again.
 
 ## Done
 

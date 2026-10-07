@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { settingsOf } from './session.ts'
+import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
 import { python, readText } from './world.mjs'
 
@@ -33,7 +33,8 @@ async function runClaude(f, dir, answer, label, args) {
   rmSync(answer + '.pid', { force: true })
 }
 
-// The SessionWorld of runner/ts/session.ts; <got>: the file the bash side reads the session's end from
+// The SessionWorld of runner/ts/session.ts; <got>: the file the bash side reads the session's end from ('': a part in
+// node runs the session, no bash side waits for it)
 export function sessionWorld(f, dir, got) {
   return {
     ...waitsWorld(f),
@@ -45,10 +46,15 @@ export function sessionWorld(f, dir, got) {
       mkdirSync(join(f.t, 'sessions'), { recursive: true })
       return join(f.t, 'sessions', `${fileStamp(new Date())}-${label}.txt`)
     },
-    started: (answer) => writeFileSync(got, answer + '\n'),   // node failing after this: the session is not run again
+    started: (answer) => {                          // node failing after this: the bash side does not run it again
+      if (got) writeFileSync(got, answer + '\n')
+    },
     write: (path, text) => writeFileSync(path, text),
     read: readText,
     claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
     usage: (since) => python(join(f.t, 'usage', 'usage.py'), '--since', since).out,
   }
 }
+
+// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>)
+export const sessionIn = (f, dir) => (task, label) => session(sessionWorld(f, dir, ''), task, label)

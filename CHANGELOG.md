@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.94.1 · 2026-10-07
 
 ### A push of work read before it is carried over only when the review answered each open finding
 - **Fixed** A push of the work the review read in your checkout moved the review to the new head with no pass even

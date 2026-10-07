@@ -1,0 +1,20 @@
+PR Watch dev · 16:08
+
+Released today: 27 (v1.91.0 to v1.106.2); the last three:
+  15:53  v1.106.2  A card's running review shows its steps in the stage line's ring
+  15:33  v1.106.1  Settings: Uninstall at the foot, clear Check and Undo
+  12:35  v1.106.0  The logs are one sheet: Events, Activity and Errors
+
+Running now
+  Build   Logs: every tab newest on top · 15 min · waiting for its review
+  Tests   v1.106.2, full suite · 3 of ~14 min · ends about 16:20
+  Tools   The groom runs once a day · building
+  Bugs    stopped since 04:05: a rebase failed on "test_changed … fails on v1.92.0"
+          11 in its list, 9 more in the inbox
+
+Needs your answer
+  1. Drop bug "stage line draws its circles over the line"? Fixed in 37281a8.
+  2. Drop bug "test_send_to_my_session … fails on v1.97.0"? It has passed every run since v1.98.0.
+
+Usage
+  96 % of the week · calendar 33 % · 63 points ahead · gate off

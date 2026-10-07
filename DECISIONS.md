@@ -176,3 +176,11 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `# KEY — CODE: title`, else the Jira summary), any project's; with none, the Jira key. The code pattern now takes
   digits after the first letter (`P2-5:`), as the sessions reader already did. ticket-workflow's table row for the H1
   says the board renames the session with it.
+- **0.23.0 a merged PR is told to the session** (the maintainer: "ticketboard should notify session when a PR is
+  merged"): `merges.ts` keeps the URLs of the story's open PRs from read to read; one that a later read shows merged
+  goes to Claude by `$.prompt.submit`, framed as the ticketboard plugin's message, a turn of its own once the session
+  is idle. The notice names the PR, its repo, subtask, title and base, and the subtasks whose wait named it ("ABC-103
+  waited for it"); what to do next stays with Claude and the ticket-workflow skill. The first read only learns what
+  is open, so a reload, a new session or a pick never announces an old merge; a merge while the module was not
+  loaded is not told. Sent from the file's own timer, as `/rename` is, because a read can run inside `/ticketboard`'s
+  command hook. Not yet seen live on a real merge.

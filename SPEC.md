@@ -62,6 +62,8 @@ and Jira cache in the temp folder).
 - Choosing a story (a pick in the Stories view, Follow branch, `/ticketboard KEY`, the open tool) renames the session
   with `/rename` to the ticket number its title starts with (`API-018:`, any `ABC-7:`), else to its Jira key; once
   per name. A subtask key names it after its story.
+- A PR of the story that the board saw open and then sees merged is told to the session's Claude, once, as the
+  plugin's message: `PR #353 in acme-platform (ABC-101: …) is merged into main. ABC-103 waited for it.`
 - Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it
   does nothing (no command, no timers).
 - Plugin folder `ticketboard/` (`ticketboard/tests/fixture/` holds a story folder as a fixture, made-up names).

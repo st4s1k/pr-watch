@@ -2,11 +2,12 @@
 // mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
 // is picked (the Stories view, the command, the tool); the pick is kept for the session and names it. Every fact comes
 // from the reader (reader/); lines.ts lays it out, components/ draw it; timing.ts says how often it reads. The board's
-// own events are here (the validator follows $ within one file); talk.ts, channels.ts, jira.ts, rename.ts have their own.
+// own events are here (the validator follows $ within one file); talk, channels, jira, rename, merges have their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
+import { registerMerges } from './merges.ts'
 import { registerRename } from './rename.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
@@ -121,8 +122,7 @@ async function restorePick($: EngineInterface) {
   return true
 }
 
-// Show a story picked in the Stories view; '' or the branch's own story follows the branch. A pick holds until the next
-// (sessions sharing a folder switch its branch). A story with no board keeps the view and the pick, and says why.
+// Show a picked story ('' or the branch's own follows the branch; a pick holds); with no board, keep all and say why
 async function pick($: EngineInterface, key: string) {
   const stories = (board.data && board.data.stories) || []
   const s = stories.find((x) => (key ? x.key === key : x.this))
@@ -156,8 +156,7 @@ async function show($: EngineInterface, unasked: boolean) {
   return placed
 }
 
-// A press on the pane, by the button's press word (rows/). The talks' and the channels' own buttons are taken by their
-// files' ui.press hooks before this runs.
+// A press on the pane, by the button's press word (rows/); talk.ts and channels.ts take their own buttons first
 async function press($: EngineInterface, what: string) {
   if (what.startsWith('view:') || what === 'stories-closed' || what.startsWith('toggle:')) {
     if (what.startsWith('view:')) board.view = what.slice(5)
@@ -190,6 +189,7 @@ export const register: Register = (on) => {
   registerChannels(on)
   registerJira(on)
   registerRename(on)
+  registerMerges(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)

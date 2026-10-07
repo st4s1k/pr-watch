@@ -1,14 +1,16 @@
 #!/usr/bin/python3
 """inbox-apply.py <WORK.md> <inbox folder>: puts the inbox in WORK.md, for the runner's apply (runner/ts/inbox.ts).
 First the removals (remove-<name>.txt: its first line, the title start of an item to drop), then the items
-(<NN>-<name>.item, each at its place NN), as runner/queuefile.py reads them. A file applied moves to <inbox>/done/;
-one that is not moves there as <name>.failed.
+(<NN>-<name>.item, each at its place NN), as runner/queuefile.py reads them. A file applied stays in the inbox: the
+runner moves it to <inbox>/done/ once its change is on main (2026-10-07: a build cut by the usage limit took five
+changes with it, their files already in done); one that is not moves there at once as <name>.failed.
 
 A removal and an item written within 10 minutes of each other are applied both or neither (2026-10-07 03:26: an
 item failed beside the removal of the item it replaced; the removal went through and the queue lost that item).
 
 Prints one line per file: what was applied, for the runner's commit ("dropped <title start>", or the item's title),
-or why not, for queue.log ("not queued: <file>: <why>", "not dropped: <file>: <why>")."""
+then a tab and the file's name; or why not, for queue.log ("not queued: <file>: <why>", "not dropped: <file>:
+<why>")."""
 import glob
 import os
 import sys
@@ -79,10 +81,9 @@ def main():
     for f in files:
         name = os.path.basename(f)
         if f in done:
-            print(done[f])
+            print(f"{done[f]}\t{name}")                 # left in the inbox until the change is on main
             if not is_removal(f):
                 sys.stderr.write(queuefile.unconfirmed_warning(open(f).read()))   # to queue.log, as queue-insert.py
-            os.rename(f, os.path.join(inbox, "done", name))
             continue
         print(f"not {'dropped' if is_removal(f) else 'queued'}: {name}: {failed.get(f) or held[f]}")
         os.rename(f, os.path.join(inbox, "done", name + ".failed"))

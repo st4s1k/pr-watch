@@ -9,7 +9,7 @@
 // the tests job and its suite, the errors loop, the health loop, the watchdog) and every runner session with it, not
 // kept for a resume. After the current items: each loop finishes its item and ends by itself, then the same.
 // state/STOPPED: "<time> now|after", a "waits: <what>" line for each wait, "ending" and "ended <time>" at the end.
-// Kept: the queues (the inbox items a killed build had taken are pushed), the inbox, the logs, the branches; what a
+// Kept: the queues (a build's queue change is on main before it starts), the inbox, the logs, the branches; what a
 // build left uncommitted goes on a new branch stopped/<folder>-<time>, so the next build starts clean. Never touched:
 // the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 // tmux sessions). Pure: the runner's world comes in as a StopWorld, the real one from commands.mjs (stopworld.mjs).

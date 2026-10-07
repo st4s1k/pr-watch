@@ -1,9 +1,10 @@
 """Queue grooming (runner/groom.py): one order for every list (Pinned first items on top, other Pinned ones in place,
 then size, then kind, move-outs last), the place queue-add.py gives a new item from that same order, the daily
 session's drops and questions. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads,
-and a removal and an item from the same moment go both or neither. The runners' apply that sorts and logs each move:
-test_buildloop.py (the feature runner's inbox) and test_toolsrunner.py (the tools' work.md). Everything runs in temp
-folders: made-up WORK.md and work.md files, temp git repos, a temp HOME.
+a removal and an item from the same moment go both or neither, a file applied stays in the inbox (named in its line:
+the runner moves it once its change is on main), one refused goes to done at once. The runners' apply that sorts and
+logs each move: test_buildloop.py (the feature runner's inbox) and test_toolsrunner.py (the tools' work.md). Everything
+runs in temp folders: made-up WORK.md and work.md files, temp git repos, a temp HOME.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -207,19 +208,19 @@ class Inbox(unittest.TestCase):
         self.put("03-later.item", "**A later one.** *(S · polish)* Text.\n", ago=3600)
         self.assertEqual(self.apply(), [
             "not dropped: remove-old.txt: held: 02-new.item from the same moment was not queued",
-            "dropped A polish",
+            "dropped A polish\tremove-other.txt",
             "not queued: 01-fine.item: held: remove-old.txt from the same moment was not dropped",
             "not queued: 02-new.item: its first line starts with a number; begin it with its bold title (**...**): "
             "1. **A feature, rewritten.** *(M · feature)* Text.",
-            "A later one."])
+            "A later one.\t03-later.item"])
         text = open(self.work).read()
         self.assertIn("**A feature.**", text)
         self.assertNotIn("**A polish.**", text)
         self.assertNotIn("**A fine one.**", text)
         self.assertIn("**A later one.**", text)
         self.assertEqual(sorted(os.listdir(os.path.join(self.inbox, "done"))), ["01-fine.item.failed", "02-new.item.failed",
-                         "03-later.item", "remove-old.txt.failed", "remove-other.txt"])
-        self.assertEqual(os.listdir(self.inbox), ["done"])
+                         "remove-old.txt.failed"])
+        self.assertEqual(sorted(os.listdir(self.inbox)), ["03-later.item", "done", "remove-other.txt"])   # for the runner
         self.assertEqual(self.err, "warning: queued without a Confirmed: line (the maintainer's yes to its look or "
                                    "behaviour): **A later one.** *(S · polish)* Text.\n")
 
@@ -237,7 +238,8 @@ class Inbox(unittest.TestCase):
         self.put("remove-b.txt", "A big bug\n", ago=7200)
         self.put("01-binary.item", b"\xff\xfe")                                  # not text: before, the whole apply died
         lines = self.apply()
-        self.assertEqual(lines[:2], ["not dropped: remove-a.txt: 2 items start so: A small", "dropped A big bug"])
+        self.assertEqual(lines[:2], ["not dropped: remove-a.txt: 2 items start so: A small",
+                                     "dropped A big bug\tremove-b.txt"])
         self.assertRegex(lines[2], r"^not queued: 01-binary.item: UnicodeDecodeError: ")
         self.assertNotIn("A big bug", open(self.work).read())
 

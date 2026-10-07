@@ -82,7 +82,9 @@ test('which channels rejoin by themselves, and with what prompt', () => {
   expect(due([c], { '/t/CHANNEL-X.md': 0 }, 600000, 600000)).toEqual([c])
 })
 
-test('the rejoin button; auto-rejoin is off until turned on, then rejoins what nothing watches, once', async ($, on) => {
+// Its clock runs 100 s of the board's timers (a tick a second, reads, auto-rejoin): about a second alone, past 5 s once on a
+// busy machine
+test('the rejoin button; auto-rejoin is off until turned on, then rejoins what nothing watches, once', { timeoutMs: 20000 }, async ($, on) => {
   const saved = new Map<string, unknown>()
   const { calls, clock } = stubs(on, { messages: JOINED, store: saved })
   const ui = await opened($)

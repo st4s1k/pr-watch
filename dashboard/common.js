@@ -1,5 +1,5 @@
 /* Shared by the pages: the server inlines it into the <head> of each page that has the COMMON_JS slot
-   (index.html, setup.html, logs.html, gallery.html). The page's own script comes after it, so the names here are the
+   (index.html, setup.html, gallery.html). The page's own script comes after it, so the names here are the
    page's too. */
 
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'

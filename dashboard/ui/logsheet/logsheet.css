@@ -1,0 +1,37 @@
+/* The Logs sheet (ui/logsheet/): built like Errors and Activity; it stays within the window and its tab's list scrolls
+   inside it, so the tab row, the filters and the file line stay in view. Its tabs: a line under the one shown */
+@layer components {
+  #logsPanel .sheet { display: flex; flex-direction: column; max-height: calc(100vh - 80px); }
+  .ltabs { display: flex; align-items: center; gap: 8px; flex: none; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .ltabs [role="tab"] { border: 0; border-radius: 0; background: none; padding: 7px 12px 9px; font: inherit; font-weight: 600;
+    color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .ltabs [role="tab"]:hover { color: var(--text); }
+  .ltabs [role="tab"].on { color: var(--text); border-bottom-color: var(--primary-ink); }
+  .ltabs .n { margin-left: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ltabs .linkbtn { font-size: 13px; }
+  .lpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .lpane[hidden] { display: none; }
+  #logs-activity { overflow-y: auto; }
+  .lbar { flex: none; }
+  .lbar .lfilters { display: contents; }
+  .lbar input[type="search"] { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .llist { flex: 1; min-height: 120px; overflow-y: auto; font-variant-numeric: tabular-nums; }
+  .llist .older { display: block; margin: 10px auto 2px; }
+  .lday h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 0 4px; font-size: 12px; font-weight: 650;
+    letter-spacing: .06em; color: var(--muted); text-transform: uppercase; background: var(--panel); }
+  .lday .item { padding: 8px 2px; border-radius: 8px; }   /* a little tighter than Activity's: a day fits */
+  .lday .item .what { font-weight: 650; overflow-wrap: anywhere; }
+  .lday details { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+  .lday summary { font-weight: 600; width: fit-content; }
+  .lday pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
+    font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+  .lfoot { flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 2px 0;
+    border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .lfoot .bad { color: var(--red); }
+  /* Activity: the rows as in Recent */
+  #actList .item { padding: 9px 4px; border-radius: 8px; }
+  #actList .item .what { overflow-wrap: anywhere; }
+  #actList .item .when { font-variant-numeric: tabular-nums; }
+  #logs-activity .pager { padding: 8px 0; border-bottom: 0; }
+}

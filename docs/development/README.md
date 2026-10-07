@@ -118,8 +118,8 @@ The README and docs pictures are taken in headless Chrome, from the fixtures, an
   diagonal slices by an HTML page.
 - `docs/development/make-screenshots.sh` takes the others, in the Spring Night theme: the dashboard, one repo's
   tab, each part of the dashboard (`<part>.png` or `<part>-<what>.png`: the header and its check menu, the cards,
-  My PRs, the review queue, Repos, Recent, Errors, Activity, the Logs window, the phone, the tour, What's new), the
-  menu-bar panel and a sheet of its states, the update dialog, the setup page, and each section of Settings (every
+  My PRs, the review queue, Repos, Recent, Errors, the Logs sheet at Activity and at Events, the phone, the tour,
+  What's new), the menu-bar panel and a sheet of its states, the update dialog, the setup page, and each section of Settings (every
   one in the page's `SECTIONS`, as tall as it is, as `settings-<section>.png`) with a rule being made. It seeds what
   the fixtures lack (two errors, a private review, a review queue) in its own sandbox. `--help` lists each picture.
 - Both show the version given in the header (default: the last release tag). For the same version, they give the

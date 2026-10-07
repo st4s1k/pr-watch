@@ -238,24 +238,19 @@ class Source(unittest.TestCase):
             self.assertIn(line, told)
         self.assertIn("listenForUninstall()", self.method("applicationDidFinishLaunching"))
 
-    def test_its_own_pages_open_in_a_window_of_the_app_and_the_rest_in_the_browser(self):
-        """window.open of the dashboard's own address (the Logs window) makes one app window, remembered in size;
-        opened again it loads the page asked for in that window and brings it up; closing it closes only it. Any
-        other address goes to the browser. The setup's close question is only the dashboard window's."""
+    def test_its_own_pages_open_in_the_apps_window_and_the_rest_in_the_browser(self):
+        """window.open or a new tab of the dashboard's own address loads it in the app's window (the Logs window of
+        before is the dashboard's Logs sheet: no second window, its remembered size forgotten); any other address
+        goes to the browser. The setup's close question is only the dashboard window's."""
         start = self.swift.index("func webView(_ webView: WKWebView, createWebViewWith")
         opened = self.swift[start:self.swift.index("\n    }\n", start)]
-        for line in ('guard url.host == "127.0.0.1", url.port == dashboard?.port else {', "NSWorkspace.shared.open(url)",
-                     "if let open = logsWindow, let view = logsWeb {", "view.load(action.request)", "return view",
-                     "WKWebView(frame: .zero, configuration: configuration)", 'logs.setFrameAutosaveName("Logs")',
-                     'logs.title = "\\(bundleName) · Logs"', "logs.isReleasedWhenClosed = false", "logs.delegate = self"):
+        for line in ('if url.host == "127.0.0.1", url.port == dashboard?.port {', "leaveSetup { go in if go { self.showPage(url) } }",
+                     "NSWorkspace.shared.open(url)", "return nil"):
             self.assertIn(line, opened)
-        start = self.swift.index("func webView(_ webView: WKWebView, decidePolicyFor action")
-        self.assertIn("if webView === logsWeb, action.sourceFrame.webView === web || action.sourceFrame.webView === panelWeb {\n"
-                      "            logsWindow?.makeKeyAndOrderFront(nil)",
-                      self.swift[start:self.swift.index("\n    }\n", start)], "opened again by its name: to the front")
-        closing = self.method("windowWillClose")
-        for line in ("closing === logsWindow else { return }", "logsWindow = nil", "logsWeb = nil"):
-            self.assertIn(line, closing)
+        self.assertNotIn("WKWebView(frame:", opened, "no window of its own")
+        for gone in ("logsWindow", "logsWeb", "func windowWillClose", "func webViewDidClose", "setFrameAutosaveName(\"Logs\")"):
+            self.assertNotIn(gone, self.swift, gone)
+        self.assertIn('UserDefaults.standard.removeObject(forKey: "NSWindow Frame Logs")', self.method("applicationDidFinishLaunching"))
         self.assertIn("guard sender === window, web.url?.path == \"/setup\" else { return true }", self.method("windowShouldClose"))
 
     def test_a_click_on_the_icon_opens_the_panel_and_a_right_click_the_menu(self):
@@ -1021,8 +1016,9 @@ class Unbuilt(unittest.TestCase, App):
         self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-215"), timeout=20, step=0.1), said[-1])
         proc, base, token = self.box.start_server(env=env, repo=inside)   # its cwd: inside the app, as the app starts it
         client = Client(base, token)
-        for page in ("/", "/panel", "/logs", "/setup", "/api/status", "/api/summary", "/api/config",
-                     "/api/refs", "/api/errors", "/api/presets", "/api/health", "/api/logs?name=actions",
+        for page in ("/", "/panel", "/setup", "/api/status", "/api/summary", "/api/config",
+                     "/api/refs", "/api/errors", "/api/presets", "/api/health", "/api/logs?name=events",
+                     "/api/logs?name=errors",
                      "/api/activity", "/api/phone", "/api/setup/state"):
             said.append(f"{page}: {client.call(page)[0]}")
         for body in ({"action": "review-mine", "repo": "api", "pr": 199}, {"action": "support-bundle"},

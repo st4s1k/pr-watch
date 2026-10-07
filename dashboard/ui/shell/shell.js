@@ -74,10 +74,9 @@ const pageShell = (() => {
 
   const tabRow = () => html`<div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav>
     <span class="links">
-      <button class="linkbtn" id="eventsLog" data-logs="events" title="What the watcher saw on GitHub, in the Logs window">Events log</button>
-      <button class="linkbtn" id="actionsLog" data-logs="actions" title="What pr-watch did under your name, in the Logs window">Actions log</button>
+      <button class="linkbtn" id="logsBtn" title="What the watcher saw on GitHub, what pr-watch did under your name and every error as it happened, in one sheet">Logs</button>
       <button class="linkbtn" id="checkUpd" title="Look for a new version of this tool now">Check for updates</button>
-      <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: review passes, updates, settings">Activity</button>
+      <button class="linkbtn" id="activityBtn" title="Everything pr-watch did under your name: review passes, updates, settings; the Logs sheet's Activity tab">Activity</button>
       <button class="linkbtn" id="sessionsBtn" title="Every Claude session PR Watch started, live or ended, and any rogue one">Sessions</button>
       <button class="linkbtn" id="errorsBtn" title="Every error pr-watch ran into, once each, with how often and when, and its health">Errors</button>
     </span></div>`;
@@ -97,7 +96,7 @@ const pageShell = (() => {
     <div class="pgroup" id="panelSwitches"><label class="switch" id="panelRebaseSw"><input type="checkbox" data-switch="auto-rebase" aria-label="Auto-rebase my PRs"/><span class="track"></span><span>Auto-rebase my PRs<${switchHelp.Circle} id="auto_rebase"/></span></label><label class="switch" id="panelMineReviewSw"><input type="checkbox" data-switch="mine-review" aria-label="Auto-review my PRs"/><span class="track"></span><span>Auto-review my PRs<${switchHelp.Circle} id="mine_review"/></span></label></div>
     <div class="pgroup">
       <a class="mi" id="panelDash">Open the dashboard<kbd>⌘D</kbd></a>
-      <button class="mi" id="panelLogs" data-logs="events" title="What the watcher saw and what pr-watch did, in the Logs window">Logs</button>
+      <a class="mi" id="panelLogs" title="What the watcher saw, what pr-watch did and every error as it happened, in the dashboard's Logs sheet">Logs</a>
       <button class="mi" id="panelErrors" title="The open errors, with their fix, here in the panel">Errors</button>
       <a class="mi" id="panelSessions" title="Every Claude session PR Watch started, live or ended, and any rogue one, in the dashboard">Sessions</a>
       <a class="mi" id="panelSettings">Settings…<kbd>⌘,</kbd></a>

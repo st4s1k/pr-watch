@@ -121,7 +121,8 @@ class ErrorLog(unittest.TestCase):
         for minute in range(11, 30):
             error(minute)
         self.assertNotIn(at(0), [r["lastSeen"] for r in self.records(older=True)], "one older file: it is replaced")
-        self.assertEqual(sorted(os.listdir(self.state)), ["errors.log", "errors.log.1", "errors.log.lock"])
+        self.assertEqual(sorted(os.listdir(self.state)), ["errors-history.log", "errors.log", "errors.log.1",
+                                                          "errors.log.lock"], "the history: every occurrence")
 
     def test_two_writers_lose_nothing(self):
         script = ("import sys; sys.path.insert(0, sys.argv[1]); import prwatch\n"

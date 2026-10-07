@@ -172,8 +172,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                          UNUserNotificationCenterDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
-    var logsWindow: NSWindow?                             // the Logs window (window.open of /logs), while it is open
-    var logsWeb: WKWebView?
     var titleWatch: NSKeyValueObservation?
     var pagePainted = false                               // the window's page painted once: it may show (FirstPaint)
     var afterPaint: [@MainActor () -> Void] = []          // what waits for that first paint
@@ -242,6 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         listenForUninstall()
         buildMainMenu()
         buildWindow()
+        UserDefaults.standard.removeObject(forKey: "NSWindow Frame Logs")   // the Logs window's size: a sheet now
         status.isVisible = true                           // an icon hidden by an older version's Quit comes back
         status.button?.image = menuBarIcon()
         status.button?.imagePosition = .imageLeft
@@ -583,7 +582,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func stopEverything(then done: @escaping @MainActor () -> Void) {
         quitting = true
         closePanel()
-        logsWindow?.orderOut(nil)
         window.orderOut(nil)
         // removed, never isVisible = false: macOS keeps that in the app's defaults and the next launch had no icon
         NSStatusBar.system.removeStatusItem(status)
@@ -707,7 +705,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in   // another app's window
                 Task { @MainActor in self?.closePanel() }
             } as Any,
-            NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in   // the dashboard or Logs window
+            NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in   // the dashboard's window
                 let number = event.windowNumber                                     // (the icon toggles it itself)
                 Task { @MainActor in
                     if let self = self, number != self.panel?.windowNumber, number != icon { self.closePanel() }
@@ -756,7 +754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func buildPanel() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()             // the dashboard's storage: the theme you picked
-        config.preferences.javaScriptCanOpenWindowsAutomatically = true   // Logs: the Logs window
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true   // window.open: createWebViewWith decides
         config.userContentController.add(self, name: "panel")   // its height, Quit
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 300, height: 480), configuration: config)
         view.navigationDelegate = self
@@ -841,11 +839,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        // the dashboard's Events log or Actions log again: WebKit loads it into the open Logs window by its name
-        // (no createWebViewWith then), which comes to the front
-        if webView === logsWeb, action.sourceFrame.webView === web || action.sourceFrame.webView === panelWeb {
-            logsWindow?.makeKeyAndOrderFront(nil)
-        }
         // the panel: the dashboard, its Settings, Errors or a card open in the app's window, and the panel closes
         if webView === panelWeb, let url = action.request.url, url.host == "127.0.0.1", url.path != "/panel" {
             decisionHandler(.cancel)
@@ -862,52 +855,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         decisionHandler(.cancel)
     }
 
-    /// target=_blank and window.open: a PR, a login page or a doc opens in the browser; the app's own pages (the
-    /// Logs window) in a window of the app, one of it: opened again, it shows the page asked for and comes to the front.
+    /// target=_blank and window.open: a PR, a login page or a doc opens in the browser; the app's own pages in the
+    /// app's window (the Logs window of before is a sheet of the dashboard now).
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = action.request.url else { return nil }
-        if webView === panelWeb {                         // from the panel: it closes, the app comes to the front
-            closePanel()
-            if url.host == "127.0.0.1" { NSApp.activate(ignoringOtherApps: true) }
-        }
-        guard url.host == "127.0.0.1", url.port == dashboard?.port else {
+        if webView === panelWeb { closePanel() }          // from the panel: it closes
+        if url.host == "127.0.0.1", url.port == dashboard?.port {
+            leaveSetup { go in if go { self.showPage(url) } }
+        } else {
             NSWorkspace.shared.open(url)
-            return nil
         }
-        if let open = logsWindow, let view = logsWeb {
-            view.load(action.request)
-            open.makeKeyAndOrderFront(nil)
-            return nil
-        }
-        let view = WKWebView(frame: .zero, configuration: configuration)   // WebKit loads the page into it
-        view.navigationDelegate = self
-        view.uiDelegate = self
-        let logs = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760),
-                            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        logs.title = "\(bundleName) · Logs"
-        logs.contentView = view
-        logs.minSize = NSSize(width: 420, height: 320)
-        logs.isReleasedWhenClosed = false
-        logs.delegate = self
-        logs.center()
-        logs.setFrameAutosaveName("Logs")                // its size and place, remembered
-        logs.makeKeyAndOrderFront(nil)
-        logsWindow = logs
-        logsWeb = view
-        return view
-    }
-
-    /// Closing the Logs window closes only it: its page stops (no more asks every 3 s) and the next open makes a new one.
-    func windowWillClose(_ notification: Notification) {
-        guard let closing = notification.object as? NSWindow, closing === logsWindow else { return }
-        logsWeb?.loadHTMLString("", baseURL: nil)
-        logsWindow = nil
-        logsWeb = nil
-    }
-
-    func webViewDidClose(_ webView: WKWebView) {         // the page's own window.close()
-        if webView === logsWeb { logsWindow?.close() }
+        return nil
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,

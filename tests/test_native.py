@@ -83,10 +83,14 @@ class Page(unittest.TestCase):
                 " window.hide = false; document.dispatchEvent(new Event('visibilitychange'))")
         page.wait("sources.some(s => s.readyState === 1) && intervals.size >= 2 && reads === 1")
 
-    def test_the_logs_window_follows_only_while_it_shows(self):
-        page = self.page(HIDDEN, url=f"{self.base}/logs?t={self.token}#events", ready="intervals.size === 1")
-        page.js("window.hide = true; document.dispatchEvent(new Event('visibilitychange'))")
-        self.assertEqual(page.js("intervals.size"), 0)
+    def test_the_logs_sheet_follows_only_while_the_page_shows(self):
+        page = self.page(HIDDEN, url=f"{self.base}/?t={self.token}#logs/events",
+                         ready="typeof logSheet === 'object' && logSheet.shown() && /3 lines/.test($('eventsFoot').textContent)")
+        page.js("window.asked = 0; const get = api.get; api.get = (path, params) => (path === '/api/logs' && asked++, get(path, params)); 0")
+        page.wait("asked > 0", timeout=10)                # its new lines, every few seconds
+        page.js("window.hide = true; document.dispatchEvent(new Event('visibilitychange')); asked = 0; 0")
+        self.assertEqual(page.js("intervals.size"), 0, "no timer while the page is hidden")
+        self.assertEqual(page.js("new Promise(done => setTimeout(() => done(asked), 3500))"), 0)
 
     def test_the_app_has_no_web_context_menu_but_text_and_links_keep_theirs(self):
         menu = "(el => !el.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true})))"
@@ -110,16 +114,16 @@ class Page(unittest.TestCase):
 
     def test_the_menu_bar_reaches_the_page_through_one_table(self):
         page = self.page(APP)
-        page.js("window.opened = []; window.open = (u, n) => (opened.push([u, n]), null);"
-                " $('checkUpd').onclick = () => window.looked = true")
+        page.js("$('checkUpd').onclick = () => window.looked = true")
         self.assertTrue(page.js("prwatchMenu('logs')"))
-        self.assertRegex(page.js("opened[0][0]"), r"^/logs\?t=.+#events$")
+        self.assertEqual(page.js("[logSheet.shown(), logSheet.tab()]"), [True, "events"], "View > Logs: the Logs sheet")
+        self.assertTrue(page.js("prwatchMenu('find') && document.activeElement === $('eventsFilter')"),
+                        "Find in the Logs sheet: its Events filter")
+        page.js("logSheet.close()")
         self.assertTrue(page.js("prwatchMenu('updates') && window.looked"))
         self.assertTrue(page.js("prwatchMenu('find')"), "Find on the dashboard: Settings' search")
         page.wait("document.activeElement === $('cfgSearch')")
         self.assertFalse(page.js("prwatchMenu('reload')"), "nothing to do: the app beeps")
-        logs = self.page(APP, url=f"{self.base}/logs?t={self.token}#events", ready="!!$('filter')")
-        self.assertTrue(logs.js("prwatchMenu('find') && document.activeElement === $('filter')"))
 
     def test_the_app_window_paints_in_the_page_s_background(self):
         """No white flash: the app keeps the page's background for the next start, also after a change of theme."""
@@ -158,13 +162,13 @@ class Page(unittest.TestCase):
 
 
 class Served(unittest.TestCase):
-    """The pages as served (dashboard/pages.py: the dashboard with every component's CSS, the setup and the logs with
-    the shared CSS), read with no browser."""
+    """The pages as served (dashboard/pages.py: the dashboard with every component's CSS, the setup with the shared
+    CSS), read with no browser."""
 
     def test_the_hand_is_for_links_only(self):
         """A plain control has the arrow, as in a Mac app: no rule of a page or a component sets the hand (a picker
         row of the channel box did)."""
-        for name in ("index.html", "setup.html", "logs.html"):
+        for name in ("index.html", "setup.html"):
             with self.subTest(page=name):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertEqual([line.strip() for line in served.splitlines() if re.search(r"cursor\s*:\s*pointer", line)],

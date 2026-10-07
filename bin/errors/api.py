@@ -5,7 +5,7 @@ register(host) plugs it in. The rest is what other parts may call: the functions
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from errors import announcing, model, records, routes  # noqa: E402
+from errors import announcing, history, model, records, routes  # noqa: E402
 
 DEFAULTS = announcing.DEFAULTS                         # config.json's "errors" block
 # the records, read and said: no host needed
@@ -14,6 +14,8 @@ ERRORS_FILE, errors_path, read_errors, resolved, errors_summary, error_text = (
     records.error_text)
 error_key, redact, notice_text, notices = (records.error_key, records.redact, announcing.notice_text,
                                           announcing.notices)
+# every occurrence, one line each (the Logs sheet's Errors tab)
+HISTORY_FILE, HISTORY_FIELDS, history_path = history.HISTORY_FILE, history.FIELDS, history.history_path
 SCRIPTS_GONE = model.SCRIPTS_GONE                     # the LaunchAgent's guard writes this record itself
 # the model: on the host it was registered with
 acknowledge, announce_recovered, scripts_back = model.acknowledge, model.announce_recovered, model.scripts_back

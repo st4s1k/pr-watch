@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The logs are one sheet of the dashboard: Events, Activity and Errors
+- **Changed** **Logs** in the tabs row (and the menu-bar panel's Logs, View → Logs ⌘L) opens one sheet on the
+  dashboard, built like Errors, in place of the separate Logs window. Its tabs: **Events** (what the watcher saw on
+  GitHub), **Activity** (what pr-watch did under your name; the Activity link opens it there) and **Errors**. The line
+  under its title names the open tab's file; `#logs/events`, `#logs/activity` and `#logs/errors` open it at a tab.
+- **Changed** An event is a row in Activity's style: the icon of its kind, the event in bold
+  ("web #81: new PR by lena · Move the footer"), under it the time, how long ago, its lines and the review decision.
+  By day, newest at the bottom, new lines followed; Repo and a text filter, kept while another tab shows.
+- **Added** The **Errors** tab: every error as it happened, by severity and source, its detail folded. Each report
+  adds one line to `errors-history.log` (past 5 MB it moves to `errors-history.log.1`); the Support bundle has it. The
+  **Errors** sheet stays the tracker: **Errors · 2 open**, at the right of the tabs, opens it.
+- **Changed** A sheet's title no longer draws a focus ring when the sheet opens; controls keep theirs.
+- **Changed** The old Actions tab is gone (Activity reads the same log); `/logs` opens the dashboard at the sheet.
+
 ## v1.105.0 · 2026-10-07
 
 ### Moving a PR to the front of a full queue pauses a running review and starts it

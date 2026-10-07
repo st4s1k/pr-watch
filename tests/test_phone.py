@@ -490,7 +490,7 @@ class Cookie(unittest.TestCase):
         with urllib.request.urlopen(f"{base}/?t={token}", timeout=60) as answer:
             self.assertIsNone(answer.headers["Set-Cookie"], "no cookie on the Mac")
         self.assertEqual(lan(port, "/", "", cookie=cookie), (302, f"/?t={token}"))
-        self.assertEqual(lan(port, "/logs", "", cookie=cookie), (302, f"/logs?t={token}"))
+        self.assertEqual(lan(port, "/logs", "", cookie=cookie), (302, f"/?t={token}#logs/events"), "the Logs sheet")
         self.assertEqual(lan(port, "/", "", cookie="pr-watch-token=old")[0], 403)
         self.assertEqual(lan(port, "/api/status", "", cookie=cookie)[0], 403)
         self.assertEqual(lan(port, "/api/action", "", cookie=cookie, body={"action": "notify-off"})[0], 403)

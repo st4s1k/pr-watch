@@ -23,8 +23,8 @@
 #     settings-new-rule.png   1240 wide: Repos & rules with a rule being made, before Save
 #     errors.png              1240x900   Errors with two records (a warning, an error) and the health check; as
 #                                        with Settings, nothing of the page behind it
-#     activity.png            1240x900   Activity, nothing of the page behind it
-#     logs.png                1240x480   the Logs window at the actions log
+#     activity.png            1240x900   the Logs sheet at Activity, nothing of the page behind it
+#     logs.png                1240x900   the Logs sheet at Events, nothing of the page behind it
 #     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the thread of
 #                                        your session and the review under one
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
@@ -369,7 +369,7 @@ try:
         run(PY, "bin/update.py", "check")
         settle()
 
-        # Errors with two records, Activity, the Logs window
+        # Errors with two records, the Logs sheet at Activity and at Events
         run(PY, "-c", "import sys; sys.path.insert(0, 'bin'); import prwatch;"
             " prwatch.report('watcher', 'warning', 'Can\\'t reach github.com: no network, or the VPN is off',"
             " fix_hint='Check the network or the VPN; this closes by itself once GitHub answers.', repo='web', quiet=True);"
@@ -383,12 +383,12 @@ try:
         page.wait("document.getElementById('errorsPanel').classList.contains('open')"
                   " && document.querySelectorAll('#errorsPanel .eacts').length >= 2")
         shot("errors", 1240, 900, alone % '"errorsPanel"', header=False)
-        fresh(f"{url}&theme={THEME}#activity")
-        page.wait("document.getElementById('activityPanel').classList.contains('open')"
-                  " && document.querySelectorAll('#activityPanel a, #activityPanel [data-open]').length > 0")
-        shot("activity", 1240, 900, alone % '"activityPanel"', header=False)
-        page.open(f"{base}/logs?t={token}&theme={THEME}#actions")
-        shot("logs", 1240, 480, "document.querySelectorAll('#list .day > :not(h3)').length > 2", header=False)
+        fresh(f"{url}&theme={THEME}#logs/activity")
+        page.wait("logSheet.shown() && document.querySelectorAll('#actList a.item').length > 0")
+        shot("activity", 1240, 900, alone % '"logsPanel"', header=False)
+        fresh(f"{url}&theme={THEME}#logs/events")
+        shot("logs", 1240, 900, "document.querySelectorAll('#eventsList .item').length > 2 && " + alone % '"logsPanel"',
+             header=False)
 
         # My PRs: a private review of your own api #199, two findings open
         head = "1990000000000000000000000000000000000199"

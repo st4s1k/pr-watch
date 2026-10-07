@@ -45,6 +45,7 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 
 - `events.log` and `actions.log`: what the watcher saw and what it did.
 - `health.json`: what the last check found. `errors.log`: one record per distinct error.
+- `errors-history.log`: every error as it happened, one line each (`.1` past 5 MB): the Logs sheet's Errors tab.
 - `settings.log`: each change to `config.json`.
 - `presets.json`: your own team presets.
 - `skills/` and `skills-base/`: your copy of the skills, and the release's copy they merge against.

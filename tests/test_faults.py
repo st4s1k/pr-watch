@@ -293,8 +293,8 @@ class SupportBundle(unittest.TestCase):
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
             json.dump({"me": "octo", "state_dir": self.state, "jira_token": "hunter2-secret"}, out)
         for name, text in (("events.log", f"web PR 77 · token {self.SECRET}\n"), ("actions.log", "x" * 600_000 + "\n" + "y" * 10 + "END"),
-                           ("errors.log", ""), ("health.json", "{}"), ("unblocked.json.broken", "{half"),
-                           ("phone.json", "{}")):
+                           ("errors.log", ""), ("errors-history.log", '{"message": "token ' + self.SECRET + '"}\n'),
+                           ("health.json", "{}"), ("unblocked.json.broken", "{half"), ("phone.json", "{}")):
             with open(os.path.join(self.state, name), "w") as out:
                 out.write(text)
 
@@ -304,12 +304,14 @@ class SupportBundle(unittest.TestCase):
         with zipfile.ZipFile(path) as bundle:
             names = set(bundle.namelist())
             texts = {name: bundle.read(name).decode() for name in names}
-        self.assertEqual(names, {"about.json", "events.log", "actions.log", "errors.log", "health.json",
-                                 "unblocked.json.broken", "config.json"}, "no phone.json, review or session")
+        self.assertEqual(names, {"about.json", "events.log", "actions.log", "errors.log", "errors-history.log",
+                                 "health.json", "unblocked.json.broken", "config.json"},
+                         "no phone.json, review or session; every error as it happened (the Logs sheet's Errors)")
         about = json.loads(texts["about.json"])
         self.assertEqual(about["version"], "v1.30.0")
         self.assertTrue(about["macos"] and about["python"])
         self.assertNotIn(self.SECRET, texts["events.log"])
+        self.assertNotIn(self.SECRET, texts["errors-history.log"])
         self.assertNotIn("hunter2", texts["config.json"])
         self.assertTrue(texts["actions.log"].endswith("END"))
         self.assertLess(len(texts["actions.log"]), prwatch.SUPPORT_TAIL, "the end of a long log, from a whole line")

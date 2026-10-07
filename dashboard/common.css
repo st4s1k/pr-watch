@@ -1,4 +1,4 @@
-/* Shared by index.html (dashboard), setup.html (wizard) and logs.html; the server inlines it into each page, after
+/* Shared by index.html (dashboard) and setup.html (wizard); the server inlines it into each page, after
    ui/tokens.css (every theme's colours). Each theme's own page look (its background, Ocean's header band, Steampunk's
    trim) stays here. */
 /* Ocean Breeze's page: light sky blue at the top fading to sea foam, a faint teal glow low on the right (fixed) */
@@ -123,6 +123,9 @@ button.linkbtn:hover { background: none; text-decoration: underline; }
 button.linkbtn.danger { color: var(--red); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* a sheet's or a dialog's title takes the focus when it opens (screen readers start there) but draws no ring: only
+   what the keyboard can act on does. The maintainer: "what's up with that green outline on the title?" */
+:is(h1, h2)[tabindex="-1"]:focus { outline: none; }
 .switch { display: flex; align-items: center; gap: 8px; user-select: none; font-weight: 550; position: relative; }
 .switch input { position: absolute; opacity: 0; width: 38px; height: 22px; margin: 0; left: 0; }
 .track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);

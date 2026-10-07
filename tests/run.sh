@@ -91,7 +91,7 @@ for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh docs/dev
   bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 if command -v node > /dev/null; then
-  for page in dashboard/index.html dashboard/setup.html dashboard/logs.html; do
+  for page in dashboard/index.html dashboard/setup.html; do
     work="$RUN_TMP/page"; mkdir -p "$work"
     { cat dashboard/common.js                           # inlined before the page's own script: no name may clash
       "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \

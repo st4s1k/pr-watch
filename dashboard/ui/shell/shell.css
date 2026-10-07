@@ -7,7 +7,7 @@
      puts the whole group on a second row of its own, full width, and the first row stays as it was */
   .hright { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-s); flex-wrap: wrap; }
 
-  /* the repo tabs, and the links at the other end of their row (Events log, Actions log, Check for updates, Activity,
+  /* the repo tabs, and the links at the other end of their row (Logs, Check for updates, Activity, Sessions,
      Errors), so the controls row above keeps to one line. With more tabs than leave them room the links move together
      to a line of their own, at its right end */
   .tabrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px var(--space-m); margin: 0 0 16px; }

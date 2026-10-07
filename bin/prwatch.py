@@ -1173,8 +1173,8 @@ def failure_advice(text, host="github.com", repo_url=None):
 SUPPORT_DIR = "support"                                # <state_dir>/support/: the bundles made, the newest 5 kept
 SUPPORT_KEEP = 5
 SUPPORT_TAIL = 512 * 1024                              # bytes of each log's end that go in
-SUPPORT_LOGS = ("errors.log", "errors.log.1", "events.log", "actions.log", "settings.log", "dashboard.out",
-                "pr-watchd.out")
+SUPPORT_LOGS = ("errors.log", "errors.log.1", "errors-history.log", "events.log", "actions.log", "settings.log",
+                "dashboard.out", "pr-watchd.out")
 SUPPORT_STATE = ("health.json", "update.json", "refs.json", "review-count.json")
 APP_LOGS = os.path.join("~", "Library", "Logs")       # <name>/dashboard.log: the app's dashboard writes there (a
                                                        # page request that failed, a start that did not happen); the

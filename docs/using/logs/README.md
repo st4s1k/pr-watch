@@ -1,20 +1,37 @@
 # Logs
 
-The full record, line by line: what the watcher saw on GitHub, and what pr-watch did. Read it when you need the
-exact history of a PR. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
+The full record, line by line: what the watcher saw on GitHub, what pr-watch did under your name, and every error as
+it happened. Read it when you need the exact history of a PR. Back to [Using the dashboard](../README.md) · the
+[README](../../../README.md).
 
-![The Logs window at the actions log: by day, each line with its repo and PR](logs.png)
+![The Logs sheet at its Events tab: by day, a row per event](logs.png)
 
-**Events log** or **Actions log**, in the tabs row (or **Logs** in the menu-bar panel), open the Logs window at that
-log. In the app it is a window of its own (one, its size remembered); in a browser a popup window.
+**Logs**, in the tabs row, opens the Logs sheet at **Events**; **Activity**, further along the row, opens it at
+**Activity**. So do **Logs** in the menu-bar panel and the app's **View → Logs** (⌘L). A sheet like Errors, over the
+dashboard; the line under its title names the file the open tab reads. The address `#logs/events`, `#logs/activity`
+or `#logs/errors` opens it at that tab.
 
-- **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, reviews.
-- **Actions**: what pr-watch did under your name: comments, change requests, dismissals, approvals, each with its link.
-- Grouped by day, newest at the bottom. A PR's number opens it on GitHub.
-- **Filter**: a repo, a PR number, a word.
+- **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, resolved comments. A row per event, with the
+  icon of its kind, as in Recent: the event in bold (`web #81: new PR by lena · Move the footer`), under it the time,
+  how long ago, the PR's size and what the watcher decided (`18:18 · 9 h ago · 120 lines · review: auto`). A row with
+  a PR opens it on GitHub. The tab says how many lines the file has.
+- **Activity**: what pr-watch did under your name: review passes, updates, settings changes. See
+  [Activity](../activity/README.md).
+- **Errors**: every error as it happened, in time order: the icon by severity, the message, under it the time, the
+  severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** sheet keeps one row
+  per error with its count and Acknowledge: **Errors · 2 open**, at the right of the tabs, opens it.
+
+Events and Errors:
+
+- Grouped by day under **Today**, **Yesterday** or the day in full, newest at the bottom.
+- **Repo** and a text filter (Events: a PR number, a person, a word); **Severity** and **Source** (Errors). A tab's
+  filters stay while another tab shows.
 - **Follow new lines**: new lines appear as they are written and the view stays at the bottom. Scrolling up pauses
-  it. **Show older** loads the lines before.
-- **Show the file in Finder**: the file itself (`events.log`, `actions.log` in the state folder), to copy it or open
-  it in another app.
+  it. **Show older** loads the lines before the last 1000.
+- **Show the file in Finder**: the file itself (`events.log`, `errors-history.log` in the state folder), to copy it
+  or open it in another app. Only on the Mac itself.
+
+`errors-history.log` gets one line each time an error is reported; past 5 MB it becomes `errors-history.log.1` (one
+older file kept). The Support bundle has it.
 
 In a terminal: `pr-watch-ctl.sh events` / `log`.

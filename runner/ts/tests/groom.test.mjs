@@ -1,11 +1,11 @@
-// The weekly groom session (runner/ts/groom.ts) on a made-up world: the feature runner only, once a week, marked as
+// The daily groom session (runner/ts/groom.ts) on a made-up world: the feature runner only, once a day, marked as
 // begun before its session, its record afresh, its two queue.log lines, the tools' work.md committed after it, even
 // when the session did not finish; its task names the runner's folders. The bash side:
-// devboard/tests/test_groomweek.py. Run by node's own test runner (devboard/check.sh runner):
+// devboard/tests/test_groomday.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groomPrompt, groomWeek, WEEK } from '../groom.ts'
+import { DAY, groomDay, groomPrompt } from '../groom.ts'
 
 // A made-up world: the lane, the seconds since the last groom (null: never), the session's result; each step it took,
 // in order
@@ -29,30 +29,32 @@ function world({ lane = '', ago = null, result = 'READY groom' } = {}) {
 
 test('never groomed: marked first, its record afresh, one groom session, what it did said, work.md committed', async () => {
   const w = world()
-  assert.equal(await groomWeek(w), true)
-  assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: the weekly look for what shipped or is there twice',
+  assert.equal(await groomDay(w), true)
+  assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: the daily look for what shipped or is there twice',
     'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked', 'commit'])
   assert.equal(w.task, groomPrompt('/t', '/r'))
 })
 
 test('a groom session that did not finish: what it did is still said, and what it dropped committed', async () => {
   const w = world({ result: 'FAILED groom · no network' })
-  await groomWeek(w)
+  await groomDay(w)
   assert.deepEqual(w.steps.slice(-2), ['say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked', 'commit'])
 })
 
-test('once a week: within a week of the last nothing happens, a week after it runs again', async () => {
-  const within = world({ ago: WEEK - 60 })
-  assert.equal(await groomWeek(within), false)
+test('once a day: a groom 23 h ago does not run again, one 25 h ago does, and one a day ago does', async () => {
+  const hours = 3600
+  const within = world({ ago: 23 * hours })
+  assert.equal(await groomDay(within), false)
   assert.deepEqual(within.steps, [])
-  assert.equal(await groomWeek(world({ ago: WEEK })), true)
-  assert.equal(WEEK, 7 * 24 * 3600)
+  assert.equal(await groomDay(world({ ago: 25 * hours })), true)
+  assert.equal(await groomDay(world({ ago: DAY })), true)
+  assert.equal(DAY, 24 * hours)
 })
 
 test('the bug runner and the tools runner never groom', async () => {
   for (const lane of ['bugs', 'tools']) {
     const w = world({ lane })
-    assert.equal(await groomWeek(w), false)
+    assert.equal(await groomDay(w), false)
     assert.deepEqual(w.steps, [])
   }
 })

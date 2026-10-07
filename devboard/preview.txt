@@ -139,7 +139,7 @@ bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] 
 │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_and_the_one_switch_in_the_… │
 │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in the question past 4. · Th… │
 │ Doctors   0 / 3   00:37 left for the maintainer: no result line                             │
-│ Groom         0   no weekly look yet                                                        │
+│ Groom         0   no daily look yet                                                         │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ SESSIONS  1 busy · 0 idle · runner 2                                       [ Show ] [ Log ] │
@@ -215,7 +215,7 @@ GATE    [on]   5 % ▲▼ ahead · off from 95 %
 │ Flaky         1   last 10-04 22:25 · test_my_prs_auto_rebase_switch                         │
 │ Parked        0   nothing waits for you                                                     │
 │ Doctors   1 / 3   00:37 left for the maintainer: no result line                             │
-│ Groom         0   no weekly look yet                                                        │
+│ Groom         0   no daily look yet                                                         │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ SESSIONS  1 busy · 0 idle · 1 blocked · runner 1                           [ Show ] [ Log ] │
@@ -271,7 +271,7 @@ bug runner  its builds, fixes, rebases run on                                   
 │ │ Thread, not talk: a finding's replies are its thread            │ │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_a… │
 │ ○ v1.91.3  00:50                                     1.39 M units │ │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in … │
 │ │ Every tracked file is in a job group again: ARCHITECTURE.md, a… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
-│ ○ v1.91.2  00:45                                     11.3 M units │ │ Groom         0   no weekly look yet                               │
+│ ○ v1.91.2  00:45                                     11.3 M units │ │ Groom         0   no daily look yet                                │
 │ │ end-pass approves again when dismissing the lock dropped the e… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -343,7 +343,7 @@ bug runner  its builds, fixes, rebases run on                                   
 │ │ Thread, not talk: a finding's replies are its thread            │ │ Flaky         5   last 10-06 21:47 · test_rebase_now_asks_first_a… │
 │ ○ v1.91.3  00:50                                     1.39 M units │ │ Parked        2   Up to 8 workers: the "% of a 5-hour window" in … │
 │ │ Every tracked file is in a job group again: ARCHITECTURE.md, a… │ │ Doctors   0 / 3   00:37 left for the maintainer: no result line    │
-│ ○ v1.91.2  00:45                                     11.3 M units │ │ Groom         0   no weekly look yet                               │
+│ ○ v1.91.2  00:45                                     11.3 M units │ │ Groom         0   no daily look yet                                │
 │ │ end-pass approves again when dismissing the lock dropped the e… │ │                                                                    │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮

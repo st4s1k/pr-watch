@@ -1,6 +1,7 @@
 // The reader's two PR Watch runners: the feature runner's lines and the bug runner's ("[bugs] ") read apart, the tools
 // runner's and the errors loop's lines left to neither, the bug runner's state from made-up log lines and process
-// tables, what each runner's builds cost, its Stuck rows and its plain lines. Nothing real is read.
+// tables, what each runner's builds cost, its Stuck rows and its plain lines, and the daily groom's plain line. Nothing
+// real is read.
 import { expect, test } from 'claude-code/testing'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
 import { bugRunner, planned } from '../hooks/reader/building.ts'
@@ -176,4 +177,10 @@ test("the plain line says the bug runner's state", () => {
   expect(said({ bugs: b }, 'Bug runner: ')).toBe('Bug runner: waiting for a bug (it looks at main every 5 min); 1 in inbox/bugs.')
   const off: Bugs = { ...b, runner: { running: false, state: 'off' }, inbox: [], queue: { next: [], count: 2 } }
   expect(said({ bugs: off }, 'Bug runner: ')).toBe('Bug runner: not running (run-queue.sh start starts it); 2 bugs in its list.')
+})
+
+test('the plain line says what the daily groom asks you about', () => {
+  const groom = { when: 'Mon 03:10', dropped: 1, asks: [{ list: 'queue', title: 'Maybe shipped', why: 'v1.89.0?' }] }
+  expect(said({ queue: { next: [], count: 0, parked: [], flaky: [], groom } }, 'The daily groom '))
+    .toBe('The daily groom asks you about: Maybe shipped (queue: v1.89.0?).')
 })

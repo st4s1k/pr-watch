@@ -52,7 +52,7 @@ Layout:
   again about Thu 14:20", and "no pause from Sun 20:00"), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and
-  what the weekly groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  what the daily groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("DEV TOOLS  building: <item> · 1 parked · 3 waiting [ Show ]", folded by default; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their In flight beside their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
@@ -147,7 +147,7 @@ still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing 
 that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
 is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
 the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
-groom-week, replay, fix-tree, tools-watch, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+groom-day, replay, fix-tree, tools-watch, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
@@ -158,7 +158,7 @@ inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools ru
 claude's pid in `<answer>.pid`); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
 `park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go); the tests job
 (`testsloop.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees the runner's
-folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the weekly groom (`groom.ts`, `groomworld.mjs`); the
+folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
 fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
 said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
@@ -243,10 +243,11 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); the tools runner does the tools' own work.md
   (committed in the tools' git, never over an edit in progress or a merge). `queue-add.py` places a new item by the
-  same order. Once a week (`state/.groomed`) the feature runner starts one short `groom` session: it drops only what
-  it proves shipped or duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue
-  (`groom.py drop`: through the inbox for WORK.md, straight from work.md for the tools), and asks you about the rest
-  (`groom.py ask`): `state/groom.json`, on the dev board's Waiting on the side ("Groom") and in /progress.
+  same order. Once a day (24 h after the last, `state/.groomed`; the maintainer, 2026-10-07: "once a week is too
+  slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in
+  the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through the inbox for
+  WORK.md, straight from work.md for the tools), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
+  the dev board's Waiting on the side ("Groom") and in /progress.
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).

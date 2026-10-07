@@ -12,7 +12,7 @@ the ones of its own size and kind.
   groom.py sort <file> <list>...            sorts those lists of <file> in place: PR Watch's WORK.md (queue, bugs) at
                                             every apply of a runner's inbox, the tools' work.md (queue) too. Prints
                                             each move: "<from> → <to> <title>"
-  groom.py begin                            the weekly groom session starts: state/groom.json afresh
+  groom.py begin                            the daily groom session starts: state/groom.json afresh
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
                                             and waiting (PR Watch's WORK.md) through the runners' inboxes, a
                                             remove-groom-*.txt the runner applies at its next look; tools straight

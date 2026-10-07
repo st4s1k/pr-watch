@@ -1,5 +1,5 @@
 // The feature and bug runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
-// while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the weekly groom
+// while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the daily groom
 // (groom.ts), the inbox on the base (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build
 // session in ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice, or after two parked items in a row; the
@@ -23,7 +23,7 @@ export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
   dev: string                                       // its build folder: ../pr-watch-dev (../pr-watch-bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
-  groom(): Promise<unknown>                         // the weekly groom session (groom.ts)
+  groom(): Promise<unknown>                         // the daily groom session (groom.ts)
   subject(sha: string): string
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now pushes it (stop.ts)
   workAt(sha: string): string                       // WORK.md as of that commit
@@ -105,7 +105,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         gateWait(w)
         continue
       }
-      await w.groom()                               // once a week: what shipped or is there twice leaves the lists
+      await w.groom()                               // once a day: what shipped or is there twice leaves the lists
       w.fetch()
       const from = start || base || w.mainHead()
       start = ''

@@ -2,7 +2,7 @@
 // built "not highlighted" while Next up read main, which lags behind both runners): the item it builds first, marked,
 // then its build folder's WORK.md list (the base it builds on) without that item, with its inbox's removals and items
 // applied in place; main's when there is no build folder. And what waits for the maintainer (main's), the last flaky
-// tests and the weekly groom (runner/groom.py: state/groom.json).
+// tests and the daily groom (runner/groom.py: state/groom.json).
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
 import { asRecord, out, readJson, splitLines, str, type Io } from './io.ts'
@@ -62,7 +62,7 @@ async function laneList(io: Io, f: Files, head: string, folder: string, inbox: s
   return [...(now ? [now] : []), ...found].map((i, n) => ({ ...i, n: n + 1, building: !!now && n === 0 }))
 }
 
-// The weekly groom: when it looked, how many items it dropped, and what it asks the maintainer about; null before
+// The daily groom: when it looked, how many items it dropped, and what it asks the maintainer about; null before
 async function groom(io: Io, f: Files): Promise<Groom | null> {
   const r = asRecord(await readJson(io, f.at('groom.json')))
   const at = iso(r.at)

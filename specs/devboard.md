@@ -81,7 +81,7 @@ the time of the look (`state/.progress-seen`). Only where the board runs; elsewh
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
-   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the weekly groom
+   the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when.
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the

@@ -176,10 +176,10 @@ test('narrow: each Watch under its own In flight card', () => {
   expect(order.indexOf('watch-card-bugs')).toBe(order.indexOf('bug-flight') + 1)
 })
 
-test('Waiting on the side: what the weekly groom asks you about, else what it dropped and when', () => {
+test('Waiting on the side: what the daily groom asks you about, else what it dropped and when', () => {
   const groom = { when: 'Mon 03:10', dropped: 2, asks: [{ list: 'queue', title: 'Maybe shipped', why: 'v1.89.0?' }] }
   const asked = must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom } }, 95), 'groom')
   expect(said(asked)).toMatch(/^Groom +1 +asks: Maybe shipped$/)
   expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom: { ...groom, asks: [] } } }, 95), 'groom'))).toMatch(/0 +2 dropped Mon 03:10$/)
-  expect(said(must(board(RUNNING, 95), 'groom'))).toMatch(/no weekly look yet$/)
+  expect(said(must(board(RUNNING, 95), 'groom'))).toMatch(/no daily look yet$/)
 })

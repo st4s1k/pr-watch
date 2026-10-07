@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { sessionIn } from './sessionworld.mjs'
 import { intoLog, python, sayer } from './world.mjs'
 
-const COMMIT = 'work.md: the weekly groom dropped what shipped or was there twice'
+const COMMIT = 'work.md: the daily groom dropped what shipped or was there twice'
 
 // The GroomWorld of runner/ts/groom.ts
 export function groomWorld(f) {

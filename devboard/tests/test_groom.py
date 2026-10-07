@@ -1,5 +1,5 @@
 """Queue grooming (runner/groom.py): one order for every list (Pinned first items on top, other Pinned ones in place,
-then size, then kind, move-outs last), the place queue-add.py gives a new item from that same order, the weekly
+then size, then kind, move-outs last), the place queue-add.py gives a new item from that same order, the daily
 session's drops and questions. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads,
 and a removal and an item from the same moment go both or neither. The runners' apply that sorts and logs each move:
 test_buildloop.py (the feature runner's inbox) and test_toolsrunner.py (the tools' work.md). Everything runs in temp
@@ -249,7 +249,7 @@ class Inbox(unittest.TestCase):
         self.assertIn("**A feature.** *(M · feature)* Text.", open(self.work).read())
 
 
-class Weekly(unittest.TestCase):
+class Daily(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.saved = (G.WORK_MD, G.RECORD, G.INBOX, G.text_of)

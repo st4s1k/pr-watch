@@ -1,5 +1,5 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
-// folder and the queue's own folder; runner/inbox-apply.py and groom.py; usage.py's gate; the weekly groom
+// folder and the queue's own folder; runner/inbox-apply.py and groom.py; usage.py's gate; the daily groom
 // (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of its own; the replay and
 // the park (shipworld.mjs). Its folders and its STOP file: world.mjs's folders(); what
 // else the lane has of its own (its inbox, list and queue folder) from LANE.
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { groomWeek } from './groom.ts'
+import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { park } from './park.ts'
 import { replay } from './rebase.ts'
@@ -88,7 +88,7 @@ export function buildWorld(f) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: () => groomWeek(groomWorld(f)),
+    groom: () => groomDay(groomWorld(f)),
     // the inbox, in the queue's own folder
     queueTree: (commit) => (isDir(lane.queue) || gitOk(f.repo, 'worktree', 'add', '-q', '--detach', lane.queue, commit))
       && gitOk(lane.queue, 'checkout', '-q', '--detach', commit) && gitOk(lane.queue, 'reset', '-q', '--hard', commit),

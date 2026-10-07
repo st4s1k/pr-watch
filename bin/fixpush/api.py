@@ -1,7 +1,7 @@
-"""The push by itself feature: once every finding of your PR's private review is settled, your session pushes exactly
+"""The Auto-push feature: once every finding of your PR's private review is settled, your session pushes exactly
 the change the review read, with one command (README.md beside it: what it takes, what it gives, the file it owns).
-It hooks nothing: the command (bin/pushfixes.py), the threads' turn (bin/threadcarry.py), the card (dashboard/mine.py)
-and its switch (dashboard/minethread.py) call these."""
+It hooks nothing: the command (bin/pushfixes.py), the threads' turn (bin/threadcarry.py), the card and the title's
+Enable Auto-push (dashboard/mine.py) and its switch (dashboard/minethread.py) call these."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -11,10 +11,18 @@ read, of, change, offered, on, stamp, drop = (record.read, record.of, record.cha
                                            record.stamp, record.drop)
 offer, message, pushed, held, READY = words.offer, words.message, words.pushed, words.held, words.READY
 SAID = "config changed: auto_push of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
+ENABLE_OFF = "Enable Auto-push is off, next to the My PRs title"   # why push-fixes refuses while it is off
+
+
+def enabled(config):
+    """auto_push.on, Enable Auto-push next to My PRs' title: on unless turned off. Off, no PR's Auto-push shows or
+    pushes and the settled fixes stay staged; each PR's own is kept for when it is on again (its switch, the "stay"
+    key)."""
+    return (config.get("auto_push") or {}).get("on") is not False
 
 
 def put(state_dir, repo_name, number, push, by, log):
-    """The PR's "push by itself" set, and log(line) for settings.log when it changed; True when it did. Turned on
+    """The PR's Auto-push set, and log(line) for settings.log when it changed; True when it did. Turned on
     again, your session is told the push again (the offer of the work read now is forgotten)."""
     if on(state_dir, repo_name, number) is push:
         return False

@@ -16,7 +16,9 @@
 #                                        and pushed by the watcher's check, in every repo (a repo named is refused:
 #                                        no switch per repo); on starts a check at once (not while off, nor in Manual)
 #                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/autofix.py)
-#                                        fixes, tests and stages the findings; pushes only with its push by itself
+#                                        fixes, tests and stages the findings; pushes only with its Auto-push
+#                   auto-push-on | auto-push-off         Enable Auto-push (on by default): each My PRs card's own
+#                                        Auto-push (bin/fixpush/); off, the settled fixes stay staged for your push
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
@@ -195,6 +197,8 @@ case "$1" in
   auto-rebase-off) "$PY" "$HERE/prwatch.py" set-auto-rebase false ${2:+"$2"} ;;
   auto-fix-on)     "$PY" "$HERE/prwatch.py" set-auto-fix true ;;
   auto-fix-off)    "$PY" "$HERE/prwatch.py" set-auto-fix false ;;
+  auto-push-on)    "$PY" "$HERE/prwatch.py" set-auto-push true ;;
+  auto-push-off)   "$PY" "$HERE/prwatch.py" set-auto-push false ;;
   mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true ;;
   mine-review-off) "$PY" "$HERE/prwatch.py" set-mine-review false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;

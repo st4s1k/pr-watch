@@ -1,10 +1,10 @@
-"""Each PR's push by itself, <state_dir>/fixpush.json: its switch, what pr-watch offered your session, the last push
+"""Each PR's Auto-push, <state_dir>/fixpush.json: its switch, what pr-watch offered your session, the last push
 and why one was held.
 
     {"<repo>#<PR>": {"stay": true, "offered": "<patch id>", "pushed": {"sha", "ids", "from", "at"},
                      "held": {"why", "needs", "tree", "patch", "head", "at"}}}
 
-stay: the PR's "push by itself" turned off (on unless turned off: no key). offered: the patch id of the work the
+stay: the PR's "Auto-push" turned off (on unless turned off: no key). offered: the patch id of the work the
 review read when pr-watch told your session the one command that pushes it (once per patch; forgotten when the switch
 goes on again, or a hold in the checkout clears). pushed: the commit the command pushed (sha), the findings it fixes
 (ids) and the head it went on (from). held: why the command did not push (needs: the person decides, e.g. changes
@@ -55,7 +55,7 @@ def offered(state_dir, repo_name, number, patch):
 
 
 def on(state_dir, repo_name, number, kept=None):
-    """True unless the PR's "push by itself" was turned off (kept: read(), when several PRs are asked at once)."""
+    """True unless the PR's "Auto-push" was turned off (kept: read(), when several PRs are asked at once)."""
     return not ((read(state_dir) if kept is None else kept).get(key_of(repo_name, number)) or {}).get("stay")
 
 

@@ -1,1 +1,1 @@
-"""The push by itself feature, your session pushing the settled fixes with one command (api.py; README.md)."""
+"""The Auto-push feature, your session pushing the settled fixes with one command (api.py; README.md)."""

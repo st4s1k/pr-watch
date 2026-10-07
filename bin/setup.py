@@ -555,13 +555,13 @@ def validate(raw, remote=True):
     else:
         errors["approval_skip_checks"] = "check names, one per line"
     clean["auto_review"] = reviewsave.cleaned(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
-    level = str(given("review_level")).strip()
+    clean["review_level"] = level = str(given("review_level")).strip()
     check("review_level", level)
-    clean["review_level"] = level
     clean["auto_approve"] = bool(given("auto_approve"))
     clean["suggest_conflicts"] = given("suggest_conflicts") is not False   # on by default
-    for key in ("auto_rebase", "auto_fix"):                 # My PRs' switches: off by default
-        clean[key] = {"on": isinstance(raw.get(key), dict) and raw[key].get("on") is True}
+    for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, prwatch's default
+        switch = raw[key] if isinstance(raw.get(key), dict) else {}
+        clean[key] = {"on": given("on", switch, prwatch.DEFAULTS[key]) is True}
     groups, rules, problem = review_rules(raw)
     clean["groups"], clean["rules"] = groups, rules
     if problem:

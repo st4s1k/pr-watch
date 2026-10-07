@@ -2696,6 +2696,41 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (400, "api #9999 is not one of your open PRs"))
         self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
 
+    def test_enable_auto_push_hides_each_card_s_auto_push_and_keeps_each_one_s_state(self):
+        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title." On by default; turned
+        off from the title (one settings.log line), no card has its Auto-push and a card's flip is refused with where
+        to turn it on, each PR's own state kept (fixpush.json untouched); on again, each is as you left it."""
+        mine = lambda status: next(p for p in status["myPrs"] if (p["repo"], p["number"]) == ("api", 199))
+        record = {"repo": "api", "pr": 199, "head": "1990000000000000000000000000000000000199", "branch": "feature/x",
+                  "findings": [{"id": "f1", "file": "a.py", "line": 2, "problem": "One.", "fix": "", "mark": ""}],
+                  "fixed": []}
+        os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
+        with open(os.path.join(self.box.state, "autofix.json"), "w") as out:
+            json.dump({"api#199": True}, out)
+        status = self.api.status()
+        self.assertEqual((status["autoPush"], mine(status)["fixPush"]["on"]), ({"on": True}, True), "on by default")
+
+        def flip(on):
+            return self.api.call("/api/action", {"action": "thread-autopush", "repo": "api", "pr": 199, "on": on})
+        code, answer = flip(False)
+        self.assertEqual((code, answer["message"]), (200, "api #199: Auto-push off: the settled fixes stay staged for "
+                                                          "your push"))
+        pushes = os.path.join(self.box.state, "fixpush.json")
+        kept = open(pushes).read()
+        code, answer = self.api.call("/api/action", {"action": "auto-push-off"})
+        self.assertEqual(code, 200, answer)
+        self.assertEqual((answer["status"]["autoPush"], mine(answer["status"])["fixPush"]["on"]), ({"on": False}, None),
+                         "off: no Auto-push on the card")
+        self.assertIn("auto_push.on: true → false (dashboard: Auto-push switch)", self.box.state_file("settings.log"))
+        self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-push is off, next to the My PRs title")
+        self.assertEqual(open(pushes).read(), kept, "each PR's own kept")
+        code, answer = self.api.call("/api/action", {"action": "auto-push-on"})
+        self.assertEqual((code, mine(answer["status"])["fixPush"]["on"]), (200, False), "on again: as you left it")
+        self.assertEqual([m for m in self.box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
+
     def test_review_now_puts_a_card_first_in_line_and_starts_it(self):
         """Seen live: a PR whose pass was stopped had no way back from the dashboard; only a new event queued it."""
         def review_now(repo, number):

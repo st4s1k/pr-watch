@@ -5,7 +5,7 @@ Settings keeps its own help line under each field and shows no circle.
 
 A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
 for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
-Auto-fix is off until you turn it on (bin/autofix.py), its push by itself on until you turn it off
+Auto-fix is off until you turn it on (bin/autofix.py), its Auto-push on until you turn it off
 (bin/pushfixes.py).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
@@ -41,14 +41,17 @@ SWITCHES = (
     ("auto_fix", "Enable Auto-fix", "auto_fix.on",
      "Each of your PRs with open findings gets its own Auto-fix switch, off until you turn it on.",
      "No Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it."),
+    ("auto_push", "Enable Auto-push", "auto_push.on",
+     "Each of your PRs with Auto-fix on gets its own Auto-push switch, on until you turn it off.",
+     "No Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it."),
     ("repo_auto_review", "Auto review for this repo", True,
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs only notify you; Review now still starts one."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
-     "tests and stages the change; with Push by itself on, it pushes once all is settled.",
+     "tests and stages the change; with Auto-push on, it pushes once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
-    ("pr_auto_push", "Push by itself", True,
+    ("pr_auto_push", "Auto-push for this PR", True,
      "Once every finding is settled, the session commits exactly the change the review read, in one commit, and pushes "
      "it (never a force push).",
      "The settled fixes stay staged for your push."),

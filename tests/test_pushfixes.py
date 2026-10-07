@@ -1,4 +1,4 @@
-"""Push by itself (bin/pushfixes.py, bin/fixpush/) and what waits for your call (bin/needsyou.py): once every finding of
+"""Auto-push (bin/pushfixes.py, bin/fixpush/) and what waits for your call (bin/needsyou.py): once every finding of
 your PR's private review is settled, your session is told one command, which commits exactly the change the review read
 in one commit and pushes it, never a force push; changes beyond the fixes or a moved branch hold it, and the card says
 why; a finding gone to you, or a push only you can clear, is a call: on the card, in the menu bar's count, one
@@ -242,7 +242,7 @@ class ThePush(Base):
         needsyou.announce(self.config, "api", 199)
         self.assertEqual(len(self.notified()), 1, "one notification per call, never again")
 
-    def test_push_by_itself_off_leaves_the_fixes_staged_for_you(self):
+    def test_auto_push_off_leaves_the_fixes_staged_for_you(self):
         logged = []
         self.assertTrue(fixpush.put(self.config["state_dir"], "api", 199, False, "test", logged.append))
         self.assertEqual(logged, ["config changed: auto_push of api #199: true → false (test)"])
@@ -250,10 +250,54 @@ class ThePush(Base):
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
         code, said = pushfixes.run(self.config, "api", 199, now=T0)
         self.assertEqual(code, 1)
-        self.assertIn("its Auto-fix or its push by itself is off", said)
+        self.assertIn("its Auto-fix or its Auto-push is off", said)
         self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py")
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         self.assertEqual((card["on"], card["ready"]), (False, False))
+
+    def test_enable_auto_push_off_keeps_the_fixes_staged_and_push_fixes_refuses(self):
+        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title." Off, with the PR's own
+        Auto-push on: your session is not told, push-fixes refuses and says where to turn it on, the fixes stay
+        staged ("all agreed · ready to push") and the card shows no Auto-push."""
+        self.settle_all()
+        self.config["auto_push"] = {"on": False}
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual([one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
+                          if one["kind"] == thread.PUSH], [], "your session is not told to push")
+        code, said = pushfixes.run(self.config, "api", 199, now=T0)
+        self.assertEqual((code, said), (1, "api #199: not pushed: Enable Auto-push is off, next to the My PRs title, "
+                                           "so the push is your user's"))
+        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
+        self.assertEqual(self.on_github(), self.head, "nothing pushed")
+        card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
+        self.assertEqual((card["on"], card["ready"]), (None, False), "no switch on the card")
+        debates = settle.card(self.record()["findings"], settle.of(self.config["state_dir"], "api", 199))
+        self.assertEqual(pushfixes.top(debates, card)["top"], "all agreed · ready to push")
+        self.assertFalse(pushfixes.active(self.config, "api", 199), "the hook and the threads say your push")
+
+    def test_a_push_refused_while_enable_auto_push_was_off_is_told_again_once_it_is_on(self):
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.config["auto_push"] = {"on": False}
+        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0)[0], 1)
+        self.config["auto_push"] = {"on": True}
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "your session is told the command again")
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "once")
+        self.assertIs(fixpush.on(self.config["state_dir"], "api", 199), True, "its own Auto-push as it was")
+
+    def test_enable_auto_push_on_again_brings_back_each_pr_s_own(self):
+        """Off leaves fixpush.json as it was; on again, a PR whose own Auto-push you turned off shows it off, and one
+        left alone shows it on."""
+        fixpush.put(self.config["state_dir"], "api", 199, False, "test", lambda line: None)
+        kept = fixpush.read(self.config["state_dir"])
+        self.config["auto_push"] = {"on": False}
+        self.assertIsNone(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"])
+        self.assertEqual(fixpush.read(self.config["state_dir"]), kept, "fixpush.json untouched")
+        self.config["auto_push"] = {"on": True}
+        self.assertIs(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"], False, "as you left it")
+        fixpush.put(self.config["state_dir"], "api", 199, True, "test", lambda line: None)
+        self.config.pop("auto_push")
+        self.assertIs(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"], True, "on by default")
 
     def test_the_review_s_window_may_not_push(self):
         with mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": "1"}), \
@@ -299,7 +343,7 @@ class TheOffer(Base):
         self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
         self.assertEqual(needsyou.of(self.config, "api", 199), [], "nothing waits for your call any more")
 
-    def test_push_by_itself_turned_on_again_tells_your_session_again(self):
+    def test_auto_push_turned_on_again_tells_your_session_again(self):
         self.settle_all()
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
         fixpush.put(self.config["state_dir"], "api", 199, False, "test", lambda line: None)
@@ -353,6 +397,38 @@ class Words(unittest.TestCase):
         import switchhelp
         self.assertIn("pr_auto_push", switchhelp.words())
         self.assertTrue(switchhelp.words()["pr_auto_push"]["text"].endswith("On by default."))
+        self.assertEqual(switchhelp.words()["pr_auto_push"]["name"], "Auto-push for this PR")
+
+    def test_enable_auto_push_is_on_by_default_explained_and_flipped_like_the_others(self):
+        import setup
+        import switches
+        import switchhelp
+        self.assertEqual([fixpush.enabled(config) for config in ({}, {"auto_push": {}}, {"auto_push": {"on": True}},
+                                                                 {"auto_push": {"on": False}})],
+                         [True, True, True, False], "on unless turned off")
+        self.assertEqual(prwatch.DEFAULTS["auto_push"], {"on": True})
+        help_words = switchhelp.words()["auto_push"]
+        self.assertEqual(help_words["name"], "Enable Auto-push")
+        self.assertTrue(help_words["text"].endswith("On by default."))
+        raw = {}
+        self.assertEqual(switches.flip(raw, "set-auto-push", False), "Enable Auto-push off")
+        self.assertEqual(raw, {"auto_push": {"on": False}})
+        self.assertTrue(switches.flip(raw, "set-auto-push", True).startswith("Enable Auto-push on: "))
+        with self.assertRaises(SystemExit):
+            switches.flip(raw, "set-auto-push", False, "api")                # no switch per repo
+        base = {"me": "octo", "repos": []}
+        self.assertEqual([setup.validate(dict(base, **more), remote=False)[1]["auto_push"]
+                          for more in ({}, {"auto_push": {"on": False}}, {"auto_push": {"on": True}})],
+                         [{"on": True}, {"on": False}, {"on": True}], "Settings' Save keeps it, on by default")
+
+    def test_no_push_by_itself_left_in_the_page_the_help_or_the_tour(self):
+        import switchhelp
+        sources = ["dashboard/index.html", "dashboard/ui/autofix/autofix.js", "bin/switchhelp.py",
+                   "docs/using/my-prs/README.md", "README.md"]
+        for path in sources:
+            with open(os.path.join(REPO, path), encoding="utf-8") as source, self.subTest(path=path):
+                self.assertNotIn("push by itself", source.read().lower())
+        self.assertNotIn("push by itself", json.dumps(switchhelp.words()).lower())
 
 
 if __name__ == "__main__":

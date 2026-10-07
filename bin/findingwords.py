@@ -4,7 +4,7 @@
 The id lets your session answer one finding (bin/threadreply.py), and the card show the answer under it. The PR's own
 Auto-fix (bin/autofix.py) says what that session does with them, and whether pr-watch tells it by itself."""
 
-# how a fix ends: staged for your user's push, or (the PR's push by itself on) pushed once all is settled
+# how a fix ends: staged for your user's push, or (the PR's Auto-push on) pushed once all is settled
 ENDS = {False: "never commit, never push.",
         True: "never commit or push yourself: once every finding is settled, pr-watch tells you the one command "
               "that commits exactly the agreed change and pushes it."}
@@ -18,7 +18,7 @@ ASK = {False: "Auto-fix is off: list these findings to your user, one line each,
 
 def ask(auto, push=False):
     """What your session does with the findings: Auto-fix off, list them; on, settle and stage each, and either leave
-    the push to your user or (push: the PR's push by itself on) push once with pr-watch's command."""
+    the push to your user or (push: the PR's Auto-push on) push once with pr-watch's command."""
     return ASK[True] + ENDS[push] if auto else ASK[False]
 
 

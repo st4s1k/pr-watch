@@ -174,7 +174,7 @@ class Pick(Base):
         self.assertEqual(self.finding("f1")["mark"], "")   # still open: built, staged, then checked by the review
         last = self.to_you()[-1]
         self.assertIn("the person picked your fix: Retry until the deadline", last["text"])
-        self.assertIn("never commit or push yourself", last["text"], "Push by itself is on by default")
+        self.assertIn("never commit or push yourself", last["text"], "Auto-push is on by default")
 
     def test_with_the_pr_s_auto_fix_off_a_pick_still_goes_to_your_session(self):
         self.go_to_you()

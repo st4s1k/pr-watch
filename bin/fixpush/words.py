@@ -1,4 +1,4 @@
-"""What push by itself says: the one command pr-watch tells your session once everything is settled, the commit's
+"""What Auto-push says: the one command pr-watch tells your session once everything is settled, the commit's
 message, and the card's line under the findings ("pushed 4a1b2c3 · fixes f1, f3", or why it was not pushed)."""
 
 OFFER = ("Everything on this PR is settled: {ids} fixed and checked by the review, nothing open. When the repo's tests "

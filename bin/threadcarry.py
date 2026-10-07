@@ -9,14 +9,14 @@ branch, unless you pick another.
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on the branch to tell gets one run, claimed once. First,
-  a PR whose findings are all settled, with its push by itself on, gets the one command that pushes them
+  a PR whose findings are all settled, with its Auto-push on, gets the one command that pushes them
   (bin/pushfixes.py: offer()).
 - reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
   only with the PR's Auto-fix on. picked(): your pick on the card for a finding the review and your session did not
   agree on: also with it off (a press is yours, and your session asked: it debated).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
-- forget(): the threads, debates, Auto-fix, telling, push by itself and calls of PRs merged or closed go.
+- forget(): the threads, debates, Auto-fix, telling, Auto-push and calls of PRs merged or closed go.
 
     threadcarry.py run <repo> <pr>
 """

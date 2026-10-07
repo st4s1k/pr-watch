@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
-   bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
-   stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
-   so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
-   passes in 0.1 s, so the stall is rare. Fix: write the text to a temp file and parse that file (Python reads the
-   path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
-   once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
-   no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
-2. **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
+1. **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
    Pinned: first.
    The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck,
    then "I want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you
@@ -28,27 +20,35 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    showed the last ship (d0828dd, Release failed, red) for hours, nothing restarted it, and the runners' planned
    restart waited behind it. Fix:
    - The board reads the running `cli.mjs ship <sha>` process (its sha and start time, as it reads a release) and
-    shows that ship, Check running since then.
+   shows that ship, Check running since then.
    - Every lane (the feature runner, the bug runner, the tools runner, the tests job, the errors and health loops)
-    and every kind of trouble gets a doctor session, as the feature runner's stop does today (same limits: at most
-    3 in 12 h per lane, no usage gate): a stop; a failed stage (check, push, release, merge, live; a release that
-    failed is fixed and cut again, not left for the next ship); a hang (a stage or session past three times its
-    usual time from the last ships and builds in queue.log, at least 10 min, with no new line from that lane): the
-    hung process found and ended, or the lane restarted. Built items are replayed, nothing is lost. The doctor
-    fixes the cause where it lies (PR Watch's scripts as an S · bug item it ships, the tools in their own repo).
-    "watchdog: <lane> <what went wrong>: <what the doctor did>" in queue.log.
+   and every kind of trouble gets a doctor session, as the feature runner's stop does today (same limits: at most
+   3 in 12 h per lane, no usage gate): a stop; a failed stage (check, push, release, merge, live; a release that
+   failed is fixed and cut again, not left for the next ship); a hang (a stage or session past three times its
+   usual time from the last ships and builds in queue.log, at least 10 min, with no new line from that lane): the
+   hung process found and ended, or the lane restarted. Built items are replayed, nothing is lost. The doctor
+   fixes the cause where it lies (PR Watch's scripts as an S · bug item it ships, the tools in their own repo).
+   "watchdog: <lane> <what went wrong>: <what the doctor did>" in queue.log.
    - The card: the stage amber, "Check · stuck 3 h 52 min (usually under 1 min) · the watchdog is on it", then for
-    an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
-    never a request to the maintainer.
+   an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
+   never a request to the maintainer.
    - The watchdog has no item to finish: it restarts itself on new files at once, so this goes live without waiting
-    for the lanes (today's restart waits for the hung lane).
+   for the lanes (today's restart waits for the hung lane).
    - The watchdog knows the maintainer's intent: runner/charter.md opens the prompt of every session the runners
-    start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
-    memory, but something a watchdog knows".
+   start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
+   memory, but something a watchdog knows".
    Tests: a failed release gets a doctor and is cut again; a ship process with no log line shows its Check running;
    a Check at 4 h is a hang and gets one doctor; a
    Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
    watchdog's code changing restarts the watchdog; each runner prompt starts with charter.md.
+2. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
+   bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
+   stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
+   so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
+   passes in 0.1 s, so the stall is rare. Fix: write the text to a temp file and parse that file (Python reads the
+   path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
+   once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
+   no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
 
 ## Done
 

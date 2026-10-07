@@ -27,11 +27,11 @@ function Pressable({ seg }: { seg: BtnSeg }) {
   )
 }
 
-// A message box: talk.ts's ui.input hook takes its Enter, so its own handler has nothing left to do
+// A text box: talk.ts's and start.ts's ui.input hooks take its Enter, so its own handler has nothing left to do
 function Field({ seg }: { seg: InputSeg }) {
   const { el } = drawing()
   const i = seg.input
-  return <el.Input key={i.key} placeholder={i.placeholder} value="" submitLabel="add line" autoFocus onSubmit={() => {}} />
+  return <el.Input key={i.key} placeholder={i.placeholder} value="" submitLabel={i.submit || 'add line'} {...(i.focus === false ? {} : { autoFocus: true as const })} onSubmit={() => {}} />
 }
 
 // A Raster in the terminal, noted when it spins (register.tsx repaints it); its text elsewhere

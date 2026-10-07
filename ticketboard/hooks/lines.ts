@@ -8,7 +8,7 @@ import { jiraRows, slackRows } from './rows/jira.ts'
 import { acceptanceCard, nextCard } from './rows/next.ts'
 import { sessionRows, type Talk } from './rows/sessions.ts'
 import { stackCard } from './rows/stack.ts'
-import { openingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
+import { openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
 import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
 import { card, CARD_PAD, EDGE_Y, fit, innerWidth, T, type BoardNode, type Row, type Seg } from './rows/text.ts'
@@ -20,7 +20,7 @@ export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } f
 // auto-rejoin toggle, the last Jira read, the view (board or stories), the closed stories folded or not, the talks
 export type View = {
   left?: number | null; checking?: boolean; rejoining?: string[]; auto?: boolean; jira?: Jira | null
-  view?: string; showClosed?: boolean; talk?: Partial<Talk>; opening?: { key: string; title: string } | null
+  view?: string; showClosed?: boolean; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
 }
 
 // The board as nodes: cards ({ k: 'card', key, rows }) laid out for innerWidth(cols), and loose rows (the buttons)
@@ -29,7 +29,8 @@ export type View = {
 export function board(data: Data | null, cols: number, opened: string[] = [], problem = '', view: View = {}): BoardNode[] {
   const w = innerWidth(cols)
   if (view.opening) return openingNodes(view.opening, w)
-  if (view.view === 'stories' && data && (data.stories || []).length) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed))
+  if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
+  if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed))
   if (!data || !data.ok) {
     const nodes: BoardNode[] = [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
     if (data && (data.stories || []).length) nodes.push({ k: 'row', key: 'buttons', segs: [T(' '.repeat(1 + CARD_PAD)), STORIES_BTN] })

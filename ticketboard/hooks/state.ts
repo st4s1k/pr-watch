@@ -2,8 +2,10 @@
 // it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen",
 // the auto-rejoin toggle.
 import type { Ref } from './joins.ts'
+import type { View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
 import type { Io } from './reader/real.ts'
+import { REJOINING_MS } from './timing.ts'
 
 export const PANE = 'ticketboard'
 
@@ -24,6 +26,8 @@ export const board = {
   opened: [] as string[],              // subtasks whose steps are shown
   view: 'board',                       // what the pane shows: the board, or the repo's stories to pick one from
   opening: null as { key: string; title: string } | null,   // a story picked a moment ago, while it is read
+  starting: '',                        // a ticket started from the board (start.ts), until its story folder is read
+  offer: '',                           // a key given to /ticketboard with no story folder: start.ts asks whether to start it
   showClosed: false,                   // the Stories view lists the closed stories too
   nextCheck: 0,                        // clock time of the next GitHub check while the pane is open
   left: null as number | null,         // seconds until then, drawn on the pane
@@ -67,6 +71,16 @@ export const channels = {
 export const wire = {
   io: null as Io | null,                                   // facts.ts: the reader's way out, through $
   refresh: (): void => {},                                 // register.tsx: read the board again (a channel was joined)
+  pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
+  keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)
 }
+
+// What the pane draws besides the board's data, from the state above
+export const viewNow = (): View => ({
+  left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed,
+  opening: board.opening, starting: board.starting,
+  rejoining: Object.keys(channels.rejoined).filter((f) => board.nowMs - channels.rejoined[f]! < REJOINING_MS),
+  talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft },
+})

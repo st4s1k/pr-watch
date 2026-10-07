@@ -1,24 +1,24 @@
-// ticketboard: the ticket-workflow skill's progress for one story, in a pane (/ticketboard [key], or the
-// mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
-// is picked (the Stories view, the command, the tool); the pick is kept for the session and names it. Every fact comes
-// from the reader (reader/); lines.ts lays it out, components/ draw it; timing.ts says how often it reads. The board's
-// own events are here (the validator follows $ within one file); talk, channels, jira, rename, merges have their own.
+// ticketboard: one story's ticket-workflow progress in a pane (/ticketboard [key], or the mcp__ticketboard__open tool
+// the skill calls) and a status line. The story is the checked-out branch's until another is picked (Stories view,
+// command, tool); the pick is kept and names the session. reader/ reads, lines.ts lays out, components/ draw, timing.ts
+// says how often. The board's own events are here (the validator follows $ within one file); features have files of their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
 import { registerRename } from './rename.ts'
+import { registerStart } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
 import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, channels, jira, look, PANE, talk, wire } from './state.ts'
+import { board, channels, jira, look, PANE, talk, viewNow, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
-import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, REJOINING_MS, TICK_MS } from './timing.ts'
+import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -28,12 +28,8 @@ const why = () => board.problem || (board.data && !board.data.ok && board.data.w
 async function read($: EngineInterface, fresh: boolean) {
   const asked = board.pinned                               // what this read is for; a pin made meanwhile wins
   board.checking = fresh
-  try {
-    const row = (await $.config.list()).find((r) => r.key === 'theme')
-    if (row) look.theme = String(row.value)
-  } catch {
-    // the theme stays as it was
-  }
+  const theme = await $.config.list().then((rows) => rows.find((r) => r.key === 'theme'), () => null)   // else as it was
+  if (theme) look.theme = String(theme.value)
   try {
     const data = await build(makeFacts(wire.io!, fresh), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
       joined: channels.joined, jiraSeen: null })
@@ -190,6 +186,7 @@ export const register: Register = (on) => {
   registerJira(on)
   registerRename(on)
   registerMerges(on)
+  registerStart(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)
@@ -202,6 +199,8 @@ export const register: Register = (on) => {
     board.cwd = e.cwd
     board.known = Boolean(found.key)
     wire.refresh = () => { if (board.known) refresh($) }
+    wire.pick = (key) => pick($, key)
+    wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
@@ -236,13 +235,16 @@ export const register: Register = (on) => {
     await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
     if (key) wire.refreshJira()
     if (!board.data || !board.data.ok) {
-      $.ui.toast('No ticket board: ' + why())
       if (key) {
+        board.offer = key                      // no story folder: start.ts asks whether to start it
         board.pinned = before
         await read($, false)
       }
-      if (!board.data || !(board.data.stories || []).length) return {}
-      board.view = 'stories'                   // no story here: the repo's stories, to pick one
+      if (!board.data || !board.data.service) {
+        $.ui.toast(why())
+        return {}
+      }
+      board.view = 'stories'                   // no story here: the repo's stories, to pick or start one
     } else if (key) await keepPick($)
     await show($, false)
     await schedule($)
@@ -288,11 +290,7 @@ export const register: Register = (on) => {
       el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal', palette: paletteFor(look.theme),
       frame: look.frame, spinning: [], onPress: (what) => press($, what),
     }
-    const nodes = layout(board.data, cols, board.opened, board.problem, {
-      left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed, opening: board.opening,
-      rejoining: Object.keys(channels.rejoined).filter((f) => board.nowMs - channels.rejoined[f]! < REJOINING_MS),
-      talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft },
-    })
+    const nodes = layout(board.data, cols, board.opened, board.problem, viewNow())
     const tree = drawWith(context, () => <Pane nodes={nodes} cols={cols} />)
     look.moving = context.spinning
     return tree

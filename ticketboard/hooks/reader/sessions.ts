@@ -75,6 +75,10 @@ export async function storyList(facts: Facts, tickets: Tickets, service: string,
     else nofolder.push(b)
   }
   if (shown && index.has(shown) && !folders.has(index.get(shown)!)) folders.set(index.get(shown)!, [])
+  // This service's other stories, with no local branch: to start one from the board (an epic's folder is no story)
+  for (const folder of new Set(index.values())) {
+    if (folder.startsWith(tickets.root + '/' + service + '/') && !folders.has(folder) && has(tickets, folder, basename(folder) + '.xml')) folders.set(folder, [])
+  }
   type Row = StoryRow & { keys: Set<string>; names: Set<string>; rank: number }
   const out: Row[] = []
   let rank = 0
@@ -88,6 +92,7 @@ export async function storyList(facts: Facts, tickets: Tickets, service: string,
     const code = /^([A-Z][A-Z0-9]*-\d+):/.exec(title)?.[1] || ''
     const keys = new Set([key, ...(x?.subtasks || []), ...files.filter((f) => f.endsWith('.xml') && isKey(f.slice(0, -4))).map((f) => f.slice(0, -4))])
     const status = x?.status || ''
+    if (!branches.length && key !== shown && (x?.type || '').toLowerCase() === 'epic') continue
     out.push({ key, title, status, kind: (x?.type || '').toLowerCase(), subtasks: (x?.subtasks || []).length, branches, sessions: [],
       this: [...keys].some((k) => headKeys.has(k)), shown: key === shown, closed: CLOSED.has(status.toLowerCase()),
       keys, names: new Set([...keys, ...(code ? [code] : [])]), rank: branches.length ? rank : local.length })

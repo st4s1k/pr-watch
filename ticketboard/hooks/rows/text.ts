@@ -9,7 +9,7 @@ export type Btn = { key: string; label: string; press: string; plain?: boolean; 
 export type BtnSeg = { btn: Btn }
 export type Paint = { key: string; kind: 'spin'; columns: 1; tone: Tone } | { key: string; kind: 'bar'; columns: number; parts: BarPart[]; total: number }
 export type PaintSeg = { paint: Paint; alt: TextSeg[] }
-export type InputSeg = { input: { key: string; sessionId: string; placeholder: string; columns: number } }
+export type InputSeg = { input: { key: string; sessionId: string; placeholder: string; columns: number; submit?: string; focus?: false } }
 export type Seg = TextSeg | BtnSeg | PaintSeg | InputSeg
 
 export type Row = { key: string; segs: Seg[]; hover?: boolean }

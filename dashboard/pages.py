@@ -26,7 +26,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
          "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js",
-         "ui/cardsteps/cardsteps.js", "ui/recency/recency.js", "ui/needsyou/needsyou.js",
+         "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js")
 UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
@@ -34,7 +34,8 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.cs
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/fold/fold.css",
           "ui/thread/thread.css",
           "ui/telling/telling.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",
-          "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/sessions/sessions.css",
+          "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/stageline/stageline.css",
+          "ui/sessions/sessions.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css")
 COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel

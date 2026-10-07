@@ -143,9 +143,10 @@ def forget(config, repo_name, number):
 
 def past(config, reopened, repo_name, number, sessions):
     """A PR's latest review session once its window has closed (Open terminal reopens it): {at (its pass's end, or
-    its start), head, session, open (reopened now), why (nothing to reopen: why, else None), ended ("session ended:
-    nothing to answer" when it ended so, else None), reviewed (its finished steps: passcard.reviewed())}; None while its
-    pass's window is open, or when it never had a session."""
+    its start), startedAt, queuedAt (when its PR went in line, or None), head, session, open (reopened now), why
+    (nothing to reopen: why, else None), ended ("session ended: nothing to answer" when it ended so, else None),
+    reviewed (its finished steps: passcard.reviewed())}; None while its pass's window is open, or when it never had a
+    session."""
     import background                                     # here, not at the top: background imports this module
     if sessions["sessions"].get(f"{repo_name}#{number}"):
         return None
@@ -154,7 +155,8 @@ def past(config, reopened, repo_name, number, sessions):
         return None
     note = prwatch.read_state(notes_path(config), state_dir=config["state_dir"]).get(f"{repo_name}#{number}")
     ended = isinstance(note, dict) and bool(record.get("session")) and note.get("session") == record["session"]
-    return {"at": record.get("passEndedAt") or record.get("startedAt"), "head": (record.get("head") or "")[:7] or None,
+    return {"at": record.get("passEndedAt") or record.get("startedAt"), "startedAt": record.get("startedAt"),
+            "queuedAt": record.get("queuedAt"), "head": (record.get("head") or "")[:7] or None,
             "session": record.get("session"), "open": background.reopened_name(repo_name, number) in reopened,
             "why": background.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None,
             "reviewed": passcard.reviewed(background.home(config, background.session_name(repo_name, number),

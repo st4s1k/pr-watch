@@ -263,6 +263,7 @@ BIN = os.path.join(REPO_DIR, "bin")
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
 import authors  # noqa: E402
+import autohandled  # noqa: E402
 import background  # noqa: E402
 import cardread  # noqa: E402
 import phone  # noqa: E402
@@ -864,10 +865,10 @@ def status():
                                     past=sessionend.past(config, reopened, repo["name"], pr["number"], sessions)))
             pr = after_pass(pr, repo.get("readFrom") or repo.get("fetchedAt")) or pr
             turn = turn_of(pr)
-            prs.append(dict(pr, review=decision(config, entry, pr, done_today), turn=turn,
+            prs.append(dict(pr, review=autohandled.decision(config, entry, pr, done_today), turn=turn,
                             reason=reason_of(pr, turn), activeAt=recency.last(pr, events.get((repo["name"], pr["number"]))),
-                            repo=repo["name"],
-                            claim=claims.get((repo["name"], pr["number"]))))
+                            repo=repo["name"], claim=claims.get((repo["name"], pr["number"])),
+                            autoHandled=autohandled.handled(config, entry, pr, sessions["active"], done_today=done_today)))
         repos.append(dict(repo, prs=prs, autoReview=bool(entry.get("auto_review", True))))
     data["repos"] = repos
     try:                                                 # the threads carried; a merged PR's go
@@ -929,14 +930,6 @@ def recent_notices():
         return prwatch.notices(WATCH_DIR, stamp(datetime.now(timezone.utc) - timedelta(minutes=15)))
     except Exception:
         return []
-
-
-def decision(config, entry, pr, done_today):
-    """What automatic review would do for this PR's next event: {"auto": bool, "text": "auto" | "notify only (…)"}."""
-    if not entry:
-        return {"auto": False, "text": "notify only (repo not configured)"}
-    auto, text = prwatch.review_decision(config, entry, pr.get("lines"), done_today)
-    return {"auto": auto, "text": text}
 
 
 def menu_summary():

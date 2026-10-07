@@ -11,7 +11,8 @@
 - **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a
   click opens the PR, where Update branch is.
 - **Shows each review as it runs**: a reviewing card lists the six steps, live, and what the review did, as its
-  status on GitHub does; your own PRs' private reviews too.
+  status on GitHub does; your own PRs' private reviews too. A card shows its review's stages on one line: Next
+  check, Queue, Get code, Review, Result. Turning Auto review on checks at once.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
 - **Looks the way you like**: seven themes, or Auto to follow macOS.
 

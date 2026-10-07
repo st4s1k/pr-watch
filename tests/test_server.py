@@ -1919,6 +1919,42 @@ class Manual(unittest.TestCase):
             self.assertEqual(box.mutations(), [])
 
 
+class SwitchOnChecks(unittest.TestCase):
+    """Item: "switching Auto review on checks at once" (DECISIONS "Turning automatic review on checks at once"): the
+    maintainer toggled Auto review and nothing moved until the next check. Automatic review, a repo's Auto review
+    and My PRs' Auto review switched on start a check, as Check now does (pr-watch-ctl.sh check_soon), from the page
+    and the panel alike; off starts none, and in Manual only Check now checks."""
+
+    def test_a_switch_turned_on_starts_a_check_and_off_none(self):
+        with Sandbox() as box:
+            box.install()
+            flag = os.path.join(box.state, prwatch.CHECK_NOW_FILE)
+            if os.path.exists(flag):
+                os.remove(flag)                           # the install's own first check
+            _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})   # a kickstart runs nothing
+            api = Client(base, token)
+            kicks = lambda: [call for call in box.launchctl() if call[0] == "kickstart"]  # noqa: E731
+            flips = [("repo-auto-review", {"repo": "web"}), ("auto-review", {}), ("mine-review", {"panel": True})]
+            for switch, more in flips:
+                with self.subTest(switch=switch):
+                    before = len(kicks())
+                    code, answer = api.call("/api/action", dict(more, action=f"{switch}-off"))
+                    self.assertEqual(code, 200, answer)
+                    self.assertEqual((len(kicks()), os.path.exists(flag)), (before, False), "off starts nothing")
+                    code, answer = api.call("/api/action", dict(more, action=f"{switch}-on"))
+                    self.assertEqual(code, 200, answer)
+                    self.assertEqual(len(kicks()), before + 1, "on: a check at once")
+                    self.assertEqual(kicks()[-1], ["kickstart", f"gui/{os.getuid()}/test.pr-watch.{box.id}"],
+                                     "no -k: a check that runs goes on and checks again right after it")
+                    self.assertTrue(answer["status"]["watcher"]["asked"], "the answer says it: the cards' Next check")
+                    os.remove(flag)
+            box.edit_config(lambda c: c.update(check_interval=0))
+            api.call("/api/action", {"action": "repo-auto-review-off", "repo": "web"})
+            before = len(kicks())
+            self.assertEqual(api.call("/api/action", {"action": "repo-auto-review-on", "repo": "web"})[0], 200)
+            self.assertEqual((len(kicks()), os.path.exists(flag)), (before, False), "Manual: only Check now checks")
+
+
 class WorkingHours(unittest.TestCase):
     """The working hours in the status and the fields next to the Automatic review switch (action "hours"), on a
     clock the test moves (PR_WATCH_NOW, a file the server reads) in one time zone (TZ)."""
@@ -2410,7 +2446,8 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
                                                  "endedAt": None, "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
                                                  "closesAt": None, "asking": None, "attach": "tmux -L pr-watch attach -t pr-watch-api-209",
-                                                 "session": "b1b2b3b4-0000-4000-8000-000000000209", "progress": None})
+                                                 "session": "b1b2b3b4-0000-4000-8000-000000000209", "queuedAt": None,
+                                                 "progress": None})
         done = pr(data, "web", 77)
         self.assertEqual((done["turn"], done["background"]["phase"], done["background"]["closesAt"]),
                          ("author", "open", stamp(utc(self.ended) + timedelta(minutes=30))))

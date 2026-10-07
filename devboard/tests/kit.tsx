@@ -1,6 +1,7 @@
-// What the board's tests share: the stubs that stand for the engine (process.run answers with progress.py's JSON from
-// fixtures.ts, HOME is a made-up folder, Claude Code's session records are `sessions`), the pane mounted as a surface draws it, and the board drawn on its own,
-// with a few reads of what was drawn. Nothing real runs.
+// What the board's tests share: the stubs that stand for the engine (each read is given whole: DEVBOARD_READ names a
+// file whose fs.read answers with a read from fixtures.ts; HOME is a made-up folder, Claude Code's session records are
+// `sessions`), the pane mounted as a surface draws it, and the board drawn on its own, with a few reads of what was
+// drawn. Nothing real runs. The reader's own tests (reader*.test.ts) give it a fake world instead (world.ts).
 import { expect, mock } from 'claude-code/testing'
 import type { Elements, On, RenderElement } from 'claude-code'
 import type { Engine, Mounted, Plugin } from 'claude-code/testing'
@@ -17,6 +18,8 @@ export const TOOLS = HOME + '/Workspace/pr-watch-tools'
 export const GATE = TOOLS + '/state/gate.json'
 export const SESSIONS = HOME + '/.claude/sessions'
 export const ME = 'this-session'                 // $.session.id()
+export const READ = '/fixture/read.json'          // DEVBOARD_READ: each read of it is the next answer
+export const SUITE_SHA = '83201e2a5c0d'           // the commit a release tag names, when its suite log is asked for
 
 export const pane = (columns: number) => ({
   plugin: 'devboard',
@@ -26,32 +29,41 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
 }) as const
 
-type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; suite?: unknown; models?: string[]
+type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; models?: string[]
+  suite?: string | null // the release's suite log as written (null: its commit known, its log gone; unset: no commit)
+  world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
   sessions?: SessionRecord[]; gone?: number[] }   // the records in ~/.claude/sessions; the pids whose process ended
 export type Calls = {
-  runs: string[][]; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
+  runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   writes: [string, string][]; opened: Record<string, unknown>[]; renamed: string[]
 }
 type Answers = BoardData[] | ((calls: Calls) => BoardData)
 
-// The stubs every test needs; `answers` is what progress.py prints, read after read (the last one repeats)
+// The stubs every test needs; `answers` is what the reader gives, read after read (the last one repeats)
 export function stubs(on: On, answers: Answers, opts: Options = {}) {
-  const calls: Calls = { runs: [], status: [], registered: [], toasts: [], asked: [], blits: [], writes: [], opened: [], renamed: [] }
+  const calls: Calls = { runs: [], reads: 0, status: [], registered: [], toasts: [], asked: [], blits: [], writes: [], opened: [], renamed: [] }
   const ok = (stdout: string, exitCode = 0, stderr = '') =>
     ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
   on('fs.write', ($, e) => {
     calls.writes.push([e.path, String(e.text)])
     return { value: undefined }
   })
-  if (opts.version || opts.sessions) {
-    on('fs.read', ($, e) => {
-      if (opts.version && e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'devboard', version: opts.version }) } as never
-      const record = opts.sessions?.find((r) => e.path === SESSIONS + '/' + r.pid + '.json')
-      if (!record) throw new Error('no such file: ' + e.path)
-      return { value: JSON.stringify(record) } as never
-    })
-  }
+  let n = 0
+  on('fs.read', ($, e) => {
+    if (e.path === READ) {
+      calls.reads += 1
+      if (opts.fail) throw new Error(opts.fail)
+      const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
+      return { value: JSON.stringify(answer) } as never
+    }
+    if (opts.version && e.path.endsWith('/.claude-plugin/plugin.json')) return { value: JSON.stringify({ name: 'devboard', version: opts.version }) } as never
+    if (typeof opts.suite === 'string' && e.path === TOOLS + '/sessions/suite-' + SUITE_SHA.slice(0, 7) + '.log') return { value: opts.suite } as never
+    if (opts.world && e.path in opts.world.files) return { value: opts.world.files[e.path] } as never
+    const record = opts.sessions?.find((r) => e.path === SESSIONS + '/' + r.pid + '.json')
+    if (!record) throw new Error('no such file: ' + e.path)
+    return { value: JSON.stringify(record) } as never
+  })
   on('fs.list', ($, e) => {
     if (!opts.sessions || e.path !== SESSIONS) throw new Error('no such folder: ' + e.path)
     return { value: opts.sessions.map((r) => ({ name: r.pid + '.json', kind: 'file', size: 1, mtimeMs: 0, isLink: false })) } as never
@@ -62,7 +74,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     return { text: '' }
   })
   const clock = mock.clock(on)
-  mock.env(on, { HOME })
+  mock.env(on, opts.world ? { HOME } : { HOME, DEVBOARD_READ: READ })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', ($, e) => {
     calls.registered.push(e.name)
@@ -70,7 +82,6 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
   })
   on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : []),
     ...(opts.models ? [{ key: 'model', kind: 'choice', value: 'default', options: opts.models }] : [])] }) as never)
-  let n = 0
   on('process.run', ($, e) => {
     const argv = [...e.argv]
     calls.runs.push(argv)
@@ -81,10 +92,8 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     }
     if (String(argv[1]).endsWith('/errorwatch.py')) return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear, --clear-done
     if (argv[0] === '/bin/mv') return ok('', opts.mv ? 1 : 0, opts.mv || '')
-    if (String(argv[1]).endsWith('/suitelog.py')) return opts.suite ? ok(JSON.stringify(opts.suite)) : ok('', 1, 'no log')
-    if (opts.fail) return ok('', 1, opts.fail)
-    const answer = typeof answers === 'function' ? answers(calls) : answers[Math.min(n++, answers.length - 1)]
-    return ok(JSON.stringify(answer))
+    if (argv.includes('rev-list')) return opts.suite === undefined ? ok('', 128, 'unknown revision') : ok(SUITE_SHA + '\n')
+    return ok(opts.world?.runs?.(argv) ?? '')       // any other command: it ran and printed what the world says
   })
   on('ui.status', ($, e) => {
     calls.status.push(e.text ?? '')

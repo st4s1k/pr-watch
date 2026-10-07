@@ -1,0 +1,117 @@
+// The item furthest along, as four stages (Build, Check, Push, Release), each waits, running, done or failed, with its
+// number, its words and its weight on the journey bar; and the build after it (running, built or held). The check is
+// that the item's scripts parse; the full suite runs in the tests job, on each release.
+import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
+import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
+import type { Io } from './io.ts'
+import { startItem } from './lanes.ts'
+import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
+import { plain } from './text.ts'
+
+export type FlightInput = {
+  testing: Testing | null; building: Building | null; ship: Ship | null; rerunning: Rerun | null; releasing: Releasing | null
+  waiting: string | null; runner: { running: boolean; stopping?: boolean }; queue?: { next?: { title: string }[] } | null
+  sessions?: { runner: { label: string; lane?: string }[] } | null; lane?: string; folder?: string; build_minutes?: number
+}
+
+// The Check stage of an item handed to its check: that its scripts parse (seconds); an item checked before 2026-10-06
+// shows its full suite, as it ran then
+function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixing: boolean): Stage {
+  if (t) {
+    const exp = round((t.expected || 35 * 60) / 60)
+    const failed = t.failed.length
+    return { name: 'Check', state: 'running', value: String(t.minutes), unit: 'of ~' + exp + ' min',
+      fraction: exp ? Math.min(0.95, t.seconds / (exp * 60)) : 0, failed,
+      detail: 'the full suite' + (t.ends ? ' · ends ' + t.ends : '') + (failed ? ' · ' + failed + ' failed' : ''), weight: Math.max(exp, t.minutes) }
+  }
+  if (rerun) {
+    return { name: 'Check', state: 'running', value: String(rerun.minutes), unit: 'min', fraction: 0.5,
+      detail: 'rerunning ' + rerun.what + ' alone', weight: 35 }
+  }
+  const line = s?.checked || ''
+  const suite = /suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$/.exec(line)
+  if (s?.check === 'done') {
+    if (suite) return { name: 'Check', state: 'done', value: suite[1]!, unit: 'min', detail: 'suite passed ' + s.checked_at, weight: Number(suite[1]) }
+    return { name: 'Check', state: 'done', value: s.checked_at || '✓', unit: '', detail: line.includes('parses') ? 'scripts parse' : 'checks passed', weight: 1 }
+  }
+  const bad = /does not parse: ?(.*)/.exec(line)
+  const what = bad ? 'does not parse: ' + bad[1]!.split(/\s+/).filter(Boolean).map((f) => f.split('/').pop()).join(' ') : 'failed'
+  return { name: 'Check', state: 'failed', value: '✕', unit: '', detail: what + (fixing ? ' · a fix session works on it' : ''), weight: 1 }
+}
+
+const PUSH_WORDS: Record<string, string> = { waits: 'after the check', running: 'GitHub not reachable · retrying', done: 'to main', failed: 'main moved: by hand' }
+
+// The stages of an item handed to its check, and what it is
+async function shipped(io: Io, log: string[], d: FlightInput, push: number, release: number) {
+  const { testing: t, ship: s, rerunning: rerun, releasing: rel } = d
+  const now = io.now
+  const sha = (t || s)!.commit.slice(0, 7)
+  let at = -1
+  log.forEach((l, i) => { if (CHECKED.test(l) && l.includes(sha)) at = i })
+  if (at < 0) at = log.length - 1
+  let ready: number | null = null
+  for (let i = 0; i <= Math.min(at, log.length - 1); i++) if (log[i]!.includes('build session: READY')) ready = i
+  let began: number | null = null
+  if (ready !== null) for (let i = 0; i < ready; i++) if (log[i]!.includes(' start: ')) began = i
+  const item = began !== null ? startItem(log[began]!) : (s || t)!.title
+  const cost = ready !== null ? /· ([\d.]+) M units since \S+ \((\d+) replies\)/.exec(log[ready]!) : null
+  const from = began !== null ? stamp(log[began]!) : null
+  const to = ready !== null ? stamp(log[ready]!) : null
+  const built = from && to ? round(secondsBetween(from, to) / 60) : null
+  const stages: Stage[] = [{ name: 'Build', state: 'done', value: built !== null ? String(built) : '✓', unit: built !== null ? 'min' : '',
+    detail: from && to ? hm(from) + ' – ' + hm(to) + ' · ready' : 'ready', weight: built || d.build_minutes || 30 }]
+  const fixing = (d.sessions?.runner || []).some((r) => r.label === 'fix' && (r.lane || '') === (d.lane || ''))
+  stages.push(checkStage(t, rerun, s, fixing))
+  const [kind, version] = await nextVersion(io, sha)
+  const p = s?.push || 'waits'
+  const r = s?.release || 'waits'
+  const pushedLine = p === 'done' ? [...log].reverse().find((l) => PUSHED.test(l)) || '' : ''
+  stages.push({ name: 'Push', state: p, value: pushedLine ? pushedLine.slice(11, 16) : '–', unit: '', detail: PUSH_WORDS[p]!, weight: push })
+  if (r === 'running' && rel) {
+    stages.push({ name: 'Release', state: 'running', value: String(rel.minutes), unit: 'of ~' + release + ' min',
+      fraction: Math.min(0.95, rel.seconds / (release * 60)), detail: rel.version + ' · being cut', weight: Math.max(release, rel.minutes) })
+  } else {
+    const words: Record<string, string> = { waits: version ? 'next ' + kind + ', ' + version : 'after the push', running: 'being cut',
+      done: 'released', failed: 'see the release log' }
+    stages.push({ name: 'Release', state: r, value: s?.version || '–', unit: '', detail: s?.later ? 'with the next release' : words[r]!, weight: release })
+  }
+  let eta = ''
+  if (r === 'running' && rel) eta = hm(plusMinutes(now, Math.max(0, release - rel.minutes)))
+  else if (r === 'waits' && t && t.ends) {
+    const [h, m] = t.ends.split(':').map(Number) as [number, number]
+    eta = hm(plusMinutes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), push + release))
+  } else if (r === 'waits' && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
+  return { item: plain(item), commit: sha, units: cost ? Number(cost[1]) : null, replies: cost ? Number(cost[2]) : null, release_eta: eta, stages }
+}
+
+// The stages of an item being built, nothing in flight before it
+function building(b: Building, now: Date, push: number, release: number) {
+  const exp = b.expected || 30
+  const stages: Stage[] = [
+    { name: 'Build', state: 'running', value: String(b.minutes), unit: 'of ~' + exp + ' min', fraction: Math.min(0.95, b.seconds / (exp * 60)),
+      detail: 'ready ~' + hm(plusMinutes(now, Math.max(0, exp - b.minutes))), weight: Math.max(exp, b.minutes) },
+    { name: 'Check', state: 'waits', value: '–', unit: '', detail: 'seconds after the build', weight: 1 },
+    { name: 'Push', state: 'waits', value: '–', unit: '', detail: 'after the check', weight: push },
+    { name: 'Release', state: 'waits', value: '–', unit: '', detail: 'after the push', weight: release },
+  ]
+  const eta = hm(plusMinutes(now, Math.max(0, exp - b.minutes) + push + release))
+  return { item: plain(b.item), commit: '', units: b.cost ?? null, replies: null, release_eta: eta, stages }
+}
+
+// The item furthest along and the build after it; null when nothing is in flight. <log>: the items' lines only
+export async function flight(io: Io, log: string[], d: FlightInput): Promise<Flight | null> {
+  const { testing: t, building: b, ship: s, rerunning: rerun } = d
+  const { push, release } = medians(log)
+  const isShipping = !!((t || s) && (t || rerun || (s && !s.parked && !(s.check === 'done' && s.push === 'done' && s.release === 'done'))))
+  if (!isShipping && !b) return null
+  const subject = isShipping ? await shipped(io, log, d, push, release) : building(b!, io.now, push, release)
+  const [size, kind] = await sizeKind(io, subject.item, subject.commit, d.folder || 'pr-watch-dev')
+  let next: Flight['next'] = null
+  if (isShipping && b) next = { state: 'building', item: plain(b.item), minutes: b.minutes, expected: b.expected ?? null }
+  else if (isShipping && d.waiting) next = { state: 'built', item: plain(d.waiting) }
+  else if (d.runner.stopping || !d.runner.running) {
+    const queued = d.queue?.next || []
+    if (queued.length) next = { state: 'held', item: queued[0]!.title }
+  }
+  return { ...subject, size, kind, stages: subject.stages, next }
+}

@@ -90,7 +90,9 @@ DECISIONS from now on (the shipped v1.90.0 "Lego foundation" keeps its name in t
 - PR Watch: stays Python (it runs on the Mac's own Python with nothing to install; TypeScript would mean shipping
   Node). Types come with the move-outs, as above.
 - The dev board: TypeScript; its readers (board/*.py) move into it, so the board reads the runner's state typed and
-  without a Python process every 5 s; /progress becomes a board command that runs without a Claude turn.
+  without a Python process every 5 s; /progress becomes a board command that runs without a Claude turn. Done
+  2026-10-07: `devboard/hooks/reader/` (specs/devboard.md, "One reader, in the board"); only `board/progress.py` is
+  left, a few lines that hand the progress skill's call to the same read in node (`devboard/progress.mjs`).
 - The dev tools: the runner (run-queue.sh, about 550 lines of bash) moves to TypeScript in steps while it runs, sharing
   one typed description of its state with the board.
 - Order: the PR Watch types with each move-out; the board's readers after 2026-10-06's merges; the runner last.

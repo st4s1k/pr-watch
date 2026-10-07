@@ -5,6 +5,14 @@
 // cli.mjs (waitsworld.mjs).
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
+export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
+
+// What a loop that runs until Stop needs (the tests job, the errors loop)
+export type LoopWorld = {
+  stopped(): boolean                                // state/STOPPED: the dev board's Stop, now or after the items
+  paused(): boolean                                 // state/PAUSED: the dev board's Pause
+  nap(seconds: number): void                        // sleeps; Stop ends it early
+}
 
 export type WaitsWorld = {
   stopped(): string                                 // state/STOPPED, '' when none

@@ -8,11 +8,17 @@
 //   node cli.mjs ready [file]                     returns once a Claude session may start, or that file came
 //   node cli.mjs nap <seconds> [file]             sleeps; that file ends it early
 //   node cli.mjs hold <lock folder> <pid>         returns once that lock is held for that pid
+//   node cli.mjs errors-loop                      the errors loop, until Stop: PR Watch's new error records triaged
+//   node cli.mjs groom-week                       the weekly groom session, when a week went by (the feature runner)
 // All but the first read the runner's folders from the environment, as ts passes them. A wrong call says how and
 // exits 2.
 import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs, queueFlakes } from './bugitems.ts'
+import { errorsLoop } from './errorsloop.ts'
+import { errorsWorld } from './errorsworld.mjs'
+import { groomWeek } from './groom.ts'
+import { groomWorld } from './groomworld.mjs'
 import { hold } from './hold.ts'
 import { endLines, session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
@@ -28,8 +34,10 @@ const USAGE = ['usage: node cli.mjs tests-state <file> <' + TESTS_JOB_STEPS.join
   '       node cli.mjs queue-bugs <tag> <suite log>', '       node cli.mjs queue-flakes <sha> <suite log>',
   '       node cli.mjs tests-job', '       node cli.mjs session <label> <folder> <end file> <prompt>',
   '       node cli.mjs ready [file]', '       node cli.mjs nap <seconds> [file]',
-  '       node cli.mjs hold <lock folder> <pid>'].join('\n')
+  '       node cli.mjs hold <lock folder> <pid>', '       node cli.mjs errors-loop', '       node cli.mjs groom-week'
+].join('\n')
 const RUNNER = ['T', 'S', 'LOG']                    // what a session and the waits need: the tools runner has no more
+const IN_REPO = [...RUNNER, 'REPO']                 // what a session in ../pr-watch needs: the errors loop, the groom
 
 const args = process.argv.slice(3)
 const wrong = () => {
@@ -81,6 +89,14 @@ switch (process.argv[2]) {
     hold(lockWorld(folders(process.env, RUNNER)), lock, pid)
     break
   }
+  case 'errors-loop':
+    if (args.length) wrong()
+    await errorsLoop(errorsWorld(folders(process.env, IN_REPO)))
+    break
+  case 'groom-week':
+    if (args.length) wrong()
+    await groomWeek(groomWorld(folders(process.env, IN_REPO)))
+    break
   default:
     wrong()
 }

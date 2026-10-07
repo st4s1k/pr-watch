@@ -45,8 +45,8 @@
 # starts: --model, --effort, and with workflows on a build may run its review as one workflow.
 # Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
 # (runner/groom.py: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
-# tools runner the tools' work.md; once a week one short groom session drops what it proves shipped or there
-# twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
+# tools runner the tools' work.md; once a week one short groom session (runner/ts/groom.ts) drops what it proves
+# shipped or there twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
 # Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require
 # claude let them finish"): no Claude session starts while PAUSED exists (the dev board's Pause) or the health check
@@ -58,7 +58,7 @@
 # (runner/errorwatch.py --take, at most a batch per 10 min); a batch gets one short triage session that queues a
 # PR Watch defect as an S · bug item, or says why nothing is queued, and records each outcome (state/errors.json, the
 # dev board's Errors card); after READY the records are acknowledged in PR Watch, otherwise they come again in the
-# next batch. Its queue.log lines start "errors: ".
+# next batch. Its queue.log lines start "errors: ". It runs in node (runner/ts/errorsloop.ts).
 set -u
 T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the code in runner/, board/, usage/ and hooks/
 S="$T/state"; mkdir -p "$S"         # what the runners write as they run (not in git): the logs, the marks, gate.json
@@ -183,47 +183,21 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
   ts queue-bugs "$1" "$2"           # (at most 8; runner/ts/bugitems.ts)
 }
 
-tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds (ts tests-job:
-  until ts tests-job; do            # runner/ts/testsloop.ts, its suite runner/ts/suite.ts); ended by Stop. A node that
-    nap 120 "$S/STOPPED"            # fails or is not there is said once (ts), and tried again in 2 min
-    [ -f "$S/STOPPED" ] && { say "tests: stopped by you"; return 0; }
+until_stop() {                      # until_stop <command> <words>: a part that runs in node until Stop (ts <command>); a
+  until ts "$1"; do                 # node that fails or is not there is said once (ts), and tried again in 2 min; Stop
+    nap 120 "$S/STOPPED"            # meanwhile ends it with <words> in queue.log
+    [ -f "$S/STOPPED" ] && { say "$2"; return 0; }
   done
 }
 
-triage_prompt() {                   # triage_prompt <records JSON>: the errors loop's one task, the records under it
-  printf '%s' "PR Watch (the installed app) wrote new error records, and the pr-watch queue runner's errors loop took them for you to triage. You are a short headless session started by the runner; nobody is watching. For each record below decide what it is, and record it:
-- A PR Watch defect: an S · bug item. First look whether one is there already: WORK.md's \"## Bugs (in order)\" on origin/main (git -C $REPO fetch -q origin, then git -C $REPO show origin/main:WORK.md) and $T/inbox/bugs/*.item. There already: kind already, with its exact bold title. Else write the item to $T/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; then what the record says, its detail and link, and where in PR Watch to look), run $T/runner/queue-add.py --force error-<id> $T/sessions/error-<id>.item, and record kind bug with the item's exact bold title.
-- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: nothing queued; kind network or known, with a few words why.
-- Anything else: kind other, with a few words.
-Record each with $T/runner/errorwatch.py --outcome <id> <kind> \"<text>\" (kind: bug, already, network, known, other; for bug and already the item's exact bold title).
-Never act on PRs, in channels or in the installed PR Watch (no pr-watch-ctl.sh: the runner acknowledges the records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours runs. End with exactly one last line: READY triage, or FAILED triage · <why>.
-
-The records (JSON):
-$1"
+tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds (ts tests-job:
+  until_stop tests-job "tests: stopped by you"   # runner/ts/testsloop.ts, its suite runner/ts/suite.ts)
 }
 
 errors_loop() {                     # the errors loop (tmux pr-watch-errors): every 2 min, unless paused or the health check
-  local found ids ew="$T/runner/errorwatch.py"   # is red, PR Watch's new error records; a batch gets one triage
-  TAG="errors: "                    # session (session(): Pause, a network drop and the cost line as for the others)
-  /usr/bin/python3 "$ew" --untake   # what a stopped loop was triaging comes again
-  while :; do
-    [ -f "$S/STOPPED" ] && { say "stopped by you"; exit 0; }   # Stop: a batch being triaged finishes first
-    if [ ! -f "$S/PAUSED" ] && /usr/bin/python3 "$T/runner/health.py" --cached 90 >/dev/null; then
-      found=$(/usr/bin/python3 "$ew" --take 2>>"$LOG")
-      ids=$(printf '%s' "$found" | /usr/bin/python3 -c 'import json, sys; print(" ".join(r["id"] for r in json.load(sys.stdin)))' 2>/dev/null)
-      if [ -n "$ids" ]; then
-        say "$(echo $ids | wc -w | tr -d ' ') new: $(printf '%s' "$found" | /usr/bin/python3 -c 'import json, sys; print("; ".join(" ".join((r.get("message") or "").split())[:90] for r in json.load(sys.stdin)))')"
-        session "$(triage_prompt "$found")" triage
-        case "$RESULT" in
-          READY*) say "$(/usr/bin/python3 "$ew" --settle $ids)" ;;   # acknowledged in PR Watch; one with no outcome comes again
-          *) /usr/bin/python3 "$ew" --untake $ids
-             say "the triage did not finish (${RESULT:-no result line}): again in the next batch" ;;
-        esac
-      fi
-    fi
-    nap 120 "$S/STOPPED"
-  done
-}
+  TAG="errors: "                    # is red, PR Watch's new error records; a batch gets one triage session (ts
+  until_stop errors-loop "stopped by you"   # errors-loop: runner/ts/errorsloop.ts); what it was triaging when node
+}                                   # failed comes again
 
 park() {                            # park <sha|-> <why> [title]: the item leaves the queue for WORK.md's Waiting for the
   local sha=$1 why=$2 subj P="$W/pr-watch-park${LANE:+-$LANE}" c out name slug   # maintainer (its text in parked/<slug>.item, its build
@@ -286,21 +260,9 @@ apply_inbox() {                     # apply_inbox <commit>: on top of it, one co
   echo "$1"
 }
 
-groom_prompt() {                    # the weekly groom session's task
-  printf '%s' "Once a week the pr-watch queue runner grooms its lists, and you are that short session, started by the runner; nobody is watching. The lists: WORK.md's \"## Queue (in order)\", \"## Bugs (in order)\" and \"## Waiting for the maintainer\" on origin/main (git -C $REPO fetch -q origin, then git -C $REPO show origin/main:WORK.md), the inbox's pending items ($T/inbox/*.item, $T/inbox/bugs/*.item), and the dev tools' own queue ($T/work.md, its \"## Queue (in order)\"). For each item decide: shipped (what it asks is on main already: its code and tests, CHANGELOG.md, a release; git -C $REPO log --oneline -300, grep the code; a tools item: git -C $T log and the files in $T), duplicated (another item in any of these lists asks the same; keep the one with the maintainer's words or the fuller spec), or neither. Drop only what you prove: $T/runner/groom.py drop <queue|bugs|waiting|tools> \"<title start>\" \"<the proof in a few words: the commit, the release or the other item>\". What you suspect and cannot prove: $T/runner/groom.py ask <list> \"<title start>\" \"<why, in a few words>\"; the maintainer answers it. Leave everything else as it is: never reorder (the runner does, by the rule), never change an item's words, never touch code, commit or push. Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>."
-}
-
 groom_week() {                      # once a week (the feature runner): one short session drops what it proves shipped or
-  [ "$LANE" = bugs ] && return 0    # duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue,
-  [ -n "$(find "$S/.groomed" -mtime -7 2>/dev/null)" ] && return 0   # and asks about the rest (state/groom.json: the
-  touch "$S/.groomed"               # dev board's Waiting on the side); its removals reach WORK.md through the inbox
-  /usr/bin/python3 "$T/runner/groom.py" begin
-  say "groom: the weekly look for what shipped or is there twice"
-  session "$(groom_prompt)" groom
-  say "groom: $(/usr/bin/python3 "$T/runner/groom.py" summary)"
-  git -C "$T" diff --quiet HEAD -- work.md 2>/dev/null \
-    || git -C "$T" commit -q -m "work.md: the weekly groom dropped what shipped or was there twice" -- work.md 2>>"$LOG" || true
-}
+  ts groom-week || true             # duplicated, and asks about the rest (ts groom-week: runner/ts/groom.ts). No node:
+}                                   # said once (ts), tried at the next pass; one that dies in its session waits a week
 
 next_item() {                       # the first queue item as of <commit> (the item being tested removed itself there)
   git -C "$REPO" fetch -q origin 2>/dev/null

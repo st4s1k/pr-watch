@@ -6,7 +6,8 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NAP, testsJob, testsLook } from '../testsloop.ts'
+import { testsJob, testsLook } from '../testsloop.ts'
+import { NAP } from '../waits.ts'
 
 const D = '-'.repeat(70)
 const E = '='.repeat(70)

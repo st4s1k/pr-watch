@@ -57,7 +57,19 @@ state with the board.
    well (ts keeps each part's), so a nap that runs well between two failed tries does not say it again. The Python
    the parts call (live.py, settings.py, usage.py, health.py) says its errors on the tmux pane, as from bash.
 5. **The errors loop and the weekly groom session:** `errors_loop`, `triage_prompt`, `groom_week`
-   (`runner/errorstore.py`'s reading is in the board already).
+   (`runner/errorstore.py`'s reading is in the board already). Done 2026-10-07: `ts errors-loop` runs the loop in
+   node until Stop (`runner/ts/errorsloop.ts`; errorwatch.py, STOPPED and the session in `runner/ts/errorsworld.mjs`),
+   `ts groom-week` the weekly groom (`runner/ts/groom.ts`, with `groom_prompt`; `state/.groomed`, groom.py and the
+   commit of work.md in `runner/ts/groomworld.mjs`). Both run their Claude session in node itself (`sessionIn`,
+   `runner/ts/sessionworld.mjs`), so no end file goes back to bash. The prompts are the bash ones, word for word.
+   `errors_loop` tries a node that failed again every 2 min and still ends on Stop; the loop gives back what it was
+   triaging when it starts, so a node that died mid-batch loses nothing. `groom_week` without node is said once and
+   tried at the runner's next pass; `.groomed` is written before the session, so one that dies is not run again that
+   week. "Once a week" is now 7 full days (the bash's `find -mtime -7` rounds the days up: it groomed after 6).
+   errorwatch.py and groom.py stay Python; groom.py is executable now, as the groom prompt runs it. The two loops
+   in node, the tests job and the errors loop, share `until_stop` (run-queue.sh) and `loopWorld` (waitsworld.mjs).
+   A loop in node keeps the TypeScript it started with: a change to `runner/ts/` reaches the errors loop and the
+   tests job at their next start (Stop and Start), not at `restart` (step 8's).
 6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`.
 7. **The build loops:** run-queue.sh's `loop`, `apply_inbox`, `next_item`, `save_queue`; runner/tools-runner.sh.
 8. **The watchdog, Stop and Start, the commands:** `watch`, `tools_watch`, runner/stop.sh, `start`, `stop`,

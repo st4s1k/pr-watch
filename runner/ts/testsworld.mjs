@@ -2,12 +2,11 @@
 // ../pr-watch-test, tests/run.sh, the clocks, the switches in state/ and .tested-tag; the rest is the bug items' world
 // (world.mjs). Its folders come from run-queue.sh, as ts passes them (runner/ts.sh).
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
-import { nap } from './waits.ts'
-import { waitsWorld } from './waitsworld.mjs'
+import { loopWorld } from './waitsworld.mjs'
 import { bugWorld, firstLine, HANDED, logLines, readText } from './world.mjs'
 
 const SSH_NOISE = /post-quantum|store now|upgraded/   // the SSH warnings git passes on (common.sh's quiet_git)
@@ -30,13 +29,10 @@ const runEnv = (jobs) => {
 
 // The TestsJobWorld of runner/ts/testsloop.ts
 export function testsWorld(f) {
-  const stopped = join(f.s, 'STOPPED')
   const testedTag = join(f.s, '.tested-tag')
-  const waits = waitsWorld(f)
   return {
     ...bugWorld(f),
-    stopped: () => existsSync(stopped),
-    paused: waits.paused,
+    ...loopWorld(f),                                // Stop, Pause, the nap that Stop ends early
     newestTag: () => {
       quietGit(f.repo, 'fetch', '-q', '--tags', 'origin')
       return newestRelease(git(f.repo, 'tag', '--sort=-v:refname').stdout ?? '')
@@ -44,7 +40,6 @@ export function testsWorld(f) {
     commitOf: (tag) => (git(f.repo, 'rev-list', '-n1', tag).stdout ?? '').trim(),
     testedTag: () => readText(testedTag).trim(),
     tested: (tag) => writeFileSync(testedTag, tag + '\n'),
-    nap: (seconds) => nap(waits, seconds, stopped),     // Stop ends it early
     checkout: (sha) => {
       const ran = git(f.test, 'checkout', '-q', '--detach', sha)
       return ran.status === 0 ? '' : firstLine(ran.stderr ?? '') || 'git checkout failed'

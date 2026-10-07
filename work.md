@@ -31,6 +31,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
    once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
    no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
+3. **An In flight card shows the ship in progress, and a stage that runs far too long as stuck.** *(S · bug)* The
+   maintainer (2026-10-08): "why is in flight red?", then "yes" to: a step running far past its usual time shows as
+   stuck on the card. On 2026-10-08 the bug runner's In flight showed its last ship (d0828dd, Release failed, red)
+   for four hours while its ship of 3cf1224 hung in Check since 22:08: the ship logs nothing until its check ends,
+   so the board never knew. Fix: the board reads the running `cli.mjs ship <sha>` process (its sha and start time,
+   as it reads a release) and shows that ship, Check running since then. A stage running past three times its usual
+   time (from the last ships in queue.log, at least 10 min) turns amber: "Check · stuck 3 h 52 min (usually under
+   1 min)", and the card's edge turns amber; red stays for a runner that stopped. Tests: a ship process with no log
+   line shows its Check running; a Check at 4 h shows stuck and amber; a Release within its usual time does not.
+   Confirmed: "yes" (2026-10-08).
 
 ## Done
 

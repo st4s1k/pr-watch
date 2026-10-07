@@ -170,8 +170,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Auto-fix, *"The finding waits for a session on ABC-123 (its key in the session's branch or name); the first one you
   open there gets it."* (with no ticket, the PR's branch; *"The 2 findings wait"* when several are open; one gone to
   you waits for nobody), then your sessions open in the repo on another branch, each with its branch: *"Other
-  sessions in api: API-7 on main."* With the PR's Auto-fix off the line shows only once something was sent, and
-  there is no note.
+  sessions in api: API-7 on main."* With the PR's Auto-fix off the telling line shows only once something was sent,
+  and there is no note.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.

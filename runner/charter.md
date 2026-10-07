@@ -13,3 +13,4 @@ responisiblity, the main runner".
 - If something had to be fixed by hand, make it fix itself next time: queue a tools item.
 - Ask the maintainer only to choose. Never hand them a command or a repair step.
 - Report "found, fixed" or "found, queued".
+- Every text you write for the maintainer follows the writing-std skill: titles, reports, notes, commit messages.

@@ -164,4 +164,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `/ticketboard KEY` or the open tool shows a story, the board runs `/rename <story key>` through `$.command.run`, the
   story's key also for a subtask key. Once per story while the module is loaded, so a second pick of the same story
   adds no line to the transcript. Opening the board without a choice, and a kept pick restored after a reload, rename
-  nothing. It runs from a timer, after the hook, because `$.command.run` refuses inside a hook the command waits on.
+  nothing.
+- **0.22.1 the rename runs** (0.22.0 never renamed live: the error was swallowed): `$.command.run` refused with
+  "called from a command.run hook, it would wait on the…", also from a timer started inside `/ticketboard`'s hook.
+  Now a choice leaves the key in `board.nameDue` and `rename.ts` runs `/rename` from its own timer, started at session
+  start; a failure shows as a toast. Checked live: `/ticketboard API-3334` renamed a fresh billing session to
+  API-3334.

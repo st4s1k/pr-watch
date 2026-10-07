@@ -1178,9 +1178,12 @@ class Pages(unittest.TestCase):
             json.dump({"api#199": {"log": log, "given": {"review": 8, "you": 8}}}, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .thread')")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside .linkbtn')].map(b => b.textContent)"),
-                         ["Copy as prompt", "Send to my session", "Copy as prompt", "Send to my session"],
-                         "Send to my session next to Copy as prompt on each open finding")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside')]"
+                                 ".map(side => [...side.querySelectorAll('.linkbtn')].map(b => b.textContent))"),
+                         [["Copy as prompt", "Send to my session"], ["Copy as prompt"],
+                          ["Copy as prompt", "Send to my session"]],
+                         "Send to my session next to Copy as prompt on each open finding (f1, f3); the marked f2 keeps "
+                         "only Copy as prompt")
         lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .thread > .tline`)].map(e => e.textContent))"
         at = lambda minute: page.js(f"when('2026-10-03T15:{minute:02d}:00Z')")
         self.assertEqual(page.js(f"{lines}('f1')"), [f"API-12 · {at(3)} · fixed locally",

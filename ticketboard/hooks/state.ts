@@ -13,6 +13,7 @@ export const board = {
   stateDir: '',                        // pr-watch's state folder (its channels registry)
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
+  named: '',                           // the story this module last named the session after (/rename)
   restored: false,                     // the pick this session kept ($.store pick:<session id>) was looked for
   known: false,                        // a story was found: only then do the timers read
   isOpen: false,

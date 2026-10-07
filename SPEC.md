@@ -59,6 +59,8 @@ and Jira cache in the temp folder).
 ## Mod
 
 - `/ticketboard` opens the pane; a status line `API-3654 · 7/16 · 4272 verifying · 4273 blocked`.
+- Choosing a story (a pick in the Stories view, Follow branch, `/ticketboard KEY`, the open tool) renames the session
+  to the story's key with `/rename`, once per story. A subtask key names it after its story.
 - Runs only in interactive sessions whose folder has a branch with a ticket that has a story folder; anywhere else it
   does nothing (no command, no timers).
 - Plugin folder `ticketboard/` (`ticketboard/tests/fixture/` holds a story folder as a fixture, made-up names).

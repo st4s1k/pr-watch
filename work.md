@@ -20,13 +20,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in the "start:" line), and when that fails too it parks under that title in Waiting for the maintainer and the
    runner goes on with the next item. Tests: a rebase prompt has no test command; a renamed item parks under its
    first title; a park that finds nothing never stops the loop.
-2. **The groom runs once a day, not once a week.** *(S · behaviour)* The maintainer, 2026-10-07: "once a week is
-   too slow, what happens once a week?", then "ok" to once a day (one short session, about 0.1-0.3 % of the week
-   each). runner/ts/groom.ts: WEEK becomes DAY (24 h between two groom sessions), groomWeek and the 'groom-week' part
-   renamed to say day; every word that says weekly or "once a week" says daily or "once a day" (groom.ts, its prompt,
-   buildloop.ts, parts.mjs, groomworld.mjs's commit line, groom.py's help, devboard/hooks/prompts.ts, the board's and
-   /progress's "The weekly groom asks you about"). Tests: a groom 23 h ago does not run again, one 25 h ago does.
-3. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -35,7 +29,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-4. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices
@@ -244,3 +238,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   is red only while builds wait. The gate is live once merged (the runners call usage.py at each build); the board
   reloads by itself (devboard 1.10.0). It waits for the maintainer to turn the gate on in the Gate box (it is off in
   gate.json), its points at 0 for the plain pace line.
+- **The groom runs once a day, not once a week.** *(S · behaviour)* ccb6395: The feature runner's groom session now runs
+  once a day: 24 h between two sessions, not 7 days (runner/ts/groom.ts: DAY, groomDay; the hand part is now `node
+  runner/ts/cli.mjs groom-day`, its test devboard/tests/test_groomday.py). Every word that said weekly now says daily:
+  the session's task ("Once a day the pr-watch queue runner grooms its lists"), its queue.log line ("groom: the daily
+  look for what shipped or is there twice"), its work.md commit ("work.md: the daily groom dropped what shipped or was
+  there twice"), groom.py's help, the board's Waiting on the side ("no daily look yet"), the End question ("The daily
+  groom ends; what it dropped stays, the rest waits for tomorrow.") and /progress ("The daily groom asks you about: …");
+  README.md and specs follow. Tests: a groom 23 h ago does not run again, one 25 h ago does, in node and through the
+  real part; the /progress groom line has its own test. Board 1.10.1. The new 24 h is live at the runners' restart; the
+  board reloads by itself.

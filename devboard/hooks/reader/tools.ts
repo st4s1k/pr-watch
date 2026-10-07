@@ -12,6 +12,7 @@ import { paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
+import { itemsIn } from './parked.ts'
 import { listed, section } from './queue.ts'
 import { plain } from './text.ts'
 
@@ -36,8 +37,10 @@ async function workText(io: Io, f: Files, branch = '') {
   return (await io.read(f.workMd)) ?? ''
 }
 
-// The titles under work.md's "## Waiting for the maintainer": items the tools runner parked
-export const waiting = (text: string) => [...section(text, 'Waiting for the maintainer').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => plain(m[1]!))
+// The items under work.md's "## Waiting for the maintainer", the tools runner parked them: each with what it asks
+const parkedTools = (text: string) => itemsIn(section(text, 'Waiting for the maintainer'))
+const titles = (parked: { title: string }[]) => parked.map((p) => plain(p.title))
+export const waiting = (text: string) => titles(parkedTools(text))
 
 // The queue's items, in order: the item in flight first and marked while it is built or checked; once it waits to
 // merge or go live it is no queue item any more, wherever the file still lists it
@@ -119,23 +122,7 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
   const text = await workText(io, f, str(record?.branch))
-  return { queue: toolsQueue(text, record), flight: toolsFlight(io.now, record), waiting: waiting(await workText(io, f)),
+  const parked = parkedTools(await workText(io, f))
+  return { queue: toolsQueue(text, record), flight: toolsFlight(io.now, record), waiting: titles(parked), questions: parked,
     runner: await runner(io, f, tagged(log, TOOLS), table, record) }
-}
-
-const RUNNER_WORDS: Record<string, string> = { building: 'building', waiting: 'waiting for an item', paused: 'paused by the usage gate',
-  stopping: 'stops after this item', restarting: 'restarts after this item', running: 'running', off: 'not running (run-queue.sh start starts it)' }
-
-// The tools in one plain line, for /progress: the tools runner, the item in flight, what waits for you
-export function toolsWords(t: Tools) {
-  const r = t.runner
-  const state = r?.state || ''
-  const said = state === 'stopped' && r?.stopped ? 'stopped at ' + r.stopped.time + ': ' + r.stopped.why : RUNNER_WORDS[state] ?? state
-  const parts = said ? ['Tools runner: ' + said] : []
-  if (t.flight) {
-    const at = t.flight.stages.find((x) => x.state === 'running' || x.state === 'held')
-    parts.push(t.flight.item + (at ? ' (' + at.name.toLowerCase() + ': ' + at.detail + ')' : ' (live)'))
-  }
-  if (t.waiting?.length) parts.push(t.waiting.length + ' parked in work.md (Waiting for the maintainer)')
-  return parts.length ? parts.join('; ') + '.' : ''
 }

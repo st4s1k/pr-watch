@@ -74,11 +74,12 @@ class Progress(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".progress-seen")))
 
     def test_the_lines_say_it_and_the_look_is_remembered(self):
-        out = self.mjs("--since", "2026-10-07T08:00")
-        self.assertIn("Nothing released since 08:00.", out.splitlines())
-        tools = [l for l in out.splitlines() if l.startswith("Tools runner: ")]     # its state is this Mac's ps: not made up
+        lines = self.mjs("--since", "2026-10-07T08:00").splitlines()
+        self.assertTrue(lines[0].startswith("PR Watch dev · "), lines[0])
+        self.assertEqual([l for l in lines if l.startswith("Released")], [])     # nothing released: no such section
+        tools = [l for l in lines if l.startswith("  Tools   ")]                # its state is this Mac's ps: not made up
         self.assertEqual(len(tools), 1)
-        self.assertTrue(tools[0].endswith("; 1 parked in work.md (Waiting for the maintainer)."), tools[0])
+        self.assertIn('  1. Parked tools item "A parked one": Why.', lines)
         self.assertTrue(os.path.exists(os.path.join(self.t, "state", ".progress-seen")))
 
     def test_another_log_is_read_when_given(self):

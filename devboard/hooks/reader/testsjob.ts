@@ -174,24 +174,20 @@ function result(b: TestsJob) {
   return b.tag + ' failed' + took + (names ? ': ' + names : ', see the suite log') + notes.filter(Boolean).map((q) => '; ' + q).join('')
 }
 
-// The tests job in one plain line, for /progress
-export function words(b: TestsJob | null | undefined) {
-  if (!b) return ''
+// The tests job for /progress's Tests row: its state first, then a line for each thing more
+export function words(b: TestsJob | null | undefined): string[] {
+  if (!b) return []
   const last = result(b)
-  let line: string
+  const next = b.next ? [b.next + ' is next'] : []
   if (b.state === 'running') {
-    line = 'Tests job: ' + b.tag + ', the full suite'
-      + (b.minutes !== null ? ', ' + b.minutes + (b.expected ? ' of ~' + b.expected : '') + ' min' : '')
-      + (b.ends ? ', ends about ' + b.ends : '')
-    if (b.rerunning) line += '; rerunning ' + b.rerunning + ' failed tests alone'
-    else if (b.failing_now) line += '; ' + b.failing_now + ' failed so far (rerun alone at the end)'
-  } else if (b.state === 'passed' || b.state === 'failed') {
-    line = 'Tests job: ' + last
-  } else if (b.state === 'idle') {
-    line = 'Tests job: waits for the next release' + (last ? '; last ' + last : '')
-  } else {
-    line = 'Tests job: not running, so new releases go untested (run-queue.sh start starts it)'
-      + (b.stopped ? '; it stopped during ' + b.tag : '') + (last ? '; last ' + last : '')
+    const took = b.minutes !== null ? b.minutes + (b.expected ? ' of ~' + b.expected : '') + ' min' : ''
+    const more = b.rerunning ? ['rerunning ' + b.rerunning + ' failed tests alone']
+      : b.failing_now ? [b.failing_now + ' failed so far (rerun alone at the end)'] : []
+    return [[b.tag + ', full suite', took, b.ends ? 'ends about ' + b.ends : ''].filter(Boolean).join(' · '), ...more, ...next]
   }
-  return line + '.' + (b.next ? ' ' + b.next + ' is next.' : '')
+  if (b.state === 'passed' || b.state === 'failed') return [last, ...next]
+  const lasts = last ? ['last: ' + last] : []
+  if (b.state === 'idle') return ['waits for the next release', ...lasts, ...next]
+  return ['not running: new releases go untested (run-queue.sh start starts it)', ...(b.stopped ? ['it stopped during ' + b.tag] : []),
+    ...lasts, ...next]
 }

@@ -7,16 +7,16 @@ import { iso } from './reader/clock.ts'
 import { read, type Options } from './reader/progress.ts'
 import { text } from './reader/words.ts'
 
-export async function boardRead(io: Io, given: string, opts: Options): Promise<{ data: BoardData; start: Date }> {
+export async function boardRead(io: Io, given: string, opts: Options): Promise<{ data: BoardData; from: string }> {
   if (!given) return read(io, opts)
   const json = await io.read(given)
   if (json === null) throw new Error('no read in ' + given)
-  return { data: JSON.parse(json) as BoardData, start: new Date(io.now.getTime() - 2 * 3600000) }
+  return { data: JSON.parse(json) as BoardData, from: 'today' }
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-// /progress: how the runners do, in a few plain lines, with no Claude turn (specs/plugin-architecture.md, "the long
+// /progress: how the runners do, in named sections, one line per thing (specs/progress-format.txt), with no Claude turn (specs/plugin-architecture.md, "the long
 // run": "/progress becomes a board command that runs without a Claude turn"): the same read as the board's, said in
 // words (reader/words.ts). It remembers the time of this look (state/.progress-seen), as the progress skill did; as
 // progress.py took them: --peek leaves the last look as it was, --all says the last 12 h, --since <ISO> from then
@@ -24,8 +24,8 @@ export async function progressText(io: Io, given: string, args = '') {
   const since = /--since\s+(\S+)/.exec(args)?.[1]
   if (/--since/.test(args) && !iso(since)) return '/progress --since takes a time as 2026-10-07T08:00; nothing read.'
   try {
-    const { data, start } = await boardRead(io, given, { json: false, peek: /--peek\b/.test(args), all: /--all\b/.test(args), since })
-    return text(data, start).join('\n')
+    const { data, from } = await boardRead(io, given, { json: false, peek: /--peek\b/.test(args), all: /--all\b/.test(args), since })
+    return text(data, from).join('\n')
   } catch (err) {
     return "Could not read the runners' state: " + message(err)
   }

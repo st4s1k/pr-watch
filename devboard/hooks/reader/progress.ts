@@ -5,7 +5,7 @@
 // `json` reads what only the board shows too (the sessions, every release, the log, the errors, Stuck, costs) and
 // fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
 import type { BoardData, Bugs } from '../model.ts'
-import { hm, iso, isoMinutes, plusMinutes, round, stamp, when } from './clock.ts'
+import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
 import { costsOf } from './cost.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
 import { defaults } from './defaultmodel.ts'
@@ -30,7 +30,7 @@ import { held, usage } from './usage.ts'
 export type Options = {
   json: boolean                                     // what only the board shows too
   peek?: boolean                                    // leave the time of the last look as it was
-  since?: string                                    // released since then (ISO), else since the last look
+  since?: string                                    // released since then (ISO), else today's (the board: since the last look)
   all?: boolean                                     // released in the last 12 h
   given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
 }
@@ -64,7 +64,8 @@ async function watchdog(io: Io, f: Files, log: string[], running: boolean, start
     since: saidBy.filter((l) => (stamp(l)?.getTime() ?? 0) > start.getTime()).map((l) => after(l.slice(11), 'watchdog: ') + ' (' + l.slice(11, 16) + ')') }
 }
 
-export async function read(io: Io, opts: Options): Promise<{ data: BoardData; start: Date }> {
+// `from`: from when `released` is told, in words: "today", "since 08:00", "since yesterday 22:00"
+export async function read(io: Io, opts: Options): Promise<{ data: BoardData; from: string }> {
   const f = filesOf(io, opts.given)
   const start = await since(io, f, opts)
   const log = await logLines(io, f.log)
@@ -75,6 +76,9 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; st
   await fetch(io, f, opts.json)
   const subjects = subjectsOf(io)
   const after_ = (l: string) => (stamp(l)?.getTime() ?? 0) > start.getTime()
+  const today = !(opts.json || opts.since || opts.all)   // /progress tells today's releases (specs/progress-format.txt), else
+  const from = today ? midnight(io.now) : start            // since --since, in --all's 12 h, or since the last look (the board)
+  const told = (l: string) => (today ? (stamp(l)?.getTime() ?? 0) >= from.getTime() : after_(l))
   const durations = [...items.join('\n').matchAll(/Ran \d+ tests in ([\d.]+)s/g)].map((m) => Number(m[1])).slice(-3)
   const { mine, jobs } = await suites(io, table)
   const { costs: spent, save } = await costsOf(io, f)
@@ -88,7 +92,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; st
   const last = items[items.length - 1] || ''
   const data: BoardData = {
     now: hm(io.now),
-    released: await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l) && after_(l))),
+    released: await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l) && told(l))),
     settled: items.filter((l) => stamp(l) && after_(l) && /  (parked "|flaky: )/.test(l)).map((l) => l.slice(16).trim()),
     testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree), building: build,
     waiting: builtWaiting(items, build, tested), inbox: await inbox(io, f.inbox),
@@ -144,5 +148,5 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; st
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))
-  return { data, start }
+  return { data, from: today ? 'today' : 'since ' + when(from, io.now) }
 }

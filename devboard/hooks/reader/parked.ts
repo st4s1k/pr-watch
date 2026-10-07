@@ -1,0 +1,27 @@
+// The items of a WORK.md list ("- **Title.** Text" or "1. **Title.** Text"): each item's title as written (its bold
+// words) and what it asks: the last sentence of its text that ends in "?", else its first sentence. For /progress's
+// "Needs your answer" (specs/progress-format.txt): what waits under "## Waiting for the maintainer".
+import type { Parked } from '../model.ts'
+import { splitLines } from './io.ts'
+
+const ENTRY = /^(?:- |\d+\. )\*\*(.+?)\*\*\s*(.*)$/
+
+// The question in an item's text, its *(size · kind)* tag left out
+function asks(text: string) {
+  const sentences = text.replace(/\*\(\w+ · \w+\)\*/g, '').split(/(?<=[.?!])\s+/).map((s) => s.trim()).filter(Boolean)
+  return [...sentences].reverse().find((s) => s.endsWith('?')) ?? sentences[0] ?? ''
+}
+
+// The items of a list's body, each with its question; an item's text goes on in its indented lines
+export function itemsIn(body: string): Parked[] {
+  const items: { title: string; text: string[] }[] = []
+  let open = false                                  // the next indented line goes on with the last item's text
+  for (const l of splitLines(body)) {
+    const m = ENTRY.exec(l)
+    const more: boolean = open && /^\s+\S/.test(l)
+    if (m) items.push({ title: m[1]!, text: [m[2]!] })
+    else if (more) items[items.length - 1]!.text.push(l.trim())
+    open = !!m || more
+  }
+  return items.map((i) => ({ title: i.title, question: asks(i.text.join(' ')) }))
+}

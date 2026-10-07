@@ -74,9 +74,12 @@ Layout:
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
   not apply (its queue.log line, the last day's) or a new Stuck row. Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
-  at most once a minute). `/progress` says the same read in a few plain lines, with no Claude turn (only where the
-  board runs; it remembers the time of the look, `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as
-  progress.py took them). Only in
+  at most once a minute). `/progress` says the same read in named sections, one line per thing, with no Claude turn
+  (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
+  for Build, Tests, Tools and Bugs; Needs your answer, the groom's asks and every parked item, each its question; Usage
+  in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
+  `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
+  Released counts from then). Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
   given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
@@ -86,7 +89,8 @@ Layout:
   (shared with the runner's TypeScript, `runner/ts/`); `hooks/reader/` the read itself, a file per part (the runners'
   lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
   tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,
-  `words.ts` says it for /progress), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
+  `words.ts` lays it out for /progress: `running.ts` its rows, `needs.ts` its questions, `parked.ts` what a parked
+  item asks), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
   same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
   given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
   it. Try it: `claude --plugin-dir

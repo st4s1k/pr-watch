@@ -27,10 +27,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
    the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
    ui.close): test what the close does as a plain function instead.
-4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+4. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
+   button, which would also be a graceful shutdown of all devboard operations and sessions, different from pause ...
+   Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to this. The header: [ Pause ] [ Stop ];
+   Stop asks "Stop now" · "After the current items" · "Cancel". Stop now: every runner session ends (not kept for a
+   resume); a push or release under way finishes first (ship lock); a running suite ends; every loop ends (the three
+   runners, the tests job, the errors loop, the health loop, the watchdog). After the current items: each loop
+   finishes its item, then the same. Stopped: an amber "stopped by you at HH:MM", the header [ Start ]; Start runs
+   run-queue.sh start, interrupted items build again from scratch. Kept: the queues, the inbox, the logs, the
+   branches of interrupted builds. Never touched: the maintainer's interactive sessions. Commands run-queue.sh
+   stop-all [now|after] and start; tests with fake tmux and claude, never the live loops.
+5. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+6. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done

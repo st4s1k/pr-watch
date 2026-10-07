@@ -75,6 +75,20 @@ skill." Then it drops the generic rules it repeated, and keeps only its own: tem
   write-ticket, ticket-briefing, ticket-workflow (PR descriptions, push comments; it names simple-message in four
   places), sprint-refinement (one place).
 
+## Displays: mods and what skills print
+
+The maintainer, the same day: "you can apply those standards to the mods as well and skills, their outputs or
+displays". Every text a mod draws (panes, bands, status lines, toasts, its /commands' output) and every line a
+skill's script prints for a person (errors included) follows the rules for every text and the screen-text practices.
+
+- In this repository: the shipped skills' scripts (pr-review, jira-ticket, check-reference and the moved
+  simple-message parts): their printed lines, in this item.
+- The dev board (pr-watch-tools/devboard): its own item in the tools' queue.
+- The ticket board (~/Workspace/ticket-board): asked of its own session.
+- The maintainer's skills outside the repository (create-mod, create-skill, get-usage, and the writing skills above):
+  create-mod and create-skill get one rule, "Every text the mod or skill shows or prints follows writing-standard",
+  so new ones start right; done by the pr-watch-dev session once this ships.
+
 ## Tests
 
 - check.py finds a 26-word sentence and passes a 25-word one; a sentence with a colon or semicolon counts as one;

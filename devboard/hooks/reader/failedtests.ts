@@ -1,10 +1,13 @@
 // The failed tests and checks in a suite log, as tests/run.sh writes it: the same reading as runner/failed-tests.py,
-// which the runner uses to name them in queue.log (a change to one goes to the other, until the runner is TypeScript).
+// which the runner still uses to name them in queue.log (a change to one goes to the other, until the runner is
+// TypeScript; its bug items read them here already: failedLines, runner/ts/bugitems.ts).
 // A test: a "FAIL: " or "ERROR: " head, the traceback, then the exception's line, the first after the traceback that
 // starts at the left. A check of tests/run.sh that is no test: its "== <name>" section ends in "FAIL <words>", with
-// the file:line places it names.
+// the file:line places it names. Names may hold any letter, as Python's \w; Python's own rules for rare control
+// characters (a form feed inside an error) are not copied.
+import { cut } from '../text.ts'
 
-export const HEAD = /^(FAIL|ERROR): (\S+) \(([\w.]+)\)/
+export const HEAD = /^(FAIL|ERROR): (\S+) \(([\p{L}\p{N}_.]+)\)/u
 export const SEP = /^(-{20,}|={20,})$/
 export const NOT_THE_ERROR = ['Traceback', 'During handling', 'The above exception']
 
@@ -55,7 +58,7 @@ export function checks(lines: string[]): Check[] {
       where = []
       continue
     }
-    const at = /^([\w./-]+:\d+):/.exec(line)
+    const at = /^([\p{L}\p{N}_./-]+:\d+):/u.exec(line)
     if (at && section && where.length < 6) where.push(at[1]!)
     const failed = /^FAIL (?!:)(.+)$/.exec(line)
     if (failed && section && section !== 'tests') {
@@ -64,4 +67,14 @@ export function checks(lines: string[]): Check[] {
     }
   }
   return found
+}
+
+const WIDTH = 160                                      // a longer line is cut, with "…"
+
+// The lines runner/failed-tests.py prints, one per failure: "<FAIL|ERROR> <module.Class.test>: <error>" for each test,
+// then "FAIL check.<name>: <words> (<file:line>, …)" for each check
+export function failedLines(lines: string[]): string[] {
+  const tests = failures(lines).map((f) => `${f.kind} ${f.klass.replaceAll('tests.', '')}.${f.test}: ${f.error}`)
+  const named = checks(lines).map((c) => `FAIL ${c.name}: ${c.words}` + (c.where.length ? ` (${c.where.join(', ')})` : ''))
+  return [...tests, ...named].map((line) => cut(line, WIDTH))
 }

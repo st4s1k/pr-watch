@@ -7,6 +7,7 @@
 // queued". The builds' own lines interleave with them; parse() names the job's, so the items' history reads apart.
 import type { TestsJob } from '../model.ts'
 import { testsJobFile } from '../statefiles.ts'
+import { shortTest } from '../text.ts'
 import { hm, iso, plusMinutes, stamp, when } from './clock.ts'
 
 const START = /^tests (v\S+): the full suite/
@@ -14,6 +15,7 @@ const PASSED = /^tests (v\S+): passed/
 const BUG = /^  tests (v\S+): (.*)/
 const SUITE = /^  (suite|quick checks) (\w{7})/
 const FAIL = /^    (FAIL|ERROR) ([\w.]+): (.*)/
+const ADDED = /^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d/   // queue-add.py took it (not "not queued: ...")
 const FULL = /  suite \w{7}(?:: ALL CHECKS PASSED.*· (\d+) min$| \((\d+) min\): failed)/
 
 export type JobRun = {
@@ -48,7 +50,7 @@ export function parse(log: string[]): { runs: JobRun[]; job: Set<number> } {
         Object.assign(run, { state: 'failed', end: stamp(l), open: false })
         const what = m[2]!
         if (what.endsWith(' already queued')) run.already.push(what.slice(0, -' already queued'.length))
-        else if (/^[\w.]+: /.test(what) && !what.startsWith('more failures')) run.queued.push(what.split(': ')[0]!)
+        else if (ADDED.test(what)) run.queued.push(what.split(': ')[0]!)
       }
       return
     }
@@ -159,15 +161,13 @@ export function block(given: unknown, log: string[], now: Date, alive: boolean, 
   return out
 }
 
-const short = (test: string) => test.split('.').pop() || test
-
 // The shown run's result in a few words: "v1.77.0 passed (38 min, 14:05)", or failed with its tests
 function result(b: TestsJob) {
   const parts = [b.minutes !== null ? b.minutes + ' min' : '', b.at].filter(Boolean)
   const took = parts.length ? ' (' + parts.join(', ') + ')' : ''
   if (b.result === 'passed') return b.tag + ' passed' + took + (b.flaky ? ', ' + b.flaky + ' flaky (named in flaky.log)' : '')
   if (b.result !== 'failed') return ''
-  const names = b.failed.slice(0, 4).map((f) => short(f.test)).join(', ') + (b.failed.length > 4 ? ' and ' + (b.failed.length - 4) + ' more' : '')
+  const names = b.failed.slice(0, 4).map((f) => shortTest(f.test)).join(', ') + (b.failed.length > 4 ? ' and ' + (b.failed.length - 4) + ' more' : '')
   const already = b.failed.filter((f) => f.already).length
   const queued = b.failed.filter((f) => f.queued).length
   const notes = [queued ? queued + ' queued as bug item' + (queued !== 1 ? 's' : '') : '', already ? already + ' already queued' : '']

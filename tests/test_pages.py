@@ -5689,7 +5689,7 @@ class Pages(unittest.TestCase):
                         page.js("document.querySelector('.errbar').getBoundingClientRect().top") + 1, "above the list")
         box.hosts(lambda h: h["github.com"].update(state="logged-out"))
         page.click("#healthAgain")                          # asks gh again: it is logged out now
-        page.wait("document.querySelector('[data-health=\"login:github.com\"]').className === 'hline red'")
+        page.wait("document.querySelector('[data-health=\"login:github.com\"]').classList.contains('red')")
         page.wait("[...document.querySelectorAll('#errList .emsg')].some(e => e.textContent === 'gh on github.com: not logged in')")
         page.key("Escape", 27)
         page.wait("!errorsOpen()")
@@ -5700,7 +5700,7 @@ class Pages(unittest.TestCase):
         box.hosts(lambda h: h["github.com"].update(state="ok"))
         page.click("#errorsBtn")
         page.click("#healthAgain")
-        page.wait("document.querySelector('[data-health=\"login:github.com\"]').className === 'hline green'")
+        page.wait("document.querySelector('[data-health=\"login:github.com\"]').classList.contains('green')")
         moved(box, 11)                                      # "works again" once it stayed fixed 10 min
         self.assertTrue(page.js("(async () => (await (await fetch('/api/health' + Q, {cache: 'no-store'})).json()).ok)()"),
                         "the health check, as every 5 min")

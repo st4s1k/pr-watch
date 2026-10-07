@@ -617,6 +617,55 @@ class Components(unittest.TestCase):
                          "a click on the row's ? does not flip the row")
         self.assertEqual(page.errors() + panel.errors(), [])
 
+    def test_healths_check_again_says_it_is_checking_then_what_came_of_it(self):
+        """Item: "I press check, get no visual feedback". Pressed, Check again reads "Checking…" with a spinner and
+        the rows dim; the answer is said next to the heading: nothing changed (moved words are no change), or the
+        checks whose colour moved, named in amber and their rows lit for a few seconds; no answer, or one without
+        checks: "Check failed" in red, the rows kept. Pressed from the keyboard, the focus stays on the button."""
+        page = self.dashboard()
+        page.js("window.real = api.get; window.gate = null; api.get = (path, params) => path === '/api/health'"
+                " && (params || {}).fresh ? new Promise((ok, no) => { window.gate = {ok, no}; }) : real(path, params); 0")
+        page.click("#errorsBtn")
+        page.wait("document.querySelectorAll('#healthList .hline b').length > 2")
+        page.js("real('/api/health').then(d => { window.base = d.checks; return 0; })")
+        ids, first = page.js("[base.map(h => h.id), base[0].name]")
+        rows = "[...document.querySelectorAll('#healthList .hline')].map(e => e.dataset.health)"
+        press = ("$('healthAgain').click(); [$('healthAgain').disabled, $('healthAgain').textContent,"
+                 " !!$('healthAgain').querySelector('svg.spin'), $('healthList').classList.contains('busy'), $('healthSaid').textContent]")
+        answered = "!$('healthAgain').disabled && [$('healthSaid').className, $('healthSaid').textContent]"
+        at = "'2026-10-07T15:12:00Z'"
+        checked = "Checked " + page.js(f"when({at})")
+
+        page.js("$('healthAgain').focus(); 0")               # pressed from the keyboard
+        self.assertEqual(page.js(press), [True, "Checking…", True, True, ""])
+        page.js(f"gate.ok({{ok: true, checks: base.map(h => Object.assign({{}}, h, {{text: h.text + ' · later'}})), at: {at}}}); 0")
+        self.assertEqual(page.wait(answered), ["hsaid", checked + " · nothing changed"])
+        self.assertEqual(page.js("[$('healthAgain').textContent, $('healthList').classList.contains('busy'),"
+                                 " document.querySelectorAll('#healthList .lit').length, document.activeElement.id]"),
+                         ["Check again", False, 0, "healthAgain"], "the focus back on the button")
+
+        self.assertEqual(page.js(press)[:2], [True, "Checking…"])
+        page.js("gate.ok({ok: true, checks: base.map((h, i) => i ? h : Object.assign({}, h, {level: h.level === 'amber'"
+                f" ? 'green' : 'amber'}})), at: {at}}}); 0")    # the first check's colour moves
+        self.assertEqual(page.wait(answered), ["hsaid moved", f"{checked} · 1 changed: {first}"])
+        self.assertEqual(page.js("$('healthSaid').querySelector('.hmoved').textContent"), f"1 changed: {first}")
+        self.assertEqual(page.js("[...document.querySelectorAll('#healthList .hline.lit')].map(e => e.dataset.health)"), ids[:1])
+        page.wait("!document.querySelector('#healthList .lit')")   # lit for a few seconds, then as the others
+
+        for name, answer in (("no answer", "gate.no(new TypeError('Failed to fetch'))"),
+                             ("an answer without checks", "gate.ok({ok: false, message: 'HTTP 403'})")):
+            with self.subTest(name):
+                self.assertEqual(page.js(press)[:2], [True, "Checking…"])
+                page.js(answer + "; 0")
+                self.assertEqual(page.wait(answered), ["hsaid failed", "Check failed: the dashboard did not answer"])
+                self.assertEqual(page.js(rows), ids, "the rows kept")
+                self.assertFalse(page.js("$('healthList').classList.contains('busy')"))
+
+        self.assertEqual(page.js("healthUi.changed([{id: 'a', level: 'green', name: 'A'}, {id: 'b', level: 'green', name: 'B'}],"
+                                 " [{id: 'a', level: 'green', name: 'A'}, {id: 'c', level: 'red', name: 'C'}]).map(h => h.name)"),
+                         ["C", "B"], "a check that came, then one that went")
+        self.assertEqual(page.errors(), [])
+
     def test_the_render_budgets(self):
         """The spec's budgets: the dashboard's render of its data ≤ 150 ms, a change to one component's slice ≤ 16 ms
         (one frame), the panel's render ≤ 80 ms."""

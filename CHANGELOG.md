@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.103.0 · 2026-10-07
 
 ### A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session
 - **Added** Each review thread a teammate opened on a PR of yours, open on GitHub, shows on its My PRs card under

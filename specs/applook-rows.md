@@ -33,6 +33,20 @@ changes the look matches its accepted mockup").
 10. **Settings, dialogs and the other panels** (Logs, Activity, Sessions, Errors, What's new, the tour) take the same
    surfaces, headings, switches and spacing.
 
+## Flat, not 3D
+
+The maintainer, the same day, on mockup B (lifted cards, light and shadow): "3d is too oldschool". Surfaces are
+flat: no drop shadows, no lifted cards, no top lights, no bevels, no gradients on surfaces. The only glows are the
+slim switch's (accepted) and the current step of Reviewing now, both as in the picture.
+
+## Taken over from "PR Watch takes the dev board's look"
+
+That item (queued earlier, confirmed with "it's more than that") is replaced by this one. Kept, because they fit A:
+regular weight by default (bold only for a title, a big number and the primary button); one primary button; colour
+only for state; text in three levels; a PR's tags as plain text with a coloured mark, never boxes inside boxes;
+numbers tabular and aligned; nothing moves with reduce motion. Dropped as 3D: the faint top light on every card, the
+progress bars' moving stripes and glow, icons as tinted rings.
+
 ## Tokens and themes
 
 Only the nine theme tokens (bg, panel, line, text, muted, green, blue, amber, red) differ per theme; every other

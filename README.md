@@ -156,7 +156,9 @@ status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the 
 inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
 `toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
 `hold.ts`; `sessionworld.mjs`, `waitsworld.mjs`, `lockworld.mjs`: claude and live.py side by side under node,
-claude's pid in `<answer>.pid`); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
+claude's pid in `<answer>.pid`; nothing on the maintainer's screen, `screen.ts`: every session's prompt ends with the
+rule, no window, no app, no `open`, no osascript, never /tmp, and `runner/screenguard.py`, a PreToolUse hook given
+with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSApplication, or runs open or osascript); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
 `park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go); the tests job
 (`testsloop.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees the runner's
 folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the

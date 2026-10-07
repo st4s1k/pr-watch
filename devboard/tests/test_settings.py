@@ -138,7 +138,8 @@ class Session(unittest.TestCase):
     def test_workflows_on_a_build_prompt_allows_one_workflow_for_its_review_and_no_other_session_gets_it(self):
         _, args, line = self.session({"": {"workflows": True}})
         prompt = "\n".join(args[1:args.index("--permission-mode")])
-        self.assertIn("Do the task.\n\nWORKFLOWS ON, overrides step 4", prompt)
+        self.assertTrue(prompt.startswith("Do the task.\n\nNothing on the maintainer's screen "))   # then the screen rule
+        self.assertIn(".\n\nWORKFLOWS ON, overrides step 4", prompt)
         self.assertIn("then one more that checks their findings", prompt)
         self.assertTrue(line.endswith("· default · default · workflows on"))
         _, args, _ = self.session({"": {"workflows": True}}, label="fix")

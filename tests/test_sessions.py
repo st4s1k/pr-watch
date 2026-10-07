@@ -508,8 +508,9 @@ class PassCommands(unittest.TestCase):
         self.assertIn("approved api PR 215 at 2150000", ended.stdout)
         dismissal = f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals"
         notes = "repos/acme/api/issues/215/comments"
-        self.assertEqual([m["fields"].get("event") or m["path"] for m in self.posted()
-                          if m["fields"].get("event") == "APPROVE" or m["path"] in (dismissal, notes)],
+        # the approval by its event, the rest by its path: the dismissal carries an event too (DISMISS)
+        sent = ["APPROVE" if m["fields"].get("event") == "APPROVE" else m["path"] for m in self.posted()]
+        self.assertEqual([what for what in sent if what in (dismissal, "APPROVE", notes)],
                          [dismissal, "APPROVE", notes], "the lock off, the approval again, the note last")
 
     def test_a_comment_after_our_approval_leaves_it_counted_and_nothing_is_posted_again(self):

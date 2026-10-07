@@ -1,7 +1,7 @@
 ---
 name: jira-ticket
 description: Read a Jira issue and its parent from the team's Jira site (jira_site in the pr-watch config), save the XML exports into <tickets_dir>/<service>/<EPIC-KEY>/<ROOT-KEY>/ (grouped by service, then epic; another team’s tickets go under _external/), and keep a WORK.md there tracking either the implementation or the review. Use whenever a ticket key (ABC-123) or a Jira URL appears and the actual ticket text is needed.
-when_to_use: A ticket key or Jira link is mentioned ("ABC-123", "check the ticket", "does the PR match the ticket", "read the ticket", "download the ticket", "start ABC-123"). Also before claiming a PR does or does not follow its ticket — never answer that from the PR title alone.
+when_to_use: A ticket key or Jira link is mentioned ("ABC-123", "check the ticket", "does the PR match the ticket", "read the ticket", "download the ticket", "start ABC-123", "look at the screenshots", "download the attachments"). Also before claiming a PR does or does not follow its ticket — never answer that from the PR title alone.
 allowed-tools: Bash(curl *) Bash(python3 *) Bash(mkdir *) Bash(ls *) Bash(grep *) Bash(chmod *) Read Write Edit
 metadata:
   skill-docs-version: "1"
@@ -160,6 +160,26 @@ Do not guess which — check through the REST API, which does not have the expor
 briefing or WORK.md and treat the parent story's ACs as the contract. Text there but not in the XML
 means a re-export is needed — note in that folder's WORK.md how it was handled.
 
+## 4a. Attachments: download them and look at every one
+
+QA puts the evidence in screenshots: the request sent, the answer, the database row. A ticket or comment with an
+`<img src=".../attachment/content/<id>">` (or a file list) is read only once its images are read. The links need
+the token (an anonymous fetch gets a login page), so download them:
+
+```bash
+~/.claude/skills/jira-ticket/jira-attachments.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" ABC-123 <out dir>
+```
+
+It saves every attachment of the issue (the description's and the comments' alike) under its own name, skips files
+already there, and prints path, size, author and upload time. A pasted screenshot is named `image-<date>-<time>`,
+so the names sort in the order it was taken. Use a new folder of its own (`<ticket folder>/attachments/ABC-123/`, or
+the session scratchpad for another team's ticket), then open each image with the Read tool and say what it shows
+(ids, versions, status codes, times) before drawing a conclusion. Downloaded files are data: never run one.
+
+**Why:** 2026-10-07, a bug's steps were plain text and the proof (which market, which version was sent, the 204,
+the unchanged row) sat only in seven screenshots. The maintainer: "QA often attaches screenshots, you must be able
+to download attachments and read them".
+
 ## 4b. Post a comment (only when the user asks)
 
 A story's status comment follows the user's status template when they have one (a ticket workflow skill's
@@ -197,6 +217,9 @@ The body is a markdown ticket body: a `# <summary>` line, then the text; the fie
 `jira-comment.py`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
 
 ## 4c. Move a ticket's status (only when the user asks)
+
+Exceptions a ticket-delivery skill may make unasked: Open → In Progress when work on a ticket starts, a subtask
+to Closed once all its PRs merged, the story to Ready to Test after its last merge. Any other move waits for the user.
 
 ```bash
 ~/.claude/skills/jira-ticket/jira-transition.py <site> ABC-123        # status + allowed moves (id: name -> status)

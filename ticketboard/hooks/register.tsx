@@ -205,7 +205,7 @@ export const register: Register = (on) => {
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
     $.clock.every(CLOSED_EVERY_MS, async () => { if (!board.isOpen && board.known) await refresh($) })
-    if (board.known) $.clock.after(1000, () => refresh($))
+    $.clock.after(1000, () => refresh($))       // with no story too: the stories, and the session's name (rename.ts)
     try {
       await $.tool.register(OPEN_TOOL)
     } catch (err) {

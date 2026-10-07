@@ -252,10 +252,28 @@ test('a session still named the old way, the bare number of its story, takes the
   expect(calls.commands).toEqual(['/rename INV-7-invoices'])
 })
 
+test('so does a session named after another story of the repo, the one the board shows or not', async ($, on) => {
+  const own = (await FIXTURE.sessionsDir()) + '/101.json'
+  const named = (name: string) => JSON.stringify({ ...JSON.parse(FIXTURE.fs[own]!), name })
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ siblings: ['acme-orders'] }, { [own]: named('ABC-130') }) })   // no number: its key
+  await opened($)
+  await settle(clock, () => calls.commands.length > 0)
+  expect(calls.commands).toEqual(['/rename ABC-130-invoices'])
+})
+
 test('a session with any other name keeps it until a story is picked', async ($, on) => {
   const { calls, clock } = stubs(on, { fake: FIXTURE.with({ siblings: ['acme-orders'] }) })   // named ABC-100: not what the board gave
   await opened($)
   await clock.advance(3000)
   expect(calls.commands).toEqual([])
+})
+
+test('a session on a branch with no ticket takes the repo too, without /ticketboard', async ($, on) => {
+  const own = (await FIXTURE.sessionsDir()) + '/101.json'
+  const named = (name: string) => JSON.stringify({ ...JSON.parse(FIXTURE.fs[own]!), name })
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ head: 'main', local: ['main'], siblings: ['acme-orders'] }, { [own]: named('INV-8') }) })
+  await start($)
+  await settle(clock, () => calls.commands.length > 0, 5000)
+  expect([calls.commands, calls.opened]).toEqual([['/rename INV-8-invoices'], []])   // the pane stays closed
 })
 

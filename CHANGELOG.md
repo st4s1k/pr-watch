@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.99.0 · 2026-10-07
 
 ### Auto-fix starts the ticket's dev session itself when none exists
 - **Added** With a PR's Auto-fix on, open findings and no Claude session on its ticket, PR Watch starts one: in a

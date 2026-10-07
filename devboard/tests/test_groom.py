@@ -277,6 +277,11 @@ class Daily(unittest.TestCase):
         self.assertIn("Shipped one", open(G.WORK_MD).read())
         self.assertEqual([a["title"] for a in json.load(open(G.RECORD))["asks"]], ["Shipped one"])
 
+    def test_the_next_groom_clears_the_last_ones_questions(self):
+        G.main(["ask", "tools", "Kept", "maybe in abc1234"])
+        G.main(["begin"])
+        self.assertEqual([json.load(open(G.RECORD))[k] for k in ("dropped", "asks")], [[], []])
+
     def test_pr_watch_items_leave_through_the_runners_inboxes_and_questions_are_kept_for_the_maintainer(self):
         G.text_of = lambda lane: WORK
         G.main(["drop", "bugs", "A big", "v1.90.1 fixed it"])

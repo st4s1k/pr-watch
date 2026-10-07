@@ -82,7 +82,9 @@ the time of the look (`state/.progress-seen`). Only where the board runs; elsewh
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner. Beside them, on Waiting on the side:
    the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log), and the daily groom
-   (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when.
+   (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
+   item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
+   not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh.
 7. **Releases**: the last 5, with time and title.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",

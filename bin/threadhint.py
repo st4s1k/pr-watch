@@ -6,8 +6,9 @@ command that answers them, as devtell's first message says it; once every findin
 and the PR's Auto-push on, the one command that pushes them (bin/pushfixes.py), as pr-watch's message says it. Nothing to set: the
 session's folder gives the repo (its git origin, a watched repo, with "Show waiting PRs when you start Claude" on) and
 its branch the PR (the head branch its private review read). Once per review head per session (the push: once per
-work the review read; heard.json in the state folder); a session on
-another branch, or in another folder, hears nothing. With Enable Auto-fix off, or the PR's own off, nobody hears
+work the review read; heard.json in the state folder); a session on another branch, or in another folder, hears
+nothing, and so does one that is not the PR's ticket's own session (the first to hear becomes it:
+bin/ticketsession.py). With Enable Auto-fix off, or the PR's own off, nobody hears
 anything (pr-watch tells your sessions nothing by itself).
 
     threadhint.py <session id> <folder>    prints the findings, or nothing
@@ -27,6 +28,7 @@ import findingwords  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import ticketsession  # noqa: E402
 from core import files  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -86,6 +88,8 @@ def line(config, session, folder, now=None):
     now, key = now or prwatch.clock(), thread.key_of(repo["name"], number)
     if devtell.told_it(config, repo["name"], number, session):
         return ""                                         # pr-watch's messages reach it: the push's too
+    if not ticketsession.hears(config, repo["name"], number, review, session, now):
+        return ""                                         # another session is the ticket's own
     if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):
         ids = pushfixes.pushable(config, repo["name"], number, review)   # all settled: the push, once per work read
         return pushfixes.told(repo["name"], number, ids) + FROM if ids and first_time(

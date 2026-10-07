@@ -48,7 +48,7 @@ SWITCHES = (
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs only notify you; Review now still starts one."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
-     "The Claude session on this PR's branch is told each open finding and fixes it in your checkout: it runs the "
+     "The PR's ticket's Claude session is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change; with Auto-push on, it pushes once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
     ("pr_auto_push", "Auto-push for this PR", True,

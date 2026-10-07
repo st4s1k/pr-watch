@@ -82,7 +82,7 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
   or push steps; that is your session's and your call.
 - **Send to my session** next to it, or **Send all to my session** at the card's foot: the finding (or the open ones)
-  goes to the Claude session on the PR's branch at once, each by its id, in the words of **Copy as prompt**, with the
+  goes to the PR's ticket's Claude session (below) at once, each by its id, in the words of **Copy as prompt**, with the
   command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
   (*"api #199: f1 to your session; telling API-12"*). With the PR's Auto-fix on, a finding told by itself shows
   *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
@@ -93,12 +93,12 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   (*"2 earlier"*).
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
-  on your Mac is one it cannot see. With the PR's Auto-fix on and no session on its branch, the note of what waits
+  on your Mac is one it cannot see. With the PR's Auto-fix on and no session on its ticket, the note of what waits
   for one (below) stands there instead.
 
 ## Findings reach your session by themselves, PR by PR
 
-pr-watch tells the Claude session on your PR's branch its findings, and carries what that session and the review say
+pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
 - **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default; `auto_fix.on`), sends nothing
@@ -106,9 +106,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   one you turned on stays there, also with nothing open, until you turn it off (kept in the state folder,
   `autofix.json`). The **?** after each switch's name says what it does on and off, and its default.
 - A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself, so you read its
-  findings and mark what you do not want first; **Send to my session** is yours and still tells the session on the
-  branch, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
-  marked Done, Not relevant, Left as is or fixed locally) go to the session on the PR's branch now (while its review
+  findings and mark what you do not want first; **Send to my session** is yours and still tells the ticket's
+  session, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
+  marked Done, Not relevant, Left as is or fixed locally) go to the ticket's session now (while its review
   runs, or with nothing open, the next ones will), then each new review's result by itself; the session and the
   review settle each one together (below), and what both agree the session builds in your checkout, runs the repo's
   tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes on its own:
@@ -116,24 +116,34 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   card says *"sent to API-12 at 12:41"*. Each
   flip is a line in Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as
   you left it.
-- **Which session.** pr-watch finds it itself, with nothing to set: a Claude session open on this Mac in a clone of
-  the repo (its git origin) on the PR's branch, never one pr-watch started. One: with the PR's Auto-fix on, it is
-  told the open findings with no press, then each new review's result, a mark you set on the card, and each answer
-  of the review, through Claude Code's own session messaging. One line on the card, under the review's steps, says
-  *"Telling API-12 (busy) · told 22:32 · Stop telling"* (it is told so; **Tell API-12 again** sends the open findings
-  once more). Several on the branch: the one with the most recent discussion is told, and the line lists only those,
-  each with its latest request, to pick another. None: no line; next to the PR's Auto-fix, *"The finding waits for
-  a session on feature/retry; the first one you open there gets it."* (*"The 2 findings wait"* when several are open;
-  one gone to you waits for nobody), then your sessions open in the repo on another branch, each with its branch:
-  *"Other sessions in api: API-7 on main."* With the PR's Auto-fix off the line shows only once something was sent,
-  and there is no note.
+- **Which session: one per ticket.** Every PR of a ticket tells the same Claude session, chosen once, with nothing
+  to set. The PR's ticket is the story of the Jira key in its branch, title or description: a subtask counts for its
+  story, read from your tickets folder (where the jira-ticket skill files each subtask under its story) or, with a
+  Jira site set, from Jira in the background, with no Claude session; with no Jira login, the key itself. A PR with
+  no key is its own ticket. The first of your Claude sessions open on this Mac that works on the ticket (in a clone
+  of the repo on the PR's branch, on another branch of the ticket, or with its key in its name; never one pr-watch
+  started) becomes its session, and keeps it also on another branch or after `/clear`. With the PR's Auto-fix on, it
+  is told the open findings with no press, then each new review's result, a mark you set on the card, and each
+  answer of the review, through Claude Code's own session messaging. One line on the card, under the review's steps,
+  says *"Telling API-12 · ABC-123 · told 22:32 · Stop telling"*, the session's latest request in its name's hover
+  (**Tell API-12 again** sends the open findings once more). Another session on the ticket gets nothing, and the card
+  says so in amber: *"API-7 is on this ticket too: it gets nothing"*. **Tell another session…** opens a menu of the
+  ticket's sessions; the one you pick is told by every PR of the ticket from now on, nothing else on the card changes
+  it. When the ticket's session ends, PR Watch says so once (in the Actions log) and the card asks which one is next;
+  nothing is told meanwhile, and one that comes back is the ticket's again. None: no line; next to the PR's
+  Auto-fix, *"The finding waits for a session on ABC-123 (its key in the session's branch or name); the first one you
+  open there gets it."* (with no ticket, the PR's branch; *"The 2 findings wait"* when several are open; one gone to
+  you waits for nobody), then your sessions open in the repo on another branch, each with its branch: *"Other
+  sessions in api: API-7 on main."* With the PR's Auto-fix off the line shows only once something was sent, and
+  there is no note.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.
 - At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings → Claude
   Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
-  per review, with the command that answers them. A Claude Code without session messaging is told only this way. A
-  session on another branch hears nothing.
+  per review, with the command that answers them, when it is the ticket's session or the ticket has none yet (then
+  it becomes it). A Claude Code without session messaging is told only this way. A session on another branch, or
+  another one on the ticket, hears nothing.
 
 ## Your session and the review: a thread under each finding
 

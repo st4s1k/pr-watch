@@ -235,7 +235,7 @@ class Threads(unittest.TestCase):
     def test_the_telling_line_shows_with_the_prs_auto_fix_on_or_once_something_was_told(self):
         self.assertIsNone(self.card(), "nothing to show: no thread, Auto-fix off")
         autofix.put(self.config, "api", 199, True, "test")
-        self.assertEqual(self.card()["tell"], {"state": "none", "branch": BRANCH, "waits": 1, "others": []},
+        self.assertEqual(self.card()["tell"], {"state": "none", "branch": BRANCH, "ticket": None, "waits": 1, "others": []},
                          "f1 waits for a session on the branch; f2 is done")
         with mock.patch.object(threadcard.settle, "of", return_value={"f1": {"state": "your call"}}):
             self.assertEqual(self.card()["tell"]["waits"], 0, "a finding gone to you is never sent: it waits for nobody")

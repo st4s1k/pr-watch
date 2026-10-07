@@ -512,7 +512,8 @@ shipped is in `CHANGELOG.md`.
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
   issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
-  most recent discussion first.** It finds the session itself in Claude Code's own list (bin/devsession.py): one that
+  most recent discussion first.** (Which session: one per ticket since 2026-10-07, the rule below; no picker.)
+  It finds the session itself in Claude Code's own list (bin/devsession.py): one that
   runs now in a clone of the PR's repo (its git origin) on the PR's head branch, never one pr-watch started (its
   reviews, its messenger, the runner's builds). One: with the PR's own Auto-fix on, it is
   told with no press (the open findings first, then each new review's result, a mark you set on the card, and each
@@ -538,6 +539,22 @@ shipped is in `CHANGELOG.md`.
   The note: on a card whose line read "No Claude session on <branch>: the next one you open there is told at its first
   prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
   happening", "autofix why did I toggle it? what's the point?", then "yes" to the note's words next to the switch.
+- **One dev session per ticket: every PR of a ticket tells the same session, chosen once.** The PR's ticket is the
+  story of the key it names (its review's, else its branch's or title's); a subtask's story comes from the tickets
+  folder (the folder its export is filed in), else the jira-ticket skill's jira-root.sh in a process of its own, kept
+  per key (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. The first of
+  your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key in its name)
+  becomes its session for all its PRs and keeps it, also on another branch (bin/ticketsession.py). The card says
+  "Telling API-12 · ABC-123 · told 00:22 · Stop telling", the session's last request in its hover; another one on
+  the ticket gets "API-7 is on this ticket too: it gets nothing", never a choice on the card. Only "Tell another
+  session…", a menu of the ticket's sessions, changes it. When it ends, PR Watch says so once (actions.log) and every
+  card of the ticket asks which is next, telling nobody meanwhile; one that comes back is the ticket's again. Stop
+  telling and Auto-fix stay per PR. This replaces the picker of the rule above. The page grows by about 3 KB for it
+  (the line's menu, the ended question, their gallery states and words): tests/architecture.json's dashboard_bytes
+  raised.
+  Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
+  changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
+  the ticket automatically without token usage from the subtask in the PR title?"
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs

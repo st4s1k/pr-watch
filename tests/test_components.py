@@ -704,6 +704,34 @@ class Components(unittest.TestCase):
                          ["C", "B"], "a check that came, then one that went")
         self.assertEqual(page.errors(), [])
 
+    def test_the_telling_line_changes_its_session_only_through_tell_another_session(self):
+        """One dev session per ticket: the card says who is told in one line, the session's last request in its hover,
+        and the others on the ticket in amber, never a choice; only a row of Tell another session…'s menu picks another
+        (the maintainer, on two round buttons that changed who got the findings with one click: "this is error
+        prone")."""
+        page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.told = []; window.tl = document.createElement('div'); document.body.append(tl);
+          tellingUi.draw(tl, {when: () => '00:22', local: true, group: 'tell-api#74', since: () => '25 min',
+            onTell: (what, one) => told.push([what, one.session]),
+            tell: {state: 'telling', branch: 'feature/ABC-123', ticket: 'ABC-123', name: 'API-12', session: 's1',
+              busy: true, asked: 'fix the retry', told: {at: 'x', what: 'f1', status: 'delivered'},
+              also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}]}}); 0""")
+        self.assertTrue(page.js("tl.querySelector('.tellwords').textContent").startswith(
+            "Telling API-12 · ABC-123 · told 00:22"))
+        self.assertEqual(page.js("tl.querySelector('.tname').title"), 'Last asked: "fix the retry"')
+        self.assertEqual(page.js("tl.querySelector('.tellalso').textContent"), "API-7 is on this ticket too: it gets nothing")
+        self.assertEqual(page.js("tl.querySelectorAll('input, [role=radio], [role=radiogroup], .tmenu').length"), 0,
+                         "no choice on the card")
+        page.js("[...tl.querySelectorAll('*')].filter(e => !['menu', 'stop'].includes(e.dataset.tellDo)).forEach(e => e.click()); 0")
+        self.assertEqual(page.js("told"), [], "a click on the line changes nothing")
+        page.js("tl.querySelector('[data-tell-do=menu]').click(); 0")
+        self.assertEqual(page.js("[...tl.querySelectorAll('.tmenu [role=menuitem]')].map(b => [b.textContent, b.title])"),
+                         [["API-7idle", 'Last asked: "amend the limit"']], "the menu: the ticket's other sessions")
+        self.assertEqual(page.js("told"), [], "opening the menu changes nothing")
+        page.js("tl.querySelector('.tmenu [role=menuitem]').click(); 0")
+        self.assertEqual(page.js("[told, tl.querySelectorAll('.tmenu').length]"), [[["switch", "s2"]], 0],
+                         "a row picks it, and the menu closes")
+
     def test_the_render_budgets(self):
         """The spec's budgets: the dashboard's render of its data ≤ 150 ms, a change to one component's slice ≤ 16 ms
         (one frame), the panel's render ≤ 80 ms."""

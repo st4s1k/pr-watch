@@ -1,7 +1,7 @@
 {
   "clock_reads": 45,
   "css_colours": 39,
-  "dashboard_bytes": 590999,
+  "dashboard_bytes": 594260,
   "gh_runs": 8,
   "lines": {
     "app/PRWatch.swift": 1151,

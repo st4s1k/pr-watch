@@ -1,0 +1,296 @@
+"""One dev session per ticket (bin/ticketsession.py, bin/ticketroot.py): every PR of a ticket tells the same session,
+chosen once; another one on the ticket gets nothing and the card says so; only "Tell another session…" changes it; when
+it ends PR Watch says so once and asks. The maintainer (2026-10-07), on a card where two sessions on the branch stood
+as round buttons: "this is error prone", then "one dev session per ticket". No sandbox: temporary folders, a fake
+session list, a fake send and the clock given; Jira is never asked (no jira_site, or an ask given)."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import autofix  # noqa: E402
+import devtell  # noqa: E402
+import minethread  # noqa: E402
+import selfreview  # noqa: E402
+import threadcarry  # noqa: E402
+import threadhint  # noqa: E402
+import ticketroot  # noqa: E402
+import ticketsession  # noqa: E402
+
+T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
+RETRY, DB = "feature/ABC-121-retry", "feature/ABC-122-db"   # two subtasks of the story ABC-120
+
+
+def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
+    return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False,
+                 "tmux": "",
+                 "pr_watch": False, "headless": False, "messaging": messaging, "since": since}, **more)
+
+
+class TicketSession(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
+        patched.start()
+        self.addCleanup(patched.stop)
+        never = mock.patch.object(ticketroot, "spawn", side_effect=AssertionError("Jira asked"))
+        never.start()
+        self.addCleanup(never.stop)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "tickets_dir": os.path.join(self.tmp, "tickets"),
+                       "reference_repos": [], "auto_review": {}, "auto_fix": {"on": True},
+                       "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
+        os.makedirs(self.config["state_dir"])
+        story = os.path.join(self.config["tickets_dir"], "api", "ABC-100", "ABC-120")   # <service>/<EPIC>/<ROOT>
+        os.makedirs(story)
+        for key in ("ABC-120", "ABC-121", "ABC-122"):
+            open(os.path.join(story, f"{key}.xml"), "w").close()
+        self.save(199, RETRY)
+        self.save(200, DB)
+        self.found = [session("API-12", "/work/api", since="2026-10-07T08:30:00Z"), session("API-7", "/work/api-2")]
+        self.sent = []
+
+    def save(self, number, branch, **more):
+        review = dict({"head": "1" * 40, "branch": branch, "title": "Retry the upload", "findings": [
+            {"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": ""}]}, **more)
+        os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", number)), exist_ok=True)
+        with open(selfreview.record_path(self.config, "api", number), "w") as out:
+            json.dump(review, out)
+        autofix.put(self.config, "api", number, True, "test")
+
+    def look(self, folder):
+        return {"/work/api": ("api", RETRY), "/work/api-2": ("api", DB), "/work/api-3": ("api", "feature/ABC-200-x"),
+                "/work/api-main": ("api", "main")}.get(folder, (None, ""))
+
+    def send(self, config, target, text):
+        self.sent.append(target["name"])
+        return "sent", ""
+
+    def run_once(self, number, at=T0):
+        return threadcarry.run(self.config, "api", number, at, send=self.send, found=self.found, look=self.look)
+
+    def chosen(self, number, at=T0):
+        return ticketsession.chosen(self.config, "api", number, selfreview.read(self.config, "api", number),
+                                    self.found, self.look, at)
+
+    def card(self, number, at=T0):
+        shown = self.chosen(number, at)
+        return devtell.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
+                            shown["sessions"], (), 1, shown["ticket"], shown["ended"])
+
+    def actions(self):
+        try:
+            with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
+                return source.read()
+        except OSError:
+            return ""
+
+    # ---------- the ticket ----------
+
+    def test_a_subtasks_story_comes_from_the_tickets_folder_and_is_kept(self):
+        self.assertEqual(ticketroot.story(self.config, "ABC-121", T0), "ABC-120", "the folder its export is in")
+        self.assertEqual(ticketroot.story(self.config, "ABC-120", T0), "ABC-120", "a story is its own")
+        shutil.rmtree(self.config["tickets_dir"])
+        self.assertEqual(ticketroot.story(self.config, "ABC-121", T0), "ABC-120", "kept per key")
+        self.assertEqual(ticketroot.in_folder(self.config["tickets_dir"], "ABC-1"), None, "no folder: nothing found")
+
+    def test_with_no_jira_site_a_key_found_nowhere_is_its_own_story_and_jira_is_never_asked(self):
+        self.assertEqual(ticketroot.story(self.config, "ABC-999", T0), "ABC-999")
+        self.assertEqual(ticketroot.read(self.config), {}, "nothing kept: the folder may get it later")
+
+    def test_with_a_jira_site_a_key_found_nowhere_is_asked_once_per_hour_and_its_answer_kept(self):
+        config, asked = dict(self.config, jira_site="https://acme.atlassian.net"), []
+        ask = lambda config, key: asked.append(key)   # noqa: E731
+        self.assertIsNone(ticketroot.story(config, "ABC-999", T0, ask), "no story while Jira is asked")
+        self.assertIsNone(ticketroot.story(config, "ABC-999", T0 + timedelta(minutes=1), ask), "still asked")
+        self.assertEqual(ticketroot.story(config, "ABC-999", T0 + timedelta(minutes=30), ask), "ABC-999",
+                         "no answer in time: the key itself")
+        self.assertEqual(asked, ["ABC-999"], "once while it is asked")
+        ran = lambda key: subprocess.CompletedProcess([key], 0, "ABC-999   Sub-task   -> ABC-900   (parent ABC-900 "   # noqa: E731
+                                                      "is Story)\n", "")
+        self.assertEqual(ticketroot.asked(config, "ABC-999", ran, T0), "ABC-900")
+        self.assertEqual(ticketroot.story(config, "ABC-999", T0 + timedelta(minutes=31), ask), "ABC-900")
+        failed = lambda key: subprocess.CompletedProcess([key], 3, "", "jira-fetch: no credentials at …\n")   # noqa: E731
+        self.assertIsNone(ticketroot.asked(config, "ABC-888", failed, T0), "no Jira login")
+        self.assertEqual(ticketroot.story(config, "ABC-888", T0 + timedelta(minutes=59), ask), "ABC-888")
+        self.assertEqual(asked, ["ABC-999"], "not asked again within the hour")
+        self.assertIsNone(ticketroot.story(config, "ABC-888", T0 + timedelta(hours=1), ask))
+        self.assertEqual(asked, ["ABC-999", "ABC-888"], "asked again after an hour")
+        story = os.path.join(self.config["tickets_dir"], "api", "ABC-800")
+        os.makedirs(story)
+        open(os.path.join(story, "ABC-888.xml"), "w").close()
+        ticketroot.walked.clear()                         # the folder's walk is kept a minute
+        self.assertEqual(ticketroot.story(config, "ABC-888", T0 + timedelta(hours=1, minutes=1), ask), "ABC-800",
+                         "an export filed later wins at once")
+
+    def test_a_prs_ticket_is_the_story_of_the_key_it_names_else_the_pr_itself(self):
+        review = selfreview.read(self.config, "api", 199)
+        self.assertEqual(ticketsession.of_pr(self.config, "api", 199, review),
+                         {"key": "ABC-120", "ticket": "ABC-120", "keys": {"ABC-120", "ABC-121"}})
+        self.assertEqual(ticketsession.of_pr(self.config, "api", 199, dict(review, ticket="ABC-122"))["ticket"],
+                         "ABC-120", "the key its review read first")
+        self.assertEqual(ticketsession.of_pr(self.config, "api", 7, {"branch": "fix/typo", "title": "Typo"}),
+                         {"key": "api#7", "ticket": None, "keys": set()}, "no key: its own")
+
+    # ---------- one session per ticket ----------
+
+    def test_two_prs_of_one_ticket_tell_the_same_session(self):
+        self.run_once(199)
+        self.run_once(200)
+        self.assertEqual(self.sent, ["API-12", "API-12"], "API-7, on #200's own branch, is told nothing")
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
+        self.assertEqual(self.card(200)["state"], "telling")
+        self.assertEqual((self.card(200)["name"], self.card(200)["ticket"]), ("API-12", "ABC-120"))
+
+    def test_a_second_session_on_the_ticket_gets_nothing_and_its_warning_line(self):
+        self.found.append(session("ABC-120 docs", "/work/api-main", since="2026-10-07T07:30:00Z"))
+        self.found.append(session("API-9", "/work/api-3"))   # another ticket: not on this one
+        self.run_once(199)
+        card = self.card(199)
+        self.assertEqual([one["name"] for one in card["also"]], ["API-7", "ABC-120 docs"],
+                         "on a branch of the ticket, or with its key in its name; the newest discussion first")
+        self.assertNotIn("sessions", card, "no picker")
+        threadcarry.reviewed(self.config, "api", 199, selfreview.read(self.config, "api", 199), T0)
+        self.run_once(199, T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent, ["API-12", "API-12"], "the others get nothing")
+
+    def test_no_press_but_tell_another_session_changes_who_is_told(self):
+        self.run_once(199)
+        for do in ("pick", "switch"):
+            self.assertEqual(devtell.press(self.config, "api", 199, do, "id-API-7", "API-7"),
+                             (False, "which session?"), "the PR's own presses never change the ticket's session")
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
+        self.assertIs(minethread.TELLS["switch"], minethread.switch, "the menu's row: thread-tell, do switch")
+        with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-API-7", "API-7"),
+                             (True, "API-7 is the session from now on: every PR of ABC-120 tells it"))
+            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-gone", "API-1"),
+                             (False, "API-1 no longer runs: pick another"))
+        self.run_once(199, T0 + timedelta(minutes=1))
+        self.run_once(200, T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent, ["API-12", "API-7", "API-7"], "both PRs of the ticket tell the one picked")
+
+    def test_the_session_ending_says_so_once_and_asks(self):
+        self.run_once(199)
+        self.found = [one for one in self.found if one["name"] != "API-12"]
+        card = self.card(199, T0 + timedelta(minutes=1))
+        self.assertEqual((card["state"], card["ended"]), ("ended", {"name": "API-12", "at": "2026-10-07T09:01:00Z"}))
+        self.assertEqual([one["name"] for one in card["also"]], ["API-7"], "the menu's candidates")
+        self.assertEqual(self.card(200, T0 + timedelta(minutes=5))["ended"]["at"], "2026-10-07T09:01:00Z",
+                         "seen once: the ticket's other PR asks the same question")
+        self.assertEqual(self.actions().count("its dev session API-12 ended"), 1, "said once")
+        self.run_once(199, T0 + timedelta(minutes=6))
+        self.assertEqual(self.sent, ["API-12"], "nothing is told meanwhile, not even API-7 on the ticket")
+        ticketsession.switch(self.config, "api", 199, "id-API-7", "API-7", found=self.found)
+        self.assertEqual(self.card(199, T0 + timedelta(minutes=7))["state"], "telling", "answered: asked no more")
+        self.assertEqual(self.actions().count("ended"), 1)
+
+    def test_one_that_comes_back_is_the_tickets_again(self):
+        self.run_once(199)
+        back = self.found
+        self.found = []
+        self.assertEqual(self.card(199)["state"], "ended")
+        self.found = back
+        self.assertEqual(self.card(199)["state"], "telling")
+        self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"])
+
+    def test_the_tickets_session_keeps_it_on_another_branch(self):
+        self.run_once(199)
+        self.found[0] = dict(self.found[0], cwd="/work/api-main")
+        self.assertEqual(self.card(200)["name"], "API-12")
+
+    def test_a_pr_with_no_ticket_key_has_one_session_of_its_own(self):
+        self.save(201, "fix/typo", title="Fix a typo")
+        self.found = [session("A", "/work/typo"), session("B", "/work/typo-2", since="2026-10-07T07:00:00Z")]
+        look = lambda folder: {"/work/typo": ("api", "fix/typo"), "/work/typo-2": ("api", "fix/typo")}.get(folder, (None, ""))   # noqa: E731
+        threadcarry.run(self.config, "api", 201, T0, send=self.send, found=self.found, look=look)
+        self.assertEqual(self.sent, ["A"])
+        self.assertEqual(ticketsession.read(self.config)["api#201"]["session"], "id-A")
+        shown = ticketsession.chosen(self.config, "api", 201, selfreview.read(self.config, "api", 201), self.found, look)
+        self.assertEqual((shown["ticket"], [one["name"] for one in shown["sessions"]]), (None, ["A", "B"]))
+        ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        threadcarry.forget(self.config, [{"name": "api", "mine": []}])
+        self.assertNotIn("api#201", ticketsession.read(self.config), "a PR's own goes with it")
+        self.assertIn("ABC-120", ticketsession.read(self.config), "a ticket's stays for its next PR")
+
+    def test_the_hook_tells_only_the_tickets_session(self):
+        with mock.patch.object(threadhint.prwatch, "session_repo", return_value={"name": "api"}), \
+                mock.patch.object(threadhint.devsession, "branch_of", return_value=RETRY), \
+                mock.patch.object(ticketsession.presence, "files_of", return_value=[{"name": "API-7", "pid": 7}]):
+            ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+            self.assertEqual(threadhint.line(self.config, "id-API-7", "/work/api", T0), "", "not the ticket's own")
+            ticketsession.change(self.config, "ABC-120", None)
+            self.assertIn("The retry never stops.", threadhint.line(self.config, "id-API-7", "/work/api", T0))
+            self.assertEqual((ticketsession.read(self.config)["ABC-120"]["session"],
+                              ticketsession.read(self.config)["ABC-120"]["pid"]), ("id-API-7", 7),
+                             "the first to hear becomes it")
+        config = dict(self.config, jira_site="https://acme.atlassian.net")
+        ticketroot.keep(config, "ABC-140", {"asked": T0.strftime(ticketroot.prwatch.STAMP)})   # Jira asked now
+        self.assertFalse(ticketsession.hears(config, "api", 203, {"branch": "feature/ABC-140-x"}, "id-API-9", T0),
+                         "Jira still asked for the story: nobody hears, nobody becomes it")
+        self.assertEqual(set(ticketsession.read(config)), {"ABC-120"})
+
+    # ---------- what the review found ----------
+
+    def test_while_jira_is_asked_nobody_is_chosen_and_a_choice_kept_under_the_subtask_moves_to_its_story(self):
+        config = dict(self.config, jira_site="https://acme.atlassian.net")
+        self.save(202, "feature/ABC-130-cache")
+        self.found.append(session("API-30", "/work/api-4", since="2026-10-07T08:45:00Z"))
+        look = lambda folder: ("api", "feature/ABC-130-cache") if folder == "/work/api-4" else self.look(folder)   # noqa: E731
+        chosen = lambda: ticketsession.chosen(config, "api", 202, selfreview.read(config, "api", 202), self.found,   # noqa: E731
+                                              look, T0)
+        with mock.patch.object(ticketroot, "spawn") as asking:
+            shown = chosen()
+        asking.assert_called_once()
+        self.assertEqual((shown["ticket"], shown["sessions"]), ("ABC-130", []), "nobody chosen while it is asked")
+        self.assertEqual(ticketsession.read(config), {})
+        ticketsession.change(config, "ABC-130", {"session": "id-API-30", "name": "API-30"})   # kept before the answer
+        ticketroot.keep(config, "ABC-130", {"story": "ABC-120", "from": "jira"})
+        self.assertEqual(chosen()["sessions"][0]["name"], "API-30", "the subtask's choice is the story's")
+        self.assertEqual(set(ticketsession.read(config)), {"ABC-120"}, "moved, not kept twice")
+
+    def test_a_turn_with_no_session_list_ends_nobody(self):
+        ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        with mock.patch.object(threadcarry.presence, "sessions", return_value=None):
+            threadcarry.due(self.config, T0, start=lambda *pr: None, look=self.look)
+        self.assertNotIn("ended", ticketsession.read(self.config)["ABC-120"], "no list on this Mac: nobody seen gone")
+        self.assertNotIn("ended", self.actions())
+
+    def test_the_first_choice_after_the_update_keeps_the_session_the_pr_told(self):
+        devtell.change(self.config, "api", 199, {"told": {"session": "id-API-7", "name": "API-7", "status": "delivered",
+                                                          "at": "2026-10-07T08:50:00Z"}})
+        self.run_once(199)
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-7",
+                         "not API-12, the newer discussion: no switch by itself")
+        self.assertEqual(self.sent, [], "API-7 has the findings already")
+
+    def test_a_session_cleared_in_its_window_stays_the_tickets(self):
+        self.run_once(199)
+        cleared = dict(self.found[0], session="id-API-12-after-clear")   # /clear: a new id, the same process
+        self.found = [cleared, self.found[1]]
+        card = self.card(199, T0 + timedelta(minutes=1))
+        self.assertEqual((card["state"], card["session"]), ("telling", "id-API-12-after-clear"))
+        self.assertNotIn("ended", self.actions())
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12-after-clear")
+
+    def test_the_phone_never_gets_what_you_typed(self):
+        tell = {"state": "telling", "name": "API-12", "asked": "fix it", "also": [{"name": "API-7", "asked": "x"}]}
+        body = {"ok": True, "status": {"myPrs": [{"repo": "api", "thread": {"tell": tell}}, {"repo": "web"}]}}
+        phone = minethread.mac_only(body, True)
+        self.assertEqual(phone["status"]["myPrs"][0]["thread"]["tell"],
+                         {"state": "telling", "name": "API-12", "also": [{"name": "API-7"}]})
+        self.assertIn("asked", body["status"]["myPrs"][0]["thread"]["tell"], "the Mac's answer is untouched")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2652,7 +2652,8 @@ class BackgroundSessions(unittest.TestCase):
                          [("API-12", [{"kind": "text", "text": "why is this a problem?"}]),
                           ("review", [{"kind": "text", "text": "the call has no timeout"}])])
         self.assertEqual((shown["told"], shown["waiting"], shown["tell"]),
-                         ({"f2": "2026-10-06T10:00:00Z"}, {}, {"state": "none", "branch": "feature/x"}))
+                         ({"f2": "2026-10-06T10:00:00Z"}, {}, {"state": "none", "branch": "feature/x", "ticket": None,
+                                                               "waits": 2, "others": []}))
         code, answer = self.api.call("/api/action", {"action": "thread-tell", "repo": "api", "pr": 199, "do": "stop",
                                                      "session": "id-API-12", "name": "API-12"})
         self.assertEqual((code, answer["message"]), (200, "Stopped telling API-12: nothing more about this PR goes to it"))

@@ -26,6 +26,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   changes.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
+- Your PRs merged within the last day wait in **Merged**, the last group, folded: violet, *"merged 14:41 by sam"*,
+  with **×** and **Delete remote branch** as on [a merged PR](../cards/README.md#a-merged-pr). No private review.
 
 ## The private review
 

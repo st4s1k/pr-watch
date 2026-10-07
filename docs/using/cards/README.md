@@ -25,7 +25,7 @@ its opening).
   one line, **Reviewed · 4 steps done, 2 skipped**; a click opens it. It stays until the PR's next pass.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
-- **Quiet**, folded: approved by you, or drafts.
+- **Quiet**, folded: approved by you, drafts, and the PRs merged within the last day (below).
 - **Not reviewed**, folded: a rule in ⚙ Settings leaves them out. Never hidden.
 
 ## A card
@@ -34,6 +34,25 @@ its opening).
 - The sentence that says why it is here ("James Okafor replied · 48 min"), or "as of 14:01" when GitHub could not be
   read.
 - The pills, then the review's state ("review: auto", "review: next in the background").
+
+## A merged PR
+
+A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
+folded in **Quiet**, in GitHub's merged violet: on its left edge and in the word **Merged**, then *"merged 14:41 by
+sam"*. Its title opens it on GitHub. No Review now, no queue, no channel: a merged PR never starts a review and never
+notifies. The same repos as the open cards; your own go to My PRs' **Merged** group instead.
+
+- **×** takes it off this page at once and for good, also after a restart. Nothing changes on GitHub.
+- **Delete remote branch**, red, on the Mac only: asks first, *"Delete feature/export on GitHub?"*, Cancel focused.
+  It deletes the branch on GitHub only; your local branch and the PR stay. Commits pushed to the branch after the
+  merge are named in the question, and the button says so (*"Delete remote branch · 2 new commits"*). Done, the card
+  says **branch deleted**; so does a branch deleted elsewhere. Not offered for a fork's branch, nor while an open PR
+  is on it, based on it or opened from it (GitHub would close that PR): the button is greyed and its hover names
+  that PR, and Delete asks GitHub again before it deletes. GitHub refusing (no
+  right, a protected branch) is said in red under the card and is one record in the Errors panel.
+
+The check reads them: one GitHub search per check for the watched repos' PRs merged in that window, none when it is
+Off.
 
 ## Its pills
 

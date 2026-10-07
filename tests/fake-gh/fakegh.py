@@ -18,6 +18,9 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      resolvedBy {login} or null, path, comments {nodes [{author {login}}]}]},
                                      "graphql_error" (makes only its GraphQL queries fail), checks {"<head sha>":
                                      [statusCheckRollup context nodes, with isRequired]} (else made from runs: checks())
+                                     merged [GraphQL PullRequest nodes of its merged PRs: number, title, url,
+                                     mergedAt, author, mergedBy, headRefName, headRefOid, isCrossRepository, headRef]
+                                     (the search for merged PRs: merged_search(); else none)
     fixtures/releases/<owner>__<name>.json   the releases of a repo, as GitHub lists them, with each asset's
                                      local file in "path" (release download copies it; its browser_download_url
                                      is that file's file:// address)
@@ -372,6 +375,8 @@ def graphql(fields, expr):
     last = re.search(r"reviews\(last:\s*(\d+)", query)
     if "statusCheckRollup" in query:
         return checks(fields, expr)
+    if "search(query:" in query:
+        return merged_search(fields, expr)
     if not first and not last:
         die(f"fake gh: no fixture for graphql {' '.join(query.split())[:80]}", kind="graphql")
     full = f"{fields.get('owner')}/{fields.get('name')}"
@@ -396,6 +401,25 @@ def graphql(fields, expr):
     return emit({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "pageInfo": {"hasNextPage": more, "endCursor": str(start + size) if more else None},
         "nodes": threads[start:start + size]}}}}}, expr)
+
+
+def merged_search(fields, expr):
+    """The search for merged PRs (bin/merged/read.py): each repo:<owner>/<name> of the query's q, its fixture's
+    "merged" nodes merged from merged:>=<stamp> on, one page. A repo with no fixture or a broken one fails the whole
+    search, as GitHub refuses one that names a repo it cannot see."""
+    q = fields.get("q", "")
+    since = (re.search(r"merged:>=(\S+)", q) or [None, ""])[1]
+    nodes = []
+    for full in re.findall(r"repo:(\S+)", q):
+        data = load(repo_path(full))
+        if data is None or data.get("host", "github.com") != HOST or data.get("error"):
+            die("GraphQL: The listed users and repositories cannot be searched either because the resources do not "
+                "exist or you do not have permission to view them. (search)")
+        if data.get("graphql_error"):
+            die(data["graphql_error"])
+        nodes += [dict({"repository": {"nameWithOwner": full}}, **node) for node in data.get("merged", [])
+                  if (node.get("mergedAt") or "") >= since]
+    return emit({"data": {"search": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}, expr)
 
 
 def checks(fields, expr):

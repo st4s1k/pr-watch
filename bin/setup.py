@@ -432,8 +432,7 @@ RULES = {
     "me": {"required": True, "rule": "required"},
     "label": {"match": LABEL_OK.pattern, "rule": "letters, digits, dots, dashes only"},
     "check_interval": {"least": 30, "off": True, "rule": "at least 30 seconds, or Manual"},
-    "working_hours.from": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
-    "working_hours.to": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE},
+    **{f"working_hours.{end}": {"match": prwatch.HHMM.pattern, "rule": prwatch.HOURS_RULE} for end in ("from", "to")},
     "after_hours_interval": {"least": 60, "off": True, "rule": "at least 1 min, or Manual"},
     "errors.still_failing_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "jira_site": {"match": "^https://[^/]", "rule": "starts with https://"},   # and a site after it: Save drops a last /
@@ -450,6 +449,7 @@ RULES = {
     "review_level": {"match": one_of(prwatch.LEVELS), "choices": prwatch.LEVELS,
                      "rule": "Full review, Comments only or Not reviewed"},
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
+    "merged_keep": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},   # Merged PRs stay for (bin/merged/)
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
     **reviewmodels.rules(),                             # each kind's model and effort (Model per review)
 }
@@ -576,7 +576,7 @@ def validate(raw, remote=True):
     told = raw.get("errors") if isinstance(raw.get("errors"), dict) else {}
     minutes = number("errors.still_failing_minutes", told, prwatch.ERRORS_DEFAULTS)
     clean["errors"] = dict(told, still_failing_minutes=minutes)
-    clean["update_check_interval"] = number("update_check_interval")
+    clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
     branch = text("update_branch")
     if check("update_branch", branch) and branch:
         try:

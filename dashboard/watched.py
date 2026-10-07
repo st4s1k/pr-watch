@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import background  # noqa: E402
 import cardread  # noqa: E402
+from merged import api as merged_api  # noqa: E402
 import prwatch  # noqa: E402
 
 STATE = (                                                 # in the state folder: the file, the kind of its change
@@ -36,6 +37,7 @@ STATE = (                                                 # in the state folder:
     ("rebase", "pr"),
     ("conflicts", "pr"),
     ("failing-checks", "pr"),                             # what a failing-check pass found (bin/checkpass.py)
+    (merged_api.FOLDER, "pr"),                            # the merged PRs read, a card removed (bin/merged/)
     ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
     ("talk.json", "pr"),                                  # what your session and the review said (bin/thread/)
     ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)

@@ -160,7 +160,7 @@ TEXT_PAIRS = [("--text", "--bg"), ("--text", "--panel"), ("--text", "--grey-bg")
               ("--green", "--green-bg"), ("--green", "--panel"), ("--red", "--red-bg"), ("--red", "--panel"),
               ("--me", "--me-bg"), ("--me", "--panel"), ("--me", "--bg"), ("--hl", "--hl-bg"), ("--hl", "--panel"),
               ("--on-green", "--green"), ("--on-red", "--red"), ("--on-me", "--me"),
-              ("--on-primary", "--primary-ink")]
+              ("--on-primary", "--primary-ink"), ("--merged", "--panel")]
 
 
 class Colours(unittest.TestCase):
@@ -2898,7 +2898,7 @@ class Pages(unittest.TestCase):
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
-            "general": ["title", "themeField", "github_host", "me"],
+            "general": ["title", "themeField", "github_host", "me", "merged_keep"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
             "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
@@ -3386,15 +3386,16 @@ class Pages(unittest.TestCase):
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
                  "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "9",
-                 "auto_review.at_once.mine": "0"}
+                 "auto_review.at_once.mine": "0", "merged_keep": "59"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
                 "working_hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
                 "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
-                "auto_review.quiet_minutes": "0", "after_hours_interval": "60", "auto_review.max_wait": "60"}
+                "auto_review.quiet_minutes": "0", "after_hours_interval": "60", "auto_review.max_wait": "60",
+                "merged_keep": "60"}
         off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0",
-               "auto_review.max_wait": "0"}
+               "auto_review.max_wait": "0", "merged_keep": "0"}
         near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
                 "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "working_hours.from": " 7:05 ",
                 "working_hours.to": "07:5", "auto_review.session_minutes": "0.9", "auto_review.stay_open_minutes": "1e1",

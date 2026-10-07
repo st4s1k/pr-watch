@@ -19,7 +19,7 @@ VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks a
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js",
          "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
-         "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/rebase/rebase.js",
+         "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/merged/merged.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
          "ui/pickmenu/pickmenu.js", "ui/fold/fold.js", "ui/thread/thread.js", "ui/telling/telling.js",
          "ui/autofix/autofix.js",
@@ -29,7 +29,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/tourspot/tourspot.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js")
 UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
-          "ui/rebase/rebase.css", "ui/ci/ci.css",
+          "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/fold/fold.css",
           "ui/thread/thread.css",
           "ui/telling/telling.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",

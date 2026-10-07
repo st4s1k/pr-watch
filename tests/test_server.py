@@ -343,7 +343,7 @@ class Dashboard(unittest.TestCase):
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "review_level": "maybe",
                  "auto_review.at_once.prs": 9,
-                 "auto_review.at_once.mine": 0,
+                 "auto_review.at_once.mine": 0, "merged_keep": 59,
                  **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
@@ -351,12 +351,14 @@ class Dashboard(unittest.TestCase):
         for edge in ({"check_interval": 30, "update_check_interval": 300, "errors.still_failing_minutes": 0,
                       "auto_review.max_lines": 1, "auto_review.max_per_day": 0, "working_hours.from": "7:30",
                       "working_hours.to": "23:59", "after_hours_interval": 60, "auto_review.session_minutes": 1, "auto_review.stay_open_minutes": 0,
+                      "merged_keep": 60,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
                       "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1,
                       "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
                       "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default"},
-                     {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0}):
+                     {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0,
+                      "merged_keep": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
             self.assertEqual((code, answer["errors"]), (200, {}), edge)
 
@@ -438,6 +440,30 @@ class Reading(unittest.TestCase):
         self.assertEqual(box.calls()[calls:], [], "the status read no GitHub")
         box.read_cards()                                  # the next check
         self.assertEqual(title(api.status()), "Renamed on GitHub")
+
+    def test_a_pr_merged_in_the_last_day_comes_from_the_check_and_remove_keeps_it_off_the_page(self):
+        """Item: "Merged PRs stay on the page for a day". The watcher's check reads the merged PRs (bin/merged/), the
+        status shows them apart from the open cards, and × (POST /api/merged/remove) takes one off, with nothing
+        written on GitHub; one merged 2 days ago never shows."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        ago = lambda **span: stamp(datetime.now(timezone.utc) - timedelta(**span))
+        node = lambda number, merged: {"number": number, "title": f"PR {number}", "mergedAt": merged,
+                                       "url": f"https://github.com/acme/web/pull/{number}", "author": {"login": "lena"},
+                                       "mergedBy": {"login": "sam"}, "headRefName": f"f{number}", "headRefOid": "abc1234",
+                                       "isCrossRepository": False, "headRef": None}
+        box.repo("acme/web", lambda r: r.update(merged=[node(70, ago(hours=2)), node(60, ago(days=2))]))
+        ran = box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")])
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        _, base, token = box.start_server()
+        api = Client(base, token)
+        shown = api.status()["merged"]
+        self.assertEqual([(p["repo"], p["number"], p["branchState"]) for p in shown["prs"]], [("web", 70, "deleted")])
+        self.assertEqual((shown["mine"], shown["keep"]), ([], 86400))
+        self.assertEqual(api.call("/api/merged/remove", {"repo": "web", "pr": 70})[0], 200)
+        self.assertEqual(api.status()["merged"]["prs"], [], "removed")
+        self.assertEqual(box.mutations(), [], "nothing on GitHub")
+        self.assertEqual([r for r in errors(box).values() if r.get("source") == "merged PRs"], [])
 
     def test_a_repo_the_check_cannot_read_keeps_its_last_cards_greyed_and_a_new_repo_waits_for_the_next_check(self):
         box = Sandbox()

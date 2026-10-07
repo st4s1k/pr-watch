@@ -273,6 +273,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import switches  # noqa: E402
 import threadcarry  # noqa: E402
+from merged import api as merged_api  # noqa: E402
 sys.path.insert(0, HERE)
 import pages  # noqa: E402
 import support  # noqa: E402
@@ -366,7 +367,7 @@ LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
               "/api/terminal/", "/api/config/rollback",   # a review session's terminal, Undo last save,
-              "/gallery")                              # and the component gallery
+              "/gallery", merged_api.BRANCH)           # the component gallery, Delete remote branch
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
 PHONE_EVERY = float(os.environ.get("PR_WATCH_PHONE_EVERY") or 15)   # the network looked at this often while on
@@ -876,6 +877,7 @@ def status():
         report("background reviews", "warning", f"The threads' turn failed: {failure}", traceback.format_exc())
     data["myPrs"] = mine.cards(config, repos, sessions,
                                lambda name, number: sessionend.past(config, reopened, name, number, sessions))
+    data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep, in violet
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebasenow.state(config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches
@@ -901,10 +903,8 @@ def status():
              "hosts": sorted({repo.get("host") for repo in broken} - {None}), "since": failing_since(broken)}
     data.update({"title": config["title"], "watcher": w,
                  "health": health_of(w, prwatch.read_health(config), fetch=fetch,
-                                     looks=int(config.get("update_check_interval") or 0) > 0,
-                                     hosts={repo["name"]: repo["host"] for repo in config["repos"]}),
-                 "timeline": timeline[:80], "now": stamp(), "update": update_info(),
-                 "configured": config_exists(),
+                                     looks=int(config.get("update_check_interval") or 0) > 0, hosts=hosts),
+                 "timeline": timeline[:80], "now": stamp(), "update": update_info(), "configured": config_exists(),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
                  "limits": {"lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},

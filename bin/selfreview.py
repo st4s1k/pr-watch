@@ -97,7 +97,8 @@ FINDINGS_FILE = """one JSON object, {"head": the head self-start printed, "summa
 "line", "problem" (plain words, one problem), "fix" (a small snippet), "earlier" (the id of the earlier finding it is, \
 when one is still there)}], "fixed": [the ids of the earlier findings this head fixed]}. A finding about the PR's \
 description or title has "where": "description" (or "title") in place of "file" and "line", and its "fix" is the text \
-to put there.""" + settle.FIX_RULE + selfcriteria.FILE_PART   # a pass's prompt, and the push reading (threadread.py)
+to put there. A test run on another head is of the "same patch" only when git range-diff of that head and this one \
+marks every commit "=": never say so else.""" + settle.FIX_RULE + selfcriteria.FILE_PART   # a pass, threadread.py
 KINDS = {                                              # what a pass reads: the whole PR, what changed, or only its text
     "full": {"task": "Review your own PR {pr} of {full} ({url}) with the pr-review skill in private mode: one pass, then "
                      "stop.",

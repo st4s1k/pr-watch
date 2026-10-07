@@ -181,11 +181,12 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Auto-fix had the fix staged), the review reads that work in your folder, against the head it reviewed, and answers
   per finding. It only reads there (`git status`, the commits since that head, `git diff`), and only in a clone of the
   repo on the PR's branch: the folder of a session pr-watch told, or the repo's folder from Settings. Each finding it
-  sees fixed is marked **Fixed locally**; a new finding only on a line your work changed. Once nothing is left open
-  it says *"ready to push"*, and the card says **all agreed · ready to push**. A push of exactly that change needs no new review:
-  the review moves to the new head (*"reviewed before the push"*) and the findings fixed locally are Done. A push
-  with anything else in it (more changes, other spacing, a rebase) is reviewed again. New files count once they are
-  `git add`ed.
+  sees fixed is marked **Fixed locally**, each one still there is said open again; a new finding only on a line your
+  work changed. Once nothing is left open it says *"ready to push"*, and the card says **all agreed · ready to push**.
+  A push of exactly that change needs no new review: the review moves to the new head (*"reviewed before the push"*,
+  its summary *"At 6bc7a0c, before the push: …"*, the head it was written at) and the findings fixed locally are
+  Done. A push with anything else in it (more changes, other spacing, a rebase), or with a finding the review left
+  without a word after its read, is reviewed again. New files count once they are `git add`ed.
 - **A push your session announces, the review reads, and that reading is the head's review.** It records what the
   push fixed, what is new and what is still open, as a private review does; the private review queued for that head
   leaves the queue (Activity: *"already read by the review answering your session"*), so the head is not reviewed

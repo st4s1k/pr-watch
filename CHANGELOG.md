@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A push of work read before it is carried over only when the review answered each open finding
+- **Fixed** A push of the work the review read in your checkout moved the review to the new head with no pass even
+  when the review never marked a finding after that read: the finding stayed open at its old line though the push
+  fixed it. Now the review is carried over only when each open finding has the review's answer from that read
+  (fixed locally, not relevant, open again, a verdict on your session's answer, or raised in that work; an agreed
+  fix only once marked fixed locally); else the push gets a recheck. A finding gone to you needs no answer.
+- **Fixed** A summary carried over that way said "same patch" of a head whose patch had changed: it now says the
+  head it was written at ("At 6bc7a0c, before the push: …"), and a review says "same patch" only when git range-diff
+  marks every commit "=".
+
 ## v1.94.0 · 2026-10-07
 
 ### Auto-fix pushes once everything is settled; what waits for your call shows plainly.

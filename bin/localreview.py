@@ -6,15 +6,17 @@ before you push them, so you push once. The maintainer: "fix locally until the r
   session sits in (folders()), against the head it reviewed: git status, the commits since that head, and the diff, with
   `git -C <that folder>` and nothing that writes (no optional locks: not even the index's stat cache). It keeps the
   diff's patch id (git patch-id --verbatim) in the private review's record (bin/selfreview.py): "local": {"head",
-  "patch", "folder", "lines" (per file, the lines the work changed: [[first, last], …]), "at"}. Only after a read may
-  the review mark a finding "fixed locally" (bin/selfmark.py); done comes with the push.
+  "patch", "folder", "lines" (per file, the lines the work changed: [[first, last], …]), "at", "answered" (the
+  findings the review marked, raised or gave a verdict since: note_answer())}. Only after a read may the review mark
+  a finding "fixed locally" (bin/selfmark.py); done comes with the push.
 - add: a new finding the review raises in that work, only on a line it changed (the recheck rule): "local": true.
 - landed(): a push of a PR of yours, seen by the watcher (news()) or by a reader (record_at(): the My PRs card,
   Review now, with automatic review off too). When its change over the head reviewed is the work the review last read
-  (the same patch id), the record moves to the new head with no new pass (selfcarry.move(), "carried": {"from", "at",
-  "local": true}: "reviewed before the push" on the card): its findings fixed locally are done, the others keep their
-  marks, their lines moved. Any other push drops the read and is reviewed again, as always, unless it only rebased
-  the PR (bin/pushcarry.py: the review moves with it).
+  (the same patch id) and the review answered each open finding after that read (unanswered()), the record moves to
+  the new head with no new pass (selfcarry.move(), "carried": {"from", "at", "local": true}: "reviewed before the
+  push" on the card, its summary "At <head read>, before the push: …"): its findings fixed locally are done, the
+  others keep their marks, their lines moved. Any other push drops the read and is reviewed again, as always, unless
+  it only rebased the PR (bin/pushcarry.py: the review moves with it).
 
     localreview.py read <repo> <pr>
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
@@ -34,8 +36,10 @@ import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from filelock import locked  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
+SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_push()'s words
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
@@ -90,6 +94,47 @@ def current(record):
     return bool(local.get("patch")) and local.get("head") == (record or {}).get("head")
 
 
+def note_answer(record, finding, by_review):
+    """`finding` was just marked, raised or given a verdict in `record`: while a read is current, the review's word is
+    its answer after that read; the person's mark on the card takes that answer back. True when `record` changed."""
+    if not current(record):
+        return False
+    said = record["local"].get("answered") or []
+    if by_review == (finding in said):
+        return False
+    record["local"]["answered"] = [*said, finding] if by_review else [key for key in said if key != finding]
+    return True
+
+
+def note_verdict(config, repo_name, number, finding, answers):
+    """The review's verdict on your session's answer about `finding` (bin/settlefinding.py): its answer after the read
+    too (`answers`), but for an agreed fix, which your session builds and the review marks only once it read it."""
+    path = selfreview.record_path(config, repo_name, number)
+    with locked(path):
+        record = selfreview.read(config, repo_name, number)
+        if record and note_answer(record, finding, answers):
+            prwatch.write_json(path, record)
+
+
+def unanswered(config, repo_name, number, record):
+    """The ids of the findings about the code still open that the review did not answer after its read (note_answer()).
+    Not among them: one about the PR's title or description (the work read never changes it), and one gone to the
+    person (bin/settle/: the review answers it no more)."""
+    said = (record.get("local") or {}).get("answered") or []
+    findings = [item for item in record.get("findings") or [] if isinstance(item, dict)]
+    yours = settle.calls(findings, settle.of(config["state_dir"], repo_name, number))
+    return [str(item.get("id")) for item in findings if item.get("file") and not item.get("mark")
+            and str(item.get("id")) not in said + yours]
+
+
+def before_the_push(summary, head):
+    """The summary of a review carried over by a push of the work it read: its words are of `head`'s code, not of the
+    push (its "this head", a test run of the "same patch"), said once."""
+    if SUMMARY_OF.match(summary):
+        return summary
+    return f"At {head[:7]}, before the push: {summary}"
+
+
 def folders(config, repo_name, number):
     """The folders your session may sit in: each where pr-watch told a session on the PR's branch (thread.seen_in(),
     newest first), then the repo's own (Settings, or ~/Workspace/<repo>)."""
@@ -137,8 +182,11 @@ def read(config, repo_name, number):
         kept = selfreview.read(config, repo_name, number) or {}
         if kept.get("head") != head:
             return 1, f"{repo_name} #{number}: a new private review came meanwhile: read again"
+        before = kept.get("local") or {}
         kept["local"] = {"head": head, "patch": patch, "folder": folder, "lines": lines,
                          "at": prwatch.clock().strftime(prwatch.STAMP)}
+        if before.get("answered") and (before.get("head"), before.get("patch")) == (head, patch):
+            kept["local"]["answered"] = before["answered"]       # the same work read again: its answers hold
         prwatch.write_json(path, kept)
     untracked = [row[3:] for row in status.splitlines() if row.startswith("?? ")]
     spans = "; ".join(f"{name} " + ", ".join(f"{a}-{b}" if b > a else str(a) for a, b in found)
@@ -150,8 +198,9 @@ def read(config, repo_name, number):
         + ([f"not in the diff (untracked: a git add there brings them in): {', '.join(untracked)}"] if untracked else [])
         + ([f"lines changed: {spans}", f"diff (git diff {head[:7]}):", diff[:SHOWN].rstrip()]
            + ([f"… cut at {SHOWN} characters: read the files themselves for the rest"] if len(diff) > SHOWN else [])
-           + [f"kept: patch {patch[:12]}. A push of exactly this change needs no new review; mark each finding it "
-              "fixes \"fixed locally\"; a new finding only on a line changed here."]
+           + [f"kept: patch {patch[:12]}. A push of exactly this change needs no new review once each open finding "
+              "has your answer from this read: mark each one it fixes \"fixed locally\", each one still open "
+              "open --why; a new finding only on a line changed here."]
            if patch else ["no change against the head reviewed: nothing to mark fixed locally"]))
 
 
@@ -180,14 +229,16 @@ def add(config, repo_name, number, path, line, problem, fix=""):
             {"id": key, "file": path, "line": line, "problem": selfreview.text(problem, 2000),
              "fix": selfreview.text(fix, 4000), "since": "new", "mark": "", "local": True,
              "link": prwatch.pr_url(repo, number) + "/files"})
+        note_answer(record, key, True)                    # open by the review's word on that work
         prwatch.write_json(where, record)
     return True, f"{repo_name} #{number}: {key} added at {path}:{line} (in the local work, not pushed)"
 
 
 def landed(config, repo, number, head):
     """A push of `head` to a PR of yours: True when its change over the head reviewed is the work the review read
-    before the push (the same patch id): the record moves to `head` with no new pass. A read counts for one push: any
-    other push drops it and is reviewed as always. git runs before the record's lock is taken."""
+    before the push (the same patch id) and the review answered each open finding after that read (unanswered()): the
+    record moves to `head` with no new pass. A read counts for one push: any other push drops it and is reviewed as
+    always (a finding left unanswered: checked against the new code). git runs before the record's lock is taken."""
     record = selfreview.read(config, repo["name"], number) or {}
     old, local = str(record.get("head") or ""), record.get("local") or {}
     if not local or not old or head.startswith(old):
@@ -196,20 +247,25 @@ def landed(config, repo, number, head):
     if current(record) and not git(folder, "cat-file", "-e", f"{head}^{{commit}}")[0]:
         code, diff = git(folder, *DIFF, old, head)
         same = not code and patch_id(folder, diff) == local["patch"]
+    waiting = unanswered(config, repo["name"], number, record) if same else []
+    carry = same and not waiting
     key = lambda item: item.get("id") or (item["file"], item.get("line"))   # a criterion has no id: its place  # noqa: E731
-    if same:                                              # a finding raised in that work is where the push put it
+    if carry:                                             # a finding raised in that work is where the push put it
         lines = {key(item): rebase.line_map(folder, old, head, item["file"], int(item["line"]))
                  for item in (record.get("findings") or []) + (record.get("acs") or [])
                  if isinstance(item, dict) and item.get("file") and item.get("line") and not item.get("local")}
     path, done = selfreview.record_path(config, repo["name"], number), []
     with locked(path):
         kept = selfreview.read(config, repo["name"], number) or {}
-        if kept.get("head") != old or kept.get("local") != local:
-            return False                                  # moved or read again meanwhile: the next look decides
+        if kept.get("head") != old or kept.get("local") != local or (
+                carry and unanswered(config, repo["name"], number, kept)):
+            return False                                  # moved, read again or marked meanwhile: the next look decides
         kept.pop("local")
-        if same:
+        if carry:
             selfcarry.move(repo, kept, head, lambda item: lines.get(key(item), item["line"]),
                            {"from": old, "local": True})
+            if kept.get("summary"):
+                kept["summary"] = before_the_push(kept["summary"], old)
             for item in kept.get("findings") or []:
                 if isinstance(item, dict):
                     item.pop("local", None)               # raised in the work read: pushed now
@@ -217,11 +273,14 @@ def landed(config, repo, number, head):
                         item["mark"] = "done"             # done comes with the push
                         done.append(str(item.get("id")))
         prwatch.write_json(path, kept)
-    if same:
-        prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: pushed {head[:7]}, the change its review "
-                           f"read before the push: the private review moved from {old[:7]}, no new review"
+    pushed = f"{repo['name']} PR {number}: pushed {head[:7]}, the change its review read before the push"
+    if carry:
+        prwatch.log_action(config["state_dir"], f"{pushed}: the private review moved from {old[:7]}, no new review"
                            + (f"; {', '.join(done)} done" if done else ""))
-    return same
+    elif waiting:
+        prwatch.log_action(config["state_dir"], f"{pushed}, but the review never answered {', '.join(waiting)} after "
+                           "that read: reviewed again")
+    return carry
 
 
 def record_at(config, repo, number, head, record):

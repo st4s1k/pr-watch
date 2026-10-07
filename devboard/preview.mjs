@@ -1,13 +1,13 @@
 // devboard's board as plain text, borders and all, as the pane draws it (preview.txt is made with it):
-//   node preview.mjs <progress.py --json file> <columns> [sessions] [log] [errors] [watch] [watchbugs] [tools] [only=<card key>]
-//     [select=<list>]
+//   node preview.mjs <a read, as progress.mjs --json prints it> <columns> [sessions] [log] [errors] [watch] [watchbugs] [tools]
+//     [only=<card key>] [select=<list>]
 //     [bars=one|two]
-//     [suite=<suitelog.py --json file>]
+//     [suite=<a suite log file, as the tests job writes it>]
 // Node cannot run the board's components (they are TSX), so the plugin draws the pane itself: a copy of it in a temp
 // folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
 // drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
 // board gives it; select= draws a list as clicked (queue, bugs, tools, released), its border heavy where the pane tints
-// it; suite= presses Log on the Tests job card and draws the suite log's own pane, from that suitelog.py answer.
+// it; suite= presses Log on the Tests job card and draws the suite log's own pane, read from that log.
 // Bars are drawn as the pane draws them, one row of ━ with its marks (paint.ts); bars=two shows the look tried in 0.6.4,
 // ▄ over ▀.
 import { spawnSync } from 'node:child_process'
@@ -35,7 +35,7 @@ function drawPane(data) {
     writeFileSync(join(copy, 'tests', 'preview.test.ts'), `import { test } from 'claude-code/testing'
 import { click, opened, pane, stubs } from './kit.tsx'
 test('preview', async ($, on) => {
-  const { calls } = stubs(on, [${JSON.stringify(data)}] as never, { suite: ${suite ? readFileSync(suite, 'utf8') : 'undefined'} })
+  const { calls } = stubs(on, [${JSON.stringify(data)}] as never, { suite: ${suite ? JSON.stringify(readFileSync(suite, 'utf8')) : 'undefined'} })
   const ui = await opened($, ${W + 4})
   for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})

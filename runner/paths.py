@@ -2,7 +2,7 @@
 
   run-queue.sh   the one entry the hooks and skills call
   runner/        its helpers, this file, the build prompts (prompt.md, prompt-tools.md) and the tools runner
-  board/         what the dev board and /progress read (progress.py and its parts)
+  board/         progress.py: the progress skill's /progress, handed to the board's own read (devboard/progress.mjs)
   usage/         usage.py and its data
   hooks/         the dev session's Claude Code hooks
   state/         what the runners and readers write as they run (not in git)
@@ -12,7 +12,6 @@ A part finds this file from its own folder: sys.path gets <tools>/runner, then `
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the tools root
-BOARD = os.path.join(ROOT, "board")
 USAGE = os.path.join(ROOT, "usage")
 STATE = os.path.join(ROOT, "state")
 os.makedirs(STATE, exist_ok=True)                   # a fresh folder has none: git keeps no state

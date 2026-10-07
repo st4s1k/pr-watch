@@ -1,0 +1,170 @@
+// The reader's two PR Watch runners: the feature runner's lines and the bug runner's ("[bugs] ") read apart, the tools
+// runner's and the errors loop's lines left to neither, the bug runner's state from made-up log lines and process
+// tables, what each runner's builds cost, its Stuck rows and its plain lines. Nothing real is read.
+import { expect, test } from 'claude-code/testing'
+import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
+import { bugRunner, planned } from '../hooks/reader/building.ts'
+import { lanes, notApplied, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
+import { filesOf } from '../hooks/reader/paths.ts'
+import type { Proc } from '../hooks/reader/procs.ts'
+import { read } from '../hooks/reader/progress.ts'
+import { queue } from '../hooks/reader/queue.ts'
+import { buildMinutes, shipping } from '../hooks/reader/shipping.ts'
+import { costs, stuck } from '../hooks/reader/stuck.ts'
+import { parse } from '../hooks/reader/testsjob.ts'
+import { text } from '../hooks/reader/words.ts'
+import { at, fakeIo, STATE } from './world.ts'
+
+const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
+const WORK_MD = '/check/WORK.md'                       // another WORK.md, as --work gives it
+const WORK = '# Work\n\n## Bugs (in order)\n\n1. **A bug.** *(S · bug)* Text.\n2. **Another bug.** *(S · bug)* Text.\n\n'
+  + '## Queue (in order)\n\n1. **A feature.** *(M · feature)* Text.\n\n## Later\n'
+const LOG = [
+  '2026-10-06 01:00 start: A feature. (while the item before is tested)',
+  '2026-10-06 01:00 [bugs] start: A bug.',
+  '2026-10-06 01:00 tests v1.77.0: the full suite, beside the builds',
+  '2026-10-06 01:15 [bugs]   build session: READY abcdef1234 A bug. · 1.00 M units since 2026-10-05T22:00:00Z (40 replies)',
+  '2026-10-06 01:15 [bugs]   abcdef1 does not parse: bin/x.py',
+  '2026-10-06 01:18 [bugs]   fix session: READY 1234567890 fix · 0.20 M units since 2026-10-05T22:16:00Z (9 replies)',
+  '2026-10-06 01:18 [bugs]   1234567 parses (the tests job tests its release)',
+  '2026-10-06 01:19 [bugs]   pushed 1234567 to main',
+  '2026-10-06 01:23 [bugs]   released v1.77.1',
+  '2026-10-06 01:30   build session: READY fedcba9876 A feature. · 5.00 M units since 2026-10-05T22:00:00Z (200 replies)',
+  '2026-10-06 01:30   fedcba9 parses (the tests job tests its release)',
+  '2026-10-06 01:31   pushed fedcba9 to main',
+  '2026-10-06 01:35   released v1.78.0',
+  '2026-10-06 01:36 [bugs] no bugs queued: waiting for one',
+]
+const proc = (pid: string, ppid: string, secs: number, command: string): Proc => ({ pid, ppid, secs, command })
+const LOOP = proc('9001', '1', 900, '/bin/bash /x/run-queue.sh loop')
+const FEATURE_LOOP = proc('8001', '1', 900, '/bin/bash /x/run-queue.sh loop')
+const BUILD = proc('9002', '9001', 120, 'claude -p You are a fresh pr-watch build session')
+const ANOTHER = '2026-10-06 01:40 start: Another bug.'
+
+// The feature runner's lines and the bug runner's, the tests job's left out
+const split = (log: string[]) => lanes(log, parse(log).job)
+
+test("the bug runner's lines are its own, with the tag taken off", async () => {
+  const io = fakeIo()
+  const { items, bugs } = split(LOG)
+  expect(items.filter((l) => l.includes('[bugs]') || l.includes('tests v'))).toEqual([])
+  expect(bugs[0]).toBe('2026-10-06 01:00 start: A bug.')
+  expect(bugs.at(-2)).toBe('2026-10-06 01:23   released v1.77.1')
+  expect((await shipping(io, items, '', null))?.commit).toBe('fedcba9')       // each runner's own item
+  expect((await shipping(io, bugs, '', null))?.commit).toBe('1234567')
+  expect(buildMinutes(items)).toBe(30)
+  expect(buildMinutes(bugs)).toBe(15)
+})
+
+test("the tools runner's lines are neither runner's", () => {
+  const log = [...LOG, '2026-10-06 01:40 [tools] start: A tools item.', '2026-10-06 01:41 [tools] stopping: no worktree']
+  expect(split(log)).toEqual(split(LOG))
+  expect(tagged(log, TOOLS)).toEqual(['2026-10-06 01:40 start: A tools item.', '2026-10-06 01:41 stopping: no worktree'])
+})
+
+test("a planned restart is each runner's own mark", async () => {
+  expect(await planned(fakeIo(), 'pr-watch-bugs')).toBe(false)
+  const io = fakeIo({ files: { [STATE + '/.restart-pr-watch-bugs']: '' } })
+  expect(await planned(io, 'pr-watch-bugs')).toBe(true)
+  expect(await planned(io, 'pr-watch-queue')).toBe(false)
+  const { items, bugs } = split(LOG)
+  expect((await bugRunner(io, bugs, [FEATURE_LOOP], new Set(['9001']), [], items)).runner.state).toBe('restarting')
+})
+
+test('an inbox file not applied in the last day is read for the notifications', () => {
+  const failed = 'inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)'
+  const log = [
+    at('06:00', '  not queued: 01-old.item: x', '2026-10-06'),               // more than a day ago
+    at('10:00', '  not queued: 18-card-top.item: its first line starts with a number'),
+    at('11:00', '[bugs]   not dropped: remove-x.txt: not found: X'),
+    at('11:00', '  flaky t: parked: named in flaky.log, not queued, until the in-place writes item'),
+    at('11:00', '[bugs]   ' + failed),
+    at('12:00', '[bugs]   ' + failed),
+  ]
+  expect(notApplied(log, NOW)).toEqual([
+    { time: '2026-10-07 10:00', lane: '', text: 'not queued: 18-card-top.item: its first line starts with a number' },
+    { time: '2026-10-07 11:00', lane: 'bugs', text: 'not dropped: remove-x.txt: not found: X' },
+    { time: '2026-10-07 11:00', lane: 'bugs', text: failed },                 // said at each look, told once
+  ])
+})
+
+test("the errors loop's lines are neither runner's", async () => {
+  const log = [...LOG, '2026-10-06 01:40 errors: 1 new: a step was stopping the watch',
+    '2026-10-06 01:41 errors:   triage session: no result line (see x) · 0.10 M units since 2026-10-05T22:40:00Z (3 replies)',
+    '2026-10-06 01:41 errors: the triage did not finish (no result line): again in the next batch']
+  const { items, bugs } = split(log)
+  expect({ items, bugs }).toEqual(split(LOG))
+  expect(await stopped(fakeIo(), items)).toBeNull()                          // "stopping" in a record is no stop
+})
+
+test('the bug runner waits, builds, stops or is off', async () => {
+  const io = fakeIo({ files: { [WORK_MD]: WORK } })
+  const { items, bugs } = split(LOG)
+  const tree = new Set(['9001', '9002'])
+  const state = async (table: Proc[], lines: string[]) => (await bugRunner(io, lines, table, tree, [], items)).runner.state
+  expect(await state([FEATURE_LOOP, LOOP], bugs)).toBe('waiting')
+  expect(await state([FEATURE_LOOP, LOOP, BUILD], [...bugs, ANOTHER])).toBe('building')
+  expect(await state([FEATURE_LOOP], [...bugs, '2026-10-06 01:50 stopping: the build session did not finish'])).toBe('stopped')
+  expect(await state([FEATURE_LOOP], [])).toBe('off')
+  const b = await bugRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
+  expect(b.building?.item).toBe('Another bug.')
+  const q = await queue(io, filesOf(io, { work: WORK_MD }), null, b.building!.item)
+  expect(q.bugs.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])   // the item being built first
+  expect(q.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
+})
+
+test('one whole read of another log and WORK.md: the bug runner builds, its item first in its list', async () => {
+  const log = '/check/queue.log'
+  const ps = ['    1     0   01:00:00 /sbin/launchd', ' 8001     1      15:00 /bin/bash /x/run-queue.sh loop',
+    ' 9001     1      15:00 /bin/bash /x/run-queue.sh loop',
+    ' 9002  9001      02:00 claude -p You are a fresh pr-watch build session'].join('\n') + '\n'
+  const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', [WORK_MD]: WORK },
+    runs: (argv) => (argv[0] === '/bin/ps' ? ps : argv[0] === 'tmux' && argv.includes('pr-watch-bugs') ? '9001\n' : undefined) })
+  const { data } = await read(io, { json: true, peek: true, given: { log, work: WORK_MD } })
+  expect([data.runner.running, data.bugs?.runner.state, data.bugs?.building?.item]).toEqual([true, 'building', 'Another bug.'])
+  expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
+  expect(data.queue?.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
+  expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
+})
+
+test("a fix in one runner never takes the other's build", async () => {
+  const subjects: Record<string, string> = { abcdef1: 'A bug, first', '1234567': 'A bug', fedcba9: 'A feature' }
+  const io = fakeIo({ runs: (argv) => argv.slice(6).filter((s) => s.slice(0, 7) in subjects)
+    .map((s) => s.slice(0, 7) + '\t' + s + '\t' + subjects[s.slice(0, 7)] + '\n').join('') })
+  const { items, bugs } = split(LOG)
+  expect((await costs(io, bugs, '/repo')).by_subject).toEqual({ 'A bug': 1.2 })
+  expect((await costs(io, items, '/repo')).by_subject).toEqual({ 'A feature': 5 })
+})
+
+// A read with nothing in it: the runner and the watchdog running, nothing failed
+const BASE: BoardData = { now: '12:00', runner: { running: true }, watchdog: { running: true, doctors: 0, doctors_max: 3, last: '' },
+  inbox: [], failing: [], testing: null }
+
+test('a stopped bug runner is stuck, and an off one only with bugs waiting', () => {
+  const stop = { item: 'A bug.', why: 'the build session did not finish', time: '01:40' }
+  const rows = stuck({ ...BASE, bugs: { runner: { running: false, state: 'stopped', stopped: stop }, queue: { next: [], count: 1 } } }, NOW)
+  expect(rows.map((r) => [r.key, r.tone, r.what])).toEqual([['bugs-stopped:01:40:A bug.', 'error', 'bug runner stopped: the build session did not finish']])
+  const off = (n: number) => stuck({ ...BASE, bugs: { runner: { running: false, state: 'off', stopped: null }, queue: { next: [], count: n } } }, NOW)
+  expect(off(2).map((r) => r.what)).toEqual(['2 bugs wait: the bug runner is not running'])
+  expect(off(0)).toEqual([])
+})
+
+// The line of /progress that starts with <start>
+const said = (d: Partial<BoardData>, start: string) => text({ ...BASE, ...d }, new Date(2026, 9, 7, 10, 0)).find((l) => l.startsWith(start))
+
+test('the plain gate words say pause, no pause or off', () => {
+  const u: Usage = { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 11, pace: '9 % behind',
+    gate_points: 15, gate_open_from_used: 85, gate_on: true }
+  const usage = (change: Partial<Usage>) => said({ usage: { ...u, ...change } }, 'Usage: ')
+  const line = (gate: string) => 'Usage: 20% of the week, 9 % behind of the calendar (11%; ' + gate + ').'
+  expect(usage({})).toBe(line('builds pause at 15 % ahead, off from 85 % of the week'))
+  expect(usage({ gate_points: 50, gate_open_from_used: 50 })).toBe(line('no pause this week: the gate is off from 50 %'))
+  expect(usage({ gate_points: 22, gate_on: false })).toBe(line('gate off: builds never pause (22 when on)'))
+})
+
+test("the plain line says the bug runner's state", () => {
+  const b: Bugs = { runner: { running: true, state: 'waiting' }, flight: null, building: null, queue: { next: [], count: 0 }, inbox: ['x'] }
+  expect(said({ bugs: b }, 'Bug runner: ')).toBe('Bug runner: waiting for a bug (it looks at main every 5 min); 1 in inbox/bugs.')
+  const off: Bugs = { ...b, runner: { running: false, state: 'off' }, inbox: [], queue: { next: [], count: 2 } }
+  expect(said({ bugs: off }, 'Bug runner: ')).toBe('Bug runner: not running (run-queue.sh start starts it); 2 bugs in its list.')
+})

@@ -16,19 +16,10 @@ Layout:
   below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
   board's Dev tools fold.
-- `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
-  item in flight in four stages (Build, Check: its changed scripts parse, Push, Release), the feature runner's and the
-  bug runner's apart (its "[bugs] " lines, its processes under tmux pr-watch-bugs, each session's notes from its own
-  transcript), its state (building, shipping, waiting for a bug, paused, stopping, stopped, off) and the tests job
-  (`testsjob.py` reads `tests-job.json` and its lines in queue.log).
-  `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
-  Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
-  `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card),
-  `progresstools.py` (work.md's queue, the tools item in flight, `state/tools-flight.json`, and the tools runner),
-  `progressstop.py` (the dev board's Stop, `state/STOPPED`: how, since when, what it waits for), on
-  `progressbase.py` (what they share), and
-  `boardstate.py` (Stuck, the development folders, costs; read only); `suitelog.py <tag>` (a release's suite log, for
-  the board's Suite log pane); `defaultmodel.py` (which model "default" is, in words).
+- `board/`: `progress.py` only, for the progress skill (it lives in pr-watch's `.claude/skills/progress` and calls
+  this file): it hands its arguments to `devboard/progress.mjs`, the board's own read run by node. The readers that
+  were here (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
+  2026-10-07: `devboard/hooks/reader/` (below).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
@@ -43,7 +34,7 @@ Layout:
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
-  setting, else "not known yet" (`board/defaultmodel.py`); the effort low to max; workflows on and off; written to
+  setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort low to max; workflows on and off; written to
   `state/sessions.json`), the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
@@ -54,7 +45,7 @@ Layout:
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
-  with its first error lines, then the whole log, scrollable; `board/suitelog.py` reads it), Usage (the week's bar with the off stretch
+  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (the week's bar with the off stretch
   from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
   points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
   latest last), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
@@ -80,16 +71,27 @@ Layout:
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
-  not apply (its queue.log line, the last day's) or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
+  not apply (its queue.log line, the last day's) or a new Stuck row. Reads the runners' files itself every 5 s while
+  open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
+  at most once a minute). `/progress` says the same read in a few plain lines, with no Claude turn (only where the
+  board runs; it remembers the time of the look, `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as
+  progress.py took them). Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.8.0): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
-  layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
+  layers), `hooks/model.ts` the read as a type; `hooks/reader/` the read itself, a file per part (the runners'
+  lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
+  tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,
+  `words.ts` says it for /progress), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
+  same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
+  given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
+  it. Try it: `claude --plugin-dir
   ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
-  `tests/*.test.ts`, `tests/kit.tsx`; the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check;
-  the readers' `python3 -m unittest discover -s tests -p 'test_*.py'`; name some to run only those). Before them, once
+  `tests/*.test.ts`, `tests/kit.tsx`, the reader's in `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`;
+  the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
+  `python3 -m unittest discover -s tests -p 'test_*.py'`; name some to run only those). Before them, once
   a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.

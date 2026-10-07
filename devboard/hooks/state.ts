@@ -14,15 +14,13 @@ export type Fold = 'sessions' | 'log' | 'notify' | 'errors' | 'watch' | 'watchBu
 
 // What the board runs and writes, under board.tools (the tools' README, Layout)
 export const paths = {
-  progress: '/board/progress.py',
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
-  suitelog: '/board/suitelog.py',
   sessions: '/state/sessions.json',
   gate: '/state/gate.json',
 }
 
-// What the board knows: progress.py's last answer, or why it failed
+// What the board knows: the reader's last read, or why it failed
 export const board = {
   tools: '',                          // ~/Workspace/pr-watch-tools, set once the session is one of the places
   isOpen: false,

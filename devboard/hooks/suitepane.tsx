@@ -1,6 +1,6 @@
 // The suite log in its own pane (the maintainer: "is there a way to see the suite log in devboard? as a popup if it is
 // supported maybe?"; the API has no popup: a second pane that takes the keyboard is the closest): Log on a failed
-// Tests job card opens "Suite log · vX.Y.Z" (register.tsx openSuiteLog: board/suitelog.py read once as it opens);
+// Tests job card opens "Suite log · vX.Y.Z" (register.tsx openSuiteLog: reader/suitelog.ts read once as it opens);
 // Escape or Close closes it. This draws it; the pane scrolls the log with the wheel and the scroll keys.
 import type { Elements, On } from 'claude-code'
 import { SuiteLog } from './components/SuiteLog.tsx'

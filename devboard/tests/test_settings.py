@@ -63,23 +63,6 @@ class Read(unittest.TestCase):
             self.assertEqual(S.read(path)["bugs"], S.DEFAULT)
 
 
-class Watch(unittest.TestCase):
-    def test_a_running_session_is_found_by_its_pid_and_says_what_it_runs_on(self):
-        sys.path.insert(0, os.path.join(TOOLS, "board"))
-        import progresslists as P
-        with tempfile.TemporaryDirectory() as d:
-            saved, P.T = P.T, d
-            try:
-                write(os.path.join(d, "sessions", "20261007-0100-build.txt.pid"), "4242\n")
-                write(os.path.join(d, "sessions", "20261007-0100-build.txt.how"), "opus · max · workflows on\n")
-                write(os.path.join(d, "sessions", "20261007-0100-build.txt.live"), "01:00 run    x\n01:01 edit   y\n")
-                answer = P.answer_of("4242")
-                self.assertEqual((P.how(answer), P.steps(answer)), ("opus · max · workflows on", ["01:00 run    x", "01:01 edit   y"]))
-                self.assertEqual((P.answer_of("1"), P.how(None), P.steps(None)), (None, "", []))
-            finally:
-                P.T = saved
-
-
 class Session(unittest.TestCase):
     """run-queue.sh's session(), sourced without its commands."""
 

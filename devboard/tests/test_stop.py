@@ -3,7 +3,7 @@ its end in tmux pr-watch-stop; Stop now lets a push under way finish (the ship l
 runner session with it, never a process that is not one of theirs; After the current items waits for each loop to end
 by itself; what a build left uncommitted is kept on a branch; Start ends the stop and starts everything; while
 stopping now no Claude session and no push starts; the tests job, the errors loop and the watchdog end by themselves.
-The reader (board/progressstop.py) says it, and the runners' own stops are no alarm then. tmux is a fake that starts
+The board's reader says it (reader-stop.test.ts), and the runners' own stops are no alarm then. tmux is a fake that starts
 nothing (test_toolsrunner.Home); the processes ended are the test's own.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -11,16 +11,12 @@ nothing (test_toolsrunner.Home); the processes ended are the test's own.
 import os
 import signal
 import subprocess
-import sys
-import tempfile
 import threading
 import time
 import unittest
 
 from test_toolsrunner import Home, git, write
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "board"))
-import progressstop  # noqa: E402
 
 LOOPS = ["pr-watch-queue", "pr-watch-bugs", "pr-watch-tools-runner", "pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog",
          "pr-watch-health"]
@@ -216,34 +212,6 @@ class Stop(Home):
         began = time.time()
         self.queue_sh('nap 600 "$S/STOPPED"')
         self.assertLess(time.time() - began, 5)
-
-
-class Reader(unittest.TestCase):
-    def setUp(self):
-        self.path = os.path.join(tempfile.mkdtemp(), "STOPPED")
-        self.addCleanup(lambda: os.path.exists(self.path) and os.remove(self.path))
-        self.was, progressstop.paths.STOPPED = progressstop.paths.STOPPED, self.path
-        self.addCleanup(lambda: setattr(progressstop.paths, "STOPPED", self.was))
-
-    def test_nothing_stopped(self):
-        self.assertIsNone(progressstop.stop())
-
-    def test_how_since_what_it_waits_for_and_when_it_ended(self):
-        write(self.path, "2026-10-07T18:02:11 after\nwaits: the tests job, on their items\n")
-        st = progressstop.stop()
-        self.assertEqual(st, {"how": "after", "since": "18:02", "waits": "the tests job, on their items", "ended": ""})
-        self.assertEqual(progressstop.words(st), "Stopping after the current items (pressed at 18:02): waits for the tests job, on their items.")
-        write(self.path, "2026-10-07T18:02:11 now\nwaits: a push or release under way\nended 2026-10-07T18:03:40\n")
-        st = progressstop.stop()
-        self.assertEqual(st, {"how": "now", "since": "18:02", "waits": "", "ended": "18:03"})
-        self.assertTrue(progressstop.words(st).startswith("Stopped by you at 18:03: nothing runs"))
-
-    def test_the_runners_own_stops_are_no_alarm(self):
-        why = {"item": "", "why": "it ended with no word of its own", "said": "", "time": "18:03"}
-        d = {"runner": {"running": False, "stopped": dict(why)}, "bugs": {"runner": {"state": "stopped", "stopped": dict(why)}},
-             "tools": {"runner": {"state": "stopped", "stopped": dict(why)}}}
-        progressstop.quiet(d)
-        self.assertEqual([d["runner"]["stopped"], d["bugs"]["runner"]["state"], d["tools"]["runner"]["state"]], [None, "off", "off"])
 
 
 if __name__ == "__main__":

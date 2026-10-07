@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.95.1 · 2026-10-07
 
 ### Plugin architecture, not lego: ARCHITECTURE.md and DECISIONS say what it is
 - **Changed** ARCHITECTURE.md and its rule in DECISIONS.md call PR Watch's shape by its usual name, a plugin

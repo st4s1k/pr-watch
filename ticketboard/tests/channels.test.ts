@@ -113,6 +113,7 @@ test('auto-rejoin leaves a watched channel alone', async ($, on) => {
   const { calls, clock } = stubs(on, { messages: JOINED, watching: [CHANNEL], store: saved })
   await start($)
   await command($)
-  await clock.advance(11 * 60 * 1000)
+  await clock.advance(30 * 1000)                  // three reads, each one followed by auto-rejoin's look
+  await settle(clock, () => false, 300)
   expect(calls.commands).toEqual([])
 })

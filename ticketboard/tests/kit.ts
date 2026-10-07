@@ -110,6 +110,12 @@ export async function settle(clock: { advance: (ms: number) => Promise<void> }, 
   for (let t = 0; t < ms && !done(); t += 10) await clock.advance(10)
 }
 
+// The text drawn, once the reads a timer started have finished: the clock moved on 10 ms at a time, at most `ms`
+export async function sees(ui: Pick<Ui, 'find'>, clock: { advance: (ms: number) => Promise<void> }, text: string | RegExp, ms = 500) {
+  for (let t = 0; t < ms && !(await ui.find({ type: 'Text', text })); t += 10) await clock.advance(10)
+  await has(ui, text)
+}
+
 // GitHub asked: the gh calls made so far (the reader caches them 30 s; a fresh read asks again)
 export const ghAsked = (calls: Calls) => calls.runs.filter((r) => r[0] === 'gh').length
 

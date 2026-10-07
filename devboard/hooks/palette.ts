@@ -2,7 +2,7 @@
 // dark and light, read from its binary), picked by the session's theme. Pure, no $.
 
 export type Rgb = { r: number; g: number; b: number }
-export type Palette = Record<'success' | 'successLo' | 'blue' | 'blueLo' | 'shine' | 'warning' | 'error' | 'track' | 'tick' | 'faint', Rgb>
+export type Palette = Record<'success' | 'successLo' | 'blue' | 'blueLo' | 'shine' | 'warning' | 'error' | 'track' | 'tick', Rgb>
 // A cell: its character and colour (null: the terminal's own), and for a bar what it is (body, dash, mark, gap)
 export type Cell = [string, Rgb | null, string?]
 
@@ -11,12 +11,12 @@ export const PALETTES: Record<'dark' | 'light', Palette> = {
   dark: {                                              // theme "dark": success, claudeBlue, permissionShimmer, …
     success: rgb(78, 186, 101), successLo: rgb(44, 120, 64), blue: rgb(147, 165, 255), blueLo: rgb(87, 105, 247),
     shine: rgb(207, 215, 255), warning: rgb(255, 193, 7), error: rgb(255, 107, 128), track: rgb(80, 80, 80),
-    tick: rgb(255, 255, 255), faint: rgb(153, 153, 153),
+    tick: rgb(255, 255, 255),
   },
   light: {                                             // theme "light"
     success: rgb(44, 122, 57), successLo: rgb(78, 166, 92), blue: rgb(87, 105, 247), blueLo: rgb(137, 155, 255),
     shine: rgb(51, 72, 220), warning: rgb(150, 108, 30), error: rgb(171, 43, 63), track: rgb(175, 175, 175),
-    tick: rgb(0, 0, 0), faint: rgb(102, 102, 102),
+    tick: rgb(0, 0, 0),
   },
 }
 

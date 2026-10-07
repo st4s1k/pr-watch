@@ -72,7 +72,7 @@ export const RUNNING: BoardData = {
   failing: [],
   watchdog: { running: true, doctors: 1, doctors_max: 3, last: '00:37 left for the maintainer: no result line' },
   usage: { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 40, pace: '20 % behind', gate_points: 5,
-    gate_open_from_used: 95, estimated: false },
+    gate_back: '', gate_opens: 'Sun 20:00', gate_free: false, estimated: false },
   sessions: {
     runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
     other: [

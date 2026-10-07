@@ -1,4 +1,5 @@
-// Usage against the gate (usage.py's line, kept a minute; gate.json, 15 points when there is none), the runners' pause
+// Usage against the gate (usage.py's line and its times, kept a minute or until gate.json changes; gate.json, 0 points
+// when there is none), the runners' pause
 // (by you, by the health check, a stale health check saying nothing), the fetch of main at most once a minute, and
 // Python's round.
 import { expect, test } from 'claude-code/testing'
@@ -9,20 +10,25 @@ import { held, usage } from '../hooks/reader/usage.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)
-const LINE = '18 % of this 5 h window (resets 14:20) · 76 % of the week (resets Mon 12 08:00) · calendar 27 %, 49 points ahead'
+const LINE = '18 % of this 5 h window (resets 14:20) · 76 % of the week (resets Mon 12 08:00) · calendar 27 %, 49 points ahead, '
+  + 'on pace again about Thu 14:20, no pause from Sun 20:00 (live, from Anthropic)'
 const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/python3' ? 'last 5 h 1.0 M\n' + line + '\n' : '')
 
-test("usage.py's line in numbers, with the gate's points; 15 points when gate.json is not there", async () => {
+test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
-    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_open_from_used: 78, estimated: false })
+    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_back: 'Thu 14:20', gate_opens: 'Sun 20:00', gate_free: false,
+    estimated: false })
   const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
-  expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 15, gate_on: true, estimated: true })
+  expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,
+    gate_back: '', gate_opens: '' })
+  const last = fakeIo({ now: NOW, runs: usagePy("5 % of this 5 h window · 98 % of the week · calendar 95 %, 3 % ahead, no pause now (the week's last 12 h)") })
+  expect(await usage(last, filesOf(last))).toMatchObject({ gate_free: true, gate_back: '', gate_opens: '' })
   const nothing = fakeIo({ now: NOW, runs: () => '' })
   expect(await usage(nothing, filesOf(nothing))).toBeNull()
 })
 
-test("usage.py runs at most once a minute: a younger line is kept, an older one read again", async () => {
+test("usage.py runs at most once a minute: a younger line is kept, an older one or one older than gate.json read again", async () => {
   const kept = STATE + '/.progress-usage'
   const young = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week' }, mtimes: { [kept]: NOW.getTime() - 30000 } })
   expect((await usage(young, filesOf(young)))?.week).toBe(2)
@@ -30,6 +36,9 @@ test("usage.py runs at most once a minute: a younger line is kept, an older one 
   const old = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week' }, mtimes: { [kept]: NOW.getTime() - 90000 } })
   expect((await usage(old, filesOf(old)))?.week).toBe(76)
   expect(old.files[kept]).toBe(LINE)
+  const moved = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week', [STATE + '/gate.json']: '{"points": 3}' },
+    mtimes: { [kept]: NOW.getTime() - 30000, [STATE + '/gate.json']: NOW.getTime() - 10000 } })   // the box wrote after it
+  expect((await usage(moved, filesOf(moved)))?.week).toBe(76)
 })
 
 test('the pause: by you, by the health check while it is red, and nothing from a health check older than 5 min', async () => {

@@ -10,16 +10,11 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
-   devboard upon start run /rename pr-watch-dev?", "I know it could connect to a session automatically, with a
-   command, so I think this is possible". On session.start in ~/Workspace/pr-watch or pr-watch-tools it runs the
-   rename ($.command.run); a second session there becomes pr-watch-dev-2, so messages from other sessions find the
-   board's session by name.
-2. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
+1. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
    there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
    the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
    ui.close): test what the close does as a plain function instead.
-3. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
+2. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
    button, which would also be a graceful shutdown of all devboard operations and sessions, different from pause ...
    Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to this. The header: [ Pause ] [ Stop ];
    Stop asks "Stop now" · "After the current items" · "Cancel". Stop now: every runner session ends (not kept for a
@@ -29,10 +24,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    run-queue.sh start, interrupted items build again from scratch. Kept: the queues, the inbox, the logs, the
    branches of interrupted builds. Never touched: the maintainer's interactive sessions. Commands run-queue.sh
    stop-all [now|after] and start; tests with fake tmux and claude, never the live loops.
-4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+3. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+4. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -77,3 +72,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   maintainer". runner/common.sh holds what the runners share. The board: "tools runner" on the states line, its own
   settings line, "built by the tools runner", "devboard updated to <v>" once after it reloads itself. Built by hand,
   the last one so.
+- **The board names its session pr-watch-dev when it starts.** *(S · feature)* 3e15468: A second after an interactive
+  session starts in ~/Workspace/pr-watch or pr-watch-tools, the dev board runs /rename pr-watch-dev, so messages from
+  other sessions find it by name (devboard 1.7.0, hooks/sessionname.ts). It reads Claude Code's own session records
+  (~/.claude/sessions), counts only sessions whose process still runs, and takes the first free name: a second session
+  there becomes pr-watch-dev-2, a third pr-watch-dev-3. A session already named so (a reload, a resume) or named by hand
+  keeps its name. The maintainer sees "Session renamed to: pr-watch-dev" in the transcript; the board reloads by itself,
+  and the reload names the sessions open now, except one named by hand. Tests cover the free name, the kept names, a
+  crashed session's record, a service repo and a claude -p session; the slow toasts test now has 10 s.

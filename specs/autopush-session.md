@@ -34,6 +34,14 @@ review", §11): the fix is folded into the PR's one commit with the same subject
    a force push" gone, with the maintainer's words), docs, README and the tour where they say pr-watch commits or
    pushes.
 
+6. **Replies go up with the push.** The maintainer, on the Post button: "why doesn't it auto reply? do we need
+   another toggle?", then "yes" to: no new switch. With Auto-push on, once the push is seen, your session posts its
+   drafted reply to each comment that push fixed, through the same path as Post (once, the timed-out guard, the
+   comment answered at once); the message names that command. The line reads "fixed, pushed 4a1b2c3 · replied". A
+   "not changed" reply keeps Post: a no to a teammate goes out only on your click. Off: Post as now. pr-watch and your
+   session never resolve a thread. Replaces "your session never posts or resolves it itself" for fixed comments
+   (DECISIONS.md, teammates' comments).
+
 No personal or company strings: the code and the message never name ticket-workflow or a commit style.
 
 ## Out of scope
@@ -50,3 +58,6 @@ built on a rebased one) is unchanged.
 - The message your session gets names the findings and comments and no commit message or git command; it is sent
   once per read work, and not while a hold stands.
 - `push-fixes` writes nothing: no commit, no push, exit 0, its line says to push your own way.
+- With Auto-push on, after the push is seen, the message tells your session to post the replies of the fixed comments
+  through Post's path; the line reads "fixed, pushed <sha> · replied"; a "not changed" reply is not in the message and
+  keeps Post; with Auto-push off nothing changes.

@@ -10,6 +10,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **Release notes are written to the writing-std skill.** *(S · docs)* The maintainer (2026-10-08): "I expect the
+   release notes to be in a technical understandable format as well", then "release notes should use writing-std
+   skill". runner/prompt.md step 5: the CHANGELOG section is written to the writing-std skill of the build it ships
+   (`../pr-watch-dev/skills/writing-std/SKILL.md`). Its first bullet says what changes for the user, or "Nothing
+   changes for you" for a test-only or internal fix; commands, settings, files and versions stay exact, in
+   backticks; the tag format stays. ship.py runs `../pr-watch-dev/skills/writing-std/check.py` on the section (exit 1
+   while a sentence is over 25 words) and refuses it, writing nothing and naming the line, as it does an untagged
+   bullet. Past sections are not checked. Tests: a 26-word sentence is refused, a 25-word one passes, an untagged
+   bullet is still refused. Example, settled: "### Fixed a failing test of approving again after the lock" then
+   "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
+   because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart." Once it is live,
+   the pr-watch-dev session adds one line to the format note at the top of PR Watch's CHANGELOG.md: each entry is
+   written to the writing-std skill.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

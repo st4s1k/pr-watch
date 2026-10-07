@@ -217,7 +217,27 @@ class Carry(unittest.TestCase):
         self.found = [session("main", "/work/api-main")]
         self.run_once()
         self.assertEqual(self.sent, [])
-        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []), {"state": "none", "branch": BRANCH})
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []),
+                         {"state": "none", "branch": BRANCH, "waits": 0, "others": []})
+
+    def test_with_none_on_the_branch_the_sessions_in_the_repo_on_another_branch_are_named_with_theirs(self):
+        """The maintainer, on "No Claude session on <branch>" beside sessions busy in the repo's folder: "why is nothing
+        happening". The note next to Auto-fix names them, each with its branch; never another repo's nor pr-watch's."""
+        found = [session("main", "/work/api-main"), session("web", "/work/web"), session("", "/work/api-main"),
+                 session("review", "/work/api-main", pr_watch=True), session("runner", "/work/api-main", headless=True)]
+        others = devsession.elsewhere(self.config, "api", BRANCH, found, self.look)
+        self.assertEqual(others, [{"name": "main", "branch": "main"}, {"name": "an unnamed session", "branch": "main"}])
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
+                         {"state": "none", "branch": BRANCH, "waits": 2, "others": others})
+        self.assertEqual(devsession.elsewhere(self.config, "api", BRANCH, [session("API-12")], self.look), [],
+                         "one on the PR's branch is not elsewhere")
+        self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
+                         "no branch known: nobody is on another one")
+        self.assertNotIn("others", devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2),
+                         "a session on the branch is told: nobody else is named")
+        autofix.put(self.config, "api", 199, False, "test")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
+                         {"state": "off", "branch": BRANCH}, "Auto-fix off: no note, so nobody named")
 
     def test_a_claude_code_without_messaging_gets_no_send_the_hooks_way(self):
         self.found = [session("API-12", messaging=False)]

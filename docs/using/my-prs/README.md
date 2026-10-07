@@ -93,7 +93,8 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   (*"2 earlier"*).
 - While findings are open the card ends with *"The next private review starts after a push."* (with the repo's Auto
   review off: *"After a push, Review now starts the next private review."*). The review reads GitHub, so a fix only
-  on your Mac is one it cannot see.
+  on your Mac is one it cannot see. With the PR's Auto-fix on and no session on its branch, the note of what waits
+  for one (below) stands there instead.
 
 ## Findings reach your session by themselves, PR by PR
 
@@ -121,8 +122,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   of the review, through Claude Code's own session messaging. One line on the card, under the review's steps, says
   *"Telling API-12 (busy) · told 22:32 · Stop telling"* (it is told so; **Tell API-12 again** sends the open findings
   once more). Several on the branch: the one with the most recent discussion is told, and the line lists only those,
-  each with its latest request, to pick another. None: *"No Claude session on feature/retry: the next one you open
-  there is told at its first prompt"*. With the PR's Auto-fix off the line shows only once something was sent.
+  each with its latest request, to pick another. None: no line; next to the PR's Auto-fix, *"The finding waits for
+  a session on feature/retry; the first one you open there gets it."* (*"The 2 findings wait"* when several are open;
+  one gone to you waits for nobody), then your sessions open in the repo on another branch, each with its branch:
+  *"Other sessions in api: API-7 on main."* With the PR's Auto-fix off the line shows only once something was sent,
+  and there is no note.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Next to Auto-fix, the card says the finding waits for a session on the PR's branch
+- **Changed** With a PR's Auto-fix on and no Claude session on its branch, the note next to the switch says "The
+  finding waits for a session on <branch>; the first one you open there gets it." ("The 2 findings wait"), in place
+  of what starts the next review. The telling line "No Claude session on <branch>" is gone.
+- **Added** The note names your sessions open in the repo on another branch, each with its branch ("Other sessions
+  in api: API-7 on main"), so a busy repo no longer reads as the PR's session at work.
+
 ## v1.95.1 · 2026-10-07
 
 ### Plugin architecture, not lego: ARCHITECTURE.md and DECISIONS say what it is

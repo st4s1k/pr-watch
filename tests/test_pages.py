@@ -1137,7 +1137,9 @@ class Pages(unittest.TestCase):
         """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
         under it on the card". One line per message, "<who> · <time> · <text>", newest last, folded past 3; its text
         as written, its code a code block, a diff one line that opens to it, one past 6 lines folded with Show all; a
-        question waiting for the review's answer says so; one line says which session pr-watch tells."""
+        question waiting for the review's answer says so; one line says which session pr-watch tells, and with none on
+        the PR's branch the note next to Auto-fix says what waits for one, in place of what starts the next review
+        (the maintainer, on "No Claude session on <branch>": "why is nothing happening")."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1187,9 +1189,24 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#finding-api-199-f3 .twait').textContent"),
                          f"waiting for the review's answer since {at(6)} · the review's session ended: your session's "
                          "next message opens it again", "a question, late, says why")
-        self.assertEqual(page.js("document.querySelector('.minecard .tellline').textContent"),
-                         "No Claude session on feature/retry: the next one you open there is told at its first prompt",
-                         "who pr-watch tells: none is open on the PR's branch in this sandbox")
+        self.assertEqual(page.js("document.querySelector('.minecard .foot .waitnote').textContent"),
+                         "The 2 findings wait for a session on feature/retry; the first one you open there gets it.",
+                         "none is open on the PR's branch in this sandbox: the note next to Auto-fix says what waits")
+        self.assertEqual(page.js("[document.querySelectorAll('.minecard .tellline').length, "
+                                 "document.querySelectorAll('.minecard .pushhint').length]"), [0, 0],
+                         "no telling line saying nobody is told, and the note stands in place of the next review's")
+        self.assertEqual(page.js("document.querySelector('.minecard .foot .fixslot').nextElementSibling.className"),
+                         "waitnote", "right after the switches")
+        note = lambda tell: page.js(f"tellingUi.note({json.dumps({'repo': 'api', 'thread': {'tell': tell}})})")  # noqa: E731
+        none = {"state": "none", "branch": "feature/retry", "waits": 1, "others": [
+            {"name": "API-7", "branch": "main"}, {"name": "API-9", "branch": "main"}, {"name": "API-3", "branch": "fix/<a>"}]}
+        self.assertEqual(note(none), '<span class="waitnote">The finding waits for a session on feature/retry; the first '
+                         'one you open there gets it. Other sessions in api: API-7, API-9 on main; API-3 on fix/&lt;a&gt;.'
+                         '</span>', "one finding; the sessions in the repo on another branch named with their branch")
+        self.assertEqual([note(dict(none, state="off")), note(dict(none, waits=0)),
+                          note({"state": "telling", "branch": "feature/retry", "name": "API-12"})], ["", "", ""],
+                         "no note with Auto-fix off, with nothing that waits (marked, or gone to you), or with a "
+                         "session told")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open], "
                                  ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),

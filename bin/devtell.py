@@ -268,17 +268,18 @@ def press(config, repo_name, number, do, session, name=None):
     return True, PRESSES[do].format(name=name or "that session")
 
 
-def card(config, repo_name, number, branch, sessions):
-    """The card's telling line: {state, branch, name, session, busy, since, told, sessions}. state: "off" (the PR's
-    Auto-fix off: nothing by itself), "none" (no session on the branch), "telling", "stopped" (Stop telling), "no
-    messaging" (a Claude Code without it: the hook tells it at its next prompt). sessions: the picker's rows, each
-    with its latest request, only when several are on the branch (sessions: devsession.on_branch(); ordered as the run
-    orders them)."""
+def card(config, repo_name, number, branch, sessions, others=(), waits=0):
+    """The card's telling line: {state, branch, name, session, busy, since, told, sessions, waits, others}. state:
+    "off" (the PR's Auto-fix off: nothing by itself), "none" (no session on the branch: the note next to Auto-fix says
+    that `waits` open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another
+    branch: devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it:
+    the hook tells it at its next prompt). sessions: the picker's rows, each with its latest request, only when
+    several are on the branch (sessions: devsession.on_branch(); ordered as the run orders them)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     sessions = devsession.ordered(sessions, tell.get("pick"), (tell.get("told") or {}).get("session"))
     shown = {"state": "off" if not auto else "none", "branch": branch or "its branch"}
     if not sessions:
-        return shown
+        return dict(shown, waits=waits, others=list(others)) if auto else shown
     target, told = sessions[0], tell.get("told") or {}
     shown.update(name=target["name"] or "an unnamed session", session=target["session"], busy=target["busy"],
                  since=target["since"], told={key: told.get(key) for key in ("at", "what", "status", "notice")}

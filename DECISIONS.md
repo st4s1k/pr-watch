@@ -518,8 +518,10 @@ shipped is in `CHANGELOG.md`.
   told with no press (the open findings first, then each new review's result, a mark you set on the card, and each
   message the review writes to it), and one line on its card says "Telling API-12 (busy) · told 12:41 · Stop
   telling". Several: the one whose log was written last is told, and the line lists only those, it first, to pick
-  another (kept for that PR while it is on the branch). None: nothing is sent, the line says so, and the hook tells
-  the next one at its first prompt.
+  another (kept for that PR while it is on the branch). None: nothing is sent and the hook tells the next one at its
+  first prompt; no telling line, but a note next to the PR's Auto-fix, in place of what starts the next review: "The
+  finding waits for a session on <branch>; the first one you open there gets it." ("The 2 findings wait"), then the
+  sessions in the repo's clones on other branches, each with its branch ("Other sessions in api: API-7 on main").
   A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
   <name> again" sends the open findings once more (also after a message held or not delivered). Each message is built
   from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
@@ -533,6 +535,9 @@ shipped is in `CHANGELOG.md`.
   discussion". Seen on a PR (2026-10-05): its channel reopened with a new finding and the review joined at once, but
   the dev session heard nothing for 4.5 h. A message between two sessions was tested on 2026-10-05: delivered at
   once, no approval.
+  The note: on a card whose line read "No Claude session on <branch>: the next one you open there is told at its first
+  prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
+  happening", "autofix why did I toggle it? what's the point?", then "yes" to the note's words next to the switch.
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
@@ -1425,6 +1430,9 @@ shipped is in `CHANGELOG.md`.
   card's amber needs your call, its gallery states; `ui/autofix/`: the switch beside Auto-fix and the line under the
   findings; the tour's words): the header's link shows at once on every page and in the panel, and a component is
   always served until the card moves out (its own item).
+  And by about 1.5 KB for the note next to Auto-fix of what waits for a session on the PR's branch (`ui/telling/`:
+  its words and the sessions on other branches, the card's empty line moved out of index.html; the tour's words):
+  "No Claude session on <branch>" read as if nothing went on.
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

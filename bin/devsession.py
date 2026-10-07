@@ -62,10 +62,30 @@ def on_branch(config, repo_name, branch, found, look=None):
     if not found or not branch:
         return []
     look = look or (lambda folder: place(config, folder))
-    there = [one for one in found if not one.get("pr_watch") and not one.get("headless") and one.get("session")
-             and one.get("cwd") and look(one["cwd"]) == (repo_name, branch)]
+    there = [one for one in yours(found) if look(one["cwd"]) == (repo_name, branch)]
     return [{key: one.get(key) for key in ("session", "name", "cwd", "busy", "since", "messaging")}
             for one in sorted(there, key=recent, reverse=True)]
+
+
+def elsewhere(config, repo_name, branch, found, look=None):
+    """[{name, branch}] of the sessions in a clone of the repo on another branch than `branch`, the most recent
+    discussion first: the card's note next to Auto-fix names them, so a busy repo does not read as the PR's session."""
+    if not branch:
+        return []
+    look, there = look or (lambda folder: place(config, folder)), []
+    for one in yours(found):
+        repo, at = look(one["cwd"])
+        if repo == repo_name and at != branch:
+            there.append(dict(one, branch=at))
+    return [{"name": one["name"] or "an unnamed session", "branch": one["branch"] or "no branch"}
+            for one in sorted(there, key=recent, reverse=True)]
+
+
+def yours(found):
+    """The sessions of the list a person runs: never one pr-watch started (its reviews, its messenger, the runner's
+    headless builds), each with its folder. found: presence.sessions(), or None."""
+    return [one for one in found or [] if not one.get("pr_watch") and not one.get("headless") and one.get("session")
+            and one.get("cwd")]
 
 
 def ordered(sessions, *first):

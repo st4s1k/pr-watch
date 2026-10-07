@@ -1,10 +1,11 @@
 // Starting a ticket's workflow from the board, asked first (the maintainer, 2026-10-07: "what if I want to start working
 // on a ticket, it should trigger the ticket workflow", then "I want a confirmation dialog in this case, so that I won't
 // start a ticket workflow by accident on the wrong ticket"). Asked for: a Stories row with no branch yet, a key typed in
-// the Stories view's box, a key given to /ticketboard that has no story folder. Start shows the story ("Starting" until
-// its export is saved) and runs /ticket-workflow start KEY, whose skill first checks what is already done; "Show the
-// board only" shows it without the skill. Only the person's answer starts the skill: the skill opens the board, and the
-// board never starts the skill by itself. The question waits on this file's timer, since a hook may not wait on a person.
+// the Stories view's box, a key given to /ticketboard that has no story folder. Start names the session, shows the
+// story ("Starting" until its export is saved), then runs /ticket-workflow start KEY, whose skill first checks what is
+// already done; "Show the board only" shows it without the skill. Only the person's answer starts the skill: the skill
+// opens the board, and the board never starts the skill by itself. The question waits on this file's timer, since a
+// hook may not wait on a person.
 import type { EngineInterface, On } from 'claude-code'
 import type { StoryRow } from './model.ts'
 import { board, PANE, wire } from './state.ts'
@@ -16,12 +17,13 @@ export const START = 'Start the workflow'
 export const SHOW = 'Show the board only'
 export const CANCEL = 'Cancel'
 
-// The question for a key, and its answers: a key with no story folder has no board to show yet. Pure.
+// The question for a key, and its answers, Start last so that a quick Enter never starts one; a key with no story
+// folder has no board to show yet. Pure.
 export function question(key: string, stories: readonly StoryRow[]): { text: string; options: string[] } {
   const s = stories.find((x) => x.key === key)
   return s
-    ? { text: `Start the ticket workflow for ${key} (${s.title})?`, options: [START, SHOW, CANCEL] }
-    : { text: `Start the ticket workflow for ${key}, which has no story folder yet?`, options: [START, CANCEL] }
+    ? { text: `Start the ticket workflow for ${key} (${s.title})?`, options: [CANCEL, SHOW, START] }
+    : { text: `Start the ticket workflow for ${key}, which has no story folder yet?`, options: [CANCEL, START] }
 }
 
 const stories = () => (board.data && board.data.stories) || []
@@ -36,7 +38,15 @@ async function ask($: EngineInterface, key: string) {
   }
   if (answer === SHOW) return wire.pick(key)
   if (answer !== START) return
-  if (stories().some((x) => x.key === key)) await wire.pick(key)
+  // First the session's name, then the skill (the maintainer, 2026-10-07: "the rename should go before ticket workflow
+  // command, first thing"): both wait for an idle session, in order. With no story folder, the key until the number is read.
+  const s = stories().find((x) => x.key === key)
+  const name = (s && /^([A-Z][A-Z0-9]*-\d+):/.exec(s.title)?.[1]) || key
+  if (name !== board.named) {
+    board.named = name
+    await $.command.run({ command: 'rename', args: name }).catch((err) => $.ui.toast('/rename ' + name + ' did not run (' + message(err) + ').'))
+  }
+  if (s) await wire.pick(key)
   else {
     board.pinned = key
     board.starting = key

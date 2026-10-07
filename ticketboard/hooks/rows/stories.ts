@@ -65,7 +65,7 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
     'Until you pick one, the board shows the story of the checked-out branch. A story with no branch yet, or a key ' +
     'typed above, asks before it starts the ticket workflow.', w)
     .forEach((text, i) => rows.push({ key: 'st-hint-' + i, segs: [T(text, { d: true })] }))
-  const btns: Seg[] = [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }]
+  const btns: Seg[] = data.ok ? [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }] : []
   if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'back to branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
   btns.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]

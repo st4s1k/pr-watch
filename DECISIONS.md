@@ -159,3 +159,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   git and GitHub…", then draws the board; a pick that finds no board goes back to the stories. The reader runs gh 4 at
   a time (was 1), lists every neighbouring repo's refs with one `find` (was one per repo), keeps whether a test is in a
   commit for a day, and looks the other sessions up in parallel: API-013 cold 17 s → 8 s, warm 2.2 s → 0.5 s.
+- **0.22.0 a chosen story names the session** (the maintainer: "choosing a ticket in the board automatically renames
+  the session with /rename to the parent ticket number", then "it's just a command"): after a pick, Follow branch,
+  `/ticketboard KEY` or the open tool shows a story, the board runs `/rename <story key>` through `$.command.run`, the
+  story's key also for a subtask key. Once per story while the module is loaded, so a second pick of the same story
+  adds no line to the transcript. Opening the board without a choice, and a kept pick restored after a reload, rename
+  nothing. It runs from a timer, after the hook, because `$.command.run` refuses inside a hook the command waits on.

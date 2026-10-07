@@ -1,10 +1,8 @@
 // ticketboard: the ticket-workflow skill's progress for one story, in a pane (/ticketboard [key], or the
 // mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
-// is picked (the Stories view, the command, the tool); the pick is kept for the session. Every fact comes from
-// the reader (reader/); lines.ts lays it out, components/ draw it. Open, the pane asks GitHub every 30 s (Refresh: at once)
-// and reads the local files every 10 s; closed, one read a minute for the status line. Only in an interactive session
-// in a service repo; read only. The board's own events are here (the validator follows $ within one file); the talks
-// (talk.ts), the channels (channels.ts) and the Jira read (jira.ts) have hooks of their own.
+// is picked (the Stories view, the command, the tool); the pick is kept for the session and names it. Every fact comes
+// from the reader (reader/); lines.ts lays it out, components/ draw it; timing.ts says how often it reads. The board's
+// own events are here (the validator follows $ within one file); talk.ts, channels.ts and jira.ts have hooks of their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
@@ -94,10 +92,13 @@ async function spinFrame($: EngineInterface) {
   }
 }
 
-// The story picked in this session, kept in $.store under pick:<session id> ('' follows the branch), so a reload or a
-// resume keeps it (the maintainer, 2026-10-07: "persist the state of the opened story, it resets to branch by default")
+// The story picked in this session: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a
+// resume, and the session named after it by /rename, once per story, after the hook the command waits on (the maintainer,
+// 2026-10-07: "persist the state of the opened story"; "renames the session with /rename to the parent ticket number")
 const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 async function keepPick($: EngineInterface) {
+  const story = board.data && board.data.ok && board.data.story.key !== board.named ? (board.named = board.data.story.key) : ''
+  if (story) $.clock.after(0, () => $.command.run({ command: 'rename', args: story }).catch(() => {}))
   if (!sessionOf()) return
   try {
     await $.store.set('pick:' + sessionOf(), board.pinned)
@@ -121,9 +122,8 @@ async function restorePick($: EngineInterface) {
   return true
 }
 
-// Show a story picked in the Stories view; '' or the checked-out branch's own story follows the branch again. A pick
-// holds until the next pick or back to branch: sessions sharing one folder switch its branch, so a checkout may be
-// another session's. A story with no board keeps the view and the pick as they were, and says why.
+// Show a story picked in the Stories view; '' or the branch's own story follows the branch. A pick holds until the next
+// (sessions sharing a folder switch its branch). A story with no board keeps the view and the pick, and says why.
 async function pick($: EngineInterface, key: string) {
   const stories = (board.data && board.data.stories) || []
   const s = stories.find((x) => (key ? x.key === key : x.this))

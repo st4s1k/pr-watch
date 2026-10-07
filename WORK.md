@@ -12,5 +12,6 @@ in progress: pick from Open.
   ask it when unsure.
 - Slack: thread links only. Reading replies needs a Slack token; the maintainer has not decided (asked 2026-10-06).
 - Offered, not chosen: Claude starting the other repo's session itself (tmux) when none runs.
-- check.sh's "ALL CHECKS PASSED" stays until pr-watch-dev changes create-mod's check line (told 2026-10-07, with the
-  writing standard's 0.25.0); then follow it.
+- check.sh's "ALL CHECKS PASSED" stays. If it ever changes, pr-watch-dev changes create-mod and the devboard first,
+  then tells this session (agreed 2026-10-07; the board's three writing exceptions are now general rules in
+  pr-watch-tools specs/writing-std.md, "Where a rule gives way").

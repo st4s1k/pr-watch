@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.94.0 · 2026-10-07
 
 ### Auto-fix pushes once everything is settled; what waits for your call shows plainly.
 - **Added** Push by itself, beside a My PRs card's Auto-fix and on by default. Once every finding is settled, your

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.101.0 · 2026-10-07
 
 ### A failing check gets a short pass that investigates it and suggests a fix
 - **Added** A check that fails on a PR (others' and yours, required or not) gets one short pass per check and head,

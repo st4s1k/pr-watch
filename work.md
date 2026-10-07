@@ -55,10 +55,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
      never a request to the maintainer.
    - The watchdog has no item to finish: it restarts itself on new files at once, so this goes live without waiting
      for the lanes (today's restart waits for the hung lane).
+   - The watchdog knows the maintainer's intent: runner/charter.md opens the prompt of every session the runners
+     start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
+     memory, but something a watchdog knows".
    Tests: a failed release gets a doctor and is cut again; a ship process with no log line shows its Check running;
    a Check at 4 h is a hang and gets one doctor; a
    Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
-   watchdog's code changing restarts the watchdog.
+   watchdog's code changing restarts the watchdog; each runner prompt starts with charter.md.
 
 ## Done
 

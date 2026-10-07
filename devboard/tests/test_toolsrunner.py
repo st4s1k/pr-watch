@@ -167,6 +167,15 @@ class Home(unittest.TestCase):
         except OSError:
             return ""
 
+    def bare_path(self):
+        """PATH with the fakes and the system's own folders: no node on it."""
+        bare = os.path.join(self.home, "bin") + ":/usr/bin:/bin"
+        if shutil.which("node", path=bare):
+            self.skipTest("a node in /usr/bin or /bin")
+        if any(os.path.exists(p) for p in ("/opt/homebrew/bin/node", "/usr/local/bin/node")):
+            self.skipTest("a node from Homebrew comes before nvm's")
+        return bare
+
 
 class Built(Home):
     def test_an_item_is_built_in_its_worktree_checked_merged_and_put_under_done(self):

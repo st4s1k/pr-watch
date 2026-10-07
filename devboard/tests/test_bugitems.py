@@ -1,7 +1,7 @@
-"""The tests job's bug items from bash: queue_bugs and queue_flakes (run-queue.sh) run by node (runner/ts/bugitems.ts)
-with the real queue-add.py: each failed test an item in inbox/bugs/, its line in queue.log as the board reads it,
-tests-job.json, flaky.log, a test queued already, a refused item, a queue-add.py that cannot start, a lane's TAG, a
-log that is not there, no runner folders. The part itself, on a made-up world: runner/ts/tests/bugitems.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the live state/.
+"""The tests job's bug items from bash: queue_bugs (run-queue.sh) and ts queue-flakes (the suite's own call, now in
+runner/ts/suite.ts) run by node (runner/ts/bugitems.ts) with the real queue-add.py: each failed test an item in
+inbox/bugs/, its line in queue.log as the board reads it, tests-job.json, flaky.log, a test queued already, a refused
+item, a queue-add.py that cannot start, a lane's TAG, a log that is not there, no runner folders. The part itself, on a made-up world: runner/ts/tests/bugitems.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -67,7 +67,7 @@ class BugItems(Home):
         self.assertRegex(self.log(), SAID + r"  tests v1\.2\.1: test_x\.A\.test_a already queued$")
 
     def test_a_flake_goes_in_flaky_log_and_becomes_an_item(self):
-        self.run_queue(f'queue_flakes abc1234def "{self.suite}"')
+        self.run_queue(f'ts queue-flakes abc1234def "{self.suite}"')
         self.assertRegex(read(os.path.join(self.t, "state", "flaky.log")),
                          r"^\d{4}-\d\d-\d\d \d\d:\d\d abc1234 test_x\.A\.test_a\n$")     # the class and the check: no test
         items = self.items()
@@ -75,7 +75,7 @@ class BugItems(Home):
         self.assertTrue(items["01-flaky-test_a.item"].startswith("**test_a passes every time.** *(S · bug)* Flaky: it "
                                                                  "failed in the full run of abc1234 on "))
         self.assertRegex(self.log(), SAID + r"  flaky test_a: bugs place 1 of 1: ")
-        self.run_queue(f'queue_flakes abc1234def "{self.suite}"')
+        self.run_queue(f'ts queue-flakes abc1234def "{self.suite}"')
         self.assertRegex(self.log(), r"  flaky test_a: already queued")
         self.assertEqual(len(read(os.path.join(self.t, "state", "flaky.log")).splitlines()), 2)
 
@@ -94,7 +94,7 @@ class BugItems(Home):
 
     def test_a_queue_add_that_cannot_start_is_said(self):
         os.chmod(os.path.join(self.t, "runner", "queue-add.py"), 0o644)
-        self.run_queue(f'queue_flakes abc1234 "{self.suite}"')
+        self.run_queue(f'ts queue-flakes abc1234 "{self.suite}"')
         self.assertRegex(self.log(), SAID + r"  flaky test_a: Error: spawnSync .*queue-add\.py EACCES$")
 
     def test_a_lanes_tag_starts_its_lines(self):

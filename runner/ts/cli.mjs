@@ -3,14 +3,18 @@
 //   node cli.mjs tests-state <file> <state> [tag] [detail]   tests-job.json after that step of the tests job
 //   node cli.mjs queue-bugs <tag> <suite log>     each test that fails alone too: a bug item (at most 8)
 //   node cli.mjs queue-flakes <sha> <suite log>   each test that passed alone: flaky.log, a bug item
-// The last two read the runner's folders from the environment, as ts passes them. A wrong call says how and exits 2.
+//   node cli.mjs tests-job                        the tests job, until Stop: the full suite on each new release tag
+// The last three read the runner's folders from the environment, as ts passes them. A wrong call says how and exits 2.
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs, queueFlakes } from './bugitems.ts'
 import { isTestsJobStep, TESTS_JOB_STEPS } from './testsjob.ts'
+import { testsJob } from './testsloop.ts'
+import { testsWorld } from './testsworld.mjs'
 import { bugWorld, folders, logLines, testsState } from './world.mjs'
 
 const USAGE = ['usage: node cli.mjs tests-state <file> <' + TESTS_JOB_STEPS.join('|') + '> [tag] [detail]',
-  '       node cli.mjs queue-bugs <tag> <suite log>', '       node cli.mjs queue-flakes <sha> <suite log>'].join('\n')
+  '       node cli.mjs queue-bugs <tag> <suite log>', '       node cli.mjs queue-flakes <sha> <suite log>',
+  '       node cli.mjs tests-job'].join('\n')
 
 const args = process.argv.slice(3)
 const wrong = () => {
@@ -34,6 +38,10 @@ switch (process.argv[2]) {
     else queueFlakes(bugWorld(folders()), what, failed)
     break
   }
+  case 'tests-job':
+    if (args.length) wrong()
+    testsJob(testsWorld(folders()))
+    break
   default:
     wrong()
 }

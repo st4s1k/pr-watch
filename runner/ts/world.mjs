@@ -1,5 +1,6 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
-// and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO.
+// and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO,
+// TEST. The tests job's own world: testsworld.mjs.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -16,7 +17,7 @@ const readJson = (path) => {                         // none or bad JSON: undefi
   }
 }
 
-const readText = (path) => {                         // none: ''
+export const readText = (path) => {                  // none: ''
   try {
     return readFileSync(path, 'utf8')
   } catch {
@@ -34,7 +35,7 @@ const writeWhole = (path, data) => {                 // never half a file: the b
 export const testsState = (file, step, tag, detail) =>
   writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
 
-const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
+export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
 const gitShow = (folder, what) => spawnSync('git', ['-C', folder, 'show', what], { encoding: 'utf8' }).stdout ?? ''
 
@@ -47,10 +48,18 @@ const items = (folder) => {                          // the inbox's item files, 
 }
 
 // The runner's folders, from the environment; one missing: the part was not called through ts
+export const FOLDERS = ['T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST']
 export function folders(env = process.env) {
-  const missing = ['T', 'S', 'LOG', 'DEV', 'REPO'].filter((k) => !env[k])
+  const missing = FOLDERS.filter((k) => k !== 'TAG' && !env[k])
   if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
-  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO }
+  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO, test: env.TEST }
+}
+
+// A queue.log line, as common.sh's say: in queue.log and on the tmux pane
+export const sayer = (f) => (line) => {
+  const text = `${ymdhm(new Date())} ${f.tag}${line}`
+  appendFileSync(f.log, text + '\n')
+  console.log(text)
 }
 
 // The World of runner/ts/bugitems.ts
@@ -68,11 +77,7 @@ export function bugWorld(f) {
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },
-    say: (line) => {                                 // as common.sh's say: in queue.log and on the tmux pane
-      const text = `${ymdhm(new Date())} ${f.tag}${line}`
-      appendFileSync(f.log, text + '\n')
-      console.log(text)
-    },
+    say: sayer(f),
     testsJob: (step, tag, test) => testsState(join(f.s, 'tests-job.json'), step, tag, test),
     flakyLog: () => readText(flakyLog),
     flaky: (line) => appendFileSync(flakyLog, line),

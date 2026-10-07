@@ -1,6 +1,6 @@
 // The failed tests and checks in a suite log, as tests/run.sh writes it: the same reading as runner/failed-tests.py,
-// which the runner still uses to name them in queue.log (a change to one goes to the other, until the runner is
-// TypeScript; its bug items read them here already: failedLines, runner/ts/bugitems.ts).
+// which ship's park still uses (a change to one goes to the other, until the runner is TypeScript; the tests job reads
+// them here already: failedLines, runner/ts/suite.ts and bugitems.ts).
 // A test: a "FAIL: " or "ERROR: " head, the traceback, then the exception's line, the first after the traceback that
 // starts at the left. A check of tests/run.sh that is no test: its "== <name>" section ends in "FAIL <words>", with
 // the file:line places it names. Names may hold any letter, as Python's \w; Python's own rules for rare control

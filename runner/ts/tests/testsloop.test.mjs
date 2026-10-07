@@ -1,0 +1,125 @@
+// The tests job's loop (runner/ts/testsloop.ts) on a made-up world: Stop ends it, a tag tested already or none is idle,
+// Pause holds a new tag, a release that passed or failed (its failures queued, or left to a newer release's run), a run
+// the Mac slept through again at once, a release not checked out, a step after the suite that fails, a nap between
+// looks. The bash side: devboard/tests/test_testsjob.py. Run by
+// node's own test runner (devboard/check.sh runner):
+//   node --test runner/ts/tests/*.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { NAP, testsJob, testsLook } from '../testsloop.ts'
+
+const D = '-'.repeat(70)
+const E = '='.repeat(70)
+const PASSED = ['ALL CHECKS PASSED (Ran 900 tests)']
+// A full run where test_a failed; its rerun alone failed too
+const FAILED = ['== tests', E, 'FAIL: test_a (tests.test_x.A)', D, 'Traceback (most recent call last):', 'AssertionError: no',
+  '', '== failed: test_x', 'Ran 900 tests in 500s', 'SOME CHECKS FAILED']
+const AGAIN = [...FAILED.slice(0, 7), 'Ran 1 test in 1s', 'SOME CHECKS FAILED']
+
+// A made-up world: the tags it gives one after another (the last stays), the runs' outputs (none left: passed), the
+// sleep each run held, Stop pressed after <stopAfter> naps; what it said, the tests job's steps, the naps, the items,
+// the tag tested last (done)
+function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false, runs = [], slept = [], stopAfter = 0,
+  git = '' } = {}) {
+  const w = {
+    said: [], steps: [], naps: [], added: [], done: tested,
+    now: () => new Date(2026, 9, 7, 14, 41),
+    queue: () => '',
+    add: (item) => (w.added.push(item), { ok: true, said: 'bugs place 1 of 1' }),
+    say: (line) => w.said.push(line),
+    testsJob: (step, tag, detail) => w.steps.push([step, tag, detail].filter(Boolean).join(' ')),
+    flakyLog: () => '',
+    flaky: () => {},
+    checkout: () => git,
+    changed: () => [],
+    suiteLog: (sha) => `/s/suite-${sha.slice(0, 7)}.log`,
+    run: () => runs.shift() ?? PASSED,
+    seconds: () => 0,
+    slept: () => slept.shift() ?? 0,
+    stopped: () => stopped,
+    paused: () => paused,
+    newestTag: () => (tags.length > 1 ? tags.shift() : tags[0] ?? ''),
+    commitOf: (tag) => 'c0ffee0' + tag,
+    testedTag: () => w.done,
+    tested: (tag) => { w.done = tag },
+    nap: (s) => {
+      w.naps.push(s)
+      if (w.naps.length >= stopAfter) stopped = true
+    },
+  }
+  return w
+}
+
+test('Stop ends it: off, and said', () => {
+  const w = world({ stopped: true })
+  assert.equal(testsLook(w), 'stopped')
+  assert.deepEqual(w.steps, ['off'])
+  assert.deepEqual(w.said, ['tests: stopped by you'])
+})
+
+test('no release, or the newest tested already: idle', () => {
+  for (const w of [world({ tags: [] }), world({ tested: 'v1.2.0' })]) {
+    assert.equal(testsLook(w), 'nap')
+    assert.deepEqual([w.steps, w.said], [['idle'], []])
+  }
+})
+
+test('paused: a new release waits for Resume, untested', () => {
+  const w = world({ paused: true })
+  assert.equal(testsLook(w), 'nap')
+  assert.deepEqual([w.steps, w.said, w.done], [['paused v1.2.0'], [], ''])
+})
+
+test('a release that passes: its run said, passed, tested', () => {
+  const w = world()
+  assert.equal(testsLook(w), 'nap')
+  assert.deepEqual(w.said, ['tests v1.2.0: the full suite, beside the builds',
+    '  suite c0ffee0: ALL CHECKS PASSED (Ran 900 tests) · 0 min', 'tests v1.2.0: passed'])
+  assert.deepEqual(w.steps, ['running v1.2.0', 'passed v1.2.0'])
+  assert.equal(w.done, 'v1.2.0')
+})
+
+test('a release that fails: what still fails alone is queued as a bug item', () => {
+  const w = world({ runs: [FAILED, AGAIN] })
+  assert.equal(testsLook(w), 'nap')
+  assert.deepEqual(w.steps, ['running v1.2.0', 'failed v1.2.0', 'failed v1.2.0 test_x.A.test_a', 'queued v1.2.0 test_x.A.test_a'])
+  assert.deepEqual(w.added.map((i) => i.title), ['test_x.A.test_a fails on v1.2.0.'])
+  assert.equal(w.said.at(-1), '  tests v1.2.0: test_x.A.test_a: bugs place 1 of 1')
+  assert.equal(w.done, 'v1.2.0')
+})
+
+test('a newer release out while it ran: nothing queued, its run decides', () => {
+  const w = world({ tags: ['v1.2.0', 'v1.2.1'], runs: [FAILED, AGAIN] })
+  testsLook(w)
+  assert.deepEqual(w.added, [])
+  assert.equal(w.said.at(-1), 'tests v1.2.0: failed; v1.2.1 is out already: its run queues what still fails')
+  assert.deepEqual([w.steps.at(-1), w.done], ['failed v1.2.0', 'v1.2.0'])
+})
+
+test('a run the Mac slept through: no bugs, not tested, the same tag again at once', () => {
+  const w = world({ runs: [FAILED], slept: [0, 3600] })
+  assert.equal(testsLook(w), 'again')
+  assert.deepEqual([w.added, w.done, w.steps], [[], '', ['running v1.2.0']])
+})
+
+test('a release that cannot be checked out: failed, nothing queued, tested; the next release tries again', () => {
+  const w = world({ git: 'error: index.lock exists' })
+  assert.equal(testsLook(w), 'nap')
+  assert.deepEqual([w.steps, w.added, w.done], [['running v1.2.0', 'failed v1.2.0'], [], 'v1.2.0'])
+  assert.equal(w.said.at(-1), '  suite c0ffee0: no checkout in ../pr-watch-test: error: index.lock exists')
+})
+
+test('a step after the suite that fails (queue-add.py, the disk) leaves the tag tested: the suite never runs again', () => {
+  const w = world({ runs: [FAILED, AGAIN] })
+  w.add = () => { throw new Error('ENOSPC') }
+  assert.throws(() => testsLook(w), /ENOSPC/)
+  assert.equal(w.done, 'v1.2.0')
+})
+
+test('the job: a nap of 2 min between looks, again at once after a sleep, until Stop', () => {
+  const w = world({ runs: [FAILED], slept: [0, 3600], stopAfter: 2 })
+  testsJob(w)
+  assert.deepEqual(w.naps, [NAP, NAP])
+  assert.equal(NAP, 120)
+  assert.deepEqual(w.steps, ['running v1.2.0', 'running v1.2.0', 'passed v1.2.0', 'idle', 'off'])
+})

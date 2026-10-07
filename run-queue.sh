@@ -85,46 +85,6 @@ first_item() {                      # the first queue item's bold title, from WO
     | sed -E 's/^1\. \*\*([^*]+)\*\*.*/\1/'
 }
 
-slept() {                           # seconds this Mac has slept since boot: the clock that counts sleep minus the one that
-  /usr/bin/python3 -c 'import time; print(int(time.clock_gettime(time.CLOCK_MONOTONIC) - time.clock_gettime(time.CLOCK_UPTIME_RAW)))'
-}                                   # does not (a lid closed mid-run: its timeouts fail tests that are fine)
-
-named() {                           # named <suite log>: each failed test and its first error line, in queue.log
-  /usr/bin/python3 "$T/runner/failed-tests.py" "$1" | while IFS= read -r line; do say "    $line"; done
-}
-
-suite() {                           # suite <sha> [quick]: 0 when the full suite (or the quick checks) pass (failed modules
-  local sha=$1 log="$T/sessions/suite-${1:0:7}${2:+-quick}.log" what=suite mods=""   # rerun alone once)
-  git -C "$TEST" checkout -q --detach "$sha" || return 1
-  local changed; changed=$(git -C "$TEST" diff --name-only origin/main "$sha" 2>/dev/null)
-  if [ -n "$changed" ] && ! echo "$changed" | grep -v -E '^(skills/.*\.md|docs/.*\.md|README\.md|WORK\.md|DECISIONS\.md|CHANGELOG\.md)$' | grep -q .; then
-    (cd "$TEST" && TEST_JOBS=4 tests/run.sh test_decisions test_install > "$log" 2>&1)   # text only: the quick checks
-    grep -q '^ALL CHECKS PASSED' "$log" && { say "  quick checks ${sha:0:7} (text only): $(tail -1 "$log")"; return 0; }
-  fi
-  [ -n "${2:-}" ] && { what="quick checks"; mods=$(/usr/bin/python3 "$T/runner/quick-modules.py" "$TEST" "$sha"); }
-  local t0=$SECONDS z0; z0=$(slept)   # the run's time goes into queue.log (DECISIONS "The suite has a budget": 10 min at 4 jobs)
-  (cd "$TEST" && TEST_JOBS=4 tests/run.sh $mods > "$log" 2>&1)
-  grep -q '^ALL CHECKS PASSED' "$log" && { say "  $what ${sha:0:7}: $(tail -1 "$log") · $(( (SECONDS - t0) / 60 )) min"; return 0; }
-  [ $(( $(slept) - z0 )) -gt 60 ] && { say "  $what ${sha:0:7}: the Mac slept during the run: it does not count, run again"; return 3; }
-  local failed; failed=$(grep -E '^== failed: ' "$log" | sed -E 's/^== failed: ([^ ]+).*/\1/' | sed -E 's/ [0-9]+\/[0-9]+$//' | sort -u | tr '\n' ' ')
-  [ -z "$failed" ] && { say "  $what ${sha:0:7}: $(tail -1 "$log") (see $log)"; SUITE_LOG=$log; return 1; }
-  local names k rerun=$failed      # only the tests that failed, not their whole class (2026-10-04: test_pages alone took 25 min
-  names=$(/usr/bin/python3 "$T/runner/failed-tests.py" "$log" | awk '{print $2}' | sed 's/:$//')   # for 4 failed tests); the class
-  if [ -n "$names" ] && ! printf '%s\n' "$names" | grep -vqE '\.test_[A-Za-z0-9_]+$'; then   # when a setUpClass broke, or a
-    rerun=$(echo $names)            # failed class has no named test (a part that hung)
-    for k in $failed; do printf '%s\n' "$names" | grep -q "^$k\." || rerun=$failed; done
-  fi
-  say "  $what ${sha:0:7} ($(( (SECONDS - t0) / 60 )) min): failed $failed- rerunning $(echo $rerun | wc -w | tr -d ' ') alone"
-  named "$log"                      # which tests, and the first line of what went wrong: a flake is named
-  (cd "$TEST" && TEST_JOBS=1 tests/run.sh $rerun > "$log.rerun" 2>&1)
-  grep -q '^ALL CHECKS PASSED' "$log.rerun" && { say "  rerun passed: flakes under load"; queue_flakes "$sha" "$log"; return 0; }
-  if ! grep -q -E '^Ran [1-9][0-9]* tests?' "$log.rerun"; then   # the rerun ran nothing (it could not list the
-    say "  the rerun ran no test ($(grep -m1 -E 'could not|Error' "$log.rerun" | cut -c1-80)): the full run's failures stand"
-    SUITE_LOG="$log"; return 1        # tests): name and queue what the full run found, never "nothing named"
-  fi
-  say "  rerun failed too (see $log.rerun)"; named "$log.rerun"; SUITE_LOG="$log.rerun"; return 1
-}
-
 syntax_check() {                    # syntax_check <sha>: the one check before a push: each changed Python and shell script
   local sha=$1 f bad="" log="$T/sessions/syntax-${1:0:7}.log" text   # parses, read from git (no checkout, no test run)
   : > "$log"
@@ -216,10 +176,6 @@ rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<s
   done
 }
 
-queue_flakes() {                    # queue_flakes <sha> <log>: each test that failed in <log> but passed alone is a bug,
-  ts queue-flakes "$1" "$2"         # queued at once (runner/ts/bugitems.ts; DECISIONS "A flaky test is a bug",
-}                                   # 2026-10-04: the maintainer's "gotta fix the flakiness")
-
 tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
   ts tests-state "$S/tests-job.json" "$1" "${2:-}" "${3:-}"   # (runner/ts/testsjob.ts)
 }
@@ -228,37 +184,10 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
   ts queue-bugs "$1" "$2"           # (at most 8; runner/ts/bugitems.ts)
 }
 
-tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds
-  local tag sha rc newest
-  while :; do
-    [ -f "$S/STOPPED" ] && { tests_state off; say "tests: stopped by you"; exit 0; }   # Stop: a suite that runs finishes
-    quiet_git -C "$REPO" fetch -q --tags origin
-    tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-    if [ -n "$tag" ] && [ "$tag" != "$(cat "$S/.tested-tag" 2>/dev/null)" ] && [ -f "$S/PAUSED" ]; then
-      tests_state paused "$tag"     # the dev board's Pause: a suite that runs finishes, a new one waits for Resume
-    elif [ -n "$tag" ] && [ "$tag" != "$(cat "$S/.tested-tag" 2>/dev/null)" ]; then
-      sha=$(git -C "$REPO" rev-list -n1 "$tag")
-      say "tests $tag: the full suite, beside the builds"; tests_state running "$tag"
-      suite "$sha"; rc=$?
-      if [ $rc = 3 ]; then          # the Mac slept through it: no bugs from that run, the same tag again
-        continue
-      elif [ $rc = 0 ]; then
-        say "tests $tag: passed"; tests_state passed "$tag"
-      else
-        tests_state failed "$tag"
-        quiet_git -C "$REPO" fetch -q --tags origin
-        newest=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-        if [ "$newest" != "$tag" ]; then   # a newer release came out meanwhile, maybe with the fix: its run decides
-          say "tests $tag: failed; $newest is out already: its run queues what still fails"
-        else
-          queue_bugs "$tag" "$SUITE_LOG"
-        fi
-      fi
-      echo "$tag" > "$S/.tested-tag"
-    else
-      tests_state idle
-    fi
-    nap 120 "$S/STOPPED"
+tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds (ts tests-job:
+  until ts tests-job; do            # runner/ts/testsloop.ts, its suite runner/ts/suite.ts); ended by Stop. A node that
+    nap 120 "$S/STOPPED"            # fails or is not there is said once (ts), and tried again in 2 min
+    [ -f "$S/STOPPED" ] && { say "tests: stopped by you"; return 0; }
   done
 }
 

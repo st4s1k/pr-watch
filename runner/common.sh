@@ -4,7 +4,8 @@
 #   T     the tools root                  S    its state/            LOG  state/queue.log
 #   REPO  ~/Workspace/pr-watch            LANE "" (the feature runner), bugs or tools: its sessions' settings
 #   TAG   the start of its queue.log lines ("", "[bugs] ", "[tools] ", "errors: ")
-# and may set SESSION_DIR, the folder a session runs in (REPO when not set; the tools runner: its worktree).
+# and may set SESSION_DIR, the folder a session runs in (REPO when not set; the tools runner: its worktree), and STOP,
+# the file that ends its loop after its item (nap wakes on it).
 # macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
 
 say() { echo "$(date '+%Y-%m-%d %H:%M') $TAG$*" | tee -a "$LOG"; }
@@ -51,10 +52,12 @@ workflows_note() {                  # the build prompt's words when the dev boar
   printf '%s' "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the maintainer, 2026-10-06: \"yes and it should be a part of the dashboard session configuration alonside model, effort, and workflows toggle\"; he turned it on in the dev board): run step 4's review as ONE workflow: 3 or 4 reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs and the tour; tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it keeps (at most two rounds). No other workflow anywhere in your task."
 }
 
-ready() {                           # returns once a Claude session may start: not paused by the maintainer (PAUSED, the dev
-  local why said=""                 # board's Pause) and the health check green (runner/health.py: GitHub, Claude's servers,
-  while :; do                       # Claude's login; health.json, kept fresh by tmux pr-watch-health)
-    if [ -f "$S/PAUSED" ]; then why="paused by you: no Claude session starts until Resume"
+ready() {                           # ready [file]: returns once a Claude session may start: not paused by the maintainer
+  local why said=""                 # (PAUSED, the dev board's Pause), not stopping now (Stop now, runner/stop.sh; a step
+  while :; do                       # that holds a lock goes on: it finishes first) and the health check green
+    [ -n "${1:-}" ] && [ -f "$1" ] && return 1   # (runner/health.py; tmux pr-watch-health); 1 when that file came: a
+    if stopping_now && [ -z "$HELD" ]; then why="Stop now pressed: no Claude session starts"   # loop's STOP. Never
+    elif [ -f "$S/PAUSED" ]; then why="paused by you: no Claude session starts until Resume"   # "stopping": the watchdog's word
     elif ! why=$(/usr/bin/python3 "$T/runner/health.py" --cached 90); then why="paused: ${why#red: }; goes on by itself when green"
     else [ -n "$said" ] && say "resumed: nothing paused, the health check is green"; return 0; fi
     [ "$why" = "$said" ] || say "$why"; said=$why
@@ -70,3 +73,28 @@ offline() {                         # the last session died on the network, the 
   tail -q -n 3 "$LAST_OUT" "$LAST_OUT.err" 2>/dev/null \
     | grep -q -i "can't reach the api\\|ENOTFOUND\\|ECONNRESET\\|ETIMEDOUT\\|overloaded\\|network\\|not logged in"
 }                                   # outage; "Not logged in" after the VPN dropped, 2026-10-06: the maintainer "retry on it too")
+
+stopping_now() {                    # the dev board's Stop now was pressed (state/STOPPED, its first line "<time> now"):
+  [ "$(sed -n '1s/^[^ ]* //p' "$S/STOPPED" 2>/dev/null)" = now ]   # nothing new starts, everything ends (runner/stop.sh)
+}
+
+HELD=""                             # the lock this shell holds (hold): its sessions may start while stopping now
+hold() {                            # hold <lock folder>: one step at a time (the ship lock: the two runners and a doctor take
+  local p                           # turns to push and release); a holder that is gone lets go. While stopping now none is
+  while :; do                       # taken: a step under way finishes, then the stop ends everything (runner/stop.sh)
+    if ! stopping_now && mkdir "$1" 2>/dev/null; then
+      echo "$$" > "$1/pid"          # the runner's own process: bash 3.2 has no BASHPID
+      stopping_now || { HELD=$1; return 0; }
+      rm -rf "$1"                   # Stop now came this moment: let go again
+    fi
+    p=$(cat "$1/pid" 2>/dev/null)
+    [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && { rm -rf "$1"; continue; }   # its holder is gone
+    sleep 5
+  done
+}
+let_go() { rm -rf "$1"; HELD=""; }
+
+nap() {                             # nap <seconds> [file]: sleeps, 30 s at a time; $STOP (or that file) ends it early
+  local n=$(( ($1 + 29) / 30 ))
+  while [ $n -gt 0 ] && [ ! -f "${2:-$STOP}" ]; do sleep 30; n=$((n - 1)); done
+}

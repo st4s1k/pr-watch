@@ -19,14 +19,10 @@ LOG="$S/queue.log"; STOP="$S/STOP-tools"
 LANE=tools; TAG="[tools] "
 WT="$T.wt/runner"                   # where each item is built: ~/Workspace/pr-watch-tools.wt/runner
 RUNNER_FILES='^(run-queue\.sh|runner/|board/|usage/|hooks/)'   # merged: the runners restart (bash keeps a script it runs)
-. "$T/runner/common.sh"             # say, session, ready, limited, offline: as the other runners have them
+LAND="$S/.tools-land.lock"          # held from the merge to the Done line and its In flight: Stop now lets it finish
+. "$T/runner/common.sh"             # say, session, ready, limited, offline, nap, hold: as the other runners have them
 
 flight() { /usr/bin/python3 "$T/runner/tools-flight.py" "$@" >/dev/null 2>>"$LOG"; }   # the board's Tools In flight
-
-nap() {                             # nap <seconds>: sleeps, 30 s at a time; STOP-tools ends it early
-  local n=$(( ($1 + 29) / 30 ))
-  while [ $n -gt 0 ] && [ ! -f "$STOP" ]; do sleep 30; n=$((n - 1)); done
-}
 
 groom_tools() {                     # the tools' own queue (work.md) kept in the queue rule's order, committed in the tools'
   local moved m                     # git; never over an edit in progress there (work.md changed, not committed) or a merge
@@ -117,14 +113,18 @@ in_the_way() {                      # in_the_way <branch>: the files the merge w
 }
 
 merge_main() {                      # merge_main <branch>: the tools' main fast-forwards to it (git writes each changed file
-  local busy out="" held=""         # anew, so a running loop keeps its old copy); 1 when main moved meanwhile (check again);
-  while :; do                       # waits while the live folder is off main or its own edits are in the way
+  local busy out="" held=""         # anew, so a running loop keeps its old copy), holding $LAND; 1 when main moved meanwhile
+  while :; do                       # (check again); waits while the live folder is off main or its own edits are in the way
     busy=""
     [ "$(git -C "$T" symbolic-ref -q --short HEAD)" = main ] || busy="the live folder is not on main"
     if [ -z "$busy" ]; then
       git -C "$T" merge-base --is-ancestor main "$1" || return 1
       busy=$(in_the_way "$1"); busy=${busy:+your edits to ${busy% } in the live folder}
-      [ -z "$busy" ] && out=$(git -C "$T" merge -q --ff-only "$1" 2>&1) && return 0
+      if [ -z "$busy" ]; then
+        hold "$LAND"                # let go by land once the item is under Done and its In flight said
+        out=$(git -C "$T" merge -q --ff-only "$1" 2>&1) && return 0
+        let_go "$LAND"
+      fi
       busy=${busy:-$(printf '%s' "$out" | head -1)}
     fi
     [ "$busy" = "$held" ] || { say "  the merge waits: $busy"; flight merge --note "waits: $busy"; held=$busy; }
@@ -189,6 +189,7 @@ land() {                            # land <title> <branch>: the runner's own ch
       local changed; changed=$(git -C "$T" diff --name-only "$before" "$sha")
       drop_tree "$branch"
       goes_live "$changed"
+      let_go "$LAND"
       return 0
     fi
     [ $rc = 2 ] && { park_item "$item" "$branch" "$WHY"; return 0; }
@@ -242,7 +243,7 @@ loop() {                            # one item at a time; an empty queue waits, 
     rm -f "$S/.tools-idle"
     if [ "$item" = "$last" ]; then tries=$((tries + 1)); else last=$item; tries=1; fi
     [ "$tries" -gt 2 ] && { say "no progress on \"$item\" twice: stopping"; exit 1; }
-    ready                           # paused, or the health check red: nothing new starts
+    ready "$STOP" || continue       # paused, or the health check red: nothing new starts; a stop meanwhile ends it
     build_item "$item"; [ $? = 3 ] && tries=$((tries - 1))
     nap 30
   done

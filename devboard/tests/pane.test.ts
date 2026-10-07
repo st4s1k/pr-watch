@@ -1,10 +1,11 @@
-// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, End),
-// its close by its own ✕, and a read that fails.
+// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, Stop,
+// Start, End), its close by its own ✕, and a read that fails.
 import { expect, test } from 'claude-code/testing'
 import { PALETTES, paletteFor } from '../hooks/palette.ts'
 import { usageCells } from '../hooks/usagebar.ts'
 import { board, closes, view } from '../hooks/state.ts'
-import { BUGS_BUILDING, BY_YOU, RUNNING, SHIPPING, STOPPED, queueBuilding } from './fixtures.ts'
+import { STOP_QUESTION } from '../hooks/stopstart.ts'
+import { BUGS_BUILDING, BY_YOU, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, queueBuilding } from './fixtures.ts'
 import { CLOSER, closeBoard, colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
@@ -151,6 +152,42 @@ test('Resume runs run-queue.sh resume', async ($, on) => {
   await has(ui, /Paused by you since 17:42\./)
   await ui.press({ key: 'pause' })
   expect(calls.runs.filter((argv) => argv[0] === '/bin/bash')).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume']])
+})
+
+const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
+
+test('Stop asks how; Stop now runs run-queue.sh stop-all now and the amber banner shows at once', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING], { ask: 'Stop now' })
+  const ui = await opened($)
+  await ui.press({ key: 'stop' })
+  expect(calls.asked).toEqual([STOP_QUESTION])
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'stop-all', 'now']])
+  await has(ui, /Stopping now \(pressed at \d\d:\d\d\)\./)
+  expect(calls.status.at(-1)).toBe('■ stopping now')
+})
+
+test('Stop: After the current items runs stop-all after; Cancel stops nothing', async ($, on) => {
+  const after = stubs(on, [SHIPPING], { ask: 'After the current items' })
+  let ui = await opened($)
+  await ui.press({ key: 'stop' })
+  expect(queueRuns(after.calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'stop-all', 'after']])
+  await has(ui, /Stopping after the current items/)
+})
+
+test('Stop, then Cancel: nothing runs', async ($, on) => {
+  const { calls } = stubs(on, [SHIPPING], { ask: 'Cancel' })
+  const ui = await opened($)
+  await ui.press({ key: 'stop' })
+  expect(queueRuns(calls.runs)).toEqual([])
+})
+
+test('Start runs run-queue.sh start and the banner goes at once', async ($, on) => {
+  const { calls } = stubs(on, [STOPPED_BY_YOU])
+  const ui = await opened($)
+  await has(ui, /Stopped by you at 18:03\./)
+  await ui.press({ key: 'start' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'start']])
+  expect(calls.asked).toEqual([])
 })
 
 test('End asks first; Keep it running ends nothing', async ($, on) => {

@@ -21,6 +21,7 @@ import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
+import { registerStopStart } from './stopstart.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
@@ -198,6 +199,8 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return pauseOrResume($)
     },
+    stop: () => { if (letGo()) $.ui.invalidate('ui.render') },    // stopstart.ts asks how, then stops
+    start: () => { if (letGo()) $.ui.invalidate('ui.render') },   // stopstart.ts starts
     toggle: (fold) => {
       letGo()
       toggle(fold)
@@ -268,6 +271,7 @@ export function register(on: On) {
   registerSettings(on)
   registerVersion(on)
   registerSessionName(on)
+  registerStopStart(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)

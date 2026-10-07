@@ -44,7 +44,8 @@ when the maintainer says so ("let's not rush with deleting stuff").
 
 `/devboard` opens a pane (beside the transcript in a wide terminal, above the prompt otherwise), read again every
 5 s while it is open, nothing while it is closed. Its own ✕ or Escape closes it; no Close button (the maintainer,
-2026-10-07: "there's already an x there, why do we need close"). One block each:
+2026-10-07: "there's already an x there, why do we need close"). Its top line: [ Pause ] [ Stop ]; stopped by you,
+[ Start ] (specs/stop-start.md). One block each:
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
@@ -128,8 +129,9 @@ resume) or named by hand. The names come from Claude Code's own records, `~/.cla
 
 ## Rules
 
-- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, taking
-  finished error records off the Errors card, and naming its own session. Start, stop and park stay commands (`run-queue.sh`).
+- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, Stop (asks how)
+  and Start, taking finished error records off the Errors card, and naming its own session. Park stays a command
+  (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
   with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in

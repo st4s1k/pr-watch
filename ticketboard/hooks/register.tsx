@@ -7,7 +7,7 @@ import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
-import { registerRename } from './rename.ts'
+import { registerRename, sessionName } from './rename.ts'
 import { registerStart } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
@@ -93,7 +93,7 @@ async function spinFrame($: EngineInterface) {
 // The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
 const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 async function keepPick($: EngineInterface) {
-  const name = board.data && board.data.ok ? board.data.story.code || board.data.story.key : ''   // the title's ABC-7:, else the key
+  const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
   if (name && name !== board.named) board.nameDue = board.named = name
   if (!sessionOf()) return
   try {

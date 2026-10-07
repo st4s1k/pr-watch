@@ -55,6 +55,19 @@ export function whereRepos(where: string): string[] {
 
 // A repo's short name beside this one: what its name adds to the part both share (acme-platform beside
 // acme-billing: platform)
+// The part of a repo's name that tells it from the folders beside it, for the session's name: acme-billing
+// beside acme-orders is "billing"; the whole name when no neighbour shares its start
+export function repoPart(name: string, neighbours: readonly string[]): string {
+  const a = name.split('-')
+  let cut = 0
+  for (const b of neighbours.filter((n) => n !== name).map((n) => n.split('-'))) {
+    let i = 0
+    while (i < Math.min(a.length - 1, b.length) && a[i] === b[i]) i += 1
+    cut = Math.max(cut, i)
+  }
+  return a.slice(cut).join('-')
+}
+
 export function repoAlias(service: string, name: string): string {
   const a = service.split('-')
   const b = name.split('-')

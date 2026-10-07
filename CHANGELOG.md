@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.2 · 2026-10-07
 
 ### A card's running review shows its steps in the stage line's ring, not a spinner
 - **Changed** The stage line's Review point, while the review runs, is a ring cut in one part per step of the review:

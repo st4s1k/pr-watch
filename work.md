@@ -10,19 +10,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
-   ready, limited, offline, nap and hold move to runner/ts/ (specs/runner-typescript.md, step 4).
-   Pinned: after "The runner in TypeScript, step 3".
-2. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
+1. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
    triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
    Pinned: after "The runner in TypeScript, step 4".
-3. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+2. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
    fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
    Pinned: after "The runner in TypeScript, step 5".
-4. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+3. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-5. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+4. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -153,3 +150,16 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   is said in queue.log and counts as failed (the bash ended the job there). The suite's unused quick mode is gone, with
   runner/quick-modules.py. runner/failed-tests.py stays for ship's park (step 6). The board's newest-tag reading is now
   one shared function. Devboard 1.9.3 (the board reloads by itself); the runner side is live at the runners' restart.
+- **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* afac90b: runner/common.sh's
+  session, ready, limited, offline, nap and hold now run in node: runner/ts/session.ts runs one claude -p session (the
+  lane's model, effort and workflows, the resume after a network drop or a Pause, at most 6 times, its queue.log lines),
+  runner/ts/waits.ts waits for Pause, Stop now and the health check and naps, runner/ts/hold.ts takes the ship and land
+  locks; the real reads and writes are in sessionworld.mjs, waitsworld.mjs and lockworld.mjs. The bash keeps the names:
+  session still sets RESULT and LAST_OUT, and now CUT, which limited and offline read. claude and live.py still run side
+  by side with claude's pid in <answer>.pid, so Pause, Stop and the board's Watch find a session as before, and
+  live.py's errors still show on the tmux pane; the tests job's nap is the same nap. No node before a session, a ready
+  or a hold is said once and tried again every 2 min (a session that started is never run again; a ready whose STOP came
+  ends); nap then waits the same way in bash. ts now says each part's trouble once until that part runs well, so a nap
+  between two failed tries no longer says it again; common.sh sources ts.sh, so the tools runner has ts too. You see the
+  same board and the same queue.log lines; stopping_now stays in bash for stop.sh until step 8. Live at the runners'
+  restart.

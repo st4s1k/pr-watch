@@ -4,7 +4,9 @@ your session's question, waiting for the review's answer, and why when it is lat
 its own window instead: "the review asks: …"); the findings told to your session that wait for its answer (with the
 PR's Auto-fix on: Send does not send them again); and which Claude session pr-watch tells, the PR's ticket's own
 (bin/ticketsession.py, bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
-message failed (Tell again sends what waits). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says none."""
+message failed (Tell again sends what waits); with nobody on the ticket, the session Auto-fix starts
+(bin/devstart.py). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says
+none."""
 import os
 import sys
 from datetime import timedelta
@@ -13,6 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
 import devsession  # noqa: E402
+import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
@@ -77,8 +80,9 @@ def of(config, repo_name, number, review, listed, now=None):
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
         branch, found = (review or {}).get("branch"), listed()
         chosen = ticketsession.chosen(config, repo_name, number, review, found)
-        shown["tell"] = devtell.card(config, repo_name, number, branch, chosen["sessions"],
-                                     devsession.elsewhere(config, repo_name, branch, found),
-                                     len(findingwords.open_findings(settle.work(review, settled))),
-                                     chosen["ticket"], chosen["ended"])
+        ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]
+        tell = devtell.card(config, repo_name, number, branch, chosen["sessions"],
+                            devsession.elsewhere(config, repo_name, branch, found), len(ids), chosen["ticket"],
+                            chosen["ended"])
+        shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids)
     return shown if any(shown.values()) else None

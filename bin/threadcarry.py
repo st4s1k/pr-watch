@@ -10,7 +10,8 @@ same for all its PRs (bin/ticketsession.py).
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
   a PR whose findings are all settled, with its Auto-push on, gets the one command that pushes them
-  (bin/pushfixes.py: offer()).
+  (bin/pushfixes.py: offer()). A PR with its Auto-fix on and nobody on its ticket gets its session started
+  (bin/devstart.py).
 - reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
   only with the PR's Auto-fix on. picked(): your pick on the card for a finding the review and your session did not
   agree on: also with it off (a press is yours, and your session asked: it debated).
@@ -29,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autofix  # noqa: E402
+import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import needsyou  # noqa: E402
@@ -55,12 +57,13 @@ def claimable(entry, now):
     return not entry.get("giving") or now >= prwatch.parse_stamp(entry["giving"]) + thread.AGAIN
 
 
-def due(config, now, start=None, found=None, look=None):
+def due(config, now, start=None, found=None, look=None, start_dev=None):
     """The turn: each PR with something to carry gets one run, claimed once: in a process of its own (start(repo, pr),
     else spawn()) when it has something slow to do (a message for the review, or one for a session on the ticket),
     else here (what nobody takes is passed). The ticket's sessions are looked for (git) only while the one told no
     longer runs or is no longer the ticket's own. A message sent long enough ago is delivered or not (devtell.settle()).
-    Returns what to log; a failure is one warning, never the turn's."""
+    First, Auto-fix's starts of a session for a ticket nobody is on (bin/devstart.py; start_dev(repo, pr), else its
+    spawn()). Returns what to log; a failure is one warning, never the turn's."""
     said, listed = [], {}
 
     def sessions():                                       # Claude Code's list, read once per turn and only if needed;
@@ -69,6 +72,7 @@ def due(config, now, start=None, found=None, look=None):
         return listed["found"]
     try:
         devtell.settle(config, now)
+        said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
         for key in autofix.read(config):                  # all settled: the push's one command goes to your side
             pushfixes.offer(config, *thread.pr_of(key), now)
         fixing, tells, threads = autofix.read(config), devtell.read(config), thread.read(config["state_dir"])
@@ -273,6 +277,7 @@ def forget(config, repos):
     autofix.drop(config, gone)
     devtell.drop(config, gone)
     ticketsession.drop(config, gone)
+    devstart.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)
     return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Auto-fix starts the ticket's dev session itself when none exists
+- **Added** With a PR's Auto-fix on, open findings and no Claude session on its ticket, PR Watch starts one: in a
+  worktree of the PR's branch of its own (of PR Watch's own clone, never your checkout), in its own window, told the
+  findings in its first prompt. It becomes the ticket's session and debates, fixes and pushes per Auto-fix's rules.
+- **Added** The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal to watch it.
+- **Added** A start that cannot be made (no clone of the repo, 3 already running or starting, the branch gone, Claude
+  Code not logged in, a session that ends at once) says why in amber and needs your call, notified once; it is tried
+  again 10 min later. A session you open on the ticket first is used instead; Auto-fix off starts nothing.
+
 ## v1.98.0 · 2026-10-07
 
 ### One dev session per ticket: every PR of a ticket tells the same session, chosen once

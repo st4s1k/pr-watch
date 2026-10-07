@@ -1,13 +1,15 @@
 #!/usr/bin/python3
 """What waits for your decision on My PRs, plainly. A call is a finding gone to you ("your call": the review and your
-session did not agree, bin/settle/) or a push of the settled fixes held by something only you can clear
-(bin/pushfixes.py: changes in your checkout that are not the fixes, a commit hook). Each shows on its card (an amber
+session did not agree, bin/settle/), a push of the settled fixes held by something only you can clear
+(bin/pushfixes.py: changes in your checkout that are not the fixes, a commit hook), or a dev session Auto-fix
+could not start (bin/devstart.py: no clone, the branch gone, too many running). Each shows on its card (an amber
 "needs your call" at the end of the first line, the card first in My PRs: dashboard/ui/needsyou/), in the page's
 header ("Needs you · 2"), in the menu-bar icon's count and its panel (/api/summary: count()), and as one
 notification when it is new (announce(), never again for the same one).
 
 Kept: <state_dir>/needsyou.json, {"<repo>#<PR>": {"shown": [<call key>, …]}}: the calls already notified. A call's
-key is new each time: a finding's names when it went to you, a held push its patch.
+key is new each time: a finding's names when it went to you, a held push its patch; a failed start's is its ticket and
+reason, so a start that fails again the same way is not notified again.
 """
 import os
 import sys
@@ -17,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import cardread  # noqa: E402
+import devstart  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core import files  # noqa: E402
@@ -44,7 +47,7 @@ def of(config, repo_name, number, record=None, head=None):
     held = fixpush.shown(fixpush.of(state_dir, repo_name, number), record, head or record.get("head"))
     if held and held["needs"]:
         found.append({"key": f"push:{record['local']['patch']}", "id": "", "text": held["text"]})
-    return found
+    return found + devstart.call(config, repo_name, number)
 
 
 def count(config):

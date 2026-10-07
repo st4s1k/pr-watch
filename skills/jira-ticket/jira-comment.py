@@ -100,12 +100,16 @@ def to_adf(text):
             start = int(line.split('.')[0]) if ordered else None
             items = []
             while i < len(lines) and re.match(pattern, lines[i]):
-                item = [re.sub('^' + pattern, '', lines[i])]
+                # Continuation lines join with a space; a line ending in two spaces keeps its break (criteria).
+                parts = [re.sub('^' + pattern, '', lines[i])]
                 i += 1
                 while i < len(lines) and lines[i].startswith('   ') and lines[i].strip():
-                    item.append(lines[i].strip())
+                    if parts[-1].endswith('  '):
+                        parts.append(lines[i].lstrip())
+                    else:
+                        parts[-1] = parts[-1].rstrip() + ' ' + lines[i].lstrip()
                     i += 1
-                items.append({'type': 'listItem', 'content': [paragraph([' '.join(item)])]})
+                items.append({'type': 'listItem', 'content': [paragraph([p.rstrip() for p in parts])]})
             if ordered:
                 blocks.append({'type': 'orderedList', 'attrs': {'order': start}, 'content': items})
             else:

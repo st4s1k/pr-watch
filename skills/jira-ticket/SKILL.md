@@ -190,6 +190,12 @@ within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have bee
 message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
 claims had gone stale within minutes of posting (one ticket reassigned, one deployed).
 
+## 4b2. Create a ticket (only when the user asks)
+
+`jira-create.py <site> <body.md> --project ABC --type Task --like <sibling> [--parent <epic>] [--relates K1,K2] [--dry-run]`.
+The body is a markdown ticket body: a `# <summary>` line, then the text; the fields come from the sibling.
+`jira-comment.py`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
+
 ## 4c. Move a ticket's status (only when the user asks)
 
 ```bash

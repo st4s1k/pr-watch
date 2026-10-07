@@ -1,0 +1,60 @@
+// Everything the reader learns from outside, as one interface: git and gh, the files, the session files, Jira, the
+// clock. The mod's own Facts (hooks/facts.ts) answers through $; the tests answer from the fixture (tests/fakefacts.ts).
+// The reader never sees $. Types only.
+
+// A PR as `gh pr list --json` gives it
+export type GhPr = {
+  number: number; state: string; headRefName: string; baseRefName: string; url: string; title: string
+  headRefOid?: string; mergedAt?: string; base?: string
+}
+export type Check = { name: string; bucket: string; required?: boolean }
+// A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer
+export type Review = { checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number }
+export type Run = { databaseId?: number; status?: string; conclusion?: string; workflowName?: string; headSha?: string; event?: string }
+
+export type JiraIssue = {
+  key: string; summary: string; type: string; status: string; assignee: string; updated: string
+  links: string[]; how?: Record<string, string>
+}
+export type JiraEvent = {
+  at: string; who: string; kind: 'change' | 'comment'; field?: string; from?: string; to?: string; what?: string
+  url: string; via?: string[]
+}
+export class JiraError extends Error {}
+
+export type Entry = { name: string; dir: boolean }
+
+export interface Facts {
+  // git, in a repo's folder
+  root(cwd: string): Promise<string | null>
+  head(repo: string): Promise<string>
+  branches(repo: string): Promise<string[]>                 // local and origin, newest commit first
+  local(repo: string): Promise<string[]>                    // local only, newest commit first
+  defaultBranch(repo: string): Promise<string>
+  testPresent(repo: string, ref: string, cls: string, method: string): Promise<boolean | null>
+  siblings(root: string): Promise<string[]>                  // the folders beside this repo
+  keyBranches(repo: string, keys: string[]): Promise<string[]>   // its branches carrying one of `keys`
+  gitInfo(cwd: string): Promise<[string, string]>           // a folder's repo name and branch; ['', ''] outside git
+  // gh
+  prsFor(repo: string, branch: string): Promise<GhPr[]>
+  prInfo(repo: string, pr: GhPr): Promise<Review>
+  runs(repo: string, branch: string): Promise<Run[]>
+  // files
+  read(path: string): Promise<string | null>                // null when it cannot be read
+  list(dir: string): Promise<Entry[] | null>                // null when it is no folder
+  files(root: string): Promise<string[]>                    // every file under `root`, dot folders left out, absolute
+  exists(path: string): Promise<boolean>
+  mtime(path: string): Promise<number | null>               // ms
+  // this Mac's sessions and processes
+  sessionsDir(): Promise<string>
+  ownPid(): Promise<number>
+  alive(pid: number): Promise<boolean>
+  watched(paths: string[]): Promise<Set<string>>            // the channel files this session's own processes watch
+  nowMs(): Promise<number>
+  // the pr-watch config (tickets_dir, state_dir, jira_site); '' when it cannot say
+  config(key: string): Promise<string>
+  // Jira; each rejects with JiraError when Jira cannot be read
+  jiraSite(): Promise<string>
+  jiraIssues(keys: string[]): Promise<JiraIssue[]>
+  jiraEvents(key: string): Promise<JiraEvent[]>
+}

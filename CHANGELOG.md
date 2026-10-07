@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test of an approval the lock dropped names the lock's removal by its address
+- **Fixed** The test that end-pass approves again when taking its lock off dropped an earlier approval failed at its
+  last check since v1.92.0. It named each call by its event when it had one, and the lock's removal has one too
+  (DISMISS), so it never matched the address the test expected. It now names the approval by its event and the rest
+  by their address. end-pass did not change: lock off, approval again, note last.
+
 ## v1.107.0 · 2026-10-07
 
 ### A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to post

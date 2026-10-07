@@ -11,7 +11,7 @@ import { foundIn, locate, siblingRepo } from './locate.ts'
 import { listSessions, slackLinks, storyList } from './sessions.ts'
 import { stack } from './stack.ts'
 import { subtask, type Job, type ReadSubtask } from './subtask.ts'
-import { basename, join, keysIn, plain, pool, repoAlias, short, STEPS, whereRepos, escapeRe } from './words.ts'
+import { basename, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS, whereRepos, escapeRe } from './words.ts'
 
 // What the board asks for: the session's folder, a picked key (or ''), the tickets folder, pr-watch's state folder, the
 // channels this session joined, Jira's "seen" (null: Jira is read apart), and the clock as HH:MM (now when left out)
@@ -26,7 +26,8 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     // No story to draw: the repo's stories still, to pick one from
     const [sessions, me] = await listSessions(facts, ask.state, new Set([at.service!]))
     const [stories, loose] = await storyList(facts, at.tickets!, at.service!, at.head!, '', await facts.local(at.root), sessions)
-    return { ok: false, why: at.why, service: at.service, stories, no_story: loose, me }    // me: the board keeps the pick under it
+    const repo = repoPart(at.service!, (await facts.siblings(at.root)).map(basename))
+    return { ok: false, why: at.why, service: at.service, repo, stories, no_story: loose, me }    // me: the board keeps the pick under it
   }
   const { root, service, head, folder, work, workText, storyKey, sx, rows, subsKeys } = at
   const chans = await channelsIn(facts, folder)
@@ -113,6 +114,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const now = new Date(await facts.nowMs())
   const data: BoardData = {
     ok: true, now: ask.now || `${two(now.getHours())}:${two(now.getMinutes())}`, service, branch: head, pinned: at.pinned,
+    repo: repoPart(service, (await facts.siblings(root)).map(basename)),
     story: { key: storyKey, code: work?.code || /^([A-Z][A-Z0-9]*-\d+):/.exec(sx.summary || '')?.[1] || '',
       title: work?.title || plain((sx.summary || '').replace(/^[A-Z]+-\d+:\s*/, '')), kind: work?.kind || (sx.type || '').toLowerCase(), folder,
       work: work ? at.workPath : '' },

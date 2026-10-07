@@ -60,7 +60,7 @@ export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]
 export type SlackLink = { url: string; file: string; what: string }
 
 export type BoardData = {
-  ok: true; now: string; service: string; branch: string; pinned: boolean
+  ok: true; now: string; service: string; repo: string; branch: string; pinned: boolean
   story: { key: string; code: string; title: string; kind: string; folder: string; work: string }
   planning: { done: boolean; steps: Step[] }
   subtasks: Subtask[]
@@ -80,7 +80,7 @@ export type BoardData = {
 }
 
 // No story to draw: why, and the repo's stories to pick one from
-export type NoBoard = { ok: false; why: string; service?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
+export type NoBoard = { ok: false; why: string; service?: string; repo?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
 
 export type Data = BoardData | NoBoard
 

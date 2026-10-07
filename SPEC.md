@@ -60,8 +60,8 @@ and Jira cache in the temp folder).
 
 - `/ticketboard` opens the pane; a status line `API-3654 · 7/16 · 4272 verifying · 4273 blocked`.
 - Choosing a story (a pick in the Stories view, Follow branch, `/ticketboard KEY`, the open tool) renames the session
-  with `/rename` to the ticket number its title starts with (`API-018:`, any `ABC-7:`), else to its Jira key; once
-  per name. A subtask key names it after its story.
+  with `/rename` to the ticket number its title starts with (`API-018:`, any `ABC-7:`), else to its Jira key, plus the
+  repo: `API-018-billing`; once per name. A subtask key names it after its story.
 - With no story on the branch, `/ticketboard` opens the Stories view. It lists the stories of local branches, then
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
   or typing a key, asks first (Cancel / Show the board only / Start the workflow). Start renames the session first,

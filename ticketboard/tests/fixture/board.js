@@ -5,6 +5,7 @@ export default {
  "service": "acme-invoices",
  "branch": "feature/ABC-102",
  "pinned": false,
+ "repo": "acme-invoices",
  "story": {
   "key": "ABC-100",
   "code": "INV-7",

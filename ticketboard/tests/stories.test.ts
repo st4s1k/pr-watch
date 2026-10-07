@@ -56,26 +56,27 @@ test('a pick is kept for the session: a reload or a resume shows the picked stor
   expect(shows(calls, 'ABC-100')).toBe(true)
 })
 
-test('a pick names the session by /rename after its story\'s ticket number, else its key; once per name', async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+test('a pick names the session by /rename after its story\'s ticket number, else its key, and the repo; once per name', async ($, on) => {
+  const NEXT_TO = FIXTURE.with({ siblings: ['acme-orders'] })            // a repo beside it: the name says invoices
+  const { calls, clock, world } = stubs(on, { fake: NEXT_TO })
   const ui = await opened($)
   expect(calls.commands).toEqual([])                          // opening the board is no pick
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
   await settle(clock, () => calls.commands.length > 0)
-  expect(calls.commands).toEqual(['/rename INV-8'])           // "ABC-110 — INV-8: Credit Notes Name…"
+  expect(calls.commands).toEqual(['/rename INV-8-invoices'])           // "ABC-110 — INV-8: Credit Notes Name…"
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
   await clock.advance(2000)
-  expect(calls.commands).toEqual(['/rename INV-8'])           // the same story again: no second rename
+  expect(calls.commands).toEqual(['/rename INV-8-invoices'])           // the same story again: no second rename
   await command($, 'ABC-102')                                 // a subtask: its story's number
   await settle(clock, () => calls.commands.length > 1)
-  expect(calls.commands.at(-1)).toBe('/rename INV-7')
-  world.fake = FIXTURE.edit(WORK, (t) => t.replace('# ABC-100 — INV-7: ', '# ABC-100 — '))
+  expect(calls.commands.at(-1)).toBe('/rename INV-7-invoices')
+  world.fake = NEXT_TO.edit(WORK, (t) => t.replace('# ABC-100 — INV-7: ', '# ABC-100 — '))
     .edit(STORY + '/ABC-100.xml', (t) => t.replaceAll('INV-7: ', ''))
   await command($, 'ABC-100')                                 // no ticket number in the title: the key
   await settle(clock, () => calls.commands.length > 2)
-  expect(calls.commands).toEqual(['/rename INV-8', '/rename INV-7', '/rename ABC-100'])
+  expect(calls.commands).toEqual(['/rename INV-8-invoices', '/rename INV-7-invoices', '/rename ABC-100-invoices'])
 })
 
 test('a new start reads the kept pick once it knows which session it is', async ($, on) => {
@@ -213,7 +214,7 @@ test('a story with no branch asks first: Start runs the ticket-workflow skill an
   await ui.press({ key: 'pick-ABC-140' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
   await clock.advance(2000)
-  expect(calls.commands).toEqual(['/rename INV-9', '/ticket-workflow start ABC-140'])   // named first; the pick names it no more
+  expect(calls.commands).toEqual(['/rename INV-9-acme-invoices', '/ticket-workflow start ABC-140'])   // named first; the pick names it no more
   expect(shows(calls, 'ABC-140')).toBe(true)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })                    // a story with a branch opens at once, as before
@@ -229,7 +230,7 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   await ui.input({ key: 'start-key', text: 'abc-500' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
   expect(asked.map(([q]) => q)).toEqual(['Start the ticket workflow for ABC-500, which has no story folder yet?'])
-  expect(calls.commands).toEqual(['/rename ABC-500', '/ticket-workflow start ABC-500'])   // the key, until its number is read
+  expect(calls.commands).toEqual(['/rename ABC-500-acme-invoices', '/ticket-workflow start ABC-500'])   // the key, until its number is read
   await has(ui, 'Starting ')
   await has(ui, 'ABC-500')
   world.fake = FIXTURE.with({}, { '/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml':                // step 1 saved the export

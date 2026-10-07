@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import autofix  # noqa: E402
 import cardread  # noqa: E402
+import commentreport  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import localreview  # noqa: E402
@@ -29,6 +30,7 @@ import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import pushcarry  # noqa: E402
 import pushfixes  # noqa: E402
+import pushready  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import settlefinding  # noqa: E402
@@ -36,6 +38,7 @@ import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 30, tzinfo=timezone.utc)
@@ -307,6 +310,87 @@ class ThePush(Base):
         self.assertIn("not the review's", str(stopped.exception))
 
 
+class Comments(Base):
+    """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to
+    post." The maintainer, on a PR whose session fixed two of four comments and asked about two: "why isn't this
+    auto-fixing". lena's open comment c5 on src/db.py:9, read by the check."""
+
+    def setUp(self):
+        super().setUp()
+        folder = os.path.join(self.config["state_dir"], teamcomments.FOLDER)
+        os.makedirs(folder, exist_ok=True)
+        url = "https://github.com/acme/api/pull/199#discussion_r5"
+        with open(os.path.join(folder, "read.json"), "w") as out:
+            json.dump({"api#199": {"updatedAt": "2026-10-07T09:00:00Z", "readAt": "2026-10-07T09:00:00Z",
+                                   "changesRequested": [], "threads": [{
+                                       "id": "T5", "path": "src/db.py", "line": 9, "outdated": False, "url": url,
+                                       "by": "lena", "answered": False, "comments": [{
+                                           "id": 5, "by": "lena", "at": "2026-10-07T09:00:00Z", "url": url,
+                                           "text": "The connection leaks here too.", "mine": False}]}]}}, out)
+
+    def test_auto_push_waits_for_the_comment_then_pushes_its_fix_with_the_findings(self):
+        self.settle_all()
+        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
+                         (1, "api #199: not pushed: c5 waits for your session's word"))
+        self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)   # after the review's read in settle_all()
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
+                                          reply="Closed it with a with block.", now=later)
+        self.assertEqual((code, said), (0, "c5: fixed, staged · on its My PRs card; the review reads your local work "
+                                           "again; your reply waits there for your user's Post"))
+        [told] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.REVIEW]
+        self.assertTrue(told["text"].startswith("fixed locally c5, lena's comment on GitHub at src/db.py:9"), told)
+        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
+                         (1, "api #199: not pushed: c5 waits for the review to read the fix"))
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)   # the review reads the local work again
+        self.assertEqual(code, 0, text)
+        code, said = pushfixes.run(self.config, "api", 199, now=T0)
+        self.assertEqual(code, 0, said)
+        sha = git(self.clone, "rev-parse", "HEAD")
+        self.assertEqual(said, f"api #199: pushed {sha[:7]} to {BRANCH} · fixes f1, c5")
+        self.assertEqual(git(self.clone, "diff", "--name-only", self.head, sha), "src/db.py\nsrc/retry.py")
+        self.assertEqual(git(self.clone, "log", "-1", "--format=%B", sha),
+                         "ABC-12 Review fixes: f1, c5\n\nf1: at most 3 tries\nc5: lena at src/db.py:9: closes the "
+                         "connection")
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertEqual((shown["said"]["state"], shown["said"]["pushed"], shown["answered"]), ("fixed", sha, False),
+                         "pushed; its reply still waits for your Post")
+
+    def test_a_comment_left_to_you_is_a_call_and_holds_the_push(self):
+        self.settle_all()
+        code, said = commentreport.report(self.config, "api", 199, "c5", "your call", "it asks for a new pool")
+        self.assertEqual((code, said), (0, "c5: your user's call · on its My PRs card, as needs your call"))
+        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
+                         (1, "api #199: not pushed: c5 waits for your call on the My PRs card"))
+        self.assertEqual([call["id"] for call in needsyou.of(self.config, "api", 199)], ["c5"])
+        self.assertEqual([call["id"] for call in needsyou.of(self.config, "api", 199, current=False)], ["c5"],
+                         "a comment's call counts also while the private review is of an older head")
+        self.assertEqual(self.notified(), ["api #199 needs your call: c5 from lena: it asks for a new pool"])
+        self.assertEqual(needsyou.count(self.config), 1, "the menu bar's count")
+        self.assertEqual([one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
+                          if one["to"] == thread.REVIEW], [], "nothing for the review to read")
+
+    def test_the_command_refuses_what_it_does_not_know(self):
+        for args, why in ((("c9", "fixed", "x"), "api #199: no open teammate's comment c9; its open ones: c5"),
+                          (("c5", "done", "x"), "say 'fixed', 'your call', 'not changed', not 'done'"),
+                          (("c5", "fixed", "  "), "say why, in one line")):
+            self.assertEqual(commentreport.report(self.config, "api", 199, *args), (1, why))
+        self.assertEqual(teamcomments.words(self.config["state_dir"]), {})
+
+    def test_the_reviews_window_may_not_say_it_and_a_reply_needs_its_text(self):
+        script = os.path.join(REPO, "bin", "commentreport.py")
+        run = lambda *args, **env: subprocess.run([sys.executable, "-B", script, *args], capture_output=True,  # noqa: E731
+                                                  text=True, env=dict(os.environ, **env))
+        done = run("api", "199", "c5", "fixed", "why", "--reply")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("commentreport.py <repo> <pr> <c-id>", done.stderr, "--reply with no text: the usage")
+        done = run("api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="1")
+        self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the word on a teammate's comment is the "
+                                                                     "session's on the PR's branch, not the review's"))
+
+
 class TheOffer(Base):
 
     def test_all_settled_your_session_is_told_the_one_command_once(self):
@@ -374,7 +458,7 @@ class TheOffer(Base):
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", selfreview.LOCALLY)
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "f2 is still open")
-        self.assertEqual(pushfixes.settled(self.config, "api", 199, self.record()), ([], "f2 still open"))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), ([], "f2 still open"))
 
 
 class Words(unittest.TestCase):

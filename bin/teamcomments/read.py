@@ -90,6 +90,35 @@ def thread(node, me):
             "answered": comments[-1]["mine"], "comments": comments}
 
 
+def label(thread):
+    """A thread's short name, as your session and the card say it: "c" and the GitHub id of the comment that opened
+    it (stable while the thread is open)."""
+    return f"c{((thread.get('comments') or [{}])[0]).get('id')}"
+
+
+def newest(thread):
+    """The id of the thread's newest teammate's comment (not yours), 0 for none: a word holds while none is newer."""
+    return max((int(one.get("id") or 0) for one in thread.get("comments") or [] if not one.get("mine")), default=0)
+
+
+def named(record, name):
+    """The thread of one PR's record (as read) that `name` names: its label, or "c" and the id of any of its comments
+    (a reply told to your session); None for none."""
+    wanted = str(name or "").strip().removeprefix("c")
+    return next((thread for thread in (record or {}).get("threads") or []
+                 if wanted and wanted in {str(one.get("id")) for one in thread.get("comments") or []}), None)
+
+
+def place(thread):
+    """Where a thread is: "src/db.py:42", or "the PR"."""
+    return (thread.get("path") or "the PR") + (f":{thread['line']}" if thread.get("line") else "")
+
+
+def thread_ids(found):
+    """{"<repo>#<number>": {its thread ids}} of a read: what the marks and your session's words may keep."""
+    return {key: {thread["id"] for thread in record.get("threads") or []} for key, record in found.items()}
+
+
 def one(host, repo, pr, at):
     """A PR of yours read now: its record (module docstring). Raises what gh raised."""
     owner, name = repo["repo"].split("/", 1)

@@ -38,14 +38,4 @@ def mark(state_dir, key, thread_id, value):
 
 def prune(state_dir, found):
     """The marks of threads (and PRs) the read no longer has go. found: read.read()."""
-    where = path(state_dir)
-    if not os.path.exists(where):
-        return
-    with files.locked(where):
-        data = files.read_tables(where)
-        kept = {key: {one: value for one, value in marks.items()
-                      if one in {thread["id"] for thread in (found.get(key) or {}).get("threads") or []}}
-                for key, marks in data.items()}
-        kept = {key: marks for key, marks in kept.items() if marks}
-        if kept != data:
-            files.write_json(where, kept)
+    files.keep_only(path(state_dir), read.thread_ids(found))

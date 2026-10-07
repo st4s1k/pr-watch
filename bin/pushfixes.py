@@ -1,14 +1,15 @@
 #!/usr/bin/python3
 """Auto-push (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the
-review on the staged change, or agreed not a problem), with Enable Auto-push and the PR's Auto-fix and Auto-push on,
-pr-watch tells your session one command (offer(), from the threads' turn: bin/threadcarry.py), and your session runs
-it once the tests it ran for the fixes pass:
+review on the staged change, or agreed not a problem) and every teammate's open comment too (your session said it
+fixed, the review read since, or not changed: bin/pushready.py), with Enable Auto-push and the PR's Auto-fix and
+Auto-push on, pr-watch tells your session one command (offer(), from the threads' turn: bin/threadcarry.py), and
+your session runs it once the tests it ran for the fixes pass:
 
     pushfixes.py <repo> <pr>
     pr-watch-ctl.sh push-fixes <repo> <pr>        the same, as pr-watch's message to your session says it
 
 It commits exactly the change the review read before the push (bin/localreview.py: the same patch id), in one commit
-(the ticket key when the branch has one, then "Review fixes: f1, f3", each finding's few words in the body), and
+(the ticket key when the branch has one, then "Review fixes: f1, f3, c812", each one's few words in the body), and
 pushes it to the PR's branch: never a force push, one push per round. It refuses, and the card says why, when
 Enable Auto-push, the PR's Auto-fix or its Auto-push is off (the push is yours then), something is open or waits for
 your call, the checkout has commits since the head reviewed or changes the review did not read (yours to sort out: it
@@ -18,7 +19,6 @@ commit undone, the change staged). Run in a window pr-watch started (a review's)
 session's.
 """
 import os
-import shlex
 import sys
 import traceback
 
@@ -28,14 +28,14 @@ sys.path.insert(0, HERE)
 import autofix  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
+import pushready  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
-from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -55,7 +55,7 @@ class Held(Exception):
 
 def command(repo_name, number):
     """The command as your session runs it."""
-    return f"{shlex.quote(devtell.CTL)} push-fixes {repo_name} {int(number)}"
+    return devtell.ctl("push-fixes", repo_name, number)
 
 
 def active(config, repo_name, number):
@@ -67,22 +67,6 @@ def active(config, repo_name, number):
 def shows(config, repo_name, number):
     """True when the PR's card shows its Auto-push switch: Enable Auto-push on and the PR's Auto-fix on."""
     return fixpush.enabled(config) and autofix.active(config, repo_name, number)
-
-
-def settled(config, repo_name, number, record):
-    """(the ids fixed locally, None) when every finding is settled and the review read the work at its head, else
-    ([], why not)."""
-    if not localreview.current(record):
-        return [], "the review has not read the local work at the head it reviewed"
-    calls = settle.calls(record.get("findings") or [], settle.of(config["state_dir"], repo_name, number))
-    if calls:
-        return [], f"{', '.join(calls)} wait{'s' if len(calls) == 1 else ''} for your call on the My PRs card"
-    left = [str(item.get("id")) for item in findingwords.open_findings(record)]
-    if left:
-        return [], f"{', '.join(left)} still open"
-    fixed = [str(item.get("id")) for item in record.get("findings") or []
-             if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY]
-    return (fixed, None) if fixed else ([], "nothing fixed locally to push")
 
 
 def held_now(config, repo_name, number, record):
@@ -98,7 +82,7 @@ def pushable(config, repo_name, number, record):
     else []."""
     if not active(config, repo_name, number):
         return []
-    ids, why = settled(config, repo_name, number, record or {})
+    ids, why = pushready.settled(config, repo_name, number, record or {})
     return [] if why or held_now(config, repo_name, number, record) else ids
 
 
@@ -219,10 +203,7 @@ def commit_and_push(config, repo, number, record, ids):
     """The one commit of exactly the change the review read, and its plain push; its sha. Raises Held."""
     local, head, branch = record["local"], record["head"], record.get("branch") or ""
     folder, patch = local["folder"], local["patch"]
-    entries = settle.of(config["state_dir"], repo["name"], number)
-    problems = {str(item.get("id")): item.get("problem") for item in record.get("findings") or []
-                if isinstance(item, dict)}
-    fixes = [(one, (entries.get(one) or {}).get("fix") or problems.get(one)) for one in ids]
+    fixes = pushready.fixes(config, repo["name"], number, record, ids)
     code, _, why = git(folder, "add", "-u")            # what the review read, unstaged parts too: nothing else
     if code or patch_of(folder, "--cached", head) != patch:
         raise Held(f"the staged change is not the one the review read{': ' + why if code else ''}", needs=True)
@@ -260,7 +241,7 @@ def run(config, repo_name, number, now=None, github=github_pr):
         return 1, (f"{repo_name} #{number}: not pushed: its Auto-fix or its Auto-push is off on its My PRs card, "
                    "so the push is your user's")
     record = selfreview.read(config, repo_name, number) or {}
-    ids, why = settled(config, repo_name, number, record)
+    ids, why = pushready.settled(config, repo_name, number, record)
     if why:
         return 1, f"{repo_name} #{number}: not pushed: {why}"
     try:
@@ -277,6 +258,7 @@ def run(config, repo_name, number, now=None, github=github_pr):
         return 1, f"{repo_name} #{number}: not pushed: {held}"
     fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": sha, "ids": ids, "from": record["head"],
                                                              "at": fixpush.stamp(now)}, "held": None})
+    teamcomments.pushed(state_dir, repo_name, number, ids, sha)   # its comments' cards say pushed
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: pushed {sha[:7]} to {record.get('branch')}, the review "
                                   f"fixes {', '.join(ids)}: exactly the change its review read before the push")
     localreview.landed(config, repo, number, sha)     # the review moves to it now: its fixes done, no new pass

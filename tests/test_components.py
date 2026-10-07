@@ -545,6 +545,67 @@ class Components(unittest.TestCase):
         self.assertNotIn("Comment 7.", prompt, "an answered thread is not copied with the open ones")
         self.assertEqual(page.errors(), [])
 
+    def test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_result(self):
+        """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply
+        to post." Under the comment your session's word as a finding's settle line ("fixed, staged · why" green,
+        "your call · why" amber), the reply it drafted with Post, which sends exactly that comment's draft once; the
+        stage line's Result names the open comments ("4 from reviewers", amber), never "Nothing open" while one is."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        said = lambda n, by: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
+                              "url": f"https://github.com/acme/api/pull/1#discussion_r{n}", "mine": False}
+        base = {"path": "src/db.py", "line": 42, "outdated": False, "url": "https://github.com/acme/api/pull/1#discussion_r1",
+                "by": "lena", "answered": False, "mark": None}
+        fixed = dict(base, id="T1", label="c1", comments=[said(1, "lena")], said={
+            "state": "fixed", "why": "inside the transaction now", "reply": "Moved it.\nSee the diff.", "at": "2026-10-07T15:00:00Z"})
+        call = dict(base, id="T2", label="c2", line=7, comments=[said(2, "sam")], said={
+            "state": "your call", "why": "it asks for a new table", "reply": "", "at": "2026-10-07T15:00:00Z"})
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py', line: 1, problem: 'P.', mark: 'done'}]}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        team = {"fromReviewers": {"threads": [fixed, call], "changesRequested": []}}
+        rows = ("[...document.querySelectorAll('.minecard .findings.fromreviewers .finding')].map(f => [(f.querySelector('.fsettle') || {}).className,"
+                " (f.querySelector('.fsettle') || {}).textContent, (f.querySelector('.tdtext') || {}).textContent || null,"
+                " (f.querySelector('[data-teampost]') || {}).textContent || null])")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {rows}"), [
+            ["fsettle fs-fixed", "fixed, staged · inside the transaction now", "Moved it.\nSee the diff.", None],
+            ["fsettle fs-call", "your call · it asks for a new table", None, None]], "the word under each; a fix's draft waits")
+        self.assertEqual(page.js("document.querySelector('.minecard .tdraft .tdhead').textContent"),
+                         "reply to post once the fix is pushed", "no Post before the fix is on GitHub")
+        pushed = dict(fixed, said=dict(fixed["said"], pushed="4a1b2c3d"))
+        self.assertEqual(page.js(f"setMine({json.dumps({'fromReviewers': {'threads': [pushed, call], 'changesRequested': []}})}), {rows}")[0],
+                         ["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · inside the transaction now", "Moved it.\nSee the diff.", "Post"],
+                         "pushed: its reply has Post")
+        page.js("window.realPost = api.post; window.posted = []; api.post = async (path, body) => (posted.push([path, body]),"
+                " {ok: true, message: 'posted'}); 0")
+        self.addCleanup(lambda: page.js("api.post = realPost; 0"))
+        page.click(".minecard [data-teampost]")
+        page.wait("posted.length === 1")
+        number = page.js("state.myPrs[0].number")
+        repo = page.js("state.myPrs[0].repo")
+        self.assertEqual(page.js("posted"), [["/api/teamcomments/post", {"repo": repo, "pr": number, "id": "T1"}]])
+        self.assertTrue(page.js("document.querySelector('.minecard [data-teampost]').disabled"), "one click, one post")
+        posted = dict(pushed, answered=True, said=dict(pushed["said"], posted="2026-10-07T15:20:00Z"))
+        self.assertEqual(page.js(f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}})}), {rows}"),
+                         [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · inside the transaction now", "Moved it.\nSee the diff.", None]],
+                         "posted: no Post again")
+        helpers = "{page: {when, span, countdown}}"
+        result = lambda pr: page.js(f"(s => [s.words, s.tone, s.mark])(stageLine.stages({json.dumps(pr)}, Object.assign("  # noqa: E731
+                                    f"{json.dumps({'watcher': {'running': True, 'interval': 300}, 'mine': True})}, {helpers}))[4])")
+        mine = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True, "current": True,
+                "past": {"at": "2026-10-07T15:00:00Z", "head": "05cea1e"}}
+        four = {"threads": [dict(base, id=f"T{n}", comments=[said(n, "lena")]) for n in range(1, 5)], "changesRequested": []}
+        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=four)),
+                         ["4 from reviewers", "amber", "4"], "never Nothing open while a comment is open")
+        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1"}]}, fromReviewers=four)),
+                         ["1 finding · 4 from reviewers", "amber", "5"])
+        answered = {"threads": [dict(t, answered=True) for t in four["threads"]], "changesRequested": []}
+        self.assertEqual(result(dict(mine, review={"findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=answered)),
+                         ["Nothing open", "green", None], "answered ones are not open")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

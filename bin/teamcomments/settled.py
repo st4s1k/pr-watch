@@ -1,0 +1,84 @@
+"""Where each teammate's comment on a PR of yours stands, as a finding's settle does, from the read, your marks and
+your session's words (no file of its own). An open one (not answered on GitHub, its reply not posted, not marked on
+the card) is settled once your session said it fixed or not changed; "your call" waits for you (bin/needsyou.py),
+one with no word waits for your session. A word (and its post) holds only while no teammate's comment came that the
+session had not seen: then the comment is open and waits for a new word. Auto-push (bin/pushready.py) pushes once
+nothing waits, and only a fix the review read: one said fixed after the review last read your local work waits for
+that read."""
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from teamcomments import marks, read, said  # noqa: E402
+
+CALLS, WAITING = "calls", "waiting"                    # what an open comment waits for: flow()'s keys
+
+
+def current(thread, word):
+    """Your session's word on the thread while it still holds, else {}: a teammate's comment came that the session
+    had not seen when it spoke."""
+    return word if word and int(word.get("seen") or 0) >= read.newest(thread) else {}
+
+
+def threads(state_dir, repo_name, number):
+    """[(thread, your mark or None, your session's word that holds or {})] of one PR as last read."""
+    key = f"{repo_name}#{int(number)}"
+    mine, words = marks.of(state_dir).get(key) or {}, said.of(state_dir).get(key) or {}
+    return [(thread, mine.get(thread["id"]), current(thread, words.get(thread["id"]) or {}))
+            for thread in (read.read(state_dir).get(key) or {}).get("threads") or []]
+
+
+def is_open(thread, mark, word):
+    """True while the comment needs someone: not answered on GitHub, its reply not posted, not marked. word: one that
+    holds (current())."""
+    return not (thread.get("answered") or word.get("posted") or mark)
+
+
+def waits(thread, mark, word):
+    """CALLS (gone to you), WAITING (no word from your session) or None (settled, or not open)."""
+    if not is_open(thread, mark, word) or word.get("state") not in (None, said.CALL):
+        return None
+    return CALLS if word.get("state") else WAITING
+
+
+def flow(state_dir, repo_name, number, head=None, since=None):
+    """{"calls": the open ones gone to you, "waiting": the open ones your session said nothing of, "fixed": the ones
+    said fixed on `head` (the PR's head the review read at) and not pushed yet, "unread": of those, the ones said
+    after `since` (the review's last read of your local work)}, each a list of labels."""
+    found = {CALLS: [], WAITING: [], "fixed": [], "unread": []}
+    for thread, mark, word in threads(state_dir, repo_name, number):
+        name, waiting = read.label(thread), waits(thread, mark, word)
+        if waiting:
+            found[waiting].append(name)
+        if word.get("state") == said.FIXED and not word.get("pushed") and word.get("head") == head:
+            found["fixed"].append(name)
+            if not since or str(word.get("at") or "") > since:
+                found["unread"].append(name)
+    return found
+
+
+def unasked(state_dir, repo_name, number, head):
+    """[(thread, its word)] said fixed on `head` (the review's), not pushed, whose fix the review was not asked to read
+    at that head."""
+    return [(thread, word) for thread, _, word in threads(state_dir, repo_name, number)
+            if word.get("state") == said.FIXED and not word.get("pushed") and word.get("head") == head
+            and word.get("asked") != head]
+
+
+def calls(state_dir, repo_name, number):
+    """[{"key", "id", "text"}]: the open comments your session left to you, as bin/needsyou.py lists a call; the key
+    is new with each word."""
+    return [{"key": f"comment:{thread['id']}:{word.get('at')}", "id": read.label(thread),
+             "text": f"{read.label(thread)} from {thread.get('by')}: {word.get('why') or 'your session asks you'}"}
+            for thread, mark, word in threads(state_dir, repo_name, number) if waits(thread, mark, word) == CALLS]
+
+
+def fixes(state_dir, repo_name, number):
+    """{label: its few words for the commit}: "lena at src/db.py:42: <why>", for each comment said fixed."""
+    return {read.label(thread): f"{thread.get('by')} at {read.place(thread)}: {word.get('why') or 'fixed'}"
+            for thread, _, word in threads(state_dir, repo_name, number) if word.get("state") == said.FIXED}
+
+
+def pushed(state_dir, repo_name, number, labels, sha):
+    """Auto-push's commit `sha` carried the fixes of these labels (a finding's ids among them are left alone)."""
+    ids = [thread["id"] for thread, _, _ in threads(state_dir, repo_name, number) if read.label(thread) in labels]
+    said.pushed(state_dir, f"{repo_name}#{int(number)}", ids, sha)

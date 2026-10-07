@@ -128,7 +128,20 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 - With the PR's own **Auto-fix** on, each new comment goes to the PR's ticket's session (below), once: who, where,
   what it says and its link. Nothing goes for your own comments, a thread you answered or one you marked. With no
   session on the ticket it waits for the first one you open there (Auto-fix starts none for comments alone).
-- PR Watch never answers or resolves a teammate's comment on GitHub: you or your session do.
+- Your session then says what it did with each comment, as with a finding: under the comment, *"fixed, staged"*
+  (green; *"fixed, pushed 4a1b2c3"* once **Auto-push** carried it), *"your call"* (amber: the card ends with **needs
+  your call**, and it counts in **Needs you**, the panel and the menu bar) or *"not changed"*, each with why. A fix
+  goes to the review, which reads your local work again; **Auto-push** waits for every open comment as for every
+  finding, then pushes their fixes together (*"Review fixes: f1, c812"*).
+- A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
+  your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when
+  it spoke opens the comment again, and it waits for your session's next word.
+- The reply your session drafted waits under its comment with **Post** (for a fix, once the fix is pushed): one click
+  posts it on GitHub in your name, in the comment's thread, once. Nothing is posted without that click; your session
+  never posts or resolves a comment itself, and PR Watch never resolves a teammate's thread. A post that timed out may
+  have landed: it is not posted again until the next read settles it (your reply there, or **Post** comes back).
+- The stage line's **Result** counts the open comments: *"4 from reviewers"*, amber, or *"1 finding · 4 from
+  reviewers"*; never *"Nothing open"* while one is.
 - Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
   for one with an open comment or a change request: GitHub's updated time does not count a resolve.
 
@@ -215,8 +228,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   you ends it with the amber *"needs your call"*; a settled finding waits for nobody's answer. A finding fixed is
   Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
   it, and your session is told.
-- **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled,
-  your session is told one command, `pr-watch-ctl.sh push-fixes <repo> <pr>`, to run once its tests pass: it commits
+- **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
+  every teammate's open comment (your session said it fixed, read by the review since, or not changed), your session
+  is told one command, `pr-watch-ctl.sh push-fixes <repo> <pr>`, to run once its tests pass: it commits
   exactly the change the review read, in one commit (the ticket key, then *"Review fixes: f1, f3"*), and pushes it,
   never a force push, once per round. Under the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why not: other
   changes in your checkout or commits since the head reviewed (put them away and your session is told again), the
@@ -227,7 +241,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   `auto_push.on`, each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for
   your push (*"all agreed · ready to push"*), and `pr-watch-ctl.sh push-fixes` refuses with *"Enable Auto-push is
   off, next to the My PRs title"*. On again, each card's Auto-push is as you left it.
-- **What needs your call.** A finding gone to you, or a push only you can clear: the card's first line ends with an
+- **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
+  can clear: the card's first line ends with an
   amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you
   · 2** (a click opens the first), the menu-bar panel and the icon's count show it too, and each new one notifies
   you once.

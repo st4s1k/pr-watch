@@ -668,6 +668,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07): "how about we change one rule, I don't want to always manually approve changes
   with autofix", "lgtm" to the plan, then "but I need to see it evidently in UI that something is waiting for my
   call". It replaces "no no push, just staged" for a PR whose Auto-push is on.
+  Teammates' comments count too (2026-10-07, "Teammates' comments on your PRs", below): every open one settled by
+  your session's word (fixed, read by the review after it was said, or not changed; none "your call", none with no
+  word) before the offer, and the commit names them with the findings ("Review fixes: f1, c812", "c812: lena at
+  src/db.py:42: <why>"); bin/pushready.py says what waits.
 - **Auto-push has its own Enable switch, beside Enable Auto-fix on the My PRs title, on by default.** The card's
   switch is named Auto-push (it was Push by itself). Enable Auto-push (`auto_push.on`, each flip a settings.log line)
   shows while Enable Auto-fix is on. Off: no card shows its Auto-push, the settled fixes stay staged for your push
@@ -889,13 +893,32 @@ shipped is in `CHANGELOG.md`.
   path:line. With the PR's Auto-fix on, each new comment goes to the PR's ticket's session once, in bin/devtell.py's
   words (who, where, the text, the URL; a thread message of kind "comment": bin/teamcarry.py), as a finding's news
   does, once a session on the ticket can take it (until then it waits; Auto-fix starts none for comments alone);
-  nothing for your own comments, a thread you answered or one you marked. pr-watch never answers or resolves a
-  teammate's comment on GitHub: you or your session do. The page grows by about 8 KB for it (its component and its
-  gallery states): tests/architecture.json's dashboard_bytes raised.
+  nothing for your own comments, a thread you answered or one you marked. Each comment then takes a finding's settle
+  flow: the message names it by its label (c812, the id of the comment that opened the thread), and your session says
+  what it did with one command per comment, `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not
+  changed" "<why>" [--reply "<text>"]` (bin/commentreport.py), shown under the comment as a finding's line: "fixed,
+  staged" ("fixed, pushed 4a1b2c3" once Auto-push carried it), "your call" (amber, a call: Needs you, the panel, the
+  icon's count, one notification: bin/needsyou.py), "not changed", each with why; a fix goes to the review as "fixed
+  locally" (once per head the review is at: a word said while it was behind goes once it reaches the PR's head), so
+  it reads the local work again before the push. A teammate's comment the session had not seen when it spoke ends the
+  word: the comment is open again and waits for a new one. Auto-push counts the comments (below). The reply your
+  session drafted shows under its comment with Post (a fix's once the fix is pushed): one click posts it on GitHub in
+  your name, in the comment's thread, once (one that timed out may have landed: not posted again until the next read
+  shows it is not there), and the comment counts as answered at once; nothing is posted without that click, your session never posts or resolves it itself,
+  and pr-watch never resolves a teammate's thread. Comments told before the command existed are told once more. The stage line's Result counts the
+  open comments ("4 from reviewers", amber; "1 finding · 4 from reviewers"), never "Nothing open" while one is. The
+  page grows by about 8 KB for it (its component and its gallery states), and by about 6 KB more for the words, the
+  draft and Post: tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
   your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,
   like a finding; pr-watch never answers or resolves a teammate's comment on GitHub.
+  2026-10-07, on a PR showing "4 findings" while its stage line said "Nothing open": "why isn't this auto-fixing". The
+  session had fixed two of a teammate's four comments, staged them, asked about two and drafted four replies, and the
+  card showed none of it; Auto-push did not cover comments, and a comment stayed open until someone answered on
+  GitHub. Then "ok" to: each comment takes the settle flow of a finding; Auto-push counts comments, then each drafted
+  reply shows under its comment with a Post button (one click posts it in your name; nothing is posted without it);
+  the stage line's Result counts them.
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
   word on its first line. The ones that need you come first and open; the rest are one line. A click on the first

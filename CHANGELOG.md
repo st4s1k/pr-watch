@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to post
+- **Added** Your session says what it did with each teammate's comment, with one command per comment:
+  `pr-watch-ctl.sh comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]`. Its word
+  shows under the comment on the My PRs card as a finding's: "fixed, staged" (green; "fixed, pushed 4a1b2c3" once
+  Auto-push carried it), "your call" or "not changed", each with why.
+- **Added** A comment left to you is a call, as a finding gone to you: the card's amber "needs your call", Needs you,
+  the menu-bar panel and the icon's count, one notification.
+- **Added** The reply your session drafted shows under its comment with Post (for a fix, once it is pushed): one click
+  posts it on GitHub in your name, once. Nothing is posted without that click; PR Watch never resolves a thread.
+- **Changed** Auto-push waits for every open comment as for every finding, and pushes their fixes with them
+  ("Review fixes: f1, c812"). A fixed comment goes to the review, which reads your local work again before the push.
+- **Changed** The stage line's Result counts the open comments: "4 from reviewers", amber, never "Nothing open" while
+  one is.
+- **Changed** A teammate's new comment in a thread opens it again and waits for your session's next word. Comments
+  told before this release are told once more, with the new command.
+
 ## v1.106.8 · 2026-10-07
 
 ### The thread test expects Copy as prompt on a marked finding too

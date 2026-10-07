@@ -1,8 +1,9 @@
 # fixpush
 
 Auto-push: once every finding of your PR's private review is settled (fixed and checked by the review on the
-staged change, or agreed not a problem, none gone to you), your Claude session pushes exactly the change the review
-read, with one command, in one commit, never a force push. A switch beside the PR's Auto-fix, on by default; off,
+staged change, or agreed not a problem, none gone to you) and every teammate's open comment too (your session said
+it fixed, read by the review since, or not changed: `bin/pushready.py`), your Claude session pushes exactly the
+change the review read, with one command, in one commit, never a force push. A switch beside the PR's Auto-fix, on by default; off,
 the fixes stay staged for your push. The card says "pushed 4a1b2c3 · fixes f1, f3", or why the push was held.
 Enable Auto-push, beside Enable Auto-fix on the My PRs title (`auto_push.on`, on by default), off hides every card's
 switch and keeps the fixes staged, each PR's own kept for when it is on again.
@@ -12,7 +13,7 @@ switch and keeps the fixes staged, each PR's own kept for when it is on again.
 - From core: `core.files` (written whole, one writer at a time), `core.clock` (stamps). From the thread feature's
   api: `key_of` (one key per PR, as talk.json's).
 - Nothing from the host: it hooks nothing. The top calls its api: the command and its checks (`bin/pushfixes.py`:
-  the git work, the offer to your session), the threads' turn (`bin/threadcarry.py`), the hook at a session's prompt
+  the git work, the offer to your session; `bin/pushready.py`: what it waits for), the threads' turn (`bin/threadcarry.py`), the hook at a session's prompt
   (`bin/threadhint.py`), the calls (`bin/needsyou.py`), the card and the title's Enable Auto-push
   (`dashboard/mine.py`) and its switch (`dashboard/minethread.py`).
 

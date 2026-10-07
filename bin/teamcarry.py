@@ -2,7 +2,8 @@
 still open, not yours, not answered by you, not marked on the card) goes to your side of its threads (bin/thread/), as
 a finding's news does; bin/threadcarry.py then carries it to the session on the PR's ticket in bin/devtell.py's words.
 Each comment is told once, once a session can take it (until then it waits, also for one you open later; Auto-fix
-starts none for comments alone); Auto-fix off tells nothing, and turned on later tells what is still open."""
+starts none for comments alone); Auto-fix off tells nothing, and turned on later tells what is still open. A comment
+your session said fixed goes to the review as "fixed locally" (ask_review()), once per head the review is at."""
 import os
 import sys
 
@@ -10,8 +11,27 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autofix  # noqa: E402
 import devtell  # noqa: E402
+import selfreview  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
+
+
+READ_IT = ("fixed locally {label}, {by}'s comment on GitHub at {place} (not one of your findings): {why}. It is "
+           "staged with the rest: read the local work again before the push.")
+
+
+def ask_review(config, repo_name, number, now):
+    """Each comment your session said fixed on the head the PR's private review is at, the review not asked yet at
+    that head: told to the review as "fixed locally", so it reads the local work before Auto-push pushes it (a word
+    said while the review was behind waits for it to reach that head). Returns how many."""
+    review, key = selfreview.read(config, repo_name, number) or {}, thread.key_of(repo_name, number)
+    asks = teamcomments.unasked(config["state_dir"], repo_name, number, review.get("head")) if review else []
+    for found, word in asks:
+        thread.say(config["state_dir"], repo_name, number, thread.YOU, thread.REVIEW, [], READ_IT.format(
+            label=teamcomments.label(found), by=found.get("by"), place=teamcomments.place(found),
+            why=word.get("why") or "fixed"), now, who=devtell.who(config, repo_name, number))
+        teamcomments.asked(config["state_dir"], key, found["id"], review["head"])
+    return len(asks)
 
 
 def due(config, now, ready):
@@ -28,4 +48,5 @@ def due(config, now, ready):
             thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [], text, now,
                        kind=thread.COMMENT, who=who)
             said += 1
+        ask_review(config, repo_name, number, now)        # a fix said while the review was behind: read it now
     return said

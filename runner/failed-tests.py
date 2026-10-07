@@ -1,15 +1,15 @@
 #!/usr/bin/python3
 """failed-tests.py <suite log>: one line per failed test, its name and the first line of what went wrong.
 
-run-queue.sh puts these lines in queue.log when a suite fails, so a flake is named (test and assertion), not only
-its class. Reads unittest's output as tests/run.sh writes it: a "FAIL: " or "ERROR: " head, the traceback, then the
-exception's line ("AssertionError: never true: ...", "browser.BrowserError: Chrome did not answer in time").
+run-queue.sh's ship names the first three when it parks an item whose scripts still do not parse. Reads unittest's
+output as tests/run.sh writes it: a "FAIL: " or "ERROR: " head, the traceback, then the exception's line
+("AssertionError: never true: ...", "browser.BrowserError: Chrome did not answer in time").
 A check of tests/run.sh that is no test (its "== <name>" section ends in "FAIL <words>": the company strings, the
 syntax, temp folders) is one line too, "FAIL check.<name-with-dashes>: <words> (<file:line>, …)", never the matched
 text itself (the strings check's lines hold the very words it forbids): the board names it, the tests job queues it.
-The dev board, and the tests job's bug items (runner/ts/bugitems.ts), read the same in TypeScript
-(devboard/hooks/reader/failedtests.ts): a change here goes there too. This file goes once named, suite and ship's park
-read it there too (specs/runner-typescript.md)."""
+The dev board and the tests job (runner/ts/suite.ts, runner/ts/bugitems.ts) read the same in TypeScript
+(devboard/hooks/reader/failedtests.ts): a change here goes there too. This file goes once ship's park reads it there
+too (specs/runner-typescript.md, step 6)."""
 import re
 import sys
 

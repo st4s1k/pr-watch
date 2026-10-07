@@ -17,7 +17,7 @@ state with the board.
 - A state file the part writes is described once, in `devboard/hooks/statefiles.ts`: its fields and a read that keeps
   only the fields of the right type. The part writes it with those types; the board's reader reads it with them. The
   board itself shows nothing new.
-- `tsc -p devboard` checks the `.ts` parts in `runner/ts/` with the board (not cli.mjs and world.mjs: plain JavaScript). The part's
+- `tsc -p devboard` checks the `.ts` parts in `runner/ts/` with the board (not the `.mjs` files: plain JavaScript). The part's
   tests: `runner/ts/tests/*.test.mjs`, run by node's own test runner (`devboard/check.sh runner`; the plugin's tests
   cannot import from outside devboard/); its bash side's: `devboard/tests/test_*.py`, whose Home copies
   `devboard/hooks/` for the shared description.
@@ -33,7 +33,14 @@ state with the board.
    each part the runner's folders (T, S, LOG, TAG, DEV, REPO). `runner/failed-tests.py` stays for `named` and `suite`
    (step 3) and `ship`'s park (step 6), and goes once nothing calls it.
 3. **The tests job:** `tests_job`, with `suite`, `named` and `slept` (the full suite, its rerun alone, a run the Mac
-   slept through).
+   slept through). Done 2026-10-07: `ts tests-job` runs the whole job in node until Stop (`runner/ts/testsloop.ts`,
+   `runner/ts/suite.ts`; git, tests/run.sh, the clocks and the switches in `runner/ts/testsworld.mjs`); `tests_job`
+   tries it again every 2 min when node fails or is not there, and still ends on Stop. ts hands the parts TEST too;
+   tests/run.sh gets none of the runner's folders. `slept` still asks Python's two clocks: node's own all count
+   sleep. The suite's `quick` mode, which nothing called, is gone, with `runner/quick-modules.py`. A release that
+   cannot be checked out is said in queue.log and counts as failed, nothing queued; the next release tries again (the
+   bash ended the job there). The tag is marked tested as soon as its suite ends, so a step after it that fails never
+   runs the suite again. `runner/failed-tests.py` stays for `ship`'s park (step 6).
 4. **One Claude session and its waits:** runner/common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold`.
 5. **The errors loop and the weekly groom session:** `errors_loop`, `triage_prompt`, `groom_week`
    (`runner/errorstore.py`'s reading is in the board already).

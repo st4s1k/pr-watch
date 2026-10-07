@@ -11,3 +11,6 @@ export const title = (subject: string) => plain(subject.split('. ')[0]!)
 
 // A release tag: vX.Y.Z
 export const RELEASE = /^v\d+\.\d+\.\d+$/
+
+// The first release tag in git's list of tags, newest first ("git tag --sort=-v:refname"); "" for none
+export const newestRelease = (tags: string) => tags.split('\n').find((t) => RELEASE.test(t)) || ''

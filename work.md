@@ -16,7 +16,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    renamed to say day; every word that says weekly or "once a week" says daily or "once a day" (groom.ts, its prompt,
    buildloop.ts, parts.mjs, groomworld.mjs's commit line, groom.py's help, devboard/hooks/prompts.ts, the board's and
    /progress's "The weekly groom asks you about"). Tests: a groom 23 h ago does not run again, one 25 h ago does.
-2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+   /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
+   specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
+   (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
+   Tests, Tools, Bugs, one line each, the label in a fixed column, a second indented line only when needed; "Needs
+   your answer": the groom's asks and anything parked, numbered, each ending in its question with its proof; "Usage":
+   one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
+   and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
+   an empty one gone, a long title cut, at most three releases listed.
+3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices

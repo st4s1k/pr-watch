@@ -89,7 +89,7 @@ export class FakeFacts implements Facts {
   async config() { return '' }
   async jiraSite() { return 'https://jira.example' }
   async jiraIssues(keys: string[]) {
-    if (!this.f.jira) throw new JiraError('no Jira credentials')
+    if (!this.f.jira) throw new JiraError('No Jira credentials.')
     return Object.entries(this.f.jira.issues || {}).filter(([k]) => keys.includes(k)).map(([, i]) => i)
   }
   async jiraEvents(key: string) { return this.f.jira?.events?.[key] || [] }

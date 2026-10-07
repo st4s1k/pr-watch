@@ -12,7 +12,7 @@ import { message } from './text.ts'
 const JIRA_EVERY_MS = 2 * 60 * 1000
 const SEEN_KEY = 'jiraSeen'
 
-const failed = (text: string): Jira => ({ ok: false, why: 'Jira read failed: ' + text, tickets: [], events: [], new: 0 })
+const failed = (text: string): Jira => ({ ok: false, why: 'The board could not read Jira (' + text + '). It asks again in 2 minutes.', tickets: [], events: [], new: 0 })
 
 async function readJira($: EngineInterface) {
   const asked = board.pinned

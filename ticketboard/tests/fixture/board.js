@@ -117,7 +117,7 @@ export default {
      "base": "main",
      "status": "approved",
      "tone": "green",
-     "todo": "merge PR #353",
+     "todo": "Merge PR #353",
      "approvals": 1,
      "changes": 0,
      "comments": 0,
@@ -129,7 +129,7 @@ export default {
    "base": "",
    "drafted": false,
    "waits": "",
-   "next": "merge PR #353",
+   "next": "Merge PR #353",
    "blocker": "",
    "acs": [],
    "version": ""
@@ -166,7 +166,7 @@ export default {
     {
      "name": "Verify",
      "state": "done",
-     "fact": "full reactor green"
+     "fact": "full build passed"
     },
     {
      "name": "Hand over",
@@ -193,7 +193,7 @@ export default {
      "state": "OPEN",
      "title": "Publish revision from invoices.revision",
      "follow": false,
-     "ci": "CI 402668: 1 passed, 1 running · 1 optional failed",
+     "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
      "ci_state": "running",
      "ci_failed": [],
      "ci_optional": 1,
@@ -201,7 +201,7 @@ export default {
      "base": "feature/ABC-99",
      "status": "CI running",
      "tone": "blue",
-     "todo": "CI on PR #152 finishes, then review",
+     "todo": "Wait for CI on PR #152, then for its review",
      "approvals": 0,
      "changes": 0,
      "comments": 0,
@@ -213,7 +213,7 @@ export default {
    "base": "feature/ABC-99",
    "drafted": false,
    "waits": "",
-   "next": "CI on PR #152 finishes, then review",
+   "next": "Wait for CI on PR #152, then for its review",
    "blocker": "",
    "acs": [],
    "version": ""
@@ -229,13 +229,13 @@ export default {
    "active": false,
    "group": "waiting",
    "tone": "amber",
-   "state": "drafted · waits #353",
-   "brief": "waits #353",
+   "state": "drafted · waits for #353",
+   "brief": "waits for #353",
    "steps": [
     {
      "name": "Branch",
      "state": "todo",
-     "fact": "not cut yet, draft in draft-ABC-103/"
+     "fact": "no branch yet, draft in draft-ABC-103/"
     },
     {
      "name": "Code",
@@ -271,7 +271,7 @@ export default {
    "has_branch": false,
    "base": "feature/ABC-102",
    "drafted": true,
-   "waits": "#353 merge, then 0.1.60 release",
+   "waits": "#353 to merge, then the 0.1.60 release",
    "next": "bump schemas.version 0.1.58 → 0.1.60 once released",
    "blocker": "",
    "acs": [
@@ -417,8 +417,8 @@ export default {
    ]
   }
  ],
- "next": "CI on PR #152 finishes, then review (ABC-102)",
- "waits": "ABC-103 waits #353 merge, then 0.1.60 release",
+ "next": "Wait for CI on PR #152, then for its review (ABC-102)",
+ "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release",
  "attention": [],
  "approved": [
   {
@@ -666,5 +666,5 @@ export default {
   "work": "/fixture/tickets/acme-invoices/ABC-100/WORK.md",
   "channel": "/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"
  },
- "status": "ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353"
+ "status": "ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353"
 }

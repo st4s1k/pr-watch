@@ -12,23 +12,23 @@ test('the stories view: s lists the stories of the local branches, each with its
   const { calls } = stubs(on, { fake: FIXTURE.with({ local: [...FIXTURE.f.local!, 'feature/ABC-130-fix'] }) })   // a closed story's branch
   const ui = await opened($)
   await ui.press({ key: 'view-stories' })
-  await has(ui, /^STORIES/)
+  await has(ui, /^Stories/)
   await has(ui, 'acme-invoices · branches and story folders')
   await has(ui, 'no branch yet')                              // ABC-140: saved, not started
   await has(ui, /^this branch · ABC-103 tests/)
   await has(ui, /^Blocked/)
   await has(ui, '⎇ ABC-102')
   await has(ui, '⎇ ABC-111')
-  await has(ui, 'No story folder: ABC-99, ABC-98')
+  await has(ui, 'No story folder for ABC-99, ABC-98')
   expect((await ui.find({ key: 'pick-ABC-110' }))?.props.label).toMatch(/^ABC-110  INV-8: Credit Notes Name/)
   expect(await ui.find({ key: 'pick-ABC-130' })).toBeUndefined()
-  await hasNot(ui, /^SUBTASK/)
+  await hasNot(ui, /^Subtask/)
   await ui.press({ key: 'stories-closed' })
   expect(await ui.find({ key: 'pick-ABC-130' })).toBeDefined()
   await ui.press({ key: 'pick-ABC-110' })
   expect(shows(calls, 'ABC-110')).toBe(true)
-  await has(ui, /^SUBTASK/)
-  await has(ui, /· {2}pinned$/)
+  await has(ui, /^Subtask/)
+  await has(ui, /· {2}picked$/)
 })
 
 test('picking the checked-out branch\'s own story follows the branch: no key is pinned', async ($, on) => {
@@ -36,11 +36,11 @@ test('picking the checked-out branch\'s own story follows the branch: no key is 
   await start($)
   await command($, 'ABC-110')
   const ui = await mount($)
-  await has(ui, /· {2}pinned$/)
+  await has(ui, /· {2}picked$/)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-100' })
   expect(shows(calls, 'ABC-100')).toBe(true)
-  await hasNot(ui, /· {2}pinned$/)
+  await hasNot(ui, /· {2}picked$/)
 })
 
 test('a pick is kept for the session: a reload or a resume shows the picked story again; back to branch forgets it', async ($, on) => {
@@ -95,9 +95,9 @@ test('a story with no board keeps the pick and says why', async ($, on) => {
   await ui.press({ key: 'view-stories' })
   world.fake = FIXTURE.with({}, Object.fromEntries(ABC_110.map((p) => [p, null])))   // its exports gone meanwhile
   await ui.press({ key: 'pick-ABC-110' })
-  expect(calls.toasts.at(-1)).toBe('No board for ABC-110: no story folder for ABC-110')
+  expect(calls.toasts.at(-1)).toBe('ABC-110 has no story folder. Save the export with the jira-ticket skill.')
   expect(shows(calls, 'ABC-100')).toBe(true)                  // read again as before
-  await has(ui, /^STORIES/)
+  await has(ui, /^Stories/)
 })
 
 test('a key with no story folder opens the stories, and asks whether to start it', async ($, on) => {
@@ -110,7 +110,7 @@ test('a key with no story folder opens the stories, and asks whether to start it
   expect(asked).toEqual([['Start the ticket workflow for ABC-500, which has no story folder yet?', ['Cancel', 'Start the workflow']]])
   expect(calls.commands).toEqual([])                          // cancelled: nothing starts
   const ui = await mount($)
-  await has(ui, /^STORIES/)
+  await has(ui, /^Stories/)
   await ui.press({ key: 'view-board' })
   await has(ui, /^ABC-100$/)
 })
@@ -121,8 +121,8 @@ test('with no story on any branch, /ticketboard opens the stories, to pick or st
   await command($)
   expect([calls.opened, calls.toasts]).toEqual([['ticketboard'], []])
   const ui = await mount($)
-  await has(ui, /^STORIES/)
-  await has(ui, 'No story folder: ABC-98')
+  await has(ui, /^Stories/)
+  await has(ui, 'No story folder for ABC-98')
   expect(await ui.find({ key: 'view-board' })).toBeUndefined()   // no board to show
 })
 
@@ -163,8 +163,8 @@ test('a key in two repos: a row each, the repo before the title, each opens alon
   const rows = allRows(board(TWO_REPOS, 95, ['ABC-102@platform']))
   const row = (key: string) => rows.find((r) => r.key === key)
   expect(rows.filter((r) => r.key.startsWith('sub-ABC-102')).map((r) => r.key)).toEqual(['sub-ABC-102', 'sub-ABC-102@platform'])
-  expect(said(row('sub-ABC-102'))).toMatch(/^▎▸ ABC-102 +invoices Publish revis/)
-  expect(said(row('sub-ABC-102@platform'))).toMatch(/^ ▾ ABC-102 +platform Publish revis/)
+  expect(said(row('sub-ABC-102'))).toMatch(/^▎▸ ABC-102 +invoices Publish r/)
+  expect(said(row('sub-ABC-102@platform'))).toMatch(/^ ▾ ABC-102 +platform Publish r/)
   expect(rows.some((r) => r.key === 'ABC-102@platform-Hand over')).toBe(true)
   expect(rows.some((r) => r.key === 'ABC-102-Hand over')).toBe(false)
   // the same branch name in two repos: two lines in the branches card, each with its own key
@@ -195,7 +195,7 @@ test('a pick is seen at once: the pane says which story it opens while it reads'
   const rows = allRows(nodes)
   expect(said(rows[0])).toBe(' Opening ABC-110  INV-8: Credit Notes Name the Invoice They Correct')
   expect(rows[0]!.segs[0]).toHaveProperty('paint')                         // a spinner: something runs
-  expect(said(rows[1])).toBe('  reading WORK.md, git and GitHub…')
+  expect(said(rows[1])).toBe('  Reading WORK.md, git and GitHub…')
   for (const columns of [80, 95, 140]) for (const r of allRows(board(BOARD, columns, [], '', { opening: { key: 'ABC-110', title: 'x'.repeat(200) } })))
     expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
 })

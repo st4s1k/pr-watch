@@ -14,7 +14,7 @@ export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>): Ro
     .map((k) => ({ sessionId: k, name: convo[k]!.name || k, ended: true }))
   const list = [...live, ...ended]
   if (!list.length) return []
-  const rows: Row[] = [{ key: 'sess-h', segs: spread([label('SESSIONS', 10)], [T('on this Mac', { d: true })], w) }]
+  const rows: Row[] = [{ key: 'sess-h', segs: spread([label('Sessions', 10)], [T('on this Mac', { d: true })], w) }]
   const nameW = Math.min(18, Math.max(...list.map((x) => x.name.length)) + 2)
   const room = w - 3 - 2 - 6
   const msgRow = (key: string, m: Msg): Row => ({
@@ -28,8 +28,8 @@ export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>): Ro
     const busy = x.status === 'busy'
     const right: Seg[] = x.ended ? [T('ended', { d: true })]
       : [T(busy ? '● ' : '○ ', busy ? { c: 'blue' } : { d: true }), T(`${x.status || '?'} ${ago(x.for_s)}`.padEnd(10), { d: true }), T('  '),
-        { btn: { key: 'message-' + x.sessionId, label: 'message', press: 'message:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } },
-        ...(msgs.length ? [T('  '), { btn: { key: 'close-' + x.sessionId, label: 'close', press: 'close:' + x.sessionId, plain: true, dim: true } }] : [])]
+        { btn: { key: 'message-' + x.sessionId, label: 'Message', press: 'message:' + x.sessionId, plain: true, ...(msgs.length ? {} : { dim: true }) } },
+        ...(msgs.length ? [T('  '), { btn: { key: 'close-' + x.sessionId, label: 'Close', press: 'close:' + x.sessionId, plain: true, dim: true } }] : [])]
     const name: Seg = msgs.length
       ? { btn: { key: 'peer-' + x.sessionId, label: fit(x.name, nameW - 2), press: 'peer:' + x.sessionId, plain: true } }
       : T(fit(x.name, nameW - 2), x.ended ? { d: true } : {})
@@ -54,10 +54,10 @@ function composeRows(x: Session, draft: string[], w: number): Row[] {
   rows.push({
     key: 'sess-compose-' + x.sessionId,
     segs: [T('   │ ', { d: true }),
-      { input: { key: 'msg-' + x.sessionId, sessionId: x.sessionId, placeholder: draft.length ? 'next line, or Enter to send' : 'what you need from ' + x.name, columns: Math.max(10, w - 5 - 20) } },
-      T('  '), { btn: { key: 'send-' + x.sessionId, label: 'send', press: 'send-compose', plain: true } },
-      T('  '), { btn: { key: 'cancel-' + x.sessionId, label: 'cancel', press: 'cancel-compose', plain: true, dim: true } }],
+      { input: { key: 'msg-' + x.sessionId, sessionId: x.sessionId, placeholder: draft.length ? 'Next line, or Enter to send' : 'What you need from ' + x.name, columns: Math.max(10, w - 5 - 20) } },
+      T('  '), { btn: { key: 'send-' + x.sessionId, label: 'Send', press: 'send-compose', plain: true } },
+      T('  '), { btn: { key: 'cancel-' + x.sessionId, label: 'Cancel', press: 'cancel-compose', plain: true, dim: true } }],
   })
-  rows.push({ key: 'sess-hint', segs: [T('   ', {}), T(fit('Enter adds a line · Enter on an empty line sends · sent as typed by you', w - 3), { d: true })] })
+  rows.push({ key: 'sess-hint', segs: [T('   ', {}), T(fit('Press Enter to add a line, and Enter on an empty line to send. The board sends it as you typed it.', w - 3), { d: true })] })
   return rows
 }

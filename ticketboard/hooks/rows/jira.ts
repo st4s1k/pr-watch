@@ -9,10 +9,10 @@ const NEWS_SHOWN = 8
 
 export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''): Row[] {
   if (!jira) return []
-  if (!jira.ok) return [{ key: 'jira-h', segs: spread([label('JIRA', 10)], [T(fit(jira.why || 'not read', w - 12), { d: true })], w) }]
+  if (!jira.ok) return [{ key: 'jira-h', segs: spread([label('Jira', 10)], [T(fit(jira.why || 'not read', w - 12), { d: true })], w) }]
   const n = jira.new || 0
-  const head = 'JIRA' + (storyKey ? ' · ' + storyKey : '')
-  const right: Seg[] = n ? [T(`${n} new`, { c: 'amber' }), T('   '), { btn: { key: 'jira-seen', label: 'mark read', press: 'jira-seen', plain: true } }]
+  const head = 'Jira' + (storyKey ? ' · ' + storyKey : '')
+  const right: Seg[] = n ? [T(`${n} new`, { c: 'amber' }), T('   '), { btn: { key: 'jira-seen', label: 'Mark read', press: 'jira-seen', plain: true } }]
     : [T('nothing new', { d: true })]
   const rows: Row[] = [{ key: 'jira-h', segs: spread([label(head, head.length)], right, w) }]
   const sub = (key: string, text: string): Row => ({ key, segs: [T('  '), T(text, { d: true })] })
@@ -20,7 +20,7 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
   const keyW = Math.max(9, ...jira.tickets.map((t) => t.key.length + 2), ...shown.map((e) => e.key.length + 2))
   const gap = (k: string) => T(' '.repeat(Math.max(1, keyW - k.length)))
   if (n) {
-    rows.push(sub('jira-new-h', 'NEW SINCE YOU LAST LOOKED'))
+    rows.push(sub('jira-new-h', 'New since you last looked'))
     if (n > shown.length) rows.push({ key: 'jira-earlier', segs: [T('  '), T(`+${n - shown.length} earlier`, { d: true })] })
     const whoW = Math.min(18, Math.max(...shown.map((e) => e.who.length)))
     const atW = Math.max(...shown.map((e) => e.at.length))
@@ -32,7 +32,7 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
     }))
     rows.push(blank('jira-g'))
   }
-  rows.push(sub('jira-t-h', 'TICKETS'))
+  rows.push(sub('jira-t-h', 'Tickets'))
   rows.push(...ticketTree(jira.tickets, w))
   return rows
 }
@@ -93,10 +93,10 @@ function ticketTree(tickets: JiraTicket[], w: number): Row[] {
 // The Slack card: the thread links found in the story's notes, each with its file; no Slack access to read replies yet
 export function slackRows(links: SlackLink[], w: number): Row[] {
   if (!links.length) return []
-  const rows: Row[] = [{ key: 'slack-h', segs: spread([label('SLACK', 10)], [T('links in the story notes · replies not read', { d: true })], w) }]
+  const rows: Row[] = [{ key: 'slack-h', segs: spread([label('Slack', 10)], [T('Links from the story\'s notes. The board does not read replies.', { d: true })], w) }]
   links.forEach((l, i) => {
     const file = '  ' + l.file
-    rows.push({ key: 'slack-' + i, segs: spread([link('slack-' + i, 'thread', l.url), T('  '), T(fit(l.what || 'no words beside it', w - 10 - file.length), {})], [T(file, { d: true })], w) })
+    rows.push({ key: 'slack-' + i, segs: spread([link('slack-' + i, 'Open thread', l.url), T('  '), T(fit(l.what || 'No words beside the link', w - 15 - file.length), {})], [T(file, { d: true })], w) })
   })
   return rows
 }

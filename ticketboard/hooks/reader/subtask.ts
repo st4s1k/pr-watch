@@ -22,7 +22,7 @@ export function waitsFor(todo: Partial<TodoBlock> | null) {
   const text = todo?.text || ''
   const pr = /only after ((?:[\w.-]+ )?#\d+) merges/.exec(text)               // "platform #358": a PR in another repo
   const version = /→\s*`?(\d+\.\d+\.\d+)`?\s+once released/.exec(text) || /needs\s+`?(\d+\.\d+\.\d+)/.exec(text)
-  const parts = [...(pr ? [pr[1] + ' merge'] : []), ...(version ? [version[1] + ' release'] : [])]
+  const parts = [...(pr ? [pr[1] + ' to merge'] : []), ...(version ? ['the ' + version[1] + ' release'] : [])]
   return { pr: pr ? pr[1]! : '', version: version ? version[1]! : '', text: parts.join(', then ') }
 }
 
@@ -113,11 +113,11 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   }
   const doneItems = items.filter((i) => i.box).length
   const facts_: Record<StepName, string> = {
-    'Branch': hasBranch || pr ? branch + (base ? ' from ' + base : '') : drafted ? 'not cut yet, draft in draft-' + key + '/' : 'not cut yet',
+    'Branch': hasBranch || pr ? branch + (base ? ' from ' + base : '') : drafted ? 'no branch yet, draft in draft-' + key + '/' : 'no branch yet',
     'Code': repo && job.where ? 'in ' + basename(repo) : drafted && !pr ? 'drafted in draft-' + key + '/'
       : items.length ? `${doneItems} of ${items.length} todo items done` : '',
     'Tests': testsFact(notes),
-    'Verify': /full reactor run green|full build green/.test(notes) ? 'full reactor green' : '',
+    'Verify': /full reactor run green|full build green/.test(notes) ? 'full build passed' : '',
     'Hand over': pr ? `PR #${pr.number} into ${pr.baseRefName || ''}` + (mainCi ? ' · CI ' + mainCi.state : '') : '',
     'Merged': merged ? `#${pr!.number} merged ` + (pr!.mergedAt || '').slice(0, 10) + (follows.length ? (follows.length > 1 ? ', follow-ups ' : ', follow-up ') + nums + ' open' : '')
       : base && base !== 'main' && stackPr(work, base) ? 'after ' + stackPr(work, base) + ' merges' : base && base !== 'main' ? 'after ' + base + ' merges' : '',
@@ -132,7 +132,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   else if (merged && follows.length) [group, tone, words, brief] = ['waiting', 'amber', 'follow-ups · ' + prs, 'follow-ups open']
   else if (merged) [group, tone, words, brief] = ['merged', 'green', 'merged · PR #' + pr!.number, 'merged']
   else if (blocked) [group, tone, words, brief] = ['blocked', 'amber', 'blocked · ' + (work!.blocker!.why[key] || ''), 'blocked']
-  else if (waiting) [group, tone, words, brief] = ['waiting', 'amber', (drafted ? 'drafted · waits ' : 'waits ') + waitsOn, 'waits ' + waitsOn]
+  else if (waiting) [group, tone, words, brief] = ['waiting', 'amber', (drafted ? 'drafted · waits for ' : 'waits for ') + waitsOn, 'waits for ' + waitsOn]
   else if (active) {
     const now = steps.find((s) => s.state === 'now')?.name || ''
     words = ({ Branch: 'branching', Code: 'coding', Tests: 'testing', Verify: 'verifying', 'Hand over': 'handing over' } as Record<string, string>)[now] || 'working'

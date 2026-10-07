@@ -5,8 +5,8 @@ import { prBtn } from './prs.ts'
 import { card, fit, label, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
 
 // The acceptance header: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in review")
-const AC_WORDS: Record<string, string> = { met: 'met', tested: 'tested', running: 'CI running', failing: 'failing', missing: 'test not found',
-  review: 'in review', drafted: 'drafted', open: 'open', waits: 'waiting', untested: 'untested', loose: 'untracked',
+const AC_WORDS: Record<string, string> = { met: 'met', tested: 'tested', running: 'CI running', failing: 'CI failed', missing: 'test not found',
+  review: 'in review', drafted: 'drafted', open: 'to do', waits: 'waiting', untested: 'untested', loose: 'untracked',
   ignored: 'ignored' }
 export function accSummary(acc: Acceptance): string {
   const nfr = acc.groups.filter((g) => g.acs.startsWith('NFR'))
@@ -24,7 +24,7 @@ export function accSummary(acc: Acceptance): string {
 }
 
 export function acceptanceCard(acc: Acceptance, w: number): CardNode {
-  const rows: Row[] = [{ key: 'acc-h', segs: spread([label('ACCEPTANCE', 10)], [T(accSummary(acc), { d: true })], w) }]
+  const rows: Row[] = [{ key: 'acc-h', segs: spread([label('Acceptance', 10)], [T(accSummary(acc), { d: true })], w) }]
   const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2))
   const whatW = Math.max(...acc.groups.map((g) => g.what.length))
   for (const g of acc.groups) {

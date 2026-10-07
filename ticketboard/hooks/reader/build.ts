@@ -18,6 +18,9 @@ import { basename, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS,
 export type Ask = { cwd: string; key: string; tickets: string; state: string; joined: Ref[]; jiraSeen: Record<string, string> | null; now?: string }
 
 const two = (n: number) => String(n).padStart(2, '0')
+// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done
+const NEXT_STEP: Record<string, string> = { Read: 'Read the ticket with the jira-ticket skill', Brief: 'Brief the ticket',
+  Architecture: 'Check the architecture', Survey: 'Survey the repo', Order: 'Order the subtasks', 'WORK.md': 'Write WORK.md' }
 
 export async function build(facts: Facts, ask: Ask): Promise<Data> {
   const at = await locate(facts, ask.cwd, ask.key, ask.tickets)
@@ -92,7 +95,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   })
   const cur = subs.find((s) => s.current) || subs.find((s) => s.active)
   let next = ''
-  if (!plan.done) next = 'planning: ' + plan.steps.find((s) => s.state !== 'done')!.name
+  if (!plan.done) next = NEXT_STEP[plan.steps.find((s) => s.state !== 'done')!.name] || ''
   else if (cur) {
     next = cur.next && cur.next + (cur.next.includes(cur.key) ? '' : ' (' + cur.key + ')')
     if (!cur.next) {
@@ -121,7 +124,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     planning: plan, subtasks: subs,
     bar: { done, now: subs.reduce((n, s) => n + s.now, 0), total, segments }, legend,
     acceptance: work?.acceptance.length ? await acceptanceFromTable(facts, work.acceptance, subs) : acceptance(subs, work?.acTotal || 0, work?.covers),
-    stack: await stack(facts, subs), next, waits: subs.filter((s) => s.waits).map((s) => s.key + ' waits ' + s.waits).join('; '),
+    stack: await stack(facts, subs), next, waits: subs.filter((s) => s.waits).map((s) => s.key + ' waits for ' + s.waits).join('; '),
     attention: open.filter((p) => p.tone === 'red').sort((a, b) => severity(a.status) - severity(b.status) || a.number - b.number).map(pick),
     approved: open.filter((p) => p.status === 'approved').map(pick),
     channels: chans.map((c) => ({ name: c.name, sides: c.sides, file: c.file, last: c.last?.time || '', unanswered: c.unanswered })),

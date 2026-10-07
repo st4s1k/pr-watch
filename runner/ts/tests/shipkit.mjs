@@ -21,7 +21,8 @@ export function shipKit() {
     cuts: true,
     base: [],                                        // the item's base commits ({ sha, subject })
     clashes: [],                                     // the shas of those that clash when picked
-    item: { name: 'First item.', slug: 'first-item' },
+    item: { name: 'First item.', slug: 'first-item' },   // what park.py finds by a name it matches
+    matches: () => true,                             // park.py finds an item by that name
     parked: true,                                    // the park's commit pushed
     at: {},                                          // the sha checked out in each folder
     say: (line) => w.said.push(line),
@@ -90,9 +91,11 @@ export function shipKit() {
       step(`keep ${sha}`)
       return !w.clashes.includes(sha)
     },
-    parkItem: (subject, why, build) => {
-      step(`park.py ${subject} · ${why} · ${build}`)
-      return w.item
+    parkItem: (subject, why, build, anyway) => {
+      step(`park.py ${subject} · ${why} · ${build}${anyway ? ' · anyway' : ''}`)
+      const slug = subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      if (anyway) return { name: subject, slug }
+      return w.matches(subject) ? w.item : null
     },
     markParked: (slug, sha) => step(`refs/parked/${slug} ${sha}`),
     commitParked: (name) => {

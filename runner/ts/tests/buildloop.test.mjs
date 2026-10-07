@@ -20,6 +20,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
     steps: [], said: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
+    titles: [],                                      // the title each ship and park was handed
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -62,8 +63,9 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
       if (end.stop) w.stopping = true
       return end
     },
-    ship: (sha) => {
+    ship: (sha, title) => {
       step(`ship ${sha}`)
+      w.titles.push(title)
       const answer = ships.shift() ?? 'shipped'
       w.shipped = answer === 'shipped' ? sha : answer === 'parked' ? 'main-after-park' : w.shipped
       return Promise.resolve(answer)
@@ -73,7 +75,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
       step(`replay ${dir} ${sha} onto ${onto} from ${from}`)
       return w.replays.shift() ?? `${sha}'`
     },
-    park: (sha, why) => (step(`park ${sha}: ${why}`), w.parks),
+    park: (sha, why, title) => (step(`park ${sha}: ${why}`), w.titles.push(title), w.parks),
     pushQueue: () => (step('push queue'), true),
     setAside: (base) => step(`set aside ${base}`),
     parentOf: (sha) => (sha.startsWith('q-') ? sha.slice(2) : 'older'),
@@ -145,6 +147,14 @@ test('the item before got a fix: the next one is replayed onto it; one that does
   assert.ok(w.steps.includes('park b: it does not rebase onto main after the item before it was fixed or parked'))
   assert.ok(w.steps.includes('base main0'))         // after the park: from main again
   assert.ok(w.steps.includes('ship c'))
+})
+
+test('the ship and the park are handed the title the build started with (a build may rename its item)', async () => {
+  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a', 'A, renamed.'), ready('b', 'B, renamed.')] })
+  w.ship = (sha, title) => (w.titles.push(title), (w.shipped = 'fixed'), Promise.resolve('shipped'))
+  w.replays = ['']
+  assert.equal(await buildLoop(w, 'first0'), 'done')
+  assert.deepEqual(w.titles, ['', 'A.', 'B.'])      // the commit shipped first has none: its subject names it
 })
 
 test('an item that does not replay and cannot be parked: stopping', async () => {

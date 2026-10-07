@@ -131,8 +131,9 @@ state with the board.
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-day, replay, fix-tree,
-   tools-watch, save-queue); `ship <sha> [answer file]` is one command for both (the ship beside the next build names its answer
-   file). The answer files and the end files the bash read are gone, with them the bash retries: node runs the whole
+   tools-watch, save-queue); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
+   names its answer file, and its item's title as its build started: a park finds the item by it). The answer files
+   and the end files the bash read are gone, with them the bash retries: node runs the whole
    runner, so a node that went away no longer matters mid-run. The runner's folders come from where cli.mjs is, $HOME
    and LANE (`world.mjs`'s `folders`; what bash once handed the parts is never passed on to tests/run.sh, check.sh or
    the restart). Node failing: in a loop that runs until Stop (the tests job, the errors loop: `untilstop.ts`'s

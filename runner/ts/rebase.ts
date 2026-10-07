@@ -28,17 +28,20 @@ export type RebaseWorld = {
   sleep(seconds: number): void
 }
 
-// The rebase session's task, word for word as the bash said it; <fix>: the fix folder's name
+// The rebase session's task; <fix>: the fix folder's name. It runs no tests, as the build and the fix sessions: the
+// ship checks only that scripts parse and the tests job tests each release (2026-10-07: a rebase session that ran a
+// test module was refused it, ended FAILED, and the bug runner stopped for 12 h)
 export const rebasePrompt = (sha: string, onto: string, from: string, fix: string) => `A rebase stopped with ` +
   `conflicts in ../${fix}: the queue item ${sha} (commits ${from}..${sha}) is being moved onto ${onto} (main, or ` +
   'the item before it after a fix). You are a fresh pr-watch session started by the queue runner; nobody is ' +
-  "watching. Read WORK.md's Rules for building. In ../pr-watch-fix only: resolve each conflict keeping both sides' " +
+  `watching. Read WORK.md's Rules for building. In ../${fix} only: resolve each conflict keeping both sides' ` +
   `intent; where both sides changed the same words for the same reason, keep ${onto}'s. CHANGELOG.md: the item's ` +
   "'### ' section under '## Unreleased', released sections untouched. Then GIT_EDITOR=true git rebase --continue " +
-  'until it is done, run the test modules of the files you resolved (TEST_JOBS=4 tests/run.sh <modules>, ' +
-  'foreground) and fix what fails there (amend). Do not touch ../pr-watch-dev or ../pr-watch-test. Never end your ' +
-  'reply while something of yours runs. End with exactly one last line: READY <full sha of the rebased item> ' +
-  'rebase, or FAILED rebase · <why>.'
+  'until it is done, and check that the Python and shell files you resolved still parse (python3 -m py_compile, ' +
+  'bash -n); fix what does not there (amend). Run no tests at all, not even a module or a test file: the tests job ' +
+  'tests each release. Do not touch ../pr-watch-dev, ../pr-watch-bugs or ../pr-watch-test. Never end your reply ' +
+  'while something of yours runs. End with exactly one last line: READY <full sha of the rebased item> rebase, or ' +
+  'FAILED rebase · <why>.'
 
 // <from>..<sha> moved onto <onto> in the fix folder: the new sha, '' when it could not
 export async function rebaseFix(w: RebaseWorld, sha: string, onto: string, from: string): Promise<string> {

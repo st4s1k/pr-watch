@@ -68,8 +68,10 @@ export const COMMANDS = {
   resume: by(() => resume(control())),
   health: by(health),
   status: by(() => status(control())),
-  ship: { args: '<sha> [answer file]', run: async ([sha, end = '']) => {   // the answer file: the ship beside the next
-    const how = await ship(shipWorld(f, end), sha)  // build (buildworld.mjs), so a session that started is not run again
+  // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
+  // title: its item's as its build started, so a park finds the item
+  ship: { args: '<sha> [answer file] [title]', run: async ([sha, end = '', title = '']) => {
+    const how = await ship(shipWorld(f, end), sha, title)
     if (end) writeFileSync(end, how + '\n')
     return EXIT[how]
   } },

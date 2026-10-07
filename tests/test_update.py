@@ -726,13 +726,17 @@ class AutoUpdate(Copies):
             result = self.box.run(["/usr/bin/python3", "-c", start], cwd=self.installed)
             self.assertEqual(self.saved().get("newVersion"), found, result.stdout + result.stderr)
 
-    def test_auto_installs_what_check_for_updates_found(self):
+    def test_auto_installs_what_check_for_updates_found_and_the_dashboard_restarts_on_it(self):
+        """The update (the watcher's, in a process of its own) tells the dashboard once it swapped the code: the server
+        restarts on the new code at once, with no request and no turn of its own loop."""
         self.box.edit_config(lambda c: c.update(auto_update=True, update_check_interval=0))
-        _, base, token = self.box.start_server(repo=self.installed)
+        proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_CODE_TURN": "3600"})
         self.assertEqual(Client(base, token).call("/api/update/check", {})[0], 200)
         self.cycle()                                       # no look of its own: it installs what the click found
         self.assertEqual(self.git(self.installed, "rev-parse", "HEAD"), self.v11, self.texts())
         self.assertEqual(self.texts(), ["PR watch updated to v1.1.0: A thing for the test."])
+        proc.wait(timeout=30)
+        self.assertEqual(self.stop_restarted(proc)["code"], self.v11)
 
     def test_update_now_installs_the_release_and_the_dashboard_comes_back(self):
         """Update now: POST /api/update fast-forwards to the release and answers with both versions (the dialog
@@ -761,23 +765,26 @@ class AutoUpdate(Copies):
             self.box.wait_for(lambda: not alive(pid))
 
 
-    def test_the_dashboard_waits_for_a_running_update_before_it_restarts_on_new_code(self):
-        """New code on disk restarts the dashboard, but not while the update still runs: its re-apply may run in this
-        very server (Update now), and a restart in the middle would cut it off and leave its mark."""
+    def test_any_request_restarts_the_dashboard_on_new_code_once_the_running_update_ends(self):
+        """New code on disk restarts the dashboard at its next request, any request (the page itself here), but not
+        while the update still runs: its re-apply may run in this very server (Update now), and a restart in the middle
+        would cut it off and leave its mark. The restart begun meanwhile waits, and goes once the update let go of its
+        lock, with no other request (2026-10-07: never a server on files still being replaced)."""
         self.box.edit_config(lambda c: c.update(update_check_interval=0))
-        proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_APPLY_DRY": "1"})
+        env = {"PR_WATCH_APPLY_DRY": "1", "PR_WATCH_CODE_TURN": "3600", "PR_WATCH_CODE_LOOK": "0"}   # not its loop
+        proc, base, token = self.box.start_server(repo=self.installed, env=env)
         client = Client(base, token)
         self.git(self.installed, "fetch", "-q", "--tags", "origin")
         self.git(self.installed, "merge", "-q", "--ff-only", self.v11)   # new code, as an update's swap leaves it
         with open(os.path.join(self.box.state, ".update.lock"), "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            code, data = client.call("/api/status")
-            self.assertEqual((code, data["update"]["local"]), (200, self.v11))
+            self.assertEqual(client.call("/")[0], 200)     # begins the restart
             with self.assertRaises(subprocess.TimeoutExpired):
                 proc.wait(timeout=2)                       # still this server
-        client.call("/api/status")                         # the update is done: now it restarts
-        proc.wait(timeout=30)
-        self.stop_restarted(proc)
+            code, data = client.call("/api/status")        # it still answers while it waits
+            self.assertEqual((code, data["update"]["local"]), (200, self.v11))
+        proc.wait(timeout=30)                              # the update is done: the restart goes by itself
+        self.assertEqual(self.stop_restarted(proc)["code"], self.v11)
 
     def run_file(self):
         try:

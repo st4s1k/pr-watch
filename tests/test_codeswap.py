@@ -59,5 +59,34 @@ class Swapped(unittest.TestCase):
         self.assertEqual(self.logged, [])
 
 
+class Turns(unittest.TestCase):
+    """The review timer's turns: on new code it starts again on it, in its place, before its next turn runs."""
+
+    def setUp(self):
+        started = mock.patch.object(codeswap, "STARTED", "v1.0.0")
+        started.start()
+        self.addCleanup(started.stop)
+        self.on_disk, self.started_again = "v1.0.0", []
+
+    def turns(self):
+        running = mock.patch.object(update, "running", side_effect=lambda: self.on_disk)
+        running.start()
+        self.addCleanup(running.stop)
+        return codeswap.turns(0, execv=lambda path, args: self.started_again.append((path, args)))
+
+    def test_on_the_code_it_started_on_each_turn_comes(self):
+        turns = self.turns()
+        next(turns)
+        next(turns)
+        self.assertEqual(self.started_again, [])
+
+    def test_on_new_code_it_starts_again_on_it_before_the_turn(self):
+        turns = self.turns()
+        next(turns)
+        self.on_disk = "v1.1.0"
+        next(turns)                                        # a real exec never comes back
+        self.assertEqual(self.started_again, [(sys.executable, [sys.executable] + sys.argv)])
+
+
 if __name__ == "__main__":
     unittest.main()

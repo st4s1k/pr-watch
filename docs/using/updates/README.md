@@ -54,9 +54,11 @@ themselves when auto-update is on.
 While it installs, the page says **Updating to v1.51.0 · the app restarts by itself to finish**. The app swaps itself
 in Applications and restarts within seconds; the page reloads on its own. A checkout restarts its dashboard.
 
-The dashboard always runs the code on disk: it looks every 15 s and restarts by itself when that code changed, also
-with no page open and while phone access is on. Opening the app never reuses a dashboard on older code: it stops that
-one and starts the new one on the same port.
+The dashboard always runs the code on disk, never a mix of old and new: the update tells it once the new files are in
+place, and it restarts as soon as the update is done (never before). It also restarts by itself at its next request
+and every 15 s when that code changed, also with no page open and while phone access is on. Opening the app never
+reuses a dashboard on older code: it stops that one and starts the new one on the same port. The review timer starts
+again on the new code before its next turn.
 
 ## What's new
 

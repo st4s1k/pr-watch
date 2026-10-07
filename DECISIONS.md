@@ -1030,6 +1030,16 @@ shipped is in `CHANGELOG.md`.
   actions.log line and no error record (`bin/codeswap.py`); the next check runs on the new code.
   Why: 2026-10-06, the update to v1.91.0 replaced `bin/` while a check ran; that check then imported a module the
   release had removed and reported "background failed: No module named 'channeljoin'" for a cycle.
+- **After an update the long-running processes run the new code, never a mix.** A process keeps the modules it
+  loaded, and its next lazy import reads the new files. The update signals this install's dashboard server once its
+  swap is done (`bin/updaterestart.py`, SIGUSR1: only a server of this install that still runs, on older code, never
+  the process that updates); the server restarts on it once the update has ended: a restart begun while one runs
+  waits for its end, and one stopped meanwhile starts none (`dashboard/newcode.py`, Restart), so it never starts on
+  files still being replaced nor cuts off a re-apply that runs in it. A server on older code also restarts at its next
+  request (any request) and at its own loop's turn (15 s). The review timer starts again on new code, in its place
+  (exec), before its next turn (`codeswap.turns`).
+  Why: 2026-10-07, after the update to v1.91.4 a process on the old code failed two minutes later on a module the
+  release had renamed: "background failed: No module named 'talkcarry'".
 - **With auto-update on, a new release is never announced as "Update available"; one that waits says why.** The
   automatic update sends the one notification (updated, or refused and why). One that cannot install now (a review
   runs, a download that failed its checks) says why on Update's tooltip and dialog with its next try, writes one

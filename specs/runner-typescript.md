@@ -1,0 +1,39 @@
+# The runner in TypeScript, in steps
+
+The maintainer, on the long run (specs/plugin-architecture.md): "for PR watch and for devboard and for dev tools I
+mean, in the long run". For the dev tools: the runner (run-queue.sh, with runner/common.sh, runner/stop.sh and
+runner/tools-runner.sh) moves to TypeScript while it runs, one part at a time, sharing one typed description of its
+state with the board.
+
+## How a part moves
+
+- A part that moved is a pure `.ts` file in `runner/ts/` and a command of `runner/ts/cli.mjs`, which node runs (node
+  22.18 and newer run `.ts` files as they are, no build). cli.mjs does the reading and writing; the `.ts` file decides.
+- The bash that called the part keeps its function's name and calls `ts <command> <args>` (`runner/ts.sh`): the first
+  node that runs `.ts` files (22.18 or newer), on PATH, else Homebrew's, else nvm's newest. No node, or a part that
+  fails, says so in one queue.log line, not again while the trouble stays the same (the tests job writes its file
+  every 2 min); never a traceback in the log. A node that went away (an nvm update) is looked for again.
+- A state file the part writes is described once, in `devboard/hooks/statefiles.ts`: its fields and a read that keeps
+  only the fields of the right type. The part writes it with those types; the board's reader reads it with them. The
+  board itself shows nothing new.
+- `tsc -p devboard` checks the `.ts` parts in `runner/ts/` with the board (not cli.mjs: plain JavaScript). The part's
+  tests: `runner/ts/tests/*.test.mjs`, run by node's own test runner (`devboard/check.sh runner`; the plugin's tests
+  cannot import from outside devboard/); its bash side's: `devboard/tests/test_*.py`, whose Home copies
+  `devboard/hooks/` for the shared description.
+
+## The steps
+
+1. **The home, and the tests job's state file.** Done 2026-10-07: `runner/ts/`, `runner/ts.sh`,
+   `devboard/hooks/statefiles.ts`; `tests_state` writes tests-job.json through `ts tests-state` (it was Python inside
+   run-queue.sh).
+2. **The tests job's bug items:** `queue_bugs` and `queue_flakes` (the failed tests read as the board's
+   `reader/failedtests.ts` reads them; `runner/failed-tests.py` goes once nothing calls it).
+3. **The tests job:** `tests_job`, with `suite`, `named` and `slept` (the full suite, its rerun alone, a run the Mac
+   slept through).
+4. **One Claude session and its waits:** runner/common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold`.
+5. **The errors loop and the weekly groom session:** `errors_loop`, `triage_prompt`, `groom_week`
+   (`runner/errorstore.py`'s reading is in the board already).
+6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`.
+7. **The build loops:** run-queue.sh's `loop`, `apply_inbox`, `next_item`, `save_queue`; runner/tools-runner.sh.
+8. **The watchdog, Stop and Start, the commands:** `watch`, `tools_watch`, runner/stop.sh, `start`, `stop`,
+   `restart`, `status`; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node.

@@ -77,6 +77,7 @@ CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.
     -c "merge.workmd.driver=$T/runner/workmd-merge.py %O %A %B" -c "merge.ratchet.driver=$T/runner/ratchet-merge.py %O %A %B")   # the two runners' WORK.md lists and the test ratchet merge by themselves  # replays keep CHANGELOG.md whole
 . "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline, nap, hold: shared with the tools runner
 . "$T/runner/stop.sh"                 # Stop and Start: stop_all, stop_wait, start_again
+. "$T/runner/ts.sh"                   # ts: the runner's parts in TypeScript (runner/ts/), by node
 
 first_item() {                      # the first queue item's bold title, from WORK.md on origin/main
   git -C "$REPO" fetch -q origin 2>/dev/null
@@ -234,31 +235,7 @@ queue_flakes() {                    # queue_flakes <sha> <log>: each test that f
 }
 
 tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
-  /usr/bin/python3 - "$S/tests-job.json" "$1" "${2:-}" "${3:-}" <<'PY'
-import json, os, sys, time
-path, state, tag, detail = sys.argv[1:5]
-try:
-    old = json.load(open(path))
-except Exception:
-    old = {}
-now = time.strftime("%Y-%m-%dT%H:%M:%S")
-new = dict(old, state=state, at=now)
-if tag:
-    new["tag"] = tag
-if state == "running":
-    new.update(since=now, failed=[], queued=[])
-if detail:
-    key = "queued" if state == "queued" else "failed" if state == "failed" else "note"
-    new[key] = (old.get(key) or []) + [detail] if key != "note" else detail
-    if state == "queued":
-        new["state"] = "failed"
-if state in ("passed", "failed") and old.get("since"):
-    new["minutes"] = round((time.time() - time.mktime(time.strptime(old["since"], "%Y-%m-%dT%H:%M:%S"))) / 60)
-    new["lastDone"] = {"tag": new.get("tag"), "state": state, "at": now}
-tmp = path + ".tmp"
-json.dump(new, open(tmp, "w"), indent=1)
-os.replace(tmp, path)
-PY
+  ts tests-state "$S/tests-job.json" "$1" "${2:-}" "${3:-}"   # (runner/ts/testsjob.ts)
 }
 
 queue_bugs() {                      # queue_bugs <tag> <log>: each test that still fails alone becomes an S · bug item

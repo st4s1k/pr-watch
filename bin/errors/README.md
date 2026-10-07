@@ -42,5 +42,5 @@ start). prwatch.py binds those to its host, so `prwatch.report(...)` and the res
 | `routes.py` | the Errors panel's addresses |
 | `tests/` | its tests on the test kit (`tests/kit.py`): seconds, no install, no dashboard |
 
-The terminal's commands stay at the top: `bin/errorsctl.py` (pr-watch-ctl.sh errors, errors-ack). Its older tests,
+The terminal's commands stay at the top: `bin/errorsctl.py` (pr-watch-ctl.sh errors, errors-ack, report). Its older tests,
 which start the dashboard and the watcher, stay in `tests/test_errors.py`.

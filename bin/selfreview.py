@@ -56,6 +56,7 @@ import shlex
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import passloop  # noqa: E402
 import selfcriteria  # noqa: E402
@@ -87,6 +88,8 @@ problems").
 Write the findings to {draft}, and nothing else anywhere but that status file: {findings_file}{rule}
 End it in one call: {watch} self-end {repo} {pr} {session} (it reads that file into the record). Every early stop \
 ends the pass too: {watch} self-end {repo} {pr} {session} --none. That tells pr-watch the pass is over.
+A PR Watch problem you notice (one of its commands fails, says something wrong or does the wrong thing) is reported \
+in one call, with no question to anyone: {ctl} report "<what went wrong>" --pr {repo} {pr} (it prints the record's id).
 The pass has {limit} minutes; then pr-watch stops this session.
 When it is done, say so in one line and wait: the person may attach (tmux -L pr-watch attach -t {name}) and \
 ask questions. A message pr-watch types in from the Claude session on the PR's branch is answered only with the \
@@ -330,6 +333,7 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
                   refs=shlex.quote(os.path.join(here, "refs.py")),
+                  ctl=shlex.quote(jobfiles.ctl(here)),
                   draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay,
                   since=str((read(config, repo["name"], number) or {}).get("head") or "")[:7])   # a recheck's
     return PROMPT.format(**values, findings_file=FINDINGS_FILE,
@@ -342,8 +346,9 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
     runs in its folder), watch-prs.py self-start and self-end, refs.py
     (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
-    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), and what it
-    needs to answer your session (thread_tools()); pr-watch's scripts in `here`."""
+    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), what it needs
+    to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's
+    scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks", "list")] + ["Bash(gh run view *)"]
@@ -357,7 +362,7 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + [f"Bash({start} *)" for start in selfcriteria.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{folder(config, repo_name)}/**)"]
             + ([f"Edit(/{passloop.status_path(config, repo_name, number)})"] if number is not None else [])
-            + thread_tools(spelled))
+            + thread_tools(spelled) + jobfiles.report_tools(here, spelled))
 
 
 def thread_tools(spelled):

@@ -174,6 +174,17 @@ def scripts(here):
     return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
 
 
+def ctl(here):
+    """pr-watch-ctl.sh in `here`: a review session reports a PR Watch problem it notices with its report."""
+    return os.path.join(here, "pr-watch-ctl.sh")
+
+
+def report_tools(here, spelled):
+    """The allowed-list rules for `ctl(here) report …`, the path as `spelled` (bin/background.py) gives it: only that
+    one of pr-watch-ctl.sh's commands."""
+    return [f"Bash({start} report *)" for start in spelled(ctl(here))]
+
+
 def installed():
     """(the folder a session's link points at: the app, or the checkout, and the pr-watch folder's part in it)."""
     return (prwatch.APP, prwatch.APP_PART) if prwatch.APP else (prwatch.REPO_DIR, "")

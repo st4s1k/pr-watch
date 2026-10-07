@@ -1256,6 +1256,17 @@ shipped is in `CHANGELOG.md`.
   until the maintainer says otherwise.
   Why: the maintainer (2026-10-06): "so pr-watch-ctl.sh then? for the error ack", then "yes"; and "it's important
   that PR Watch doesn't depend on" other tools.
+- **A session reports a PR Watch problem with one command, and asks nobody.** `pr-watch-ctl.sh report "<what went
+  wrong>" [--pr <repo> <number>] [--detail <text>]` (`bin/errorsctl.py`) writes one warning record through
+  prwatch.report(), source "reported by <caller>": a session pr-watch started (its tmux session), a Claude Code
+  session (its name in Claude Code's list), else "a terminal"; never a notification by itself; the same text again
+  counts up; --pr names and links the PR; it prints the record's id. A general command: nothing in PR Watch names
+  who calls it. The review sessions may run only that one of pr-watch-ctl.sh's commands (their allowed lists,
+  `jobfiles.report_tools`), as both review prompts spell its path; the private review's prompt and the pr-review and
+  jira-ticket skills say to report this way, with no question to anyone.
+  Why: the maintainer (2026-10-07), after a dev session asked "should I tell the pr-watch session…?" and a review
+  asked "Send it to <the session> and mark f1?" in windows nobody reads: "how do I avoid session insecurity?", then "ok"
+  to: sessions bring the content, PR Watch owns how it travels.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
 - **The queue is ordered by size, then importance: S before M before L before XL; within a size, bug > behaviour >
   feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,

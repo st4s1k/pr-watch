@@ -45,6 +45,15 @@ Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`,
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with the Glob
 tool (`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls` or `find`.
 
+**A PR Watch problem you notice is reported, never asked about.** One of its commands fails, says something wrong
+or does the wrong thing: report it in one call and go on, with no question to anyone:
+`<pr-watch-ctl.sh> report "<what went wrong>" --pr <repo> <number> [--detail <what it printed>]`
+(`<pr-watch-ctl.sh>`: `"$PRW/bin/pr-watch-ctl.sh"`; in a background session the path its prompt gives, as it spells
+it: no other is on its list). It shows in the dashboard's Errors panel as a warning, "reported by" this session, and
+prints the record's id.
+Why: the maintainer: sessions bring what went wrong, PR Watch owns how it travels; a question asked in a session's
+window ("should I tell the pr-watch session?") is one nobody reads.
+
 ## Private mode: a review of your own PR, nothing on GitHub
 
 The dashboard's My PRs page starts it ("Review your own PR ... in private mode"). The PR is the reviewer's own:

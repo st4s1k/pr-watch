@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Releases take the README pictures again
+- **Fixed** Every release after v1.107.1 stopped at the README pictures and printed no reason. The headless Chrome
+  closes by itself once the picture is written, so the theme script's `kill` failed and ended the script. The
+  script now lets it close.
+
 ### One writing-std skill holds every writing standard; simple-message moves into it
 
 - **Added** The `writing-std` skill, one place for every writing rule: 13 rules for every text, the practices by

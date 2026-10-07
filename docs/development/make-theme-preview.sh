@@ -96,7 +96,7 @@ for _ in $(seq 1 300); do                              # Chrome says when the fi
   grep -q "bytes written to file" "$work/chrome.out" && break
   kill -0 $pid 2> /dev/null || break; sleep 0.2
 done
-kill $pid 2> /dev/null; wait $pid 2> /dev/null || true
+kill $pid 2> /dev/null || true; wait $pid 2> /dev/null || true  # the headless shell has often exited by now
 grep -q "bytes written to file" "$work/chrome.out" && [ -s "$work/themes.png" ] \
   || { echo "Chrome made no themes.png:"; cat "$work/chrome.out"; exit 1; }
 mkdir -p "$(dirname "$out")"

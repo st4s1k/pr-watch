@@ -2,7 +2,7 @@
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07: "I hoped it would be automated",
 # then a third runner, "tool runner"): the tools' own queue (work.md) built by itself, one item at a time, beside the
 # feature and bug runners.
-#   tools-runner.sh loop      the loop: run-queue.sh start starts it; run-queue.sh stop-tools (or stop) ends it after its item
+#   tools-runner.sh loop      the loop: run-queue.sh start starts it; stop-tools (or stop) ends it after its item
 # Per item: the same waits as the others (STOP-tools, Pause, the health check, the usage gate); work.md put in order
 # (groom.py); its first item built by one session (runner/prompt-tools.md, the lane's settings) in a fresh worktree of
 # the tools' main ($WT, on branch tools/<slug>, the board's types copied in); then the runner's own check
@@ -135,8 +135,9 @@ merge_main() {                      # merge_main <branch>: the tools' main fast-
 summary() {                         # summary <from> <to>: the first commit after <from>, its message after the title, plain,
   local c body                      # for work.md's Done (its title when it has none)
   c=$(git -C "$T" rev-list --reverse "$1..$2" | head -1)
-  body=$(git -C "$T" log -1 --format=%b "${c:-$2}" | grep -v -i -E '^(co-authored-by|signed-off-by):' | tr '\n' ' ')
-  if [ -n "$(echo $body)" ]; then echo $body; else git -C "$T" log -1 --format=%s "${c:-$2}"; fi
+  body=$(git -C "$T" log -1 --format=%b "${c:-$2}" | grep -v -i -E '^(co-authored-by|signed-off-by):' | tr '\n\t' '  ' \
+    | sed -E 's/  +/ /g; s/^ //; s/ $//')   # one line; never an unquoted echo (a * in it would list files)
+  if [ -n "$body" ]; then printf '%s\n' "$body"; else git -C "$T" log -1 --format=%s "${c:-$2}"; fi
 }
 
 goes_live() {                       # goes_live <changed files>: what waits before the item is live. Runner files: every

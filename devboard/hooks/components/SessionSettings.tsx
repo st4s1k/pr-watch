@@ -1,10 +1,10 @@
 // The runners' session settings, a line each under the board's top (the maintainer, 2026-10-06: "I want to configure
 // the claude model and effort from the devboard, for the sessions"): what the runner's sessions (builds, fixes,
-// rebases, the watchdog's doctors, the errors loop's triage), the bug runner's and the tools runner's run on. The model and the effort are
-// dropdowns, Claude Code's own Select ("I hoped the pickers for the model and effor would be dropdowns"): the model
-// from Claude Code's own list, the effort default to max; workflows a button, on and off. "default" says which, known,
-// not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model and default_effort). The dropdowns
-// sit in the line, over no hit layer: an open one lays its options under it and the board moves down till the pick
+// rebases, the watchdog's doctors, the errors loop's triage), the bug runner's and the tools runner's run on. The
+// model and the effort are dropdowns, Claude Code's own Select ("I hoped the pickers for the model and effor would be
+// dropdowns"): the model from Claude Code's own list, the effort default to max; workflows a button, on and off.
+// "default" says which, known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model and
+// default_effort). The dropdowns sit in the line, over no hit layer: an open one lays its options under it and the board moves down till the pick
 // (one laid over the board lets the board's words show through its list). Narrow: the labels go, then the dropdowns
 // take a line of their own. A session already running keeps its own; Watch says what it runs on
 import type { BoardData } from '../model.ts'

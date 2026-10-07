@@ -81,7 +81,7 @@ export const wire = {
 // by a click in it (then it takes the wheel and the arrow keys), when, when the wheel last moved it; the pane's width
 // and scroll as last drawn, for where a wheel tick lands
 export const sessionsView = {
-  top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0,
+  top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0, bodyRows: 40,
 }
 
 // What the pane draws besides the board's data, from the state above

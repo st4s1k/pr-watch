@@ -62,7 +62,7 @@ seam showed between the rows: "I think the lines are too thick, look like double
 ╰──────────────────────────────────────────────────────────────────────────────────────────╯
 
 === 95 columns (live) ===
-◆ pr-watch dev  what the development flow runs   ● live · 01:15 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs             ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, do… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
@@ -149,7 +149,7 @@ DEV TOOLS  waits to merge: Watch as its own card across the full width; columns 
 status: build █████████▌ 27/~26 min · release ~01:19 · bug release 2/~4 min · tests v1.91.4 0/~17 min · week 64 %
 
 === 95 columns, example data: a release being cut while the next item builds, the bug runner shipping one bug and building the next, the tests job running, the week calm (one line, the gate under it), two Stuck rows ===
-◆ pr-watch dev  what the development flow runs   ● live · 10:41 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs             ● live · 10:41 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, do… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases… [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 1 of 3 in 12 h
@@ -225,7 +225,7 @@ DEV TOOLS  building: Tools card and Tools in flight on the dev board · 6 waitin
 status: release █████───── 2/~4 min · bug release 1/~3 min · tests v1.72.3 10/~38 min · week 20 %
 
 === 140 columns (live) ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 01:15 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs                                                          ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h
@@ -282,7 +282,7 @@ DEV TOOLS  waits to merge: Watch as its own card across the full width; columns 
 status: build █████████▌ 27/~26 min · release ~01:19 · bug release 2/~4 min · tests v1.91.4 0/~17 min · week 64 %
 
 === Watch open on both In flight cards, 140 columns (live): under the two top columns, side by side; each column ends at its own height ===
-◆ pr-watch dev  what the development flow runs                                                ● live · 01:15 · every 5 s [ Pause ] [ Close ]
+◆ pr-watch dev  what the development flow runs                                                          ● live · 01:15 · every 5 s [ Pause ]
 runner      builds, fixes, rebases, doctors, triage run on                           [ default (not known yet) ] [ xhigh ] [ workflows off ]
 bug runner  its builds, fixes, rebases run on                                        [ default (not known yet) ] [ xhigh ] [ workflows off ]
 ● runner: running   ● bug runner: building   ● watchdog on · doctors 0 of 3 in 12 h

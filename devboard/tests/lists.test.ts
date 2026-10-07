@@ -73,7 +73,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
     expect(kids[1]?.props.position).toBe('absolute')
   }
   const head = (await ui.find({ key: 'w-head' }))?.children as { type: string; props: Record<string, unknown>; children: { type: string }[] }[]
-  expect(head.at(-1)?.props).toMatchObject({ position: 'absolute', top: 0, left: 127 })   // Close: over its room in the line
+  expect(head.at(-1)?.props).toMatchObject({ position: 'absolute', top: 0, left: 127 })   // Pause: over its room in the line
   expect(head.at(-1)?.children[0]?.type).toBe('Button')
   const usage = (await ui.find({ key: 'w-usage' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(usage.at(-1)?.children[0]?.props.key).toBe('gate-box')

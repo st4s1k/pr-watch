@@ -90,7 +90,7 @@ test('Stuck: one green line when calm; else a card, red first, each with its age
 
 test('paused: an amber banner says by whom and until when, the top button says Resume or Pause, the status line too', () => {
   for (const [d, button] of [[BY_YOU, 'Resume'], [NO_NET, 'Pause'], [SHIPPING, 'Pause']] as const) {
-    expect(labels(board(d, 80), 'head')).toEqual([button, 'Close'])
+    expect(labels(board(d, 80), 'head')).toEqual([button])                 // no Close: the pane's own ✕ closes it
   }
   const mine = must(board(BY_YOU, 80), 'banner')
   expect(edgeOf(mine)).toBe('warning')

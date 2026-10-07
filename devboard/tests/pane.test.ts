@@ -1,10 +1,11 @@
 // The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, End),
-// and a read that fails.
+// its close by its own ✕, and a read that fails.
 import { expect, test } from 'claude-code/testing'
 import { PALETTES, paletteFor } from '../hooks/palette.ts'
 import { usageCells } from '../hooks/usagebar.ts'
+import { board, closes, view } from '../hooks/state.ts'
 import { BUGS_BUILDING, BY_YOU, RUNNING, SHIPPING, STOPPED, queueBuilding } from './fixtures.ts'
-import { colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
+import { CLOSER, closeBoard, colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
   const { calls } = stubs(on, [RUNNING])
@@ -63,7 +64,7 @@ test('the Raster colours follow the theme: light and dark', async ($, on) => {
   expect(cells.find((c) => c[0] === '┃')?.[1]).toBe(rgb(PALETTES.light.tick))
 })
 
-test('reads: every 30 s closed, every 5 s open; motion by blit only while something runs and the pane is open', async ($, on) => {
+test('reads: every 30 s closed, every 5 s open; motion by blit only while something runs and the pane is open', { plugins: [CLOSER] }, async ($, on) => {
   const { calls, clock } = stubs(on, [SHIPPING])
   await start($)
   await clock.advance(1000)
@@ -79,7 +80,7 @@ test('reads: every 30 s closed, every 5 s open; motion by blit only while someth
   expect(calls.blits.filter((k) => k === 'journey').length).toBe(8)
   await clock.advance(4000)
   expect(calls.runs.length).toBe(4)
-  await ui.press({ key: 'close' })
+  await closeBoard($)
   await ui.unmount()
   const moved = calls.blits.length
   await clock.advance(5000)
@@ -89,6 +90,18 @@ test('reads: every 30 s closed, every 5 s open; motion by blit only while someth
   expect(calls.runs.length).toBe(5)
 })
 
+// What the close hook decides, as a plain function: a test cannot close the pane as a person does (✕ or Escape)
+test('no Close button: the pane\'s own ✕ or Escape closes it; a selected list lets go first', () => {
+  board.isOpen = true
+  view.selected = 'queue'
+  expect([closes('devboard', true), board.isOpen, view.selected]).toEqual([false, true, null])     // the list lets go
+  expect([closes('devboard', true), board.isOpen, view.selected]).toEqual([true, false, null])     // then it closes: no 5 s reads
+  board.isOpen = true
+  view.selected = 'bugs'
+  expect([closes('suitelog', true), board.isOpen, view.selected]).toEqual([true, true, 'bugs'])   // another pane: the board as it was
+  expect([closes('devboard', false), board.isOpen, view.selected]).toEqual([true, false, null])   // not the person's: at once
+})
+
 test('nothing moves when nothing runs', async ($, on) => {
   const { calls, clock } = stubs(on, [STOPPED])
   await opened($, 140)
@@ -96,13 +109,13 @@ test('nothing moves when nothing runs', async ($, on) => {
   expect(calls.blits).toEqual([])
 })
 
-test('the light on the item being built moves only while the pane is open, and never with reduced motion', async ($, on) => {
+test('the light on the item being built moves only while the pane is open, and never with reduced motion', { plugins: [CLOSER] }, async ($, on) => {
   const { calls, clock } = stubs(on, [queueBuilding({ ...SHIPPING, bugs: BUGS_BUILDING })])
   const ui = await opened($, 140)
   await clock.advance(1000)
   expect(new Set(calls.blits)).toEqual(new Set(['journey', 'spin-release', 'job-bar', 'spin-job', 'journey-bugs', 'spin-bug-release', 'shine-bugs', 'spin-bugs',
     'shine-queue', 'spin-queue']))
-  await ui.press({ key: 'close' })
+  await closeBoard($)
   await ui.unmount()
   const seen = calls.blits.length
   await clock.advance(3000)

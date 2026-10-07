@@ -194,11 +194,6 @@ async function tick($: EngineInterface) {
 // What the board's buttons do. A button lets a selected list go, but ▲ ▼ select their own list and move it
 function actions($: EngineInterface): BoardActions {
   return {
-    close: () => {
-      board.isOpen = false                    // our own close does not come back through the ui.close hook
-      view.selected = null
-      return $.ui.close({ id: PANE })
-    },
     pause: () => {
       if (letGo()) $.ui.invalidate('ui.render')
       return pauseOrResume($)

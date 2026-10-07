@@ -6,7 +6,7 @@ it happened. Read it when you need the exact history of a PR. Back to [Using the
 
 ![The Logs sheet at its Events tab: by day, a row per event](logs.png)
 
-**Logs**, in the tabs row, opens the Logs sheet at **Events**; **Activity**, further along the row, opens it at
+**Logs**, first of the links at the top of the side column, opens the Logs sheet at **Events**; **Activity**, further along, opens it at
 **Activity**. So do **Logs** in the menu-bar panel and the app's **View → Logs** (⌘L). A sheet like Errors, over the
 dashboard; the line under its title names the file the open tab reads. The address `#logs/events`, `#logs/activity`
 or `#logs/errors` opens it at that tab. Every tab shows the newest on top, and its foot says so: **newest first**.

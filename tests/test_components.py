@@ -134,10 +134,12 @@ class Components(unittest.TestCase):
         rows = page.js("repoList.slice([{name: 'a', url: 'u', prs: [{}, {}], asOf: '2026-10-03T12:00:00Z'},"
                        " {name: 'b', error: 'HTTP 502', stale: true, asOf: '2026-10-03T12:00:00Z', autoReview: false}],"
                        " null, iso => 'at ' + iso.slice(11, 16))")
-        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False},
-                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True}],
+        self.assertEqual(rows, [{"name": "b", "url": "", "error": "HTTP 502", "open": 0, "asOf": "at 12:00", "autoReview": False, "allOn": True},
+                                {"name": "a", "url": "u", "error": "", "open": 2, "asOf": "", "autoReview": True, "allOn": True}],
                          "no Auto-rebase per repo: the switch next to My PRs is for every repo")
         self.assertEqual(page.js("repoList.slice([{name: 'a'}, {name: 'b'}], 'b', String).map(r => r.name)"), ["b"])
+        self.assertEqual(page.js("repoList.slice([{name: 'a'}], null, String, false).map(r => r.allOn)"), [False],
+                         "Automatic review off for all repos: each row knows, to grey its switch")
 
     def test_the_cover_says_why_only_when_something_is_wrong(self):
         """Item: back after a minute away, the grey cover ("Reading GitHub…") sat over both columns for the ~15 s of the
@@ -877,8 +879,10 @@ class Components(unittest.TestCase):
         tab and keeps its button (and the focus), only the classes move."""
         page = self.dashboard()
         self.assertEqual(page.js("[...$('page').children].map(e => e.id || e.className)"),
-                         ["", "controls", "offStrip", "pauseNote", "banner", "panelTool", "panelStatus", "poffline",
-                          "panelBody", "panelErrView", "tabrow", "grid", "panelFoot"])
+                         ["", "controls", "pauseNote", "banner", "panelTool", "panelStatus", "poffline",
+                          "panelBody", "panelErrView", "grid", "panelFoot"])
+        self.assertEqual(page.js("[...document.querySelector('.grid').children].map(e => e.id || e.className)"),
+                         ["tabrow", "links", "cover", "prsbox", "side"], "the tab bar and the links over the two columns")
         self.assertEqual(page.js("[$('page').firstElementChild.tagName, $('title').textContent === document.title]"), ["HEADER", True])
         name = page.js("state.repos[0].name")
         selector = f'[data-tab="{name}"]'
@@ -919,20 +923,20 @@ class Components(unittest.TestCase):
         page = self.dashboard()
         words = page.js("switchHelp.text('notifications')")
         self.assertEqual([line[:5] for line in words.split("\n")[:2]] + words.split("\n")[2:], ["On: A", "Off: ", "On by default."])
-        notify = "document.querySelector('#notifySw .swhelp')"
-        page.js(over.format(notify))
-        self.assertEqual(page.js(tip), [True, words], "hover shows its words")
-        self.assertTrue(page.js(inside), "under the controls row, not cut at the window's top")
-        page.js(f"{notify}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
+        auto = "document.querySelector('#autoSw .swhelp')"   # Automatic review, on the Repos heading
+        page.js(over.format(auto))
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_review')")], "hover shows its words")
+        self.assertTrue(page.js(inside), "inside the window")
+        page.js(f"{auto}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
         self.assertFalse(page.js(tip)[0], "leaving hides it")
 
-        before = page.js("$('notify').checked")
+        before = page.js("$('autoReview').checked")
         page.js(count)
-        page.js(f"{notify}.click(); 0")
-        self.assertEqual(page.js(f"[$('notify').checked, posts, {tip}[0]]"), [before, 0, True], "a tap shows it, the switch stays")
-        auto = "document.querySelector('#autoSw .swhelp')"
-        page.js(f"{over.format(auto)}; {auto}.click(); 0")
-        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('auto_review')")], "a tap on another ? shows its own")
+        page.js(f"{auto}.click(); 0")
+        self.assertEqual(page.js(f"[$('autoReview').checked, posts, {tip}[0]]"), [before, 0, True], "a tap shows it, the switch stays")
+        repo = "document.querySelector('#repoList .swhelp')"
+        page.js(f"{over.format(repo)}; {repo}.click(); 0")
+        self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_review')")], "a tap on another ? shows its own")
         page.js("document.body.click(); 0")
         self.assertFalse(page.js(tip)[0], "a tap elsewhere hides it")
 
@@ -946,9 +950,9 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_review')")])
         self.assertTrue(page.js(inside), "kept inside the window at its right edge")
         self.assertEqual(page.js("[...document.querySelectorAll('.switch')].filter(s => !s.closest('#settings')"
-                                 " && !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["hoursOn"],
-                         "every switch has its ?; Working hours' sits after its name, above it")
-        self.assertTrue(page.js("!!$('hoursHead').querySelector('.swhelp')"))
+                                 " && !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["pmHoursOn"],
+                         "every switch has its ?; Working hours' sits after its name, before it")
+        self.assertTrue(page.js("!!document.querySelector('#everyMenu .pm-hours .swhelp')"))
 
         panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
         last = "document.querySelector('#panelMineReviewSw .swhelp')"   # Auto-review my PRs: the last switch row
@@ -1161,6 +1165,40 @@ class Components(unittest.TestCase):
         page.js("renderPrs(); 0")
         self.assertEqual(page.js("document.querySelectorAll('#prs .mergedlist').length"), 0, "drawn again: still empty")
         self.assertEqual(page.errors(), [])
+
+    def test_a_working_hours_time_steps_its_hour_or_its_minutes_with_the_arrows(self):
+        """The picker's menu (ui/pickmenu/): a time field is 24 h text; a click picks its hour or its minutes, ↑ ↓ step
+        the one the caret is in (wrapping, the other kept), and the stepped time saves on Enter or on leaving the
+        field, as a typed one does; Escape puts back the one in force."""
+        page = self.dashboard()
+        page.js("window.saved = []; window.pmBox = document.createElement('div'); document.body.append(pmBox);"
+                " pickMenu.draw(pmBox, Object.assign({}, pickMenu.states['hours on'],"
+                " {onHours: hours => (saved.push(hours), Promise.resolve({ok: true}))})); 0")
+        field = "pmBox.querySelector('#pmFrom')"
+        said = f"[{field}.value, {field}.selectionStart, {field}.selectionEnd, saved.length]"
+        page.js(f"{field}.focus(); {field}.setSelectionRange(1, 1); {field}.click(); 0")
+        self.assertEqual(page.js(said), ["08:00", 0, 2, 0], "a click in the hour picks the hour")
+        page.key("ArrowUp", 38)
+        self.assertEqual(page.js(said), ["09:00", 0, 2, 0], "↑: the hour up, nothing saved yet")
+        page.js(f"{field}.setSelectionRange(4, 4); 0")
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js(said), ["09:59", 3, 5, 0], "↓ in the minutes: they wrap, the hour stays")
+        page.key("Enter", 13)
+        page.wait("saved.length === 1")
+        self.assertEqual(page.js("saved[0]"), {"from": "09:59", "to": "19:00", "on": True})
+        to = "pmBox.querySelector('#pmTo')"
+        page.js(f"{to}.focus(); {to}.setSelectionRange(0, 0); 0")
+        for _ in range(5):
+            page.key("ArrowUp", 38)
+        self.assertEqual(page.js(f"{to}.value"), "00:00", "past 23: 00")
+        page.key("Escape", 27)
+        self.assertEqual(page.js(f"[{to}.value, saved.length]"), ["19:00", 1], "Escape: the one in force, nothing saved")
+        page.js(f"{to}.setSelectionRange(0, 0); 0")
+        page.key("ArrowDown", 40)
+        page.js(f"{to}.blur(); 0")
+        page.wait("saved.length === 2")
+        self.assertEqual(page.js("saved[1].to"), "18:00", "leaving the field saves a stepped time")
+        self.assertEqual(page.js("window.__errors || []"), [])
 
     def test_the_render_budgets(self):
         """The spec's budgets: the dashboard's render of its data ≤ 150 ms, a change to one component's slice ≤ 16 ms

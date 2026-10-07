@@ -15,7 +15,7 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   moment, never the ones that ran when it began to wait, and installs the moment the last one ends (a pass ends, a
   Stop), not at the next look. With none left, **Update** says "Nothing runs now: installing" and
   installs.
-- **Check for updates**, at the right of the tabs row: looks now. With auto-update on it installs what it finds at
+- **Check for updates**, in the links at the top of the side column: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now: it
   changes the review machinery while the review of api #212 runs · it installs when that ends, or press Update".
 - **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.

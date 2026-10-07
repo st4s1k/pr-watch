@@ -1,16 +1,38 @@
-// ---------- the panel's picker menu: Working hours on one row, then each list of intervals on one line, a duration last ----------
-// The dashboard's own menu (index.html) has the same pieces in its own layout. A choice is a button with data-every
-// (and data-after), so the page's one click handler on #everyMenu saves it; a time or a duration calls back here.
+// ---------- the picker's menu: Working hours on one row, then each list of intervals on one line, a duration last ----------
+// The dashboard's control bar and the menu-bar panel show the same menu, each in its own size. A choice is a button
+// with data-every (and data-after), so the page's one click handler on #everyMenu saves it; a time or a duration calls
+// back here.
 const pickMenu = (() => {
   const {html, render} = htmPreact;
   const short = seconds => !seconds ? "manual" : seconds % 3600 ? `${seconds / 60}m` : `${seconds / 3600}h`;   // "1m", "1h"
 
-  // a time as the dashboard's fields take it (24 h text): a refused one, or Escape, puts back the one in force. Keyed by
-  // its value, so a saved change draws it anew and a read meanwhile never replaces what is typed
+  // a time field's hour or minutes, where the caret is: a click picks one, typed digits replace it, ↑ ↓ step it (24 h
+  // text, not a native time field: that one shows AM / PM where the Mac's clock is 12 h)
+  const part = input => input.selectionStart > 2 ? [3, 5] : [0, 2];
+  const pick = input => { if (/^\d{2}:\d{2}$/.test(input.value)) input.setSelectionRange(...part(input)); };
+  function step(input, by) {                           // false: not a time to step
+    const time = /^(\d{1,2}):(\d{2})$/.exec(input.value.trim());
+    if (!time) return false;
+    const [from, to] = part(input), hour = from === 0, two = n => String(n).padStart(2, "0");
+    input.value = `${two((Number(time[1]) + (hour ? by : 0) + 24) % 24)}:${two((Number(time[2]) + (hour ? 0 : by) + 60) % 60)}`;
+    input.setSelectionRange(from, to);
+    return true;
+  }
+  const stepped = new WeakSet();                       // stepped with ↑ ↓: saved on Enter or on leaving, as typed ones are
+  const commit = input => { if (stepped.delete(input)) input.dispatchEvent(new Event("change", {bubbles: true})); };
+  function keys(e, value) {
+    if (e.key === "Escape") { stepped.delete(e.target); e.target.value = value; }
+    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && step(e.target, e.key === "ArrowUp" ? 1 : -1)) { e.preventDefault(); stepped.add(e.target); }
+    else if (e.key === "Enter") commit(e.target);
+  }
+
+  // a time as the fields take it (24 h text): a refused one, or Escape, puts back the one in force. Keyed by its value,
+  // so a saved change draws it anew and a read meanwhile never replaces what is typed
   const timeField = (id, label, value, onSave) => html`<input class="pm-time" id=${id} key=${value} aria-label=${label} inputmode="numeric"
     maxlength="5" autocomplete="off" spellcheck="false" defaultValue=${value}
-    onKeyDown=${e => { if (e.key === "Escape") e.target.value = value; }}
+    onClick=${e => pick(e.target)} onKeyDown=${e => keys(e, value)} onBlur=${e => commit(e.target)}
     onChange=${async e => {
+      stepped.delete(e.target);
       const had = document.activeElement === e.target, body = await onSave(e.target.value.trim());
       if (body && !body.ok) e.target.value = value;
       else if (body && had && document.activeElement !== e.target) document.getElementById(id).focus();   // Enter: the new one keeps it
@@ -24,9 +46,8 @@ const pickMenu = (() => {
         <input type="checkbox" id="pmHoursOn" aria-label="Working hours" checked=${hours.on} onChange=${e => save({on: e.target.checked}, true)}/><span class="track"></span></label>
       ${hours.on ? html`<span class="pm-times">
           ${timeField("pmFrom", "Working hours from (24 h)", hours.from, from => save({from}))}<span aria-hidden="true">–</span>
-          ${timeField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>`
-        : html`<span class="pm-off">off: same at any hour</span>`}
-    </div>`;
+          ${timeField("pmTo", "Working hours to (24 h)", hours.to, to => save({to}))}</span>` : null}
+    </div>${hours.on ? null : html`<div class="pm-off">off: the same at any hour</div>`}`;
   };
 
   // one list: its choices on one line (the one in force lit; none lit: the first takes Tab), then the duration

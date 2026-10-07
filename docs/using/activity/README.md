@@ -5,7 +5,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the tabs row, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page; the foot
+**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page; the foot
 says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
@@ -26,7 +26,7 @@ or **What's new** at the release an update installed.
 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,
-repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the check menu, the setup
+repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the picker's menu, the setup
 page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings** and **Run it from here**.
 
 ## Sessions

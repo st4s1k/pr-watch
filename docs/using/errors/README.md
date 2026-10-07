@@ -5,7 +5,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 
 ![Errors: the health check on top, then an error and a warning, each with its fix](errors.png)
 
-**Errors**, at the end of the tabs row. It shows a count while some are open, red when one is an error or critical.
+**Errors**, at the end of the links at the top of the side column. It shows a count while some are open, red when one is an error or critical.
 
 ## The list
 

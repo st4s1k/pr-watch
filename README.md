@@ -59,7 +59,7 @@ after a switch's name, here and on the dashboard, says what it does on and off, 
 | To | Do this |
 |---|---|
 | Check right now | **Check now**. It says what it found ("api #209: reply from james", "nothing new"). |
-| Check more or less often | **every 1m ▾** at the end of the chip: **manual** (only Check now checks) or 1 min to 1 hour. |
+| Check more or less often | **every 1m** in the control bar, after Check now: **manual** (only Check now checks), 1 min to 1 hour, or any interval. |
 | Check slower at night | The same menu: **Working hours** on, their times, and how often inside and outside them. |
 | Stop the PR checks for a while | Pick **manual** in the interval's menu: only **Check now** checks. Updates still run. |
 | Turn the watcher off | The red power button (**Shut down**, it asks first): no checks, reviews or updates, also after a restart, until the green one (**Power on**). Quitting the app stops everything too; opening it again powers it on. |
@@ -83,7 +83,7 @@ after a switch's name, here and on the dashboard, says what it does on and off, 
 | Ask a finished review about what it found | **Reopen terminal** on its card: its session again, with its memory. |
 | Pick the model per kind of review | ⚙ Settings → Reviews → **Model per review**: a model and an effort for each kind of session (full review, recheck, your first private review, your private recheck, description-only, conflict, failing-check, answering your session). Opus by default; your private recheck tries Sonnet, judged by Activity's **Models this week**. Default says what it is: "Default (Opus 5.5)", "Default (high)". [More](docs/configuration/reviews/README.md#model-per-review). |
 | See every session it started, and any rogue one | **Sessions**, next to Activity: each Claude session PR Watch started, live or ended, with its job, its model, why it ended, its actions and its use of your usage; a rogue one is red, with **End it**. [More](docs/using/activity/README.md#sessions). |
-| Read the logs | **Logs**, in the tabs row: one sheet with **Events** (what the watcher saw on GitHub, by day, new lines as they come), **Activity** (what pr-watch did under your name) and **Errors** (every error as it happened), each newest on top. [More](docs/using/logs/README.md). |
+| Read the logs | **Logs**, at the top of the side column: one sheet with **Events** (what the watcher saw on GitHub, by day, new lines as they come), **Activity** (what pr-watch did under your name) and **Errors** (every error as it happened), each newest on top. [More](docs/using/logs/README.md). |
 | Change a setting | ⚙ **Settings**: every setting, checked as you type. |
 | Use the keyboard | **⌘R** Check now, **⌘1** the dashboard, **⌘L** the Logs sheet, **⌘,** Settings, **⌘F** find; the **PR** menu sets the interval. All of them: [the app's menus](docs/install/README.md#its-menus-and-keys). |
 

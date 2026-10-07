@@ -27,7 +27,7 @@ or off, needs **Save** in Settings, or `./install.sh`.
 greyed, "as of" the last good check.
 
 **No notifications appear.**
-Check the **Notifications** switch, and allow notifications for *PR Watch* (or, from a checkout, *Script Editor* or
+Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (or, from a checkout, *Script Editor* or
 *terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
 
 **"Update" never shows up, or "What's new" says the last look failed.**

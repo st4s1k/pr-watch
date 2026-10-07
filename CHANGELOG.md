@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.100.0 · 2026-10-07
 
 ### Your PR's card says when its checks fail
 - **Added** A line per failing check on each My PRs card, under its first line: "test failed · required · 19:42",

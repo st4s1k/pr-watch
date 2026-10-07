@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The thread test expects Copy as prompt on a marked finding too
+- **Fixed** The test of a finding's thread and the note next to Auto-fix failed at its first check since v1.91.0. It
+  forgot that a finding marked Not relevant keeps its Copy as prompt. It now lists each finding's buttons: Copy as
+  prompt and Send to my session on the open ones, only Copy as prompt on the marked one. The page did not change.
+
 ## v1.106.7 · 2026-10-07
 
 ### What waits for a review is called the queue everywhere

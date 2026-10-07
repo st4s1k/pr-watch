@@ -418,7 +418,7 @@ a.item:hover { background: var(--grey-bg); }
 .rulesf .members li > button { font-size: 16px; line-height: 1; padding: 0 4px; }
 .rulesf .gadd { max-width: 320px; }
 .rulesf .gadd [data-g="add"] { flex: 1 1 auto; min-width: 0; }
-.rulesf .ruleline select[data-q="auto_approve"][hidden], .rulesf .ruleline select[data-q="suggest_conflicts"][hidden] { display: none; }
+.rulesf .ruleline select[hidden] { display: none; }
 .rulesf .help.warn { color: var(--amber); }
 .rline, .radd { padding: 8px 12px; }
 .rline + .rline, .radd { border-top: 1px solid var(--line); }
@@ -1614,7 +1614,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span><span class="mwhen">${whenText}</span>${needsYouUi.tag(pr)}${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `${ciUi.lines(pr, when)}<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${running ? cardSteps.running(key, b.progress)
+    ? `${ciUi.lines(pr, when, ICON.robot)}<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${running ? cardSteps.running(key, b.progress)
       : cardSteps.finished(key, (b || pr.past || {}).reviewed)}${tellingUi.slot(pr)}${findings}${autofixUi.pushLine(pr)}${note || copyAll || fix ? `<div class="foot">${fix}${note}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
@@ -1696,23 +1696,23 @@ function lineEntries() {                               // [{pr, running, n}] in 
     : prs.filter(p => p.queued).map(p => [rank(p), p]).sort(([a], [b]) => cmp(a, b)).map(([, p]) => p);
   const n = {};                                         // the server's place in its queue, as on the cards; the rest after
   waiting.forEach(p => { n[queueGroup(p)] = Math.max(n[queueGroup(p)] || 0, p.queued.place || 0); });
-  const fixes = prs.filter(p => p.conflictQueued)       // conflict passes (bin/conflicts.py): after the reviews of their queue
-    .map(p => Object.assign({}, p, {queued: p.conflictQueued, conflictRow: true}));
+  const fixes = prs.flatMap(p => Object.values(SHORT_PASSES).filter(s => p[s.card]).map(s => Object.assign({}, p, {queued: p[s.card], shortRow: true})));   // after the reviews of their queue
   const all = ["theirs", "mine"].flatMap(g => waiting.filter(p => queueGroup(p) === g).concat(fixes.filter(p => queueGroup(p) === g)));
   return running.map(pr => ({pr, running: true}))     // (in your order, one that cannot start yet: "–" in its place)
-    .concat(all.map(pr => ({pr, running: false, again: runs(pr), n: pr.conflictRow ? ++n[queueGroup(pr)] || 1
+    .concat(all.map(pr => ({pr, running: false, again: runs(pr), n: pr.shortRow ? ++n[queueGroup(pr)] || 1
       : pr.queued.place || (ordered ? "–" : ++n[queueGroup(pr)])})));
 }
+const SHORT_PASSES = {conflict: {card: "conflictQueued", running: "Suggesting how to resolve its conflicts", queued: "conflict with main: suggestions"}, checks: {card: "checksQueued", running: "Investigating its failing checks", queued: "failing checks: an investigation"}};   // bin/shortpass.py's kinds: a card's key, the line's words
 function lineWhy(pr, running, again) {                  // in the words the card uses
   const parts = [];
   if (running) {
     const b = pr.background, lock = pr.lock || b.progress || {};
-    parts.push(b.conflict ? "Suggesting how to resolve its conflicts" : "Reviewing now");   // a private review's steps: from its self-start on
+    parts.push((SHORT_PASSES[Object.keys(SHORT_PASSES).find(k => b[k])] || {running: "Reviewing now"}).running);   // a private review's steps: from its self-start on
     if (lock.step || !b.begun) parts.push(lock.step ? `step ${lock.step} of ${lock.of}` : "starting");
     if (b.startedAt) parts.push(`since ${when(b.startedAt)}`);
   } else {
     const q = pr.queued;
-    if (q.conflict) parts.push("conflict with main: suggestions");
+    const short = SHORT_PASSES[Object.keys(SHORT_PASSES).find(k => q[k])]; if (short) parts.push(short.queued);
     if (again) parts.push("again after the pass that runs now");
     if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
     if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);
@@ -1812,7 +1812,7 @@ function renderLine() {
   });
 }
 function lineRow({pr, running, again, n}, i, ends = {}) {   // one row of the line: its place (or the spinner), the PR, why
-  const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr), move = !running && !pr.stub && !pr.conflictRow;   // a conflict pass: not in your order
+  const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr), move = !running && !pr.stub && !pr.shortRow;   // a short pass: not in your order
   return `<${pr.stub ? "div" : "a"} class="item${running ? " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}`
     + (move ? ` data-qkey="${esc(k)}" data-qgroup="${group}" draggable="false"` : "") + ">"
     + (move ? GRIP : "")
@@ -1826,7 +1826,7 @@ const GRIP = '<span class="grip" title="Drag to reorder" aria-hidden="true">⋮�
 let queueDragging = false;
 const queueGroup = pr => pr.mine || (pr.queued || {}).private ? "mine" : "theirs";   // a private review never goes among theirs
 function queueKeys() {                                  // the queued PRs in the order they start, each group apart
-  const keys = lineEntries().filter(e => !e.running && !e.pr.stub && !e.pr.conflictRow).map(e => [queueGroup(e.pr), `${e.pr.repo}#${e.pr.number}`]);
+  const keys = lineEntries().filter(e => !e.running && !e.pr.stub && !e.pr.shortRow).map(e => [queueGroup(e.pr), `${e.pr.repo}#${e.pr.number}`]);
   const list = g => [...new Set(keys.filter(([group]) => group === g).map(([, k]) => k))];
   return {theirs: list("theirs"), mine: list("mine")};
 }
@@ -2409,9 +2409,9 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
 
 function bindButtons(root) {                            // a card's or a panel row's buttons, by their data-<name>
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
-    export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons};
+    export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...ciUi.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
-  cardSteps.bind(root);                                 // the folds of a card's steps stay as you left them
+  cardSteps.bind(root); ciUi.bind(root);                // the folds of a card's steps, and of its checks, stay as you left them
 }
 async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;
@@ -3061,6 +3061,7 @@ const FIELDS = [
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
+  ["investigate_checks", "Investigate failing checks", "checkbox", "A PR whose check fails (required or not) gets a short pass that reads the job's log, its attempts and main's last runs, and says per check what failed, why (the PR, a flaky test, or infra) and a suggested fix; the author decides. Others' PRs: a Failing checks section in the triage note, or one comment while there is none, gone when the checks turn green. Your own PRs: under the check on their My PRs card, nothing on GitHub. Once per failing check and head, counted toward the daily limit. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. One switch for every repo, the same as the one next to My PRs.", "reviews"],
   ["auto_review.mine.on", "Auto-review my PRs", "checkbox", "Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off: none starts by itself and the ones in the queue leave it; Review now on a My PRs card still runs one. Automatic review off stops these too. The switch next to My PRs does the same.", "reviews"],
   ["review_level", "What a review may do", "select", "Full review: comments, the short lock while it reviews, and its verdict. Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (for PRs you may not approve). Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
@@ -3302,8 +3303,8 @@ $("cfgMain").addEventListener("click", e => {           // More: the rest of the
 });
 // Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
 const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
-const RULE_APPROVE = [["", "as above"], ["on", "auto approve"], ["off", "manual approve"]];
-const RULE_CONFLICTS = [["", "conflicts: as above"], ["on", "suggest conflict fixes"], ["off", "no conflict fixes"]];
+const RULE_APPROVE = [["", "as above"], ["on", RULE_SWITCH_WORDS.auto_approve[0]], ["off", RULE_SWITCH_WORDS.auto_approve[1]]];
+const RULE_PASSES = [["suggest_conflicts", "conflicts", "A PR in conflict with main: a short pass suggests the resolution, none, or as above"], ["investigate_checks", "checks", "A failing check: a short pass investigates it and suggests a fix, none, or as above"]];   // the short passes' switches: hidden on Not reviewed
 const CAN_APPROVE = ["", "full"];                        // the levels that can approve: the approval box shows only on them
 function options(list, value) { return list.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join(""); }
 function memberLine(login) {                           // one author of a group: the login (the name on hover) and ×
@@ -3332,12 +3333,11 @@ function addMembers(group) {                           // Enter or +: the typed 
 function ruleLine(rule, told, kept) {                  // its repo's choices come from the repos as edited (followRules); kept: ruleRepo.kept()
   const who = rule.group || rule.author || "";
   const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
-  const fixes = rule.suggest_conflicts === true ? "on" : rule.suggest_conflicts === false ? "off" : "";
   return `<div class="ruleline"${toldAttr(told)}><select data-q="repo" aria-label="Repo" data-given="${esc(rule.repo || "")}" data-meant="${esc(kept && kept.value === (rule.repo || "") ? kept.repo : "")}"></select>`
     + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
     + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
     + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
-    + `<select data-q="suggest_conflicts" aria-label="A PR in conflict with main: a short pass suggests the resolution, none, or as above"${rule.review_level === "none" ? " hidden" : ""}>${options(RULE_CONFLICTS, fixes)}</select>`
+    + RULE_PASSES.map(([key, what, label]) => `<select data-q="${key}" aria-label="${esc(label)}"${rule.review_level === "none" ? " hidden" : ""}>${options([["", `${what}: as above`], ["on", RULE_SWITCH_WORDS[key][0]], ["off", RULE_SWITCH_WORDS[key][1]]], rule[key] === true ? "on" : rule[key] === false ? "off" : "")}</select>`).join("")
     + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
 }
 function rulesField(cfg, errors, meant) {
@@ -3365,7 +3365,7 @@ function wireRuleRows(again) {
   document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
   document.querySelectorAll('#ruleRows [data-q="review_level"]').forEach(el => el.onchange = () => {   // the approval box only where it can approve
     el.parentElement.querySelector('[data-q="auto_approve"]').hidden = !CAN_APPROVE.includes(el.value);
-    el.parentElement.querySelector('[data-q="suggest_conflicts"]').hidden = el.value === "none"; again();   // Not reviewed: nothing
+    RULE_PASSES.forEach(([key]) => { el.parentElement.querySelector(`[data-q="${key}"]`).hidden = el.value === "none"; }); again();   // Not reviewed: nothing
   });
   document.querySelectorAll("#groupRows .gline").forEach(group => {
     const add = () => { addMembers(group); wireMembers(group, again); group.querySelector('[data-g="add"]').focus(); again(); };
@@ -3402,7 +3402,7 @@ function ruleOf(row, groups) {                          // a rule as Save sends 
   if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
   if (get("review_level")) rule.review_level = get("review_level");
   if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
-  if (get("suggest_conflicts") && get("review_level") !== "none") rule.suggest_conflicts = get("suggest_conflicts") === "on";
+  RULE_PASSES.forEach(([key]) => { if (get(key) && get("review_level") !== "none") rule[key] = get(key) === "on"; });
   return rule;
 }
 const blankGroup = ([name, logins]) => !name && !logins.length, ruleLines = () => [...document.querySelectorAll("#ruleRows .ruleline")];
@@ -3416,7 +3416,7 @@ function ruleWarnings() {                              // a login in two groups 
   rules.forEach(rule => {
     if (!rule.group) return;
     const place = rule.repo || "any repo";
-    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve", "suggest_conflicts"].filter(k => k in rule).forEach(k => {
+    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve", ...RULE_PASSES.map(([key]) => key)].filter(k => k in rule).forEach(k => {
       const key = [place, login.toLowerCase(), k].join("\n"), before = seen[key];
       if (before && before !== rule.group) said.add(`${login} is in ${before} and ${rule.group} (${place}): the lower rule wins`);
       seen[key] = rule.group;
@@ -4208,9 +4208,9 @@ const TOUR = [[
   {at: "#autoSw", title: "Automatic review.", text: "Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch too. The ? after a switch's name says what it does on and off, and its default."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the row, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
+  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. A failing check gets a short pass that reads its log and puts what failed, why and a suggested fix in the PR's triage note, one fold per check. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. With Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says Telling API-12 · ABC-123, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Tell another session… picks the one every PR of the ticket tells, and when that one ends the card asks which is next. With none on the ticket, Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, lets the session push the settled fixes once (all agreed · your session pushes it): exactly the change the review read, one commit, never a force push, and under the findings pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Enable Auto-push, beside Enable Auto-fix and on by default, turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. A failing check of a PR gets its own line, test failed · required · 19:42, its name opening the run: red when GitHub requires it, and the card goes red; amber when not. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, next to the title, by itself in every repo; your PRs built on a rebased one follow it."},
+  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. With Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says Telling API-12 · ABC-123, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Tell another session… picks the one every PR of the ticket tells, and when that one ends the card asks which is next. With none on the ticket, Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, lets the session push the settled fixes once (all agreed · your session pushes it): exactly the change the review read, one commit, never a force push, and under the findings pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Enable Auto-push, beside Enable Auto-fix and on by default, turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. A failing check of a PR gets its own line, test failed · required · 19:42, its name opening the run: red when GitHub requires it, and the card goes red; amber when not. A short pass investigates it: under the line its verdict (the PR, a flaky test, or infra), what failed, why and a suggested fix folded, with Copy as prompt. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, next to the title, by itself in every repo; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
@@ -4220,8 +4220,8 @@ const TOUR = [[
   {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Settings is a list of sections, each with a line of what is set there now. A tap opens one; ‹ Settings goes back to the list."},
   {settings: "general", at: ".field:has(#f_me)", title: "General.", text: "Your name on this page, the theme, and the GitHub account. Your login matters most: reviews post under it, and Save checks it with gh."},
   {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often pr-watch looks at GitHub, the working hours, and when it notifies you. Check PRs every is the pace the status chip's menu sets too."},
-  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, which model and effort each kind of session runs with (your private recheck tries Sonnet), and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, unless you turn that off."},
-  {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed."},
+  {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, which model and effort each kind of session runs with (your private recheck tries Sonnet), and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, and a failing check one that investigates it, unless you turn them off."},
+  {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed; and turn the approval, the conflict suggestions and the failing checks' investigation on or off."},
   {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
   {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Beta updates, off unless you turn it on, brings each new version before its full tests have run. Also how often it looks, and What's new after an update."},
   {settings: "claude", at: ".field:has(#f_session_list)", title: "Claude Code.", text: "What a Claude session you open yourself gets from pr-watch: the PRs waiting for you, and the permission rules its review steps need."},

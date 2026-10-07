@@ -32,13 +32,16 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
+import shortevent  # noqa: E402
+from conflicthunks import cut, hunks  # noqa: E402
 
 FOLDER = "conflicts"
 MARKER = "<!-- pr-watch:conflicts -->"                 # finds its own comment again
-CONTEXT = 6                                            # lines kept around each conflict hunk
-MAX_PRINT = 400                                        # lines per diff that conflict-start prints at most
 FILE_NAME = "conflicts.md"                             # the suggestions file, in the session's own folder
 SOURCE = "conflict suggestions"
+NOUN, AGAIN = "conflict pass", "A new conflict (main or the PR moved) starts another."   # bin/shortpass.py
+SETTING, FAILED, READS = "suggest_conflicts", "conflict check failed", "prs"   # its switch; its look's error, reads
+GONE = "the conflict changed or is gone, or its suggestions are off"   # why one in line did not start
 
 
 def path(config, repo_name):
@@ -62,13 +65,6 @@ def update(config, repo_name, number, **changes):
     data = load(config, repo_name)
     data[str(number)] = dict(data.get(str(number)) or {}, **changes)
     save(config, repo_name, data)
-
-
-def wanted(config, repo, author, mine):
-    """True when a conflict pass may run for this PR: suggest_conflicts on for it, and (not your own) not Not
-    reviewed."""
-    settings = prwatch.pr_settings(config, repo, author)
-    return settings["suggest_conflicts"] and (mine or settings["review_level"] != "none")
 
 
 def trial(where, main, head):
@@ -150,7 +146,7 @@ def look(config, repo, prs, background_on, posts=True, forget=True, queue=None, 
     if not background_on and not any(isinstance(kept, dict) and (kept.get("files") or kept.get("comment"))
                                      for kept in data.values()):
         return said
-    if not any(wanted(config, repo, pr.get("author"), pr.get("mine")) for pr in prs) \
+    if not any(shortevent.wanted(config, repo, pr.get("author"), pr.get("mine"), SETTING) for pr in prs) \
             and not any(isinstance(kept, dict) and (kept.get("files") or kept.get("comment")) for kept in data.values()):
         return said                                    # off for every PR here, nothing said before: no clone, no fetch
     before, first = json.dumps(data, sort_keys=True), not data.get("_seen")
@@ -221,19 +217,8 @@ def look(config, repo, prs, background_on, posts=True, forget=True, queue=None, 
             continue
         data[str(number)]["done"] = key
         line = f"PR {number} ({lines} lines): {event_text(files, after)}"
-        if not wanted(config, repo, pr.get("author"), mine):
-            decision = "no conflict pass (off)"
-        elif not background_on:
-            decision = "no conflict pass (automatic review off)"
-        else:
-            auto, decision = prwatch.review_decision(config, repo, lines)
-            why = "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None
-            if auto:
-                prwatch.count_auto(config)
-            if why and queue:
-                queue(repo, number, lines, why, {"head": head, "main": main, "files": files, "after": after},
-                      mine)
-            decision = "conflict pass" + ("" if auto else f" {decision}")
+        decision = shortevent.decide(config, repo, dict(pr, lines=lines), SETTING, NOUN, background_on, queue,
+                                     {"head": head, "main": main, "files": files, "after": after})
         if log:
             log(f"{repo['name']} {line} · review: {decision}")
         said.append(f"{repo['name']} PR {number}: {event_text(files, after)}: {decision}")
@@ -278,7 +263,7 @@ def still_due(config, repo, entry):
             or sorted(now.get("files") or []) != sorted(conflict.get("files") or []):
         return None
     author = repo["me"] if entry.get("private") else now.get("author")
-    if not prwatch.pr_settings(config, repo, author)["suggest_conflicts"]:
+    if not prwatch.pr_settings(config, repo, author)[SETTING]:
         return None
     return ""
 
@@ -314,27 +299,6 @@ def allowed_tools(own, spelled, here):
     return (["Read", "Grep", "Glob"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in ("conflict-start", "conflict-end")]
             + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
-
-
-def hunks(text):
-    """The conflict hunks of a merged file (its <<<<<<< ... >>>>>>> blocks), each with CONTEXT lines around."""
-    lines, keep = text.splitlines(), set()
-    for index, line in enumerate(lines):
-        if line.startswith("<<<<<<<"):
-            end = next((n for n in range(index, len(lines)) if lines[n].startswith(">>>>>>>")), len(lines) - 1)
-            keep.update(range(max(0, index - CONTEXT), min(len(lines), end + CONTEXT + 1)))
-    shown, last = [], None
-    for index in sorted(keep):
-        if last is not None and index != last + 1:
-            shown.append("...")
-        shown.append(f"{index + 1:>5}  {lines[index]}")
-        last = index
-    return "\n".join(shown)
-
-
-def cut(text):
-    lines = text.splitlines()
-    return "\n".join(lines[:MAX_PRINT] + ([f"... {len(lines) - MAX_PRINT} more lines"] if len(lines) > MAX_PRINT else []))
 
 
 def start_info(config, repo, number, own):

@@ -1,0 +1,116 @@
+"""The failingchecks feature alone: the fold each failing check gets on GitHub (its line the summary, a <br> right
+after it, none at its end), the section in a triage note, the pass's file read, and the record (what is due, what
+shows). Seconds: no install, no dashboard, no session."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from failingchecks import api as failingchecks  # noqa: E402
+from failingchecks import words  # noqa: E402
+
+READING = "- What failed: 1 of 4629 tests.\n- Suggestion: nothing to change in this PR. Re-run the failed job."
+NOTE = "**Triage — head `affbba7`.** Nothing outstanding.\n\n- f1: fixed in affbba7.\n"
+
+
+class Words(unittest.TestCase):
+
+    def test_each_check_is_one_fold_its_line_the_summary_with_a_space_after_it_and_none_at_its_end(self):
+        self.assertEqual(words.fold("test", True, "infra, not this PR; a re-run should clear it.", READING),
+                         "<details><summary>&nbsp;❌&nbsp;&nbsp;<b>test</b> (required) — infra, not this PR; a re-run "
+                         f"should clear it.</summary>\n<br>\n\n{READING}\n\n</details>")
+
+    def test_a_check_not_required_says_it_does_not_block_the_merge_and_a_name_is_escaped(self):
+        line = words.summary("trivy <scan>", False, "main's dependencies,\n not this PR.")
+        self.assertEqual(line, "&nbsp;❌&nbsp;&nbsp;<b>trivy &lt;scan&gt;</b> (not required: does not block the merge) "
+                               "— main's dependencies, not this PR.")
+
+    def test_the_section_names_the_head_and_none_is_empty(self):
+        block = words.section("affbba7123", ["<details>a</details>", "<details>b</details>"])
+        self.assertEqual(block.splitlines()[:2], [words.START, "**Failing checks at `affbba7`**"])
+        self.assertIn("<details>a</details>\n\n<details>b</details>", block)
+        self.assertTrue(block.endswith(words.END))
+        self.assertEqual(words.section("affbba7", []), "")
+
+    def test_the_section_goes_into_a_note_is_replaced_in_place_and_taken_out_the_rest_as_written(self):
+        first = words.section("affbba7", ["<details>a</details>"])
+        added = words.into(NOTE, first)
+        self.assertEqual(added, NOTE.rstrip() + "\n\n" + first + "\n")
+        second = words.section("affbba7", ["<details>b</details>"])
+        replaced = words.into(added + "\nA line after it.\n", second)
+        self.assertNotIn("<details>a</details>", replaced)
+        self.assertEqual(replaced, NOTE.rstrip() + "\n\n" + second + "\n\nA line after it.\n")
+        self.assertEqual(words.into(added, ""), NOTE.rstrip() + "\n")
+        self.assertTrue(words.has_section(added))
+        self.assertFalse(words.has_section(NOTE))
+
+    def test_the_comment_of_its_own_is_found_by_its_marker(self):
+        body = words.comment("block")
+        self.assertTrue(words.is_comment(body))
+        self.assertFalse(words.is_comment(NOTE))
+
+
+class Findings(unittest.TestCase):
+
+    def test_each_check_reads_its_verdict_line_and_the_details_under_it(self):
+        text = "## test\nVerdict: flaky, not this PR.\n\n- What failed: x\n\n## `trivy`\nverdict : main's poms.\n- y\n"
+        found, problem = failingchecks.parse_findings(text, ["test", "trivy"])
+        self.assertIsNone(problem)
+        self.assertEqual(found, {"test": {"verdict": "flaky, not this PR.", "details": "- What failed: x"},
+                                 "trivy": {"verdict": "main's poms.", "details": "- y"}})
+
+    def test_a_missing_check_a_missing_verdict_or_nothing_under_it_is_refused_with_why(self):
+        self.assertEqual(failingchecks.parse_findings("## test\nVerdict: x\n- y\n", ["test", "lint"])[1],
+                         'no "## lint" section')
+        self.assertEqual(failingchecks.parse_findings("## test\n- y\n", ["test"])[1],
+                         'the section of test has no "Verdict: ..." line first')
+        self.assertEqual(failingchecks.parse_findings("## test\nVerdict: x\n", ["test"])[1],
+                         "the section of test has nothing under its verdict")
+
+    def test_the_file_is_read_from_the_session_s_own_folder(self):
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own, True)
+        self.assertIn("write it first", failingchecks.read_findings(own, ["test"])[1])
+        with open(os.path.join(own, failingchecks.FILE_NAME), "w") as out:
+            out.write("## test\nVerdict: the PR.\n- Suggestion: x\n")
+        self.assertEqual(failingchecks.read_findings(own, ["test"]),
+                         ({"test": {"verdict": "the PR.", "details": "- Suggestion: x"}}, None))
+
+
+class Record(unittest.TestCase):
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state, True)
+
+    def test_a_check_is_due_once_per_head(self):
+        kept = {"head": "aaaaaaa", "queued": ["test"]}
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", ["test", "lint"]), ["lint"])
+        self.assertEqual(failingchecks.due(kept, "bbbbbbb", ["test"]), ["test"], "a push: due again")
+        self.assertEqual(failingchecks.due({}, "aaaaaaa", ["test"]), ["test"])
+
+    def test_only_checks_failing_now_that_a_pass_read_at_this_head_show(self):
+        kept = {"head": "bbbbbbb", "failing": [{"name": "test", "required": True}, {"name": "lint"}],
+                "found": {"test": {"verdict": "the PR.", "details": "- x", "head": "bbbbbbb"},
+                          "lint": {"verdict": "old", "details": "- y", "head": "aaaaaaa"},
+                          "gone": {"verdict": "green now", "details": "- z", "head": "bbbbbbb"}}}
+        self.assertEqual(failingchecks.shown(kept), [("test", True, "the PR.", "- x")])
+        self.assertIn("<b>test</b> (required) — the PR.", failingchecks.block(kept))
+        self.assertEqual(failingchecks.block(dict(kept, failing=[{"name": "lint"}])), "", "none read at this head")
+
+    def test_a_change_keeps_what_others_wrote_and_closed_prs_are_forgotten(self):
+        failingchecks.change(self.state, "api", 12, {"head": "aaaaaaa", "found": {"test": {}}})
+        failingchecks.change(self.state, "api", 12, {"failing": []})
+        failingchecks.change(self.state, "api", 13, {"head": "ccccccc"})
+        failingchecks.change(self.state, "api", failingchecks.LOOK, {"at": "2026-10-07T08:00:00Z"})
+        self.assertEqual(failingchecks.of(self.state, "api", 12), {"head": "aaaaaaa", "found": {"test": {}}, "failing": []})
+        failingchecks.forget(self.state, "api", [12])
+        self.assertEqual(sorted(failingchecks.read(self.state, "api")), ["12", failingchecks.LOOK])
+
+
+if __name__ == "__main__":
+    unittest.main()

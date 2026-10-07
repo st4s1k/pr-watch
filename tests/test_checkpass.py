@@ -1,0 +1,387 @@
+"""A failing check gets a short pass that investigates it and suggests a fix (bin/checkpass.py, bin/checkread.py,
+bin/shortpass.py). The maintainer: "if tests fail, comment with an investigation result and fix suggestion". Its
+look queues one pass per (head, check) from the cards' read; on others' PRs the findings are a section of the triage
+note (one comment while there is none), gone when the checks turn green; yours stay on the card. No sandbox: plain
+functions, gh answered here (nothing reaches GitHub)."""
+import contextlib
+import importlib.util
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import background  # noqa: E402
+import checkpass  # noqa: E402
+import checkread  # noqa: E402
+import prwatch  # noqa: E402
+import shortpass  # noqa: E402
+from failingchecks import api as failingchecks  # noqa: E402
+
+API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
+HEAD, NEXT = "1990000aaaa", "2000000bbbb"
+URL = "https://github.com/acme/api/actions/runs/402246/job/9001"
+NOTE = "**Triage — head `1990000`.** Nothing outstanding.\n"
+FILE = "## test\nVerdict: infra, not this PR; a re-run should clear it.\n\n- What failed: the Kafka container crashed.\n"
+BOTH = FILE + "\n## lint\nVerdict: the PR: `Optional<Order>` is unwrapped twice.\n\n- Suggestion: unwrap it once.\n"
+
+
+def check(name="test", required=True, url=URL):
+    return {"name": name, "required": required, "url": url, "at": "2026-10-07T08:00:00Z"}
+
+
+def cards(head=HEAD, failing=(), mine=False, author="mia", draft=False):
+    pr = {"number": 12, "head": head, "lines": 40, "author": author, "draft": draft,
+          "ci": {"state": "red" if failing else "green", "failing": list(failing)}}
+    return {"prs": [], "mine": [pr]} if mine else {"prs": [pr], "mine": []}
+
+
+class GitHub:
+    """gh's answers by what is asked; every call kept."""
+
+    def __init__(self, comments=(), posted=88):
+        self.calls, self.comments, self.posted = [], list(comments), posted
+
+    def __call__(self, host, *args, payload=None, timeout=120):
+        self.calls.append(args)
+        if args[:3] == ("api", "-X", "POST"):
+            return {"id": self.posted}
+        if args[0] == "api" and "/comments?per_page=100" in args[-1]:
+            return self.comments
+        return None
+
+    def writes(self):
+        return [(args[2], next(arg for arg in args if str(arg).startswith("repos/")))
+                for args in self.calls if args[:2] == ("api", "-X")]
+
+    def body(self, method):
+        found = [args for args in self.calls if args[:3] == ("api", "-X", method)]
+        return next(arg for arg in found[-1] if str(arg).startswith("body="))[5:]
+
+
+class Base(unittest.TestCase):
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config = {"state_dir": self.state, "review_level": "full", "rules": [], "groups": {}, "repos": [API]}
+        self.queued, self.events = [], []
+        for name, value in (("review_decision", (True, "auto")), ("count_auto", None), ("login_problem", None)):
+            patcher = mock.patch.object(prwatch, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.github = GitHub()
+        patcher = mock.patch.object(prwatch, "gh", side_effect=lambda *a, **k: self.github(*a, **k))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def look(self, read, background_on=True, config=None):
+        return checkpass.look(config or self.config, API, read, background_on,
+                              queue=lambda *args: self.queued.append(args), log=self.events.append)
+
+    def record(self):
+        return failingchecks.of(self.state, "api", 12)
+
+    def read_by_a_pass(self, names=("test",), head=HEAD, text=FILE):
+        failingchecks.change(self.state, "api", 12, {"reading": {"head": head[:7], "names": list(names)}})
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own, True)
+        with open(os.path.join(own, failingchecks.FILE_NAME), "w") as out:
+            out.write(text)
+        return own
+
+
+class Look(Base):
+
+    def test_a_red_check_queues_one_pass_per_head_and_a_push_that_fails_it_again_another(self):
+        self.look(cards())                             # the first look: nothing fails
+        self.look(cards(failing=[check()]))
+        self.assertEqual(self.queued, [(API, 12, 40, "auto", {"head": HEAD[:7], "names": ["test"]}, False)])
+        self.assertEqual(self.events, ["api PR 12 (40 lines): test failed · review: failing-check pass"])
+        self.assertEqual(prwatch.count_auto.call_count, 1, "counted toward the daily limit")
+        self.look(cards(failing=[check()]))
+        self.assertEqual(len(self.queued), 1, "the same check at the same head: no second pass")
+        self.assertEqual(prwatch.count_auto.call_count, 1, "nor a second count")
+        self.look(cards(head=NEXT, failing=[check()]))
+        self.assertEqual(self.queued[-1][4], {"head": NEXT[:7], "names": ["test"]})
+        self.look(cards(head=NEXT, failing=[check(), check("lint", False)]))
+        self.assertEqual(len(self.queued), 3, "another check failing at that head: one more pass")
+
+    def test_a_check_that_is_not_required_gets_its_pass_too(self):
+        self.look(cards())
+        self.look(cards(failing=[check("trivy / scanning", False)]))
+        self.assertEqual(self.queued[0][4]["names"], ["trivy / scanning"])
+
+    def test_the_first_look_only_notes_what_fails(self):
+        self.look(cards(failing=[check()]))
+        self.look(cards(failing=[check()]))
+        self.assertEqual((self.queued, self.events), ([], []))
+
+    def test_not_reviewed_gets_nothing_the_setting_off_no_pass_and_a_draft_is_not_looked_at(self):
+        self.look(cards())
+        level = dict(self.config, rules=[{"author": "mia", "review_level": "none"}])
+        self.look(cards(failing=[check()]), config=level)
+        self.assertEqual((self.queued, self.events), ([], []), "Not reviewed: no event either")
+        self.look(cards(head=NEXT, failing=[check()]), config=dict(self.config, investigate_checks=False))
+        self.assertEqual(self.queued, [])
+        self.assertEqual(self.events, ["api PR 12 (40 lines): test failed · review: no failing-check pass (off)"])
+        self.look(cards(head="3000000cccc", failing=[check()], draft=True))
+        self.assertEqual(self.record()["head"], NEXT[:7], "another's draft: its record kept as it was")
+        self.assertEqual(prwatch.count_auto.call_count, 0, "nothing counted")
+
+    def test_your_own_pr_queues_a_private_pass_also_on_a_draft(self):
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[check()], mine=True, author="me", draft=True))
+        self.assertEqual(self.queued[0][5], True)
+
+    def test_a_check_that_turns_green_leaves_the_section_and_its_comment_goes_when_none_is_left(self):
+        self.look(cards())
+        self.look(cards(failing=[check()]))
+        own = self.read_by_a_pass()
+        self.assertEqual(checkpass.end(self.config, API, 12, own, private=False)[0], 0)
+        self.assertEqual(self.github.writes(), [("POST", "repos/acme/api/issues/12/comments")])
+        self.github.comments = [{"id": 88, "user": {"login": "me"}, "body": self.github.body("POST")}]
+        self.look(cards(failing=[]))
+        self.assertEqual(self.github.writes()[-1], ("DELETE", "repos/acme/api/issues/comments/88"))
+        self.assertIsNone(self.record().get("posted"))
+        self.github.comments = []
+        self.look(cards(failing=[check()]))            # red again at the same head: no new pass, its reading again
+        self.assertEqual(len(self.queued), 1)
+        self.assertEqual(self.github.writes()[-1], ("POST", "repos/acme/api/issues/12/comments"))
+        self.assertIn("<b>test</b> (required)", self.github.body("POST"))
+
+
+class OnGitHub(Base):
+
+    def setUp(self):
+        super().setUp()
+        self.look(cards())
+        self.look(cards(failing=[check(), check("lint", False)]))
+
+    def test_the_findings_go_into_the_triage_note_in_place_one_fold_per_check(self):
+        self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": NOTE}]
+        self.assertEqual(checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)[0], 0)
+        self.assertEqual(self.github.writes(), [("PATCH", "repos/acme/api/issues/comments/77")])
+        body = self.github.body("PATCH")
+        self.assertTrue(body.startswith(NOTE.rstrip()), "the note as the review wrote it, first")
+        self.assertIn("**Failing checks at `1990000`**", body)
+        self.assertIn("<summary>&nbsp;❌&nbsp;&nbsp;<b>test</b> (required) — infra, not this PR; a re-run should "
+                      "clear it.</summary>\n<br>\n\n- What failed: the Kafka container crashed.\n\n</details>", body)
+        self.assertEqual(self.record()["posted"]["where"], "note")
+
+    def test_with_no_triage_note_one_comment_which_the_next_note_takes_in(self):
+        checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
+        self.assertTrue(self.github.body("POST").startswith(failingchecks.comment("")[:20]))
+        text = checkpass.into_note(self.config, API, 12, NOTE)
+        self.assertIn("<b>test</b> (required)", text)
+        self.assertTrue(text.startswith(NOTE.rstrip()))
+        checkpass.noted(self.config, API, 12, 99)
+        self.assertEqual(self.github.writes()[-1], ("DELETE", "repos/acme/api/issues/comments/88"))
+        self.assertEqual(self.record()["posted"]["where"], "note")
+        self.assertEqual(checkpass.into_note(self.config, API, 12, ""), "", "no note: none made of the section")
+
+    def test_a_check_that_turns_green_leaves_the_note_s_section_and_the_section_goes_with_the_last(self):
+        self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": NOTE}]
+        checkpass.end(self.config, API, 12, self.read_by_a_pass(names=("test", "lint"), text=BOTH), private=False)
+        both = self.github.body("PATCH")
+        self.assertIn("<b>lint</b> (not required: does not block the merge) — the PR: `Optional&lt;Order&gt;` is "
+                      "unwrapped twice.", both)
+        self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": both}]
+        self.look(cards(failing=[check()]))            # lint green
+        one = self.github.body("PATCH")
+        self.assertIn("<b>test</b>", one)
+        self.assertNotIn("<b>lint</b>", one)
+        self.github.comments = [{"id": 77, "user": {"login": "me"}, "body": one}]
+        self.look(cards(failing=[]))
+        self.assertEqual(self.github.body("PATCH"), NOTE.rstrip() + "\n", "the note as the review wrote it")
+        self.assertEqual(self.github.writes()[-1], ("PATCH", "repos/acme/api/issues/comments/77"))
+        self.assertIsNone(self.record().get("posted"))
+
+    def test_a_pass_whose_file_lacks_a_check_is_refused_and_nothing_is_posted(self):
+        own = self.read_by_a_pass(names=("test", "lint"))
+        code, message = checkpass.end(self.config, API, 12, own, private=False)
+        self.assertEqual((code, message), (1, 'no "## lint" section'))
+        self.assertEqual(self.github.writes(), [])
+        self.assertEqual(checkpass.end(self.config, API, 12, own, private=False, none=True)[0], 0)
+
+
+class Start(Base):
+
+    def test_one_check_that_does_not_read_leaves_the_others_read(self):
+        self.look(cards())
+        self.look(cards(failing=[check("lint", False), check()]))
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+
+        def text(repo, one, branch):
+            if one["name"] == "lint":
+                raise RuntimeError("gh: the log is not there yet")
+            return [f"=== {one['name']} read"]
+
+        self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
+        out = io.StringIO()
+        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+                mock.patch.object(checkread, "check_text", side_effect=text), contextlib.redirect_stdout(out):
+            code = checkpass.start_info(self.config, API, 12, folder, folder)
+        self.assertEqual(code, 0)
+        self.assertIn("=== lint: could not read it: gh: the log is not there yet.", out.getvalue())
+        self.assertIn("=== test read", out.getvalue())
+        self.assertEqual(self.record()["reading"], {"head": HEAD[:7], "names": ["lint", "test"]})
+
+
+class EndPass(Base):
+
+    def test_the_triage_note_takes_the_section_in_and_the_comment_of_its_own_goes(self):
+        spec = importlib.util.spec_from_file_location("watch_prs", os.path.join(REPO, "bin", "watch-prs.py"))
+        watch = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(watch)
+        self.look(cards())
+        self.look(cards(failing=[check()]))
+        checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)   # no note yet: its comment, 88
+        self.github.comments = []
+        posted = mock.patch.object(watch.prwatch, "gh", side_effect=lambda host, *args, **kw:
+                                   {"id": 99} if "--jq" in args else self.github(host, *args, **kw))
+        with posted:
+            text = checkpass.into_note(self.config, API, 12, NOTE)
+            said = watch.post_note(API, 12, text, "the note", lambda new: checkpass.noted(self.config, API, 12, new))
+        self.assertIn("triage note posted (99)", said)
+        self.assertEqual(self.github.writes()[-1], ("DELETE", "repos/acme/api/issues/comments/88"))
+        self.assertEqual(self.record()["posted"]["id"], 99)
+
+
+class Yours(Base):
+
+    def test_a_private_one_writes_to_the_card_only(self):
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[check()], mine=True, author="me"))
+        code, message = checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=True)
+        self.assertEqual((code, message), (0, "kept on the My PRs card; nothing went to GitHub"))
+        self.assertEqual(self.github.calls, [])
+        card = checkpass.card(self.config, "api", {"number": 12, "head": HEAD, "ci": {"failing": [check()]}})
+        self.assertEqual(card["failing"][0]["found"]["verdict"], "infra, not this PR; a re-run should clear it.")
+        moved = checkpass.card(self.config, "api", {"number": 12, "head": NEXT, "ci": {"failing": [check()]}})
+        self.assertNotIn("found", moved["failing"][0], "a push: the reading was of the old head")
+
+
+class Due(Base):
+
+    def test_a_pass_in_line_starts_only_while_its_checks_still_fail_unread_at_its_head(self):
+        self.look(cards())
+        self.look(cards(failing=[check()]))
+        entry = {"pr": 12, "checks": {"head": HEAD[:7], "names": ["test"]}}
+        self.assertEqual(checkpass.still_due(self.config, API, entry), "")
+        self.assertIsNone(checkpass.still_due(dict(self.config, investigate_checks=False), API, entry))
+        self.assertIsNone(checkpass.still_due(self.config, API, dict(entry, checks={"head": "0000000"})))
+        checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
+        self.assertIsNone(checkpass.still_due(self.config, API, entry), "read already")
+
+
+class Reads(unittest.TestCase):
+
+    def test_red_then_green_on_the_same_commit_is_flaky(self):
+        self.assertTrue(checkread.flaky([(1, "failure"), (2, "success")], []))
+        self.assertTrue(checkread.flaky([(1, "failure")], [(402300, "success")]))
+        self.assertFalse(checkread.flaky([(1, "failure"), (2, "failure")], []))
+
+    def test_what_checks_start_prints_says_flaky_and_shows_the_log_main_s_runs_and_artifacts(self):
+        answers = {
+            "repos/acme/api/actions/runs/402246": {"id": 402246, "run_attempt": 2, "workflow_id": 7, "name": "CI",
+                                                   "event": "pull_request", "head_sha": HEAD},
+            "repos/acme/api/actions/runs/402246/attempts/1/jobs?per_page=100": {"jobs": [{"name": "test",
+                                                                                          "conclusion": "success"}]},
+            "repos/acme/api/actions/runs/402246/attempts/2/jobs?per_page=100": {"jobs": [{"name": "test",
+                                                                                          "conclusion": "failure"}]},
+            f"repos/acme/api/actions/runs?head_sha={HEAD}&per_page=30": {"workflow_runs": []},
+            "repos/acme/api/actions/workflows/7/runs?branch=main&per_page=10": {"workflow_runs": [
+                {"id": 370194, "created_at": "2026-08-05T10:00:00Z", "head_sha": "8662ef5aa", "conclusion": "success",
+                 "run_attempt": 2}]},
+            "repos/acme/api/actions/runs/402246/artifacts?per_page=100": {"artifacts": [{"name": "trivy-report",
+                                                                                        "size_in_bytes": 2048}]},
+        }
+        log = "test\tRun tests\t2026-10-07T08:00:01.0Z [ERROR] ContainerLaunch Container startup failed\n" \
+              "test\tRun tests\t2026-10-07T08:00:02.0Z BUILD FAILURE"
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
+                mock.patch.object(prwatch, "gh_text", return_value=log):
+            said = "\n".join(checkread.check_text(API, check(), "main"))
+        self.assertIn("attempts on this commit: 1 success, 2 failure", said)
+        self.assertIn("a flaky check, not the PR. Say so; no code change.", said)
+        self.assertIn("[ERROR] ContainerLaunch Container startup failed", said)
+        self.assertNotIn("Run tests\t", said, "gh's job and step columns left out")
+        self.assertIn("run 370194 · 2026-08-05 · 8662ef5 · success (attempt 2)", said)
+        self.assertIn("trivy-report (2048 bytes)", said)
+
+    def test_only_the_same_job_of_a_run_for_the_same_event_counts_as_the_same_commit(self):
+        answers = {
+            f"repos/acme/api/actions/runs?head_sha={HEAD}&per_page=30": {"workflow_runs": [
+                {"id": 1, "workflow_id": 7, "event": "push", "conclusion": "success"},
+                {"id": 2, "workflow_id": 7, "event": "pull_request", "conclusion": "failure"},
+                {"id": 3, "workflow_id": 8, "event": "pull_request", "conclusion": "success"},
+                {"id": 402246, "workflow_id": 7, "event": "pull_request", "conclusion": "failure"}]},
+            "repos/acme/api/actions/runs/2/jobs?per_page=100": {"jobs": [{"name": "test", "conclusion": "success"},
+                                                                         {"name": "lint", "conclusion": "failure"}]},
+        }
+        run = {"id": 402246, "workflow_id": 7, "event": "pull_request", "head_sha": HEAD}
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+            self.assertEqual(checkread.same_commit(API, run, "test"), [(2, "success")])
+        self.assertNotIn("repos/acme/api/actions/runs/1/jobs?per_page=100", [call.args[-1] for call in gh.call_args_list],
+                         "a push run tests the branch alone: not read")
+
+    def test_a_check_of_another_ci_has_only_its_page(self):
+        self.assertEqual(checkread.ids("https://ci.example.com/build/12"), (None, None))
+        self.assertEqual(checkread.ids(URL), (402246, 9001))
+        said = checkread.check_text(API, check(url="https://ci.example.com/build/12"), "main")
+        self.assertIn("Not a GitHub Actions job", said[1])
+
+
+class Session(unittest.TestCase):
+
+    def test_its_list_has_its_commands_the_log_as_written_reading_and_writing_only_in_its_folder(self):
+        tools = checkpass.allowed_tools("/s/own", background.spelled, "/h")
+        self.assertIn("Bash(gh run view * --log-failed)", tools)
+        for step in ("checks-start", "checks-log", "checks-artifact", "checks-end"):
+            self.assertIn(f"Bash(/h/watch-prs.py {step} *)", tools)
+        self.assertEqual([tool for tool in tools if tool.startswith(("Edit", "Write"))],
+                         ["Edit(//s/own/**)", "Write(//s/own/**)"])
+        self.assertNotIn("Bash(gh *)", tools)
+
+    def test_its_prompt_reads_attempts_first_and_says_where_the_findings_go(self):
+        config = {"state_dir": "/s"}
+        text = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        self.assertIn("/h/watch-prs.py checks-start api 12 s1", text)
+        self.assertIn("its attempts (red, then green on the same commit: a flaky check", text)
+        self.assertIn("in the PR's triage note", text)
+        mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
+        self.assertIn("nothing goes to GitHub", mine)
+
+
+class Kinds(unittest.TestCase):
+
+    def test_each_short_pass_is_named_by_its_key_and_listed_apart(self):
+        self.assertEqual(shortpass.kind({"checks": {"head": "a"}}), "checks")
+        self.assertEqual(shortpass.kind({"conflict": {"files": ["a"]}}), "conflict")
+        self.assertIsNone(shortpass.kind({"private": True}))
+        self.assertIs(shortpass.module({"checks": {"head": "a"}}), checkpass)
+        self.assertIsNone(shortpass.module({"pr": 1}))
+        self.assertEqual(shortpass.noun({"checks": {"head": "a"}}), "failing-check pass")
+        self.assertEqual(shortpass.noun({"conflict": {"files": ["a"]}}), "conflict pass")
+        self.assertEqual(shortpass.slot({"checks": {"head": "a"}, "pr": 1}), {"checks": {"head": "a"}})
+        self.assertEqual(shortpass.taken({"checks": {"head": "a"}}), {"checks": True})
+        self.assertIsNone(shortpass.data({"checks": True}), "a drop carries no data")
+        listing = {"conflicts": {"api#12": {"why": "auto"}}, "checks": {"api#12": {"why": "hours"}}}
+        self.assertEqual(shortpass.queued(listing, "api#12"), {"conflictQueued": {"why": "auto"},
+                                                               "checksQueued": {"why": "hours"}})
+
+    def test_short_passes_wait_after_the_full_reviews_of_their_queue(self):
+        entries = [{"repo": "api", "pr": 1, "checks": {"head": "a"}, "lines": 1, "at": "1"},
+                   {"repo": "api", "pr": 2, "lines": 900, "at": "2"},
+                   {"repo": "api", "pr": 3, "conflict": {"files": ["a"]}, "lines": 1, "at": "0"}]
+        self.assertEqual([e["pr"] for e in background.in_order(entries)], [2, 3, 1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,17 +2,42 @@
 // One line per failing check under the card's first line, "test failed · required · 19:42", the name opening the
 // check's Details on GitHub: red when GitHub requires it, amber when not; running checks say nothing. The card's
 // colour follows: red while a required one fails (the review's word stays), amber for only others over a calm green
-// or grey. The panel's row says "test failed" when nothing more urgent shows there. The page's esc; when is a prop.
+// or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
+// pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the suggested fix inside, and Copy
+// as prompt; nothing of it goes to GitHub. The page's esc, state and copyText; when and the prompt's icon are props.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];
   const first = pr => failing(pr).find(c => c.required) || failing(pr)[0];   // the one to name: a required one first
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const opened = new Set();                             // the folds you opened: a redraw keeps them open
 
-  function lines(pr, when) {                            // the card's lines, required first (bin/cardread.py's order)
+  function lines(pr, when, icon = "") {                 // the card's lines, required first (bin/cardread.py's order)
     return failing(pr).map(c => {
       const name = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>` : esc(c.name);
-      return `<div class="cifail ${c.required ? "red" : "amber"}">${name} failed${c.required ? " · required" : ""}${c.at ? ` · ${esc(when(c.at))}` : ""}</div>`;
+      return `<div class="cifail ${c.required ? "red" : "amber"}">${name} failed${c.required ? " · required" : ""}${c.at ? ` · ${esc(when(c.at))}` : ""}</div>${found(pr, c, when, icon)}`;
     }).join("");
   }
+  function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line
+    const f = c.found;
+    if (!f) return "";
+    const fold = `${keyOf(pr)} ${c.name}`;
+    return `<div class="cifound ${c.required ? "red" : "amber"}"><details data-cifold="${esc(fold)}"${opened.has(fold) ? " open" : ""}><summary>${esc(f.verdict)}</summary><pre>${esc(f.details)}</pre></details>`
+      + `<div class="fhead">Investigated${f.at ? ` · ${esc(when(f.at))}` : ""} · the choice is yours <button class="linkbtn" data-cicopy="${esc(keyOf(pr))}" data-check="${esc(c.name)}" title="The check's investigation as text, to paste into a session open in this repo">Copy as prompt${icon}</button></div></div>`;
+  }
+  function prompt(pr, c) {                              // what was found, as text: what to do is the session's call
+    return `Check ${c.name} of PR #${pr.number} failed${c.required ? " (required)" : " (not required: does not block the merge)"}.`
+      + `\nPR Watch's investigation:\nVerdict: ${c.found.verdict}\n${c.found.details}`;
+  }
+  function bind(root) {                                // each fold remembers that you opened it
+    root.querySelectorAll("details[data-cifold]").forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.cifold) : opened.delete(d.dataset.cifold));
+  }
+  const buttons = {                                     // bindButtons' data-<name>: what each does
+    cicopy: b => {
+      const pr = (state.myPrs || []).find(p => keyOf(p) === b.dataset.cicopy);
+      const c = pr && failing(pr).find(one => one.name === b.dataset.check);
+      if (c && c.found) copyText(prompt(pr, c), "the prompt");
+    },
+  };
   function over(pr, s) {                                // s: the card's state by its review; with its checks' colour
     const red = failing(pr).find(c => c.required);
     if (red) return Object.assign({}, s, {colour: "red", needs: true, rank: Math.min(s.rank, 1),
@@ -23,11 +48,16 @@ const ciUi = (() => {
   function draw(el, {pr, when}) { el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; }
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
     at: "2026-10-06T19:42:00Z"}, more);
-  const of = (...checks) => ({pr: {ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
+  const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
+  const reading = {verdict: "infra, not this PR: the Kafka test container crashed as it launched; a re-run should clear it.",
+    details: "- What failed: CreateBrandIntegrationTest never ran: Container startup failed for image apache/kafka-native.\n"
+      + "- Why it is not the PR: the PR changes only the chart; main hit the same crash in run 370194.\n"
+      + "- Suggestion: nothing to change here. Re-run the failed job.", at: "2026-10-06T19:50:00Z"};
   return Object.assign(part("ci", {draw, frame: "panel ci-frame", states: {
     "a required check": of(check("test", true)),
     "only one not required": of(check("PR Size Labeler", false)),
     "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null}),
       check("labeler", false, {at: null})),
-  }}), {lines, over, first});
+    "a required check a pass read": of(check("test", true, {found: reading})),
+  }}), {lines, over, first, prompt, bind, buttons});
 })();

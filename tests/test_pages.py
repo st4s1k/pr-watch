@@ -2901,7 +2901,7 @@ class Pages(unittest.TestCase):
             "general": ["title", "themeField", "github_host", "me"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.background",
                         "auto_review.session_minutes",
@@ -3365,7 +3365,7 @@ class Pages(unittest.TestCase):
         lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
         self.assertEqual(lists, sorted(["review_level"] + [
             f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
-                                                              "description", "conflict", "channel")
+                                                              "description", "conflict", "checks", "channel")
             for field in ("model", "effort")]))
         rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
@@ -3436,7 +3436,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows, [["Full review of others' PRs", "opus", "default"], ["Recheck of others' PRs", "opus", "default"],
                                 ["Your first private review", "opus", "default"], ["Your private recheck", "sonnet", "default"],
                                 ["Description-only pass", "opus", "default"], ["Conflict pass", "gpt", "default"],
-                                ["Answering your session", "opus", "default"]])
+                                ["Failing-check pass", "opus", "default"], ["Answering your session", "opus", "default"]])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_model option')].map(o => o.value + '=' + o.textContent)"),
                          ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
         self.assertEqual(page.js("[...document.querySelectorAll('#f_auto_review_models_full_effort option')].map(o => o.textContent)"),

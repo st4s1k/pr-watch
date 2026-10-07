@@ -41,7 +41,8 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
 
 - **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Red: GitHub requires it, so it blocks the
   merge, and the card says *"Author must fix: test red"*. Amber: not required; the PR stays where it was. A click
-  opens what GitHub's **Details** opens. Past 3: **+2 more**, its names on hover.
+  opens what GitHub's **Details** opens. Past 3: **+2 more**, its names on hover. A short pass investigates each
+  failing check and puts what failed, why and a suggested fix in the PR's triage note (a "Failing checks" section).
 - **Stale main**, red: the repo's own Stale main check says the branch must take main's newest commits. The card
   says *"Author must update the branch: main moved"*. A click opens the PR's page, where GitHub's **Update branch**
   is; its hover is the check's words (*"main moved to 4343fdb: update this branch so the checks run on it"*). Never

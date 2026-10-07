@@ -342,8 +342,9 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
 
 def allowed_tools(config, repo_name, spelled, here, number=None):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list and gh run
-    view, git's reading commands (git fetch only plain: an option of it runs a command; no -C: the prompt says git
-    runs in its folder), watch-prs.py self-start and self-end, refs.py
+    view (a failed job's log too: gh run view <run> --log-failed), git's reading commands (git fetch only plain: an
+    option of it runs a command; no -C: the prompt says git runs in its folder), watch-prs.py self-start and self-end,
+    refs.py
     (the reference repos, fetched and read), the skill's config.sh and the ticket's fetch (printed only:
     denied_tools()), writing only in its repo's self-review
     folder and, for its own pass on PR `number`, its status file (its card's steps: bin/passloop.py), what it needs

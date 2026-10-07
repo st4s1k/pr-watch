@@ -558,7 +558,7 @@ def validate(raw, remote=True):
     clean["review_level"] = level = str(given("review_level")).strip()
     check("review_level", level)
     clean["auto_approve"] = bool(given("auto_approve"))
-    clean["suggest_conflicts"] = given("suggest_conflicts") is not False   # on by default
+    clean.update({key: given(key) is not False for key in prwatch.ON_BY_DEFAULT})   # on by default
     for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, prwatch's default
         switch = raw[key] if isinstance(raw.get(key), dict) else {}
         clean[key] = {"on": given("on", switch, prwatch.DEFAULTS[key]) is True}
@@ -599,7 +599,7 @@ def validate(raw, remote=True):
             cleaned["auto_review"] = False
         if entry.get("review_level") in prwatch.LEVEL_NAMES:   # this repo's own review settings (its repo layer)
             cleaned["review_level"] = entry["review_level"]
-        for key in ("auto_approve", "suggest_conflicts"):
+        for key in prwatch.RULE_SWITCHES:
             if isinstance(entry.get(key), bool):
                 cleaned[key] = entry[key]
         rebasing = entry.get("auto_rebase") if isinstance(entry.get("auto_rebase"), dict) else {}

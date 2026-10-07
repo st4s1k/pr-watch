@@ -5,6 +5,7 @@
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
+const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/prsettings.py), as served
 
 // ---------- theme: set here, before the page paints ----------
 // pr-watch keeps the theme (<state_dir>/ui.json): the server puts it into UI_SAVED in every page it serves, so a page

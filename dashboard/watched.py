@@ -35,6 +35,7 @@ STATE = (                                                 # in the state folder:
     ("self-review", "pr"),
     ("rebase", "pr"),
     ("conflicts", "pr"),
+    ("failing-checks", "pr"),                             # what a failing-check pass found (bin/checkpass.py)
     ("autofix.json", "pr"),                               # a PR's own Auto-fix, flipped in another page
     ("talk.json", "pr"),                                  # what your session and the review said (bin/thread/)
     ("tell.json", "pr"),                                  # what came of a message to your session (bin/devtell.py)

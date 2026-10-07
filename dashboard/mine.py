@@ -10,6 +10,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
+import checkpass  # noqa: E402
 import conflicts  # noqa: E402
 import findingwords  # noqa: E402
 import localreview  # noqa: E402
@@ -26,6 +27,7 @@ import selfmark  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import shortpass  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
@@ -95,6 +97,7 @@ def cards(config, repos, sessions, past):
             if conflict and not pr.get("behindMain"):    # trial merge: in conflict before GitHub says so
                 pr = dict(pr, behindMain={"branch": conflict["branch"], "main": conflict["main"], "forked": None,
                                           "conflicts": True})
+            pr = dict(pr, ci=checkpass.card(config, repo["name"], pr))   # what a failing-check pass found
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
             current = selfreview.current(record, pr["head"]) and not selfreview.edited(record, pr["head"])
             push = pushfixes.card(config, repo["name"], pr["number"], record, pr["head"])
@@ -102,7 +105,7 @@ def cards(config, repos, sessions, past):
                                                                             pr["number"]))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
-                              conflictQueued=sessions.get("conflicts", {}).get(key), stale=bool(repo.get("stale")),
+                              **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
                               current=current, edited=selfreview.edited(record, pr["head"]),
                               startsByItself=not (running or queued or current)
                               and starts_by_itself(config, by_name.get(repo["name"]), pr, hands and handed(repo)),

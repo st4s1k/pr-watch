@@ -14,7 +14,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-             errors · thread · settle · fixpush · (the rest, one by one)
+             errors · thread · settle · fixpush · failingchecks · (the rest, one by one)
                            |
          ----------------- core -------------------
           clock · files · log · github · host · fakes
@@ -113,7 +113,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there; one that hooks nothing (`thread`, `settle`, `fixpush`) is used through its api alone.
+there; one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates, health;
 then the watcher, `server.py`'s routes and `index.html` per feature. Every step: no visible change.

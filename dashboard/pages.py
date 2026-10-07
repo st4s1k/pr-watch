@@ -3,7 +3,7 @@ script (common.css, common.js; then native.css, native.js: the Mac app's feel), 
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only). Then the saved theme, so the page paints in it, the words of each switch's "?"
-(bin/switchhelp.py), and the title."""
+(bin/switchhelp.py), a rule's switch words (bin/prsettings.py), and the title."""
 import json
 import os
 import sys
@@ -12,6 +12,7 @@ from html import escape
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
+import prsettings  # noqa: E402
 import switchhelp  # noqa: E402
 
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
@@ -62,4 +63,5 @@ def page(name, ui, title):
             html = html.replace(mark, text())
     html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints
     html = html.replace("/*{{SWITCH_HELP}}*/{}", json.dumps(switchhelp.words()))
+    html = html.replace("/*{{RULE_SWITCH_WORDS}}*/{}", json.dumps(prsettings.SWITCH_WORDS))   # common.js's
     return html.replace("{{TITLE}}", escape(title))

@@ -5,7 +5,8 @@ What a review does by itself, and how much of your Claude plan it may use. Back 
 [Reviews with Claude Code](../../reviews/README.md).
 
 Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change Auto approve, Suggest how to resolve conflicts and What a review may do per repo or author.
+change Auto approve, Suggest how to resolve conflicts, Investigate failing checks and What a review may do per repo
+or author.
 
 ![Settings, Reviews](settings-reviews.png)
 
@@ -36,6 +37,18 @@ when the conflict is gone. It counts toward the daily limit; the size limit coun
 conflicting files. A Not reviewed PR gets nothing.
 
 Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
+
+### Investigate failing checks
+
+A PR whose check fails (required or not) gets a short pass that reads the failed job's log, its attempts on the same
+commit and main's last runs of the same workflow, and says per check what failed, why (the PR, a flaky test, or
+infra: the runner, the network, a service) and a suggested fix, with a snippet when the fix is in the code; the
+author decides. Others' PRs: a "Failing checks" section in the PR's triage note, one fold per check, or one comment
+of its own while the PR has none; a check that turns green leaves it, and it goes when none is left. Your own PRs:
+under the check on their My PRs card, nothing on GitHub. Once per failing check and head, counted toward the daily
+limit; it waits after the full reviews of its queue. A Not reviewed PR gets nothing.
+
+Key `investigate_checks`, default `true`; rules may set it per repo or author.
 
 ### Auto-rebase my PRs when main moves
 
@@ -141,7 +154,7 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass and the session that answers yours (the review's session, reopened for a question your session asks). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
+pass, the failing-check pass and the session that answers yours (the review's session, reopened for a question your session asks). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
 or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
 else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
 (high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel`), "Default (Claude Code's)" when PR Watch cannot
@@ -155,7 +168,7 @@ uses less of your plan.
 - Each session's model shows on its card and in Sessions; Activity has a line per kind and model for the week.
 
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
-`description`, `conflict`, `channel` (the session that answers yours; its key kept from when it answered on a
+`description`, `conflict`, `checks` (the failing-check pass), `channel` (the session that answers yours; its key kept from when it answered on a
 channel); default Opus (Sonnet for `mine_recheck`) and Claude Code's effort. Rules: model
 opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.

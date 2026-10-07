@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
+import shortpass  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 THREAD = "talk"                                        # the review answering your session: its own start and findings
@@ -31,11 +32,11 @@ def sessions_of(config):
 
 
 def private_pass(sessions, repo_name, number):
-    """The record of the private pass of this PR that runs now (not its window left open for questions, not a conflict
+    """The record of the private pass of this PR that runs now (not its window left open for questions, not a short
     pass), or None."""
     return next((record for record in sessions.values()
                  if isinstance(record, dict) and record.get("private") and not record.get("passEndedAt")
-                 and not record.get("conflict")
+                 and not shortpass.kind(record)
                  and record.get("repo") == repo_name and str(record.get("pr")) == str(number)), None)
 
 

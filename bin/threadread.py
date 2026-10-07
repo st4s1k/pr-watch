@@ -26,6 +26,7 @@ import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
+import shortpass  # noqa: E402
 from filelock import locked  # noqa: E402
 
 READ = ("read: what the push changed since {over}, the head reviewed: git fetch origin, then git diff {over}..{head} "
@@ -96,7 +97,7 @@ def drop_queued(config, repo_name, number):
     with locked(path):
         entries = background.load(path, [])
         kept = [entry for entry in entries if not (
-            isinstance(entry, dict) and entry.get("private") and not entry.get("conflict")
+            isinstance(entry, dict) and entry.get("private") and not shortpass.kind(entry)
             and (entry.get("repo"), str(entry.get("pr"))) == (repo_name, str(number))
             and readsnow.already_read(read, *readsnow.entry_reads(config, entry)))]
         if len(kept) == len(entries):

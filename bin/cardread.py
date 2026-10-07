@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
 import behind  # noqa: E402
+import minechecks  # noqa: E402
 import prwatch  # noqa: E402
 
 FILE = "dashboard-cards.json"
@@ -253,11 +254,13 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
              "mergeable": pr.get("mergeable"), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
-             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt")}
+             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"),
+             "checksKey": minechecks.key(pr)}
             for pr in listed if pr["author"]["login"] == repo["me"]]
     asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
              for pr in others if pr["number"] not in reviewed}
-    numbers = [pr["number"] for pr in others]
+    last = minechecks.kept((before or {}).get("mine"))  # your PRs' checks: read again only when they moved
+    numbers = [pr["number"] for pr in others] + minechecks.wanted(mine, last)
     checks = [pool.submit(checks_of, repo, numbers[at:at + CHECKS_AT_ONCE])
               for at in range(0, len(numbers), CHECKS_AT_ONCE)]
     names = {login: pool.submit(authors.name, state_dir, host, author)
@@ -270,7 +273,7 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              for pr in mine if behind.wanted(pr)}
     authors.remember(state_dir, repo["name"], others)
     locks = {pr.get("number"): pr.get("lock") for pr in (before or {}).get("prs") or []}
-    ci = {number: nodes for part in checks for number, nodes in part.result().items()}
+    ci = {number: ci_of(nodes) for part in checks for number, nodes in part.result().items()}
     prs = []
     for pr in others:
         url = pr["url"]
@@ -281,12 +284,13 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
             "authorName": names[pr["author"]["login"]].result(),
             "lines": pr["additions"] + pr["deletions"], "head": pr["headRefOid"][:7], "base": pr["baseRefName"],
             "draft": pr["isDraft"], "mergeable": pr["mergeable"], "reviewDecision": pr["reviewDecision"] or None,
-            "ci": ci_of(ci[pr["number"]]), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
+            "ci": ci[pr["number"]], "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
             "waitingForReview": why.get(str(pr["number"])), "defaultBranch": branch, "updatedAt": pr.get("updatedAt")}))
     for pr in mine:
         lacked = lacks[pr["number"]].result() if pr["number"] in lacks else {}
         pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
         pr["compared"] = behind.compared(repo["repo"], pr["head"], lacked.get("tip"))
+        pr["ci"] = minechecks.ci(pr, ci, last)
     return {"name": repo["name"], "repo": repo["repo"], "host": host, "url": f"https://{host}/{repo['repo']}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
             "readFrom": read_from, "fetchedAt": stamp()}

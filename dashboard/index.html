@@ -1519,8 +1519,9 @@ const fixedShown = new Set();                           // "api#199 <head>": its
 function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   // a review with a finding not marked yet
 function withFindings() { return (state.myPrs || []).filter(p => p.current && anyOpen(p.review)).length; }  // tab badge
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
-// are too crammed, it's blending everything together color-wise as well")
-function mineState(pr) {                                // {kind, word, colour, rank, needs, when}
+// are too crammed, it's blending everything together color-wise as well"); a failing check colours it (ui/ci/)
+function mineState(pr) { return ciUi.over(pr, mineReviewState(pr)); }
+function mineReviewState(pr) {                          // {kind, word, colour, rank, needs, when}
   const r = pr.review, b = pr.background, q = pr.queued, m = pr.behindMain;
   const n = `#${pr.number}`;
   const all = r && pr.current ? r.findings || [] : [], left = all.filter(f => !f.mark), open = left.length, local = all.some(f => f.mark === "fixed locally");
@@ -1546,9 +1547,9 @@ function mineLineText(q) {                              // "Queued · 2nd": wher
     : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote("mine")}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
-const mineFold = {};                                    // "api#199": {kind, open}: your click, kept until its state changes
+const mineFold = {}, foldKind = s => s.kind + " " + s.word + (s.needs ? " needs" : "");   // "api#199": {kind, open}: your click, kept until its state changes
 function mineOpen(pr, s) {                              // what needs you is open, the rest folded, unless you clicked
-  const key = `${pr.repo}#${pr.number}`, choice = mineFold[key], kind = s.kind + " " + s.word;
+  const key = `${pr.repo}#${pr.number}`, choice = mineFold[key], kind = foldKind(s);
   if (choice && choice.kind !== kind) delete mineFold[key];   // a new state word: the rule again
   return mineFold[key] ? mineFold[key].open : reviewMineSaid[key] ? true : !!s.needs || needsYouUi.count(pr) > 0;   // a refused Review now opens it
 }
@@ -1556,11 +1557,11 @@ function renderMine() {
   const prs = state.myPrs || [], want = flashWanted && flashWanted.mine ? `${flashWanted.repo}#${flashWanted.pr}` : "";
   const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => needsYouUi.order(a.pr, b.pr) || a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // your calls first, newest first within
   if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
-    if (hit) mineFold[want] = {kind: hit.s.kind + " " + hit.s.word, open: true}; }
+    if (hit) mineFold[want] = {kind: foldKind(hit.s), open: true}; }
   const count = k => shown.filter(x => k(x.s)).length;
   const parts = [[count(s => s.needs), "need you"], [count(s => s.kind === "reviewing" && !s.needs), "reviewing"],
-    [count(s => s.kind === "queued"), "queued"], [count(s => s.kind === "basemoved"), "base moved"], [count(s => s.kind === "unreviewed"), "not reviewed"],
-    [count(s => s.kind === "clean"), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
+    [count(s => s.kind === "queued" && !s.needs), "queued"], [count(s => s.kind === "basemoved" && !s.needs), "base moved"], [count(s => s.kind === "unreviewed" && !s.needs), "not reviewed"],
+    [count(s => s.kind === "clean" && !s.needs), "clean"]].filter(([c]) => c).map(([c, w]) => `${c} ${w}`);
   const rebasing = !!(state.autoRebase || {}).on;      // the note: what goes to GitHub; the switches: ui/mineswitches/
   $("prs").innerHTML = `<div class="band mine"><h2>My PRs <span class="n">${prs.length || ""}</span>${mineSwitches.title()}<span data-autofix></span>${rebaseUi.allButton(prs)}</h2>`
     + rebaseUi.summary() + `<p class="bandnote">${parts.join(" · ")}`
@@ -1571,7 +1572,7 @@ function renderMine() {
     const card = top.parentElement, pr = prs.find(p => `${p.repo}#${p.number}` === card.dataset.key);
     if (!pr) return;
     const s = mineState(pr), keys = document.activeElement === top.querySelector(".caret");
-    mineFold[card.dataset.key] = {kind: s.kind + " " + s.word, open: !card.classList.contains("open")};
+    mineFold[card.dataset.key] = {kind: foldKind(s), open: !card.classList.contains("open")};
     renderPrs();
     if (keys) $(card.id).querySelector(".caret").focus();   // Enter or Space on ›: the focus stays on it
   });
@@ -1613,7 +1614,7 @@ function mineCard(pr, s = mineState(pr)) {
     <div class="top"><button class="caret" aria-expanded="${open}" title="${open ? "Fold" : "Open"} this card">${ICON.chevron}</button><span class="tag">${esc(pr.repo)}</span>
       <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span>
       <span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span><span class="mwhen">${whenText}</span>${needsYouUi.tag(pr)}${button ? `<span class="acts">${button}</span>` : ""}</div>${open
-    ? `<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${running ? cardSteps.running(key, b.progress)
+    ? `${ciUi.lines(pr, when)}<div class="byline">${byline}</div>${rebaseUi.line(pr)}${rebaseUi.done(pr)}${said}${bgHtml(pr)}${running ? cardSteps.running(key, b.progress)
       : cardSteps.finished(key, (b || pr.past || {}).reviewed)}${tellingUi.slot(pr)}${findings}${autofixUi.pushLine(pr)}${note || copyAll || fix ? `<div class="foot">${fix}${note}${copyAll ? `<span class="footacts">${copyAll}</span>` : ""}</div>` : ""}` : ""}</div>`;
 }
 function mineButton(pr, s, open) {                     // its card's button: Review now, Go first or Stop (the panel's row too)
@@ -2855,8 +2856,7 @@ function panelLists() {                                 // the four tiles' lists
   const queued = line.filter(e => !e.running), ends = queueEnds();
   const mine = (state.myPrs || []).map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);
   const endRow = pr => sessionDone(pr) ? endSessionButton(esc(key(pr)), "") : "", meRow = pr => {
-    const failing = (pr.ci || {}).failing || [], c = failing.find(x => x.required) || failing[0];
-    const asked = sentAhead(pr.queued) && !(pr.queued || {}).quietUntil && bg.active;
+    const c = ciUi.first(pr), asked = sentAhead(pr.queued) && !(pr.queued || {}).quietUntil && bg.active;
     return panelPr(pr, pr.turn === "ready" ? {html: "ready", colour: "green"}
       : c ? {html: `<span class="pill ${c.required ? "red" : "amber"}">${esc(c.name)}</span>`} : {html: "#" + pr.number},
       approveHtml(pr) + reviewNowHtml(pr, asked, "Review now") + endRow(pr));
@@ -2877,7 +2877,7 @@ function panelLists() {                                 // the four tiles' lists
     const r = pr.review, open = pr.current && anyOpen(r);
     const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
       : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
-    return panelPr(pr, {html: s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
+    return panelPr(pr, {html: s.panel ? esc(s.panel) : s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
       copy + rebaseUi.nowButton(pr, true) + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act=") + endRow(pr));
   };
   return {
@@ -4210,7 +4210,7 @@ const TOUR = [[
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. On the Mac, Open terminal shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. With Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says Telling API-12 · ABC-123, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Tell another session… picks the one every PR of the ticket tells, and when that one ends the card asks which is next. With none on the ticket, Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, lets the session push the settled fixes once (all agreed · your session pushes it): exactly the change the review read, one commit, never a force push, and under the findings pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Enable Auto-push, beside Enable Auto-fix and on by default, turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, next to the title, by itself in every repo; your PRs built on a rebased one follow it."},
+  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. With automatic review on and Auto review next to the title on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. With Enable Auto-fix on, next to the title, each card with open findings has its own Auto-fix switch. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says Telling API-12 · ABC-123, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Tell another session… picks the one every PR of the ticket tells, and when that one ends the card asks which is next. With none on the ticket, Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, lets the session push the settled fixes once (all agreed · your session pushes it): exactly the change the review read, one commit, never a force push, and under the findings pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Enable Auto-push, beside Enable Auto-fix and on by default, turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. A failing check of a PR gets its own line, test failed · required · 19:42, its name opening the run: red when GitHub requires it, and the card goes red; amber when not. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, next to the title, by itself in every repo; your PRs built on a rebased one follow it."},
   {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => lineRow({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},

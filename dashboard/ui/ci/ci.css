@@ -1,0 +1,9 @@
+/* CI on My PRs: a card's failing checks under its first line (ui/ci/ci.js). Flat selectors: the app's lowest macOS
+   (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .card .cifail { margin-top: var(--space-xs); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .card .cifail.red { color: var(--red); }
+  .card .cifail.amber { color: var(--amber); }
+  .card .cifail a { color: inherit; }
+  .ci-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+}

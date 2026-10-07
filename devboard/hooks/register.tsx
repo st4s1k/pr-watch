@@ -20,6 +20,7 @@ import { registerInput } from './input.ts'
 import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
+import { registerSessionName } from './sessionname.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { asNode } from './layout.ts'
 import { LISTS } from './lists.ts'
@@ -271,6 +272,7 @@ export function register(on: On) {
   registerSuitePane(on)
   registerSettings(on)
   registerVersion(on)
+  registerSessionName(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)

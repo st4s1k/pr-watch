@@ -118,10 +118,17 @@ And one line under the prompt (`$.ui.status`), in every pr-watch session even wi
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
 <test>" or "builds paused by the gate until <time>".
 
+Its session's name (2026-10-07; the maintainer: "can the devboard upon start run /rename pr-watch-dev?"): a second
+after an interactive session starts in those two folders, the board runs /rename pr-watch-dev (`$.command.run`), so
+messages from other sessions find it by name. A name another live session on this Mac carries is skipped: a second
+session there becomes pr-watch-dev-2, a third pr-watch-dev-3. Kept as it is: a session already named so (a reload, a
+resume) or named by hand. The names come from Claude Code's own records, `~/.claude/sessions/<pid>.json`
+(`hooks/sessionname.ts`), each counted only while its process runs (`ps`).
+
 ## Rules
 
-- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, and taking
-  finished error records off the Errors card. Start, stop and park stay commands (`run-queue.sh`).
+- Reads only; the actions are ending a session the runner started (asks first), Pause and Resume, taking
+  finished error records off the Errors card, and naming its own session. Start, stop and park stay commands (`run-queue.sh`).
 - No secrets on the page (no tokens, no account e-mail).
 - One component per part of the board, no file past 300 lines. Tests with `claude plugin test`, stubbing `process.run`
   with progress.py's JSON: each block's words, a stopped runner, a failed test, the End question; nothing real runs in

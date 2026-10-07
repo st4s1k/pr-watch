@@ -25,7 +25,8 @@ test('toasts: a stop, a failed test, a new release and a Stuck row, each once; r
   expect(calls.toasts.length).toBe(4)
 })
 
-test('toasts come from the 30 s timer even while the pane is open, and say nothing new twice', async ($, on) => {
+// 60 s of the pane's frames: near 5 s on a busy Mac, so 10 s
+test('toasts come from the 30 s timer even while the pane is open, and say nothing new twice', { timeoutMs: 10000 }, async ($, on) => {
   const { calls, clock } = stubs(on, [FAILING])
   await opened($, 95)
   await clock.advance(5000)

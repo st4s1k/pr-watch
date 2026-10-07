@@ -59,7 +59,7 @@ const stageLine = (() => {
     const queuedAt = q ? q.at : pass.queuedAt, page = props.page;
     const done = [queuedAt ? `seen ${page.when(queuedAt)}` : "seen", got ? waited(page, q.at, got.at) : waited(page, pass.queuedAt, pass.startedAt),
       head || "done", between(page, pass.startedAt, pass.endedAt || pass.at) || "done"];
-    const now = [nextWords(props.watcher, page), props.queueWords || "in line", got ? GETTING[got.what](head) : "starting the reviewer",
+    const now = [nextWords(props.watcher, page), props.queueWords || "queued", got ? GETTING[got.what](head) : "starting the reviewer",
       [(lock.detail || "").split(" · ").pop() || lock.name, `step ${lock.step} of ${lock.of || 6}`].filter(Boolean).join(" · ")];
     return NAMES.map((name, i) => i === 4 && res ? Object.assign({name, state: "res"}, res)
       : i < at ? {name, state: "done", words: done[i]}

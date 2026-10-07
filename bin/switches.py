@@ -21,7 +21,7 @@ SWITCHES = {"set-auto-review": ("auto_review.enabled", "Automatic review", repo_
             "set-auto-push": ("auto_push.on", "Enable Auto-push", None,
                               ": each of your PRs with Auto-fix on gets its own Auto-push switch, as you left it"),
             "set-mine-review": ("auto_review.mine.on", "Auto review for My PRs", None,
-                                ": your PRs new or pushed since their last review go in line at the next check")}
+                                ": your PRs new or pushed since their last review are queued at the next check")}
 
 
 # the pages' switches by the names pr-watch-ctl.sh gives them ("auto-fix" of auto-fix-on), each as settings.log names

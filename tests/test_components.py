@@ -769,7 +769,7 @@ class Components(unittest.TestCase):
         self.assertEqual(ring(skipped)[2], ["path done", "path skip", "path now"] + ["path wait"] * 3, "a skipped step dim")
         self.assertEqual(ring(dict(reviewing, background=dict(ran, progress={"step": 2, "of": 4, "name": "Ticket"})))[1:3],
                          ["Ticket · step 2 of 4", ["path done", "path now", "path wait", "path wait"]], "as many parts as its steps")
-        self.assertEqual(ring(queued), ["Queue", "in line", ["circle now"]], "another running point: the ring whole")
+        self.assertEqual(ring(queued), ["Queue", "queued", ["circle now"]], "another running point: the ring whole")
         drawn = page.js(f"(() => {{ const pr = {json.dumps(reviewing)}, d = document.createElement('div');"
                         " d.innerHTML = stageLine.html(pr, stageProps(pr, 'mine'));"
                         " return [d.querySelectorAll('.stlring').length, d.querySelectorAll('.spin').length]; })()")

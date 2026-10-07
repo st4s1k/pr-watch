@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### What waits for a review is called the queue everywhere
+- **Fixed** The tour's My PRs stop says a failing check's verdict shows "under the check's line", and the My PRs
+  docs name the telling line, instead of "the line", the old name of the review queue.
+- **Changed** `pr-watch-ctl.sh` switching on Auto review for My PRs says your PRs "are queued at the next check",
+  not "go in line"; a card's stage line says "queued" at its Queue point when it has no place to show.
+
 ## v1.106.6 · 2026-10-07
 
 ### A finding's "earlier" toggle and the session menu's rows show the arrow

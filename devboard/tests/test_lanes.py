@@ -4,6 +4,7 @@ made here).
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
+import datetime
 import importlib.util
 import os
 import sys
@@ -78,6 +79,20 @@ class Lanes(unittest.TestCase):
             self.assertEqual(P.bug_runner(bugs, [FEATURE_LOOP], {"9001"}, [], items)["runner"]["state"], "restarting")
         finally:
             os.remove(os.path.join(STATE, ".restart-pr-watch-bugs"))
+
+    def test_an_inbox_file_not_applied_in_the_last_day_is_read_for_the_notifications(self):
+        at = lambda hours: f"{progressrunner.now - datetime.timedelta(hours=hours):%Y-%m-%d %H:%M}"
+        log = [f"{at(30)}   not queued: 01-old.item: x",                         # more than a day ago
+               f"{at(2)}   not queued: 18-card-top.item: its first line starts with a number",
+               f"{at(1)} [bugs]   not dropped: remove-x.txt: not found: X",
+               f"{at(1)}   flaky t: parked: named in flaky.log, not queued, until the in-place writes item",
+               f"{at(1)} [bugs]   inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)",
+               f"{at(0)} [bugs]   inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)"]
+        self.assertEqual(P.not_applied(log), [
+            {"time": at(2), "lane": "", "text": "not queued: 18-card-top.item: its first line starts with a number"},
+            {"time": at(1), "lane": "bugs", "text": "not dropped: remove-x.txt: not found: X"},
+            {"time": at(1), "lane": "bugs", "text": "inbox not applied: runner/inbox-apply.py failed (its error above in "
+                                                    "queue.log)"}])           # said at each look, told once
 
     def test_the_errors_loops_lines_are_neither_runners(self):
         log = LOG + ["2026-10-06 01:40 errors: 1 new: a step was stopping the watch",

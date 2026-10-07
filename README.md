@@ -78,10 +78,11 @@ Layout:
   "… · fixed in v1.88.1 · done"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
   `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log behind buttons. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. Nothing moves with /config's reduced motion. One toast per session for
-  a stop (either PR Watch runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
+  a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
+  not apply (its queue.log line, the last day's) or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.7.1): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.7.2): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
@@ -92,7 +93,8 @@ Layout:
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
-  queue the runner sees at its next look (`--dry-run` prints the place only).
+  queue the runner sees at its next look (`--dry-run` prints the place only). An item file the runner's apply cannot
+  read (a number before its bold title, no bold title first) is refused with why.
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
   icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`).
 
@@ -180,6 +182,10 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   when the runner next looks (the item being built has removed itself by then).
 - `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
   the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
+- The runner applies the inbox with `runner/inbox-apply.py` (2026-10-07: an item failed while the removal beside it
+  went through, and the queue lost an item): a file applied moves to `inbox/done/`; one that is not moves there as
+  `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item: <why>", "  not dropped: ...") and a
+  notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
   of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
   kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
@@ -215,6 +221,7 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   once it is green. Suites, parse checks and git steps go on; Pause lets a running suite finish and starts no new one.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`).
-- Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped).
+- Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped);
+  the first two share `runner/queuefile.py`'s insert and remove with the runner's apply.
 - `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage/usage-anchor.json`), else from the calibration.

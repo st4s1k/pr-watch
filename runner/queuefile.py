@@ -10,6 +10,10 @@ has a Queue the same.
     read(text, lane)       (head, intro, items, tail); items are lists of lines
     write(head, intro, items, tail, lane)   the text with the list renumbered (a waiting list keeps its "- ")
     ensure_bugs(text)      the text with an empty Bugs list before the Queue when it has none
+    unreadable(item_text)  why an inbox item cannot be queued (its bold title not first), or None
+    unconfirmed(text)      a visible or behavioural item with no Confirmed: line (queue-add refuses it)
+    insert(text, position, item_text) / remove(text, starts)   the text with one item put in, or some dropped;
+                           each raises NotApplied with why (queue-insert.py, queue-remove.py, inbox-apply.py)
 
 The order of a list is runner/groom.py's (the queue rule, Pinned items), for the runner and queue-add.py alike.
 """
@@ -79,3 +83,70 @@ def block_of(item_text):
     lines = item_text.rstrip("\n").split("\n")
     return ["0. " + lines[0]] + ["   " + line.strip() for line in lines[1:]]
 
+
+
+def unconfirmed(text):
+    """True for an item that changes what the maintainer sees or what runs by itself (not a bug, not a move-out) and
+    carries no Confirmed: line (the maintainer, 2026-10-06: "yes" to queue-add refusing it, after four builds were
+    stopped or redone in one evening on items queued before the look or behaviour was settled)."""
+    m = TAG.search(text)
+    if not m or m.group(2) == "bug" or text.lstrip().startswith("**Move-out:"):
+        return False
+    return "Confirmed:" not in text
+
+
+def unconfirmed_warning(text):
+    """The line queue-insert.py and the runner's apply leave in queue.log for an unconfirmed item, or ""."""
+    return ("warning: queued without a Confirmed: line (the maintainer's yes to its look or behaviour): "
+            + text.split("\n", 1)[0][:90] + "\n") if unconfirmed(text) else ""
+
+
+class NotApplied(Exception):
+    """Why an inbox item or removal cannot be applied, in plain words."""
+
+
+def unreadable(item_text):
+    """Why an inbox item cannot be queued, or None: it must begin with its bold title, no number (2026-10-07: two
+    items whose first line began "1. **" passed queue-add.py and failed at the runner's apply)."""
+    first = item_text.lstrip().split("\n", 1)[0]
+    if re.match(r"\d+\. ", first):
+        return "its first line starts with a number; begin it with its bold title (**...**): " + first[:60]
+    if not first.startswith("**"):
+        return "its first line does not begin with its bold title (**...**): " + first[:60]
+    try:
+        title(block_of(item_text.strip()))
+    except AttributeError:
+        return "its bold title has no closing **: " + first[:60]
+    return None
+
+
+def insert(text, position, item_text):
+    """The text with the item at <position> in its list (the Bugs for a bug, made when missing; else the Queue)."""
+    why = unreadable(item_text)
+    if why:
+        raise NotApplied(why)
+    lane = lane_of(item_text)
+    head, intro, items, tail = read(ensure_bugs(text), lane)
+    block = block_of(item_text.strip())
+    if any(title(block) in b[0] for b in items):
+        raise NotApplied("already queued: " + title(block))
+    items.insert(position - 1, block)
+    return write(head, intro, items, tail), lane, items
+
+
+def remove(text, starts):
+    """The text without the items whose bold title starts so, from the Bugs, the Queue or Waiting for the maintainer;
+    each start must match one item."""
+    found = dict.fromkeys(starts, 0)
+    for lane in ("bugs", "queue", "waiting"):
+        if MARK[lane] not in text:
+            continue
+        head, intro, items, tail = read(text, lane)
+        for s in starts:
+            found[s] += sum(1 for b in items if title(b).startswith(s))
+        keep = [b for b in items if not any(title(b).startswith(s) for s in starts)]
+        text = write(head, intro, keep, tail, lane)
+    off = [f"not found: {s}" if n == 0 else f"{n} items start so: {s}" for s, n in found.items() if n != 1]
+    if off:
+        raise NotApplied("; ".join(off))
+    return text

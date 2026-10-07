@@ -1,15 +1,24 @@
-# Plain English: one rule set for everything written for people
+# writing-standard: one skill with every writing rule, for everything written for people
 
 The maintainer (2026-10-07): "I want plain simple english universal rules applied to all things relating to
 communication, comments, tickets, descriptions, etc. it has to be easy to understand", then "and best practices
-from textstd applied where relevant" (the comparison sheet: `mockups/textstd/textstd.png`: Simplified Technical
+from textstd applied where relevant", then "plain english might be a duplicate for simple message, can you make a
+writing-standard skill containing all the standards and used where relevant" (the comparison sheet: `mockups/textstd/textstd.png`: Simplified Technical
 English, plain language ISO 24495, Microsoft and Google style, Diátaxis, a reading grade).
 
 ## The skill
 
-`skills/plain-english/` in the PR Watch repository, shipped like the other skills. Its SKILL.md holds the rules
-below, in these words or shorter. It loads whenever a skill or a session writes text a person will read. It can also
-be called on a file: `/plain-english <file>` rewrites the text to the rules and runs the check.
+`skills/writing-standard/` in the PR Watch repository, shipped like the other skills. It replaces simple-message:
+everything simple-message holds moves in (its rules, the shape of one item, its formats, anti-patterns and every
+learned rule, word for word), so there is one place for writing rules and no duplicate. Its SKILL.md holds, in
+order: the rules for every text (below), the practices by kind of text, then Learned rules (simple-message's, and
+new ones go there). Its description takes simple-message's triggers ("write a jira comment", "a message for the
+architect", "make it simple", "explain it to someone out of context") and adds "PR description", "ticket text",
+"docs", "screen text" and "rewrite this plainly". It can be called on a file: `/writing-standard <file>` rewrites the
+text to the rules and runs the check.
+
+simple-message stays one release as a three-line pointer ("This moved to writing-standard; use that.") and goes when
+the maintainer says so (never removed by a build on its own).
 
 Written in our own words. Nothing is copied from ASD-STE100 or ISO 24495 (the first is given out by request only and
 may not be passed on).
@@ -38,31 +47,38 @@ may not be passed on).
   an action keeps its name through the flow (the button "Push", then "Pushed"); sentence case; an error says what
   happened and what to do next, never sorry; an empty view says what to do first; name a control exactly as the
   screen shows it.
-- **Messages, PR comments, Jira comments** (plain language, ISO 24495): write for a reader with no context; the ask
-  first; end with who must do what.
+- **Messages, PR comments, Jira comments** (plain language, ISO 24495, and all of simple-message): write for a
+  reader with no context; the ask first; each problem as what happens now and what is expected; end with who must
+  do what; the Jira and Slack formats and the shape of one item as simple-message has them.
+- **PR descriptions**: what changes for the user or the system first, then how, then how it was tested; no story
+  of the work.
 - **Tickets**: the behaviour as Given / When / Then with real numbers (write-ticket keeps its own template).
 - **Docs** (Diátaxis): each page is one kind, never mixed: a tutorial (learn by doing), a how-to (one task), a
   reference (facts to look up) or an explanation (why it works this way).
 
 ## The check
 
-`skills/plain-english/check.py <file>`: prints each sentence over 25 words with its line (a sentence ends at a full
+`skills/writing-standard/check.py <file>`: prints each sentence over 25 words with its line (a sentence ends at a full
 stop, question mark or exclamation mark; a colon or semicolon does not end it), and the text's reading grade
 (Flesch–Kincaid: the school years a reader needs). The aim is grade 8 or under. The grade is a guide: plain words
 matter more than the number. Code blocks, URLs and quoted text are skipped.
 
 ## Who points at it
 
-Each skill that writes for people says in one line, at the top of its writing part: "Write to the plain-english
-rules." Then it drops the generic rules it repeated, and keeps only its own: formats, templates and learned rules.
+Each skill that writes for people says in one line, at the top of its writing part: "Write to the writing-standard
+skill." Then it drops the generic rules it repeated, and keeps only its own: templates and steps.
 
-- In this repository: pr-review (PR comments, triage notes, review records), simple-message, jira-ticket (comments,
-  WORK.md text a person reads). simple-message's learned rules all stay.
+- In this repository: pr-review (its "Follow the simple-message skill" line, PR comments, triage notes), jira-ticket
+  (comments, WORK.md text a person reads), bin/setup.py's skill list and docs/reviews/README.md (the skill's name and
+  one line).
 - The maintainer's own skills, outside the repository (done by the pr-watch-dev session once this ships):
-  write-ticket, ticket-briefing, ticket-workflow (PR descriptions, push comments), sprint-refinement.
+  write-ticket, ticket-briefing, ticket-workflow (PR descriptions, push comments; it names simple-message in four
+  places), sprint-refinement (one place).
 
 ## Tests
 
 - check.py finds a 26-word sentence and passes a 25-word one; a sentence with a colon or semicolon counts as one;
   a code block and a URL are skipped; the grade of a known text is within 1 of the published Flesch–Kincaid value.
-- Each shipped writing skill names plain-english once and no longer repeats rule 2 or rule 11.
+- Each shipped writing skill names writing-standard once and no longer repeats rule 2 or rule 11.
+- Every learned rule of simple-message is in writing-standard, word for word (a test compares the bold lines).
+- No shipped file names simple-message except its own pointer.

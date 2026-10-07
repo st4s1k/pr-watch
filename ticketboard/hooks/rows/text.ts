@@ -13,7 +13,7 @@ export type InputSeg = { input: { key: string; sessionId: string; placeholder: s
 export type Seg = TextSeg | BtnSeg | PaintSeg | InputSeg
 
 export type Row = { key: string; segs: Seg[]; hover?: boolean }
-export type CardNode = { k: 'card'; key: string; rows: Row[] }
+export type CardNode = { k: 'card'; key: string; rows: Row[]; hit?: boolean; selected?: boolean }   // hit: it scrolls (Card.tsx)
 export type RowNode = { k: 'row'; key: string; segs: Seg[] }
 export type BoardNode = CardNode | RowNode
 
@@ -35,6 +35,9 @@ export const blank = (key: string): Row => ({ key, segs: [] })
 export const label = (t: string, width: number) => T(pad(t, width), { b: true, d: true })
 export const spin = (key: string, c: Tone = 'blue'): PaintSeg => ({ paint: { key, kind: 'spin', columns: 1, tone: c }, alt: [T('●', { c })] })
 export const card = (key: string, rows: Row[]): CardNode => ({ k: 'card', key, rows })
+
+// A row with its buttons and boxes left blank, as wide: a card that scrolls draws them over its hit layer instead
+export const blanked = (row: Row): Row => ({ ...row, segs: row.segs.map((s) => ('btn' in s || 'input' in s ? T(' '.repeat(segWidth(s))) : s)) })
 export const link = (key: string, text: string, url: string): BtnSeg => ({ btn: { key, label: text, press: 'url:' + url, plain: true } })
 
 // Right-align `right` after `left` on a row `cols` wide

@@ -77,10 +77,18 @@ export const wire = {
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)
 }
 
+// The Sessions card's scrolling, as devboard's lists (scroll.ts): its first session, the ended ones unfolded, selected
+// by a click in it (then it takes the wheel and the arrow keys), when, when the wheel last moved it; the pane's width
+// and scroll as last drawn, for where a wheel tick lands
+export const sessionsView = {
+  top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0,
+}
+
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
   left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed,
   opening: board.opening, starting: board.starting,
   rejoining: Object.keys(channels.rejoined).filter((f) => board.nowMs - channels.rejoined[f]! < REJOINING_MS),
-  talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft },
+  talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,
+    top: sessionsView.top, showEnded: sessionsView.showEnded, selected: sessionsView.selected },
 })

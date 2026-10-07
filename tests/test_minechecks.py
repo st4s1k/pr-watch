@@ -1,0 +1,134 @@
+"""Your PR's card says when its checks fail (bin/minechecks.py, read by bin/cardread.py). The maintainer, on a My PRs
+card green "Nothing found" while its required test check was red: "ci failed, nothing here". A PR of yours gets its
+failing checks as others' PRs do, in the same query, and only when its head, updatedAt or checks moved. No sandbox:
+plain functions, GitHub answered in the test."""
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import cardread  # noqa: E402
+import minechecks  # noqa: E402
+
+API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
+RUN = "https://github.com/acme/api/actions/runs/7/job/8"
+
+
+def run(name, conclusion="FAILURE", status="COMPLETED", at="2026-10-06T19:42:00Z"):
+    """A check run as the PR list's statusCheckRollup gives it (no "required": only the GraphQL query has that)."""
+    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion, "detailsUrl": RUN,
+            "startedAt": "2026-10-06T19:30:00Z", "completedAt": at, "workflowName": "CI"}
+
+
+STALE = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "targetUrl": "https://x/main"}
+
+
+class GitHub:
+    """One repo with a PR of james (#4) and one of yours (#5): the list, and the cards' GraphQL query of the checks,
+    which answers each PR's list rollup with isRequired from `required`; asked: the PR numbers of each query."""
+
+    def __init__(self):
+        self.rollup, self.required, self.asked = {4: [], 5: []}, {"test"}, []
+        self.head, self.updated = "a" * 40, "2026-10-06T19:00:00Z"
+
+    def pr(self, number, author):
+        return {"number": number, "title": "Fix", "author": {"login": author}, "url": f"https://github.com/acme/api/pull/{number}",
+                "additions": 1, "deletions": 1, "headRefOid": self.head, "isDraft": False, "mergeable": "MERGEABLE",
+                "reviewDecision": None, "baseRefName": "main", "headRefName": "fix", "isCrossRepository": False,
+                "statusCheckRollup": self.rollup[number], "updatedAt": self.updated}
+
+    def gh(self, host, *args, timeout=None):
+        if args[0] == "pr":
+            return [self.pr(4, "james"), self.pr(5, "me")]
+        if "--jq" in args:
+            return {"b": "main", "sha": "b" * 40}
+        if args[:2] == ("api", "graphql"):
+            numbers = [int(n) for n in re.findall(r"pr(\d+): pullRequest", next(a for a in args if a.startswith("query=")))]
+            self.asked.append(numbers)
+            nodes = lambda n: [dict(item, isRequired=(item.get("name") or item.get("context")) in self.required)
+                               for item in self.rollup[n]]
+            return {"data": {"repository": {f"pr{n}": {"commits": {"nodes": [{"commit": {"statusCheckRollup": {
+                "contexts": {"nodes": nodes(n)}}}}]}} for n in numbers}}}
+        return []                                         # each PR's reviews
+
+
+class MineChecks(unittest.TestCase):
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.github, self.cards = GitHub(), None
+
+    def read(self):
+        """The check's read of the repo, after the last one (its cards kept as the cards file keeps them): your card."""
+        with mock.patch.object(cardread, "gh", self.github.gh), \
+                mock.patch.object(cardread.behind, "lacks", lambda *args: {}), \
+                mock.patch.multiple(cardread.authors, name=lambda state_dir, host, author: author["login"],
+                                    remember=lambda state_dir, name, prs: None):
+            self.cards = cardread.read_one(API, {}, self.cards, self.folder)
+        return self.cards["mine"][0]
+
+    def test_a_required_check_red_on_your_pr_is_read_with_the_others_checks(self):
+        self.github.rollup[5] = [run("test"), run("lint", "SUCCESS")]
+        card = self.read()
+        self.assertEqual(self.github.asked, [[4, 5]], "one query for the repo: yours with the others'")
+        self.assertEqual((card["ci"]["state"], card["ci"]["failing"]),
+                         ("red", [{"name": "test", "required": True, "url": RUN, "at": "2026-10-06T19:42:00Z"}]))
+
+    def test_only_a_check_github_does_not_require_is_amber(self):
+        self.github.rollup[5] = [run("PR Size Labeler"), run("test", "SUCCESS")]
+        ci = self.read()["ci"]
+        self.assertEqual((ci["state"], [(c["name"], c["required"]) for c in ci["failing"]]),
+                         ("amber", [("PR Size Labeler", False)]))
+
+    def test_green_again_at_the_next_check_leaves_no_line(self):
+        self.github.rollup[5] = [run("test")]
+        self.assertEqual(self.read()["ci"]["state"], "red")
+        self.github.rollup[5] = [run("test", "SUCCESS", at="2026-10-06T20:05:00Z")]   # re-run green: same head, same updatedAt
+        ci = self.read()["ci"]
+        self.assertEqual((ci["state"], ci["failing"]), ("green", []), "its checks moved: read again")
+        self.assertEqual(self.github.asked, [[4, 5], [4, 5]])
+
+    def test_an_unchanged_pr_is_not_read_again_and_keeps_its_checks(self):
+        self.github.rollup[5] = [run("test")]
+        first = self.read()
+        self.read()
+        self.assertEqual(self.github.asked, [[4, 5], [4]], "same head, updatedAt and checks: not asked again")
+        self.assertEqual(self.cards["mine"][0]["ci"], first["ci"], "the last check's kept")
+        self.github.head = "c" * 40                       # a push
+        self.read()
+        self.assertEqual(self.github.asked[-1], [4, 5])
+
+    def test_a_check_that_ends_is_read_though_the_head_and_updated_at_stay(self):
+        self.github.rollup[5] = [run("test", None, "IN_PROGRESS", at=None)]
+        self.assertEqual(self.read()["ci"]["state"], "running")
+        self.github.rollup[5] = [run("test")]
+        self.assertEqual(self.read()["ci"]["state"], "red", "a check that ends moves neither head nor updatedAt")
+
+    def test_stale_main_keeps_its_own_line_and_is_no_check_line(self):
+        self.github.rollup[5] = [STALE, run("test")]
+        card = self.read()
+        self.assertEqual(card["staleMain"]["state"], "red")
+        self.assertEqual([c["name"] for c in card["ci"]["failing"]], ["test"], "not doubled in the check lines")
+        self.github.rollup[5] = [dict(STALE, state="SUCCESS"), run("test")]   # main moved: Stale main posted again
+        self.read()
+        self.assertEqual(self.github.asked[-1], [4], "Stale main alone moved: your checks are not read again")
+
+    def test_the_key_moves_with_the_head_the_update_and_the_checks_only(self):
+        pr = {"headRefOid": "a" * 40, "updatedAt": "2026-10-06T19:00:00Z", "statusCheckRollup": [run("test"), STALE]}
+        same = dict(pr, statusCheckRollup=[dict(STALE, state="SUCCESS"), run("test")])
+        self.assertEqual(minechecks.key(pr), minechecks.key(same), "the order and Stale main do not count")
+        for moved in ({"headRefOid": "c" * 40}, {"updatedAt": "2026-10-06T20:00:00Z"},
+                      {"statusCheckRollup": [run("test", "SUCCESS"), STALE]}):
+            self.assertNotEqual(minechecks.key(pr), minechecks.key(dict(pr, **moved)), moved)
+        self.assertEqual(len(minechecks.key(pr)), 16)
+
+
+if __name__ == "__main__":
+    unittest.main()

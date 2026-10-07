@@ -13,6 +13,10 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
   itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**.
+- A failing check gets its own line under the first: *"test failed · required · 19:42"*, its name opening the run on
+  GitHub. Red when GitHub requires the check: the card's edge and word go red (the review's word stays, *"Nothing
+  found"*) and it opens with the ones that need you. Amber when it does not: a green or grey card goes amber. Running
+  checks say nothing; a check green again leaves at the next check. The Stale main check keeps its own line.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the first line (or its **›**) opens or folds a card; it stays so until the card's word
   changes.

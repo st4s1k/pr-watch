@@ -836,6 +836,18 @@ shipped is in `CHANGELOG.md`.
   Why: asked "red 'needs you', or quiet grey 'base moved'?", the maintainer, 2026-10-05: "ok" to grey, red only when
   the move makes a conflict; rebasing on every push of the base PR is churn, the rebase that counts comes when the
   base merges, and Auto-rebase does that one.
+- **Your PR's card says when its checks fail.** One line per failing check under the card's first line, *"test
+  failed · required · 19:42"* (its completedAt), the name opening its Details: red when GitHub requires the check,
+  amber when not; running checks say nothing; the Stale main check keeps its own line. A required one makes the
+  card's edge and word red (the review's word stays, "Nothing found" too) and the card needs you; only others make a
+  green or grey card amber. The panel's row says "test failed" unless a state that needs you, or Reviewing, shows
+  there. Nothing goes to GitHub. The check reads your PRs' checks with the others', in the same query
+  (`bin/minechecks.py`), but only when the PR's head, updatedAt or checks as the PR list shows them moved (a check
+  that ends or runs again moves neither of the first two; the list carries no "required"); else the card keeps the
+  last check's. The page grows by about 3 KB for it (the line and its colours, its gallery states, the tour's words):
+  tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-06), on a My PRs card green "Nothing found" while its required test check was red:
+  "ci failed, nothing here"; "yes" to the line.
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
   repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it

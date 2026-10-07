@@ -448,6 +448,53 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(skipped), ["Behind feature/x", "red", True], "a rebase of it that skipped stays red, as every skip")
         self.assertEqual(page.errors(), [])
 
+    def test_your_prs_card_says_when_its_checks_fail(self):
+        """Item: "Your PR's card says when its checks fail". The maintainer, on a card green "Nothing found" while its
+        required test check was red: "ci failed, nothing here". A required check red: a red line "test failed ·
+        required · <time>" opening the run, the card red and open, the review's word kept; one GitHub does not
+        require: an amber line without "required", the card amber and folded; green again: no line, the review's
+        green. The panel's row says "test failed" in red unless something more urgent shows there."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""window.setMine = (ci, more) => { const one = state.myPrs[0];   // set again before each look
+            state.myPrs = [Object.assign({}, one, {ci, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        run = "https://github.com/acme/api/actions/runs/7/job/8"
+        test = {"name": "test", "required": True, "url": run, "at": "2026-10-06T19:42:00Z"}
+        labeler = {"name": "labeler", "required": False, "url": None, "at": "2026-10-06T19:40:00Z"}
+        red = {"state": "red", "running": 0, "failing": [test, labeler], "redAt": test["at"]}
+        amber = {"state": "amber", "running": 0, "failing": [labeler], "redAt": None}
+        card = ("(c => [c.className.replace('card minecard ', ''), c.querySelector('.state').textContent,"
+                " [...c.querySelectorAll('.cifail')].map(l => [l.className, l.textContent, (l.querySelector('a') || {}).href || null])])"
+                "(document.querySelector('.minecard'))")
+        at, at2 = page.js("[when('2026-10-06T19:42:00Z'), when('2026-10-06T19:40:00Z')]")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}"), ["s-red open", "Nothing found", [
+            ["cifail red", f"test failed · required · {at}", run], ["cifail amber", f"labeler failed · {at2}", None]]],
+            "a line per failing check, required first; the review's word stays, in red")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
+                         "1 need you", "never also clean")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}, {{review: null, current: false}}),"
+                                 " document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
+                         "1 need you", "never also not reviewed")
+        self.assertEqual(page.js(f"setMine({json.dumps(amber)}), {card}"), ["s-amber", "Nothing found", []], "amber, folded")
+        key = "state.myPrs[0].repo + '#' + state.myPrs[0].number"
+        self.assertEqual(page.js(f"mineFold[{key}] = {{kind: 'clean Nothing found', open: true}}, setMine({json.dumps(amber)}), {card}"),
+                         ["s-amber open", "Nothing found", [["cifail amber", f"labeler failed · {at2}", None]]])
+        page.js(f"delete mineFold[{key}], 0")
+        self.assertEqual(page.js(f"setMine({json.dumps({'state': 'green', 'running': 0, 'failing': [], 'redAt': None})}), {card}"),
+                         ["s-green", "Nothing found", []], "green again: no line")
+        page.js(f"mineFold[{key}] = {{kind: foldKind(mineState(state.myPrs[0])), open: false}}, 0")   # you folded it
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {card}")[0], "s-red open", "red again: it opens, it needs you")
+        row = ("(d => (d.innerHTML = panelLists().mine.row({pr: state.myPrs[0], s: mineState(state.myPrs[0])}),"
+               " (p => [p.className, p.textContent])(d.querySelector('.pn'))))(document.createElement('div'))")
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}), {row}"), ["pn red", "test failed"])
+        behind = {"behindMain": {"branch": "main", "main": "a0a0a0a", "forked": None, "behind": 2, "pr": None, "conflicts": False}}
+        self.assertEqual(page.js(f"setMine({json.dumps(red)}, {json.dumps(behind)}), {row}"), ["pn red", "behind main"],
+                         "behind main says more: its word stays")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

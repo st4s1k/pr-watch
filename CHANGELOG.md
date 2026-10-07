@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Your PR's card says when its checks fail
+- **Added** A line per failing check on each My PRs card, under its first line: "test failed · required · 19:42",
+  the name opening the run on GitHub. Red when GitHub requires the check: the card's edge and word go red (the
+  review's word stays) and it opens with the ones that need you. Amber when it does not. Running checks say nothing;
+  the line goes at the next check after the check is green again.
+- **Added** The menu-bar panel's My PRs row says "test failed" in red while a required check fails, unless something
+  more urgent shows there.
+- **Changed** The check reads your PRs' checks with the others', in the same query, and only when the PR's head or
+  its checks moved; else the card keeps the last check's.
+
 ## v1.99.0 · 2026-10-07
 
 ### Auto-fix starts the ticket's dev session itself when none exists

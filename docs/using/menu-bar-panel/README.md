@@ -38,7 +38,8 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("starting" while a free
-  worker takes it, "next", "2nd") or the state of its private review ("2 findings", "behind main"). On hover, its card's buttons: **Review now** (on every row no review runs on), **Go
+  worker takes it, "next", "2nd") or the state of its private review ("2 findings", "behind main", "test failed" while a check GitHub requires
+  fails and nothing more urgent shows). On hover, its card's buttons: **Review now** (on every row no review runs on), **Go
   first** (while every worker of its queue is busy), **Approve**, **Stop**, **End session**, **Copy prompt**, **Rebase now**, and **GitHub ↗**. A click on the row opens the PR
   on GitHub. Past 5, "+3 more" opens the dashboard. The queued list can be dragged, as on the dashboard.
 - A new release, with **Update**.

@@ -5,7 +5,7 @@
 // runner files changed, and the board reloads by itself. Still failing, a clash with main or a session that asks: the
 // item goes under work.md's "Waiting for the maintainer", its branch kept for a look. Each stage in
 // state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the runner's world comes
-// in as a LandWorld, the real one from cli.mjs (toolsworld.mjs).
+// in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
 import type { SessionEnd } from './session.ts'

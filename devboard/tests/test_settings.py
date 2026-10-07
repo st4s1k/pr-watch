@@ -1,7 +1,8 @@
 """The runners' session settings: runner/settings.py reads what the dev board wrote (state/sessions.json), each part
-checked, the defaults otherwise; run-queue.sh's session() starts claude with that lane's --model and --effort, adds the
-workflows note to a build's prompt when they are on, writes what it runs on beside its answer (<answer>.how) and says
-it in its queue.log line (the session itself: runner/ts/session.ts, through node). A made-up claude on PATH, a temp HOME: nothing real runs.
+checked, the defaults otherwise; a runner's session (runner/ts/session.ts, the part alone through node) starts claude
+with that lane's --model and --effort, adds the workflows note to a build's prompt when they are on, writes what it
+runs on beside its answer (<answer>.how) and says it in its queue.log line. A made-up claude on PATH, a temp HOME:
+nothing real runs.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -64,7 +65,7 @@ class Read(unittest.TestCase):
 
 
 class Session(unittest.TestCase):
-    """run-queue.sh's session(), sourced without its commands."""
+    """One Claude session, the part alone (node runner/ts/cli.mjs session)."""
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
@@ -86,13 +87,14 @@ class Session(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.home)
 
-    def session(self, settings, label="build", lane="", **more):
+    def session(self, settings, label="build", lane="", folder="", **more):
         if settings is not None:
             write(os.path.join(self.tools, "state", "sessions.json"), json.dumps(settings))
         env = dict(os.environ, HOME=self.home, LANE=lane, ARGS=self.args, PATH=self.bin + ":" + os.environ["PATH"], **more)
-        script = 'eval "$(sed \'/^case "${1:-}" in/,$d\' run-queue.sh)"; session "Do the task." ' + label
-        r = subprocess.run(["/bin/bash", "-c", script, "./run-queue.sh"], cwd=self.tools, env=env, capture_output=True, text=True,
-                           timeout=60)
+        folder = folder or os.path.join(self.home, "Workspace", "pr-watch")
+        end = os.path.join(self.home, "end")
+        r = subprocess.run(["/bin/bash", "-c", 'T="$PWD"; . runner/ts.sh; run_node session "$@"', "part", label, folder, end,
+                            "Do the task."], cwd=self.tools, env=env, capture_output=True, text=True, timeout=60)
         with open(self.args) as f:
             args = f.read().splitlines()
         with open(os.path.join(self.tools, "state", "queue.log")) as f:
@@ -124,7 +126,7 @@ class Session(unittest.TestCase):
     def test_the_tools_runner_reads_its_own_lane_runs_in_its_folder_and_its_parked_answer_is_a_result(self):
         folder = os.path.realpath(tempfile.mkdtemp(dir=self.home))
         settings = {"": {"model": "opus"}, "tools": {"model": "sonnet", "effort": "high"}}
-        r, args, line = self.session(settings, lane="tools", SESSION_DIR=folder, ANSWER="PARKED the look is not settled")
+        r, args, line = self.session(settings, lane="tools", folder=folder, ANSWER="PARKED the look is not settled")
         self.assertEqual((args[args.index("--model") + 1], args[args.index("--effort") + 1]), ("sonnet", "high"))
         with open(self.args + ".cwd") as f:
             self.assertEqual(os.path.realpath(f.read().strip()), folder)                  # its worktree, not ~/Workspace/pr-watch

@@ -2,7 +2,7 @@
 // the push and the release under the ship lock (push.ts); shipping never waits for tests (the tests job tests each
 // release). Still failing after the fix session, or a fix session that did not finish: the item is parked (park.ts)
 // and the queue goes on. A fix session stopped by the account's usage limit is tried again 30 min later, never
-// parked. Pure: the runner's world comes in as a ShipWorld, the real one from cli.mjs (shipworld.mjs).
+// parked. Pure: the runner's world comes in as a ShipWorld, the real one in shipworld.mjs.
 import { nameOf } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'

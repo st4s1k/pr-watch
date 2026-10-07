@@ -1,9 +1,9 @@
-"""The errors loop from bash: errors_loop (run-queue.sh) runs the loop by node (runner/ts/errorsloop.ts, the real world
-in errorsworld.mjs): what a stopped loop took given back first, a batch said in queue.log ("errors: 2 new: ...") and
-triaged by one session in ../pr-watch with the records under its task, settled after READY, given back after a triage
-that did not finish, errorwatch.py --take's errors in queue.log, Stop ending it, no node said once. The part itself, on
-a made-up world: runner/ts/tests/errorsloop.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake
-errorwatch.py and a fake claude; never the live state/ or PR Watch.
+"""The errors loop: run-queue.sh errors runs it by node (runner/ts/errorsloop.ts, the real world in errorsworld.mjs;
+node failing in it: runner/ts/tests/untilstop.test.mjs): what a stopped loop took given back first, a batch said in
+queue.log ("errors: 2 new: ...") and triaged by one session in ../pr-watch with the records under its task, settled
+after READY, given back after a triage that did not finish, errorwatch.py --take's errors in queue.log, Stop ending it,
+no node said. The part itself, on a made-up world: runner/ts/tests/errorsloop.test.mjs. Everything in a temp HOME
+(test_toolsrunner.Home), a fake errorwatch.py and a fake claude; never the live state/ or PR Watch.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -47,10 +47,7 @@ class ErrorsLoop(Home):
         self.repo = os.path.join(self.home, "Workspace", "pr-watch")
 
     def run_loop(self, **env):
-        self.env.update(env)
-        r = self.bash("errors_loop; echo rc=$?", "run-queue.sh")
-        self.assertIn("rc=0", r.stdout, r.stderr + self.log())
-        return r
+        return self.ok(self.run_queue("errors", **env))
 
     def ew(self):
         with open(os.path.join(self.home, "ew.log")) as f:
@@ -78,14 +75,10 @@ class ErrorsLoop(Home):
         self.assertRegex(self.log(), SAID + r"errors: the triage did not finish \(FAILED triage · no network\): again in "
                          r"the next batch\n")
 
-    def test_no_node_is_said_once_and_stop_still_ends_the_loop(self):
-        write(os.path.join(self.t, "state", "STOPPED"), "2026-10-07T18:02:00 now\n")
-        self.run_loop(PATH=self.bare_path())
-        log = self.log()
-        self.assertEqual(len(re.findall(r"errors:   no node that runs TypeScript", log)), 1, log)
-        self.assertRegex(log, SAID + r"errors: stopped by you\n$")
+    def test_no_node_is_said_and_nothing_runs(self):
+        self.assertEqual(self.run_queue("errors", PATH=self.bare_path()).returncode, 1)
+        self.assertEqual(self.log().count("no node that runs TypeScript (22.18 or newer): errors did not run"), 1)
         self.assertFalse(os.path.exists(os.path.join(self.home, "ew.log")))
-
 
 if __name__ == "__main__":
     unittest.main()

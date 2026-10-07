@@ -5,17 +5,16 @@ name this Mac's paths), so they live outside the repo.
 
 Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below).
-- `runner/`: the helpers run-queue.sh calls (queue-*, park, rebase-resolve, changelog-merge, live,
-  health, errorwatch and errorstore), `common.sh` (what the runners share: `say`, `run_loop`, `session`, `limited`,
-  `offline`, `nap`; the loops, the session and the nap run by their parts in `ts/`; sourced by run-queue.sh and the
-  tools runner), `ship.py` (build sessions run it), `prompt.md` (the build sessions' prompt) and `paths.py` (where
-  every Python part finds the folders and the files they share; run-queue.sh has the same at its top: `T`, `S`); the
-  tools runner: `tools-runner.sh` (a few lines: its loop runs in node, `ts/toolsloop.ts`), `prompt-tools.md` (its
+- `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
+  rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it),
+  `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they
+  share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
+  node, `ts/toolsloop.ts`), `prompt-tools.md` (its
   build sessions' prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
-  below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below); `ts.sh` and `ts/`: the runner's
-  parts in TypeScript, by node (below).
+  below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
+  (below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
   board's Dev tools fold.
 - `board/`: `progress.py` only, for the progress skill (it lives in pr-watch's `.claude/skills/progress` and calls
@@ -138,52 +137,33 @@ are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` 
 item ("<test> fails on vX.Y.Z", at most 8 per run; `runner/ts/bugitems.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
 ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
-The runner moves to TypeScript one part at a time while it runs (`specs/runner-typescript.md`). A part that moved is a
-command of `runner/ts/cli.mjs` (node reads and writes the files, the part itself is a pure `.ts` file beside it), and
-the bash that called it calls `ts <command>` (`runner/ts.sh`: the first node that runs `.ts` files, 22.18 or newer, on
-PATH, else Homebrew's, else nvm's newest; board/progress.py finds node the same way). No node, or a part that fails,
-says so in one queue.log line, not again while that part's trouble stays the same. The state files it writes are
-described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types. Moved so far:
-`tests_state` (`ts tests-state`, tests-job.json); `queue_bugs` and `queue_flakes` (`ts queue-bugs`, `ts queue-flakes`: the failed
-tests read as the board reads them, `devboard/hooks/reader/failedtests.ts`; the files and queue-add.py in
-`runner/ts/world.mjs`; ts hands the part the runner's folders, T, S, LOG, TAG, DEV, REPO and TEST); the tests job
-itself, `tests_job` with `suite`, `named` and `slept` (`ts tests-job`: the loop in `runner/ts/testsloop.ts`, the
-suite and its rerun alone in `runner/ts/suite.ts`, git, tests/run.sh and the clocks in `runner/ts/testsworld.mjs`;
-tests/run.sh never sees those folders; a node that fails or is not there is said once and tried again every 2 min);
-one Claude session and its waits, common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold` (`ts session`,
-`ts ready`, `ts nap`, `ts hold`: `runner/ts/session.ts`, `runner/ts/waits.ts`, `runner/ts/hold.ts`; claude, live.py,
-the settings and the cost in `runner/ts/sessionworld.mjs`, the health check and the clock in
-`runner/ts/waitsworld.mjs`, the lock folders in `runner/ts/lockworld.mjs`; ts hands them the lane, LANE, and the lock the runner holds, HELD). `session` still sets
-RESULT and LAST_OUT, and now CUT (limited, offline or both), which `limited` and `offline` read; claude and live.py run
-side by side under node, claude's pid in `<answer>.pid` as before. A node that fails or is not there before a
-session, a `ready` or a `hold` is said once and tried again every 2 min (a `ready` whose STOP came ends); `nap` then
-waits the same way in bash. The errors loop, `errors_loop` with `triage_prompt` (`ts errors-loop`:
-`runner/ts/errorsloop.ts`, errorwatch.py and the session in `runner/ts/errorsworld.mjs`), and the weekly groom session,
-`groom_week` with `groom_prompt` (`ts groom-week`: `runner/ts/groom.ts`, `state/.groomed`, groom.py and the commit of
-work.md in `runner/ts/groomworld.mjs`): node runs their sessions itself. A node that fails or is not there: the errors
-loop tries again every 2 min (what it was triaging comes again); the groom runs inside the build loop (below). The shipping,
-`syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree` and `rebase_fix` (`ts ship`, `ts park`, `ts push`,
-`ts replay`, `ts fix-tree`: `runner/ts/ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts` and `park.ts`; git,
-the merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`; ts hands them W,
-FIX and SHIPPED): each writes its answer in a file the bash reads (`answer`, run-queue.sh), and node runs the fix and
-rebase sessions itself; while one runs that file names it, so node failing then runs no session twice (a ship stops
-the runner for the watchdog's doctor; the loop's replay parks the next item). The ship lock's pid is node's own, so a node that died lets go. The loop's move of the next item
-onto a fixed one is `ts replay` too: the merge drivers are named once, in node. A node that fails or is not there is
-said once and tried again every 2 min (a wrong call is not, nor now a wrong `session`: common.sh's `answered`). A park for a check still failing names the files that do
-not parse (runner/failed-tests.py, which read a suite log and so named none, is gone).
-The build loops, run-queue.sh's `loop` with `apply_inbox`, `next_item` and `save_queue` (`ts build-loop`:
-`runner/ts/buildloop.ts`, the inbox, the first item and the save in `runner/ts/inbox.ts`, git, inbox-apply.py,
-groom.py, the gate, the build session, the replay and the park in `runner/ts/buildworld.mjs`), and the tools runner
-(`ts tools-loop`: `runner/ts/toolsloop.ts`, the check, the merge and the park in `runner/ts/toolsland.ts`, git,
-tools-work.py, tools-flight.py, check.sh and the land lock in `runner/ts/toolsworld.mjs`): common.sh's `run_loop`
-runs each. Node failing before the loop began is said once and tried again every 2 min (its STOP ends that wait);
-after, the runner stops, said ("stopping: the loop failed in node"), so a half-built item never builds twice. The
-item being shipped ships beside the next build in a node of its own (`ts ship`'s part, as bash's `( ship ) &`); the
-weekly groom runs in the loop (`ts groom-week` by hand); `save_queue` stays for Stop's end (`ts save-queue`). The
-queue change a pass took (the inbox, the order) is never lost: a build cut off builds again on it, and a loop that
-ends or waits without building on it pushes it first. ts hands each part its STOP file too. The tools runner's land
-lock holds node's own pid. common.sh's `ready`, `hold` and `quiet_git`, which only the loops called, are gone
-(`ts ready`, `ts hold` stay).
+The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
+run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`
+(`runner/ts.sh`'s `run_node`: the first node that runs `.ts` files, 22.18 or newer, on PATH, else Homebrew's, else
+nvm's newest; board/progress.py and devboard/check.sh find node the same way). Bash stays node's parent, so the board
+still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing runs. Each part is a pure `.ts` file
+that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
+is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
+the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
+groom-week, replay, fix-tree, tools-watch, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
+(<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
+status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
+(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, `watchworld.mjs`); the build loops (`buildloop.ts`, the
+inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
+`toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
+`hold.ts`; `sessionworld.mjs`, `waitsworld.mjs`, `lockworld.mjs`: claude and live.py side by side under node,
+claude's pid in `<answer>.pid`); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
+`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go); the tests job
+(`testsloop.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees the runner's
+folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the weekly groom (`groom.ts`, `groomworld.mjs`); the
+fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
+and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
+said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
+shipped ships beside the next build in a node of its own (`node runner/ts/cli.mjs ship <sha> <answer file>`: a session
+of its that started is never run again). The queue change a pass took (the inbox, the order) is never lost: a build
+cut off builds again on it, and a loop that ends or waits without building on it pushes it first. The state files it
+writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
@@ -215,11 +195,11 @@ change would conflict.
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The dev board's Stop asks "Stop now" · "After the current items" · "Cancel" and runs
-`run-queue.sh stop-all now|after` (`runner/stop.sh`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
+`run-queue.sh stop-all now|after` (`runner/ts/stop.ts`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
 no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
 finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
 watchdog) and every runner session with it, not kept for a resume. After the current items: each loop finishes its
-item and ends by itself, then the same. The inbox items a killed build had taken are pushed (`save_queue`); what a
+item and ends by itself, then the same. The inbox items a killed build had taken are pushed (`inbox.ts`'s `saveQueue`); what a
 build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
 which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
 queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.

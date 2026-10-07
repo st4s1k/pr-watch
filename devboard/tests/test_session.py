@@ -1,17 +1,15 @@
-"""One Claude session and its waits from bash (runner/common.sh: session, limited, offline, nap; ts hold), the
-parts themselves in node (runner/ts/session.ts, waits.ts, hold.ts): RESULT, LAST_OUT and how it ended set for the
-caller; claude's pid in its answer's .pid while it runs, claude and live.py side by side (the dev board's Pause, Stop
-and Watch find it so); a session under a held lock starts while stopping now; a loop's STOP ends a nap; the lock
-taken for the caller's pid; node missing said once and tried again in 2 min, but a session node died in never run
-again. The parts on made-up worlds: runner/ts/tests/session.test.mjs and waits.test.mjs. Everything in a
-temp HOME (test_toolsrunner.Home), a fake claude and a fake sleep first on PATH; never the live state/.
+"""One Claude session and its waits, the parts alone (node runner/ts/cli.mjs session, hold, nap; runner/ts/session.ts,
+waits.ts, hold.ts): its end file with its answer, its result and how it was cut (the usage limit, the network);
+claude's pid in its answer's .pid while it runs, claude and live.py side by side (the dev board's Pause, Stop and Watch
+find it so); a session under a held lock starts while stopping now; node dying in a session leaves its answer named; a
+file ends a nap; the lock taken for the caller's pid. The parts on made-up worlds: runner/ts/tests/session.test.mjs and
+waits.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude first on PATH; never the live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
 import json
 import os
 import re
-import shutil
 import time
 import unittest
 
@@ -38,99 +36,62 @@ if os.environ.get("KILL_NODE"):                                     # node dies 
     os.kill(os.getppid(), 9)
 """
 
-# The fake sleep: each wait in $SLEEPS, none waited; with $NODE_LATER, node comes on PATH at the first
-SLEEP = """#!/bin/sh
-echo "$1" >> "$SLEEPS"
-[ -n "$NODE_LATER" ] && ln -sf "$NODE_LATER" "$(dirname "$0")/node"
-exit 0
-"""
-
-ENDS = 'echo "RESULT=$RESULT"; echo "LAST_OUT=$LAST_OUT"; limited && echo limited; offline && echo offline; true'
-
-
 class Session(Home):
     def setUp(self):
         super().setUp()
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
-        write(os.path.join(self.home, "bin", "sleep"), SLEEP, 0o755)
-        self.env.update(SLEEPS=os.path.join(self.home, "sleeps"), ANSWER="READY abc1234 build")
+        self.env.update(ANSWER="READY abc1234 build")
         self.s = os.path.join(self.t, "state")
+        self.repo = os.path.join(self.home, "Workspace", "pr-watch")
 
-    def run_sh(self, call, **env):
-        self.env.update(env)
-        r = self.bash(call, "run-queue.sh")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return r.stdout
+    def session(self, label, prompt="x", rc=0, **env):
+        """The part session in ~/Workspace/pr-watch: its end file's three lines (its answer file, its result, how it
+        was cut: limited, offline)."""
+        end = os.path.join(self.home, "end")
+        r = self.part("session", label, self.repo, end, prompt, **env)
+        self.assertEqual(r.returncode, rc, r.stderr + self.log())
+        with open(end) as f:
+            return (f.read().split("\n") + ["", ""])[:3]
 
-    def sleeps(self):
-        try:
-            with open(self.env["SLEEPS"]) as f:
-                return f.read().split()
-        except OSError:
-            return []
-
-    def test_a_session_sets_its_result_and_answer_its_pid_written_while_it_runs_beside_live_py(self):
-        out = self.run_sh('session "Do the task." build; ' + ENDS)
-        self.assertIn("RESULT=READY abc1234 build\n", out)
-        last = re.search(r"LAST_OUT=(.*)\n", out).group(1)
-        self.assertRegex(last, "^" + re.escape(os.path.join(self.t, "sessions")) + r"/\d{8}-\d{6}-build\.txt$")
-        self.assertNotIn("limited", out)
-        self.assertNotIn("offline", out)
+    def test_a_session_ends_with_its_result_and_answer_its_pid_written_while_it_runs_beside_live_py(self):
+        answer, result, cut = self.session("build", "Do the task.")
+        self.assertEqual([result, cut], ["READY abc1234 build", ""])
+        self.assertRegex(answer, "^" + re.escape(os.path.join(self.t, "sessions")) + r"/\d{8}-\d{6}-build\.txt$")
         call = self.calls()[0]
         self.assertEqual(call["argv"][:2], ["-p", "Do the task."])
-        self.assertEqual(os.path.realpath(call["cwd"]), os.path.join(self.home, "Workspace", "pr-watch"))   # REPO
-        self.assertEqual(call["pidfiles"], [os.path.basename(last) + ".pid"])    # Pause and Stop end it by that pid
+        self.assertEqual(os.path.realpath(call["cwd"]), self.repo)
+        self.assertEqual(call["pidfiles"], [os.path.basename(answer) + ".pid"])  # Pause and Stop end it by that pid
         self.assertTrue(any(re.search(r"live\.py \S+ build$", c) for c in call["beside"]), call["beside"])
         self.assertFalse([n for n in os.listdir(os.path.join(self.t, "sessions")) if n.endswith(".pid")])   # gone after
         self.assertRegex(self.log(), r"  build session: READY abc1234 build · .* · default · default · workflows off\n")
-        self.assertEqual(self.sleeps(), [])
 
     def test_the_usage_limit_and_the_network_are_read_from_its_end(self):
-        out = self.run_sh('session "x" fix; ' + ENDS, ANSWER="", ERR="You've hit your limit · resets 3pm")
-        self.assertIn("RESULT=\n", out)
-        self.assertIn("limited\n", out)
-        self.assertNotIn("offline", out)
+        self.assertEqual(self.session("fix", ANSWER="", ERR="You've hit your limit · resets 3pm")[1:], ["", "limited"])
         self.assertIn("  fix session: no result line (see ", self.log())
-        out = self.run_sh('session "x" rebase; ' + ENDS, ERR="getaddrinfo ENOTFOUND api.anthropic.com", SID="")
-        self.assertIn("offline\n", out)                                       # no session id: not gone on with
-        self.assertNotIn("limited", out)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(self.session("rebase", ERR="getaddrinfo ENOTFOUND api.anthropic.com", SID="")[2], "offline")
+        self.assertEqual(len(self.calls()), 2)                                # no session id: not gone on with
 
     def test_a_session_under_a_held_lock_starts_while_stopping_now(self):
         write(os.path.join(self.s, "STOPPED"), "2026-10-07T10:00:00 now\n")
-        out = self.run_sh('HELD="$S/.ship.lock"; session "Settle it." rebase; ' + ENDS)
-        self.assertIn("RESULT=READY abc1234 build\n", out)
+        self.assertEqual(self.session("rebase", HELD=os.path.join(self.s, ".ship.lock"))[1], "READY abc1234 build")
 
-    def test_no_node_before_a_session_is_said_once_and_it_runs_after_2_min(self):
-        node = shutil.which("node", path=self.env["PATH"])
-        out = self.run_sh('session "x" build; ' + ENDS, PATH=self.bare_path(), NODE_LATER=node)
-        self.assertIn("RESULT=READY abc1234 build\n", out)
-        self.assertEqual(self.sleeps(), ["120"])
-        self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
-        self.assertEqual(len(self.calls()), 1)
-
-    def test_node_dying_after_the_session_started_never_runs_it_again(self):
-        out = self.run_sh('session "x" build; ' + ENDS, KILL_NODE="1")
-        self.assertIn("RESULT=\n", out)
-        self.assertRegex(out, r"LAST_OUT=\S+-build\.txt\n")
-        self.assertEqual((len(self.calls()), self.sleeps()), (1, []))
-        self.assertIn("  session failed in node (137)", self.log())
+    def test_node_dying_after_the_session_started_leaves_its_answer_named(self):
+        answer, result, _ = self.session("build", rc=137, KILL_NODE="1")    # the ship beside reads it: not run again
+        self.assertRegex(answer, r"-build\.txt$")
+        self.assertEqual([result, len(self.calls())], ["", 1])
 
     def test_hold_takes_the_lock_for_its_caller_from_a_holder_that_is_gone(self):
         lock = os.path.join(self.s, ".ship.lock")
         write(os.path.join(lock, "pid"), "999999\n")
-        out = self.run_sh('ts hold "$S/.ship.lock" $$; echo "pid=$(cat "$S/.ship.lock/pid") me=$$"')
-        m = re.match(r"pid=(\d+) me=(\d+)$", out.strip())
-        self.assertEqual(m.group(1), m.group(2))
+        self.ok(self.part("hold", lock, "4242"))
+        with open(os.path.join(lock, "pid")) as f:
+            self.assertEqual(f.read(), "4242\n")
 
-    def test_a_nap_ends_at_once_on_its_file_with_node_or_without(self):
+    def test_a_nap_ends_at_once_on_its_file(self):
         write(os.path.join(self.s, "STOP"), "")
         began = time.time()
-        self.run_sh('nap 60; nap 1800 "$S/STOP"')
+        self.ok(self.part("nap", "1800", os.path.join(self.s, "STOP")))
         self.assertLess(time.time() - began, 20)
-        self.run_sh('nap 1800; nap 61 "$S/none"', PATH=self.bare_path())     # no node: the same wait in bash
-        self.assertEqual(self.sleeps(), ["30", "30", "30"])
-        self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
 
 
 if __name__ == "__main__":

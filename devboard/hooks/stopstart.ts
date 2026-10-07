@@ -1,4 +1,4 @@
-// Stop and Start on the board's top line (run-queue.sh stop-all now|after, and start; runner/stop.sh). The maintainer,
+// Stop and Start on the board's top line (run-queue.sh stop-all now|after, and start; runner/ts/stop.ts). The maintainer,
 // 2026-10-07: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 // different from pause ... Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to Stop
 // asking "Stop now" · "After the current items" · "Cancel". A press of either button lets a selected list go

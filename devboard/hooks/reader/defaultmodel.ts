@@ -2,8 +2,8 @@
 // ("default (Opus 5.5)", "default (xhigh)"; the maintainer: "devboard default should mention which default", then,
 // 2026-10-07: "why isn't the effort showing default as well?"). Known, not guessed:
 //   1. what the latest session of that lane run on the default ran on: runner/live.py keeps it from Claude Code's
-//      init event in <answer>.model and <answer>.effort; run-queue.sh's session() writes <answer>.how, "default · …"
-//      on its first line and the lane (runner, bugs, tools) on its second
+//      init event in <answer>.model and <answer>.effort; the runner's session (runner/ts/session.ts) writes
+//      <answer>.how, "default · …" on its first line and the lane (runner, bugs, tools) on its second
 //   2. before any such session: Claude Code's own setting: ANTHROPIC_MODEL in settings.json's "env", then in the
 //      environment, then settings.json's "model"; the effort: modelSettings.<model id>.effortLevel, then effortLevel
 //   3. neither: "" (the board says "not known yet")

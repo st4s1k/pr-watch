@@ -21,7 +21,7 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings
     paused: state + '/PAUSED',                      // the board's Pause
-    stopped: state + '/STOPPED',                    // the board's Stop (runner/stop.sh)
+    stopped: state + '/STOPPED',                    // the board's Stop (runner/ts/stop.ts)
     stop: state + '/STOP',                          // the feature runner stops after its item
     stopBugs: state + '/STOP-bugs',
     stopTools: state + '/STOP-tools',

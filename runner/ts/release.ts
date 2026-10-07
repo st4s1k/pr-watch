@@ -1,7 +1,7 @@
 // A release of main's head as the next version (it was run-queue.sh's release_cut): minor when CHANGELOG.md's
 // Unreleased section has an **Added**, else patch; nothing when it has no Unreleased section (a test-only fix: it
 // ships with the next release). bin/release.sh cuts it in ../pr-watch-release. Pure: the runner's world comes in as a
-// ReleaseWorld, the real one from cli.mjs (shipworld.mjs).
+// ReleaseWorld, the real one in shipworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 
 export type ReleaseWorld = {

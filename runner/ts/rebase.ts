@@ -3,7 +3,7 @@
 // the merge drivers (CHANGELOG.md, WORK.md, the test ratchet) and runner/rebase-resolve.sh (docs pictures); any other
 // clash gets one short session in the fix folder. A session the network or the API dropped: the same rebase again
 // later, never a stop (2026-10-06: the Mac offline for an hour; the maintainer: "yes go"). Pure: the runner's world
-// comes in as a RebaseWorld, the real one from cli.mjs (shipworld.mjs).
+// comes in as a RebaseWorld, the real one in shipworld.mjs.
 import { nameOf, short } from './names.ts'
 import type { SessionEnd } from './session.ts'
 

@@ -1,4 +1,4 @@
-// The board's Stop as the reader sees it. runner/stop.sh writes state/STOPPED: its first line "<time> now|after", a
+// The board's Stop as the reader sees it. runner/ts/stop.ts writes state/STOPPED: its first line "<time> now|after", a
 // "waits: <what>" line for each wait, "ended <time>" once everything ended; Start removes it. While it is there, a
 // runner that does not run was stopped by you: no red stop, no toast, no Stuck row.
 import type { BoardData, Stop } from '../model.ts'

@@ -80,7 +80,7 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
   await clock.advance(1000)
   await $.ui.focus({ component: 'Pane', requestId: 'ticketboard', plugin: 'ticketboard', element: 'refresh', origin: { kind: 'person' } } as never)
   expect(await edge()).toBeUndefined()                                                // a click elsewhere lets it go
-  for (const elsewhere of ['story', 'subtasks', 'buttons', 'bg']) {                  // another card, the button row, the margins
+  for (const elsewhere of ['story', 'subtasks', 'buttons', 'gap-1', 'left', 'bottom']) {   // another card, the button row, a gap, the margins
     await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-sessions' })
     expect(await edge()).toBe('permission')
     await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-' + elsewhere })

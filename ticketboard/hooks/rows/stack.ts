@@ -10,7 +10,7 @@ import { card, fit, label, spread, T, tone, widthOf, type CardNode, type Row, ty
 type Tree = { root?: { repo: string; base: string }; node?: StackNode; repo?: string; children: Map<string, Tree> }
 
 export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string): CardNode {
-  const rows: Row[] = [{ key: 'stack-h', segs: spread([label('BRANCHES', 10)], [T('open PRs, from the default branch up', { d: true })], w) }]
+  const rows: Row[] = [{ key: 'stack-h', segs: spread([label('Branches', 10)], [T('Open PRs, from the default branch up', { d: true })], w) }]
   return card('stack', [...rows, ...stackLines(chains, subs, w, service)])
 }
 

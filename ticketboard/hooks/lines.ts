@@ -11,7 +11,7 @@ import { stackCard } from './rows/stack.ts'
 import { openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
 import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
-import { card, CARD_PAD, EDGE_Y, fit, innerWidth, T, type BoardNode, type Row, type Seg } from './rows/text.ts'
+import { card, CARD_PAD, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
 
 export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
@@ -32,7 +32,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
   if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed))
   if (!data || !data.ok) {
-    const nodes: BoardNode[] = [card('why', [{ key: 'why', segs: [T(fit(problem || (data && data.why) || 'reading…', w), { d: true })] }])]
+    const nodes: BoardNode[] = [card('why', wrap(problem || (data && data.why) || 'Reading…', w).map((t, i) => ({ key: 'why' + (i || ''), segs: [T(t, { d: true })] })))]
     if (data && (data.stories || []).length) nodes.push({ k: 'row', key: 'buttons', segs: [T(' '.repeat(1 + CARD_PAD)), STORIES_BTN] })
     return nodes
   }
@@ -52,7 +52,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   for (const [key, rows] of more) if (rows.length) nodes.push(card(key, rows))
   // Keycap buttons under the cards, in line with the cards' text
   const buttons: Seg[] = []
-  if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
+  if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'Open WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
   if ((data.stories || []).length) buttons.push(STORIES_BTN)
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]

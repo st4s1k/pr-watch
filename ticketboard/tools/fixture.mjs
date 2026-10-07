@@ -22,9 +22,9 @@ const text = '// Written by tools/fixture.mjs from tests/fixture/{tickets,sessio
 const check = process.argv.includes('--check')
 const put = (name, body) => {
   const out = join(here, name)
-  if (!check) return writeFileSync(out, body), console.log('wrote', out)
+  if (!check) return writeFileSync(out, body), console.log('Wrote', out)
   if ((existsSync(out) ? readFileSync(out, 'utf8') : '') !== body) {
-    console.error('tests/fixture/' + name + ' is not current: node tools/fixture.mjs')
+    console.error('tests/fixture/' + name + ' is out of date. Run node tools/fixture.mjs.')
     process.exit(1)
   }
 }

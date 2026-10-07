@@ -21,6 +21,7 @@ export type Io = {
 
 const GH_CACHE_S = 30
 const JIRA_CACHE_S = 120
+const NO_CREDENTIALS = 'No Jira credentials. Put JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials.'
 const TEST_CACHE_S = 24 * 3600               // whether a test is in a commit never changes: a day, to stay small
 // gh calls run GH_AT_ONCE at a time per module: one at a time made a cold story wait some 17 s (2026-10-07)
 const GH_AT_ONCE = 4
@@ -93,7 +94,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
   const jiraLogin = () => (login ||= (async (): Promise<[string, string]> => {
     const path = (await vars()).JIRA_CREDENTIALS || join(await home(), '.config/jira/credentials')
     const text = await io.read(path)
-    if (text === null) throw new JiraError('no Jira credentials')
+    if (text === null) throw new JiraError(NO_CREDENTIALS)
     const values: Record<string, string> = {}
     for (const line of text.split(/\r?\n/)) {
       if (!line.includes('=') || line.trimStart().startsWith('#')) continue
@@ -101,7 +102,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
       values[k!] = v.join('=').trim().replace(/^["']|["']$/g, '')
     }
     const site = ((await config('jira_site')) || values['JIRA_SITE'] || '').replace(/\/+$/, '')
-    if (!site || !values['JIRA_EMAIL'] || !values['JIRA_TOKEN']) throw new JiraError('no Jira credentials')
+    if (!site || !values['JIRA_EMAIL'] || !values['JIRA_TOKEN']) throw new JiraError(NO_CREDENTIALS)
     return [site, 'Basic ' + btoa(values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN'])]
   })())
   const jira = async <T>(path: string, params: Record<string, string | number>): Promise<T> => {
@@ -113,10 +114,10 @@ export function makeFacts(io: Io, fresh = false): Facts {
         if (r.status >= 400) throw new Error('HTTP ' + r.status)
         return JSON.parse(r.text) as T
       } catch (failure) {
-        throw new JiraError('Jira: ' + String(failure instanceof Error ? failure.message : failure).slice(0, 120))
+        throw new JiraError('Jira did not answer (' + String(failure instanceof Error ? failure.message : failure).slice(0, 100) + '). The board asks again in 2 minutes.')
       }
     })
-    if (value === null) throw new JiraError('Jira: no answer')
+    if (value === null) throw new JiraError('Jira did not answer. The board asks again in 2 minutes.')
     return value
   }
   const me = () => jira<{ accountId?: string }>('/rest/api/3/myself', {}).then((m) => m.accountId || '')

@@ -7,14 +7,14 @@
 import type { Data, StoryRow } from '../model.ts'
 import { blank, card, CARD_PAD, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
 
-export const STORIES_BTN: Seg = { btn: { key: 'view-stories', label: 'stories', press: 'view:stories', plain: true, hotkey: 's' } }
+export const STORIES_BTN: Seg = { btn: { key: 'view-stories', label: 'Show stories', press: 'view:stories', plain: true, hotkey: 's' } }
 
 // A story picked a moment ago, while it is read: its key and title at once, so the press is seen
 export function openingNodes(o: { key: string; title: string }, w: number): BoardNode[] {
   return [card('opening', [
     { key: 'opening', segs: [spin('spin-opening'), T(' '), T('Opening ', { d: true }), T(o.key, { b: true, c: 'blue' }), T('  '),
       T(fit(o.title, Math.max(0, w - 12 - o.key.length)), { b: true })] },
-    { key: 'opening-what', segs: [T('  '), T(fit('reading WORK.md, git and GitHub…', w - 2), { d: true })] },
+    { key: 'opening-what', segs: [T('  '), T(fit('Reading WORK.md, git and GitHub…', w - 2), { d: true })] },
   ])]
 }
 
@@ -31,7 +31,7 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
-  const rows: Row[] = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })], w) }]
+  const rows: Row[] = [{ key: 'st-h', segs: spread([label('Stories', 11)], [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })], w) }]
   const tags = (s: StoryRow) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
   const keyW = Math.max(7, ...all.map((s) => s.key.length)) + 2
   const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))
@@ -56,7 +56,7 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
     if (showClosed) for (const s of closed) rows.push(...both(s))
   }
   if ((data.no_story || []).length) {
-    rows.push({ key: 'st-loose', segs: [T(' '), T(fit('No story folder: ' + (data.no_story || []).map((b) => b.replace(/^feature\//, '')).join(', '), w - 1), { d: true })] })
+    rows.push({ key: 'st-loose', segs: [T(' '), T(fit('No story folder for ' + (data.no_story || []).map((b) => b.replace(/^feature\//, '')).join(', '), w - 1), { d: true })] })
   }
   rows.push({ key: 'st-start', segs: [T(' '), T('Another ticket  ', { d: true }),
     { input: { key: 'start-key', sessionId: '', placeholder: 'Ticket key, such as ABC-123', columns: Math.max(10, w - 17 - 12), submit: 'Start', focus: false } }] })
@@ -65,8 +65,8 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
     'Until you pick one, the board shows the story of the checked-out branch. A story with no branch yet, or a key ' +
     'typed above, asks before it starts the ticket workflow.', w)
     .forEach((text, i) => rows.push({ key: 'st-hint-' + i, segs: [T(text, { d: true })] }))
-  const btns: Seg[] = data.ok ? [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }] : []
-  if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'back to branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
+  const btns: Seg[] = data.ok ? [{ btn: { key: 'view-board', label: 'Show board', press: 'view:board', plain: true, hotkey: 'b' } }] : []
+  if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'Follow branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
   btns.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
   const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]
   btns.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))

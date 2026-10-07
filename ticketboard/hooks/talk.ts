@@ -51,7 +51,7 @@ async function sendTo($: EngineInterface, sid: string, lines: string[]) {
     failed = message(err)
   }
   if (failed) {
-    $.ui.toast('Not sent to ' + peer.name + ': ' + failed)
+    $.ui.toast(peer.name + ' did not get your message (' + failed + '). Your lines are still in the box.')
     return
   }
   talk.convo = addMsg(talk.convo, sid, peer.name, { dir: 'out', at: await stamp($), text: lines.join('\n') })
@@ -98,9 +98,9 @@ async function close($: EngineInterface, sid: string) {
   if (data && peer) {
     try {
       const r = await $.session.send({ to: { sessionId: sid }, text: closeNote(data.me ? data.me.name : undefined) })
-      if (!r || !r.isDelivered) $.ui.toast('Closed; ' + peer.name + ' was not told: ' + ((r && r.reason) || 'not delivered'))
+      if (!r || !r.isDelivered) $.ui.toast('Closed, but ' + peer.name + ' did not get the notice (' + ((r && r.reason) || 'not delivered') + ').')
     } catch (err) {
-      $.ui.toast('Closed; ' + peer.name + ' was not told: ' + message(err))
+      $.ui.toast('Closed, but ' + peer.name + ' did not get the notice (' + message(err) + ').')
     }
   }
   talk.convo = closeConvo(talk.convo, sid)

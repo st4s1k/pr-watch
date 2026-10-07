@@ -13,17 +13,17 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   expect(calls.status.at(-1)).toMatch(/ · 5 new on Jira$/)                 // apart from the board's own read
   await command($)
   const ui = await mount($)
-  await has(ui, /^JIRA · ABC-100/)
-  await has(ui, 'NEW SINCE YOU LAST LOOKED')
+  await has(ui, /^Jira · ABC-100/)
+  await has(ui, 'New since you last looked')
   await has(ui, /^comment: QA passed on dev/)
   await has(ui, /^status: Closed → Open/)
   await has(ui, /^assigned to you/)
   await hasNot(ui, /Picking this up/)                                       // your own comment
-  await has(ui, 'TICKETS')
+  await has(ui, 'Tickets')
   await has(ui, /^In QA/)
   await has(ui, /^1 closed/)
   expect(await ui.find({ key: 'jira-ABC-101' })).toBeDefined()               // the closed one, still a link
-  expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('mark read')
+  expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('Mark read')
   await ui.press({ key: 'jira-seen' })
   expect(saved.get('jiraSeen')).toEqual(Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated])))
   await has(ui, 'nothing new')                                              // read again with what was seen
@@ -48,8 +48,8 @@ test('the jira card: every row fits, the newest 8 changes show with how many ear
 })
 
 test('the jira card says why when Jira cannot be read', () => {
-  const rows = allRows(board(BOARD, 95, [], '', { jira: { ok: false, why: 'no Jira credentials', tickets: [], events: [], new: 0 } }))
-  expect(said(rows.find((r) => r.key === 'jira-h'))).toMatch(/^JIRA +no Jira credentials$/)
+  const rows = allRows(board(BOARD, 95, [], '', { jira: { ok: false, why: 'No Jira credentials.', tickets: [], events: [], new: 0 } }))
+  expect(said(rows.find((r) => r.key === 'jira-h'))).toMatch(/^Jira +No Jira credentials\.$/)
 })
 
 test('the tickets as a tree: the story, its open subtasks with their links, the closed ones folded, then the story\'s links in Jira\'s words', () => {

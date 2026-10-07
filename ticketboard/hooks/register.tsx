@@ -22,7 +22,7 @@ import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS }
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
-const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'nothing read'
+const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'The board has not been read yet. Press Refresh.'
 
 // Top-level, so validate can follow $ into them
 async function read($: EngineInterface, fresh: boolean) {
@@ -39,7 +39,7 @@ async function read($: EngineInterface, fresh: boolean) {
     if (board.pinned && data.ok && !data.pinned) board.pinned = ''
     if (data.ok) board.known = true
   } catch (err) {
-    board.problem = 'could not read the board: ' + message(err)
+    board.problem = 'The board could not read the story (' + message(err) + '). Press Refresh to try again.'
   }
   board.checking = false
   if (await restorePick($)) return read($, fresh)
@@ -132,7 +132,7 @@ async function pick($: EngineInterface, key: string) {
   await read($, false)
   board.opening = null
   if (!board.data || !board.data.ok) {
-    $.ui.toast('No board for ' + (key || 'the branch') + ': ' + why())
+    $.ui.toast(why())
     board.pinned = before
     board.view = 'stories'
     await read($, false)
@@ -148,7 +148,7 @@ async function show($: EngineInterface, unasked: boolean) {
   const rows = height(layout(board.data, 95, board.opened, board.problem, { view: board.view, showClosed: board.showClosed })) + 2
   const placed = await $.ui.open({ id: PANE, title: 'Ticket board', closeOnEscape: true, rows: Math.min(48, rows) })
   board.isOpen = !placed || placed.isPlaced !== false
-  if (placed && placed.isPlaced === false && !unasked) $.ui.toast('The ticket board waits: ' + placed.reason)
+  if (placed && placed.isPlaced === false && !unasked) $.ui.toast('The ticket board opens once the terminal is wide enough (' + placed.reason + ').')
   return placed
 }
 
@@ -173,9 +173,9 @@ async function press($: EngineInterface, what: string) {
   if (!target) return
   try {
     const r = await $.process.run(['/usr/bin/open', target], { cwd: board.cwd, timeoutMs: 10000 })
-    if (r.exitCode !== 0) $.ui.toast('Could not open it: ' + r.stderr.trim())
+    if (r.exitCode !== 0) $.ui.toast('Could not open ' + target + ' (' + r.stderr.trim() + ').')
   } catch (err) {
-    $.ui.toast('Could not open it: ' + message(err))
+    $.ui.toast('Could not open ' + target + ' (' + message(err) + ').')
   }
 }
 
@@ -214,7 +214,7 @@ export const register: Register = (on) => {
     // Last: register throws on a taken name, and a throw skips the rest of this hook
     try {
       await $.command.register({
-        name: 'ticketboard', description: 'Open the ticket board: the story\'s subtasks, steps, ACs, next and waits',
+        name: 'ticketboard', description: 'Show the story of this branch or of a ticket key, with its subtasks, PRs and next step',
         argumentHint: '[ticket key]', immediate: true,
       })
     } catch (err) {
@@ -227,7 +227,7 @@ export const register: Register = (on) => {
     if (!board.service) return {}
     const key = String(e.args || '').trim().toUpperCase()
     if (key && !KEY.test(key)) {
-      $.ui.toast('/ticketboard takes a ticket key, such as ABC-123')
+      $.ui.toast('Type a ticket key after /ticketboard, such as ABC-123.')
       return {}
     }
     const before = board.pinned
@@ -261,7 +261,7 @@ export const register: Register = (on) => {
     wire.refreshJira()
     if (!board.data || !board.data.ok) {
       board.pinned = before
-      return { result: 'No ticket board for ' + key + ': ' + why() + '. It needs the story folder with the Jira export ' +
+      return { result: 'No ticket board for ' + key + '. ' + why() + ' It needs the story folder with the Jira export ' +
         '(ticket-workflow step 1). Call again once it exists.' }
     }
     const story = board.data.story.key
@@ -269,7 +269,7 @@ export const register: Register = (on) => {
     const placed = await show($, true)
     await schedule($)
     if (placed && placed.isPlaced === false) {
-      $.ui.toast('Ticket board for ' + story + ' is ready: type /ticketboard')
+      $.ui.toast('The ticket board for ' + story + ' is ready. Type /ticketboard to see it.')
       return { result: 'The ticket board for ' + story + ' is ready but not shown: ' + placed.reason +
         '. Tell the user to type /ticketboard to see it. Board: ' + board.data.status }
     }

@@ -14,9 +14,9 @@ run() {                             # run <name> <command...>
 
 run tests claude plugin test "$D"
 if ! command -v tsc >/dev/null; then
-  echo "skip  types: no tsc (npm install -g typescript)"; skipped=" (types skipped)"
+  echo "skip  types: tsc is not installed. Run npm install -g typescript."; skipped=" (types skipped)"
 elif [ ! -f "$D/.claude-plugin/types/tsconfig.json" ]; then   # the engine writes it when it first loads the mod
-  echo "skip  types: .claude-plugin/types/ is not there yet: load the mod once, or copy it from a loaded copy"
+  echo "skip  types: .claude-plugin/types/ is missing. Load the mod once, or copy the folder from a loaded copy."
   skipped=" (types skipped)"
 else
   run types tsc -p "$D" --noEmit

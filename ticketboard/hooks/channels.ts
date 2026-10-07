@@ -23,7 +23,7 @@ function note(ref: Ref | null) {
 // The prompt runs as its own turn once the session is idle; a refusal or an error is shown, never swallowed.
 async function rejoin($: EngineInterface, c: Joined, why: string) {
   channels.rejoined = { ...channels.rejoined, [c.file]: await $.clock.now() }
-  $.ui.toast('Rejoining ' + c.name + (why ? ': ' + why : ''))
+  $.ui.toast('Rejoining ' + c.name + (why ? ' because ' + why : ''))
   $.ui.invalidate('ui.render')
   submitJoin($, c)
 }
@@ -45,7 +45,7 @@ async function submitJoin($: EngineInterface, c: Joined) {
   }
   if (!failed) return
   channels.rejoined = Object.fromEntries(Object.entries(channels.rejoined).filter(([f]) => f !== c.file))
-  $.ui.toast('Rejoin of ' + c.name + ' was not sent: ' + failed)
+  $.ui.toast('The rejoin of ' + c.name + ' did not start (' + failed + '). Press Rejoin to try again.')
   $.ui.invalidate('ui.render')
 }
 
@@ -56,7 +56,7 @@ async function autoRejoin($: EngineInterface) {
   const now = await $.clock.now()
   const watched = new Set(joinedNow().filter((c) => c.watching).map((c) => c.file))
   channels.rejoined = Object.fromEntries(Object.entries(channels.rejoined).filter(([f]) => !watched.has(f)))   // joined again: done
-  for (const c of due(joinedNow(), channels.rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, c.new.length ? 'a message waits for you' : 'not watched')
+  for (const c of due(joinedNow(), channels.rejoined, now, REJOIN_AGAIN_MS)) await rejoin($, c, c.new.length ? 'a message waits for you' : 'nothing watches it')
 }
 
 // The Channels card's buttons, by key: rejoin-<name>, auto-rejoin
@@ -72,7 +72,7 @@ async function pressChannels($: EngineInterface, element: string) {
   } catch {
     // kept for this session only
   }
-  $.ui.toast('Auto-rejoin ' + (channels.auto ? 'on: a joined channel nothing watches is joined again' : 'off'))
+  $.ui.toast(channels.auto ? 'Auto-rejoin is on, so a joined channel that nothing watches is joined again.' : 'Auto-rejoin is off.')
   if (channels.auto) await autoRejoin($)
   $.ui.invalidate('ui.render')
 }

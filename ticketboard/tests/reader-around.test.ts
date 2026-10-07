@@ -95,7 +95,7 @@ test('jira: mark read hides what was read, a later change shows again; no creden
   expect((await seen({ 'ABC-102': '2026-10-06T09:05:00+0000', 'ABC-200': '2026-10-06T09:30:00+0000', 'ABC-103': '2026-10-06T10:20:00+0000' })).new).toBe(0)
   const j = await seen({ 'ABC-102': '2026-10-06T09:01:00+0000', 'ABC-103': '2026-10-06T10:20:00+0000' })
   expect(j.events.map((e) => [e.key, e.what])).toEqual([['ABC-102', 'comment: QA passed on dev'], ['ABC-200', 'assigned to qa.one']])
-  expect((await board({ facts: facts({ jira: null }), jiraSeen: {} })).jira!.why).toBe('no Jira credentials')
+  expect((await board({ facts: facts({ jira: null }), jiraSeen: {} })).jira!.why).toBe('No Jira credentials.')
   expect((await board()).jira).toBeNull()                                     // the board's main read: Jira is read apart
   const alone = await jiraOnly(FAKE, CWD, '', TICKETS, {})
   expect([alone.ok, alone.story, alone.new]).toEqual([true, 'ABC-100', 5])
@@ -142,7 +142,7 @@ test('stories: a session named after a story is on it, whatever the folder\'s br
 test('stories: with no story on the branch they are still listed, and this session named', async () => {
   const d = await read({ key: 'ABC-120', facts: facts({ head: 'main', local: ['main', 'feature/ABC-111', 'feature/ABC-98'] }) })
   if (d.ok) throw new Error('a board for ABC-120')
-  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['no story folder for ABC-120', ['ABC-110', 'ABC-140', 'ABC-100', 'ABC-130'], ['feature/ABC-98'],
+  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['ABC-120 has no story folder. Save the export with the jira-ticket skill.', ['ABC-110', 'ABC-140', 'ABC-100', 'ABC-130'], ['feature/ABC-98'],
     { name: 'ABC-100', sessionId: 's-own' }])
   expect((d.stories || []).some((s) => s.this || s.shown)).toBe(false)
   expect('root' in d).toBe(false)

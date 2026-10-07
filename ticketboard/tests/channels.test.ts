@@ -54,8 +54,8 @@ test('the channels card: each joined channel with its side, last message, what i
   const sides = rows[1]!.segs.filter((x) => 't' in x && (x.t === 'invoices' || x.t === 'platform'))
   expect(sides).toEqual([{ t: 'invoices' }, { t: 'platform', d: true }])    // this session's side in full colour
   expect(rows.map(text)).toEqual([
-    'CHANNELS  joined in this session  [auto-rejoin off]',
-    '[abc-101-schema]  invoices ⇄ platform · last 12:21  ○ not watching  [rejoin]',
+    'Channels  joined in this session  [Auto-rejoin off]',
+    '[abc-101-schema]  invoices ⇄ platform · last 12:21  ○ not watching  [Rejoin]',
     '[abc-7]  invoices ⇄ platform · last 12:21  2 new  ● watching',
   ])
   const rejoining = cardOf(board(data, 95, [], '', { rejoining: [chan.file] }), 'channels')
@@ -88,14 +88,14 @@ test('the rejoin button; auto-rejoin is off until turned on, then rejoins what n
   const ui = await opened($)
   await clock.advance(30 * 1000)
   expect(calls.commands).toEqual([])                            // off by default
-  expect((await ui.find({ key: 'auto-rejoin' }))?.props.label).toBe('auto-rejoin off')
+  expect((await ui.find({ key: 'auto-rejoin' }))?.props.label).toBe('Auto-rejoin off')
   await ui.press({ key: 'auto-rejoin' })
   expect(saved.get('autoRejoin')).toBe(true)
   await ui.unmount()                                            // no drawing to repaint every second from here on
   await clock.advance(10 * 1000)
   await settle(clock, () => calls.commands.length > 0)
   expect(calls.commands).toEqual(['/open-channel join abc-101-schema invoices'])      // the skill's own join
-  expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema: not watched')
+  expect(calls.toasts.at(-1)).toBe('Rejoining abc-101-schema because nothing watches it')
   await clock.advance(60 * 1000)
   expect(calls.commands.length).toBe(1)                         // once: again only after 10 minutes (due() test)
 })

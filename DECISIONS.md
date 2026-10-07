@@ -225,3 +225,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   lists or shows (its ticket number, else its key), whichever is shown; it keeps its number and adds the repo. A
   session in a service repo now reads once at start even with no story on its branch (no GitHub call on that path),
   so it is renamed without `/ticketboard`; the pane stays closed.
+- **0.25.0 every shown and printed text follows the writing standard** (asked by pr-watch-dev, from
+  `~/Workspace/pr-watch-tools/specs/writing-standard.md`; the maintainer approved the lines before and after): buttons
+  say what they do ("Open WORK.md", "Show stories", "Show board", "Follow branch", "Open thread"; the rest capitalised);
+  card headings in sentence case (Subtask, Branches, Jira, …); one word for one thing (pinned → picked, waits review →
+  in review, waits #353 → waits for #353, not cut yet → no branch yet, CI green / failing → CI passed / failed, open →
+  to do, N optional failed → N optional checks failed); each Next line starts with its verb, and planning names the
+  step to do ("Brief the ticket"); every error says what to do next ("This branch has no ticket key. Check out a
+  ticket's branch, or type /ticketboard with a key.", "Press Refresh to try again.", "The board asks again in 2
+  minutes."); hints in plain sentences, no colons. Long reasons now wrap instead of being cut. Kept: check.sh's "ALL
+  CHECKS PASSED" (create-mod's contract), the " · " between facts on a row (the board splits a state on it), and no
+  backticks (rule 13), since the pane would show them as typed.

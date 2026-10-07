@@ -81,7 +81,7 @@ export function ciSummary(checks: Check[], runs: Run[], pr: GhPr | null): Ci | n
   if (!(passed || running || failed || optionalFailed.length)) return null
   let words = [passed ? `${passed} passed` : '', running ? `${running} running` : '', failed ? `${failed} failed` : ''].filter(Boolean).join(', ')
   if (failedNames.length) words += ` (${failedNames.join(', ')})`
-  if (optionalFailed.length) words += ` · ${optionalFailed.length} optional failed`
+  if (optionalFailed.length) words += ` · ${optionalFailed.length} optional ${optionalFailed.length === 1 ? 'check' : 'checks'} failed`
   return { state: failed ? 'failed' : running ? 'running' : 'passed', text: (runId ? `CI ${runId}: ` : 'CI: ') + words, failed: failedNames,
     optional: optionalFailed.length }
 }
@@ -90,15 +90,15 @@ export function ciSummary(checks: Check[], runs: Run[], pr: GhPr | null): Ci | n
 export function prStatus(state: string, ci: Ci | null, rv: Review): [string, Tone, string] {
   const n = rv.comments || 0
   if (state === 'MERGED') return ['merged', 'green', '']
-  if (ci && ci.state === 'failed') return ['CI failed', 'red', 'fix CI on PR #%d' + (ci.failed.length ? ' (' + ci.failed.join(', ') + ')' : '')]
-  if (rv.changes) return ['changes asked', 'red', 'address the requested changes on PR #%d']
-  if (n) return [`${n} comment${n === 1 ? '' : 's'}`, 'red', `answer ${n} comment${n === 1 ? '' : 's'} on PR #%d`]
-  if (ci && ci.state === 'running') return ['CI running', 'blue', 'CI on PR #%d finishes, then review']
-  if (rv.decision === 'APPROVED' || (!rv.decision && rv.approvals)) return ['approved', 'green', 'merge PR #%d']
-  return ['waits review', 'amber', 'get PR #%d reviewed']
+  if (ci && ci.state === 'failed') return ['CI failed', 'red', 'Fix CI on PR #%d' + (ci.failed.length ? ' (' + ci.failed.join(', ') + ')' : '')]
+  if (rv.changes) return ['changes asked', 'red', 'Make the changes asked for on PR #%d']
+  if (n) return [`${n} comment${n === 1 ? '' : 's'}`, 'red', `Answer ${n} comment${n === 1 ? '' : 's'} on PR #%d`]
+  if (ci && ci.state === 'running') return ['CI running', 'blue', 'Wait for CI on PR #%d, then for its review']
+  if (rv.decision === 'APPROVED' || (!rv.decision && rv.approvals)) return ['approved', 'green', 'Merge PR #%d']
+  return ['in review', 'amber', 'Get PR #%d reviewed']
 }
 
 export const withNumber = (todo: string, n: number) => todo.replace('%d', String(n))
 
-const SEVERITY: Record<string, number> = { 'CI failed': 0, 'changes asked': 1, 'CI running': 3, 'waits review': 4, approved: 5, merged: 6 }
+const SEVERITY: Record<string, number> = { 'CI failed': 0, 'changes asked': 1, 'CI running': 3, 'in review': 4, approved: 5, merged: 6 }
 export const severity = (word: string) => (/comments?$/.test(word) ? 2 : SEVERITY[word] ?? 4)

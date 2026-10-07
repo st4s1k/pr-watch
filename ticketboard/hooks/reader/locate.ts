@@ -15,7 +15,7 @@ export type NotFound = { ok: false; why: string; service?: string; root?: string
 
 export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot: string): Promise<Located | NotFound> {
   const root = await facts.root(cwd)
-  if (!root) return { ok: false, why: 'not a git repository: ' + cwd }
+  if (!root) return { ok: false, why: cwd + ' is not a git repository. Open the board in a service repo.' }
   const service = basename(root)
   const head = await facts.head(root)
   const tickets = await readTickets(facts, ticketsRoot)
@@ -32,7 +32,8 @@ export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot
     }
   }
   if (!folder) {
-    return { ok: false, service, root, head, tickets, why: keys.length ? 'no story folder for ' + keys.slice(0, 3).join(', ') : 'no ticket key on this branch' }
+    return { ok: false, service, root, head, tickets, why: keys.length ? keys.slice(0, 3).join(', ') + (keys.length > 1 ? ' have' : ' has') + ' no story folder. Save the export with the jira-ticket skill.'
+      : 'This branch has no ticket key. Check out a ticket\'s branch, or type /ticketboard with a key.' }
   }
   const workPath = join(folder, 'WORK.md')
   const workText = (await facts.read(workPath)) || ''

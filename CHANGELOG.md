@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The stage ring's blue dot sits in the ring's exact centre
+- **Fixed** On a Retina screen the app drew the blue dot in a running card's stage ring half a pixel off its centre.
+  The dot is now drawn on exactly the same pixels as its ring, with its glow, so it always sits in the middle.
+
 ## v1.106.4 · 2026-10-07
 
 ### Every tab of the Logs sheet shows the newest on top

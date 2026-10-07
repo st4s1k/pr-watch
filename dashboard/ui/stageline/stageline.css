@@ -15,10 +15,9 @@
   .api li.res.amber .p { background: var(--amber); border-color: var(--amber); }
   .api li.res.red .p { background: var(--red); border-color: var(--red); color: var(--on-red); }
   .api .p.stlring { width: 22px; height: 22px; margin: -3px auto 2px; border: 0; }
-  .api .p.stlring::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--blue);
-    box-shadow: 0 0 6px var(--blue); }
-  .api .stlring svg { width: 22px; height: 22px; }
+  .api .stlring svg { grid-area: 1 / 1; width: 22px; height: 22px; }   /* the ring and its dot, one on the other */
   .api .stlring path, .api .stlring circle { fill: none; stroke-width: 3.4; stroke-linecap: round; }
+  .api .stlring .stldot { filter: drop-shadow(0 0 6px var(--blue)); } .api .stlring .stldot circle { fill: var(--blue); }
   .api .stlring .done, .api .stlring .now { stroke: var(--blue); } .api .stlring .skip { stroke: var(--blue); opacity: .3; }
   .api .stlring .wait { stroke: color-mix(in srgb, var(--muted) 35%, var(--line)); }
   .api .stlring .now { animation: stlbreathe 1.6s ease-in-out infinite; }

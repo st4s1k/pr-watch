@@ -34,7 +34,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
-   queue.log lines the board shows) follows specs/writing-standard.md: the 13 rules and the screen-text practices
+   queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices
    (a control says what it does, one word for one thing everywhere, an error says what to do next, sentence case).
    Same features and places; only words change, and a line may get shorter. A test runs the standard's sentence check
    (over 25 words) on the board's drawn text in its gallery states. Before/after of the changed lines in the commit

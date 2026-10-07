@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.
+
+- **Added** A PR that merged stays on the page for a day, in GitHub's merged violet: others' folded in Quiet
+  ("approved, drafts, merged"), yours in a last, folded group Merged on My PRs. Each says "Merged" and "merged 14:41
+  by sam"; its title opens it on GitHub. A merged PR never starts a review and never notifies.
+- **Added** × on a merged card takes it off the page, also after a restart. Nothing changes on GitHub.
+- **Added** Delete remote branch on a merged card (on the Mac only) deletes its branch on GitHub after it asks;
+  your local branch and the PR stay. Commits pushed after the merge are named first. Not offered for a fork's
+  branch, nor while an open PR is based on it or opened from it (its hover names that PR). Done: "branch
+  deleted"; GitHub refusing is said on the card and in the Errors panel.
+- **Added** Settings, General: Merged PRs stay for (default 1 day; Off: a PR leaves the page as it merges). The
+  check reads them with one GitHub search per check, none when it is Off.
+
 ## v1.101.0 · 2026-10-07
 
 ### A failing check gets a short pass that investigates it and suggests a fix

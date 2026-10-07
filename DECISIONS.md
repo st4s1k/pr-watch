@@ -864,6 +864,26 @@ shipped is in `CHANGELOG.md`.
   tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06), on a My PRs card green "Nothing found" while its required test check was red:
   "ci failed, nothing here"; "yes" to the line.
+- **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.**
+  A PR the page would show (the watched repos) that merged within `merged_keep` (Settings → General, "Merged PRs stay
+  for": a time field, config.json in seconds, default 1 day, 0 none) shows folded in Quiet ("approved, drafts,
+  merged"); yours in My PRs' last group "Merged", folded. GitHub's merged purple (`--merged`: #8250df light, #a371f7
+  dark, lighter where a dark theme needs it to read) on its edge and in the word "Merged", then "merged 14:41 by
+  <login>"; no Review now, no queue, no channel, never a pass or a notification. × takes the card off the page,
+  kept in the state folder across restarts; nothing on GitHub. Delete remote branch, red, on the title line, only on
+  the Mac: only for a branch of the PR's own repo still there, not one an open PR is on, based on it or opened from
+  it (greyed, its hover names the PR: GitHub would close it); asks first in the Shut down dialog's layout, Cancel
+  focused, naming commits pushed after the merge (the button says so too); one DELETE to the refs API after two
+  reads of the open PRs on it, never tried again once it reached GitHub; done or deleted elsewhere: "branch deleted"; a refusal: a red line on
+  the card and one Errors record. The check reads them (`bin/merged/`, a plugin on the check point): one GitHub
+  search per host for PRs merged since now − merged_keep (a repo GitHub cannot search: the others one by one); a
+  failure the check's chip already says makes no record of its own. The page grows by about 12 KB (the component, its gallery states, the setting's help):
+  tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-07): "I want to see merged branches in Quiet section, with an expiration period
+  configurable in settings, default 1d, but also with a delete button", "and in my prs as well, want to see merged
+  PRs", "not branches", "I see it as violet/purple shade like github", then "I want a separate Delete remote branch
+  button in the card title, when it's merged, with a confirmation dialog"; × removes the card only ("Remove the
+  card").
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
   repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it

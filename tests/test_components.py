@@ -779,6 +779,67 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("[told, tl.querySelectorAll('.tmenu').length]"), [[["switch", "s2"]], 0],
                          "a row picks it, and the menu closes")
 
+    def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):
+        """Item: "Merged PRs stay on the page for a day, in violet". Others' in Quiet, yours in My PRs' last group
+        Merged, folded: the word Merged and "merged 14:41 by <login>" in --merged, the title opening it on GitHub, no
+        Review now. × takes it off at once and asks the server to keep it off. Delete remote branch asks first, Cancel
+        focused: Cancel sends nothing, Delete branch sends one request. A branch an open PR is on: the button
+        disabled, its hover naming that PR; a fork's or a deleted one: none, "branch deleted" said. Not on the phone."""
+        page = self.dashboard()
+        page.js("""window.posted = []; window.realPost = api.post; window.realLoad = load; load = () => 0;
+            api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'done'});
+            window.merged = (n, more) => Object.assign({repo: 'api', number: n, title: 'PR ' + n, url: 'https://github.com/acme/api/pull/' + n,
+              author: 'lena', authorName: 'Lena Kim', mine: false, mergedAt: '2026-10-07T14:41:00Z', mergedBy: 'sam',
+              branch: 'feature/f' + n, fork: false, branchThere: true, newCommits: [], moreCommits: false,
+              branchState: 'there', usedBy: [], refused: null}, more);
+            state.merged = {keep: 86400, mine: [merged(199, {mine: true, author: 'me'})], prs: [merged(215),
+              merged(216, {branchState: 'used', usedBy: [231]}), merged(217, {fork: true, branchState: 'fork'}),
+              merged(218, {branchThere: false, branchState: 'deleted'})]};
+            tab = 'all'; quietOpen = true; renderPrs(); 0""")
+        self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
+        at = page.js("when('2026-10-07T14:41:00Z')")
+        rows = page.js("""[...document.querySelectorAll('details.quiet .row.merged')].map(r => [r.querySelector('.state').textContent,
+            r.querySelector('.mwhen').textContent, r.querySelector('a.title').href, (r.querySelector('.mbranch') || {}).textContent || null,
+            !!r.querySelector('[data-mergedbranch]'), (r.querySelector('.mused') || {}).title || null, (r.querySelector('.mline') || {}).textContent || null,
+            !!r.querySelector('[data-revnow]'), getComputedStyle(r.querySelector('.state')).color])""")
+        violet = page.js("(e => (e.style.color = 'var(--merged)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
+        self.assertEqual([row[:8] for row in rows], [
+            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/215", "Delete remote branch", True, None, None, False],
+            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/216", "Delete remote branch", False,
+             "#231 is open on feature/f216: deleting it would close that PR on GitHub.", None, False],
+            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/217", None, False, None, None, False],
+            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
+        self.assertEqual({row[8] for row in rows}, {violet}, "the word in --merged")
+        self.assertIn("approved, drafts, merged", page.js("document.querySelector('details.quiet summary').textContent"))
+
+        page.js("document.querySelector('[data-mergedbranch=\"api#215\"]').click(); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[document.getElementById('dlgTitle').textContent, document.activeElement.textContent,"
+                                 " [...document.querySelectorAll('#dlgFoot button')].map(b => [b.textContent, b.classList.contains('danger')])]"),
+                         ["Delete feature/f215 on GitHub?", "Cancel", [["Cancel", False], ["Delete branch", True]]])
+        page.js("document.activeElement.click(); 0")
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("posted"), [], "Cancel deletes nothing")
+        page.js("document.querySelector('[data-mergedbranch=\"api#215\"]').click(); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.js("[...document.querySelectorAll('#dlgFoot button')].find(b => b.textContent === 'Delete branch').click(); 0")
+        page.wait("posted.length > 0")
+        self.assertEqual(page.js("posted"), [["/api/merged/branch", {"repo": "api", "pr": 215}]])
+
+        page.js("posted.length = 0; document.querySelector('[data-mergedremove=\"api#215\"]').click(); 0")
+        page.wait("posted.length > 0")
+        self.assertEqual(page.js("[posted, !!document.getElementById('merged-api-215')]"),
+                         [[["/api/merged/remove", {"repo": "api", "pr": 215}]], False], "gone at once")
+
+        page.js("tab = MINE_TAB; renderPrs(); 0")
+        self.assertEqual(page.js("(d => [d.open, d.querySelector('summary').textContent, [...d.querySelectorAll('.minecard.merged')]"
+                                 ".map(c => [c.className, c.querySelector('.state').textContent])])(document.querySelector('.band.mine details.mgroup'))"),
+                         [False, "Merged 1· the last 1 day", [["card minecard s-violet merged", "Merged"]]], "folded, last")
+        page.js("tab = 'all'; 0")
+        self.assertEqual(page.js("mergedUi.row(state.merged.prs[1], {when, local: false, keep: '1 day'}).includes('mbranch')"), False,
+                         "never on the phone")
+        self.assertEqual(page.errors(), [])
+
     def test_the_render_budgets(self):
         """The spec's budgets: the dashboard's render of its data ≤ 150 ms, a change to one component's slice ≤ 16 ms
         (one frame), the panel's render ≤ 80 ms."""

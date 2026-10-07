@@ -1945,6 +1945,27 @@ class WorkingHoursOptional(unittest.TestCase):
         self.assertEqual(clean["after_hours_interval"], 0, "Manual after hours")
 
 
+class MergedKeep(unittest.TestCase):
+    """Merged PRs stay for (merged_keep): a time field in Settings, General; config.json in seconds, default 1 day,
+    Off (0) shows none; Save keeps it and refuses less than a minute (the maintainer: "with an expiration period
+    configurable in settings, default 1d")."""
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.base = {"me": "octo", "repos": [{"repo": "acme/api"}], "state_dir": self.state, "tickets_dir": self.state}
+
+    def test_one_day_by_default_saved_in_seconds_off_allowed_under_a_minute_refused(self):
+        self.assertEqual(prwatch.expand({})["merged_keep"], 86400)
+        errors, clean = setup.validate(dict(self.base), remote=False)
+        self.assertEqual((clean["merged_keep"], errors.get("merged_keep")), (86400, None))
+        errors, clean = setup.validate(dict(self.base, merged_keep=3 * 86400), remote=False)
+        self.assertEqual((clean["merged_keep"], errors.get("merged_keep")), (259200, None))
+        self.assertEqual(setup.validate(dict(self.base, merged_keep=0), remote=False)[1]["merged_keep"], 0)
+        self.assertEqual(setup.validate(dict(self.base, merged_keep=30), remote=False)[0].get("merged_keep"),
+                         "at least 1 min, or Off")
+
+
 class Times(unittest.TestCase):
     """prwatch.when(): a time as every page says it, in the local time zone (here Tokyo: no summer time); the
     dashboard's when() says the same (test_pages)."""

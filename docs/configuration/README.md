@@ -12,7 +12,7 @@ is made up.
 Each page shows its section and every field in the order it shows: what it gives and when you need it, then its
 key in `config.json`, its default and its rule.
 
-- [General](general/README.md): the title, the theme, your GitHub host and login.
+- [General](general/README.md): the title, the theme, your GitHub host and login, how long a merged PR stays.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
 - [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
   per kind of review.
@@ -70,7 +70,7 @@ in seconds.
 
 | Key | In section |
 |---|---|
-| `title`, `github_host`, `me` | [General](general/README.md) |
+| `title`, `github_host`, `me`, `merged_keep` | [General](general/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
 | `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
 | `repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |

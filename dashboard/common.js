@@ -5,6 +5,9 @@
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
+function byline(pr) {                                  // "#215 by Lena Kim" under a PR's title (cards, Quiet rows), the login on hover
+  return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
+}
 const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/prsettings.py), as served
 
 // ---------- theme: set here, before the page paints ----------
@@ -171,7 +174,7 @@ function shortName(full, taken) {
 }
 
 // ---------- a time field: presets like the header's, then "or" a number in min or h; config.json keeps seconds ----------
-// (Settings' Check PRs every, Outside the hours and Look for updates every, the setup's interval, the preset editor's)
+// (Settings' Check PRs every, Outside the hours, Look for updates every and Merged PRs stay for, the setup's interval, the preset editor's)
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
@@ -184,6 +187,8 @@ const TIME_PRESETS = {                                  // [seconds, name in the
          [1800, "30 min", "After 30 minutes"], [3600, "1 h", "After an hour"]],
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5 min", "Every 5 minutes"], [1800, "30 min", "Every 30 minutes"],
            [3600, "1 h", "Every hour"], [21600, "6 h", "Every 6 hours"], [86400, "1 day", "Once a day"]],
+  merged: [[0, "Off", "Off: a PR leaves the page the moment it merges"], [3600, "1 h", "For an hour"], [21600, "6 h", "For 6 hours"],
+           [43200, "12 h", "For 12 hours"], [86400, "1 day", "For a day"], [259200, "3 days", "For 3 days"], [604800, "1 week", "For a week"]],
 };
 function leastBroken(rule, text) {                      // a number field's rule (setup.py RULES' least / off / most) it breaks, or ""
   const number = Number(text);
@@ -201,7 +206,7 @@ function timeText(seconds) {                            // 30 s, 1.5 min, 5 min,
   const t = timeShown(seconds);
   return `${t.number} ${t.unit === 3600 ? "h" : "min"}`;
 }
-// o: {id, key (Settings' data-key), kind ("check" / "after" / "update" / "wait"), value (seconds; "" or null: empty), fallback (the seconds
+// o: {id, key (Settings' data-key), kind ("check" / "after" / "update" / "wait" / "merged"), value (seconds; "" or null: empty), fallback (the seconds
 // an empty field means, chosen; null: none), label, escape, described (aria-describedby of its number)}
 // A compact dropdown of the presets (no pill row), "or", a number and its unit; another value: the dropdown says Other
 function timeField(o) {

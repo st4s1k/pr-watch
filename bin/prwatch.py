@@ -107,6 +107,7 @@ from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWIT
                         SWITCH_WORDS, pr_settings, rule_author, rule_repo)
 import runlocks  # noqa: E402
 from errors import api as errors_api  # noqa: E402
+from merged import api as merged_api  # noqa: E402
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
@@ -147,16 +148,15 @@ DEFAULTS = {
     "after_hours_interval": 3600,
     "notifications": True,
     "label": "local.pr-watch",
-    "jira_site": "",
-    "jira_team": "",
+    "jira_site": "", "jira_team": "",
     "tickets_dir": "~/tickets",
     "reference_repos": [],
     "approval_skip_checks": [],
-    "update_check_interval": 21600,
-    "update_branch": "",
+    "update_check_interval": 21600, "update_branch": "",
     "auto_update": False, "update_beta": False,         # update_beta: pre-releases too (Beta updates, ghreleases.py)
     "update_show_whats_new": True,                      # What's new opens by itself after an update
     "session_list": False,
+    "merged_keep": 86400,                               # s a merged PR stays on the page; 0: none (bin/merged/)
     "phone_access": False,                              # Open on your phone, on the same Wi-Fi (phone.py)
     "auto_review": {},
     "errors": {},
@@ -2133,7 +2133,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action)                            # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api,)                               # the plugins, each registered once (a feature off: left out)
+FEATURES = (errors_api, merged_api)                   # the plugins, each registered once (a feature off: left out)
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point

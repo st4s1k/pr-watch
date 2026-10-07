@@ -840,8 +840,9 @@ class Tidy(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file(".pr-watchd.tidied")), {"round": "2", "left": []})
         self.assertEqual([name for name in ("unblocked.json", "guard-notes.json", ".pr-watchd.no-block")
                           if os.path.exists(os.path.join(self.box.state, name))], [])
+        # each check asks again for the cards' checks and the merged PRs (bin/merged/): not counted
         queries = lambda: [c for c in self.box.calls() if c["args"][:2] == ["api", "graphql"]
-                           and CARDS_CHECKS not in " ".join(c["args"])]   # the cards' read asks for the checks each time
+                           and not any(word in " ".join(c["args"]) for word in (CARDS_CHECKS, "search(query:"))]
         before = len(queries())
         self.box.repo("acme/web", lambda r: r["reviews"]["77"].append(
             {"id": 7, "user": {"login": "octo-reviewer"}, "state": "DISMISSED", "body": STALE_77,

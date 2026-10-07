@@ -2,7 +2,8 @@
 
 Each finding's thread between your Claude session and the review, kept by pr-watch: what your session says about a
 finding (`pr-watch-ctl.sh reply <repo> <pr> <id> "<text>" [--diff <file>]`: a diff kept beside the text), what the
-review answers the same way, and what pr-watch tells your session by itself (a review's result, a mark set on the card).
+review answers the same way, and what pr-watch tells your session by itself (a review's result, a mark set on the card,
+a teammate's new comment on GitHub: bin/teamcarry.py).
 The My PRs card shows the replies under each finding. It replaced the channels (a shared chat file): nothing to join,
 nothing to watch.
 

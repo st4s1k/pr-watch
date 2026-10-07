@@ -838,6 +838,27 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
   failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the
   spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
+- **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
+  whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
+  request (GitHub's updated time does not count a resolve), one GraphQL read of its open review threads and its last
+  reviews (bin/teamcomments/, a feature hooked to the check; `<state_dir>/team-comments/`). Each thread GitHub has
+  open whose first comment is not yours is a finding of its own group, "From reviewers", under the private review's:
+  "from <login>", path:line opening the thread, its comments (the last 3, older folded), "outdated" when GitHub says
+  so, Copy as prompt, and the status menu (Open, Done, Not relevant, Left as is), which marks it here only. Your reply
+  last: "answered, waits for <login>", muted and not counted; resolved on GitHub, it leaves the card. The card's word
+  counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
+  requested by <login>" until that reviewer approves or dismisses (a pr-review lock or the old guard's hold is none:
+  core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and
+  path:line. With the PR's Auto-fix on, each new comment goes to the PR's ticket's session once, in bin/devtell.py's
+  words (who, where, the text, the URL; a thread message of kind "comment": bin/teamcarry.py), as a finding's news
+  does, once a session on the ticket can take it (until then it waits; Auto-fix starts none for comments alone);
+  nothing for your own comments, a thread you answered or one you marked. pr-watch never answers or resolves a
+  teammate's comment on GitHub: you or your session do. The page grows by about 8 KB for it (its component and its
+  gallery states): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
+  private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
+  your PR shows on its My PRs card as a finding; with Auto-fix on, a new comment is sent to the session on your branch,
+  like a finding; pr-watch never answers or resolves a teammate's comment on GitHub.
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, on the card's edge and in a
   word on its first line. The ones that need you come first and open; the rest are one line. A click on the first

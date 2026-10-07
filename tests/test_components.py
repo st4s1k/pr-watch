@@ -495,6 +495,55 @@ class Components(unittest.TestCase):
                          "behind main says more: its word stays")
         self.assertEqual(page.errors(), [])
 
+    def test_a_teammates_open_comment_shows_on_your_card_as_a_finding_and_a_change_request_turns_it_amber(self):
+        """Item: "A teammate's open comment on your PR shows on its My PRs card as a finding". Its group "From
+        reviewers" under the private review's: "from <login>", path:line opening the thread, its comments (the last 3,
+        older folded), "outdated"; your reply last: "answered, waits for <login>", muted and not counted. The card's
+        word counts the open ones with the private review's; a change request outranks it: amber "Changes requested by
+        <login>". Copy all as prompt takes the open ones with their URL and path:line."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        said = lambda n, by, mine=False: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",
+                                          "url": f"https://github.com/acme/api/pull/1#discussion_r{n}", "mine": mine}
+        lena = {"id": "T1", "path": "src/db.py", "line": 42, "outdated": True, "url": "https://github.com/acme/api/pull/1#discussion_r1",
+                "by": "lena", "answered": False, "mark": None, "comments": [said(n, "lena" if n % 2 else "sam") for n in range(1, 6)]}
+        answered = dict(lena, id="T2", outdated=False, line=7, answered=True, comments=[said(6, "sam"), said(7, "me", True)])
+        page.js("""window.setMine = more => { const one = state.myPrs[0];
+            state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py', line: 1, problem: 'P.'}]}}, more)];
+            tab = MINE_TAB; renderPrs(); return 0; }; 0""")
+        team = {"fromReviewers": {"threads": [lena, answered], "changesRequested": []}}
+        card = ("(c => [c.className.replace('card minecard ', ''), c.querySelector('.state').textContent,"
+                " c.querySelector('.findings.fromreviewers .ffile').textContent,"
+                " [...c.querySelectorAll('.findings.fromreviewers .finding')].map(f => [f.classList.contains('marked'),"
+                " f.querySelector('.ftext').textContent, f.querySelector('.fline').href, f.querySelectorAll('.thread > .tline').length,"
+                " (f.querySelector('.tmore summary') || {}).textContent || null])])(document.querySelector('.minecard'))")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {card}"), ["s-amber open", "2 findings", "From reviewers", [
+            [False, "src/db.py:42from lenaoutdated", lena["url"], 3, "2 earlier"],
+            [True, "src/db.py:7from lenaanswered, waits for sam", lena["url"], 2, None]]],
+            "the private one and lena's; the answered one muted, not counted")
+        asks = {"fromReviewers": {"threads": [lena], "changesRequested": ["sam"]}}
+        self.assertEqual(page.js(f"setMine({json.dumps(asks)}), (s => [s.word, s.colour, s.needs])(mineState(state.myPrs[0]))"),
+                         ["Changes requested by sam", "amber", True], "a change request outranks the count")
+        clean = {"fromReviewers": {"threads": [lena], "changesRequested": []}, "review": {
+            "head": "x", "reviewedAt": "2026-10-06T10:00:00Z", "fixed": [], "findings": []}}
+        self.assertEqual(page.js(f"setMine({json.dumps(clean)}), mineState(state.myPrs[0]).word"), "1 finding",
+                         "a clean private review: the comment alone")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), mineState(Object.assign({{}}, state.myPrs[0],"
+                                 " {background: {phase: 'reviewing', startedAt: '2026-10-07T10:00:00Z'}})).colour"),
+                         "blue", "a review that runs keeps its blue")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), state.myPrs[0].background = {{phase: 'reviewing', startedAt:"
+                                 " '2026-10-07T10:00:00Z'}, mineFold[state.myPrs[0].repo + '#' + state.myPrs[0].number] ="
+                                 " {kind: foldKind(mineState(state.myPrs[0])), open: true}, renderPrs(),"
+                                 " [...document.querySelectorAll('.minecard [data-copy]')].map(b => b.dataset.copyId || 'all')"),
+                         ["T1", "T2"], "while a review runs: each comment's Copy, no Copy all of the hidden findings")
+        prompt = page.js(f"setMine({json.dumps(team)}), promptOf(((pr) => pr.review.findings.concat(teamUi.prompted(pr)).filter(f => !f.mark))(state.myPrs[0]))")
+        self.assertIn("2. src/db.py:42\n   A teammate's comment, from lena on GitHub (https://github.com/acme/api/pull/1#discussion_r1), on an outdated line:", prompt)
+        self.assertIn("lena: Comment 5.", prompt)
+        self.assertNotIn("Comment 7.", prompt, "an answered thread is not copied with the open ones")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

@@ -10,8 +10,9 @@ writes it at its end, and what an older version kept reads on.
 A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
 (the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
 ids: the findings it is about; kind: REPLY (said with the reply command: shown under each finding it names), RESULT (a
-private review's result), MARK (a mark set on the card) or SETTLE (a debate gone to the person, or the person's pick:
-bin/settle/); who: the name the card shows for its sender."""
+private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the person, or the person's pick:
+bin/settle/) or COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on: bin/teamcarry.py); who: the
+name the card shows for its sender."""
 import json
 import os
 import re
@@ -25,6 +26,7 @@ from core.clock import STAMP, parse_stamp  # noqa: E402
 FILE = "talk.json"                                     # in the state folder: its name before threads, kept
 YOU, REVIEW, PR_WATCH = "you", "review", "pr-watch"    # who says it
 REPLY, RESULT, MARK, SETTLE = "reply", "result", "mark", "settle"   # the kinds: only a reply shows under a finding
+COMMENT = "comment"                                    # a teammate's comment on GitHub, for your session
 PUSH = "push"                                          # the kind of the one command that pushes the settled fixes
 ASKED = (REPLY, SETTLE)                                # what goes to your session also with its Auto-fix off
 FOLDERS = 5                                            # the folders kept where your session sits, newest first

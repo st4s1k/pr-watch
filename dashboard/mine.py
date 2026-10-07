@@ -32,6 +32,7 @@ import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 
 
 def hands_over(config, active):
@@ -75,8 +76,9 @@ def cards(config, repos, sessions, past):
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its own Auto-fix switch (bin/autofix.py; None while Enable Auto-fix is off)
     the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
-    line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not) and what
-    waits for your call (bin/needsyou.py: of the review of its head alone). past(repo name, number): the card's
+    line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
+    waits for your call (bin/needsyou.py: of the review of its head alone) and its teammates' open comments and change
+    requests ("fromReviewers": bin/teamcomments/, read by the check). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands, kept = [], hands_over(config, sessions["active"]), {}
@@ -86,6 +88,7 @@ def cards(config, repos, sessions, past):
             kept["sessions"] = presence.sessions()
         return kept["sessions"]
     by_name = {repo["name"]: repo for repo in config["repos"]}
+    team = teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"])   # read once, not per card
     for repo in repos:
         records = selfreview.records(config, repo["name"])
         rebased = rebaseresults.results(config, repo["name"])
@@ -115,7 +118,8 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"])
                               if current else [],
-                              autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr)))
+                              autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
+                              fromReviewers=teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)))
     return found
 
 

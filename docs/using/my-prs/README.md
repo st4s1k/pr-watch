@@ -106,6 +106,26 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   on your Mac is one it cannot see. With the PR's Auto-fix on and no session on its ticket, the note of what waits
   for one (below) stands there instead.
 
+## Your teammates' comments
+
+- Each review thread a teammate started on a PR of yours, open on GitHub, is a finding of its own group, **From
+  reviewers**, under the private review's: *"from lena"*, its place (*"src/db.py:42"*) opening the thread on GitHub,
+  *"outdated"* when GitHub says so, its comments (the last 3; older ones fold, *"2 earlier"*), **Copy as prompt** and
+  a status menu (**Open**, **Done**, **Not relevant**, **Left as is**) that marks it here only: nothing changes on
+  GitHub. One you started yourself does not show.
+- Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
+  GitHub: it leaves the card within 10 minutes.
+- The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
+  it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"reviewing:
+  …"*) is no change request.
+- **Copy all as prompt** takes the open ones too, each with its place and its link.
+- With the PR's own **Auto-fix** on, each new comment goes to the PR's ticket's session (below), once: who, where,
+  what it says and its link. Nothing goes for your own comments, a thread you answered or one you marked. With no
+  session on the ticket it waits for the first one you open there (Auto-fix starts none for comments alone).
+- PR Watch never answers or resolves a teammate's comment on GitHub: you or your session do.
+- Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
+  for one with an open comment or a change request: GitHub's updated time does not count a resolve.
+
 ## Findings reach your session by themselves, PR by PR
 
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say

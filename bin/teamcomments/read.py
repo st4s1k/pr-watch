@@ -1,0 +1,157 @@
+"""The read of GitHub: each open PR of yours, its teammates' open review threads and who asks for changes, after each
+check of the watcher, written whole to <state_dir>/team-comments/read.json:
+
+    {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
+                              "changesRequested": [the logins whose last say on it is a change request],
+                              "threads": [thread, …] in GitHub's order}}
+
+    thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
+              "answered" (your reply is its last), "comments": [{"id", "by", "at", "text", "url", "mine"}, …]}
+
+Your PRs and their updated time come from the cards the check read (<state_dir>/dashboard-cards.json,
+bin/cardread.py): a PR whose time did not move costs no read, unless it has something open (a thread, a change
+request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal). Only threads GitHub
+has open whose first comment is not yours; a resolved one leaves. A pr-review lock or the old Stale-main guard's hold
+(core.reviewbody) is no change request. A repo the check did not read well keeps its PRs as last read; a PR of yours
+no longer open goes. A read that fails keeps what was read before (read again at the next check); the failure is one
+record in the Errors panel, unless the check's own chip says it (not logged in, the rate limit, GitHub down, out of
+reach)."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock, files, github, log, reviewbody  # noqa: E402
+
+FOLDER = "team-comments"
+CARDS = "dashboard-cards.json"                         # the cards the check read (bin/cardread.py's FILE)
+PAGES = 10                                             # of 100 threads: a PR's 1000 threads at most
+TEXT = 4000                                            # characters kept of a comment
+QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviews(last: 100) { nodes { state body author { login } } }
+    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
+      nodes { id isResolved isOutdated path line originalLine
+        comments(first: 50) { nodes { databaseId url createdAt body author { login } } } } } } } }"""
+SAYS = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the reviews that change what a reviewer asks
+SOURCE = "teammates' comments"                         # the Errors panel's name for this feature's failures
+FAILED = "Teammates' comments not read"
+SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
+TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
+AGAIN = 600                                            # s: a PR with something open is read again this often
+
+
+def path(state_dir):
+    return os.path.join(state_dir, FOLDER, "read.json")
+
+
+def read(state_dir):
+    """{"<repo>#<number>": a PR of yours as last read}."""
+    return files.read_tables(path(state_dir))
+
+
+def yours(state_dir):
+    """{repo name: its cards as the check read them ({"mine": [...], "error", "stale"})}."""
+    return {name: cards for name, cards in (files.read_tables(os.path.join(state_dir, CARDS)).get("repos") or {})
+            .items() if isinstance(cards, dict)}
+
+
+def same(login, me):
+    return bool(login) and str(login).lower() == str(me or "").lower()
+
+
+def login_of(node):
+    return ((node or {}).get("author") or {}).get("login") or "ghost"
+
+
+def changes_requested(reviews, me):
+    """The logins (not yours) whose last approval, change request or dismissal on the PR is a change request; a
+    pr-review lock or the old guard's hold says nothing."""
+    last = {}
+    for review in reviews:
+        login = login_of(review)
+        if review.get("state") in SAYS and not same(login, me) \
+                and not (reviewbody.is_lock(review) or reviewbody.is_guard_ask(review)):
+            last[login] = review["state"]
+    return sorted(login for login, state in last.items() if state == "CHANGES_REQUESTED")
+
+
+def comment(node, me):
+    return {"id": node.get("databaseId"), "by": login_of(node), "at": node.get("createdAt"), "url": node.get("url"),
+            "text": str(node.get("body") or "").strip()[:TEXT], "mine": same(login_of(node), me)}
+
+
+def thread(node, me):
+    """One review thread as the card shows it, or None: resolved, empty, or opened by you."""
+    comments = [comment(one, me) for one in ((node.get("comments") or {}).get("nodes") or []) if one]
+    if node.get("isResolved") or not comments or comments[0]["mine"]:
+        return None
+    return {"id": node.get("id"), "path": node.get("path"), "line": node.get("line") or node.get("originalLine"),
+            "outdated": bool(node.get("isOutdated")), "url": comments[0]["url"], "by": comments[0]["by"],
+            "answered": comments[-1]["mine"], "comments": comments}
+
+
+def one(host, repo, pr, at):
+    """A PR of yours read now: its record (module docstring). Raises what gh raised."""
+    owner, name = repo["repo"].split("/", 1)
+    threads, reviews, after = [], None, None
+    for _ in range(PAGES):
+        found = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}",
+                               "-f", f"name={name}", "-F", f"number={pr['number']}",
+                               *(["-f", f"after={after}"] if after else []), timeout=TIMEOUT)
+        node = (((found or {}).get("data") or {}).get("repository") or {}).get("pullRequest") or {}
+        reviews = reviews if reviews is not None else (node.get("reviews") or {}).get("nodes") or []
+        page = node.get("reviewThreads") or {}
+        threads += [shown for shown in (thread(one, repo["me"]) for one in page.get("nodes") or [] if one) if shown]
+        info = page.get("pageInfo") or {}
+        if not info.get("hasNextPage") or not info.get("endCursor"):
+            break
+        after = info["endCursor"]
+    return {"updatedAt": pr.get("updatedAt"), "readAt": at, "threads": threads,
+            "changesRequested": changes_requested(reviews or [], repo["me"])}
+
+
+def due(last, pr, at):
+    """True when the PR is to be read: never read, its updated time moved (or the cards do not say it), or it has
+    something open that was read AGAIN s ago or more."""
+    if not last or not pr.get("updatedAt") or last.get("updatedAt") != pr["updatedAt"]:
+        return True
+    if not (last.get("threads") or last.get("changesRequested")):
+        return False
+    try:
+        return (clock.parse_stamp(at) - clock.parse_stamp(last["readAt"])).total_seconds() >= AGAIN
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
+def refresh(host, config, state_dir, at):
+    """The check's turn (the host's check point): your PRs that are due (due()) read again, the file written whole.
+    Never raises."""
+    try:
+        before, cards, found, failures = read(state_dir), yours(state_dir), {}, []
+        for repo in config.get("repos") or []:
+            shown = cards.get(repo["name"])
+            if not shown or shown.get("error") or shown.get("stale"):   # not read well: as last read
+                found.update({key: kept for key, kept in before.items() if key.rsplit("#", 1)[0] == repo["name"]})
+                continue
+            for pr in shown.get("mine") or []:
+                key = f"{repo['name']}#{pr['number']}"
+                if not due(before.get(key), pr, at):
+                    found[key] = before[key]
+                    continue
+                try:
+                    found[key] = one(host, repo, pr, at)
+                except Exception as failure:              # kept as it was: its old time reads it again next check
+                    failures.append((key, log.one_line(failure, 200)))
+                    if key in before:
+                        found[key] = before[key]
+        if found or os.path.exists(path(state_dir)):
+            files.write_json(path(state_dir), found)
+        told = [f"{key}: {text}" for key, text in failures if github.failure_kind(text) not in SAID_BY_THE_CHECK]
+        if told:
+            host.report(SOURCE, "warning", f"{FAILED}: {'; '.join(told)}", fix_hint="My PRs keeps the comments it "
+                        "read last; the next check reads them again.", state_dir=state_dir, recovers=True)
+        elif not failures:
+            host.recovered(SOURCE, FAILED, state_dir=state_dir, prefix=True)
+    except Exception as failure:                          # a full disk: the page keeps the last file
+        host.report(SOURCE, "error", f"{FAILED}: {log.one_line(failure, 200)}", state_dir=state_dir, recovers=True)
+

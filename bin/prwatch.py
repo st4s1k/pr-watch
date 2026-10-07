@@ -102,12 +102,13 @@ from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh,
                          gh_text, give_up, out_of_reach, reach)
 from core.host import Host  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402,F401
+from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
+                             is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
                         SWITCH_WORDS, pr_settings, rule_author, rule_repo)
 import runlocks  # noqa: E402
-from errors import api as errors_api  # noqa: E402
-from merged import api as merged_api  # noqa: E402
+import errors.api as errors_api, merged.api as merged_api, teamcomments.api as teamcomments_api  # noqa: E402
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
@@ -207,18 +208,6 @@ UPDATE_TICK = 300                                      # the update step alone r
                                                        # 30 min after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
-# The old Stale-main guard's own requests, word for word up to the first full stop: the sweep after an update
-# releases the ones still standing, and a review never reads one as a finding. A person's
-# finding that only starts the same way ("Checks ran against the old schema only.") is not one of them.
-GUARD_ASK = re.compile(r"^(Checks ran against \S+@[0-9a-f]{7}; \S+ is now [0-9a-f]{7}\. "
-                       r"|The branch conflicts with \S+ \(now [0-9a-f]{7}\), so no checks have run on [0-9a-f]{7}\. "
-                       r"|Checks have not run on [0-9a-f]{7} against \S+@[0-9a-f]{7} yet\. )")
-# A review lock of the pr-review skill, by its exact format: the claim "reviewing: starting.", the heading
-# review-status.py writes while the pass runs ("### 🟡 reviewing: step 4 of 6, Find"), or the one of the finished
-# table it pushes at the end ("### 🟢 reviewed: all 6 steps done"). A finding that only uses the word ("While
-# reviewing the footer I found ...") is not one.
-LOCK_HEAD = re.compile(r"(?:reviewing:|###[ \t]+[^\w\s]+[ \t]+review(?:ing|ed):)")
-FINISHED_HEAD = re.compile(r"###[ \t]+[^\w\s]+[ \t]+reviewed:")
 # The old guard's plain comment on a PR your own change request blocked ("note"), hidden at its end: the sweep
 # after an update folds it away.
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
@@ -1294,26 +1283,6 @@ def open_prs(host, repo, fields, name=None, source="watcher", run=None):
 
 # ---------- what a review of ours is: a lock, a finding, or the old Stale-main guard's hold ----------
 
-def is_guard_ask(review):
-    """True for a review (or a review body) the old Stale-main guard wrote; never for a person's finding."""
-    body = review.get("body") if isinstance(review, dict) else review
-    return bool(GUARD_ASK.match(body or ""))
-
-
-def is_finished_lock(review):
-    """True for a lock whose pass finished (review-status.py --final): its body starts "### 🟢 reviewed:". The
-    latest one stays shown on the PR as the record of what the review did; a stopped pass's lock never says it."""
-    body = review.get("body") if isinstance(review, dict) else review
-    return bool(FINISHED_HEAD.match((body or "").lstrip()))
-
-
-def is_lock(review):
-    """True for a review (or a review body) that is a pr-review lock, by its exact format (LOCK_HEAD): running or
-    finished, it is scaffolding, never a finding."""
-    body = review.get("body") if isinstance(review, dict) else review
-    return bool(LOCK_HEAD.match((body or "").lstrip()))
-
-
 def stop_status_loops(status):
     """Stops the review-status.py loops that push this status file to a lock (never a --final), and waits until they
     and a gh call each may have started are gone, so none can land over the finished body. A loop start-pass started
@@ -2133,7 +2102,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action)                            # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api, merged_api)                   # the plugins, each registered once (a feature off: left out)
+FEATURES = (errors_api, merged_api, teamcomments_api)   # the plugins, each registered once (a feature off: left out)
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point

@@ -14,10 +14,10 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-             errors · merged · thread · settle · fixpush · failingchecks · (the rest, one by one)
+   errors · merged · teamcomments · thread · settle · fixpush · failingchecks · (the rest, one by one)
                            |
          ----------------- core -------------------
-          clock · files · log · github · host · fakes
+          clock · files · log · github · reviewbody · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -37,6 +37,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
+| `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
 
@@ -113,7 +114,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through
+there (`errors`, `merged`, `teamcomments`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through
 its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates, health;

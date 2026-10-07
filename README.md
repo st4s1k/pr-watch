@@ -38,6 +38,7 @@ Layout:
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
+  (Pause or Resume; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
@@ -80,7 +81,7 @@ Layout:
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.7.0): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.7.1): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir

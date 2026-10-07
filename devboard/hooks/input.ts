@@ -8,7 +8,7 @@ import { gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
 import { MAX, MIN } from './gatebox.tsx'
 import { boardRow, wheel } from './layout.ts'
 import { isList, lengths, LISTS } from './lists.ts'
-import { board, letGo, moveList, PANE, paths, select, statusText, view, wheelTo } from './state.ts'
+import { board, closes, letGo, moveList, PANE, paths, select, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -96,15 +96,12 @@ export function registerInput(on: On) {
     return { props: want }
   })
 
-  // Escape while the pane has the keyboard lets a selected list go first; the next Escape closes the pane. (A close
-  // hook answers { deny } or next: an empty answer is skipped, and the pane closes)
+  // The pane's ✕ or Escape: a selected list lets go first; the next closes the pane (state.ts closes). (A close hook
+  // answers { deny } or next: an empty answer is skipped, and the pane closes)
   on('ui.close', async ($, e, next) => {
-    if (e.id === PANE && e.origin && e.origin.kind === 'person' && letGo()) {
-      $.ui.invalidate('ui.render')
-      return { deny: 'the selected list let go first' }
-    }
-    if (e.id === PANE) board.isOpen = false
-    return next(e)
+    if (closes(e.id, e.origin?.kind === 'person')) return next(e)
+    $.ui.invalidate('ui.render')
+    return { deny: 'the selected list let go first' }
   })
 
   // Once a list is selected, the wheel over it moves it a row (no faster than one every STEP_MS); otherwise, or

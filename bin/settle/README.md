@@ -13,7 +13,8 @@ what is left for you.
   api: `key_of` (one key per PR, as talk.json's).
 - Nothing from the host: it hooks nothing. The top calls its api: the review's command (`bin/settlefinding.py`),
   the findings file's check (`bin/selfreview.py`), the marks (`bin/selfmark.py`), the card (`dashboard/mine.py`,
-  `dashboard/threadcard.py`), the review's rules (`bin/threadreview.py`).
+  `dashboard/threadcard.py`), the review's rules (`bin/threadreview.py`), a push of the work read before it (the
+  findings gone to you need no answer from the review: `bin/localreview.py`).
 
 ## What it gives
 

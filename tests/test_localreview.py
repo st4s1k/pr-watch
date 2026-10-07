@@ -24,7 +24,9 @@ import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
+import settlefinding  # noqa: E402
 import threadhint  # noqa: E402
+import threadreview  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 4, 9, 30, tzinfo=timezone.utc)
@@ -189,6 +191,7 @@ class ThePush(Base):
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        selfmark.mark(self.config, "api", 199, "f2", "", "the connection still leaks")   # open, said after the read
 
     def test_a_push_of_the_diff_the_review_read_queues_no_pass_and_the_review_moves(self):
         git(self.clone, "commit", "-q", "-m", "the fixes")
@@ -262,6 +265,175 @@ class ThePush(Base):
         self.assertEqual(selfreview.end(self.config, self.repo, 199)[0], 0)
         self.assertEqual(self.finding("f1")["mark"], "", "still there at the new head: open again")
         self.assertNotIn("why", self.finding("f1"))
+
+
+class AnsweredAfterTheRead(Base):
+    """A push of the work read is carried over only when the review answered each open finding after that read. Seen
+    2026-10-07: the review read the fix for f1 but never marked it; the push of that work moved the review with no pass
+    and kept f1 open at its old line, though the fix sat lines below."""
+
+    def setUp(self):
+        super().setUp()
+        self.fix_locally()
+
+    def push(self):
+        git(self.clone, "commit", "-q", "-m", "the fixes")
+        return git(self.clone, "rev-parse", "HEAD")
+
+    def log(self):
+        with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
+            return log.read()
+
+    def unanswered(self):
+        return localreview.unanswered(self.config, "api", 199, self.record())
+
+    def answer_both(self):
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        selfmark.mark(self.config, "api", 199, "f2", "", "the connection still leaks")
+
+    def test_a_push_of_the_work_read_with_a_finding_never_marked_gets_a_pass(self):
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        self.assertEqual(self.unanswered(), ["f2"])
+        new = self.push()
+        self.assertEqual(localreview.news(self.config, self.repo, 199, new), "pushed", "f2 is checked on the new code")
+        record = self.record()
+        self.assertEqual(record["head"], self.head, "not carried over")
+        self.assertNotIn("carried", record)
+        self.assertNotIn("local", record, "a read counts for one push")
+        self.assertEqual(self.finding("f1")["mark"], "fixed locally", "the recheck says what still holds")
+        self.assertIn(f"api PR 199: pushed {new[:7]}, the change its review read before the push, but the review never "
+                      "answered f2 after that read: reviewed again", self.log())
+
+    def test_a_read_with_no_mark_at_all_gets_a_pass_on_the_card_too(self):
+        localreview.read(self.config, "api", 199)
+        new = self.push()
+        self.assertEqual(localreview.record_at(self.config, self.repo, 199, new, self.record())["head"], self.head)
+        self.assertNotIn("local", self.record())
+        self.assertEqual(localreview.news(self.config, self.repo, 199, new), "pushed")
+
+    def test_each_finding_answered_after_the_read_is_carried_over(self):
+        self.answer_both()
+        self.assertEqual(self.unanswered(), [])
+        new = self.push()
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, new))
+        self.assertEqual((self.record()["head"], self.finding("f1")["mark"], self.finding("f2")["mark"]),
+                         (new, "done", ""))
+
+    def test_an_open_said_before_the_read_is_no_answer_from_it(self):
+        selfmark.mark(self.config, "api", 199, "f2", "", "the connection still leaks")
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        self.assertEqual(self.unanswered(), ["f2"])
+        self.assertEqual(localreview.news(self.config, self.repo, 199, self.push()), "pushed")
+
+    def test_other_work_read_again_asks_for_the_answers_again_the_same_work_keeps_them(self):
+        self.answer_both()
+        localreview.read(self.config, "api", 199)
+        self.assertEqual(self.unanswered(), [], "the same work read again: its answers hold")
+        self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
+        git(self.clone, "add", "src")
+        localreview.read(self.config, "api", 199)
+        self.assertEqual(self.unanswered(), ["f2"], "other work: f2 may be fixed in it now")
+        self.assertEqual(localreview.news(self.config, self.repo, 199, self.push()), "pushed")
+
+    def test_the_persons_reopening_on_the_card_takes_the_reviews_answer_back(self):
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        selfmark.mark(self.config, "api", 199, "f2", "not relevant", "pooled")
+        selfmark.mark(self.config, "api", 199, "f2", "", by_hand=True)
+        self.assertEqual(self.unanswered(), ["f2"])
+        self.assertEqual(localreview.news(self.config, self.repo, 199, self.push()), "pushed")
+
+    def test_a_reopening_while_the_push_is_compared_is_seen_under_the_lock(self):
+        """f2 was marked before the read, so the person's reopening changes no answer: only the look again under the
+        record's lock sees it open."""
+        selfmark.mark(self.config, "api", 199, "f2", "not relevant", "pooled")
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        compare = localreview.patch_id
+
+        def reopened(folder, diff):
+            selfmark.mark(self.config, "api", 199, "f2", "", by_hand=True)
+            return compare(folder, diff)
+        new = self.push()
+        with mock.patch.object(localreview, "patch_id", side_effect=reopened):
+            self.assertEqual(localreview.news(self.config, self.repo, 199, new), "pushed")
+        self.assertEqual(self.record()["head"], self.head, "not carried over with f2 open")
+
+    def test_a_verdict_on_your_sessions_answer_after_the_read_is_an_answer(self):
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        code, said, _ = settlefinding.record_verdict(self.config, "api", 199, "f2", "round", [
+            "The pool does not close it", "The pool closes it"], now=T0)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.unanswered(), [], "a round is the review's word on f2 after the read")
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, self.push()))
+
+    def test_an_agreed_fix_is_no_answer_until_the_review_marks_it(self):
+        """The agreed fix is your session's to build and the review's to read and mark: agreed alone, as on the PR
+        where the review stopped before its mark, is a push reviewed again; agreed after "not a problem" too."""
+        localreview.read(self.config, "api", 199)
+        settlefinding.record_verdict(self.config, "api", 199, "f2", "not a problem", ["The pool closes it"], now=T0)
+        self.assertEqual(self.unanswered(), ["f1"], "f2 answered, f1 not marked yet")
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        code, said, _ = settlefinding.record_verdict(self.config, "api", 199, "f2", "agreed", ["close it in a with"],
+                                                     now=T0)
+        self.assertEqual(code, 0, said)
+        self.assertEqual((self.finding("f2")["mark"], self.unanswered()), ("", ["f2"]))
+        self.assertEqual(localreview.news(self.config, self.repo, 199, self.push()), "pushed")
+
+    def test_a_finding_gone_to_the_person_needs_no_answer_from_the_review(self):
+        code, said, _ = settlefinding.record_verdict(self.config, "api", 199, "f2", "repeated", [
+            "The pool does not close it", "The pool closes it"], now=T0)
+        self.assertEqual(code, 0, said)
+        localreview.read(self.config, "api", 199)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        self.assertEqual(self.unanswered(), [], "your call: the review answers it no more")
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, self.push()))
+
+    def test_a_finding_raised_in_the_work_or_about_the_description_needs_no_more(self):
+        self.answer_both()
+        self.assertTrue(localreview.add(self.config, "api", 199, "src/db.py", 5, "Unused import.", "drop it")[0])
+        record = self.record()
+        record["findings"].append({"id": "f4", "where": "description", "problem": "It names the old flag.", "mark": ""})
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.assertEqual(self.unanswered(), [], "f3 is the review's word on that work; the work never changes the "
+                         "description")
+        new = self.push()
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, new))
+        self.assertEqual(self.record()["head"], new)
+
+    def test_a_finding_raised_in_other_work_read_before_needs_an_answer_again(self):
+        self.answer_both()
+        self.assertTrue(localreview.add(self.config, "api", 199, "src/db.py", 5, "Unused import.", "drop it")[0])
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3\nimport contextlib\n"))
+        git(self.clone, "add", "src")
+        localreview.read(self.config, "api", 199)
+        self.assertEqual(self.unanswered(), ["f2", "f3"])
+
+    def test_the_read_and_the_reviews_rules_ask_for_an_answer_to_each_open_finding(self):
+        _, text = localreview.read(self.config, "api", 199)
+        self.assertIn("needs no new review once each open finding has your answer from this read", text)
+        self.assertIn("each one still open open --why", text)
+        self.assertIn("each one still open open --why", threadreview.RULES)
+
+    def test_a_carried_summary_says_the_head_it_was_written_at(self):
+        """The summary said "No test run on this head (last green run d1adc04, same patch)": written at the head read,
+        it was carried to a push whose patch the work had changed. It says the head it is of, once; a pass's own
+        "same patch" only on git range-diff's "=" for that head."""
+        said = "No test run on this head (last green run d1adc04, same patch)"
+        record = self.record()
+        record["summary"] = said
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.answer_both()
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, self.push()))
+        labelled = f"At {self.head[:7]}, before the push: {said}"
+        self.assertEqual(self.record()["summary"], labelled)
+        self.assertEqual(localreview.before_the_push(labelled, "b" * 40), labelled, "the head it was written at")
+        self.assertIn('of the "same patch" only when git range-diff of that head and this one marks every commit '
+                      '"="', selfreview.FINDINGS_FILE)
 
 
 class ChangedLines(unittest.TestCase):

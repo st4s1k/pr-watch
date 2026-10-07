@@ -21,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import selfmark  # noqa: E402
@@ -68,6 +69,7 @@ def record_verdict(config, repo_name, number, finding, verdict, texts, snippet="
                                     texts[0] if verdict in MARKS else "")
         if not marked:
             return 1, why, False
+    localreview.note_verdict(config, repo_name, number, finding, verdict != settle.AGREED)   # after a read of your work
     if verdict == settle.AGREED and snippet.strip():
         replace_fix(config, repo_name, number, finding, snippet)
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: the review settled {said}")

@@ -599,11 +599,17 @@ shipped is in `CHANGELOG.md`.
   (done comes with the push), and a new finding goes only on a line that work changed (`localreview.py add`). Nothing
   left open: the review says "ready to push", the card says "all agreed · ready to push" (amber: it needs your push; with Push by itself on, "all agreed · your
   session pushes it": "Auto-fix pushes once everything is settled", above). A push
-  whose change over the reviewed head has that patch id moves the review to the new head with no pass ("reviewed
-  before the push"; seen by the watcher, the card's read or Review now, automatic review off too); any other push is
-  a recheck, which opens a finding fixed locally again if it is still there; so does an Auto-rebase carry-over.
+  whose change over the reviewed head has that patch id, with each open finding answered by the review after that
+  read (marked fixed locally, not relevant or open again, a verdict on your session's answer, an agreed fix only once
+  marked, or raised in that work; one gone to you needs none), moves the review to the new head with no pass ("reviewed before the push", its summary
+  "At <head read>, before the push: …"; seen by the watcher, the card's read or Review now, automatic review off
+  too); any other push is a recheck, which opens a finding fixed locally again if it is still there; so does an
+  Auto-rebase carry-over. A test run on another head is of the "same patch" only when git range-diff marks every
+  commit "=".
   Why: the maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo
   is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
+  2026-10-07, a PR of the maintainer's: the review read the fix for f1 but never marked it; the push of that work was
+  carried over with no pass and f1 stayed open at its old line, and its summary said "same patch" of a changed one.
 - **Send to my session on a My PRs finding tells the session on the PR's branch; a finding told waits for its
   answer.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the command that answers them, go to the Claude session on the PR's

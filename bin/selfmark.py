@@ -4,8 +4,10 @@ settled, never fixed), or open again, with one line
 saying why (bin/selfreview.py's record): the card's box on My PRs, and the command the review runs when your session
 answers it (bin/threadreview.py). The card shows the why under the finding. A mark you set on the card is final
 ("markBy": "you"): the review's command never changes it, and your session is told (bin/threadcarry.py).
-Fixed locally only once the review read your local work against the head it reviewed (bin/localreview.py). A finding
-the review and your session could not agree on is the person's call (bin/settle/): only the card marks it then.
+Fixed locally only once the review read your local work against the head it reviewed (bin/localreview.py); its marks
+since that read are its answers there (open too: a push of that work carries the review over only once each open
+finding has one; localreview.note_answer()). A finding the review and your session could not agree on is the person's
+call (bin/settle/): only the card marks it then.
 
     selfmark.py <repo> <pr> <id> done|"not relevant"|"fixed locally"|"left as is"|open [--why "<one line>"]
 """
@@ -51,6 +53,7 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False):
             found["markBy"] = "you"
         if str(why or "").strip():
             found["why"] = selfreview.text(prwatch.one_line(why), 300)
+        localreview.note_answer(record, finding, not by_hand)   # a push of the work read waits for each answer
         prwatch.write_json(path, record)
     return True, f"{repo_name} #{number}: {finding} " + (f"marked {value}" if value else "open again") \
         + (f" ({found['why']})" if found.get("why") else "")

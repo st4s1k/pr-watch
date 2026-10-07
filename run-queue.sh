@@ -67,5 +67,9 @@
 set -u
 T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, its state in state/ (not in git)
 . "$T/runner/ts.sh"                 # run_node: the runner's command by node
+# Every headless page and test run uses Chrome for Testing's headless shell, which has no updater: the branded Chrome,
+# started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
+# 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
+[ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
 [ $# = 0 ] && { sed -n '2,19p' "$0"; exit 2; }   # what it does: the lines above
 run_node "$@"

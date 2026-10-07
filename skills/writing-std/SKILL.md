@@ -1,0 +1,264 @@
+---
+name: writing-std
+description: The writing standard for every text people read, such as messages, Jira and PR comments, PR descriptions, tickets, docs, screen text and what scripts print. Plain short words, the point first, what happens now and what is expected, no code or file references in a message. Its check lists sentences over 25 words and the reading grade. Use when a finding, question or inconsistency must leave the repo and be read by someone who has not seen the code, or when any text must be easy to understand.
+when_to_use: User asks to "write a jira comment", "write a message for the architect", "ask the architect", "make it simple / low IQ / stupid simple", "explain it to someone out of context", "write the PR description", "write the ticket text", "write the docs", "the screen text", "rewrite this plainly", or wants findings turned into something paste-able. Also `/writing-std <file>`, to rewrite a file to the rules and check it.
+argument-hint: [topic or file]
+metadata:
+  skill-docs-version: "1"
+---
+
+<!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
+     both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
+     dashboard's Errors panel. For everyone: change skills/writing-std/ in the pr-watch repository. -->
+
+# Writing standard
+
+One place for every writing rule: the rules for every text, then the practices by kind of text, then the learned
+rules. A skill that writes for people says "Write to the writing-std skill." and keeps only its own templates and
+steps.
+
+Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
+each sentence it lists, and say what changed.
+
+## For every text
+
+1. Say the point first: what the reader must know or do.
+2. One idea per sentence: at most 20 words for an instruction, 25 for anything else.
+3. Use everyday words. If a term is needed, explain it in five words the first time.
+4. One word for one thing, every time. A "finding" never becomes an "issue".
+5. Write active and name who does what: "the review skips the file", not "the file is skipped".
+6. Use verbs, not nouns made from verbs: "decide", not "make a decision".
+7. Never stack more than three nouns.
+8. Talk to the reader as "you".
+9. For a problem, say what happens now, then what should happen.
+10. Put steps in a numbered list, one action each. A warning comes before its step.
+11. Join ideas with words (because, but, so, if), not colons or dashes.
+12. Cut whatever doesn't change what the reader does: history, hedging, apologies.
+13. Write names, keys and values exactly as the reader would search for them, in backticks.
+
+## By kind of text (only where it applies)
+
+- **Steps and instructions** (Simplified Technical English). Each step starts with its verb ("Open", "Run",
+  "Select"). One action per step. A warning or a condition comes before the step, never after it.
+- **Screen text** (Microsoft and Google style). A button or link says what it does ("Delete branch", never "OK").
+  An action keeps its name through the flow (the button "Push", then "Pushed"). Use sentence case. An error says
+  what happened and what to do next, and never says sorry. An empty view says what to do first. Name a control
+  exactly as the screen shows it. Every text a mod draws follows these too: panes, bands, status lines, toasts and
+  its /commands' output. So does every line a skill's script prints for a person, errors included.
+- **Messages, PR comments, Jira comments** (plain language, ISO 24495, and the section below). Write for a reader
+  with no context. Put the ask first. Write each problem as what happens now and what is expected. End with who
+  must do what. Use the Jira and Slack formats and the shape of one item as the section below has them.
+- **PR descriptions**. Say what changes for the user or the system first, then how, then how it was tested. Leave
+  out the story of the work.
+- **Tickets**. Write the behaviour as Given / When / Then with real numbers (a ticket-writing skill keeps its own
+  template).
+- **Docs** (Diátaxis). Each page is one kind, never mixed. It is a tutorial (learn by doing), a how-to (one task),
+  a reference (facts to look up) or an explanation (why it works this way).
+- **Where a rule gives way** (found on a pane's text, 2026-10-07, its lines approved by the maintainer). A line
+  other scripts read word for word stays as it is (`ALL CHECKS PASSED`). A plain-text screen such as a pane writes
+  names exactly but without backticks, because it would show them (rule 13). A " · " between facts on one row lays
+  out the row and joins no ideas (rule 11).
+
+## Messages for people out of context
+
+The reader is a non-native English speaker who has not seen our code, our notes, or this chat.
+The message must work with zero context.
+
+### Rules
+
+- Short words, short sentences. One idea per sentence.
+- No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
+  names from shared contracts (e.g. `OrderPlaced`) are allowed — they are the shared language.
+  Questions to the architect are the exception: see "Cite the architecture as named links" below.
+- No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
+  five words the first time ("PARTIAL means some items shipped and some did not").
+- Every problem item shows two things: **what happens now** and **what is expected**. Nothing else.
+- Number the items. One item, one problem. Never mix two problems in one item.
+- A question is one paste-able block: the facts in two or three sentences, then one question
+  sentence, then what it blocks.
+- End the message with who must do what: which items need a decision, which need an owner,
+  which are information only.
+- Cut everything that does not change what the reader will do. History, effort, apologies,
+  hedging — all out.
+- **Blunt. Lead with the conclusion as a flat fact, in the strongest true words.** "The exception is
+  never thrown. The try/catch is useless." Say it first, then the one fact the reader needs to act.
+  Never walk the reader through the mechanism to arrive at the point — they should know what is wrong
+  from the first sentence. Words like "never runs", "dead", "useless", "wrong", "does nothing" are
+  the right words when they are true; do not soften them to "may not", "in some cases", "could".
+- Never mention Claude or AI anywhere in the message. No footers, no attribution.
+
+### Format
+
+- **Jira**: a story's status comment is the exception, see the learned rule "A story's status comment uses the
+  status template". Any other Jira text: plain text only. Jira markup does NOT render in pasted comments,
+  so no `*bold*`, no `# ` lists, no `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put
+  literal names and values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
+- **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
+- Always write the result **to a file** so it can be copied, and say the path. When working a
+  ticket, put it in the ticket folder: `<tickets_dir>/<service>/<STORY-KEY>/` (`tickets_dir` from the pr-watch
+  config, `~/.claude/skills/writing-std/config.sh tickets_dir`; e.g. `JIRA-COMMENT.md`,
+  `ARCHITECT-QUESTIONS.md`). Otherwise ask where, or use the job tmp dir.
+
+### Shape of one item
+
+```
+*1. <One-line claim, plain words.>*
+<What happens now, 1–2 sentences.>
+Expected: <what should happen, 1 sentence>.
+<Optional: one note for QA or one question.>
+```
+
+### Anti-patterns
+
+- "As per the cache rework driven by ADR-0412 D2…" — the reader has no idea what that is.
+- "We might want to consider possibly aligning…" — say "Expected: X".
+- Explaining the investigation ("I unzipped the jar and checked…") — state only the fact
+  ("The newest library version still does not have these events").
+- One giant paragraph. Numbered items or it will not be read.
+- Building up to the point: "save calls merge. It does not flush. The update runs at commit, and
+  commit happens after the method returns, outside the try. So a failed write never reaches the
+  catch." Four sentences before the reader learns anything. Blunt: "save never throws here. The
+  catch never runs. The rollback code inside it is dead." Same facts, conclusion first.
+
+## The check
+
+```bash
+~/.claude/skills/writing-std/check.py <file>     # one or more files
+```
+
+It prints each sentence over 25 words with its line, then the text's reading grade (Flesch–Kincaid: the school
+years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words matter more than the
+number. A sentence ends at a full stop, a question mark or an exclamation mark, but a colon or a semicolon does not
+end it. Code blocks, block quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It
+exits 1 while a sentence is over 25 words.
+
+## This skill is unfinished on purpose
+
+It is a record of what has been learned so far, not a fixed specification, and Claude should edit it during a
+session rather than at the end of one. Update it the moment a pattern shows itself:
+
+- **The user corrects the same thing twice.** One correction is a mistake; the second is a missing rule. Write
+  the rule down, with the reason, so the third correction never has to happen.
+- **A step turns out to be wrong, incomplete or in the wrong order** — fix the step, do not work around it.
+- **Something cost real time to work out** — a non-obvious gotcha, a tool that needed a specific flag, a check
+  that had to be read before it could be trusted. That belongs here while it is still fresh.
+- **A decision was taken and an alternative rejected.** Record the rejected one and why, or it will be proposed
+  again in a later session.
+- **The user states a preference about how the work is done**, not just what the work is. That is a standing
+  instruction and outlives the task.
+
+**You have standing permission to edit this file at any time — do not ask first.** The user has said so
+explicitly; treating each edit as something to be approved is the failure mode this section exists to prevent.
+Edit it mid-session, the moment the pattern shows, not in a tidy-up at the end.
+
+Write the rule plus its reason — a rule whose reason is missing gets dropped the first time it is inconvenient.
+Say plainly, in the reply, that the skill was updated and what changed, so the user can veto it. Two things are
+still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
+anything that would rewrite an instruction the user gave in their own words.
+
+**Where a correction goes.** Every correction from the user becomes an entry in `## Learned rules` at the end of
+this file, the moment they make it: the rule in one bold line, then what to do, then **Why:** with their words and
+the date. If it contradicts a rule above, change that rule to point at the learned one, so the file never says
+two things.
+
+PR Watch keeps edits made here when it updates, so after editing this file just say what changed.
+
+## Learned rules
+
+- **No colons as connectors; write whole sentences joined by words.** Use "because", "but", "so",
+  "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take an
+  order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read — "use words,
+  grammar, make it easy to read, tie together parts of the sentence".
+
+- **Only ask what the reader must decide.** Anything their own docs already settle, or that we will do anyway,
+  is an FYI ("we'll do X; nothing needed unless you disagree"), not a question. Open with the count ("one
+  question and two fyis") and put each ask first in its item. **Why:** 2026-09-29, three questions to the
+  architect got no reply; two were already answered by the architect's own docs, and every ask sat at the end
+  of a long paragraph. The maintainer: "maybe the points are too obfuscated?"
+  Same for a closing "ok?" on a limit nobody can change: 2026-09-30, "a crash can still leave a gap, ok?" was
+  left open in a ticket as a question; the maintainer: "I thought we resolved all". State the limit as a fact.
+
+- **Cite the architecture as named links.** In a question to the architect, name the rule it rests on as a
+  link whose words say what it is, "[the refund cut-off rule](…#when-a-refund-is-allowed)",
+  "[ADR-0012 on retries](…)", pinned to the commit you read. Never a bare "§4.2". **Why:** 2026-09-29,
+  "if you have references include them in text" and "unclear what are you referencing with 4.2".
+
+- **Slack is compact and casual.** Mostly lowercase, no bold, no headings, one short numbered paragraph per
+  item ending in the plain question. Links as markdown `[what it is](url)`, so they survive a copy from the
+  rendered preview. When the same questions also live in a file (`ARCHITECT-QUESTIONS.md`), the Slack message
+  is its own shorter file (`SLACK-ARCHITECT.md`), never that file pasted. **Why:** 2026-09-29, the structured
+  file offered as the Slack message: "it's supposed to be a compact slack message".
+
+- **Every line of a reply says what it answers and what happens next.** Never a bare "will do", "ok" or
+  "agreed" under a topic label. Name the thing and the action, "duplicate counter: I'll delete X and keep
+  Y, in the follow-up ticket". **Why:** 2026-09-30, "counter: will do" in a reply to a colleague, and the
+  maintainer asked "what does will do mean for the counter? it's an answer to what?"
+
+- **Literal names and values in a Jira comment go in backticks, not double quotes.** `invoice_retries_total`,
+  `generation`, `initial`. Double quotes stay for section titles and quoted text. **Why:** 2026-10-01, a comment
+  with metric names in double quotes: "use inline code formatting for a bit more contrast in the message".
+
+- **A Jira comment that reports a difference is labelled lines, not paragraphs.** One headline sentence, then
+  short `Label: value` lines (`Story:`, `Built:`, `Tags:`, `Source:`) written as a `- ` list, then one `For QA:` line.
+  Plain consecutive lines merge into one paragraph in the rendered preview the text is copied from, so each
+  separate line must be a list item or have a blank line around it (2026-10-01, "it's rendered as same line"). About 7 lines,
+  no item numbering for a single point, no restating the same name in prose. **Why:** 2026-10-01, a one-point
+  comment written as a numbered paragraph with every name repeated: "the message is too noisy and unstructured".
+
+- **Never cite what only we have seen.** Our local notes, briefings, review findings we never posted, and earlier
+  sessions mean nothing to the reader; "it came up in reviews" invites "which reviews?". Cite only what the reader
+  can open (Jira, a posted PR comment, a Slack message, the architecture), or leave the history out. **Why:**
+  2026-10-01, a thread reply to a colleague said "it came up in two earlier reviews"; the maintainer: "what
+  reviews? local reviews that they have no idea about?"
+
+- **A thread reply is two or three short lines.** The thread already holds the context: no recap, no "after
+  looking closer", no explaining why a change is small. One line per point, the ask first, links on the words.
+  **Why:** 2026-10-01, the maintainer called the first message to a colleague "a bit verbose" and the thread
+  follow-up "too verbose"; the accepted version was 2 lines.
+
+- **Tag someone only after checking their role.** A ticket in Testing is assigned to its QA, not to whoever built
+  it; the builder is the author of the ticket's PRs (`gh pr list --search <subtask key>`). Check before writing
+  "cc @…", and check whether the work is the user's own. **Why:** 2026-10-01, a reply tagged a QA colleague as a
+  subtask's owner because Jira listed them; they were its QA, and the subtask was the maintainer's own work.
+
+- **"Eloquent" or "narrated" still means compact.** A Slack post stays at three or four short paragraphs: what it
+  is, how it works in two sentences, one concrete example, a closing line. **Why:** 2026-10-01, a narrated Slack
+  post about a skill came back with "need a more compact description".
+
+- **A Slack post about something the maintainer built follows their own format.** Normal capitals and sentences, no
+  bold, the name in inline code with a dash after it ("Built a small skill, `/open-channel` - coding sessions …"),
+  inline code for every command and literal value. The full lifecycle gets one sentence each: start, use, and end.
+  **Why:** 2026-10-01, the maintainer reformatted a skill's post that way themselves ("this is how I format it") and
+  pointed out "there's nothing in slack message about closing the channel".
+
+- **Write a story label exactly as Jira shows it.** `ABC-013`, not the spoken `ABC-13`: someone who searches the
+  short form finds nothing. Same for every label and key in a PR, Jira or Slack text. **Why:** 2026-10-02, in a PR
+  review: "The description says ABC-13. The story is ABC-013. A search for ABC-13 finds nothing."
+
+- **When our work overlaps a colleague's, state the plan, don't ask for permission.** "ABC-042 will not add a
+  second copy of the rule", not "ok to keep the rule in #68?". Say what each side does and when. **Why:** 2026-10-03,
+  a Slack draft to a colleague asked "ok to keep that rule in #68?"; the maintainer: "as a statement don't make him
+  guess what you mean".
+- **On someone else's PR, write only what the author must change.** Our own plan, what our PRs add, and what
+  already works on their side go in our PR description, Jira or Slack, never in their threads or triage note. A
+  finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
+  2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
+  maintainer: "leave only parts that require change on his part, we don't want to confuse the author".
+- **A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the
+  ticket, Not changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one), posted and
+  edited in place with `jira-ticket/jira-comment.py`, which turns headings, tables, bold, code and SQL blocks into
+  Jira's own format. The QA part uses only the HTTP API and the database. **Why:** 2026-10-05: "should have a
+  beautiful structure, consistent everywhere, and should contain QA notes ... they have access to API and DB only".
+- **A link written as `#N` opens that PR.** Use `…/pull/N`, never a file view pinned to a commit
+  (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
+  2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".
+- **A Jira comment that names a Slack decision links the Slack message.** "Decided: two colleagues on 30 Sep, in
+  this [Slack thread](url)", not "(Slack thread, his message)". One link per thread or post it relies on. **Why:**
+  2026-10-06, comments on a story for two PRs: "link slack there in the comments".
+- **Write the draft in the colleague's language, and talk to the maintainer in English.** A colleague who wrote in
+  Russian gets the reply in Russian. Domain words stay literal, never translated: leg, order, result, market, event,
+  billing, feed, and status values like `SETTLED`. Spoken team forms with the language's endings are fine
+  ("на легах", "ордер"), dictionary translations are not ("ноги", "рынок", "событие"). Everything said to the
+  maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack messages and
+  said "in english with me"; then on the draft, "translated too literally we say легах and stuff, using domain words
+  literally to avoid confusion".

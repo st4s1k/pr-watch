@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### One writing-std skill holds every writing standard; simple-message moves into it
+
+- **Added** The `writing-std` skill, one place for every writing rule: 13 rules for every text, the practices by
+  kind of text (steps, screen text, messages and comments, PR descriptions, tickets, docs), and every rule
+  simple-message held, word for word. Call it on a file (`/writing-std <file>`) to rewrite the text to the rules.
+- **Added** `~/.claude/skills/writing-std/check.py <file>` lists each sentence over 25 words with its line, and
+  gives the reading grade (aim for 8 or under). Code blocks, block quotes and URLs are skipped.
+- **Changed** pr-review and jira-ticket point at `writing-std` in one line instead of repeating its rules. The
+  setup's Check step and the reviews page name it.
+- **Changed** simple-message is now a short pointer to `writing-std`. A later release removes it.
+- **Changed** The jira-ticket scripts' error lines say what happened and what to do next.
+
 ### Merged PRs on All are one short list with Clear all
 - **Changed** Others' merged PRs leave Quiet and get their own list at the end of All (and of a repo's tab): "Merged
   today 6" by the merge icon in violet, one line each, newest first: the repo, the title (it opens the PR on GitHub),

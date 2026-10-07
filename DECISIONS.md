@@ -1100,6 +1100,18 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup? move the
   channels to my global skills and leave them there"; and no rushed deletes (2026-10-05: "let's not rush with
   deleting stuff"). Before: "if it will be a part of this app it should be a part of the repo".
+- **One writing-std skill holds every writing standard; a skill that writes for people points at it in one line.**
+  `skills/writing-std/`: 13 rules for every text, the practices by kind of text (steps, screen text, messages and
+  comments, PR descriptions, tickets, docs), all of simple-message word for word, and `check.py` (sentences over 25
+  words, the reading grade). pr-review and jira-ticket say "Write to the `writing-std` skill" once and keep only
+  their own templates and steps; what the shipped skills' scripts print follows the same rules. simple-message stays
+  one release as a three-line pointer and goes on the maintainer's word, never by a build alone. Written in our own
+  words: nothing is copied from ASD-STE100 or ISO 24495.
+  Why: the maintainer (2026-10-07): "I want plain simple english universal rules applied to all things relating to
+  communication, comments, tickets, descriptions, etc.", "plain english might be a duplicate for simple message, can
+  you make a writing-standard skill containing all the standards and used where relevant", "there's more than one
+  standard, so how about we just call it writing-std", and "you can apply those standards to the mods as well and
+  skills, their outputs or displays".
 - **The logs are one sheet of the dashboard: Events, Activity and Errors; the Errors sheet stays apart.** No window
   of their own: a sheet built like Errors (title, the open tab's file, Close), its tabs Events (events.log: a row
   per event in Activity's style, an icon per kind, the event in bold, time, age and details under it; by day, new

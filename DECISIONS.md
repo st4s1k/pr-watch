@@ -958,6 +958,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "people often hate on electron apps, this is very much like it, I want to avoid that hate".
 - **Squashing is never an ask.**
 - **The maintainer's payment details show in every install**, read only from `support.json`.
+- **The header's buttons keep their words while its one row has room**, measured, never at a fixed window width:
+  Buy me a coffee shows its cup alone first, then Update its arrow alone (`ui/headerfit/`). Why: the maintainer, at
+  a window about 1000 px wide with half the header row empty: "why is buy me a coffee button small? doesn't it have
+  enough space?".
 - **The theme preview has no lines between the slices**, only a slight shadow to the right of each cut, as if each
   slice lay on the next. Slices: Light, Ocean Breeze, Spring, Spring Night, Steampunk, Dark, Cosmic.
 - **Themes: Light, Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night, and Auto** (the default; follows
@@ -1455,6 +1459,9 @@ shipped is in `CHANGELOG.md`.
   lines lit; Health's code moved out of index.html with it): "I press check, get no visual feedback".
   And by about 1.3 KB for Enable Auto-push (`ui/autofix/`: the title's switch beside Enable Auto-fix and its gallery
   state, its "?" words; the tour's words): "Push by itself should be Auto-push with a global toggle as well".
+  And by about 3 KB for the header's words (`ui/headerfit/`: Buy me a coffee's and Update's words measured against
+  the header's one row, the fixed widths gone from index.html): "why is buy me a coffee button small? doesn't it have
+  enough space?".
   The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component:
   since then it takes the whole page, so markup a component takes over moves and never adds; it rose once by the
   14 KB of markup it had left out, and by about 4 KB for the shell itself (its gallery states, the tabs' slice).

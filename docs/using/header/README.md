@@ -80,6 +80,10 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 - **The theme button**: Auto, Light, Dark and the colour themes. See [Themes](../themes/README.md).
 - **⚙ Settings**: everything else. See [Configuration](../../configuration/README.md).
 
+Buy me a coffee and Update keep their words while the header's one row has room for them. With less room, Buy me a
+coffee shows its cup alone first (its name in the tooltip), then Update its arrow alone (the tooltip names the new
+release).
+
 ## Notifications
 
 - A PR opened, pushed or answered, or one of your comments that someone else resolves, is a macOS notification. A

@@ -114,5 +114,5 @@ All of them in [docs](docs/README.md):
 ---
 
 Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
-shows how (the details live in [`support.json`](support.json)). The header shows the cup alone on a narrower window,
-while an update waits, or in Manual.
+shows how (the details live in [`support.json`](support.json)). The header shows the cup alone only while its words
+would not fit on the header's one row.

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Buy me a coffee keeps its words while the header has room
+- **Changed** Buy me a coffee shows its cup alone only when its words would not fit on the header's one row,
+  measured, no longer below a 1240 px window, while an update waits or in Manual. Update does the same with its
+  word, after Buy me a coffee. The cup keeps its name in the tooltip; the chip's countdown and Check now never
+  move the header's words.
+
 ## v1.97.0 · 2026-10-07
 
 ### Push by itself is Auto-push, with Enable Auto-push next to the My PRs title

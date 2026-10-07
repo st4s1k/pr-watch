@@ -1661,16 +1661,16 @@ class Pages(unittest.TestCase):
         stopped = "{level: 'red', kind: 'plain', text: 'Stopped'}"
         self.assertEqual(chip(stopped, "{checking: false, lastCheck: at(420), lastFinished: at(415)}"),
                          ["Stopped", "", "ring"], "no check for 7 min and none running: not \"checking now\"")
-        manual = "[$('chip'), document.querySelector('header')].map(e => e.classList.contains('manual'))"
+        manual = "[$('chip').classList.contains('manual')]"
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: at(720), lastFinished: '2026-09-25T14:02:00Z'}")
-                         + page.js(manual), ["Manual · press Check now · last check " + page.js("when('2026-09-25T14:02:00Z')"), "", "ring", True, True],
+                         + page.js(manual), ["Manual · press Check now · last check " + page.js("when('2026-09-25T14:02:00Z')"), "", "ring", True],
                          "Manual: the time of the last check, a still hand, no countdown")
         self.assertEqual(chip(ok, "{interval: 0, checking: false, lastCheck: null, lastFinished: null}") + page.js(manual),
-                         ["Manual · press Check now · no check yet", "", "ring", True, True], "never due: nothing starts by itself")
+                         ["Manual · press Check now · no check yet", "", "ring", True], "never due: nothing starts by itself")
         self.assertEqual(chip(ok, "{interval: 0, checking: true, lastCheck: at(3), lastFinished: at(715)}") + page.js(manual),
-                         ["checking now", "", "ring checking", False, True],
-                         "Check now runs: the ring turns; the header stays in Manual (the cup alone), so nothing in it moves")
-        self.assertEqual(page.js(f"(() => {{ state.watcher.interval = 60; renderChip(); return {manual}; }})()"), [False, False])
+                         ["checking now", "", "ring checking", False],
+                         "Check now runs: the ring turns (the header's words wait for it to end: ui/headerfit/)")
+        self.assertEqual(page.js(f"(() => {{ state.watcher.interval = 60; renderChip(); return {manual}; }})()"), [False])
         local = datetime(2026, 9, 28, 16, 0, tzinfo=timezone.utc).astimezone().strftime("%H:%M")   # the page's local time
         night = "{checking: false, lastCheck: at(1200), lastFinished: at(1190), afterHours: {every: %d, next: '2026-09-28T16:00:00Z', from: '08:00'}}"
         said = chip(ok, night % 3600)                     # the pill says "after hours": the chip its state
@@ -5977,9 +5977,10 @@ class Pages(unittest.TestCase):
     RIGHT = ["updBtn", "versionBtn", "coffeeBtn", "themepick", "gearBtn"]
 
     def two_rows(self, page):
-        """At 820 px with the Update button shown the header is two rows: the title box and the chip, then the
-        right-hand group alone, full width, its buttons to the right and evenly spaced. Returns the rows."""
-        height, rows = self.header_at(page, 820)
+        """At 700 px with the Update button shown the header is two rows, even with every button's icon alone: the
+        title box and the chip, then the right-hand group alone, full width, its buttons to the right and evenly
+        spaced. Returns the rows."""
+        height, rows = self.header_at(page, 700)
         self.assertEqual([list(row) for row in rows], [["titlebox", "chip"], ["hright"] + self.RIGHT])
         header = page.js("(b => [b.left, b.width].map(Math.round))(document.querySelector('header').getBoundingClientRect())")
         self.assertEqual(rows[1]["hright"][0::2], header, "the second row is the group's, full width")
@@ -5989,6 +5990,40 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(max(gaps) - min(gaps), 1, f"evenly spaced: {gaps}")
         return rows
 
+    def test_words_come_back_only_with_room_to_spare_and_never_while_a_check_runs(self):
+        """A change inside the header's row (the chip's words) takes Buy me a coffee's words the moment the row would
+        break, gives them back only with 32 px to spare (the countdown's digits move nothing) and never while a check
+        runs (Check now's short "checking now" moves nothing); words a check took wait for the next resize:
+        ui/headerfit/."""
+        page, show_update, watched = self.header_page()
+        watched("nobody")
+        show_update(None)
+        self.header_at(page, 1100)
+        # the room the row has left with the words: before the right-hand group's first part (they sit at its right
+        # end); Needs you, empty, has no width but takes its gap
+        room, base = page.js("(g => [g.firstElementChild.getBoundingClientRect().left - g.getBoundingClientRect().left,"
+                             " $('chipNext').getBoundingClientRect().width])(document.querySelector('.hright'))")
+        self.assertGreater(room, 80, "a wide window has room")
+        self.assertEqual(page.js(self.WORDS)[0][0], True)
+
+        def cup(wider, checking=False):                   # the chip's words that much wider; checking: a check runs
+            return page.js(f"$('ring').classList.toggle('checking', {str(checking).lower()});"
+                           f" $('chipNext').style.minWidth = '{base + wider}px';"
+                           " new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() =>"
+                           " requestAnimationFrame(done)))).then(() => document.querySelector('header').classList.contains('cup'))")
+        self.assertTrue(cup(room + 1), "a px past the room: the cup alone, on one row")
+        self.assertEqual(len(self.header_at(page, 1100)[1]), 1)
+        self.assertTrue(cup(room - 16), "the words would leave 16 px: they wait")
+        self.assertFalse(cup(room - 48), "48 px left with them: the words come back")
+        self.assertTrue(cup(room + 1))
+        self.assertTrue(cup(0, checking=True), "a check runs: its short words give no room back")
+        self.assertFalse(cup(1), "the check ended: the words come back")
+        self.assertTrue(cup(room + 1, checking=True), "a check's longer words (Manual, GitHub down): the cup alone")
+        self.assertTrue(cup(0), "the check ended: the cup stays, so Check now moves the header once, not twice")
+        self.header_at(page, 1099)                        # the header a px narrower: measured afresh
+        self.assertEqual(page.js(self.WORDS)[0][0], True, "a resize gives them back")
+        self.assertEqual(page.errors(), [])
+
     def accessible(self, page, selector):
         """What a screen reader says for an element: the name and then the description (None: no description)
         Chrome's accessibility tree gives it."""
@@ -5997,32 +6032,51 @@ class Pages(unittest.TestCase):
         ax = page.call("Accessibility.getPartialAXTree", {"nodeId": node, "fetchRelatives": False})["nodes"][0]
         return ax["name"]["value"], ax.get("description", {}).get("value")
 
+    # Buy me a coffee's and Update's words: [shown, shown], then whether the header would be one row (every part's
+    # middle level) with all the words, and with Update's alone: ui/headerfit/'s classes off a moment, put back at once
+    WORDS = ("(() => { const h = document.querySelector('header'), had = h.className,"
+             " shown = id => (e => !!e && getComputedStyle(e).display !== 'none')(document.querySelector(`#${id} span`)),"
+             " level = () => { const mids = [...h.querySelectorAll(':scope > *, .hright > *')].map(e => e.getBoundingClientRect())"
+             ".filter(b => b.width).map(b => b.top + b.height / 2); return Math.max(...mids) - Math.min(...mids) <= 2; },"
+             " words = [shown('coffeeBtn'), shown('updBtn')];"
+             " h.classList.remove('cup', 'updicon'); const all = level(); h.classList.add('cup'); const update = level();"
+             " h.className = had; return [words, [all, update]]; })()")
+
     def test_the_header_keeps_to_one_line_with_an_update_waiting(self):
         page, show_update, watched = self.header_page()
         page.js("applyTheme('cosmic')")                   # a sky theme, at the maintainer's window width and wider
-        label = "getComputedStyle(document.querySelector('#coffeeBtn span')).display !== 'none'"
         for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
             watched(owner)
             show_update(None)
             before = {}
-            for width in (960, 1100, 1239, 1240, 1440):
+            for width in (960, 1000, 1100, 1239, 1240, 1440):
                 before[width] = self.header_at(page, width)
+                (coffee, _), (fits, _) = page.js(self.WORDS)
                 with self.subTest(owner=owner, width=width):
                     self.assertEqual(len(before[width][1]), 1, "no update: one line")
-                    self.assertEqual(page.js(label), width >= 1240, "the coffee label only on a wide window")
+                    self.assertEqual(coffee, fits, "Buy me a coffee's words whenever they fit on the one row")
+                    if width >= 1100:                     # the page's widest: the header has room for them
+                        self.assertTrue(coffee, "a wide window: the words")
             self.assertEqual(page.js("document.getElementById('updBtn').getClientRects().length"), 0)
-            narrow = self.header_at(page, 820)[1][0]
+            narrow = self.header_at(page, 700)[1][0]
             show_update()
-            for width in (960, 1100, 1440):
+            for width in (960, 1000, 1100, 1440):
                 height, rows = self.header_at(page, width)
+                words, fits = page.js(self.WORDS)
                 with self.subTest(owner=owner, width=width):
                     self.assertEqual([list(row) for row in rows], [["titlebox", "chip", "hright"] + self.RIGHT],
                                      "one line")
                     self.assertEqual(height, before[width][0], "as tall as without the Update button")
-                    self.assertFalse(page.js(label), "the cup alone while the Update button shows")
-            with self.subTest(owner=owner, width=820):  # too narrow for one line
+                    self.assertEqual(words, fits, "each button's words whenever they fit, Buy me a coffee's go first")
+                    if width >= 1100 or width == 1000 and owner == "nobody":   # the maintainer's window: half of it empty
+                        self.assertEqual(words, [True, True], "room for both: the words, also with an update waiting")
+            with self.subTest(owner=owner, width=700):  # not one row even with the icons: the icons alone
                 rows = self.two_rows(page)
                 self.assertEqual(rows[0], {name: narrow[name] for name in rows[0]}, "the first row as it was")
+                self.assertEqual(page.js(self.WORDS)[0], [False, False], "the cup and the arrow alone")
+                self.assertEqual(self.accessible(page, "#updBtn"), ("Update", "A new version is available: v1.11.0"))
+                self.assertEqual(self.accessible(page, "#coffeeBtn")[0], support_file()["label"])
+                self.assertTrue(page.js("$('coffeeBtn').title").startswith(support_file()["label"]), "the hover keeps the label")
         theme, gear = page.js("['themeBtn', 'gearBtn'].map(id => (b => [b.width, b.height])(document.getElementById(id)"
                               ".getBoundingClientRect()))")
         self.assertLessEqual(abs(theme[0] - theme[1]), 0.5, f"the theme button is round: {theme}")
@@ -6064,8 +6118,7 @@ class Pages(unittest.TestCase):
         watched("watched")
         for chip, (text, left, manual) in self.LONG_CHIPS.items():
             page.js(f"$('chipText').textContent = {json.dumps(text)}; $('chipNext').textContent = '{left}';"
-                    f" $('chip').className = 'chip green{manual}';"
-                    f" document.querySelector('header').classList.toggle('manual', {str(bool(manual)).lower()})")
+                    f" $('chip').className = 'chip green{manual}'")
             for offer in (None, "v1.11.0"):
                 show_update(offer)
                 for width in (1100, 1240, 1440):
@@ -6074,7 +6127,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_wrapped_header_works_in_every_theme(self):
-        """At 820 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
+        """At 700 px with an update waiting, in each theme and with each owner line: the same two rows (two_rows);
         Ocean Breeze's band grows under the second row, the title and the owner line white on it; Steampunk's trim
         stays on the header's bottom edge."""
         page, show_update, watched = self.header_page()

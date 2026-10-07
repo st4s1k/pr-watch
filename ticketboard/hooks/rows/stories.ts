@@ -4,9 +4,18 @@
 // the other sessions on it, the Jira status. Closed ones fold into one row; branches with no story folder, one line.
 // Pure.
 import type { Data, StoryRow } from '../model.ts'
-import { blank, card, CARD_PAD, fit, label, pad, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
+import { blank, card, CARD_PAD, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
 
 export const STORIES_BTN: Seg = { btn: { key: 'view-stories', label: 'stories', press: 'view:stories', plain: true, hotkey: 's' } }
+
+// A story picked a moment ago, while it is read: its key and title at once, so the press is seen
+export function openingNodes(o: { key: string; title: string }, w: number): BoardNode[] {
+  return [card('opening', [
+    { key: 'opening', segs: [spin('spin-opening'), T(' '), T('Opening ', { d: true }), T(o.key, { b: true, c: 'blue' }), T('  '),
+      T(fit(o.title, Math.max(0, w - 12 - o.key.length)), { b: true })] },
+    { key: 'opening-what', segs: [T('  '), T(fit('reading WORK.md, git and GitHub…', w - 2), { d: true })] },
+  ])]
+}
 
 export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean): BoardNode[] {
   const all = data.stories

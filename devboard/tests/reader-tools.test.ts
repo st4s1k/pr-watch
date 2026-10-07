@@ -6,7 +6,7 @@ import type { Tools } from '../hooks/model.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
-import { stages, tools, toolsFlight, toolsQueue, toolsWords, waiting } from '../hooks/reader/tools.ts'
+import { stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
@@ -60,7 +60,6 @@ test('a record with no item, or no file, is nothing in flight', async () => {
   expect(toolsFlight(NOW, null)).toBeNull()
   const f = toolsFlight(NOW, { item: 'x.', stage: 'check', since: ago(3), branch: 'b', size: 'S', kind: 'polish' })!
   expect([f.item, f.branch, f.since.slice(-5)]).toEqual(['x', 'b', '3 min'])
-  expect(toolsWords({ queue: { next: [], count: 0 }, flight: f })).toBe('x (check: tests and the type check).')
   expect(f.by).toBe('runner')                                               // who builds it: the tools runner unless said
 })
 
@@ -101,14 +100,12 @@ test('gone: off, or stopped with its reason', async () => {
   expect([gone.state, gone.stopped?.why]).toEqual(['stopped', 'it ended with no word of its own (last: start: An item.)'])
 })
 
-test('parked items, and the plain line', async () => {
+test('parked items, and what each asks', async () => {
   const text = WORK.replace('## Done', '## Waiting for the maintainer\n\n- **Parked one.** *(S · bug)* Parked by the tools runner.\n\n## Done')
   expect(waiting(text)).toEqual(['Parked one'])
   expect(waiting(WORK)).toEqual([])
   const io = fakeIo({ files: { [TOOLS + '/work.md']: text } })
-  expect((await tools(io, filesOf(io), [], NONE)).waiting).toEqual(['Parked one'])                    // the file at the tools root
-  const t: Tools = { queue: { next: [], count: 0 }, flight: null, waiting: ['Parked one'],
-    runner: { running: false, state: 'stopped', stopped: { time: '02:10', why: 'no worktree' } } }
-  expect(toolsWords(t)).toBe('Tools runner: stopped at 02:10: no worktree; 1 parked in work.md (Waiting for the maintainer).')
-  expect(toolsWords({ queue: { next: [], count: 0 }, flight: null, runner: { running: true, state: 'waiting' } })).toBe('Tools runner: waiting for an item.')
+  const read = await tools(io, filesOf(io), [], NONE)
+  expect(read.waiting).toEqual(['Parked one'])                                                     // the file at the tools root
+  expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.' }])
 })

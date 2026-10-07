@@ -81,7 +81,7 @@ test('running says its minutes of the last full suite and when it ends', () => {
   const b = block(state, [...ITEMS, ...PASSED, FAILED[0]!], NOW, true, { failed: 1 }, 'v1.77.2')
   expect([b.state, b.tag, b.minutes, b.expected, b.ends, b.failing_now, b.next]).toEqual(['running', 'v1.77.1', 12, 38, '02:36', 1, 'v1.77.2'])
   expect(Math.abs(b.fraction! - 12 / 38) < 1e-9).toBe(true)
-  expect(words(b)).toBe('Tests job: v1.77.1, the full suite, 12 of ~38 min, ends about 02:36; 1 failed so far (rerun alone at the end). v1.77.2 is next.')
+  expect(words(b)).toEqual(['v1.77.1, full suite · 12 of ~38 min · ends about 02:36', '1 failed so far (rerun alone at the end)', 'v1.77.2 is next'])
 })
 
 test('passed, and then idle, keep the last result', () => {
@@ -89,10 +89,10 @@ test('passed, and then idle, keep the last result', () => {
     lastDone: { tag: 'v1.77.0', state: 'passed', at: iso('01:19') } }
   const b = block(state, [...ITEMS, ...PASSED], NOW, true, {}, 'v1.77.0')
   expect([b.state, b.result, b.at, b.minutes, b.tests]).toEqual(['passed', 'passed', '01:19', 38, 1190])
-  expect(words(b)).toBe('Tests job: v1.77.0 passed (38 min, 01:19).')
+  expect(words(b)).toEqual(['v1.77.0 passed (38 min, 01:19)'])
   const idle = block({ ...state, state: 'idle', at: iso('02:09') }, [...ITEMS, ...PASSED], NOW, true, {}, 'v1.77.0')
   expect([idle.state, idle.result, idle.at]).toEqual(['idle', 'passed', '01:19'])
-  expect(words(idle)).toBe('Tests job: waits for the next release; last v1.77.0 passed (38 min, 01:19).')
+  expect(words(idle)).toEqual(['waits for the next release', 'last: v1.77.0 passed (38 min, 01:19)'])
 })
 
 test('failed names its tests and which were queued', () => {
@@ -102,7 +102,7 @@ test('failed names its tests and which were queued', () => {
   const b = block(state, [...ITEMS, ...FAILED], NOW, true, {}, 'v1.77.1')
   expect(b.failed.map((f) => [f.test, f.queued, f.already, f.error])).toEqual([
     ['test_pages.Pages.test_one', true, false, 'AssertionError: 1 != 0 alone'], ['test_x.A.test_two', false, true, "KeyError: 'a'"]])
-  expect(words(b)).toBe('Tests job: v1.77.1 failed (45 min, 02:05): test_one, test_two; 1 queued as bug item; 1 already queued.')
+  expect(words(b)).toEqual(['v1.77.1 failed (45 min, 02:05): test_one, test_two; 1 queued as bug item; 1 already queued'])
 })
 
 test('with no state file the log says it', () => {
@@ -115,7 +115,8 @@ test('not running is off, with its last result or where it stopped', () => {
   const state = { state: 'idle', tag: 'v1.77.0', minutes: 38, lastDone: { tag: 'v1.77.0', state: 'passed', at: iso('01:19') } }
   const b = block(state, [...ITEMS, ...PASSED], NOW, false, {}, 'v1.77.1')
   expect([b.state, b.result, b.next]).toEqual(['off', 'passed', 'v1.77.1'])
-  expect(words(b).startsWith('Tests job: not running, so new releases go untested')).toBe(true)
+  expect(words(b)).toEqual(['not running: new releases go untested (run-queue.sh start starts it)', 'last: v1.77.0 passed (38 min, 01:19)',
+    'v1.77.1 is next'])
   const mid = block({ state: 'running', tag: 'v1.77.1', since: iso('01:20') }, ITEMS, NOW, false, {}, 'v1.77.1')
   expect([mid.state, mid.stopped]).toEqual(['off', true])
   expect(words(mid)).toContain('it stopped during v1.77.1')

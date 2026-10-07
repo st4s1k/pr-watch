@@ -10,19 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A runner session never puts anything on the maintainer's screen.** *(S · bug)* Seen 2026-10-07 16:39: the bug
-   runner's build of "The stage ring's blue dot sits in the ring's exact centre" compiled a Swift program
-   (/tmp/ringprobe/wk/probe.swift: NSApplication, a borderless NSWindow with a WKWebView) to see how WebKit draws the
-   ring, and its window appeared over the maintainer's terminal: "what the fuck is that", "caught me off guard". Every
-   runner prompt (build, fix, rebase, triage, doctor, groom; runner/prompt.md and the TypeScript prompts) says: no
-   window, no app, no `open`, no NSApplication or NSWindow, no osascript that shows anything; pictures and page
-   checks only through the repo's headless browser (tests/browser.py) or pictures/shoot.py; a check that needs
-   another engine is written down as a note for the maintainer instead. And: temporary files go in the session's
-   scratchpad or the build's folder, never /tmp. A guard beside the prompts refuses a Bash command naming
-   NSWindow, NSApplication, `open -a`, `open ` on a file or `osascript` in a runner session (a PreToolUse hook in
-   the runner's settings). Tests: each prompt carries the rule; the guard refuses those commands and lets
-   tests/browser.py runs through.
-2. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
+1. **/progress is laid out in named sections, one line per thing.** *(S · polish)* The maintainer, 2026-10-07, on a
    /progress: "jumble of words, would be nice to have some formatting", then "yes" to the layout in
    specs/progress-format.txt (kept as the accepted look). The header line (PR Watch dev · the time); "Released today: N
    (first to last); the last three:" with time, version and title in columns, newest first; "Running now": Build,
@@ -31,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    one line. A section with nothing in it is left out. Titles cut to one line with "…". devboard/hooks/boardread.ts
    and reader/progress.ts (and board/progress.py while it still prints for others). Tests: the sections in that order,
    an empty one gone, a long title cut, at most three releases listed.
-3. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
+2. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
    apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
    prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
    queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices
@@ -257,3 +245,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   neither way, it parks it under that title in Waiting for the maintainer, nothing leaves the queue, and the runner goes
   on. A park by hand with no title still fails when nothing matches. Not changed: a clash found at the push itself still
   stops the runner (rebase by hand). Live at the runners' restart.
+- **A runner session never puts anything on the maintainer's screen.** *(S · bug)* 6756a8a: Every runner session (build,
+  fix, rebase, triage, doctor, groom) now gets one rule after its task (runner/ts/screen.ts): no window, no app, no
+  open, no osascript that shows anything, no NSApplication or NSWindow; pictures and page checks only through PR Watch's
+  tests/browser.py or pictures/shoot.py (mock.py and panel-states.py only with --no-open); a check that needs another
+  engine becomes a note for the maintainer; temporary files never in /tmp. A guard, runner/screenguard.py, given to each
+  session as a PreToolUse hook with --settings, refuses a Bash or Monitor command that names NSWindow or NSApplication,
+  or runs open or osascript, and tells the session what to do instead; tests/browser.py, "--state open", commit messages
+  and PR Watch's fake osascript file go through. The maintainer sees nothing new; a session's window simply no longer
+  appears. Not caught by the guard: a Swift file written with the Write tool and then compiled (the rule still forbids
+  it). Live at the runners' restart.

@@ -219,3 +219,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   no message is sent. A session whose name is the bare number of the story it shows (`API-018`, what 0.22 gave) is
   renamed to the number with the repo (`API-018-billing`) by itself, once, after the reload this release brings.
   Any other name is left alone until a story is picked.
+- **0.24.4 every old-style name takes the repo** (after 0.24.3, seen live: API-4546, ORD-022 and one API-013 were
+  renamed; another API-013, both API-018 processes, API-4654 and an ORD-022 on main were not, because their board showed
+  another story than their name, or nothing): the rule is now a name equal to the old name of any story the board
+  lists or shows (its ticket number, else its key), whichever is shown; it keeps its number and adds the repo. A
+  session in a service repo now reads once at start even with no story on its branch (no GitHub call on that path),
+  so it is renamed without `/ticketboard`; the pane stays closed.

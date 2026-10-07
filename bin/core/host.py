@@ -1,7 +1,7 @@
-"""The host: what every feature plugs into (ARCHITECTURE.md, "Features are plugins"). It stays small: the hook points,
-each a written contract (POINTS), and core's services a feature may use. A feature's register(host) hooks what it
-needs and never imports the watcher, the dashboard or another feature's insides; turning a feature off is not
-registering it. A feature's tests plug it into the test kit instead (tests/kit.py: this host with fakes)."""
+"""The host: what every feature plugs into (ARCHITECTURE.md, "The host and its hook points"). It stays small: the
+hook points, each a written contract (POINTS), and core's services a feature may use. A feature's register(host)
+hooks what it needs and never imports the watcher, the dashboard or another feature's insides; turning a feature off
+is not registering it. A feature's tests plug it into the test kit instead (tests/kit.py: this host with fakes)."""
 
 POINTS = {                                             # each hook point: when it runs, what a hook gets and gives back
     "check": "after each check of the watcher, its steps done: hook(config, state_dir, at); gives nothing",

@@ -26,7 +26,9 @@ class Changed(unittest.TestCase):
         found = changed.tests_of(["bin/core/github.py"])
         self.assertEqual(found[:2] + found[-2:], ["test_kit", "errors.tests.test_plugin"] + GUARDS)
         self.assertIn("test_ghreads", found, "it imports core.github: the real gh_run")
-        self.assertEqual(changed.tests_of(["tests/kit.py"]), ["test_kit", "errors.tests.test_plugin"])
+        self.assertEqual(changed.tests_of(["tests/kit.py"]), ["test_kit", "errors.tests.test_plugin", "test_docs"],
+                         "test_docs reads its pointer into ARCHITECTURE.md")
+        self.assertIn("test_docs", changed.tests_of(["bin/core/host.py"]), "the same")
 
     def test_a_test_file_runs_itself(self):
         self.assertEqual(changed.tests_of(["tests/test_server.py", "bin/errors/tests/test_plugin.py"]),
@@ -43,6 +45,8 @@ class Changed(unittest.TestCase):
         self.assertEqual(changed.tests_of([os.path.join(REPO, "dashboard", "ui", "card", "card.js")]),
                          ["test_components"] + GUARDS)
         self.assertEqual(changed.tests_of(["CHANGELOG.md"]), [], "a note: no test")
+        self.assertEqual(changed.tests_of(["ARCHITECTURE.md"]), ["test_docs"], "test_docs reads the map")
+        self.assertEqual(changed.tests_of(["DECISIONS.md"]), ["test_architecture", "test_docs"])
 
     def test_a_source_file_no_rule_maps_runs_everything(self):
         self.assertEqual(changed.tests_of(["README.md", "tests/fake-gh/gh"]), [changed.ALL])

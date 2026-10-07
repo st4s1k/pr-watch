@@ -1,4 +1,4 @@
-"""The test kit: a host for one feature's tests (ARCHITECTURE.md, "A test kit"). Plug the feature in, fire its hook
+"""The test kit: a host for one feature's tests (ARCHITECTURE.md, "The test kit"). Plug the feature in, fire its hook
 points with fixture data, read what it did: the notifications it asked for (messages), the failures reported to the
 host (reported), the GitHub calls (github.calls), the lines it logged (lines), the files in its state folder
 (files()). Its clock moves only when told (clock.move(minutes=11)). No install, no dashboard, no Chrome, no other

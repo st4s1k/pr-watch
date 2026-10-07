@@ -28,14 +28,16 @@ Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "
 
 ## Data
 
-One reader, `read.py --json` (stdlib Python); the mod only draws. Read only: never writes to GitHub, Jira, the tickets
-folder or any repo.
+One reader, `ticketboard/hooks/reader/` (TypeScript, inside the mod since 0.20.0; it was `read.py`): it reads through
+one `Facts` interface (git and gh by their commands, the files, Jira over HTTP) and gives the board as one answer; the
+mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder or any repo (its one write is its own gh
+and Jira cache in the temp folder).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`~/.claude/skills/open-channel/config.sh tickets_dir`), the story folder
   and its `WORK.md`.
 - **The contract:** WORK.md's shape belongs to the ticket-workflow skill; its section "What the ticket board reads"
-  lists every element read.py parses. Change the skill and the board together (the maintainer, 2026-10-06:
+  lists every element the reader parses. Change the skill and the board together (the maintainer, 2026-10-06:
   "ticketboard is tightly related to the ticket-workflow, you should work both in agreement and harmony, highly
   integrated"). 0.9.0: the `## Acceptance` table (AC, What, Proven by `Class#method`, In) gives each AC its state:
   met, tested, CI running, failing, test not found, drafted, untested, ignored. `NFR <name>` rows are listed apart; a

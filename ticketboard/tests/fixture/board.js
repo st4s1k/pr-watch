@@ -1,4 +1,4 @@
-// Written by tests/test_read.py --update: read.py --json on the ABC-100 fixture.
+// Written by tools/fixture.mjs: the reader's board on the fixture.
 export default {
  "ok": true,
  "now": "12:52",
@@ -10,8 +10,8 @@ export default {
   "code": "INV-7",
   "title": "InvoiceIssued Reports the Revision It Reflects",
   "kind": "story",
-  "folder": "FIXTURE/fixture/tickets/acme-invoices/ABC-100",
-  "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md"
+  "folder": "/fixture/tickets/acme-invoices/ABC-100",
+  "work": "/fixture/tickets/acme-invoices/ABC-100/WORK.md"
  },
  "planning": {
   "done": true,
@@ -431,7 +431,7 @@ export default {
   {
    "name": "abc-101-schema",
    "sides": "invoices ⇄ platform",
-   "file": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
+   "file": "/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
    "last": "12:21",
    "unanswered": []
   }
@@ -439,7 +439,7 @@ export default {
  "joined": [
   {
    "name": "abc-101-schema",
-   "file": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
+   "file": "/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md",
    "sides": "invoices ⇄ platform",
    "me": "invoices",
    "last": "12:21",
@@ -448,6 +448,7 @@ export default {
    "watching": false
   }
  ],
+ "joined_ended": 0,
  "sessions": [
   {
    "name": "ABC-103 tests",
@@ -636,10 +637,9 @@ export default {
   ]
  },
  "slack": [],
- "joined_ended": 0,
  "buttons": {
-  "work": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/WORK.md",
-  "channel": "FIXTURE/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"
+  "work": "/fixture/tickets/acme-invoices/ABC-100/WORK.md",
+  "channel": "/fixture/tickets/acme-invoices/ABC-100/CHANNEL-INVOICES-PLATFORM.md"
  },
  "status": "ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353"
 }

@@ -2,17 +2,15 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
-import { BOARD, cardOf, command, fits, has, hasNot, mount, said, start, stubs } from './kit.ts'
+import { BOARD, cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
   const saved = new Map<string, unknown>()
   const { calls, clock } = stubs(on, { store: saved })
   await start($)
   await clock.advance(3000)                                                 // the first Jira read, a moment after start
-  const jiraRead = calls.runs.find((r) => r.includes('--jira'))
-  expect(jiraRead).toBeDefined()
-  expect(jiraRead?.includes('--json')).toBe(false)                         // apart from the board's own read
-  expect(calls.status.at(-1)).toMatch(/ · 5 new on Jira$/)
+  await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
+  expect(calls.status.at(-1)).toMatch(/ · 5 new on Jira$/)                 // apart from the board's own read
   await command($)
   const ui = await mount($)
   await has(ui, /^JIRA · ABC-100/)
@@ -28,8 +26,7 @@ test('jira: its own read, what is new on the card and in the status line, seen k
   expect((await ui.find({ key: 'jira-seen' }))?.props.label).toBe('mark read')
   await ui.press({ key: 'jira-seen' })
   expect(saved.get('jiraSeen')).toEqual(Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated])))
-  const again = calls.runs.filter((r) => r.includes('--jira')).at(-1) || []
-  expect(JSON.parse(again[again.indexOf('--jira-seen') + 1] || '{}')['ABC-102']).toBe('2026-10-06T09:05:00+0000')
+  await has(ui, 'nothing new')                                              // read again with what was seen
 })
 
 test('the jira card: every row fits, the newest 8 changes show with how many earlier, closed subtasks fold', () => {

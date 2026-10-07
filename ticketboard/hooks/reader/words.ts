@@ -15,6 +15,15 @@ export const plain = (s: string) => String(s || '').replace(/\*\*|`/g, '').repla
 // The text up to its first "; " or ". ". Not at an arrow: "0.1.58 → 0.1.60" is one fact
 export const firstClause = (s: string) => plain(s).split(/;\s|\.\s/)[0] || ''
 
+// `s` without any of `chars` at either end (Python's str.strip(chars))
+export function trimChars(s: string, chars: string): string {
+  let a = 0
+  let b = s.length
+  while (a < b && chars.includes(s[a]!)) a += 1
+  while (b > a && chars.includes(s[b - 1]!)) b -= 1
+  return s.slice(a, b)
+}
+
 export const short = (key: string) => key.split('-').at(-1) || key
 
 // Paths, as POSIX writes them

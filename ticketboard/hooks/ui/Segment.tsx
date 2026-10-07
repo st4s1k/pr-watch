@@ -5,7 +5,7 @@ import { barCells, encode, spinCells } from '../paint.ts'
 import type { BtnSeg, InputSeg, PaintSeg, Seg, TextSeg } from '../rows/text.ts'
 import { drawing } from './context.ts'
 
-// The theme's colour keys for read.py's tones; they follow the user's light or dark theme
+// The theme's colour keys for the reader's tones; they follow the user's light or dark theme
 const COLOUR: Partial<Record<Tone, 'success' | 'permission' | 'warning' | 'error'>> = { green: 'success', blue: 'permission', amber: 'warning', red: 'error' }
 
 export function Words({ key, seg }: { key: string; seg: TextSeg }) {

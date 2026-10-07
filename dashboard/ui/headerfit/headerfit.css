@@ -1,0 +1,7 @@
+/* The header's words (ui/headerfit/headerfit.js): a button whose words would not fit on the header's one row shows
+   its icon alone, round like the theme button and Settings; Buy me a coffee's first (.cup), then Update's (.updicon) */
+@layer components {
+  header.cup .coffee { padding: 9px; }
+  header.cup .coffee span, header.updicon .updbtn span { display: none; }
+  header.updicon .updbtn { width: 34px; height: 34px; padding: 0; justify-content: center; }
+}

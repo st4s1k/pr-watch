@@ -513,12 +513,6 @@ a.item:hover { background: var(--grey-bg); }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
 .coffee[hidden] { display: none; }
 .coffee svg { width: 16px; height: 16px; flex: none; }
-/* the cup alone, round like the theme button (the name is in its tooltip), on a window under 1240 px, while the
-   Update button shows and in Manual (its chip names the day of the last check: "yesterday 14:41"; all through it, so
-   Check now moves nothing): the page is 1100 px wide at most, so a wider window gives the header no more room */
-.updbtn.show ~ .coffee, header.manual .coffee { padding: 9px; }
-.updbtn.show ~ .coffee span, header.manual .coffee span { display: none; }
-@media (max-width: 1239px) { .coffee { padding: 9px; } .coffee span { display: none; } }
 /* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line */
 #gearBtn { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
 .themepick { position: relative; }
@@ -1060,7 +1054,6 @@ function renderChip() {
   if (checking && h.kind === "ok") text = running;       // alone: an "OK · 2 min ago" next to it reads as stuck
   else if (checking) next = "checking now";              // next to "GitHub down since …": the tooltip says the rest
   chip.className = "chip " + level + ((manual || w.off) && !checking && !updating ? " manual" : "");   // off: the still hand too
-  chip.parentElement.classList.toggle("manual", manual);   // the header: Buy me a coffee's cup alone, also while Check now runs
   const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   $("chipText").textContent = text; $("chipNext").textContent = (long ? "" : next) || old;
   chip.title = (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next ? `\nNext check: ${next.replace(/^next check /, "")}` : "")
@@ -1243,7 +1236,7 @@ function renderCoffee() {                              // hidden when support.js
   const html = `${COFFEE_ICON}<span>${esc(s.label)}</span>`;
   if (b.innerHTML !== html) b.innerHTML = html;
   b.title = s.method ? `${s.label}: ${s.method}` : s.label;
-  b.setAttribute("aria-label", s.label);               // also when a narrow window shows the cup alone
+  b.setAttribute("aria-label", s.label);               // also when the header shows the cup alone (ui/headerfit/)
 }
 function showCoffee() {
   const s = state && state.support;
@@ -1294,7 +1287,8 @@ function renderVersion() {                             // short, so the header k
   } else vb.style.display = "none";
   const up = $("updBtn");
   if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
-    up.innerHTML = `${ICON.update}Update`;
+    up.innerHTML = `${ICON.update}<span>Update</span>`;   // its words go while the header lacks room: ui/headerfit/
+    up.setAttribute("aria-label", "Update");
     up.title = `A new version is available: ${whatsNew.named(u.newVersion, u.betas)}` + (updateJobs.waitLine(u, when) ? `\n${updateJobs.waitLine(u, when)}` : "");
     if (!up.classList.contains("show")) up.classList.add("show");
   } else up.classList.remove("show");
@@ -2466,6 +2460,7 @@ function openLogs(name) {
 document.querySelectorAll("button[data-logs]").forEach(b => b.onclick = () => openLogs(b.dataset.logs));
 document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
+if (!PANEL) headerFit.mount(document.querySelector("header"), {busy: () => $("ring").classList.contains("checking")});   // ui/headerfit/
 
 // ---------- the interval: the chip's pill and its menu (manual, 1 min … 1 hour); a pick does what a preset does ----------
 function openEveryMenu(noFocus) {                       // noFocus: the tour shows it

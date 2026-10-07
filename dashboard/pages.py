@@ -19,7 +19,7 @@ VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks a
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones before it
          "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js",
          "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
-         "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/merged/merged.js", "ui/rebase/rebase.js",
+         "ui/stalemain/stalemain.js", "ui/ci/ci.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/mineflow/mineflow.js", "ui/mergeline/mergeline.js",
          "ui/whatsnew/whatsnew.js", "ui/duration/duration.js",
          "ui/pickmenu/pickmenu.js", "ui/fold/fold.js", "ui/thread/thread.js", "ui/telling/telling.js",
@@ -33,7 +33,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js")
 UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
-          "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css", "ui/mineflow/mineflow.css",
+          "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/fold/fold.css",
           "ui/thread/thread.css",

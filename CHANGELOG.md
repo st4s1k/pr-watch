@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Merged PRs on All are one short list with Clear all
+- **Changed** Others' merged PRs leave Quiet and get their own list at the end of All (and of a repo's tab): "Merged
+  today 6" by the merge icon in violet, one line each, newest first: the repo, the title (it opens the PR on GitHub),
+  then "#75 · sam · 14:41", who merged it ("you" for you) and when. What merged before today folds under "2 more from
+  yesterday". Each line ends in ×; pointing at it shows Delete branch, which asks first as before. My PRs' Merged
+  group is unchanged.
+- **Added** Clear all, in the list's heading: every line off this page at once, also after a restart; nothing
+  changes on GitHub, and only a new merge shows in the list again.
+- **Added** Delete merged branches…, beside it, on the Mac only: one question lists each branch it deletes (commits
+  pushed after the merge named) and each it keeps and why ("an open PR is on it", a fork's), Cancel focused; then it
+  deletes each as Delete branch does and says how many went, and why one did not.
+
 ### The findings hook's test follows Auto-push and one dev session per ticket
 - **Fixed** The test that a prompt on a PR's branch hears its findings once
   (test_sessions.Background.test_a_prompt_on_the_prs_branch_hears_its_findings_once_and_nothing_else, failing since

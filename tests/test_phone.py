@@ -201,7 +201,8 @@ class Phone(unittest.TestCase):
         self.assertEqual(self.lan("/api/errors/acknowledge", {"all": True})[0], 200)
         for path, body in (("/setup", None), ("/api/setup/state", None), ("/api/setup/uninstall", {"preview": True}),
                            ("/api/update", {}), ("/api/terminal/open", {"repo": "api", "pr": 1}),
-                           ("/api/config/rollback", {}), ("/api/config/undo", None), ("/api/merged/branch", {"repo": "api", "pr": 1})):
+                           ("/api/config/rollback", {}), ("/api/config/undo", None), ("/api/merged/branch", {"repo": "api", "pr": 1}),
+                           ("/api/merged/branches", {"prs": [{"repo": "api", "pr": 1}]})):
             code, answer = self.lan(path, body)
             self.assertEqual(code, 403, path)
             self.assertIn("only on the Mac itself", answer if isinstance(answer, str) else answer["message"])

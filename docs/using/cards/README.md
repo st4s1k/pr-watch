@@ -25,8 +25,9 @@ its opening).
   one line, **Reviewed · 4 steps done, 2 skipped**; a click opens it. It stays until the PR's next pass.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
-- **Quiet**, folded: approved by you, drafts, and the PRs merged within the last day (below).
+- **Quiet**, folded: approved by you, and drafts.
 - **Not reviewed**, folded: a rule in ⚙ Settings leaves them out. Never hidden.
+- **Merged today**, last: the PRs merged within the last day, one line each (below).
 
 ## The review's stages
 
@@ -56,18 +57,32 @@ review does not handle shows none: its reason says why.
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
-folded in **Quiet**, in GitHub's merged violet: on its left edge and in the word **Merged**, then *"merged 14:41 by
-sam"*. Its title opens it on GitHub. No Review now, no queue, no channel: a merged PR never starts a review and never
-notifies. The same repos as the open cards; your own go to My PRs' **Merged** group instead.
+in **Merged today**, the list at the end of All (and of a repo's tab, its own), in GitHub's merged violet. One line
+each, newest first: the repo, the title (it opens the PR on GitHub), then *"#75 · sam · 14:41"*: its number, who
+merged it (**you** for you) and when. What merged before today folds under *"2 more from yesterday"*. No Review now,
+no queue, no channel: a merged PR never starts a review and never notifies. The same repos as the open cards; your
+own go to My PRs' **Merged** group instead, a folded card each, with the same buttons.
+
+Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
 
 - **×** takes it off this page at once and for good, also after a restart. Nothing changes on GitHub.
-- **Delete remote branch**, red, on the Mac only: asks first, *"Delete feature/export on GitHub?"*, Cancel focused.
-  It deletes the branch on GitHub only; your local branch and the PR stay. Commits pushed to the branch after the
-  merge are named in the question, and the button says so (*"Delete remote branch · 2 new commits"*). Done, the card
-  says **branch deleted**; so does a branch deleted elsewhere. Not offered for a fork's branch, nor while an open PR
+- **Delete branch** (on a card: **Delete remote branch**), red, on the Mac only: asks first, *"Delete
+  feature/export on GitHub?"*, Cancel focused. It deletes the branch on GitHub only; your local branch and the PR
+  stay. Commits pushed to the branch after the merge are named in the question, and the button says so (*"Delete
+  branch · 2 new commits"*). Done, its buttons say **branch deleted** instead (a card says it always); so does
+  a branch deleted elsewhere. Not offered for a fork's branch, nor while an open PR
   is on it, based on it or opened from it (GitHub would close that PR): the button is greyed and its hover names
   that PR, and Delete asks GitHub again before it deletes. GitHub refusing (no
-  right, a protected branch) is said in red under the card and is one record in the Errors panel.
+  right, a protected branch) is said in red under it and is one record in the Errors panel.
+
+The list's heading:
+
+- **Clear all** takes every line off this page at once, also after a restart; nothing changes on GitHub. Only a new
+  merge shows in the list again.
+- **Delete merged branches…**, on the Mac only, when a line's branch can go: one question first, *"Delete 4 merged
+  branches on GitHub?"*, Cancel focused. It lists each branch it deletes (and commits pushed after the merge) and
+  each it keeps and why: *"Kept: feature/retry, an open PR is on it."*, or a fork's. Then it deletes them one after
+  another, each as Delete branch does, and says how many went (and why one did not).
 
 The check reads them: one GitHub search per check for the watched repos' PRs merged in that window, none when it is
 Off.

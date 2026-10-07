@@ -1041,11 +1041,12 @@ class Components(unittest.TestCase):
                          "a row picks it, and the menu closes")
 
     def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):
-        """Item: "Merged PRs stay on the page for a day, in violet". Others' in Quiet, yours in My PRs' last group
-        Merged, folded: the word Merged and "merged 14:41 by <login>" in --merged, the title opening it on GitHub, no
-        Review now. × takes it off at once and asks the server to keep it off. Delete remote branch asks first, Cancel
-        focused: Cancel sends nothing, Delete branch sends one request. A branch an open PR is on: the button
-        disabled, its hover naming that PR; a fork's or a deleted one: none, "branch deleted" said. Not on the phone."""
+        """Item: "Merged PRs stay on the page for a day, in violet". Others' in the Merged list at the end of All (not
+        in Quiet), yours in My PRs' last group Merged, folded: "#215 · sam · 14:41" and the repo in --merged, the title
+        opening it on GitHub, no Review now. × takes it off at once and asks the server to keep it off. Delete branch
+        asks first, Cancel focused: Cancel sends nothing, Delete branch sends one request. A branch an open PR is on:
+        the button disabled, its hover naming that PR; a fork's or a deleted one: none, "branch deleted" said. Not on
+        the phone."""
         page = self.dashboard()
         page.js("""window.posted = []; window.realPost = api.post; window.realLoad = load; load = () => 0;
             api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'done'});
@@ -1059,21 +1060,21 @@ class Components(unittest.TestCase):
             tab = 'all'; quietOpen = true; renderPrs(); 0""")
         self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
         at = page.js("when('2026-10-07T14:41:00Z')")
-        rows = page.js("""[...document.querySelectorAll('details.quiet .row.merged')].map(r => [r.querySelector('.state').textContent,
-            r.querySelector('.mwhen').textContent, r.querySelector('a.title').href, (r.querySelector('.mbranch') || {}).textContent || null,
-            !!r.querySelector('[data-mergedbranch]'), (r.querySelector('.mused') || {}).title || null, (r.querySelector('.mline') || {}).textContent || null,
-            !!r.querySelector('[data-revnow]'), getComputedStyle(r.querySelector('.state')).color])""")
+        rows = page.js("""[...document.querySelectorAll('#prs .mergedlist .mrow.merged')].map(r => [r.querySelector('.mrepo').textContent,
+            r.querySelector('.mmeta').textContent, r.querySelector('a.title').href, (r.querySelector('.mbranch') || {}).textContent || null,
+            !!r.querySelector('[data-mergedbranch]'), (r.querySelector('.mused') || {}).title || null, (r.querySelector('.mgone') || {}).textContent || null,
+            !!r.querySelector('[data-revnow]'), getComputedStyle(r.querySelector('.mrepo')).color])""")
         violet = page.js("(e => (e.style.color = 'var(--merged)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
         self.assertEqual([row[:8] for row in rows], [
-            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/215", "Delete remote branch", True, None, None, False],
-            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/216", "Delete remote branch", False,
+            ["api", f"#215 · sam · {at}", "https://github.com/acme/api/pull/215", "Delete branch", True, None, None, False],
+            ["api", f"#216 · sam · {at}", "https://github.com/acme/api/pull/216", "Delete branch", False,
              "#231 is open on feature/f216: deleting it would close that PR on GitHub.", None, False],
-            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/217", None, False, None, None, False],
-            ["Merged", f"merged {at} by sam", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
-        self.assertEqual({row[8] for row in rows}, {violet}, "the word in --merged")
-        self.assertIn("approved, drafts, merged", page.js("document.querySelector('details.quiet summary').textContent"))
+            ["api", f"#217 · sam · {at}", "https://github.com/acme/api/pull/217", None, False, None, None, False],
+            ["api", f"#218 · sam · {at}", "https://github.com/acme/api/pull/218", None, False, None, "branch deleted", False]])
+        self.assertEqual({row[8] for row in rows}, {violet}, "the repo in --merged")
+        self.assertEqual(page.js("document.querySelectorAll('details.quiet .merged').length"), 0, "not in Quiet")
 
-        page.js("document.querySelector('[data-mergedbranch=\"api#215\"]').click(); 0")
+        page.js("document.querySelector('#prs [data-mergedbranch=\"api#215\"]').click(); 0")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(page.js("[document.getElementById('dlgTitle').textContent, document.activeElement.textContent,"
                                  " [...document.querySelectorAll('#dlgFoot button')].map(b => [b.textContent, b.classList.contains('danger')])]"),
@@ -1097,8 +1098,68 @@ class Components(unittest.TestCase):
                                  ".map(c => [c.className, c.querySelector('.state').textContent])])(document.querySelector('.band.mine details.mgroup'))"),
                          [False, "Merged 1· the last 1 day", [["card minecard s-violet merged", "Merged"]]], "folded, last")
         page.js("tab = 'all'; 0")
-        self.assertEqual(page.js("mergedUi.row(state.merged.prs[1], {when, local: false, keep: '1 day'}).includes('mbranch')"), False,
+        self.assertEqual(page.js("mergedList.html(state.merged.prs, {when, local: false}).includes('mbranch')"), False,
                          "never on the phone")
+        self.assertEqual(page.errors(), [])
+
+    def test_merged_prs_are_one_short_list_at_the_end_of_all_with_clear_all_and_delete_merged_branches(self):
+        """Item: "Merged PRs on All are one short list with Clear all, one line each". Last on All, not in Quiet:
+        "Merged today N" by the merge icon in violet, one line each newest first, "you" for you; what merged before
+        today folded under "N more from yesterday". Delete merged branches… asks first in one dialog: each branch it
+        deletes, each it keeps and why (an open PR is on it, a fork's); Cancel deletes nothing. Clear all empties the
+        list at once and asks the server to keep it so; drawn again, it stays empty. Neither delete on the phone."""
+        page = self.dashboard()
+        page.js("""window.posted = []; window.realPost = api.post; window.realLoad = load; load = () => 0;
+            api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'done'});
+            const day = h => new Date(new Date().setHours(h, 0, 0, 0)).toISOString();   // today at h; -14: yesterday 10:00
+            window.merged = (n, more) => Object.assign({repo: 'api', number: n, title: 'PR ' + n, url: 'https://github.com/acme/api/pull/' + n,
+              author: 'lena', authorName: 'Lena Kim', mine: false, mergedAt: day(10), mergedBy: 'sam', byYou: false,
+              branch: 'feature/f' + n, fork: false, branchThere: true, newCommits: [], moreCommits: false,
+              branchState: 'there', usedBy: [], refused: null}, more);
+            state.merged = {keep: 86400, mine: [], prs: [merged(215, {repo: 'web', mergedAt: day(11)}), merged(216, {mergedBy: 'me', byYou: true}),
+              merged(217, {branchState: 'used', usedBy: [231]}), merged(218, {fork: true, branchState: 'fork'}),
+              merged(219, {mergedAt: day(-14), newCommits: [{sha: 'a1b2c3d', title: 'Fix it'}]}),
+              merged(220, {mergedAt: day(-15), branchThere: false, branchState: 'deleted'})]};
+            tab = 'all'; quietOpen = true; renderPrs(); 0""")
+        self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
+        violet = page.js("(e => (e.style.color = 'var(--merged)', document.body.append(e), getComputedStyle(e).color))(document.createElement('i'))")
+        self.assertEqual(page.js("""(l => [l === [...$('prs').children].pop(), l.querySelector('.mhead h2').textContent,
+            getComputedStyle(l.querySelector('.micon')).color, document.querySelectorAll('details.quiet .merged').length])(document.querySelector('#prs .mergedlist'))"""),
+                         [True, "Merged today 6", violet, 0], "last, its own list, not in Quiet")
+        self.assertEqual(page.js("""[...document.querySelectorAll('#prs .mergedlist > .mrow')].map(r => [r.querySelector('.mrepo').textContent,
+            r.querySelector('a.title').textContent, r.querySelector('a.title').target, r.querySelector('.mmeta').textContent.split(' · ').slice(0, 2).join(' · ')])"""),
+                         [["web", "PR 215", "_blank", "#215 · sam"], ["api", "PR 216", "_blank", "#216 · you"],
+                          ["api", "PR 217", "_blank", "#217 · sam"], ["api", "PR 218", "_blank", "#218 · sam"]], "today's, one line each")
+        self.assertEqual(page.js("(d => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.mrow').length])"
+                                 "(document.querySelector('#prs .mergedlist details.molder'))"),
+                         [False, "2 more from yesterday", 2], "before today: folded")
+
+        page.js("document.querySelector('#prs [data-mergedbranches]').click(); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("""[$('dlgTitle').textContent, [...$('dlgBody').querySelectorAll('.mbranches code')].map(c => c.textContent),
+            $('dlgBody').querySelector('.mbranches').textContent.includes('feature/f219 (1 new commit)'), $('dlgBody').querySelector('.mkept').textContent,
+            document.activeElement.textContent, [...document.querySelectorAll('#dlgFoot button')].map(b => [b.textContent, b.classList.contains('danger')])]"""),
+                         ["Delete 3 merged branches on GitHub?", ["feature/f215", "feature/f216", "feature/f219"], True,
+                          "Kept: feature/f217, an open PR is on it; feature/f218, it lives in a fork.",
+                          "Cancel", [["Cancel", False], ["Delete 3 branches", True]]])
+        page.js("document.activeElement.click(); 0")
+        page.wait("!document.getElementById('dialog').classList.contains('open')")
+        self.assertEqual(page.js("posted"), [], "Cancel deletes nothing")
+        page.js("document.querySelector('#prs [data-mergedbranches]').click(); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open')")
+        page.js("[...document.querySelectorAll('#dlgFoot button')].find(b => b.textContent === 'Delete 3 branches').click(); 0")
+        page.wait("posted.length > 0")
+        self.assertEqual(page.js("posted"), [["/api/merged/branches", {"prs": [{"repo": "web", "pr": 215}, {"repo": "api", "pr": 216},
+                                                                              {"repo": "api", "pr": 219}]}]])
+
+        self.assertEqual(page.js("(h => [h.includes('data-mergedbranches'), h.includes('mbranch'), h.includes('data-mergedclear')])"
+                                 "(mergedList.html(state.merged.prs, {when, local: false}))"), [False, False, True], "on the phone: Clear all only")
+        page.js("posted.length = 0; renderPrs(); document.querySelector('#prs [data-mergedclear]').click(); 0")
+        page.wait("posted.length > 0")
+        self.assertEqual(page.js("[posted.map(p => [p[0], p[1].prs.length]), document.querySelectorAll('#prs .mergedlist, #prs .merged').length]"),
+                         [[["/api/merged/clear", 6]], 0], "every line, the folded ones too; gone at once")
+        page.js("renderPrs(); 0")
+        self.assertEqual(page.js("document.querySelectorAll('#prs .mergedlist').length"), 0, "drawn again: still empty")
         self.assertEqual(page.errors(), [])
 
     def test_the_render_budgets(self):

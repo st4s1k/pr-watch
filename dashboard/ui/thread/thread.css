@@ -7,7 +7,6 @@
   .finding .thread .ttext:not(:first-child) { display: block; margin-top: 4px; }   /* the first goes on after "who · time ·" */
   .finding .thread ul, .finding .thread ol { margin: 2px 0 0; padding-left: 18px; }
   .finding .thread pre { color: var(--text); }
-  .finding .thread .tmore summary { cursor: pointer; }
   .finding .thread .twait { margin-top: 2px; color: var(--amber); }
   .finding .fside .linkbtn.fsent { color: var(--muted); }
 }

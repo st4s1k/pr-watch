@@ -1,8 +1,8 @@
-// tools/compare.mjs: the TypeScript reader beside read.py on a real story, the same question to both, and every
-// difference between their answers. Proof before read.py goes; kept as the way to run the reader outside the mod.
-//   node tools/compare.mjs <repo folder> [KEY]          compare (read.py must still be there)
-//   node tools/compare.mjs <repo folder> [KEY] --jira   the Jira card instead of the board
-//   node tools/compare.mjs <repo folder> [KEY] --json   only the TypeScript reader's answer
+// tools/compare.mjs: the reader outside the mod, on a real story, with real git, gh and Jira; and beside an old reader
+// (read.py, before 0.20.0) with every difference between their answers, which is how the TypeScript reader was proven.
+//   node tools/compare.mjs <repo folder> [KEY] [--jira]                        the reader's answer, as JSON
+//   node tools/compare.mjs <repo folder> [KEY] [--jira] --against <read.py>    every difference from an old read.py
+//     an old read.py: git show 4dd3041:ticketboard/read.py > /tmp/read.py
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -33,19 +33,19 @@ export const io = {
   now: async () => Date.now(),
 }
 
-const [cwd, key = ''] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const [cwd, key = ''] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--against')
 const facts = makeFacts(io)
 const tickets = (await facts.config('tickets_dir')) || join(process.env.HOME, 'Workspace/tickets')
 const now = new Date().toTimeString().slice(0, 5)
 const jira = process.argv.includes('--jira')
 const mine = JSON.parse(JSON.stringify(jira ? await jiraOnly(facts, cwd, key, tickets, {})
   : await build(facts, { cwd, key, tickets, state: '', joined: [], jiraSeen: null, now })))
-if (process.argv.includes('--json')) {
+const against = process.argv.includes('--against') ? process.argv[process.argv.indexOf('--against') + 1] : ''
+if (!against) {
   console.log(JSON.stringify(mine, null, 1))
   process.exit(0)
 }
-const read = join(dirname(new URL(import.meta.url).pathname), '..', 'read.py')
-const theirs = JSON.parse((await io.run(['python3', read, jira ? '--jira' : '--json', '--cwd', cwd, '--state-dir', '', '--now', now,
+const theirs = JSON.parse((await io.run(['python3', against, jira ? '--jira' : '--json', '--cwd', cwd, '--state-dir', '', '--now', now,
   ...(jira ? ['--jira-seen', '{}'] : []), ...(key ? ['--key', key] : [])], cwd, 300000)).stdout)
 // what moves between two reads made seconds apart: how long a session has been busy or idle
 for (const b of [mine, theirs]) for (const s of b.sessions || []) delete s.for_s

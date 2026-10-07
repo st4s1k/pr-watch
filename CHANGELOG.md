@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.8 · 2026-10-07
 
 ### The thread test expects Copy as prompt on a marked finding too
 - **Fixed** The test of a finding's thread and the note next to Auto-fix failed at its first check since v1.91.0. It

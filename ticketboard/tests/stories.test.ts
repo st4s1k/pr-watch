@@ -157,3 +157,14 @@ test('a press on the second repo\'s row opens that row only; its PR opens', asyn
   await has(ui, 'PR #360 into main')
   await hasNot(ui, 'PR #152 into feature/ABC-99 · CI running')
 })
+
+test('a pick is seen at once: the pane says which story it opens while it reads', () => {
+  const nodes = board(BOARD, 95, [], '', { opening: { key: 'ABC-110', title: 'INV-8: Credit Notes Name the Invoice They Correct' } })
+  expect(nodes.map((n) => n.key)).toEqual(['opening'])
+  const rows = allRows(nodes)
+  expect(said(rows[0])).toBe(' Opening ABC-110  INV-8: Credit Notes Name the Invoice They Correct')
+  expect(rows[0]!.segs[0]).toHaveProperty('paint')                         // a spinner: something runs
+  expect(said(rows[1])).toBe('  reading WORK.md, git and GitHub…')
+  for (const columns of [80, 95, 140]) for (const r of allRows(board(BOARD, columns, [], '', { opening: { key: 'ABC-110', title: 'x'.repeat(200) } })))
+    expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
+})

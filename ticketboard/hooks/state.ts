@@ -21,6 +21,7 @@ export const board = {
   inflight: null as Promise<void> | null,   // the read that runs now: one at a time
   opened: [] as string[],              // subtasks whose steps are shown
   view: 'board',                       // what the pane shows: the board, or the repo's stories to pick one from
+  opening: null as { key: string; title: string } | null,   // a story picked a moment ago, while it is read
   showClosed: false,                   // the Stories view lists the closed stories too
   nextCheck: 0,                        // clock time of the next GitHub check while the pane is open
   left: null as number | null,         // seconds until then, drawn on the pane

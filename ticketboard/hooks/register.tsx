@@ -125,18 +125,24 @@ async function restorePick($: EngineInterface) {
 // holds until the next pick or back to branch: sessions sharing one folder switch its branch, so a checkout may be
 // another session's. A story with no board keeps the view and the pick as they were, and says why.
 async function pick($: EngineInterface, key: string) {
-  const s = ((board.data && board.data.stories) || []).find((x) => x.key === key)
+  const stories = (board.data && board.data.stories) || []
+  const s = stories.find((x) => (key ? x.key === key : x.this))
   const before = board.pinned
   board.pinned = !key || (s && s.this) ? '' : key
   jira.last = null                             // the last story's, until the new one is read
+  // Seen at once: the pane says which story it opens while it reads ("as if clicking on the story ignored me")
+  board.opening = { key: s ? s.key : key, title: s ? s.title : '' }
+  board.view = 'board'
+  $.ui.invalidate('ui.render')
   await read($, false)
+  board.opening = null
   if (!board.data || !board.data.ok) {
     $.ui.toast('No board for ' + (key || 'the branch') + ': ' + why())
     board.pinned = before
+    board.view = 'stories'
     await read($, false)
     return
   }
-  board.view = 'board'
   board.opened = []
   await keepPick($)
   wire.refreshJira()
@@ -283,7 +289,7 @@ export const register: Register = (on) => {
       frame: look.frame, spinning: [], onPress: (what) => press($, what),
     }
     const nodes = layout(board.data, cols, board.opened, board.problem, {
-      left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed,
+      left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed, opening: board.opening,
       rejoining: Object.keys(channels.rejoined).filter((f) => board.nowMs - channels.rejoined[f]! < REJOINING_MS),
       talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft },
     })

@@ -10,22 +10,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
-   runner/ts/ (specs/runner-typescript.md, step 3).
-   Pinned: after "The runner in TypeScript, step 2".
-2. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
+1. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
    ready, limited, offline, nap and hold move to runner/ts/ (specs/runner-typescript.md, step 4).
    Pinned: after "The runner in TypeScript, step 3".
-3. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
+2. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
    triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
    Pinned: after "The runner in TypeScript, step 4".
-4. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+3. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
    fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
    Pinned: after "The runner in TypeScript, step 5".
-5. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+4. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
    tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
    Pinned: after "The runner in TypeScript, step 6".
-6. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+5. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
    to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
    (specs/runner-typescript.md, step 8).
    Pinned: after "The runner in TypeScript, step 7".
@@ -145,3 +142,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   marked queued only when queue-add.py took it; the board no longer counts a refused item as queued.
   runner/failed-tests.py stays for named, suite and ship's park (steps 3 and 6). You see the same board. Devboard 1.9.2
   (the board reloads by itself); the runner side is live at the runners' restart.
+- **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* d5bc950: The tests job now runs in node:
+  run-queue.sh's tests_job calls ts tests-job, which runs until Stop. runner/ts/testsloop.ts picks each new release tag,
+  runner/ts/suite.ts runs the full suite and reruns the failed tests alone, and runner/ts/testsworld.mjs does git,
+  tests/run.sh, the clocks and the switches. slept still asks Python's two clocks, because node's own clocks count sleep
+  too. The old bash and the new part, run side by side on the same fake releases, gave the same queue.log, items,
+  flaky.log and tests/run.sh calls, so you see the same board. A few small changes: tests/run.sh no longer gets the
+  runner's folders; when node fails or is missing, that is said once and tried again every 2 min; a tag is marked tested
+  as soon as its suite ends, so a later step that fails never runs the suite again; a release that cannot be checked out
+  is said in queue.log and counts as failed (the bash ended the job there). The suite's unused quick mode is gone, with
+  runner/quick-modules.py. runner/failed-tests.py stays for ship's park (step 6). The board's newest-tag reading is now
+  one shared function. Devboard 1.9.3 (the board reloads by itself); the runner side is live at the runners' restart.

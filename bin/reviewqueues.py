@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reviewmodels  # noqa: E402
 
+WORKER = {"prs": "PR-review", "mine": "My PRs"}        # a queue's worker, in words: "Add another PR-review worker?"
 KINDS = {"prs": ("full", "recheck"),                   # someone else's PR: a full review or its recheck
          "mine": tuple(reviewmodels.PRIVATE.values())}  # yours: each private pass's kind
 

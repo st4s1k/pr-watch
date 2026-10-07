@@ -99,8 +99,13 @@ def paste(name, text):
         os.remove(path)
 
 
+def key(name, pressed):
+    """One key ("Enter", "Escape") pressed in tmux `name`'s window. True when tmux took it."""
+    return background.tmux("send-keys", "-t", f"={name}:", pressed).returncode == 0
+
+
 def enter(name):
-    return background.tmux("send-keys", "-t", f"={name}:", "Enter").returncode == 0
+    return key(name, "Enter")
 
 
 def type_into(name, text, log=None, before=None):

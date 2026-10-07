@@ -1,0 +1,14 @@
+/* A row of the Review queue (ui/queuerow/queuerow.js): each mark (place number, spinner, pause) centered both ways in
+   one 18 px column, in the middle of the row's height (the page's .rline .pos); a paused row's mark and state line in
+   amber, as a running row's are blue; its Pause, Resume and Stop at the right. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .pausemark { width: 10px; height: 12px; flex: none; fill: currentColor; vertical-align: -1px; }
+  .card .pausemark, .pn .pausemark { margin-right: .35em; }   /* before its words: as the inline spinner */
+  .rline .paused .pos, .rline .paused .lwhy { color: var(--amber); }
+  .rline .item .pos { width: 18px; align-self: center; display: flex; align-items: center; justify-content: center; }
+  /* a row with no handle (running, paused): its mark where a queued row's is, past the handle's 10 px, its -6 px
+     margin and the row's 10 px gap (.grip and .item in index.html) */
+  .rline .item:not(:has(> .grip)) > .pos { margin-left: 14px; }
+  .rline .lpause { flex: none; margin-left: auto; display: flex; gap: 8px; align-self: center; }
+  .rline .lpause .linkbtn { padding: 0 2px; font-size: 12px; }
+}

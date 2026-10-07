@@ -238,6 +238,8 @@ class Dashboard(unittest.TestCase):
                          "each row's rule comes with the config, as each field's does: the page checks a row as you type")
         self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("full", False))
         self.assertEqual([value for value, _ in saved["rules"]["review_level"]["choices"]], ["full", "comments", "none"])
+        self.assertEqual([value for value, _ in saved["rules"]["auto_review.when_busy"]["choices"]],
+                         ["ask", "pause", "add", "wait"], "a PR sent to the front of a full queue: Settings → Reviews")
         good = dict(saved["config"], review_level="comments", groups={"web team": ["mia", "james"]}, rules=[
             {"repo": "api", "group": "web team", "review_level": "none"}, {"author": "lena", "auto_approve": True}])
         code, answer = self.api.call("/api/config", {"config": good, "check": True})
@@ -250,6 +252,8 @@ class Dashboard(unittest.TestCase):
                  ({"groups": {"web team": ["mia"], "empty": []}}, "groups.empty", "group empty: add at least one login"),   # its own row
                  ({"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
                   "rules.1", "rule 2: not a GitHub login: b@d"),
+                 ({"auto_review": dict(good["auto_review"], when_busy="sometimes")}, "auto_review.when_busy",
+                  "Ask each time, Pause, Add another worker or Wait at the front"),   # bin/busyfront.py
                  ({"rules": "every PR"}, "rules", "rules: a list")]   # a shape only a hand-written config.json has: the list's
         for change, field, said in wrong:
             with self.subTest(field=field, said=said):
@@ -284,7 +288,7 @@ class Dashboard(unittest.TestCase):
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
-                                                           "at_once": {"prs": 1, "mine": 1},
+                                                           "at_once": {"prs": 1, "mine": 1}, "when_busy": "ask",
                                                            "mine": {"on": True}, "models": MODELS_BY_DEFAULT})
         self.assertEqual((answer["config"]["working_hours"], answer["config"]["after_hours_interval"]),
                          ({"on": False, "from": "08:00", "to": "19:00"}, 3600), "empty hours: the defaults, off")
@@ -343,7 +347,7 @@ class Dashboard(unittest.TestCase):
                  "auto_review.session_minutes": 0, "auto_review.stay_open_minutes": -1, "update_check_interval": 299,
                  "update_branch": "no branch", "auto_review.quiet_minutes": -1, "review_level": "maybe",
                  "auto_review.at_once.prs": 9,
-                 "auto_review.at_once.mine": 0, "merged_keep": 59,
+                 "auto_review.at_once.mine": 0, "merged_keep": 59, "auto_review.when_busy": "sometimes",
                  **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
@@ -354,7 +358,7 @@ class Dashboard(unittest.TestCase):
                       "merged_keep": 60,
                       "jira_site": "https://acme.atlassian.net", "label": "my.label-2", "update_branch": "",
                       "auto_review.quiet_minutes": 0, "auto_review.model": "sonnet", "auto_review.effort": "max",
-                      "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1,
+                      "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1, "auto_review.when_busy": "pause",
                       "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
                       "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default"},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0,
@@ -2809,6 +2813,23 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((pr(answer["status"], "web", 81)["queued"], answer["status"]["background"]["running"]),
                          ({"why": "auto", "at": pr(answer["status"], "web", 81)["queued"]["at"], "asked": True,
                            "place": 1}, ["api#209"]), "the answer says where it stands: its card shows it at once")
+        busy = answer["busy"]                             # its worker busy: the question (bin/busyfront.py)
+        self.assertEqual((busy["key"], busy["title"], busy["sub"], busy["pause"]["title"], busy["wait"]["title"]),
+                         ("web#81", "The PR-review worker is busy", "Start web #81 now?", "Pause api #209 and start it",
+                          "Wait at the front"))
+        self.assertRegex(busy["pause"]["text"], r"^api #209 started by itself at \d\d:\d\d\. It keeps its work")
+        for bad, said in (({"how": "maybe"}, "pause, add or wait?"), ({"how": "wait", "pr": "81"}, "which PR?")):
+            code, refused = self.api.call("/api/action", dict({"action": "review-busy", "repo": "web", "pr": 81}, **bad))
+            self.assertEqual((code, refused["message"]), (400, said))
+        code, answer = self.api.call("/api/action", {"action": "review-busy", "repo": "web", "pr": 81, "how": "wait",
+                                                     "always": True})
+        self.assertEqual((code, answer["message"]),
+                         (200, "web #81 waits at the front: it starts when a worker is free; done so every time from now "
+                               "(⚙ Settings → Reviews changes it)"))
+        self.assertEqual(json.loads(self.box.read("config.json"))["auto_review"]["when_busy"], "wait", "Do this every time")
+        self.assertEqual([args for args in self.box.tmux() if args[:1] == ["send-keys"]], [], "nothing paused")
+        code, answer = self.api.call("/api/action", {"action": "review-now", "repo": "web", "pr": 81})
+        self.assertNotIn("busy", answer, "the answer kept: no question")
         self.assertNotIn("place", pr(self.api.status(), "api", 215)["queued"], "it waits for the working hours")
         code, _ = self.api.call("/api/action", {"action": "repo-auto-review-off", "repo": "web"})
         self.assertEqual(code, 200)

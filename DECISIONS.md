@@ -299,10 +299,39 @@ shipped is in `CHANGELOG.md`.
   way around them.
 - **A card in line has Go first: it sends that PR to the front, as Review now would.** Only while every worker of its
   queue is busy (and in Manual or after Shut down, where nothing starts it by itself): a PR a free worker takes has
-  none, and the panel's row says "starting". Several go in press order; the pass that runs is never stopped; `review-now` / `review-mine` on a PR in line do the same ("moved to the
+  none, and the panel's row says "starting". Several go in press order; the pass that runs is stopped only by your
+  answer to the question below (it pauses, never ends); `review-now` / `review-mine` on a PR in line do the same ("moved to the
   front"). A retry after its time limit still waits last, unless Go first sends it.
   Why: the maintainer, on a PR waiting 28 min in line: "do you see a button there saying review now?" (none, and the
   command answered "in line already").
+- **A PR you send to the front of a full queue asks how; Pause frees a worker and the paused review goes on next.**
+  Go first, Review now, a drag (or Move up) to the top, the panel's row and Resume, while every worker of that queue
+  is busy: "All 2 PR-review workers are busy. Start web #78 now?" with "Pause <the review that started by itself
+  last> and start it" (focused; when you asked for every one that runs, the one you asked for first), "Add another
+  worker and start it" (the raise ▲ asks for, with its quiet time; past 4 the workers' question still comes, with
+  its cost) and "Wait at the front" (as before; Cancel too). "Do this every time" keeps the answer
+  (`auto_review.when_busy`: ask, pause, add, wait); Settings → Reviews changes it back. Each running row of the
+  Review queue (and the panel's row) has Pause: Esc in its session, never during its own start or end step (it
+  lands right after); the window, the session and its work stay; its worker takes the next queued PR at once. The
+  paused row says "paused at 19:12 · goes on next, in its own session" in amber, with Resume and Stop; its card
+  "Paused · goes on next" with Go first and Stop. Once what took its worker has started (or needed no review), it
+  goes on first at the next worker of its queue that comes free, or at Resume (pr-watch types "continue" into it);
+  never in the worker its own pause freed; a PR you send to the front after its pause (or its Resume) goes before
+  it, and still asks. Paused by hand with nothing queued, its worker stays free and it waits for
+  Resume or the next review of its queue to end. No Pause while a review may wait at a question (Esc would answer
+  it). Paused time does not count toward its time limit. On others' PRs its lock stays, saying "paused: another
+  review went first" (or "paused: its worker was freed by hand"), so nothing merges half-reviewed. Only a press
+  pauses; an event never does.
+  Every mark of the queue's rows (place, spinner, pause) sits in one 18 px column, centered both ways; the pause
+  mark is two bars, 10 × 12 px, in amber. The page grows by about 10 KB (the row and question modules, their style
+  and words): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer: "moving an item higher in the review queue should pause the currently running worker and
+  start a new worker for the higher item", then "if a job in the queue has no free worker to pick it up, and
+  automatically it started reviewing a less important PR, and I have a more urgent PR to review, should I say
+  'sorry, my app decided that it is not your turn'", "we could also have a dialog providing options of handling
+  this situation, for example pause or increase worker by 1" and "now that we can do it, I think a button somewhere
+  in the queue on the job should be there, for pause". The rule of the working hours, "what you press runs now",
+  goes for work already running. Look: specs/workers8-accepted.png, columns 3 ("lgtm") and 4 ("I like it").
 - **You can put the review queue in your own order: drag a row by its handle, or Move up / Move down.** Your order
   wins over the automatic one (also over a long wait) for the PRs you placed; a PR that comes in later goes after
   them; Review now and Go first still send one to the very front, out of your order. The running pass does not move;

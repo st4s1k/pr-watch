@@ -2904,7 +2904,7 @@ class Pages(unittest.TestCase):
                          "notifications", "errors.still_failing_minutes"],
             "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
-                        "auto_review.at_once.mine", "auto_review.background",
+                        "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "repos": ["repoField", "rulesField"],
@@ -6762,6 +6762,7 @@ class Pages(unittest.TestCase):
                             "#lineList .lhead"):
                     colour = page.js(f"getComputedStyle(document.querySelector('{sel}')).color")
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(panel)), 4.5, (sel, colour, panel))
+        self.paused_row_and_busy_question(page)
         page.js("state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; }));"
                 " state.myPrs.forEach(p => { delete p.queued; }); state.background.running = []; state.autoReview.maxPerDay = null; renderLine(); 0")
         self.assertEqual(page.js("[...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / ')"), "Nothing queued / Nothing queued", "never hidden: each queue says so")
@@ -6771,6 +6772,52 @@ class Pages(unittest.TestCase):
         self.assertFalse(mine.js("mineState(state.myPrs.find(p => p.number === 199)).needs"), "one the rule folds")
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
+
+    def paused_row_and_busy_question(self, page):
+        """Item: "Moving a PR to the front of a full queue pauses a running review and starts it" (bin/pausepass.py,
+        specs/workers8-accepted.png column 4). Each running row of the Review queue has Pause; a paused one, after the
+        ones that run, shows the pause mark and "paused at 19:12 · goes on next, in its own session", with Resume and
+        Stop; every mark sits in one 18 px column. Its card says Paused · goes on next, with Go first (Resume). A press
+        that sends a PR to the front of a busy queue gets the question: three answers, the first focused, and "Do
+        this every time"; the answer goes back as review-busy. Part of the review line's test: no page of its own."""
+        page.call("Emulation.clearDeviceMetricsOverride", {})
+        page.js("applyTheme(themeChoice()); chooseTab('all'); 0")
+        page.js("load = () => Promise.resolve(); window.sent = []; post = async (path, body) => { sent.push(body);"
+                " return body.action === 'review-now' ? {ok: true, message: 'web #81 moved to the front', busy: {key: 'web#81',"
+                " queue: 'prs', title: 'The PR-review worker is busy', sub: 'Start web #81 now?', pause: {repo: 'api', pr: 209,"
+                " title: 'Pause api #209 and start it', text: 'api #209 started by itself at 19:02.'}, add: {title: 'Add another"
+                " worker and start it', text: '2 reviews at the same time: more of your usage at once.'}, wait: {title:"
+                " 'Wait at the front', text: 'It starts when a worker is free.'}}} : {ok: true, message: 'done'}; }; 0")
+        page.js(self.LINE + "; render(); 0")
+        acts = "[...document.querySelectorAll('#lineList .item.now .lpause button')].map(b => [b.textContent, b.dataset.bgAct])"
+        self.assertEqual(page.js(acts), [["Pause", "review-pause"]], "the running row: Pause")
+        page.click("#lineList .item.now .lpause button")
+        page.wait("sent.length === 1")
+        self.assertEqual(page.js("[sent[0].action, sent[0].repo, sent[0].pr]"), ["review-pause", "api", 209])
+        page.js("(() => { const pr = state.repos.find(x => x.name === 'api').prs.find(p => p.number === 209);"
+                " pr.background = Object.assign({}, pr.background, {paused: new Date().toISOString(), attach: 'tmux attach'});"
+                " pr.turn = 'reviewing'; state.background.running = []; })(); render(); 0")
+        row = ("(r => [r.querySelector('.pos .pausemark') !== null, r.querySelector('.lwhy').textContent,"
+               " [...r.querySelectorAll('.lpause button')].map(b => b.textContent),"
+               " Math.round(r.querySelector('.pos').getBoundingClientRect().width)])(document.querySelector('#lineList .item.paused'))")
+        found = page.js(row)
+        self.assertEqual((found[0], found[2], found[3]), (True, ["Resume", "Stop"], 18))
+        self.assertRegex(found[1], r"^paused at " + NEAR + r" · goes on next, in its own session$")
+        card = "(c => [c.querySelector('.lockbox .what').textContent, c.querySelector('[data-bg-act=\"review-resume\"]').textContent])(document.getElementById('pr-api-209'))"
+        page.wait("document.getElementById('pr-api-209') !== null")
+        self.assertEqual(page.js(card), ["Paused · goes on next", "Go first"])
+        page.js("act('review-now', null, {repo: 'web', pr: 81}); 0")
+        page.wait("document.getElementById('dialog').classList.contains('open') && document.querySelectorAll('#dlgBody [data-how]').length === 3")
+        self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent, [...document.querySelectorAll('#dlgBody [data-how] b')]"
+                                 ".map(b => b.textContent), document.activeElement.dataset.how]"),
+                         ["The PR-review worker is busy", "Start web #81 now?",
+                          ["Pause api #209 and start it", "Add another worker and start it", "Wait at the front"], "pause"])
+        page.js("$('busyAlways').checked = true; 0")
+        page.click('#dlgBody [data-how="pause"]')
+        page.wait("sent.length === 3")
+        self.assertEqual(page.js("[sent[2].action, sent[2].repo, sent[2].pr, sent[2].how, sent[2].always]"),
+                         ["review-busy", "web", 81, "pause", True])
+        self.assertEqual(page.errors(), [])
 
     def test_each_queue_sets_its_workers_with_the_arrows_and_a_raise_asks_first(self):
         """The maintainer: "I want to choose how many agents work at the same time for given jobs, like PR reviews and
@@ -6910,7 +6957,8 @@ class Pages(unittest.TestCase):
         # a drag: a line where it lands, then the order; the one waiting for its author to the top of theirs
         self.assertEqual(page.js(self.DRAG.format("'web#80', 'api#215', false")), ["api#215 dropbefore"])
         page.wait("sent.length === 1")
-        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "order": ["web#80", "api#215", "web#81", "api#199"]})
+        self.assertEqual(page.js("sent.pop()"), {"action": "queue-order", "order": ["web#80", "api#215", "web#81", "api#199"],
+                                                 "moved": "web#80"}, "to the top: as Go first (a busy queue asks how)")
         self.assertEqual(page.js(self.QROWS), ["api #209", "web #80", "api #215", "web #81", "api #199"])
         self.assertEqual(page.js("document.querySelectorAll('.dragging, .dropbefore, .dropafter').length"), 0)
         self.assertEqual(page.js(self.DRAG.format("'api#215', 'web#81', true")), ["web#81 dropafter"])
@@ -6966,7 +7014,8 @@ class Pages(unittest.TestCase):
                 " document.querySelector('#panelBody [data-qmove=\"api#215:-1\"]').click(); 0")
         page.wait("sent.length === 1")
         self.assertEqual(page.js("[sent.pop(), opened.length]"),
-                         [{"action": "queue-order", "panel": True, "order": ["api#215", "web#81", "web#80", "api#199"]}, 0])
+                         [{"action": "queue-order", "panel": True, "order": ["api#215", "web#81", "web#80", "api#199"],
+                           "moved": "api#215"}, 0])
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr .pn')].map(n => n.textContent)"), ["starting", "2nd", "waits", "starting"],
                          "your order; one that waits for its author has no number; a free worker takes the first of each")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelBody .pr')].map(r => r.dataset.qkey)").__len__(), 4)

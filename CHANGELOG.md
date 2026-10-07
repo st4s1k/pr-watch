@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Moving a PR to the front of a full queue pauses a running review and starts it
+- **Added** Go first, Review now, a drag to the top and Resume, while every worker of that queue is busy, ask how:
+  "All 2 PR-review workers are busy. Start web #78 now?" Pause the review that started by itself last and start it,
+  add another worker and start it, or wait at the front. "Do this every time" keeps the answer; ⚙ Settings →
+  Reviews, "When every worker is busy", changes it back. The menu-bar panel asks in its rows.
+- **Added** Pause on each running row of the Review queue (and the panel's): Esc in that review's session, never
+  during its own start or end step; its worker takes the next queued PR at once. The paused row says "paused at
+  19:12 · goes on next, in its own session", with Resume and Stop; its card says "Paused · goes on next", with Go
+  first and Stop.
+- **Added** A paused review goes on first when a worker comes free, in the same session, its work kept. Paused time
+  does not count toward its time limit; on others' PRs its lock stays on GitHub ("paused: another review went
+  first"), so nothing merges half-reviewed.
+- **Changed** The Review queue's marks (place, spinner, pause) sit in one column, centered in each row.
+
 ## v1.104.0 · 2026-10-07
 
 ### Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result; switching Auto review on checks at once.

@@ -1747,7 +1747,8 @@ class Config(unittest.TestCase):
         self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
                                                  "max_wait": 900, "model": "", "effort": "",
-                                                 "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True}})
+                                                 "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True},
+                                                 "when_busy": "ask"})
 
     def test_example_values_are_found(self):
         with open(os.path.join(REPO, "config.example.json")) as source:

@@ -126,6 +126,17 @@ Key `auto_review.at_once.prs`, default `1` (empty: 1). Rule: a whole number from
 
 Key `auto_review.at_once.mine`, default `1` (empty: 1). Rule: a whole number from 1 to 8.
 
+### When every worker is busy
+
+What a press does when it sends a PR to the front of a queue whose workers are all busy (Go first, Review now, a
+drag to the top, Resume on a paused review). **Ask each time** shows the question: pause the review that started by
+itself last and start this one in its worker (it goes on next, in its own session, its work kept), add another
+worker and start it, or wait at the front. **Pause the review that started by itself**, **Add another worker** and
+**Wait at the front** do that without asking; the question's "Do this every time" sets them. Adding a worker past 4
+still asks the workers' own question, with what each review takes.
+
+Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add another worker or Wait at the front.
+
 ### Review in the background
 
 The watcher starts the Claude Code session itself, in tmux, one per worker, as set above, in the repo's local folder (a repo's

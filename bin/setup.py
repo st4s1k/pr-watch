@@ -52,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background  # noqa: E402
+import busyfront  # noqa: E402
 import claudelogin  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
@@ -442,10 +443,9 @@ RULES = {
     "auto_review.stay_open_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.quiet_minutes": {"least": 0, "rule": "a whole number of minutes, 0 or more"},
     "auto_review.max_wait": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},
-    "auto_review.at_once.prs": {"least": 1, "most": prwatch.AT_ONCE_MOST,
-                                "rule": f"a whole number from 1 to {prwatch.AT_ONCE_MOST}"},
-    "auto_review.at_once.mine": {"least": 1, "most": prwatch.AT_ONCE_MOST,
-                                 "rule": f"a whole number from 1 to {prwatch.AT_ONCE_MOST}"},
+    **{f"auto_review.at_once.{queue}": {"least": 1, "most": prwatch.AT_ONCE_MOST, "rule": "a whole number from 1 to "
+                                        f"{prwatch.AT_ONCE_MOST}"} for queue in prwatch.AT_ONCE_QUEUES},
+    "auto_review.when_busy": busyfront.RULE,           # a PR sent to the front of a full queue (bin/busyfront.py)
     "review_level": {"match": one_of(prwatch.LEVELS), "choices": prwatch.LEVELS,
                      "rule": "Full review, Comments only or Not reviewed"},
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
@@ -798,8 +798,7 @@ def background_lines(config):
         since = f" since {prwatch.when(found['failing']['since'])}" if found["failing"].get("since") else ""
         return [health_line("background", name, "red", f"none started{since}: {why}",
                             background.start_hint(config, None, why, True))]
-    running = [key.replace("#", " #") for key, session in sorted(found["sessions"].items())
-               if session["phase"] == "reviewing"]
+    running = [key.replace("#", " #") for key in found["running"]]   # a paused pass apart
     now = f"reviewing {', '.join(running)}" if running else "none running"
     waiting = f" · {len(found['queue'])} waiting" if found["queue"] else ""
     return [health_line("background", name, "green", f"tmux and Claude Code ready · {now}{waiting}")]

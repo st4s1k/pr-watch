@@ -10,7 +10,8 @@ same for all its PRs (bin/ticketsession.py).
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
   a PR whose findings are all settled, with its Auto-push on, gets the one command that pushes them
-  (bin/pushfixes.py: offer()). A PR with its Auto-fix on and nobody on its ticket gets its session started
+  (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
+  Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).
 - reviewed(): a private review recorded: its result goes to your side. marked(): a mark you set on the card. Both
   only with the PR's Auto-fix on. picked(): your pick on the card for a finding the review and your session did not
@@ -38,6 +39,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
+import teamcarry  # noqa: E402
 import threadreview  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
@@ -70,11 +72,16 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         if "found" not in listed:                         # None: no list on this Mac (nobody seen gone)
             listed["found"] = presence.sessions() if found is None else found
         return listed["found"]
+
+    def takes(repo_name, number):                         # a message for your side would go now
+        return bool(tellable(devtell.of(config, repo_name, number),
+                             ticket_sessions(config, repo_name, number, sessions(), look)))
     try:
         devtell.settle(config, now)
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
         for key in autofix.read(config):                  # all settled: the push's one command goes to your side
             pushfixes.offer(config, *thread.pr_of(key), now)
+        teamcarry.due(config, now, takes)                 # a teammate's new comment: to your side, Auto-fix on
         fixing, tells, threads = autofix.read(config), devtell.read(config), thread.read(config["state_dir"])
         for key in keys(config, fixing, tells):
             repo_name, number = thread.pr_of(key)
@@ -117,7 +124,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     push = auto and pushfixes.active(config, repo_name, number)   # your session pushes the settled fixes
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
-    target = sessions[0] if sessions and sessions[0]["messaging"] else None   # else the hook's way, at its next prompt
+    target = reachable(sessions)
     if tell.get("findings") and target:
         ids = list(tell["findings"])
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push), "findings", \
@@ -126,7 +133,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
         gone = next((one for one in sessions if one["session"] == tell.get("stopped") and one["messaging"]), None)
         return (gone, "stopped telling", devtell.stopped(repo_name, number, branch), "owed", [], False) if gone \
             else None
-    if not target or tell.get("stopped") == target["session"]:
+    if not tellable(tell, sessions):
         return None
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
@@ -136,6 +143,18 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     ids = sorted({one for item in items if item.get("kind") == thread.RESULT for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto, push), None, ids, True) if items else None
+
+
+def reachable(sessions):
+    """The ticket's own session when Claude Code's messaging reaches it, else None (the hook's way, at its next
+    prompt). sessions: ticket_sessions()'s."""
+    return sessions[0] if sessions and sessions[0]["messaging"] else None
+
+
+def tellable(tell, sessions):
+    """reachable(), unless it is the one you stopped telling: what pr-watch says by itself goes to it."""
+    target = reachable(sessions)
+    return target if target and tell.get("stopped") != target["session"] else None
 
 
 def held(tell):

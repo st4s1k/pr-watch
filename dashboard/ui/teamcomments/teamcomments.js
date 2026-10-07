@@ -1,0 +1,70 @@
+// ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
+// (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Under the
+// private review's findings, the group "From reviewers": per thread GitHub has open and you did not open, its path:line
+// (the thread on GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), Copy
+// as prompt and the status menu, which marks it here only. Your reply last: "answered, waits for <login>", muted and
+// not counted. The card's word counts the open ones with the private review's ("2 findings"); a change request outranks
+// it: amber "Changes requested by <login>" until that reviewer approves or dismisses. pr-watch never answers or resolves
+// them on GitHub. The page's esc, api, toast, threadUi and findingsUi; Copy as prompt is the page's (data-copy);
+// threadUi.bind() opens the older comments' folds as a finding's; when and the prompt's icon are props.
+const teamUi = (() => {
+  const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const threads = pr => (pr.fromReviewers || {}).threads || [];
+  const open = pr => threads(pr).filter(t => !t.mark && !t.answered);
+  const placeOf = t => `${t.path || "the PR"}${t.line ? ":" + t.line : ""}`;
+  const waitsFor = t => ([...t.comments].reverse().find(c => !c.mine) || {by: t.by}).by;   // the one you answered
+
+  function over(pr, s) {                                // s: the card's state by its review; with its teammates' say
+    const asks = (pr.fromReviewers || {}).changesRequested || [], left = open(pr);
+    if (s.kind === "reviewing" || s.kind === "queued" || !asks.length && !left.length) return s;
+    const amber = {kind: "findings", colour: "amber", rank: 0, needs: true};
+    if (asks.length) return Object.assign({}, s, amber, {word: `Changes requested by ${esc(asks.join(", "))}`});
+    const mine = s.kind === "findings" && pr.current ? ((pr.review || {}).findings || []).filter(f => !f.mark) : [];
+    return Object.assign({}, s, amber, {word: s.kind !== "findings" || s.word === findingsUi.word(mine)
+      ? findingsUi.word([...mine, ...left]) : `${s.word} · ${left.length} from reviewers`});   // a debate's word stays
+  }
+
+  // a thread's comments as a finding's replies (threadUi): the last 3, older folded
+  const comments = (pr, t, when) => threadUi.thread({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at,
+    parts: [{kind: "text", text: c.text}]}))}}, t.id, when, keyOf(pr));
+  function html(pr, when, icon = "") {                  // the group, under the private review's findings
+    if (!threads(pr).length) return "";
+    const key = keyOf(pr);
+    return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}"><div class="frow">
+      <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
+        t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}</div>
+      <div class="fside"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button>
+        <select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
+          .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select></div></div>${comments(pr, t, when)}</div>`).join("")}</div>`;
+  }
+
+  function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
+    return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: t.mark || (t.answered ? "answered" : ""),
+      problem: `A teammate's comment, from ${t.by} on GitHub (${t.url})${t.outdated ? ", on an outdated line" : ""}:\n`
+        + t.comments.map(c => `${c.by}: ${c.text}`).join("\n")}));
+  }
+  function bind(root) {                                 // the status menu: here only, kept by the server
+    root.querySelectorAll("select[data-teammark]").forEach(box => box.onchange = async () => {
+      const [repo, pr] = box.dataset.teammark.split("#");
+      box.closest(".finding").classList.toggle("marked", !!box.value);
+      const said = await api.post("/api/teamcomments/mark", {repo, pr: Number(pr), id: box.dataset.thread, mark: box.value})
+        .catch(() => ({ok: false, message: "Not marked: the dashboard did not answer"}));
+      if (!said.ok) toast(said.message || "Not marked", true);
+    });
+  }
+
+  const at = (h, m) => `2026-10-07T${h}:${m}:00Z`;
+  const said = (id, by, text, h = "14", mine = false) => ({id, by, text, at: at(h, "05"), url: `https://github.com/acme/api/pull/12#discussion_r${id}`, mine});
+  const thread = (more = {}) => Object.assign({id: "PRRT_1", path: "src/orders/OrderService.java", line: 42, outdated: false,
+    url: "https://github.com/acme/api/pull/12#discussion_r1", by: "lena", answered: false, mark: null,
+    comments: [said(1, "lena", "This runs outside the transaction: a failed save leaves the order half written.")]}, more);
+  const pr = list => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}});
+  function draw(el, {list}) { el.innerHTML = `<div class="card minecard open">${html(pr(list), stamp => stamp.slice(11, 16))}</div>`; }
+  return Object.assign(part("teamcomments", {draw, frame: "fromreviewers-frame", states: {
+    "one open comment": {list: [thread()]},
+    "answered by you, outdated": {list: [thread({outdated: true, answered: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},
+    "a long thread, older folded": {list: [thread({path: "README.md", line: null, comments: [1, 2, 3, 4, 5].map(n => said(n, n % 2 ? "lena" : "sam", `Comment ${n} of the thread.`, String(10 + n)))})]},
+    "marked done": {list: [thread({mark: "done"})]},
+  }}), {open, over, html, prompted, bind});
+})();

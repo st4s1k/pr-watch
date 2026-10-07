@@ -47,6 +47,11 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
           "review's answer; \"noted\" asks nothing. A diff never goes in the text: add --diff <file> (--diff -: "
           "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
+COMMENT = "{place}{outdated} · {what} · {url}\n{text}"
+TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
+            "asks in this checkout (or tell your user why not), run the repo's tests and stage what you changed (git "
+            "add); never commit, never push. pr-watch never answers or resolves it on GitHub: you or your user do, "
+            "there.")
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
           "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
           "ListAgents shows several rows with that name, take the one in that folder, with its [ref]. Load SendMessage "
@@ -145,11 +150,23 @@ def message_text(message):
 def carried(repo_name, number, branch, messages, auto, push=False):
     """The threads' messages to your side: the review's answers, a review's result, a mark set on the card, a debate
     gone to the person or their pick (these alone, with Auto-fix off: no "change nothing" line, the pick is their
-    say)."""
+    say), a teammate's comment on GitHub (what to do with it; only those: no finding's line, no reply command)."""
+    comments = sum(one.get("kind") == thread.COMMENT for one in messages)
+    only_comments = comments == len(messages)
     alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
-    ask = "" if alone else f"{findingwords.ask(auto, push)}\n\n"
+    ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + ([TEAMMATE] if comments else []) \
+        + ([] if only_comments else [answer(repo_name, number)])
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
-            "you.\n\n" + "\n\n".join(message_text(one) for one in messages) + f"\n\n{ask}{answer(repo_name, number)}")
+            "you.\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
+
+
+def comment(found):
+    """A teammate's comment (bin/teamcomments/ told.untold()) as a message of its thread: (who, text): "<login> on
+    GitHub", and where, whether it opens a thread, its URL, then what it says."""
+    place = (found.get("path") or "the PR") + (f":{found['line']}" if found.get("line") else "")
+    return f"{found.get('by') or 'someone'} on GitHub", COMMENT.format(
+        place=place, outdated=" (outdated)" if found.get("outdated") else "", url=found.get("url") or "",
+        what="a new thread" if found.get("opens") else "a reply in its thread", text=found.get("text") or "")
 
 
 def stopped(repo_name, number, branch):

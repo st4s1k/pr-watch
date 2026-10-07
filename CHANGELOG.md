@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session
+- **Added** Each review thread a teammate opened on a PR of yours, open on GitHub, shows on its My PRs card under
+  "From reviewers": "from lena", its line opening the thread, its last 3 comments (older folded), "outdated" when
+  GitHub says so, Copy as prompt, and a status menu that marks it here only. Read at each check for a PR that moved,
+  and every 10 minutes for one with something open.
+- **Added** Your reply last: "answered, waits for lena", muted and not counted; resolved on GitHub, it leaves the card
+  within 10 minutes.
+- **Added** The card's word counts them with the private review's open findings; a change request turns it amber,
+  "Changes requested by sam", until sam approves or dismisses. A review's lock is no change request.
+- **Added** With the PR's Auto-fix on, each new comment goes once to the PR's ticket's session: who, where, the text
+  and its link; with no session there yet, it waits for the first one. Nothing for your own comments, a thread you
+  answered or one you marked. PR Watch never answers or resolves a teammate's comment on GitHub.
+- **Changed** Copy all as prompt takes the open teammates' comments too, each with its place and link.
+
 ## v1.102.0 · 2026-10-07
 
 ### Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.

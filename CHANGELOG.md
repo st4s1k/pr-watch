@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The findings hook's test follows Auto-push and one dev session per ticket
+- **Fixed** The test that a prompt on a PR's branch hears its findings once
+  (test_sessions.Background.test_a_prompt_on_the_prs_branch_hears_its_findings_once_and_nothing_else, failing since
+  v1.97.0) now expects what the hook says on purpose: the push words, since a PR's Auto-push is on unless turned off
+  (v1.94.0), and nothing for a second session on the PR, since the first one to hear is the ticket's session (v1.98.0).
+  The hook itself was right and is unchanged.
+
 ### My PRs' switches as one flow, and Merge
 - **Changed** My PRs' header: the title and its count on one line, never wrapped, with Auto-rebase at the right end.
   Under the summary line the flow, left to right: Review (Auto review for My PRs), Fix (Enable Auto-fix), Push

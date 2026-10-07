@@ -2,9 +2,11 @@
 // (waits.ts); one the network or a Pause cut off goes on in the same session when it is green again (at most 6
 // times). Its model, effort and workflows: the dev board's for the runner's lane (state/sessions.json, read once: a
 // session keeps them to its end; "default": no --model, no --effort, Claude Code's own). Its answer, the last READY,
-// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller.
+// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller. Nothing it
+// does shows on the maintainer's screen: its prompt says so and a guard refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { SCREEN_RULE } from './screen.ts'
 import { ready, type WaitsWorld } from './waits.ts'
 
 export const MOST_CUTS = 6                          // a cut-off session goes on at most this many times
@@ -15,6 +17,7 @@ export type Settings = { model: string; effort: string; flows: string }   // as 
 export type SessionWorld = WaitsWorld & {
   lane: string                                      // '' the feature runner, bugs or tools
   held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
+  guard: string                                     // claude's --settings: screen.ts's guardSettings
   now(): Date
   settings(): Settings                              // this lane's, from runner/settings.py <lane> --says-default
   answerFile(label: string): string                 // a new answer file: sessions/<time>-<label>.txt
@@ -62,10 +65,10 @@ export const offline = (answer: string, err: string) => anyLine([answer, err], 3
 export const resultOf = (answer: string) =>
   answer.split('\n').filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
 
-// claude's arguments: the prompt, the session to go on in, the lane's model and effort
-export const claudeArgs = (prompt: string, sid: string, s: Settings) => ['-p', prompt,
+// claude's arguments: the prompt, the session to go on in, the lane's model and effort, the screen guard's settings
+export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string) => ['-p', prompt,
   ...(sid ? ['--resume', sid] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
-  ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose']
+  ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose', '--settings', guard]
 
 // The lane's settings as settings.py says them: "default" is Claude Code's own, so not passed
 export function settingsOf(said: string): Settings {
@@ -86,7 +89,7 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
   const since = sinceOf(w.now())
   const s = w.settings()
   const how = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
-  let prompt = s.flows === 'on' && label === 'build' ? `${task}\n\n${WORKFLOWS_NOTE}` : task
+  let prompt = [task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : [])].join('\n\n')
   let sid = ''
   let answer = ''
   let result = ''
@@ -95,7 +98,7 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n`)   // the dev board's Watch names it; with the lane, its
     w.started(answer)                               // "default (Opus 5.5)" finds what live.py saw (<answer>.model)
-    await w.claude(answer, label, claudeArgs(prompt, sid, s))
+    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard))
     result = resultOf(w.read(answer))
     if (result) break
     const paused = w.paused()

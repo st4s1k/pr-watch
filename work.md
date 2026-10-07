@@ -10,15 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The dev board's words follow the writing standard.** *(M · polish)* The maintainer, 2026-10-07: "you can
-   apply those standards to the mods as well and skills, their outputs or displays". Every text the board draws or
-   prints (cards, rows, the header, toasts, notifications, its /commands' output, board/*.py's lines, the runner's
-   queue.log lines the board shows) follows specs/writing-std.md: the 13 rules and the screen-text practices
-   (a control says what it does, one word for one thing everywhere, an error says what to do next, sentence case).
-   Same features and places; only words change, and a line may get shorter. A test runs the standard's sentence check
-   (over 25 words) on the board's drawn text in its gallery states. Before/after of the changed lines in the commit
-   body, so the maintainer can read them in one place.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
@@ -275,3 +266,39 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   Board 1.11.0: the board reloads by itself, no runner restart needed. Waits: the progress skill's SKILL.md in pr-watch
   (local, not in git) still looks for "the runner is NOT running", which /progress no longer says; it should look for
   "stopped since" or "not running".
+- **The dev board's words follow the writing standard.** *(M · polish)* a49061b: Every text the dev board draws or
+  prints now follows specs/writing-std.md: a stopped or stopping runner says what to do ("Start it again with
+  run-queue.sh start.", "Press Start to go on."), one wording for starting a runner on the cards, the status line and
+  /progress, active lines ("The usage gate pauses builds"), no arrow joining ideas, no stale progress.py on the cards
+  ("Not read yet."), and board/progress.py's no-node error says how to fix it. No line got longer where the board would
+  cut it. A new test (devboard/tests/writing.test.ts, tests/sentences.ts) runs the standard's sentence check, no
+  sentence over 25 words, on everything the board draws in every test state (60 to 1000 columns), its toasts, status
+  line, questions and /progress. The board reloads by itself (devboard 1.11.1); nothing waits for the runners' restart.
+  Before → after: - Runner stopped banner: "Nothing builds until run-queue.sh start." → "Start it again with
+  run-queue.sh start." - Stopping banner: "Nothing new starts until run-queue.sh start." (cut at 80 columns) → "Then
+  start it with run-queue.sh start." - Gate banner: "Builds are paused by the usage gate until about …" → "The usage
+  gate pauses builds until about …" - Stopped by you banner: "Nothing runs until Start." → "Press Start to go on." - Bug
+  runner and Tests job cards with nothing read: "progress.py says nothing of it yet" → "Not read yet." - Bug runner
+  stopped: "run-queue.sh start starts it again." → "Start it again with run-queue.sh start." - Tests job not running:
+  "run-queue.sh start starts it." → "Start it with run-queue.sh start." - Bug runner waiting: "No bug in its list. It
+  looks at main every 5 min." → "No bug queued. It looks at main every 5 min." - Tests job failed: "1 failed → 1 bug
+  item queued" → "1 failed · 1 bug item queued" - Usage with no numbers: "usage.py gave nothing" → "usage.py gave no
+  numbers yet." - Session settings: "bug runner its builds, fixes, rebases run on" → "bug runner builds, fixes, rebases
+  run on"; "tools runner work.md: its builds, fixes run on" → "tools runner builds, fixes run on" - Read error: "could
+  not read the runners' state: …" → "Could not read the runners' state: …" - Toast: "Tests failed on v1.72.3: test_x → 1
+  bug item queued" → "Tests failed on v1.72.3: test_x · 1 bug item queued" - Stop question: "Stop everything the dev
+  flow runs? Stop now: every runner session ends; a push or release under way finishes first. After the current items:
+  each loop finishes its item first. Your own sessions stay." → "Stop everything the development flow runs? Stop now:
+  every runner session ends, but a push or release under way finishes first. After the current items: everything that
+  runs finishes its item first. Your own sessions stay." - Status line: "■ stopped by you at 18:03 · Start starts it all
+  again" → "■ stopped by you at 18:03 · press Start to go on" - /progress: "(run-queue.sh start starts it)" → "(start it
+  with run-queue.sh start)" (Build, Tests, Bugs, the watchdog); "Start (run-queue.sh start) starts it all again; …" →
+  "press Start (or run-queue.sh start) to go on; …"; "/progress --since takes a time as 2026-10-07T08:00; nothing read."
+  → "Nothing read. Give --since a time like 2026-10-07T08:00."; its description "How the runners do, in plain lines:
+  released, shipped, built, tests, usage" → "How the runners do: released, running now, what needs your answer, usage" -
+  board/progress.py: "progress.py: no node that runs TypeScript (22.18 or newer); the read runs in node now
+  (devboard/progress.mjs)" → "progress.py: no node 22.18 or newer found. Install one (brew install node), then run
+  progress.py again." Kept as they are: the queue.log lines the board shows (other scripts read them word for word); "No
+  Claude session starts until Resume." and "Goes on when the health check is green." (more words would be cut at 80
+  columns); /progress's "in its list" (its approved layout); the card titles in capitals (a look, not words); "workflows
+  off" (a switch shows its state, as the gate's [on] does); the "Could not …" toasts (their error says what failed).

@@ -14,6 +14,7 @@ import { buildMinutes, shipping } from '../hooks/reader/shipping.ts'
 import { costs, stuck } from '../hooks/reader/stuck.ts'
 import { parse } from '../hooks/reader/testsjob.ts'
 import { text } from '../hooks/reader/words.ts'
+import { BUGS_BUILDING } from './fixtures.ts'
 import { at, fakeIo, STATE } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
@@ -150,19 +151,26 @@ test('a stopped bug runner is stuck, and an off one only with bugs waiting', () 
   expect(off(0)).toEqual([])
 })
 
-// The line of /progress that starts with <start>
-const said = (d: Partial<BoardData>, start: string) => text({ ...BASE, ...d }, new Date(2026, 9, 7, 10, 0)).find((l) => l.startsWith(start))
+// The line of /progress that starts with <start>, and the lines after it that go on with it (indented deeper)
+const said = (d: Partial<BoardData>, start: string) => {
+  const lines = text({ ...BASE, ...d }, 'today')
+  const at = lines.findIndex((l) => l.startsWith(start))
+  if (at < 0) return undefined
+  const end = lines.findIndex((l, i) => i > at && !l.startsWith(' '.repeat(start.length - start.trimStart().length + 1)))
+  return lines.slice(at, end < 0 ? undefined : end).join('\n')
+}
 
 test('the plain gate words say where builds pause, the gate\'s times, the last 12 h or off', () => {
   const u: Usage = { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 11, pace: '9 % behind',
     gate_points: 15, gate_on: true, gate_back: '', gate_opens: 'Sun 20:00' }
-  const usage = (change: Partial<Usage>) => said({ usage: { ...u, ...change } }, 'Usage: ')
-  const line = (pace: string, gate: string) => 'Usage: 20% of the week, ' + pace + ' of the calendar (11%; ' + gate + ').'
-  expect(usage({})).toBe(line('9 % behind', 'builds pause past 15 % ahead, no pause from Sun 20:00'))
+  const usage = (change: Partial<Usage>) => said({ usage: { ...u, ...change } }, 'Usage')!.split('\n').slice(1)
+  const week = (pace: string) => '  20 % of the week · calendar 11 % · ' + pace
+  expect(usage({})).toEqual([week('9 points behind'), '  builds pause past 15 points ahead, no pause from Sun 20:00'])   // too long for one
   expect(usage({ pace: '9 % ahead', gate_points: 0, gate_back: 'Thu 14:20' }))
-    .toBe(line('9 % ahead', 'builds pause past the calendar, on pace again about Thu 14:20, no pause from Sun 20:00'))
-  expect(usage({ pace: '9 % ahead', gate_points: 0, gate_free: true })).toBe(line('9 % ahead', "no pause in the week's last 12 h"))
-  expect(usage({ gate_points: 22, gate_on: false })).toBe(line('9 % behind', 'gate off: builds never pause (22 when on)'))
+    .toEqual([week('9 points ahead'), '  builds pause past the calendar, on pace again about Thu 14:20, no pause from Sun 20:00'])
+  expect(usage({ pace: '9 % ahead', gate_points: 0, gate_free: true })).toEqual([week('9 points ahead') + " · no pause in the week's last 12 h"])
+  expect(usage({ gate_points: 22, gate_on: false })).toEqual([week('9 points behind') + ' · gate off'])
+  expect(usage({ calendar: null })).toEqual(['  20 % of the week'])            // no calendar: no pace and no gate
 })
 
 test("the gate's pause says until when: on pace again, or the week's last 12 h when they come first", () => {
@@ -172,15 +180,21 @@ test("the gate's pause says until when: on pace again, or the week's last 12 h w
   expect(paused(log('Build paused: 95 % ... (45 % ahead). No pause from Sun 20:00. Small'))?.until).toBe('Sun 20:00')
 })
 
-test("the plain line says the bug runner's state", () => {
+test("the Bugs row says the bug runner's state, and what waits when it builds nothing", () => {
   const b: Bugs = { runner: { running: true, state: 'waiting' }, flight: null, building: null, queue: { next: [], count: 0 }, inbox: ['x'] }
-  expect(said({ bugs: b }, 'Bug runner: ')).toBe('Bug runner: waiting for a bug (it looks at main every 5 min); 1 in inbox/bugs.')
-  const off: Bugs = { ...b, runner: { running: false, state: 'off' }, inbox: [], queue: { next: [], count: 2 } }
-  expect(said({ bugs: off }, 'Bug runner: ')).toBe('Bug runner: not running (run-queue.sh start starts it); 2 bugs in its list.')
+  expect(said({ bugs: b }, '  Bugs ')).toBe('  Bugs    waiting for a bug (it looks at main every 5 min)\n          nothing in its list, 1 in the inbox')
+  const off: Bugs = { ...b, runner: { running: false, state: 'off' }, inbox: ['x', 'y'], queue: { next: [], count: 2 } }
+  expect(said({ bugs: off }, '  Bugs ')).toBe('  Bugs    not running (run-queue.sh start starts it)\n          2 in its list, 2 more in the inbox')
+  expect(said({ bugs: off, stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }, '  Bugs '))
+    .toMatch(/^  Bugs    stopped by you\n/)                                    // the board's Stop: no alarm
+  const building: Bugs = { ...b, building: { item: 'A bug.', minutes: 4, seconds: 0, note: '', label: 'build' }, flight: BUGS_BUILDING.flight }
+  expect(said({ bugs: building }, '  Bugs ')).toBe('  Bugs    A bug · 4 min\n'
+    + '          shipping Bug number 1 (abcdef1) · release: v1.72.5 · being cut, 1 of ~3 min')
 })
 
-test('the plain line says what the daily groom asks you about', () => {
-  const groom = { when: 'Mon 03:10', dropped: 1, asks: [{ list: 'queue', title: 'Maybe shipped', why: 'v1.89.0?' }] }
-  expect(said({ queue: { next: [], count: 0, parked: [], flaky: [], groom } }, 'The daily groom '))
-    .toBe('The daily groom asks you about: Maybe shipped (queue: v1.89.0?).')
+test('Needs your answer says what the daily groom asks you, the question first and then its proof', () => {
+  const groom = { when: 'Mon 03:10', dropped: 1, asks: [{ list: 'queue', title: 'Maybe shipped.', why: 'v1.89.0 has it?' },
+    { list: 'bugs', title: 'Old bug', why: 'fixed in 37281a8' }] }
+  expect(said({ queue: { next: [], count: 0, parked: [], flaky: [], groom } }, 'Needs your answer'))
+    .toBe('Needs your answer\n  1. Drop item "Maybe shipped"? v1.89.0 has it?\n  2. Drop bug "Old bug"? Fixed in 37281a8.')
 })

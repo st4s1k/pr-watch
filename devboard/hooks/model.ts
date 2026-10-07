@@ -80,7 +80,11 @@ export type Flaky = { time: string; commit: string; test: string }
 // The daily groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
-export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[]; groom?: Groom | null }
+// An item waiting for the maintainer, as written (its bold words), and what it asks (reader/parked.ts)
+export type Parked = { title: string; question: string }
+
+// `questions`: what each parked item asks, for /progress
+export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[]; groom?: Groom | null; questions?: Parked[] }
 
 export type Bugs = {
   runner: BugRunner
@@ -194,8 +198,9 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string; by?: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string }
-// `waiting`: the items it parked, under work.md's "Waiting for the maintainer"
-export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null }
+// `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null
+  questions?: Parked[] }
 
 // An inbox file a runner could not put in WORK.md: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
@@ -205,7 +210,7 @@ export type BoardData = {
   runner: Runner
   watchdog: Watchdog
   inbox: string[]
-  released?: Release[]          // new since you last looked
+  released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
   releases?: Release[]          // every release, newest first
   settled?: string[]            // parked or shipped past a flaky test, since you last looked
   building?: Building | null

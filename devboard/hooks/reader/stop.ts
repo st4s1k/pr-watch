@@ -25,12 +25,8 @@ export function quiet(data: BoardData) {
   }
 }
 
-// The stop in one plain line, for /progress
-export function stopWords(st: Stop) {
-  if (st.ended) {
-    return 'Stopped by you at ' + st.ended + ': nothing runs (the runners, the tests job, the errors loop, the health check, the '
-      + 'watchdog). Start (run-queue.sh start) starts it all again; interrupted items build again.'
-  }
-  const how = st.how === 'now' ? 'now' : 'after the current items'
-  return 'Stopping ' + how + ' (pressed at ' + st.since + ')' + (st.waits ? ': waits for ' + st.waits + '.' : '.')
+// The stop for /progress's Stop row: how, since when and what it waits for; once ended, that nothing runs
+export function stopWords(st: Stop): string[] {
+  if (st.ended) return ['by you at ' + st.ended + ': nothing runs', 'Start (run-queue.sh start) starts it all again; interrupted items build again']
+  return [(st.how === 'now' ? 'now' : 'after the current items') + ', pressed at ' + st.since + (st.waits ? ' · waits for ' + st.waits : '')]
 }

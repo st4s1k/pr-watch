@@ -32,8 +32,8 @@ test('an ask whose item was dropped by hand is not shown; one whose item is stil
     ask('tools', 'A tools item'), ask('tools', 'A parked tools item'), ask('queue', 'Shipped long ago'))), { json: false, peek: true })
   expect(titles(data.queue?.groom)).toEqual(['In the inbox', 'A bug on', 'A bug told in full first', 'A feature', 'A parked one',
     'A tools item', 'A parked tools item'])
-  const said = text(data, new Date(2026, 9, 7, 12, 0)).join('\n')    // /progress's plain lines
-  expect(said).toMatch(/The daily groom asks you about: In the inbox \(bugs: shipped\?\);/)
+  const said = text(data, 'today').join('\n')    // /progress's lines
+  expect(said).toMatch(/\n  1\. Drop bug "In the inbox"\? Shipped\?\n/)
   expect(said).not.toMatch(/Dropped by hand/)
 })
 
@@ -42,10 +42,10 @@ test('the item a runner builds keeps its ask, though its build took it out of th
   expect(titles((await queue(io, filesOf(io), 'Being built.', null)).groom)).toEqual(['Being built'])
 })
 
-test('with no ask left, the groom still says what it dropped and when, and /progress has no groom line', async () => {
+test('with no ask left, the groom still says what it dropped and when, and /progress asks nothing of it', async () => {
   const { data } = await read(world(groomed(ask('bugs', 'Dropped by hand'))), { json: false, peek: true })
   expect([data.queue?.groom?.asks, data.queue?.groom?.dropped]).toEqual([[], 1])
-  expect(text(data, new Date(2026, 9, 7, 12, 0)).join('\n')).not.toMatch(/groom asks/)
+  expect(text(data, 'today').join('\n')).not.toMatch(/Drop /)
 })
 
 test("WORK.md not read: every ask stays, as no list could say its item is gone", async () => {

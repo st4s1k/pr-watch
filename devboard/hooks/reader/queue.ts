@@ -8,6 +8,7 @@ import { iso, when } from './clock.ts'
 import { asRecord, out, readJson, splitLines, str, type Io } from './io.ts'
 import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
+import { itemsIn } from './parked.ts'
 import type { Files } from './paths.ts'
 import { tagOf } from './shipping.ts'
 
@@ -96,11 +97,12 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const text = f.work ? (await io.read(f.work)) ?? '' : await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')
   const body = section(text, 'Waiting for the maintainer')
   const waiting = body.includes('\n') ? after(body, '\n') : body
-  const parked = splitLines(waiting).filter((l) => /^(- |\d+\. )\*\*/.test(l))
-    .map((l) => after(l, ' ').replace(/\*\*(.+?)\*\*.*/, '$1'))
+  const questions = itemsIn(waiting)                        // each parked item and what it asks
+  const parked = questions.map((p) => p.title)
   const flaky = splitLines((await io.read(f.flaky)) ?? '').filter((l) => l.trim())
     .map((l) => l.trim().split(/\s+/)).slice(-5)
     .map((p) => (p.length >= 4 ? { time: p[0] + ' ' + p[1], commit: p[2]!, test: p.slice(3).join(' ') } : null))
     .filter((x) => x !== null)
-  return { next: items, count: items.length, parked, bugs, groom: await asked(io, f, text, [...titles, ...bugTitles, ...parked]), flaky }
+  return { next: items, count: items.length, parked, bugs, groom: await asked(io, f, text, [...titles, ...bugTitles, ...parked]), flaky,
+    questions }
 }

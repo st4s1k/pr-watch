@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Release notes are written to the writing-std skill.** *(S · docs)* The maintainer (2026-10-08): "I expect the
-   release notes to be in a technical understandable format as well", then "release notes should use writing-std
-   skill". runner/prompt.md step 5: the CHANGELOG section is written to the writing-std skill of the build it ships
-   (`../pr-watch-dev/skills/writing-std/SKILL.md`). Its first bullet says what changes for the user, or "Nothing
-   changes for you" for a test-only or internal fix; commands, settings, files and versions stay exact, in
-   backticks; the tag format stays. ship.py runs `../pr-watch-dev/skills/writing-std/check.py` on the section (exit 1
-   while a sentence is over 25 words) and refuses it, writing nothing and naming the line, as it does an untagged
-   bullet. Past sections are not checked. Tests: a 26-word sentence is refused, a 25-word one passes, an untagged
-   bullet is still refused. Example, settled: "### Fixed a failing test of approving again after the lock" then
-   "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
-   because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart." Once it is live,
-   the pr-watch-dev session adds one line to the format note at the top of PR Watch's CHANGELOG.md: each entry is
-   written to the writing-std skill.
-2. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
+1. **The ship's parse check can never hang a lane.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
    bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
    stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
    so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
@@ -31,7 +18,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
    once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
    no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
-3. **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
+2. **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
    Pinned: first.
    The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck,
    then "I want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you
@@ -41,23 +28,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    showed the last ship (d0828dd, Release failed, red) for hours, nothing restarted it, and the runners' planned
    restart waited behind it. Fix:
    - The board reads the running `cli.mjs ship <sha>` process (its sha and start time, as it reads a release) and
-     shows that ship, Check running since then.
+    shows that ship, Check running since then.
    - Every lane (the feature runner, the bug runner, the tools runner, the tests job, the errors and health loops)
-     and every kind of trouble gets a doctor session, as the feature runner's stop does today (same limits: at most
-     3 in 12 h per lane, no usage gate): a stop; a failed stage (check, push, release, merge, live; a release that
-     failed is fixed and cut again, not left for the next ship); a hang (a stage or session past three times its
-     usual time from the last ships and builds in queue.log, at least 10 min, with no new line from that lane): the
-     hung process found and ended, or the lane restarted. Built items are replayed, nothing is lost. The doctor
-     fixes the cause where it lies (PR Watch's scripts as an S · bug item it ships, the tools in their own repo).
-     "watchdog: <lane> <what went wrong>: <what the doctor did>" in queue.log.
+    and every kind of trouble gets a doctor session, as the feature runner's stop does today (same limits: at most
+    3 in 12 h per lane, no usage gate): a stop; a failed stage (check, push, release, merge, live; a release that
+    failed is fixed and cut again, not left for the next ship); a hang (a stage or session past three times its
+    usual time from the last ships and builds in queue.log, at least 10 min, with no new line from that lane): the
+    hung process found and ended, or the lane restarted. Built items are replayed, nothing is lost. The doctor
+    fixes the cause where it lies (PR Watch's scripts as an S · bug item it ships, the tools in their own repo).
+    "watchdog: <lane> <what went wrong>: <what the doctor did>" in queue.log.
    - The card: the stage amber, "Check · stuck 3 h 52 min (usually under 1 min) · the watchdog is on it", then for
-     an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
-     never a request to the maintainer.
+    an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
+    never a request to the maintainer.
    - The watchdog has no item to finish: it restarts itself on new files at once, so this goes live without waiting
-     for the lanes (today's restart waits for the hung lane).
+    for the lanes (today's restart waits for the hung lane).
    - The watchdog knows the maintainer's intent: runner/charter.md opens the prompt of every session the runners
-     start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
-     memory, but something a watchdog knows".
+    start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
+    memory, but something a watchdog knows".
    Tests: a failed release gets a doctor and is cut again; a ship process with no log line shows its Check running;
    a Check at 4 h is a hang and gets one doctor; a
    Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
@@ -355,3 +342,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   Claude session starts until Resume." and "Goes on when the health check is green." (more words would be cut at 80
   columns); /progress's "in its list" (its approved layout); the card titles in capitals (a look, not words); "workflows
   off" (a switch shows its state, as the gate's [on] does); the "Could not …" toasts (their error says what failed).
+- **Release notes are written to the writing-std skill.** *(S · docs)* 4ba7c87: Build sessions now write each CHANGELOG
+  section to the writing-std skill of the build they ship (runner/prompt.md step 5): the first bullet says what changes
+  for the user, or "Nothing changes for you" for a test-only or internal fix, with commands, settings, files and
+  versions exact, in backticks. ship.py runs the build's own skills/writing-std/check.py on the section
+  (runner/writingcheck.py) and refuses it while a sentence is over 25 words, writing nothing and naming the line; an
+  untagged bullet is still refused, both named at once; a missing or crashing check.py is refused and named as such;
+  past sections are not checked. Live at the next build session after the merge (prompt.md and ship.py are read at each
+  build, no restart). What waits: the pr-watch-dev session adds one line to the note at the top of PR Watch's
+  CHANGELOG.md, each entry is written to the writing-std skill.

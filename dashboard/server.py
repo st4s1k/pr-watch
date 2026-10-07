@@ -117,7 +117,8 @@ keeps it up while someone looks at it.
                            or not) rewrites it and reloads it, as does a new interval with a plist an older
                            version wrote; a new check_interval alone needs no reload. A repo's "blocker" (the old
                            Stale-main guard) is dropped.
-    POST /api/config/rollback   puts config.json.bak back (and reloads the LaunchAgent if needed)
+    GET  /api/config/undo, POST /api/config/rollback   Undo last save: what it changes back, then config.json.bak
+                           put back as listed (and the LaunchAgent reloaded if needed): dashboard/configundo.py
     POST /api/approve      {"repo", "pr", "head"}: Approve on a Ready for your approval card: your approval at that
                            head, only while it is the head the last pass found nothing outstanding in (the mark's
                            "ready"), the PR is open and a Full review. DRY_RUN=1: says what it would post.
@@ -295,6 +296,7 @@ import rebasenow  # noqa: E402
 import refs  # noqa: E402
 import reviewpress  # noqa: E402
 import runlocks  # noqa: E402
+import configundo  # noqa: E402
 import settingsread  # noqa: E402
 import setup  # noqa: E402
 import intervals  # noqa: E402
@@ -370,7 +372,7 @@ ON_REQUEST = newcode.nothing                         # main(): a request to a se
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
-              "/api/terminal/", "/api/config/rollback",   # a review session's terminal, Undo last save,
+              "/api/terminal/", "/api/config/rollback", "/api/config/undo",   # a review session's terminal, Undo,
               "/gallery", merged_api.BRANCH)           # the component gallery, Delete remote branch
 RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
@@ -1311,9 +1313,9 @@ def set_at_once(request, by):
 
 def apply_config(raw, check_only, request=None, remote=False, by=None):
     broken = prwatch.config_broken()
-    if broken and by != "dashboard: Undo last save":     # Settings showed no form of it: a Save would write defaults
+    if broken and by != configundo.BY:                   # Settings showed no form of it: a Save would write defaults
         return {"ok": False, "errors": {"_": f"{broken}: Undo last save, or fix it by hand first"}, "config": raw}
-    before = None if check_only or by == "dashboard: Undo last save" or not config_exists() else settings_now()
+    before = None if check_only or by == configundo.BY or not config_exists() else settings_now()
     ask = before and workerask.question(before, prwatch.at_once_raised(before, raw))   # more workers: asks first
     if ask and not (request or {}).get("ack"):
         return {"ok": False, "ask": ask, "errors": {}, "config": raw}
@@ -1362,17 +1364,6 @@ def session_hook(config):
     return {"added": "session hook added to ~/.claude/settings.json", "removed": "session hook removed from "
             "~/.claude/settings.json"}.get(status_text, "session hook " + status_text) + \
         (f" (backup: {backup})" if backup else "")
-
-
-def rollback_config(request=None):
-    backup = prwatch.config_path() + ".bak"
-    if not os.path.exists(backup):
-        return {"ok": False, "message": "no previous version to restore"}
-    with open(backup) as source:
-        previous = json.load(source)
-    result = apply_config(previous, check_only=False, request=request, by="dashboard: Undo last save")
-    result["message"] = "previous config restored" if result["ok"] else "the previous config no longer validates"
-    return result
 
 
 # ---------- team presets: a team's repos with their switches, in one go ----------
@@ -2626,6 +2617,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, menu_summary())
         elif path == "/api/config":
             self.send(200, settingsread.answer(settings_now()))
+        elif path == "/api/config/undo":
+            self.send(200, configundo.preview(settings_now()["state_dir"]))
         elif path == "/api/refs":
             self.send(200, {"repos": refs.status(settings_now())})
         elif path == "/api/presets":
@@ -2706,7 +2699,7 @@ class Handler(BaseHTTPRequestHandler):
                     result = apply_config(request.get("config") or {}, bool(request.get("check")), request,
                                           remote=self.remote)
                 else:
-                    result = rollback_config(request)
+                    result = configundo.rollback(request, apply_config)
             except Exception as failure:
                 if not isinstance(failure, AgentNotLoaded):
                     report("settings", "error", f"Settings save failed: {failure}", traceback.format_exc(),

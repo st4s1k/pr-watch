@@ -50,10 +50,14 @@ key in `config.json`, its default and its rule.
 - A Save with a problem saves nothing: it opens the section of the first field to fix, with the cursor in it, and
   names them all at the top.
 - Save also checks GitHub: every repo must be readable with `gh`, and `gh` must be logged in as your login.
-  **Check** does the same without saving.
+  **Check GitHub access** does the same without saving, and says what it read ("3 repos and your login read: all
+  good") or the first problem.
 - **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty
   goes back to it (in grey). Only your login and the repos are required.
-- It keeps the previous version as `config.json.bak`: **Undo last save** puts it back.
+- It keeps the previous version as `config.json.bak`: **Undo last save** lists only what it would change back, each
+  setting as Settings names it with its value now → the one it goes back to ("Checking · Check PRs every: 1 min →
+  5 min", "Repos: + web, − auth"), and which save it undoes; it changes nothing until you press the red **Undo these
+  changes**. With nothing to undo it is greyed, and its hover says why.
 - It reloads the watcher only when Manual is switched on or off, or the state folder or LaunchAgent name changes.
 
 **A `config.json` that does not read** (a typo by hand) does not take the dashboard down. Its red line says what is
@@ -61,7 +65,8 @@ wrong ("config.json does not parse: line 12: …") and that nothing is checked u
 Settings** and **Undo last save**; Errors has one critical record until then. Settings shows only that problem, no
 form. A save over it keeps the broken file as `config.json.broken`; updates wait until it reads.
 
-The bar also has **Take the tour**, **Re-run setup** and, in the app, **Uninstall PR Watch…**.
+The sidebar ends with **Take the tour**, **Re-run setup**, a line, then **Uninstall** (on the Mac only), which says
+what it stops and removes and asks first. On a phone they end the list of sections.
 
 ## The keys
 

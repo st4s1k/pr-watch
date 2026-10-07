@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import plistlib
+import re
 import shutil
 import socket
 import subprocess
@@ -1371,7 +1372,9 @@ class BrokenConfig(unittest.TestCase):
         code, answer = api.call("/api/config", {"config": self.good})
         self.assertEqual(code, 400, "Settings showed no form of it: a Save would write over it")
         self.assertIn("Undo last save", answer["errors"]["_"])
-        code, answer = api.call("/api/config/rollback", {})
+        code, said = api.call("/api/config/undo")             # Undo last save's list: the file that does not read
+        self.assertEqual((code, said["changes"], said["broken"]), (200, [], problem["text"]))
+        code, answer = api.call("/api/config/rollback", {"mark": said["mark"]})
         self.assertEqual((code, answer["ok"]), (200, True), answer)
         self.assertEqual(json.loads(box.read("config.json"))["repos"], self.good["repos"])
         self.assertIn('"repos",', box.read("config.json.broken"), "the hand edit is kept apart")
@@ -1381,6 +1384,21 @@ class BrokenConfig(unittest.TestCase):
                         "it reads again (no check ran yet: no cards to wait for)")
         [record] = [record for message, record in errors(box).items() if message.startswith("Config: config.json")]
         self.assertTrue(record["recoveredAt"], "closed once it reads again")
+        code, said = api.call("/api/config/undo")
+        self.assertEqual((said["changes"], said["why"]), ([], "The last save changed nothing that is still different."))
+        with open(box.config + ".bak", "w") as out:          # Undo last save applies exactly what its list says
+            json.dump(dict(json.loads(box.read("config.json")), title="Before", errors={"still_failing_minutes": 47}), out)
+        code, said = api.call("/api/config/undo")
+        self.assertEqual([change["key"] for change in said["changes"]], ["errors.still_failing_minutes", "title"])
+        code, answer = api.call("/api/config/rollback", {"mark": "an older list"})
+        self.assertEqual((code, answer["ok"]), (400, False), "config.json moved since the list: nothing restored")
+        code, answer = api.call("/api/config/rollback", {"mark": said["mark"]})
+        self.assertEqual((code, answer["ok"]), (200, True), answer)
+        saved = json.loads(box.read("config.json"))
+        self.assertEqual((saved["title"], saved["errors"]["still_failing_minutes"]), ("Before", 47))
+        logged = [line for line in box.read("state/settings.log").splitlines() if " config changed: " in line][-1]
+        self.assertEqual(re.findall(r"(?:changed: |, )([\w.]+): ", logged), ["errors.still_failing_minutes", "title"],
+                         "settings.log names the same keys, and nothing else")
 
     def test_without_a_backup_the_defaults_and_fix_by_hand(self):
         box = self.box

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.0 · 2026-10-07
 
 ### The logs are one sheet of the dashboard: Events, Activity and Errors
 - **Changed** **Logs** in the tabs row (and the menu-bar panel's Logs, View → Logs ⌘L) opens one sheet on the

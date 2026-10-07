@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.96.1 · 2026-10-07
 
 ### After an update the dashboard server runs the new code, never a mix
 - **Fixed** After an update, the dashboard and the review timer no longer run old code against the new files ("No

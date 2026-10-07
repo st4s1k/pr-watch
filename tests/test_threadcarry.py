@@ -85,7 +85,7 @@ class Carry(unittest.TestCase):
     def due(self, at, found=None):
         started = []
         threadcarry.due(self.config, at, start=lambda *pr: started.append(pr),
-                        found=self.found if found is None else found, look=self.look)
+                        found=self.found if found is None else found, look=self.look, start_dev=lambda *pr: None)
         return started
 
     # ---------- which session ----------

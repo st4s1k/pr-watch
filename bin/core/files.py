@@ -91,6 +91,14 @@ def read_tables(path):
     return {key: value for key, value in data.items() if isinstance(value, dict)} if isinstance(data, dict) else {}
 
 
+def put_key(path, key, value):
+    """One entry of such a file replaced by `value` (None: it goes), under its lock."""
+    with locked(path):
+        data = read_tables(path)
+        data.pop(key, None)
+        write_json(path, {**data, **({key: value} if value else {})})
+
+
 def drop_keys(path, keys):
     """The entries of these keys go from such a file, under its lock. Returns the keys dropped."""
     if not keys or not os.path.exists(path):

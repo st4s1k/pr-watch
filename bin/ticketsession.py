@@ -46,11 +46,7 @@ def read(config):
 
 def change(config, key, value):
     """One ticket's record replaced by `value` (None: none), under its file's lock."""
-    with files.locked(path(config)):
-        data = read(config)
-        data.pop(key, None)
-        data.update({key: value} if value else {})
-        prwatch.write_json(path(config), data)
+    files.put_key(path(config), key, value)
 
 
 def drop(config, keys):

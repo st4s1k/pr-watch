@@ -1,6 +1,6 @@
 // ---------- What waits for your call, plainly: on its My PRs card, in the page's header and the menu-bar panel ----------
-// A call (bin/needsyou.py: a card's pr.calls) is a finding gone to you or a push of the settled fixes held by what
-// only you can clear. Its card ends its first line with an amber "needs your call" (· 2 for more), opens, and comes
+// A call (bin/needsyou.py: a card's pr.calls) is a finding gone to you, a push of the settled fixes held by what
+// only you can clear, or a dev session Auto-fix could not start (bin/devstart.py). Its card ends its first line with an amber "needs your call" (· 2 for more), opens, and comes
 // first in My PRs (order()); the header's "Needs you · 2" goes to the first of them (#my-prs/<repo>/<n>), the panel's
 // to the same card in the dashboard (at(): the address of a hash where it is drawn). The page's recency and esc.
 const needsYouUi = (() => {

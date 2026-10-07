@@ -180,9 +180,9 @@ keeps it up while someone looks at it.
                            also removes config.json, the state folder and the app's logs; inApp: the page runs in
                            the app, which quits by itself. Its answer's "left" lists what still runs (empty:
                            nothing); after it, this server stops.
-    POST /api/terminal/open {"repo", "pr", "cols", "rows"}: Open terminal on a card: that PR's background review
-                           session (tmux attach, bin/terminal.py) on a pseudo-terminal here, its output streamed as
-                           the answer (X-Terminal-Id names it) until the page closes it or the session ends. A PR
+    POST /api/terminal/open {"repo", "pr", "cols", "rows", "dev"}: Open terminal on a card: that PR's background
+                           review session (dev: Auto-fix's, dashboard/termsession.py; tmux attach) on a pseudo-terminal
+                           here, its output streamed (X-Terminal-Id names it) until the page closes it or it ends. A PR
                            whose window has closed: its latest session started again with its memory
                            (background.reopen(), X-Terminal-Reopened 1); 404 saying why when there is nothing to
                            open. X-Terminal-Note: "Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)"
@@ -295,6 +295,7 @@ import skillsync  # noqa: E402
 import stream  # noqa: E402
 import sessionsheet  # noqa: E402
 import terminal  # noqa: E402
+import termsession  # noqa: E402
 import update  # noqa: E402
 import updaterestart  # noqa: E402
 import watched  # noqa: E402
@@ -2647,21 +2648,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, {"ok": False, "message": "which PR?"})
             return
         config = settings_now()
-        session = background.listing(config).get("sessions", {}).get(f"{repo}#{number}")
-        reopened = not session or not background.alive(session["name"])
-        if reopened:                                     # its window closed: its latest session, with its memory
-            try:
-                session = {"name": background.reopen(config, repo, number)}
-            except background.Nothing as why:
-                self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to reopen: {why}"})
-                return
-            except Exception as failure:
-                report("terminal", "error", f"{repo} #{number}: the session did not reopen: {failure}",
-                       traceback.format_exc())
-                self.send(500, {"ok": False, "message": f"The session did not reopen: {prwatch.one_line(failure, 200)}"})
-                return
-            session["attach"] = background.attach_command(session["name"])
-        record = background.latest(config, repo, number) or {}
+        try:                                             # its window, else its latest session with its memory
+            session, reopened, record = termsession.pick(config, repo, number, bool(request.get("dev")))
+        except background.Nothing as why:
+            self.send(404, {"ok": False, "message": f"{repo} #{number}: nothing to reopen: {why}"})
+            return
+        except Exception as failure:
+            report("terminal", "error", f"{repo} #{number}: the session did not reopen: {failure}",
+                   traceback.format_exc())
+            self.send(500, {"ok": False, "message": f"The session did not reopen: {prwatch.one_line(failure, 200)}"})
+            return
         note = background.note_of(record, head_now(repo, number),
                                   pushes_since(repo, number, record.get("startedAt")))
         try:

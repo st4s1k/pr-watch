@@ -555,6 +555,26 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
   changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
   the ticket automatically without token usage from the subtask in the PR title?"
+- **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
+  gone to you) and no session on its ticket (the rule above; its own not seen gone), PR Watch starts one
+  (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of the PR's branch, of PR Watch's own clone
+  (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never your checkout or repos[].folder), in a
+  window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
+  findings in its first prompt. It runs as a session you open (your settings and permission rules, edits in its
+  worktree without asking) and, being the first on the ticket, becomes the ticket's session: it debates, fixes and
+  pushes per Auto-fix's rules. One start per ticket, in a process of its own; at most 3 of them run or start at once;
+  one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
+  started ABC-123's session · fixing f1, f2" with Open terminal (its window here); one it cannot start (no clone, 3
+  running, the branch gone, Claude Code not logged in, a session that ends within 2 min or before the ticket kept it)
+  says why in amber and is a call ("needs your call", notified once per reason), tried again 10 min later; a session
+  that comes meanwhile clears it. One that ends later is said once; the ticket then asks which session is next and
+  nothing starts again by itself. Its worktree
+  stays while the PR is open (a next start takes it up, staged work and all) and goes once it is merged or closed. It
+  is yours, not a review pass: not on the Sessions sheet, never rogue. The page grows by about 2 KB for it (the line's
+  states, their gallery states): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-07), on a card with Auto-fix on, a grey "No Claude session on <branch>: the next one
+  you open there is told at its first prompt" and nothing happening: "also again unclear ... autofix is on, no
+  terminal session, no communication seems to be going on", then "queue it".
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs

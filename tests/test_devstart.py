@@ -1,0 +1,379 @@
+"""Auto-fix starts the ticket's dev session itself when none exists (bin/devstart.py, bin/devhands.py): with a PR's
+Auto-fix on, open findings and nobody on its ticket, PR Watch starts a Claude session in a worktree of its own of the
+PR's branch, told the findings, and the card says so with Open terminal; one already on the ticket is told instead; a
+start that cannot be made is an amber "needs your call" with its reason. The maintainer (2026-10-07), on a card with
+Auto-fix on and nothing happening: "autofix is on, no terminal session, no communication seems to be going on". No
+sandbox: temporary folders, a fake session list, fake hands for git and tmux (one test makes a real worktree of a
+local clone), the clock given; Jira is never asked."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import autofix  # noqa: E402
+import background  # noqa: E402
+import devhands  # noqa: E402
+import devstart  # noqa: E402
+import devtell  # noqa: E402
+import needsyou  # noqa: E402
+import selfreview  # noqa: E402
+import threadcard  # noqa: E402
+import threadcarry  # noqa: E402
+import ticketroot  # noqa: E402
+import ticketsession  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
+RETRY = "feature/ABC-121-retry"                        # a subtask of the story ABC-120
+
+
+def session(name, cwd, sid=None, **more):
+    return dict({"pid": 1000 + sum(map(ord, name)), "session": sid or f"id-{name}", "name": name, "cwd": cwd,
+                 "busy": False, "tmux": "", "pr_watch": False, "headless": False, "messaging": True,
+                 "since": "2026-10-07T08:00:00Z"}, **more)
+
+
+class FakeHands:
+    """devhands.Hands' steps, as said: `fail` names the step that is refused; a window launched runs (`alive`)."""
+
+    def __init__(self, fail=None, why="no clone of api here: gh: repository not found", alive=None, meanwhile=None):
+        self.fail, self.why, self.launched, self.alive = fail, why, [], alive if alive is not None else set()
+        self.meanwhile = meanwhile or (lambda: None)       # what happens while the worktree is made
+
+    def refuse(self, step):
+        if self.fail == step:
+            raise devhands.Refused(self.why)
+
+    def ready(self, config, now):
+        self.refuse("ready")
+
+    def worktree(self, config, repo, number, branch):
+        self.refuse("worktree")
+        self.meanwhile()
+        return devhands.worktree_path(config, repo["name"], number)
+
+    def launch(self, config, repo, window, where, session_id, name, text):
+        self.refuse("launch")
+        self.alive.add(window)
+        self.launched.append({"window": window, "where": where, "session": session_id, "name": name, "text": text})
+
+
+class DevStart(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.alive = set()                                  # the windows that run: a fake tmux, never this Mac's
+        for target, name, value in ((ticketroot, "spawn", mock.Mock(side_effect=AssertionError("Jira asked"))),
+                                    (needsyou, "announce", mock.Mock()),
+                                    (devstart.prwatch, "report", mock.Mock(side_effect=AssertionError("reported"))),
+                                    (background, "server_of", lambda name: background.SERVER if name in self.alive
+                                     else None),
+                                    (background, "dead", lambda name, server=None: None),
+                                    (background, "alive", lambda name: name in self.alive),
+                                    (background, "kill", lambda name: self.alive.discard(name))):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "tickets_dir": os.path.join(self.tmp, "tickets"),
+                       "reference_repos": [], "auto_review": {}, "auto_fix": {"on": True},
+                       "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
+        os.makedirs(self.config["state_dir"])
+        story = os.path.join(self.config["tickets_dir"], "api", "ABC-100", "ABC-120")
+        os.makedirs(story)
+        for key in ("ABC-120", "ABC-121"):
+            open(os.path.join(story, f"{key}.xml"), "w").close()
+        self.save(199)
+        self.where = devhands.worktree_path(self.config, "api", 199)
+        self.found, self.started = [], []
+
+    def save(self, number, branch=RETRY, on=True):
+        review = {"head": "1" * 40, "branch": branch, "title": "Retry the upload", "findings": [
+            {"id": "f1", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": ""},
+            {"id": "f2", "file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": ""}]}
+        os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", number)), exist_ok=True)
+        with open(selfreview.record_path(self.config, "api", number), "w") as out:
+            json.dump(review, out)
+        autofix.put(self.config, "api", number, on, "test")
+
+    def look(self, folder):
+        return {"/work/api": ("api", RETRY), "/work/api-main": ("api", "main"),
+                self.where: ("api", RETRY)}.get(folder, (None, ""))
+
+    def due(self, at=T0):
+        return devstart.due(self.config, at, lambda: self.found, self.look,
+                            start=lambda *pr: self.started.append(pr))
+
+    def tell(self, number=199):
+        """The card's telling line, as the page gets it."""
+        review = selfreview.read(self.config, "api", number)
+        with mock.patch.object(threadcard.ticketsession.devsession, "place", side_effect=lambda c, f: self.look(f)):
+            shown = threadcard.of(self.config, "api", number, review, lambda: self.found, T0)
+        return (shown or {}).get("tell")
+
+    # ---------- it starts one ----------
+
+    def test_with_nobody_on_the_ticket_it_starts_one_in_its_own_worktree_and_the_card_says_so(self):
+        self.found = [session("main", "/work/api-main")]             # in the repo, on another branch: not the ticket's
+        self.assertEqual(self.due(), ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
+        self.assertEqual(self.started, [("api", 199)])
+        self.assertEqual(self.tell()["state"], "starting", "at once: the card says what is coming")
+        hands = FakeHands()
+        self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (True, "started ABC-120's session"))
+        launched = hands.launched[0]
+        self.assertEqual((launched["window"], launched["where"], launched["name"]),
+                         ("pr-watch+dev-api-199", self.where, "ABC-120 · Auto-fix"))
+        self.assertFalse(launched["window"].startswith(background.PREFIX), "a review's name would make it pr-watch's")
+        self.assertIn("never the person's own checkout", launched["text"])
+        self.assertIn("2 open findings of the private review at 1111111.", launched["text"])
+        told = devtell.of(self.config, "api", 199)["told"]
+        self.assertEqual((told["session"], told["status"], told["ids"]), (launched["session"], "prompt", ["f1", "f2"]))
+        tell = self.tell()
+        self.assertEqual((tell["state"], tell["ticket"], tell["ids"]), ("started", "ABC-120", ["f1", "f2"]))
+        self.assertIn("Auto-fix started ABC-120's session", self.actions())
+
+    def test_the_session_it_started_becomes_the_tickets_and_is_not_told_the_findings_twice(self):
+        hands = FakeHands(alive=self.alive)
+        self.due()
+        devstart.run(self.config, "api", 199, T0, hands)
+        sid = hands.launched[0]["session"]
+        self.found = [session("ABC-120 · Auto-fix", self.where, sid=sid)]
+        sent = []
+        threadcarry.run(self.config, "api", 199, T0 + timedelta(minutes=1), send=lambda c, t, x: sent.append(x)
+                        or ("sent", ""), found=self.found, look=self.look)
+        self.assertEqual(sent, [], "its first prompt carried them")
+        self.assertEqual(self.tell()["state"], "started", "the one told is that session")
+        self.assertEqual(self.tell()["session"], sid)
+        self.assertTrue(devtell.told_it(self.config, "api", 199, sid), "the hook at its first prompt adds nothing")
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [])
+        self.assertEqual(self.started, [("api", 199)], "never a second one")
+
+    def test_one_already_on_the_ticket_is_told_instead(self):
+        self.found = [session("API-12", "/work/api")]
+        self.assertEqual(self.due(), [])
+        self.assertEqual(self.started, [])
+        sent = []
+        threadcarry.run(self.config, "api", 199, T0, send=lambda c, t, x: sent.append(t["name"]) or ("sent", ""),
+                        found=self.found, look=self.look)
+        self.assertEqual(sent, ["API-12"])
+        self.assertEqual(self.tell()["state"], "telling")
+
+    def test_with_auto_fix_off_or_nothing_open_nothing_starts(self):
+        autofix.put(self.config, "api", 199, False, "test")
+        self.assertEqual((self.due(), self.started), ([], []))
+        autofix.put(self.config, "api", 199, True, "test")
+        with mock.patch.dict(self.config, auto_fix={"on": False}):
+            self.assertEqual((self.due(), self.started), ([], []), "Enable Auto-fix off")
+        review = selfreview.read(self.config, "api", 199)
+        for item in review["findings"]:
+            item["mark"] = "not relevant"
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(review, out)
+        self.assertEqual((self.due(), self.started), ([], []), "nothing left open")
+
+    def test_a_start_is_claimed_once_per_ticket(self):
+        self.save(200, "feature/ABC-120-docs")                       # the story's own branch: the same ticket
+        self.due()
+        self.assertEqual(self.started, [("api", 199)], "one start for the ticket, not one per PR")
+        self.due(T0 + timedelta(minutes=5))
+        self.assertEqual(self.started, [("api", 199)], "still starting")
+        self.due(T0 + devstart.STARTING + timedelta(minutes=1))
+        self.assertEqual(len(self.started), 2, "a start that never finished is over: tried again")
+
+    # ---------- it cannot ----------
+
+    def test_a_start_that_fails_needs_your_call_with_its_reason_and_is_tried_again_later(self):
+        self.due()
+        self.assertEqual(devstart.run(self.config, "api", 199, T0, FakeHands("worktree")),
+                         (False, "no clone of api here: gh: repository not found"))
+        calls = needsyou.of(self.config, "api", 199)
+        self.assertEqual([call["text"] for call in calls],
+                         ["Auto-fix could not start ABC-120's session: no clone of api here: gh: repository not found"])
+        needsyou.announce.assert_called_once_with(self.config, "api", 199)
+        tell = self.tell()
+        self.assertEqual((tell["state"], tell["why"]),
+                         ("start failed", "no clone of api here: gh: repository not found"))
+        self.assertEqual(devtell.of(self.config, "api", 199), {}, "nothing told")
+        self.due(T0 + timedelta(minutes=5))
+        self.assertEqual(len(self.started), 1, "not every turn")
+        self.due(T0 + devstart.AGAIN + timedelta(minutes=1))
+        self.assertEqual(len(self.started), 2, "tried again")
+
+    def test_a_window_that_did_not_start_untells_the_findings(self):
+        self.due()
+        ok, why = devstart.run(self.config, "api", 199, T0, FakeHands("launch", "tmux: no server"))
+        self.assertEqual((ok, why), (False, "tmux: no server"))
+        self.assertEqual(devtell.of(self.config, "api", 199).get("told"), None)
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("told") or {}, {}, "Send is back for them")
+
+    def test_three_running_or_starting_are_the_limit_and_a_reason(self):
+        for n, (ticket, state) in enumerate((("ABC-1", "started"), ("ABC-2", "started"), ("ABC-3", "starting"))):
+            self.alive.add(f"pr-watch+dev-api-{n}")
+            devstart.change(self.config, ticket, {"pr": f"api#{n}", "state": state, "at": "2026-10-07T08:55:00Z",
+                                                  "tmux": f"pr-watch+dev-api-{n}", "session": f"s{n}"})
+        self.due()
+        self.assertEqual(self.started, [], "decided at the claim, not in each start's process")
+        kept = devstart.read(self.config)["ABC-120"]
+        self.assertEqual((kept["state"], kept["why"]), ("failed", "3 sessions Auto-fix started run already: end one, "
+                                                                  "or open one yourself on ABC-120"))
+        needsyou.announce.assert_called_once_with(self.config, "api", 199)
+        devstart.change(self.config, "ABC-3", None)
+        self.due(T0 + devstart.AGAIN + timedelta(minutes=1))
+        self.assertEqual(self.started, [("api", 199)], "a slot freed: tried again")
+
+    def test_a_start_that_finds_a_session_of_yours_on_the_ticket_by_then_stops_quietly(self):
+        self.due()
+        meanwhile = lambda: ticketsession.change(self.config, "ABC-120", {"session": "id-API-12", "name": "API-12"})
+        hands = FakeHands(meanwhile=meanwhile)
+        self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (False, "no longer wanted"))
+        self.assertEqual(hands.launched, [])
+        self.assertEqual(devstart.read(self.config), {}, "no call: nothing failed")
+        self.assertEqual(devtell.of(self.config, "api", 199), {}, "nothing told")
+        needsyou.announce.assert_not_called()
+
+    def test_a_session_that_comes_meanwhile_clears_the_call(self):
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands("ready", "Claude Code is not logged in"))
+        self.assertEqual(len(needsyou.of(self.config, "api", 199)), 1)
+        self.found = [session("API-12", "/work/api")]
+        self.due(T0 + timedelta(minutes=1))
+        self.assertEqual(needsyou.of(self.config, "api", 199), [])
+
+    # ---------- its end ----------
+
+    def test_a_session_that_ends_at_once_is_a_failed_start_its_findings_untold_and_its_call_notified(self):
+        self.due()
+        hands = FakeHands(alive=self.alive)
+        devstart.run(self.config, "api", 199, T0, hands)
+        sid = hands.launched[0]["session"]
+        ticketsession.change(self.config, "ABC-120", {"session": sid, "name": "ABC-120 · Auto-fix"})   # seen once
+        with mock.patch.object(background, "dead", return_value="exited with status 1"):
+            said = devstart.due(self.config, T0 + timedelta(minutes=1), lambda: None)
+        self.assertEqual(self.alive, set(), "its window, kept for its last screen, closes")
+        self.assertEqual(said, ["api#199: the session Auto-fix started for ABC-120 ended (exited with status 1)"])
+        kept = devstart.read(self.config)["ABC-120"]
+        self.assertEqual((kept["state"], kept["why"]), ("failed", "its session ended at once (exited with status 1)"))
+        self.assertEqual(ticketsession.read(self.config), {}, "else the card would ask which session is next")
+        self.assertEqual(devtell.of(self.config, "api", 199).get("told"), None, "the findings it carried are untold")
+        needsyou.announce.assert_called_once_with(self.config, "api", 199)
+        self.assertEqual(needsyou.of(self.config, "api", 199)[0]["text"],
+                         "Auto-fix could not start ABC-120's session: its session ended at once (exited with status 1)")
+
+    def test_one_that_ends_before_the_ticket_kept_it_failed_and_a_later_end_is_said(self):
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        self.alive.clear()
+        devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)   # never seen running: however late
+        self.assertEqual(devstart.read(self.config)["ABC-120"]["state"], "failed")
+        kept = dict(devstart.read(self.config)["ABC-120"], state="started", session="s9", tmux="pr-watch+dev-api-199",
+                    at="2026-10-07T09:00:00Z")
+        devstart.change(self.config, "ABC-120", kept)
+        ticketsession.change(self.config, "ABC-120", {"session": "s9", "name": "ABC-120 · Auto-fix"})
+        devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)   # its window is gone, the ticket's for long
+        self.assertEqual(devstart.read(self.config)["ABC-120"]["state"], "ended")
+        self.assertEqual(self.due(T0 + timedelta(hours=2)), [], "an ended one is not started again by itself")
+        self.assertEqual(self.started, [("api", 199)])
+
+    def test_open_terminal_opens_its_window_while_it_runs(self):
+        self.assertIsNone(devstart.window(self.config, "api", 199))
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        self.assertEqual(devstart.window(self.config, "api", 199)["name"], "pr-watch+dev-api-199")
+        self.alive.clear()
+        self.assertIsNone(devstart.window(self.config, "api", 199))
+
+    def test_a_merged_pr_drops_its_start_but_never_a_running_session(self):
+        devstart.change(self.config, "ABC-120", {"pr": "api#199", "state": "failed", "at": "2026-10-07T08:00:00Z",
+                                                 "why": "x"})
+        devstart.drop(self.config, ["api#199"])
+        self.assertEqual(devstart.read(self.config), {})
+        devstart.change(self.config, "ABC-120", {"pr": "api#199", "state": "started", "at": "2026-10-07T08:00:00Z",
+                                                 "tmux": "pr-watch+dev-api-199", "session": "s1"})
+        devstart.drop(self.config, ["api#199"])
+        self.assertTrue(devstart.read(self.config)["ABC-120"]["gone"], "the ticket's: its other PRs")
+
+    def test_the_threads_turn_starts_it_and_a_merged_pr_forgets_it(self):
+        started = []
+        said = threadcarry.due(self.config, T0, start=lambda *pr: None, found=self.found, look=self.look,
+                               start_dev=lambda *pr: started.append(pr))
+        self.assertEqual(started, [("api", 199)])
+        self.assertIn("api #199: Auto-fix starts ABC-120's session (nobody was on it)", said)
+        threadcarry.forget(self.config, [{"name": "api", "mine": []}])
+        self.assertEqual(devstart.read(self.config), {}, "merged or closed: its start goes")
+
+    def actions(self):
+        try:
+            with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
+                return source.read()
+        except OSError:
+            return ""
+
+
+class Worktree(unittest.TestCase):
+    """The real git steps on a local clone: never your checkout, on the PR's branch tracking origin's, taken up again
+    with what it has staged."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude"),
+                                               "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                                               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.config = {"state_dir": os.path.join(self.tmp, "state")}
+        os.makedirs(os.path.join(self.tmp, "claude"))           # trust() marks the worktree in its .claude.json
+        origin, work = os.path.join(self.tmp, "origin.git"), os.path.join(self.tmp, "work")
+        self.git(self.tmp, "init", "--quiet", "--bare", origin)
+        self.git(self.tmp, "clone", "--quiet", origin, work)
+        with open(os.path.join(work, "a.txt"), "w") as out:
+            out.write("one\n")
+        self.git(work, "add", "a.txt")
+        self.git(work, "commit", "--quiet", "-m", "one")
+        self.git(work, "push", "--quiet", "origin", f"HEAD:{RETRY}")
+        self.clone = os.path.join(self.config["state_dir"], "checkouts", "api")
+        self.git(self.tmp, "clone", "--quiet", origin, self.clone)
+        checkout = mock.patch.object(background, "checkout", return_value=self.clone)
+        checkout.start()
+        self.addCleanup(checkout.stop)
+
+    def git(self, folder, *args):
+        subprocess.run(["git", "-C", folder, *args], check=True, capture_output=True)
+
+    def test_it_is_made_on_the_branch_tracking_origin_and_taken_up_again_with_what_it_staged(self):
+        hands = devhands.Hands()
+        repo = {"name": "api", "repo": "acme/api", "host": "github.com", "folder": os.path.join(self.tmp, "work")}
+        where = hands.worktree(self.config, repo, 199, RETRY)
+        self.assertIsNone(background.checkout.call_args.args[1]["folder"], "PR Watch's own clone, never your folder")
+        self.assertEqual(where, os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-199"))
+        upstream = subprocess.run(["git", "-C", where, "rev-parse", "--abbrev-ref", "@{upstream}"],
+                                  capture_output=True, text=True).stdout.strip()
+        self.assertEqual(upstream, f"origin/{RETRY}")
+        with open(os.path.join(where, "a.txt"), "a") as out:
+            out.write("fixed\n")
+        self.git(where, "add", "a.txt")
+        self.assertEqual(hands.worktree(self.config, repo, 199, RETRY), where)
+        staged = subprocess.run(["git", "-C", where, "diff", "--cached", "--name-only"], capture_output=True,
+                                text=True).stdout.split()
+        self.assertEqual(staged, ["a.txt"], "a next start keeps what it staged")
+        with self.assertRaises(devhands.Refused) as gone:
+            hands.worktree(self.config, repo, 200, "feature/ABC-999-gone")
+        self.assertEqual(str(gone.exception), "the branch feature/ABC-999-gone is gone from GitHub")
+        devhands.drop_worktree(self.config, "api", 199)
+        self.assertFalse(os.path.exists(where), "merged or closed: it goes")
+
+
+if __name__ == "__main__":
+    unittest.main()

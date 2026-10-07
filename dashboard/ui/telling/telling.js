@@ -6,7 +6,9 @@
 // click: "this is error prone"). When the ticket's own ends, the line says so and asks which one is next. Shown while
 // the PR's Auto-fix is on or something was told (dashboard/threadcard.py); the card leaves an empty .tellline with
 // data-tell (slot()). With none on the ticket the line is not drawn: note() says next to Auto-fix what waits for one,
-// and who is in the repo on another branch. The page's act and esc.
+// and who is in the repo on another branch. With the PR's Auto-fix on, PR Watch starts one (bin/devstart.py): the line
+// says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal (its window here), or in amber why it
+// could not (also a "needs your call" on the card). The page's act, esc and openTerminal.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
@@ -22,9 +24,14 @@ const tellingUi = (() => {
     "no messaging": t => html`${who(t)} on ${t.branch} has no session messaging (an older Claude Code): it is told at its next prompt`,
     ended: t => `${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ` + (t.also.length
       ? "you pick the next one" : `you open one on ${about(t)} and pick it here`),
+    starting: t => `Auto-fix: starting ${about(t)}'s session in its own worktree of ${t.branch}…`,
+    started: (t, when) => `Auto-fix: started ${about(t)}'s session${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}`
+      : ""}${t.told ? " · " + told(t, when) : ""}`,
+    "start failed": t => `Auto-fix could not start ${about(t)}'s session: ${t.why}`,
   };
   const again = t => t.state === "stopped"           // or what its last message came to: Tell again sends it
-    || ["telling", "off"].includes(t.state) && t.told && /failed|not delivered/.test(t.told.status);
+    || ["telling", "started", "off"].includes(t.state) && t.told && /failed|not delivered/.test(t.told.status);
+  const telling = t => t.state === "telling" || t.state === "started" && !!t.session;   // Stop telling stops it
   const names = list => list.length < 2 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const tooLine = t => `${names(t.also.map(one => one.name))} ${t.also.length === 1 ? "is" : "are"} on ${
     t.ticket ? "this ticket" : "this PR"} too: ${t.also.length === 1 ? "it gets" : "they get"} nothing`;
@@ -42,9 +49,11 @@ const tellingUi = (() => {
         class="tmenustate">${one.busy ? "busy" : "idle"}${one.since ? " " + since(one.since) : ""}</span></button>`)}</div>`}`;
   };
 
-  function Telling({tell: t, group, when, since = () => "", local, onTell = () => {}, redraw = () => {}}) {
+  function Telling({tell: t, group, when, since = () => "", local, onTell = () => {}, onTerm = () => {}, redraw = () => {}}) {
     const others = !!(t.also && t.also.length);
-    return html`<div class=${"tellwords " + t.state}>${LINE[t.state](t, when)}${local && t.state === "telling" && !again(t)
+    return html`<div class=${"tellwords " + t.state}>${LINE[t.state](t, when)}${local && t.state === "started"
+      && button("term", "Its window here: watch it work and answer its questions; Close leaves it running", onTerm,
+        "Open terminal")}${local && telling(t) && !again(t)
       && button("stop", "pr-watch tells this session nothing more about this PR, and says so to it", () => onTell("stop", t),
         "Stop telling")}${local && again(t) && button("again", "pr-watch tells this session the open findings again, then each new message",
         () => onTell("again", t), `Tell ${t.name} again`)}${local && others && menu(t, group, since, onTell, redraw)}</div>
@@ -77,7 +86,8 @@ const tellingUi = (() => {
     root.querySelectorAll(".tellline[data-tell]").forEach(el => {
       const pr = prs.find(p => `${p.repo}#${p.number}` === el.dataset.tell);
       if (pr && pr.thread && pr.thread.tell) draw(el, {tell: pr.thread.tell, group: "tell-" + el.dataset.tell, when, since, local,
-                                                       onTell: (what, one) => tell(pr, what, one)});
+        onTell: (what, one) => tell(pr, what, one),
+        onTerm: () => openTerminal({dataset: {term: el.dataset.tell, dev: "1"}, textContent: "Open terminal"})});
     });
   }
 
@@ -102,5 +112,11 @@ const tellingUi = (() => {
     "auto-fix off, its answer not sent": line("off", {told: {at: "2026-10-06T22:32:00Z", what: "it loops", status: "failed",
       notice: "the messenger did not start"}}),
     "stopped": line("stopped"),
+    "auto-fix starting the ticket's session": line("starting", {name: null, session: null, asked: null}),
+    "auto-fix started it": line("started", {name: null, session: null, asked: null, ids: ["f1", "f2"]}),
+    "auto-fix started it, told": line("started", {name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], told: {at:
+      "2026-10-06T22:32:00Z", what: "its first prompt: f1, f2", status: "prompt"}}),
+    "auto-fix could not start it": line("start failed", {name: null, session: null, asked: null,
+      why: "no clone of api here: gh: repository not found"}),
   }}), {mount, slot, note});
 })();

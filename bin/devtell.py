@@ -193,11 +193,9 @@ def size(session):
         return None
 
 
-def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
+def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=()):
     """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder, a clone of the
-    PR's repo, is where the review may read your fixes. A held one is an info in Errors (Claude Code's rule), a failed
-    one a warning."""
-    name = target["name"] or "the session"
+    PR's repo, is where the review may read your fixes."""
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
                                                 "at": now.strftime(prwatch.STAMP), "what": what, "status": status,
                                                 "notice": notice or None, "log": log, "ids": list(ids) or None}})
@@ -205,6 +203,13 @@ def record_told(config, repo_name, number, target, now, what, status, notice, lo
         thread.told(config["state_dir"], repo_name, number, ids, now)
         if target.get("cwd") and target.get("repo", repo_name) == repo_name:   # a ticket's PRs span repos
             thread.seen_in(config["state_dir"], repo_name, number, target["cwd"])
+
+
+def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
+    """What was told (remember()), in actions.log: a held one is an info in Errors (Claude Code's rule), a failed one
+    a warning."""
+    name = target["name"] or "the session"
+    remember(config, repo_name, number, target, now, what, status, notice, log, ids)
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
                                             f"messaging: {status}" + (f": {notice}" if notice else ""))
     group = f"tell {repo_name}#{int(number)}"

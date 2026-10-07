@@ -622,12 +622,11 @@ def sweep_copies(config, sessions):
                 drop_copy(config, {"repo": re.sub(r"-\d+(?:-[0-9a-f]{8})?$", "", name), "copy": path})
 
 
-def drop_copy(config, record, reopened=False):
-    """Removes a pass's own folder (own_copy(), record["copy"]) once its session is closed; never one a reopened
-    session works in (reopen()), but by that session's own close (reopened)."""
-    path = (record or {}).get("copy")
-    if not path or os.path.dirname(path) not in [os.path.join(config["state_dir"], "checkouts", kept)
-                                                 for kept in (COPIES, PRIVATE)]:
+def drop_copy(config, record, reopened=False, kinds=(COPIES, PRIVATE)):
+    """Removes a pass's own folder (own_copy(), record["copy"], in one of the checkouts/ `kinds`) once its session is
+    closed; never one a reopened session works in (reopen()), but by that session's own close (reopened)."""
+    path, folders = (record or {}).get("copy"), [os.path.join(config["state_dir"], "checkouts", kind) for kind in kinds]
+    if not path or os.path.dirname(path) not in folders:
         return                                            # only a folder own_copy() made
     if not reopened and path in held_copies(config):
         return

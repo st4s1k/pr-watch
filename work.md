@@ -10,6 +10,24 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **The usage gate keeps the week on pace: a build waits while the week is ahead of the calendar.** *(M · behaviour)*
+   The maintainer, 2026-10-07 (the week at 94 % on Wednesday with the gate off): "we are going to calculate an adequate
+   gate to pause builds during the week, pacing mechanism, so that we could stretch the use of claude for the whole
+   week", then "queue it" to the rule below. The numbers (usage split by who, 2026-10-07): a week is about 900 M units
+   (1 % about 9 M); the maintainer 8-9 % a working day, 15-25 % a heavy one; PR Watch's own reviews 1-4 % a day; the
+   runners flat out 23-26 % a day, so they can have about 40 % of a week. The rule (usage/usage.py --gate):
+   1. A build starts only while the week used is at or under the pace line (gate.json points: the slack above the
+      line, 0 by default; the board's Gate box sets it as today).
+   2. No pause in the last 12 h before the weekly reset: what is left is used.
+   3. Gone: "no pause once 100 - points % is used" and "from a calendar of 100 - points %" (2 replaces them).
+   4. A refill (the plan's Full reset: the week's % drops with the same reset time): the line starts again from it,
+      pace = (now - refill) / (reset - refill); the refill's moment kept in state/usage-refill.json, read live.
+   The pause's words and the board's Gate row say it plainly: "on pace" or "2 % ahead · on pace again about Thu 14:20",
+   and "no pause from Sun 20:00" (board/progress.py, devboard/hooks/gate.ts and their texts). Tests: under the line a
+   build starts, over it it waits; the last 12 h never wait; a high % mid-week still waits; a drop of the week's % with
+   the same reset records a refill and the line restarts from it. After it ships, tell the maintainer to turn the gate
+   on (it is off in gate.json).
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

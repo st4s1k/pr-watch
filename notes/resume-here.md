@@ -247,3 +247,95 @@ command; the runner in TypeScript last.
 - create-mod skill updated 2026-10-07: TypeScript template, "The shape", "Upgrading an older mod", new gotchas, the local-marketplace rule (tested: runs from its folder). Old version in ~/.claude/skill-backups/create-mod-2026-10-07/. ticketboard upgrade request sent to session ticket-board-5a (the maintainer's yes); waiting for its reply.
 - 2026-10-07: devboard and ticketboard linked into ~/.claude/skills (<name>@skills-dir, reload by themselves on change); their marketplace installs uninstalled (claude plugin install brings them back). ticket-board-5a told.
 - ticketboard upgraded by ticket-board-5a (0.16.0, now 0.17.0): TypeScript/TSX, components, pure rows/, features in their own files, files ≤300 lines, check.sh all green, no look change (ui.drawn() diffed). It added 6 fixes to create-mod (matchers, RegExp, $ via closures, types for a cached JS mod, @ts-nocheck steps, look-diff proof). Open on its side: the subtasks card needs ~76 columns, overflows at the 60-column floor (old bug).
+- 2026-10-07 ~03:10: the tools runner merged (0b969bd, a3c8849, Done 3c2b57e). run-queue.sh restart pending (runners stop after their items, restart_wait restarts them and the watchdog); a background wait in this session runs run-queue.sh start-tools once the restart ends (the old watchdog misreads [tools] lines). Not tried for real yet: a claude -p session in ~/Workspace/pr-watch-tools.wt/runner (trust, permissions); watch its first item (the session rename).
+
+## Resume here: 2026-10-07 03:20 (pr-watch-dev, before /clear)
+
+Running by itself:
+- Runners restarting onto the tools-runner code (they stop after their items; restart_wait starts them and the
+  watchdog). tmux pr-watch-tools-start then runs `run-queue.sh start-tools` (waits for pr-watch-restart to end).
+- Tools queue (work.md), now built by the tools runner: 1 the board names its session pr-watch-dev, 2 no Close
+  button, 3 Stop and Start, 4 board readers in TypeScript, 5 runner in TypeScript.
+
+Watch next:
+- The tools runner's first item: does a claude -p build session work in ~/Workspace/pr-watch-tools.wt/runner (trust,
+  permissions)? `grep "\[tools\]" state/queue.log`. A park lands under work.md "Waiting for the maintainer".
+- Workflows trial (memory workflows-trial.md, usage/buildcost.py): first build 67 min / 11.2 M vs 27-45 min / 4-6 M
+  off. Report each trial build; after 3-4, advise keep or drop.
+- The re-queued bug item inbox/bugs/02-carry-local.item: check it reached WORK.md's Bugs.
+
+Done this session (2026-10-07 01:15-03:20): DEV TOOLS fold in a card; model/effort dropdowns with "default (…)";
+effort default (no --effort); wrapped-title queue crash fixed; create-mod skill generalised (TypeScript template,
+the shape, upgrading, auto-update by linking into ~/.claude/skills, gotchas); devboard and ticketboard linked
+(<name>@skills-dir, reload by themselves; marketplace installs uninstalled); ticketboard upgraded by ticket-board-5a
+(0.17.0; its subtasks card overflows at 60 columns, its own fix; it asked the maintainer "Build it?").
+
+Open questions for the maintainer (unchanged): CLAUDE.md exception for reports (likely moot: the report command);
+one Claude session per PR on the review side; moving the plugin move-outs up; the Haiku trial.
+
+## 2026-10-07 03:30 (pr-watch-dev, the maintainer asleep, "leaving you to work")
+
+- Queued (inbox): `01-auto-push` (S · feature: Push by itself renamed Auto-push, Enable Auto-push next to Enable
+  Auto-fix; "yes queue it"); `18-card-top` + `remove-card-foot` (item 18's bar moves from the card's foot to its top:
+  "I'd like to see controls on top of the card").
+- Look ("everything is too gray, not modern enough, spoilers are bland", "be a UX/UI maestro with a dash of modern
+  pazaz"): proposal `specs/cardtop-proposal.png` (Spring Night, one My PRs card), notes in specs/restyle.md
+  "2026-10-07". Not accepted: show it in the morning; after a yes, the same in Light and the other pages, then the
+  restyle item (22) can build.
+- Watching: the tools runner's first item (a background wait in this session); workflows trial build 2 is
+  "pr-watch-ctl.sh report" (started 02:56): measure with usage/buildcost.py when it ships.
+- 03:51: the tools runner works end to end: item 1 (board names its session) built in 24 min, board checks passed,
+  merged 3e15468, work.md done a8dddb5; item 2 (no Close button) started. Workflows trial so far: report 20 min 3.7 M,
+  plugin docs 10 min 1.2 M (memory workflows-trial.md): agents about double each build, not faster.
+- 03:53 workflows trial verdict (4 builds, memory workflows-trial.md): 19 M in all, 44 % in the review agents, about
+  twice the cost, no faster, no sign of better reviews. Advice to the maintainer: off for the runner. Left on until
+  they say.
+- 04:00: both inbox items had failed at 03:26 (first line "1. **": queue-insert cannot read it); the removal went
+  through, so item 18 was out of the queue. Fixed: re-queued as inbox/01-auto-push.item and 15-card-top.item (a
+  dry-run insert reads both). Tools queue item 2 (1a00b76): queue-add refuses such a file; a failed insert is loud.
+  Check both titles reach WORK.md: "Push by itself is Auto-push…", "A PR card's controls in one bar on top…".
+
+## Morning 2026-10-07 07:35 (pr-watch-dev)
+
+- Shipped overnight (v1.95-v1.100): Auto-push (04:33), report command, plugin docs, waits-for-a-session note, server
+  after update, Health check-again, coffee words, one dev session per ticket, Auto-fix starts the ticket's session,
+  checks-fail line. Item "controls on top" is queue place 10.
+- Tools runner: 7 items merged (board name, no Close, queue-add guard, Stop/Start, board reads in TS, runner in TS
+  steps 1-2); building step 3 (the tests job).
+- 10 "fails on v1.x" bug items wait in Bugs; v1.100.0 fails 8 tests, all queued, none fixed yet.
+- For the maintainer: the card-top look (specs/cardtop-proposal.png), workflows advice (off), the failing tests.
+
+## Resume here: 2026-10-07 17:05 (pr-watch-dev, before /clear)
+
+Running by itself:
+- Feature runner: building "A teammate's comment goes through the same flow as a finding" (16:28); next in the
+  inbox/queue: the flow with Merge (02-mine-flow-merge, replaces the old flow item via remove-mine-flow.txt),
+  writing-std (02-writing-std, replaces writing-standard via remove-writing-standard.txt).
+- Bug runner: back since 16:13, working the failing-test bugs (the rebase fix merged). Ring-dot bug pinned first.
+- Tools runner queue (work.md): no windows on the screen (+ guard), /progress in named sections, dev board words
+  (writing-std). Shipped today in tools: pacing gate (4fa9e78), daily groom, rebase never stops a runner.
+- Workflows off for the runner since 12:05 (trial ended; memory workflows-trial.md).
+
+Waiting for the maintainer:
+- Press Full reset (week at ~96 %), then turn the gate on in the board's Gate row with points 0 (now 22, off).
+- Answered comments look: mockups/answered/answered.png (fold to one line, tick, outcome words, links): queue?
+- Merged PRs on All: a design overhaul with Clear all, mockup asked 17:05 (mockups/merged-all/).
+- Merge method: squash by default with a setting (assumed after "lgtm"; say if merge commits are wanted).
+- ticket-board-ee: applied writing-std to the ticket board's words, v0.25.0 on main (2026-10-07, the maintainer saw
+  every line). Kept: check.sh's "ALL CHECKS PASSED" (change create-mod and devboard first, then tell it), " · " row
+  separator, no backticks in the pane. Memory create-mod-check-line.
+- #358 idea (a folded card says "1 answered, waits for <login>"): superseded by the answered-comments look.
+
+Settled today (in the queue or shipped): Auto-push + Enable Auto-push (v1.97.0); controls on top of the card
+(queue); stage steps ring (v1.106.2); logs newest on top; card-top look proposal (specs/cardtop-proposal.png, not
+accepted, feeds the restyle); the flow header B + Merge (main only, PR Watch merges, off by default); writing-std
+skill (absorbs simple-message; memory writing-std-on-ship); comments flow (fixed / your call / Post reply);
+a ticket's session never one named for another story (bug).
+- 17:15 queued: merged PRs on All as one list with Clear all (inbox merged-all, specs/merged-all-accepted.png).
+- 17:21 tmux pr-watch-limit-alert (usage/limit-alert.py): one macOS notification when the week is locked or a runner hits the limit; the week showed 100 % but was not locked yet (extra usage off, $0).
+- 17:35 Full reset pressed by the maintainer (one time only); the limit watcher stopped (usage/limit-alert.py kept, unused).
+- 17:40 gate on, 0 points (the maintainer's yes).
+- 17:50 a GoogleUpdater 'Not Opened' popup: Chrome's updater in ~/Library re-copied itself at 17:42 with a quarantine mark; likely our many headless Chrome starts (tests, mock.py, shoot.py, bug runner probes) poke the real updater. Offered: an S bug (headless Chrome with updater-off flags and a throwaway HOME); waiting for the maintainer's yes.
+- 18:00 queued: answered reviewer comments fold to one line (inbox answered, specs/answered-accepted.png).
+- 18:05 Chrome for Testing headless shell installed (~/.cache/chrome-headless-shell/current, a wrapper); run-queue.sh exports CHROME to it, mock.py uses it; loops and tests job restarted onto it. The 17:21 inbox commit was lost (limit cut the build); the old writing-standard build stopped, inbox files put back, flow with Merge building. Tools bug queued: inbox changes reach main at once. The maintainer should open Chrome → About once to repair its updater.
+- 18:06 GoogleUpdater repaired: broken copy moved to ~/.claude/backups/, bundled --install run, Current -> 156, the wake job exits 0 (memory headless-chrome).

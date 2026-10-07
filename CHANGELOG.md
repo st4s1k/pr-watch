@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Any session reports a PR Watch problem with one command
+- **Added** `pr-watch-ctl.sh report "<what went wrong>" [--pr <repo> <pr>] [--detail <text>]`: one warning in
+  **Errors**, "reported by" the Claude session that ran it (else "a terminal"), never a notification by itself; the
+  same text again counts up; `--pr` names and links the PR; it prints the record's id.
+- **Added** The review sessions may run it (only that one of pr-watch-ctl.sh's commands; both review prompts give
+  its path), and the private review's prompt and the pr-review and jira-ticket skills say to report a PR Watch
+  problem this way, with no question to anyone.
+
 ## v1.94.1 · 2026-10-07
 
 ### A push of work read before it is carried over only when the review answered each open finding

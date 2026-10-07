@@ -193,7 +193,7 @@ PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass,
 session in the background (tmux session {name}); its session id is {session}. It runs in don't-ask mode: a Bash \
 call that is not one plain command is refused. So each call is one command with its values written in: no ;, &&, \
 $(...), VAR=value or a backslash before a space (quote that argument); git runs in this folder: no git -C (the \
-skill's "In a background session" has each step).
+skill's "In a background session" has each step). Report a PR Watch problem you notice with {ctl} report.
 {why}
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status} and {refs} (the reference repos: only it).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
@@ -215,7 +215,7 @@ WHY_LINE = ("Every Bash description is \"<what it does> — to <why>\", the why 
 you found: \"Read the error handler at the PR head — to see how errors map to HTTP status\". They show on the PR \
 under \"What the review did\"; a description without \" — to <why>\" is refused. pr-watch's scripts need none.")
 OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "config.sh", "threadreply.py", "selfmark.py",
-             "localreview.py", "threadread.py", "settlefinding.py")   # pr-watch's own: a description needs no why
+             "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
 
 
 DIED = "{tag}: {what} failed: the session ended before its pass did"         # what: noun(), "private review" too
@@ -710,7 +710,7 @@ def allowed_tools(config, own, here):
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
             + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
-            + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
+            + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.report_tools(here, spelled)
             + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"])      # "//path": an absolute path
@@ -801,10 +801,10 @@ def prompt_of(config, repo, number, session, own, here, flag=""):
     """The session's prompt, its scripts in `here`; flag: start-pass's (Review now's full review: bin/fullreview.py).
     A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list spells them (spelled()):
     a session that writes them as given is not refused."""
-    watch, review_status, refs_py = (shlex.quote(path) for path in jobfiles.scripts(here))
+    watch, review_status, refs_py, ctl = (shlex.quote(path) for path in jobfiles.scripts(here) + [jobfiles.ctl(here)])
     return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, flag=flag,
                          name=session_name(repo["name"], number), repo=repo["name"], watch=watch,
-                         review_status=review_status, refs=refs_py, tickets=shlex.quote(config["tickets_dir"]),
+                         review_status=review_status, refs=refs_py, ctl=ctl, tickets=shlex.quote(config["tickets_dir"]),
                          own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
                          limit=minutes(config, "session_minutes"), stay=minutes(config, "stay_open_minutes"))
 

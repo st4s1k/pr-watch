@@ -33,6 +33,10 @@
 #                                        working again; --all: every one), newest first; --json: one list for a script
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
 #                                        as the Errors panel's Acknowledge; prints how many
+#                   report "<what went wrong>" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem its caller
+#                                        noticed, for a terminal, a script or any session (bin/errorsctl.py): one
+#                                        warning in the Errors panel, "reported by" the session that runs it (else
+#                                        "a terminal"), never a notification by itself; prints the record's id
 #                   reply <repo> <pr> <id>[,<id>...]|all "<text>" [--diff <file>|-]   what a Claude session says
 #                                        about findings of a private review (bin/threadreply.py): your session's goes
 #                                        to the review, the review's to your session; shown under each finding on its
@@ -200,6 +204,7 @@ case "$1" in
   queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
+  report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   push-fixes)  shift; "$PY" -B "$HERE/pushfixes.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
@@ -217,6 +222,7 @@ case "$1" in
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
+               echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|-]   about a private review's findings"
                echo "       $me push-fixes <repo> <pr>    pushes the settled fixes the review read, in one commit"
                exit 2 ;;

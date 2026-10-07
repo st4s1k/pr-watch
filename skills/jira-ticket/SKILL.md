@@ -267,6 +267,12 @@ The point of fetching is to check the code against the acceptance criteria:
 - Nothing under `_external/` is ever a work item — it is another team's ticket we only track.
 - Never put a Jira token in a command line, a file inside a repo, a log, or a message.
 - If the fetch fails, say it failed. An unverified summary of a ticket is worse than none.
+- A PR Watch problem you notice (one of its commands or this skill's helpers fails or does the wrong thing) is
+  reported in one call, with no question to anyone: `<pr-watch-ctl.sh> report "<what went wrong>"` (add
+  `--pr <repo> <number>` when it is about a PR). `<pr-watch-ctl.sh>`: `"<repo_dir>/bin/pr-watch-ctl.sh"`
+  (`$CFG repo_dir` prints the folder); in a session pr-watch started, the path its prompt gives, as it spells it: no
+  other is on its list. It shows in the dashboard's Errors panel. Why: sessions bring what went wrong, PR Watch owns
+  how it travels.
 
 ## This skill is unfinished on purpose
 

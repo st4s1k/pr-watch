@@ -91,4 +91,5 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | Read the logs | `pr-watch-ctl.sh events` / `log` |
 | List the open errors | `pr-watch-ctl.sh errors` (`--all`: every one; `--json`: one list for a script) |
 | Acknowledge errors | `pr-watch-ctl.sh errors-ack <id> ...` (`--all`: every one); prints how many |
+| Report a PR Watch problem | `pr-watch-ctl.sh report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
 | Run the health check | `bin/prwatch.py health` |

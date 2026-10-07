@@ -108,15 +108,25 @@ def sessions(folder=None):
     return found
 
 
-def messaging(session, folder=None):
-    """True when the session with this id takes Claude Code's session messages (its file says so; no ps call)."""
+def files_of(session, folder=None):
+    """The files of the session with this id, as read (no ps call); [] when none, or no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = [name for name in os.listdir(path) if name.endswith(".json")]
     except OSError:
-        return False
-    return any(data and data.get("sessionId") == session and takes_messages(data)
-               for data in (read(os.path.join(path, name)) for name in entries))
+        return []
+    return [data for data in (read(os.path.join(path, name)) for name in entries)
+            if data and data.get("sessionId") == session]
+
+
+def messaging(session, folder=None):
+    """True when the session with this id takes Claude Code's session messages (its file says so; no ps call)."""
+    return any(takes_messages(data) for data in files_of(session, folder))
+
+
+def named(session, folder=None):
+    """The name Claude Code's list gives the session with this id, "" when none (bin/errorsctl.py: who reports)."""
+    return next((str(data["name"]) for data in files_of(session, folder) if data.get("name")), "") if session else ""
 
 
 def takes_messages(data):

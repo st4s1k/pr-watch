@@ -143,8 +143,8 @@ that PR, with the claim and release steps and the session's id.
 **What it may do without asking.** `--allowedTools`, a fixed list:
 
 - The skill; reading files (Read, Grep, Glob); `gh`; `git`.
-- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`) and the skills' helpers (also written
-  `~/.claude/skills/...`).
+- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`), `pr-watch-ctl.sh report` (only that one of
+  its commands: a PR Watch problem the review notices) and the skills' helpers (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.
 - While the skill runs, its own list (`allowed-tools` in `skills/pr-review/SKILL.md`) counts too, and so do the allow
@@ -241,7 +241,7 @@ makes theirs wait, and theirs never make yours wait.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
   view`, git's reading commands (`git grep` is not one: its `-O` runs a command), `watch-prs.py self-start` and
-  `self-end`, and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
+  `self-end`, `pr-watch-ctl.sh report` (only that command), and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).

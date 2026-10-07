@@ -12,6 +12,28 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 1. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
+2. **The runner in TypeScript, step 2: the tests job's bug items.** *(M · behaviour)* queue_bugs and queue_flakes
+   move to runner/ts/ (specs/runner-typescript.md, step 2).
+   Pinned: after "The runner in TypeScript, in steps".
+3. **The runner in TypeScript, step 3: the tests job.** *(M · behaviour)* tests_job, suite, named and slept move to
+   runner/ts/ (specs/runner-typescript.md, step 3).
+   Pinned: after "The runner in TypeScript, step 2".
+4. **The runner in TypeScript, step 4: one Claude session and its waits.** *(L · behaviour)* common.sh's session,
+   ready, limited, offline, nap and hold move to runner/ts/ (specs/runner-typescript.md, step 4).
+   Pinned: after "The runner in TypeScript, step 3".
+5. **The runner in TypeScript, step 5: the errors loop and the groom session.** *(M · behaviour)* errors_loop,
+   triage_prompt and groom_week move to runner/ts/ (specs/runner-typescript.md, step 5).
+   Pinned: after "The runner in TypeScript, step 4".
+6. **The runner in TypeScript, step 6: shipping.** *(L · behaviour)* syntax_check, push_only, release_cut, ship, park,
+   fix_tree and rebase_fix move to runner/ts/ (specs/runner-typescript.md, step 6).
+   Pinned: after "The runner in TypeScript, step 5".
+7. **The runner in TypeScript, step 7: the build loops.** *(L · behaviour)* run-queue.sh's loop and its inbox, and
+   tools-runner.sh, move to runner/ts/ (specs/runner-typescript.md, step 7).
+   Pinned: after "The runner in TypeScript, step 6".
+8. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
+   to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
+   (specs/runner-typescript.md, step 8).
+   Pinned: after "The runner in TypeScript, step 7".
 
 ## Done
 

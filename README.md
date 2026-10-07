@@ -13,7 +13,8 @@ Layout:
   prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
-  below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below).
+  below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below); `ts.sh` and `ts/`: the runner's
+  parts in TypeScript, by node (below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
   board's Dev tools fold.
 - `board/`: `progress.py` only, for the progress skill (it lives in pr-watch's `.claude/skills/progress` and calls
@@ -78,10 +79,11 @@ Layout:
   progress.py took them). Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.0): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.1): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
-  layers), `hooks/model.ts` the read as a type; `hooks/reader/` the read itself, a file per part (the runners'
+  layers), `hooks/model.ts` the read as a type, `hooks/statefiles.ts` the runner's state files as it writes them
+  (shared with the runner's TypeScript, `runner/ts/`); `hooks/reader/` the read itself, a file per part (the runners'
   lines, their processes and builds, the item in flight, the lists, releases, usage, sessions and their cost, the
   tests job, the tools, the stop, the errors, Stuck, which "default", the suite log; `progress.ts` puts it together,
   `words.ts` says it for /progress), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
@@ -91,7 +93,8 @@ Layout:
   ~/Workspace/pr-watch-tools/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
   `tests/*.test.ts`, `tests/kit.tsx`, the reader's in `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`;
   the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
-  `python3 -m unittest discover -s tests -p 'test_*.py'`; name some to run only those). Before them, once
+  `python3 -m unittest discover -s tests -p 'test_*.py'`; the runner's parts in TypeScript, `node --test
+  runner/ts/tests/*.test.mjs`; name some to run only those). Before them, once
   a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
@@ -131,9 +134,17 @@ shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
-item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `state/tests-job.json`; the last tag
-tested: `state/.tested-tag`; `stop-tests` ends it. While `state/.test-later` exists the build prompt says to write
-tests and run none.
+item ("<test> fails on vX.Y.Z", at most 8 per run). Its state, for the devboard: `state/tests-job.json` (written by
+`runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests` ends it. While `state/.test-later`
+exists the build prompt says to write tests and run none.
+The runner moves to TypeScript one part at a time while it runs (`specs/runner-typescript.md`). A part that moved is a
+command of `runner/ts/cli.mjs` (node reads and writes the files, the part itself is a pure `.ts` file beside it), and
+the bash that called it calls `ts <command>` (`runner/ts.sh`: the first node that runs `.ts` files, 22.18 or newer, on
+PATH, else Homebrew's, else nvm's newest; board/progress.py finds node the same way). No node, or a part that fails,
+says so in one queue.log line, not again while the trouble stays the same. The state files it writes are described
+once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types. Moved so far: `tests_state`
+(`ts tests-state`, tests-job.json). `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (cli.mjs, plain
+JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
 paused or the health check is red, `runner/errorwatch.py --take` (through `pr-watch-ctl.sh errors --json`: new or

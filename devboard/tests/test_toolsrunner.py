@@ -113,6 +113,8 @@ class Home(unittest.TestCase):
         shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(self.t, "runner"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(os.path.join(TOOLS, "usage"), os.path.join(self.t, "usage"), ignore=shutil.ignore_patterns("*.json"))
         shutil.copy(os.path.join(TOOLS, "run-queue.sh"), self.t)
+        shutil.copytree(os.path.join(TOOLS, "devboard", "hooks"), os.path.join(self.t, "devboard", "hooks"))   # the state
+        # files' description, which the runner's parts in TypeScript share with the board (runner/ts/)
         write(os.path.join(self.t, "work.md"), WORK)
         write(os.path.join(self.t, "devboard", "check.sh"), CHECK, 0o755)
         write(os.path.join(self.t, ".gitignore"), "state/\nsessions/\n")

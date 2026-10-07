@@ -162,9 +162,11 @@ import minereview  # noqa: E402
 import passcard  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
+import pausepass  # noqa: E402
 import preparing  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
+import queueplace  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
 import reviewmodels  # noqa: E402
@@ -904,7 +906,7 @@ def ended(config, session, now=None, head=None):
                 if head:
                     record["head"] = head
                 save_sessions(config, sessions)
-                startsoon.freed(config)                   # its worker takes the next (the tick, between checks)
+                startsoon.freed(config, queue=queue_of(record))   # its worker takes the next (the tick, between checks)
                 break
     if over and over.get("private") and not shortpass.kind(over):
         passfound.record(config, over)
@@ -1019,7 +1021,7 @@ def slots(config, sessions):
     busy, folders, runs = dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0), {}, set()
     for record in sessions.values():
         if isinstance(record, dict) and not record.get("passEndedAt"):
-            busy[queue_of(record)] += 1
+            busy[queue_of(record)] += 0 if pausepass.paused(record) else 1   # paused: its PR and folder, no worker
             folders[folder_of(config, record)] = f"{record.get('repo')}#{record.get('pr')}"
             runs.add(folders[folder_of(config, record)])
     runs |= readsnow.thread_busy(config)                  # the review answering your session reads a push of it
@@ -1040,6 +1042,9 @@ def start_next(config, needs, now, skip=()):
     while True:
         busy, folders, runs = slots(config, load(path, {}))   # again after each start: config too (reread below)
         full = {queue for queue, count in busy.items() if count >= prwatch.at_once(config, queue)}
+        if went_on := pausepass.go_on_next(config, full, now):   # a paused pass whose turn came: first, in its session
+            said += went_on
+            continue
         picked = take_next(config, needs, now, pick=len(full) < len(busy), skip=skip, said=said, full=full,
                            folders=folders, runs=runs)
         if picked is None:
@@ -1359,7 +1364,10 @@ def settle_one(config, sessions, name, now):
                "details; or run claude in the repo's folder: Claude Code may be logged out, or stop at a question.")
         return [(f"{died} (tmux {name}){note}", None)] \
             + drop_hidden(config, running, record.get("repo"), record.get("pr"))   # an error: report() announced it
-    if now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"])):
+    paused = pausepass.turn(config, name, record, now)   # a pause that lands; paused: no time limit, no question
+    if paused is not None:
+        return paused
+    if now >= pausepass.ends_at(record):                  # its time paused does not count
         kill(name)
         running = readsnow.of_pass(config, record)   # before its claim goes
         note = end_pass(config, record, "stopped")
@@ -1367,7 +1375,7 @@ def settle_one(config, sessions, name, now):
         drop_copy(config, record)
         del sessions[name]
         sessionhistory.ended(config, record, "time limit", now, f"over its {record['limit']} min limit")
-        startsoon.freed(config)                           # its worker takes the next (not a session that died)
+        startsoon.freed(config, queue=queue_of(record))   # its worker takes the next (not a session that died)
         repo = repo_of(config, record)
         again = repo is not None and not record.get("retried")   # once: a second stop there only notifies
         if not again:
@@ -1394,7 +1402,7 @@ def settle_one(config, sessions, name, now):
         record["head"] = load(held[0], {})["head"]
     if record.get("begun") or held:                       # a private pass holds no claim
         record.pop("asking", None)
-    elif not record.get("asking") and now >= prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=ASK_MINUTES):
+    elif not record.get("asking") and now >= pausepass.after(record, ASK_MINUTES):   # its time paused does not count
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
         return [(f"{tag}: {what} may be waiting for your answer; {'not begun' if private else 'no claim'} "
                  f"{ASK_MINUTES} min after its start (tmux {name})", f"{short}: the review may be waiting for your answer")]
@@ -1477,6 +1485,8 @@ def keep_time():
                     save_sessions(config, sessions)
             step = "saying what it did"
             tell(config, said)
+            if pausepass.landed(said):                    # a pause that waited for its step: its worker takes the next
+                start_now(config)
             jobwait.ended(config)                         # a pass stopped or a session gone: a waiting update tries
             if failed_before:
                 prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
@@ -1924,7 +1934,7 @@ def end(config, repo_name, number, by="the dashboard"):
         return True, f"{repo_name} #{number}: session closed" + ("" if note is None else ", its recheck stopped" + note)
     running = readsnow.of_pass(config, record)   # before its claim goes
     note = end_pass(config, record, "stopped")
-    startsoon.freed(config, by)                           # yours: its worker takes the next; an Update's: not now
+    pausepass.freed(config, record, by)                   # yours: its worker takes the next; an Update's: not now
     jobwait.ended(config)                                 # its status loop is stopped: an update that waited tries now
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {noun(record)} stopped from {by}{note}")
     for line, _ in drop_hidden(config, running, repo_name, number):
@@ -1966,10 +1976,10 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
             hurry(config, repo, number, front=True)
             prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review sent to the "
                                                     f"front from {by}")
-            return (True, *fronted(next_start(config, key, short, first), short))
+            return (True, *queueplace.fronted(queueplace.next_start(config, key, short, first), short))
         hurry(config, repo, number)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
-        return (True, *next_start(config, key, short, first))
+        return (True, *queueplace.next_start(config, key, short, first))
     if (found["queue"].get(key) or {}).get("why") == "auto":
         with turn:
             waiting = listing(config)["queue"].get(key)   # pressed twice: the first press moved it already
@@ -1998,7 +2008,7 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         queue(config, repo, number, lines, "auto", asked=True, full=True)
         prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: background review asked for from {by}")
-        return (True, *next_start(config, key, short, first))
+        return (True, *queueplace.next_start(config, key, short, first))
 
 
 def reviewed_at(config, repo, number, pr):
@@ -2035,7 +2045,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
                 hurry(config, repo, number, front=True)
                 prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review sent to the "
                                                         f"front from {by}")
-                return (True, *fronted(next_start(config, key, short, first), short))
+                return (True, *queueplace.fronted(queueplace.next_start(config, key, short, first), short))
     pr = prwatch.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
                     "state,author,headRefOid,additions,deletions", timeout=60)
     if pr["state"] != "OPEN" or (pr.get("author") or {}).get("login") != repo["me"]:
@@ -2050,14 +2060,14 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         waiting = listing(config)["queue"].get(key)
         if waiting and (in_line(waiting, hours) or waiting.get("why") == "auto"):
             hurry(config, repo, number)
-            return (True, *next_start(config, key, short, first))
+            return (True, *queueplace.next_start(config, key, short, first))
         auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)
         if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto", asked=True, private=True, full=True)
         prwatch.count_auto(config)
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review asked for from {by}")
-        return (True, *next_start(config, key, short, first))
+        return (True, *queueplace.next_start(config, key, short, first))
 
 
 def ahead(entry):
@@ -2109,46 +2119,6 @@ def in_line(entry, hours):
     author (hours: in the working hours). One that waits for them is not: the press takes it into the ask."""
     return bool(entry) and not entry.get("quietUntil") and (bool(entry.get("asked"))
                                                             or entry.get("why") == "auto" and hours)
-
-
-def next_start(config, key, short, first):
-    """Review now's (message, start) for a PR just put in line: its place there, in press order behind the PRs
-    asked for before it (Review now on several cards)."""
-    if prwatch.off_state(config):
-        return f"{short} is queued: its review starts at {first} after you power the watcher on", False
-    found = listing(config)
-    mine = found["queue"].get(key) or {}
-    place, queue = mine.get("place") or 1, queue_of(mine)   # its place counts in its own queue
-    ahead = [other.replace("#", " #") for other, entry in found["queue"].items()
-             if entry.get("place") == place - 1 and queue_of(entry) == queue]
-    if mine.get("folderBusy"):                            # your folder takes one pass at a time
-        return (f"{short} is queued: it starts at {first} after {mine['folderBusy'].replace('#', ' #')}, which works "
-                f"in {key.split('#')[0]}'s own folder"), False
-    free = found["atOnce"][queue] - len(found["runs"][queue])   # its queue's slots that no pass takes
-    start = free > 0 and not preparing.starting(config)   # starting: another PR's clone or fetch runs
-    if place <= free and start:
-        return f"{short}: review starting in the background", True
-    if place > 1 and ahead:
-        return f"{short} is {ordinal(place)} in the queue: it starts at {first} after {ahead[0]}", start
-    if free <= 0:
-        runs = "the review that runs now" if found["atOnce"][queue] == 1 else \
-            f"one of the {found['atOnce'][queue]} reviews that run now"
-        return f"{short} is first in the queue: it starts at {first} after {runs}", False
-    return f"{short} is first in the queue: it starts at {first} after the review starting now", False
-
-
-def ordinal(number):
-    return f"{number}{'th' if 11 <= number % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
-
-
-def fronted(said, short):
-    """next_start()'s (message, start) for a PR Go first sent to the front: "web #78 moved to the front; it is 2nd
-    in the queue: it starts at the first check after web #77"."""
-    message, start = said
-    rest = message[len(short):]
-    if rest.startswith(" is "):                           # "web #78 is 2nd in the queue: it starts ..."
-        return f"{short} moved to the front; it{rest}", start
-    return f"{short} moved to the front: {rest.lstrip(': ')}", start
 
 
 def hurry(config, repo, number, front=False):
@@ -2251,10 +2221,11 @@ def listing(config):
     sessions = {}
     for name, record in load(home(config, "sessions.json"), {}).items():
         try:
-            started, done = prwatch.parse_stamp(record["startedAt"]), record.get("passEndedAt")
+            prwatch.parse_stamp(record["startedAt"])      # a start that does not read: the record is left out
+            done = record.get("passEndedAt")
             sessions[f"{record['repo']}#{record['pr']}"] = {
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
-                "endsAt": None if done else stamp(started + timedelta(minutes=int(record["limit"]))),
+                "endsAt": None if done else pausepass.ends_stamp(record), **pausepass.listed(record),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
@@ -2271,7 +2242,7 @@ def listing(config):
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
     folders, held = slots(config, records)[1:]           # a folder of yours: one pass at a time; held: a PR whose
-    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing")   # a pass runs
+    running = sorted(key for key, entry in sessions.items() if entry["phase"] == "reviewing" and not entry.get("paused"))
     entries = [entry for entry in in_order(load(home(config, "queue.json"), []), config)   # none for the head a
                if shown(config, entry, records, claims, by_name)]   # pass reads now, or one reviewed already
     ordered = any(placed(entry) for entry in entries)     # your order: each one's index in it, for the page

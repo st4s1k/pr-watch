@@ -1,7 +1,8 @@
 """Automatic review's settings (auto_review) as Settings' Save keeps them (bin/setup.py validate()): its switches as
 true or false, its numbers whole and checked by their rules as the page checks them, the workers per queue (empty:
 1), My PRs' Auto review (bin/minereview.py: on unless turned off), the model and effort per kind
-(bin/reviewmodels.py), and the limits (empty or 0: none). A field left out, null or empty takes its default."""
+(bin/reviewmodels.py), the answer kept for a PR sent to the front of a full queue (when_busy: bin/busyfront.py), and
+the limits (empty or 0: none). A field left out, null or empty takes its default."""
 import os
 import sys
 
@@ -24,6 +25,8 @@ def cleaned(raw, given, number, check):
                         for key in prwatch.AT_ONCE_QUEUES}
     found["mine"] = {"on": minereview.on({"auto_review": review})}
     found.update(reviewmodels.clean(review, check))   # model and effort: the old keys, and per kind
+    found["when_busy"] = str(given("when_busy", review, prwatch.AUTO_DEFAULTS)).strip()
+    check("auto_review.when_busy", found["when_busy"])
     for key in ("max_lines", "max_per_day"):
         found[key] = number(f"auto_review.{key}", review, prwatch.AUTO_DEFAULTS) or None
     return found

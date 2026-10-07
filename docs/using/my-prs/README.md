@@ -60,7 +60,9 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   down nothing does.
 - **Review now**, on every other card no review runs on or waits for, runs one now: a full review, the whole PR and the
   ticket's criteria again, also at a head reviewed before; findings you marked Done or Not relevant stay settled.
-  **Go first** moves one ahead of your others. **Stop** ends one that runs.
+  **Go first** moves one ahead of your others (with every My PRs worker busy it asks how, as on others' PRs). **Stop**
+  ends one that runs. A private review you paused from the Review queue says *Paused · goes on next*, with **Go
+  first** and **Stop**.
 - Its session may only read GitHub (`gh pr view`, `diff`, `checks`) and writes only its findings, and its steps
   into a status file on this Mac. No lock, no comment, no approval, no status on GitHub. Its card shows the steps as
   a reviewing card of others' PRs does: Lock, Comments and Verdict are skipped (*"a private review: no lock on

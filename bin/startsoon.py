@@ -14,7 +14,8 @@ there's little time it is visible".
 - due(): between two checks the LaunchAgent's tick (every 10 s) runs the start step alone when a queued PR's quiet
   wait ended since the last check and the last start alone, or a worker came free (freed(): a pass ended, its time
   limit, your Stop) since the last start step began (stepped(), from background.tick()) and the last start alone,
-  while PRs are queued. Not in Manual: only Check now starts then.
+  while PRs are queued or a paused pass waits to go on (bin/pausepass.py); and while a pause waits for its pass's
+  own step, so it lands within a tick. Not in Manual: only Check now starts then (the time keeper lands a pause).
 The page shows Go first only while every worker of its queue is busy; with a free one the panel's queued row says
 "starting" (dashboard/ui/queuestart/)."""
 import json
@@ -76,9 +77,9 @@ def after_look(config, repo, lines, waits):
 
 def due(config, now):
     """True when a queued PR's quiet wait ended since the last check and the last start step alone, or a worker came
-    free since the last start step began and the last start alone, while PRs are queued: the tick then starts the next
-    (pr-watchd.py), not the next check, which may be an hour away. Not in Manual (only Check now, or picking an
-    interval and its check, starts it then)."""
+    free since the last start step began and the last start alone, while PRs are queued or a pass is paused; or a
+    pause waits for its pass's step: the tick then starts the next (pr-watchd.py), not the next check, which may be an
+    hour away. Not in Manual (only Check now, or picking an interval and its check, starts it then)."""
     state, folder = config["state_dir"], os.path.join(config["state_dir"], "background")
     entries = [entry for entry in read(folder, "queue.json") if isinstance(entry, dict)]
     marks = [prwatch.parse_stamp(stamp) for stamp in (prwatch.mark_of(state, prwatch.DONE_FILE),
@@ -88,27 +89,37 @@ def due(config, now):
     freed_at = prwatch.mark_of(folder, FREED)
     filled = max(filter(None, (prwatch.mark_of(folder, STEPPED), prwatch.mark_of(state, prwatch.QUIET_FILE))),
                  default="")                               # the last start step, or start alone (one that failed)
-    return any(since is None or end > since for end in quiet) \
-        or bool(entries and freed_at and filled <= freed_at <= now.strftime(prwatch.STAMP))   # the same second: once
-                                                           # more; never one in the future (a clock set back)
+    records = [record for record in read_map(folder, "sessions.json").values() if isinstance(record, dict)
+               and not record.get("passEndedAt")]
+    return any(since is None or end > since for end in quiet) or any(record.get("pausing") for record in records) \
+        or bool((entries or any(record.get("paused") for record in records)) and freed_at   # a paused pass goes on
+                and filled <= freed_at <= now.strftime(prwatch.STAMP))   # the same second: once more; never one in
+                                                                         # the future (a clock set back)
 
 
-def read(folder, name):
-    """A list in <folder>/<name>; an empty one when it is missing, not JSON or not a list."""
+def read(folder, name, kind=list):
+    """A list (kind: or a dict) in <folder>/<name>; an empty one when it is missing, not JSON or not of that kind."""
     try:
         with open(os.path.join(folder, name)) as source:
             data = json.load(source)
     except (OSError, ValueError):
-        return []
-    return data if isinstance(data, list) else []
+        return kind()
+    return data if isinstance(data, kind) else kind()
 
 
-def freed(config, by=None):
+def read_map(folder, name):
+    return read(folder, name, dict)
+
+
+def freed(config, by=None, queue=None):
     """A worker came free: a pass ended (background.ended()), its time limit (settle_one()) or a Stop (end(); by: who
     pressed it, none of HOLDS); due() starts the next. Not a session that died: a Claude Code that fails at its start
-    would take the queue one PR a tick."""
+    would take the queue one PR a tick. queue ("prs", "mine"): its own mark too, "freed.prs" (a paused pass of that
+    queue goes on: bin/pausepass.py)."""
     if by not in HOLDS:
         mark(config, FREED)
+        if queue:
+            mark(config, f"{FREED}.{queue}")
 
 
 def stepped(config):

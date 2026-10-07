@@ -63,12 +63,19 @@ keeps it up while someone looks at it.
                            line for a full review (bin/fullreview.py), also with nothing new since its last pass, at
                            any hour (the working hours never hold it; over the size or the daily limit
                            it does not start: the message says so), and started at once when its queue has a free slot
-                           and the watcher is not shut down; a PR in line already is sent to the front (Go first), or
+                           and the watcher is not shut down; a PR in line already is sent to the front (Go first);
+                           sent to the front of a queue whose workers are all busy, the answer has {"busy": the
+                           question, bin/busyfront.py}, unless an answer was kept (auto_review.when_busy), or
+                           {"action": "review-pause"|"review-resume", "repo": "<short name>", "pr": <number>}: Pause
+                           on a running pass, Resume on a paused one (bin/pausepass.py), or
+                           {"action": "review-busy", "repo", "pr", "how": "pause"|"add"|"wait", "always": true,
+                           "ack": true}: the busy question's answer (dashboard/reviewpress.py), or
                            {"action": "review-mine", "repo": "<short name>", "pr": <number>}: the My PRs page's Review
                            now: a private review of your own PR (bin/selfreview.py, nothing goes to GitHub), put in
                            line as Review now puts another's, or
-                           {"action": "queue-order", "order": ["web#78", "api#12", ...]}: your own order of the
-                           review queue (the Review queue's drag, Move up / down: bin/background.py reorder()), or
+                           {"action": "queue-order", "order": ["web#78", "api#12", ...], "moved": "web#78"}: your
+                           own order of the review queue (the Review queue's drag, Move up / down: bin/background.py
+                           reorder()); moved, sent to the top of a busy queue: the busy question, as Go first, or
                            {"action": "queue-order", "reset": true}: back to the automatic order, or
                            {"action": "at-once", "queue": "prs"|"mine", "n": 1-8, "ack": true}: how many passes of
                            that queue (PR reviews, My PRs) run side by side (auto_review.at_once); a higher number
@@ -290,6 +297,7 @@ import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
 import refs  # noqa: E402
+import reviewpress  # noqa: E402
 import runlocks  # noqa: E402
 import settingsread  # noqa: E402
 import setup  # noqa: E402
@@ -823,11 +831,10 @@ def live():
     "running" list other than the page's means a pass started or ended: the page loads /api/status."""
     config = settings_now()
     github = {f"{repo['name']}#{pr['number']}": pr for repo in cards()["repos"] for pr in repo.get("prs", [])}
-    reviewing = {}
-    for key, session in background.listing(config)["sessions"].items():
-        if session["phase"] == "reviewing":
-            pr = with_progress(dict(github.get(key) or {}, background=session))
-            reviewing[key] = {"lock": pr.get("lock"), "reason": reason_of(pr, "reviewing")}
+    reviewing, found = {}, background.listing(config)
+    for key in found["running"]:                         # the page's running list: a paused pass apart
+        pr = with_progress(dict(github.get(key) or {}, background=found["sessions"][key]))
+        reviewing[key] = {"lock": pr.get("lock"), "reason": reason_of(pr, "reviewing")}
     return {"running": sorted(reviewing), "cards": reviewing}
 
 
@@ -1065,67 +1072,6 @@ def approve(name, number, head):
             pass
     log_action(f"{name} PR {number}: approved from the dashboard at {mark['head'][:7]}")
     return True, f"{what} approved at {mark['head'][:7]}"
-
-
-class Turn:
-    """One Review now press's place: presses read GitHub side by side, then each goes in line once every press that
-    came in before it has (or was refused), so the line keeps press order also when an earlier one reads longer."""
-    lock, issued, low, finished = threading.Condition(), 0, 0, set()   # low: the first press not finished yet
-
-    def __init__(self):
-        with Turn.lock:
-            self.number, Turn.issued = Turn.issued, Turn.issued + 1
-
-    def __enter__(self):
-        with Turn.lock:
-            Turn.lock.wait_for(lambda: Turn.low == self.number)
-
-    def __exit__(self, *failure):
-        self.finish()
-
-    def finish(self):                                     # once: after its turn, or when refused before it
-        with Turn.lock:
-            if self.number < Turn.low:
-                return
-            Turn.finished.add(self.number)
-            while Turn.low in Turn.finished:
-                Turn.finished.discard(Turn.low)
-                Turn.low += 1
-            Turn.lock.notify_all()
-
-
-def review_now(name, number, turn=None, mine=False):
-    """Review now on a card: the PR in line for a full review (bin/background.py review_now: its size and daily
-    limit say why it does not start; the working hours never hold it). Only that:
-    several cards may be pressed at once, each put in line in press order. Returns (ok, message, start): start is
-    the start step to run once the answer is sent (start_review), when it may start now: a first clone or a fetch
-    takes a while, and the page shows the pass once it runs. turn: its Turn, taken as the request came in.
-    DRY_RUN=1: says what it would do."""
-    config = prwatch.load()
-    repo = next((entry for entry in config["repos"] if entry["name"] == name), None)
-    if repo is None or not isinstance(number, int):
-        return False, "which PR?", None
-    if DRY_RUN:
-        return True, f"{name} #{number}: would put it in the queue for a review (dry run)", None
-    turn = turn or Turn()
-    try:
-        ok, message, start = (background.review_mine if mine else background.review_now)(config, repo, number,
-                                                                                         turn=turn)
-    except Exception as failure:                          # gh could not read the PR, or the check failed
-        return False, f"{name} #{number}: no review: {prwatch.one_line(failure, 200)}", None
-    finally:
-        turn.finish()                                     # also a press refused before its turn: the next go on
-    return ok, message, config if start else None
-
-
-def start_review(config):
-    """background.start_now() after Review now; what fails there it reports itself, the rest
-    goes to errors.log here."""
-    try:
-        background.start_now(config)
-    except Exception as failure:
-        report("background reviews", "error", f"A background review did not start: {failure}", traceback.format_exc(),
-               "The PR stays queued: the next check starts it.")
 
 
 def after_shutdown(request):
@@ -2942,19 +2888,24 @@ class Handler(BaseHTTPRequestHandler):
             ok, message = mine.mark_finding(prwatch.load(), request)
             self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
             return
+        page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"
         if action in ("review-now", "review-mine"):
-            turn, number = Turn(), str(request.get("pr"))  # its place in press order: taken first
+            turn, number = reviewpress.Turn(), str(request.get("pr"))  # its place in press order: taken first
             try:
-                ok, message, start = review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
-                                                mine=action == "review-mine")
+                said = reviewpress.review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
+                                              mine=action == "review-mine")
             finally:
                 turn.finish()                             # a press refused before it had one: the next go on
-            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
-            if start:                                     # after the answer: the page never waits for a start
-                threading.Thread(target=start_review, args=(start,), daemon=True).start()
+            ok, message, start, busy = reviewpress.front(settings_now(), f"{repo}#{number}", said, page, set_at_once)
+            self.send(200 if ok else 400, {"ok": ok, "message": message, **busy, "status": status()})
+            reviewpress.start_later(start)                # after the answer: the page never waits for a start
+            return
+        if action in reviewpress.ACTIONS:                # Pause, Resume, the busy question's answer
+            code, body, start = reviewpress.action(settings_now(), request, page, set_at_once)
+            self.send(code, dict(body, status=status()))
+            reviewpress.start_later(start)
             return
         if action == "at-once":
-            page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"
             try:
                 result = set_at_once(request, f"{page}: Review queue")
             except Exception as failure:
@@ -2971,7 +2922,11 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = background.reorder(settings_now(), keys, by=by)
             else:
                 ok, message = False, "which order?"
-            self.send(200 if ok else 400, {"ok": ok, "message": message, "status": status()})
+            moved = request.get("moved") if ok and isinstance(keys, list) and request.get("moved") in keys else None
+            ok, message, start, busy = reviewpress.front(settings_now(), moved, (ok, message, None), page, set_at_once) \
+                if moved else (ok, message, None, {})   # dragged to the top of a busy queue: as Go first
+            self.send(200 if ok else 400, {"ok": ok, "message": message, **busy, "status": status()})
+            reviewpress.start_later(start)
             return
         if action in minethread.ACTIONS:                 # the threads' presses (dashboard/minethread.py)
             code, body = minethread.action(settings_now(), cards()["repos"], request, self.remote)

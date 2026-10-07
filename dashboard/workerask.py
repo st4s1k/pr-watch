@@ -9,10 +9,10 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import prwatch  # noqa: E402
+from reviewqueues import WORKER  # noqa: E402
 import sessionmemory  # noqa: E402
 
 ALWAYS_PAST = 4                                        # a raise to more workers than this always asks, with the cost
-WORKER = {"prs": "PR-review", "mine": "My PRs"}        # "Add another PR-review worker?"
 REVIEWS = {"prs": "PR reviews", "mine": "private reviews of your PRs"}   # "The average of the last 10 PR reviews."
 
 

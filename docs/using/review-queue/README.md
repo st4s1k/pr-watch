@@ -19,7 +19,24 @@ reviews of yours). Each has its own workers: one worker is one review running.
   (not at the end of the whole check), and between two checks the next tick (every 10 s) starts the next one when a
   pass ends, a Stop or a time limit frees a worker. With every worker busy it waits, and its card has **Go first**.
 - In each queue, first the passes running now: their step and since when. A private review has no steps: it says
-  "starting" only until it has read the PR.
+  "starting" only until it has read the PR. Each mark (place, spinner, pause) sits in one column, centered.
+- **Pause**, on a running row (and the menu-bar panel's): pr-watch presses Esc in that review's session, as you
+  would, and keeps the session and its window; its worker takes the next queued PR at once. Never during the
+  review's own start or end step: it pauses right after it; none while it may wait at a question (answer it first).
+  The paused row, after the running ones, says *"paused at 19:12 · goes on next, in its own session"* in amber, with
+  **Resume** and **Stop**. Once the PR that took its worker has started, it goes on first at the next worker that
+  comes free (pr-watch types "continue" into it, its work kept); with nothing queued its worker stays free and it
+  waits for **Resume**, or for the next review of its queue to end. **Resume** puts it first and starts it now with a
+  free worker; a PR you send to the front after the pause goes before it. Paused time does not count toward its
+  time limit. On someone else's PR its "reviewing" lock stays on
+  GitHub, saying "paused: another review went first" (paused by the question below) or "paused: its worker was freed
+  by hand" (Pause on its row), so nothing merges half-reviewed. Only a press pauses; an event never does.
+- **When every worker is busy** and you send a PR to the front (**Go first**, **Review now**, a drag to the top,
+  **Resume**), the page asks: *"All 2 PR-review workers are busy. Start web #78 now?"*, with **Pause** *the review
+  that started by itself last* **and start it** (when you asked for every one that runs: the one you asked for
+  first), **Add another worker and start it** (the raise ▲ asks for; past 4 it still says what each review takes),
+  or **Wait at the front** (Cancel too). **Do this every time** keeps the answer: ⚙ Settings → Reviews, *When every
+  worker is busy*, changes it back to Ask each time. The panel asks in its rows.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
 - A push to the code a running review already reads is not shown again; it runs only if that review ends by itself
@@ -35,6 +52,7 @@ reviews of yours). Each has its own workers: one worker is one review running.
 
 ## The automatic order
 
+- A paused review whose turn came (a worker came free after its pause, or you pressed Resume) goes on first.
 - **Review now** and **Go first** first, in the order you pressed them.
 - Then a PR that waited `auto_review.max_wait` (15 min) goes ahead of smaller ones, oldest first; its card says
   *"waited 18 min, goes first"*.

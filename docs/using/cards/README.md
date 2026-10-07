@@ -101,8 +101,12 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").
 - **Go first**, on a card already queued while every worker of its queue is busy: sends it to the front of the
-  [Review queue](../review-queue/README.md). The review that runs goes on. With a worker free there is none: the
-  check (or, between two checks, the next 10 s tick) starts it at once.
+  [Review queue](../review-queue/README.md) and asks how: pause the review that started by itself and start this
+  one, add a worker, or wait at the front (unless you kept an answer with Do this every time). With a worker free
+  there is none: the check (or, between two checks, the next 10 s tick) starts it at once.
+- **Paused · goes on next**, on a card whose review you paused (or one paused for another): its session waits with
+  its work, its lock stays on GitHub. **Go first** puts it first again (it asks how while every worker is busy);
+  **Stop** ends it.
 - **Approve**, on a card in Ready for your approval: posts your approval, only at the head its review checked. A new
   push takes it away.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.

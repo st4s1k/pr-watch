@@ -33,6 +33,9 @@ typescript". read.py (Python, about 1,800 lines, 71 tests in test_read.py) becom
 
 ## Open
 
+- Next after the reader: a story picked in the Stories view opens slowly with no sign anything happens (the
+  maintainer, 2026-10-07, API-018 → API-013: "as if clicking on the story ignored me"; a cold read of API-013 took
+  about 37 s, mostly gh). Show the pick at once ("opening API-013…"), draw the local facts first, then GitHub's.
 - At 60 columns (the pane's floor) the subtasks card overflows: it needs about 76. Width tests start at 80 until then.
 - The Channels card, auto-rejoin and join tracking go once the pr-watch session says its channel-free release is out;
   ask it when unsure.

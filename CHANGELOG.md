@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The dashboard's code watcher loads on its own again
+- **Fixed** dashboard/newcode.py, the part that restarts the dashboard on new code, now finds bin/updaterestart.py
+  by itself, as the other dashboard parts do. It only loaded when the server had loaded first, so the check that no
+  script writes into the app stopped at it (test_app.Unbuilt.test_nothing_it_runs_writes_into_the_app, failing since
+  v1.97.0).
+
 ## v1.107.1 · 2026-10-07
 
 ### The test of an approval the lock dropped names the lock's removal by its address

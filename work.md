@@ -10,11 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* The rest moves
-   to runner/ts/; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node
-   (specs/runner-typescript.md, step 8).
-   Pinned: after "The runner in TypeScript, step 7".
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
@@ -192,3 +187,16 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   it reads whole; the 30 s between items is a nap that STOP ends; ts hands each part its STOP file; the board's reader
   and statefiles.ts count as runner files for the tools runner's restart. common.sh's ready, hold, let_go and quiet_git
   and run-queue.sh's replay and first_item, which nothing called any more, are gone. Live at the runners' restart.
+- **The runner in TypeScript, step 8: the watchdog, Stop and Start, the commands.** *(L · behaviour)* 9259d9c: The last
+  of the runner's bash moved to node: run-queue.sh and runner/tools-runner.sh are now a few lines that hand their
+  arguments to runner/ts/cli.mjs (runner/ts.sh's run_node; bash stays node's parent, so the board still finds
+  run-queue.sh <command> in ps), and runner/common.sh and runner/stop.sh are gone. run-queue.sh's commands are
+  runner/ts/commands.mjs: start, stop, pause, resume, status and the loops turned off (control.ts), the restart
+  (restart.ts), Stop and Start (stop.ts), the watchdog with its doctor and its look at the tools runner (watchdog.ts),
+  the fix session by hand (fix.ts); the parts alone stay for a hand run (parts.mjs, now with tools-watch). The runner
+  finds its folders itself, from where it is, $HOME and the lane. You see the same board, the same tmux sessions and the
+  same queue.log lines, word for word; the doctor's prompt now says the commands run in node. A few small changes: with
+  no node a command says so in queue.log and does not run (the bash's 2 min retries are gone: node runs the whole
+  runner); node failing says its error in one line, a loop's as "stopping: the loop failed in node (<error>)" so the
+  watchdog's doctor looks, also when it does not load. Live at the runners' restart; the tests job and the errors loop
+  take the new code at the next Stop and Start; the board reloads by itself (devboard 1.9.5, comments only).

@@ -1,7 +1,7 @@
 # ts.sh: the runner's parts in TypeScript (runner/ts/), from bash: node found, one part run. Sourced by run-queue.sh
-# (ts needs T, S, LOG and say: common.sh) and devboard/check.sh; board/progress.py asks find_node too. The runner moves
-# to TypeScript one part at a time (specs/runner-typescript.md): a part that moved is a command of runner/ts/cli.mjs,
-# and the bash that called it calls ts instead.
+# (ts needs T, S, LOG and say: common.sh; it hands the part T, S, LOG, TAG, DEV and REPO) and devboard/check.sh;
+# board/progress.py asks find_node too. The runner moves to TypeScript one part at a time (specs/runner-typescript.md):
+# a part that moved is a command of runner/ts/cli.mjs, and the bash that called it calls ts instead.
 # macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
 
 NODE=""                             # node, found at the first ts
@@ -46,7 +46,8 @@ ts() {                              # ts <command> <args>: that part of the runn
     ts_say "no node that runs TypeScript (22.18 or newer): the runner's parts in TypeScript do not run"; return 1
   }
   err=$(mktemp "${TMPDIR:-/tmp}/ts.XXXXXX")
-  "$NODE" --no-warnings "$T/runner/ts/cli.mjs" "$@" 2>"$err"; rc=$?
+  T=$T S=${S:-} LOG=${LOG:-} TAG=${TAG:-} DEV=${DEV:-} REPO=${REPO:-} \
+    "$NODE" --no-warnings "$T/runner/ts/cli.mjs" "$@" 2>"$err"; rc=$?   # the part gets the runner's folders
   if [ $rc = 0 ]; then TS_SAID=""
   else ts_say "$1 failed in node ($rc): $(first_error "$err")"
   fi

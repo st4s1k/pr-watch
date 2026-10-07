@@ -56,6 +56,15 @@ test('a failed run has its tests, their errors, what it queued and what was queu
   expect(job.size).toBe(FAILED.length)
 })
 
+test('a test queue-add.py refused, or that broke it, is not queued', () => {
+  const refused = ["2026-10-06 02:05   tests v1.77.1: test_pages.Pages.test_one: not queued: its bold title has no closing **",
+    '2026-10-06 02:05   tests v1.77.1: test_x.A.test_two: Traceback (most recent call last):',
+    '2026-10-06 02:05   tests v1.77.1: test_x.A.test_three: scrubbed 1 personal or company string (tests/run.sh\'s check)',
+    "2026-10-06 02:05   tests v1.77.1: test_x.A.test_four: bugs place 2 of 5: after 'x', before 'y'"]
+  const r = parse([...FAILED.slice(0, 8), ...refused]).runs.at(-1)!
+  expect(r.queued).toEqual(['test_x.A.test_three', 'test_x.A.test_four'])
+})
+
 test('a rerun that passes is a pass, with its flakes', () => {
   const r = parse(FLAKY).runs.at(-1)!
   expect([r.state, r.rerun, r.flaky]).toEqual(['passed', 'passed', ['test_three']])

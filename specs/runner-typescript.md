@@ -8,7 +8,8 @@ state with the board.
 ## How a part moves
 
 - A part that moved is a pure `.ts` file in `runner/ts/` and a command of `runner/ts/cli.mjs`, which node runs (node
-  22.18 and newer run `.ts` files as they are, no build). cli.mjs does the reading and writing; the `.ts` file decides.
+  22.18 and newer run `.ts` files as they are, no build). cli.mjs and `runner/ts/world.mjs` do the reading and writing
+  (the part's files, git, queue.log, the Python it still calls); the `.ts` file decides, given a world to act on.
 - The bash that called the part keeps its function's name and calls `ts <command> <args>` (`runner/ts.sh`): the first
   node that runs `.ts` files (22.18 or newer), on PATH, else Homebrew's, else nvm's newest. No node, or a part that
   fails, says so in one queue.log line, not again while the trouble stays the same (the tests job writes its file
@@ -16,7 +17,7 @@ state with the board.
 - A state file the part writes is described once, in `devboard/hooks/statefiles.ts`: its fields and a read that keeps
   only the fields of the right type. The part writes it with those types; the board's reader reads it with them. The
   board itself shows nothing new.
-- `tsc -p devboard` checks the `.ts` parts in `runner/ts/` with the board (not cli.mjs: plain JavaScript). The part's
+- `tsc -p devboard` checks the `.ts` parts in `runner/ts/` with the board (not cli.mjs and world.mjs: plain JavaScript). The part's
   tests: `runner/ts/tests/*.test.mjs`, run by node's own test runner (`devboard/check.sh runner`; the plugin's tests
   cannot import from outside devboard/); its bash side's: `devboard/tests/test_*.py`, whose Home copies
   `devboard/hooks/` for the shared description.
@@ -26,8 +27,11 @@ state with the board.
 1. **The home, and the tests job's state file.** Done 2026-10-07: `runner/ts/`, `runner/ts.sh`,
    `devboard/hooks/statefiles.ts`; `tests_state` writes tests-job.json through `ts tests-state` (it was Python inside
    run-queue.sh).
-2. **The tests job's bug items:** `queue_bugs` and `queue_flakes` (the failed tests read as the board's
-   `reader/failedtests.ts` reads them; `runner/failed-tests.py` goes once nothing calls it).
+2. **The tests job's bug items:** `queue_bugs` and `queue_flakes`. Done 2026-10-07: `ts queue-bugs` and
+   `ts queue-flakes` (`runner/ts/bugitems.ts`, its files and queue-add.py in `runner/ts/world.mjs`); the failed tests
+   read as the board reads them (`reader/failedtests.ts`, `failedLines`: the lines failed-tests.py prints); ts hands
+   each part the runner's folders (T, S, LOG, TAG, DEV, REPO). `runner/failed-tests.py` stays for `named` and `suite`
+   (step 3) and `ship`'s park (step 6), and goes once nothing calls it.
 3. **The tests job:** `tests_job`, with `suite`, `named` and `slept` (the full suite, its rerun alone, a run the Mac
    slept through).
 4. **One Claude session and its waits:** runner/common.sh's `session`, `ready`, `limited`, `offline`, `nap` and `hold`.

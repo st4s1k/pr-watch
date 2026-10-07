@@ -217,44 +217,15 @@ rebase_fix() {                      # rebase_fix <sha> <onto> <from>: <from>..<s
 }
 
 queue_flakes() {                    # queue_flakes <sha> <log>: each test that failed in <log> but passed alone is a bug,
-  local line t err m title seen before item   # queued at once (DECISIONS "A flaky test is a bug", 2026-10-04: the
-  /usr/bin/python3 "$T/runner/failed-tests.py" "$2" | while IFS= read -r line; do   # maintainer's "gotta fix the flakiness")
-    t=$(echo "$line" | awk '{print $2}' | sed 's/:$//'); err=${line#*: }
-    echo "$t" | grep -qE '\.test_[A-Za-z0-9_]+$' || continue          # a setUpClass or a hung part: no test to name
-    m=${t##*.}; title="$m passes every time."
-    before=$(awk -v t="$t" '{for (i = 4; i <= NF; i++) if ($i == t) print $1}' "$S/flaky.log" 2>/dev/null | sort -u | tr '\n' ' ')
-    echo "$(date '+%Y-%m-%d %H:%M') ${1:0:7} $t" >> "$S/flaky.log"
-    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item "$T/inbox/bugs/"*.item; } 2>/dev/null | grep -cF "**$title**")
-    [ "$seen" -gt 0 ] && { say "  flaky $m: already queued"; continue; }
-    item="$T/sessions/flaky-$m.item"
-    printf '%s' "**$title** *(S · bug)* Flaky: it failed in the full run of ${1:0:7} on $(date '+%Y-%m-%d %H:%M') and passed alone. First error: $err. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: \`tests/run.sh $t\`." > "$item"
-    [ -n "$before" ] && printf '%s' " Flaky before (${before% }): rewrite it or delete it, never retry around it." >> "$item"
-    echo >> "$item"
-    say "  flaky $m: $("$T/runner/queue-add.py" "flaky-$m" "$item" 2>&1 | head -1)"
-  done
-}
+  ts queue-flakes "$1" "$2"         # queued at once (runner/ts/bugitems.ts; DECISIONS "A flaky test is a bug",
+}                                   # 2026-10-04: the maintainer's "gotta fix the flakiness")
 
 tests_state() {                     # tests_state <state> [tag] [detail]: tests-job.json, what the devboard shows
   ts tests-state "$S/tests-job.json" "$1" "${2:-}" "${3:-}"   # (runner/ts/testsjob.ts)
 }
 
 queue_bugs() {                      # queue_bugs <tag> <log>: each test that still fails alone becomes an S · bug item
-  local line t err title seen item n=0
-  /usr/bin/python3 "$T/runner/failed-tests.py" "$2" | while IFS= read -r line; do
-    t=$(echo "$line" | awk '{print $2}' | sed 's/:$//'); err=${line#*: }; n=$((n + 1))
-    [ $n -gt 8 ] && { say "  tests $1: more failures than 8: the rest are in $2"; break; }
-    title="$t fails on $1."
-    tests_state failed "$1" "$t"
-    seen=$( { git -C "$DEV" show HEAD:WORK.md; git -C "$REPO" show origin/main:WORK.md; cat "$T/inbox/"*.item "$T/inbox/bugs/"*.item; } 2>/dev/null | grep -cF "**${t} fails on")
-    [ "$seen" -gt 0 ] && { say "  tests $1: $t already queued"; continue; }
-    item="$T/sessions/bug-${t//./-}.item"
-    case "$t" in
-      check.*) printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')): the check \"${t#check.}\" of tests/run.sh failed, no test: $err. Every tests/run.sh run makes its checks first (\`tests/run.sh test_decisions\`). Fix what it names (the item that brought it: its release notes); the check stays as it is." > "$item" ;;
-      *) printf '%s\n' "**$title** *(S · bug)* Found by the tests job, the full suite on release $1 ($(date '+%Y-%m-%d %H:%M')), and it fails alone too. First error: $err. Alone: \`tests/run.sh $t\`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose." > "$item" ;;
-    esac
-    say "  tests $1: $t: $("$T/runner/queue-add.py" "bug-${t//./-}" "$item" 2>&1 | head -1)"
-    tests_state queued "$1" "$t"
-  done
+  ts queue-bugs "$1" "$2"           # (at most 8; runner/ts/bugitems.ts)
 }
 
 tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds

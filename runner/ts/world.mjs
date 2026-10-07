@@ -1,0 +1,83 @@
+// The runner's world as its parts in TypeScript see it, read and written for real: its files, its queue.log line, git
+// and queue-add.py. Its folders come from run-queue.sh, as ts passes them (runner/ts.sh): T, S, LOG, TAG, DEV, REPO.
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
+import { testsJobNext } from './testsjob.ts'
+
+const readJson = (path) => {                         // none or bad JSON: undefined
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+const readText = (path) => {                         // none: ''
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+const writeWhole = (path, data) => {                 // never half a file: the board may read it any moment
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path + '.tmp', JSON.stringify(data, null, 1))
+  renameSync(path + '.tmp', path)
+}
+
+// tests-job.json after <step> of the tests job (runner/ts/testsjob.ts)
+export const testsState = (file, step, tag, detail) =>
+  writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
+
+const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
+
+const gitShow = (folder, what) => spawnSync('git', ['-C', folder, 'show', what], { encoding: 'utf8' }).stdout ?? ''
+
+const items = (folder) => {                          // the inbox's item files, in name order
+  try {
+    return readdirSync(folder).filter((n) => n.endsWith('.item')).sort().map((n) => readText(join(folder, n)))
+  } catch {
+    return []
+  }
+}
+
+// The runner's folders, from the environment; one missing: the part was not called through ts
+export function folders(env = process.env) {
+  const missing = ['T', 'S', 'LOG', 'DEV', 'REPO'].filter((k) => !env[k])
+  if (missing.length) throw new Error(`no ${missing.join(', ')}: run it through run-queue.sh (ts, runner/ts.sh)`)
+  return { t: env.T, s: env.S, log: env.LOG, tag: env.TAG ?? '', dev: env.DEV, repo: env.REPO }
+}
+
+// The World of runner/ts/bugitems.ts
+export function bugWorld(f) {
+  const flakyLog = join(f.s, 'flaky.log')
+  return {
+    now: () => new Date(),
+    queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'), ...items(join(f.t, 'inbox')),
+      ...items(join(f.t, 'inbox', 'bugs'))].join('\n'),
+    add: (item) => {                                 // the item file in sessions/, then queue-add.py on it
+      const file = join(f.t, 'sessions', item.name + '.item')
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, item.text)
+      const ran = spawnSync(join(f.t, 'runner', 'queue-add.py'), [item.name, file], { encoding: 'utf8' })
+      const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
+      return { ok: ran.status === 0, said }
+    },
+    say: (line) => {                                 // as common.sh's say: in queue.log and on the tmux pane
+      const text = `${ymdhm(new Date())} ${f.tag}${line}`
+      appendFileSync(f.log, text + '\n')
+      console.log(text)
+    },
+    testsJob: (step, tag, test) => testsState(join(f.s, 'tests-job.json'), step, tag, test),
+    flakyLog: () => readText(flakyLog),
+    flaky: (line) => appendFileSync(flakyLog, line),
+  }
+}
+
+// A suite log's lines; no log: an error, which ts says in queue.log
+export const logLines = (path) => splitLines(readFileSync(path, 'utf8'))

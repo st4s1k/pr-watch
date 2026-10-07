@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { BoardData, StoryRow, Subtask } from '../hooks/model.ts'
-import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, start, stubs, type Calls } from './kit.ts'
+import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, opens, said, settle, start, stubs, type Calls } from './kit.ts'
 import { WORK } from './readkit.ts'
 
 const ABC_110 = ['/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-110.xml', '/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-111.xml']
@@ -53,6 +53,23 @@ test('a pick is kept for the session: a reload or a resume shows the picked stor
   await ui.press({ key: 'follow-branch' })
   expect(saved.get('pick:s-own')).toBe('')
   expect(shows(calls, 'ABC-100')).toBe(true)
+})
+
+test('a pick names the session after its story by /rename, once per story; a subtask key names it after its story', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  const ui = await opened($)
+  expect(calls.commands).toEqual([])                          // opening the board is no pick
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-110' })
+  await settle(clock, () => calls.commands.length > 0)
+  expect(calls.commands).toEqual(['/rename ABC-110'])
+  await ui.press({ key: 'view-stories' })
+  await ui.press({ key: 'pick-ABC-110' })
+  await clock.advance(100)
+  expect(calls.commands).toEqual(['/rename ABC-110'])         // the same story again: no second rename
+  await command($, 'ABC-102')
+  await settle(clock, () => calls.commands.length > 1)
+  expect(calls.commands).toEqual(['/rename ABC-110', '/rename ABC-100'])
 })
 
 test('a new start reads the kept pick once it knows which session it is', async ($, on) => {

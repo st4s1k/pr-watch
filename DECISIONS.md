@@ -153,3 +153,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `tools/fixture.mjs` turns into a module since a test has no file system); the pane tests now answer the engine's own
   calls (git, gh, find, ps, the files, Jira) from the fixture (`tests/engine.ts`), so they run the real reader end to
   end. A press now hands its work back, so a test waits for it.
+- **0.21.0 a pick is seen at once, and reads are faster** (the maintainer: "stories open very slow, when I switched from
+  API-018 to API-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
+  ignored me"): a pick switches the pane at once to "Opening API-3334  API-013: …" with a spinner and "reading WORK.md,
+  git and GitHub…", then draws the board; a pick that finds no board goes back to the stories. The reader runs gh 4 at
+  a time (was 1), lists every neighbouring repo's refs with one `find` (was one per repo), keeps whether a test is in a
+  commit for a day, and looks the other sessions up in parallel: API-013 cold 17 s → 8 s, warm 2.2 s → 0.5 s.

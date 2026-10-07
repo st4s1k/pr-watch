@@ -103,9 +103,11 @@ export type Usage = {
   week_resets: string
   calendar: number | null
   pace: string
-  gate_points: number
+  gate_points: number                              // the slack above the pace line (gate.json, 0 by default)
   gate_on?: boolean
-  gate_open_from_used?: number
+  gate_back?: string                               // usage.py: "Thu 14:20", when the week is on pace again ('' when not ahead)
+  gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
+  gate_free?: boolean                              // in the week's last 12 h now: no pause
   estimated?: boolean
 }
 

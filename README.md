@@ -24,7 +24,7 @@ Layout:
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -46,10 +46,10 @@ Layout:
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
   queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
-  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (the week's bar with the off stretch
-  from 100 − points % and the pause mark only when it comes before it, and the gate: a switch [on]/[off] and the
-  points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json after a run of presses, the
-  latest last), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
+  with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (the week's bar with the calendar tick and
+  the pause mark, and the gate: a switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at
+  once, written to state/gate.json after a run of presses, the latest last; beside it "on pace" or "2 % ahead · on pace
+  again about Thu 14:20", and "no pause from Sun 20:00"), Queue · Bugs (each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1), Released (with each item's cost) · Waiting (the inbox, flaky tests, parked items, the doctors and
   what the weekly groom asks you about), and at the very bottom, below Sessions and the log, the dev tools in one fold
@@ -118,10 +118,12 @@ Automate what repeats (the maintainer, 2026-10-02: "if your doing something mult
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).
 
-Rules: check `usage/usage.py` before each build; builds wait while the week's use runs more than 15 % ahead of the
-calendar, and never from 95 % of the week (`usage/usage.py --gate`, its numbers in `state/gate.json`; the maintainer, 2026-10-04:
-"make it 5% ahead ... if we are at 95+% no need to stop, just squeeze it all"; it replaced 15 %, which replaced a
-4 %-a-day cap on 2026-09-28); report
+Rules: check `usage/usage.py` before each build; a build starts only while the week's use is at or under the pace
+line plus the gate's points (0 by default), and never waits in the last 12 h before the weekly reset (`usage/usage.py
+--gate`, its points in `state/gate.json`; the maintainer, 2026-10-07: "a pacing mechanism, so that we could stretch the
+use of claude for the whole week"; it replaced "no pause from 100 − points % of the week", which replaced 15 % ahead
+and a 4 %-a-day cap). The pace line runs from the week's start to its reset; after a refill (the week's % drops with
+the same reset time) it starts again from the refill, kept in `state/usage-refill.json`; report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
 
 ## The queue runner

@@ -1,6 +1,7 @@
 // /progress in a few plain lines, ready to pass on: released since the last look, what is being shipped and built,
 // the tests job, the bug runner, the tools, the inbox, a pause or a stop, whether the runner runs (a stopped runner
 // says on what and why), failed tests, the weekly groom's questions, the watchdog and usage against the calendar.
+import { gateParts } from '../gate.ts'
 import type { BoardData, Bugs, Stage, Usage } from '../model.ts'
 import { hm } from './clock.ts'
 import { stopWords } from './stop.ts'
@@ -8,13 +9,12 @@ import { words as jobWords } from './testsjob.ts'
 import { toolsWords } from './tools.ts'
 import { plain } from './text.ts'
 
-// What the gate does this week: off, no pause (its pause point at or past where it turns off), or both points
+// What the gate does: off, the week's last 12 h, or where builds pause and its times ("builds pause past the
+// calendar, on pace again about Thu 14:20, no pause from Sun 20:00"); how far ahead is said before it
 function gateWords(u: Usage) {
-  const points = u.gate_points
-  const off = u.gate_open_from_used ?? 100 - points
-  if (u.gate_on === false) return `gate off: builds never pause (${points} when on)`
-  if (u.calendar !== null && u.calendar + points >= off) return `no pause this week: the gate is off from ${off} %`
-  return `builds pause at ${points} % ahead, off from ${off} % of the week`
+  if (u.gate_on === false) return `gate off: builds never pause (${u.gate_points} when on)`
+  if (u.gate_free) return "no pause in the week's last 12 h"
+  return 'builds pause past ' + (u.gate_points ? u.gate_points + ' % ahead' : 'the calendar') + gateParts(u).slice(1).map((p) => ', ' + p).join('')
 }
 
 // One stage after the build, in a few words: "scripts parse", "pushed 00:31", "release: v1.76.3 · being cut"

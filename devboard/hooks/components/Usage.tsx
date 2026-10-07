@@ -1,12 +1,12 @@
-// Usage: the week against the calendar, its bar with the gate's marks and a legend, when it resets, the gate's box
+// Usage: the week against the pace line, its bar with the gate's marks and a legend, when it resets, the gate's box
 // and what the gate does, the 5-hour window. Narrow and calm (not ahead, not near the gate), two lines: the week's
 // bar and words, then the gate. The box (gatebox.tsx) is drawn by its label (the maintainer: "I don't like the
 // placement of the on-off button"); the words beside it give first, the numbers last
 import type { Usage as Week } from '../model.ts'
-import { gateOf } from '../gate.ts'
+import { aheadOf, gateOf, gateParts } from '../gate.ts'
 import { WIDTH } from '../gatebox.tsx'
 import { pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
-import { aheadOf, weekTone } from '../usagebar.ts'
+import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
@@ -19,27 +19,26 @@ function gateBox(u: Week): Seg {
   return { element: <Client key="gate-box" module="../gatebox.tsx" props={{ points: u.gate_points, on: u.gate_on !== false }} width={WIDTH} />, columns: WIDTH }
 }
 
-// What the gate does: builds pause that far ahead of the calendar, and it is off from 100 - points % of the week; a
-// pause point at or past that never pauses; switched off, builds never pause. The longest words that fit `room`
+// What the gate does: "on pace · no pause from Sun 20:00", or "2 % ahead · on pace again about Thu 14:20 · no pause
+// from Sun 20:00"; switched off, builds never pause. The most parts that fit `room`, the first part first
 export function gateWords(u: Week, room = 99) {
-  const g = gateOf(u)
-  const ways = !g.on ? ['builds never pause', 'never pause', '']
-    : g.pauses ? ['ahead · off from ' + g.off + ' %', 'ahead · off ' + g.off + ' %', 'ahead', '']
-      : ['ahead · no pause (off from ' + g.off + ' %)', 'ahead · no pause, off ' + g.off + ' %', 'ahead · no pause', 'ahead', '']
+  const parts = gateParts(u)
+  const ways = !gateOf(u).on ? ['builds never pause', 'never pause', ''] : [...parts.map((_, i) => parts.slice(0, parts.length - i).join(' · ')), '']
   return ways.find((w) => textWidth(w) <= room) || ''
 }
 
-// The week's legend: used, the calendar, then what the gate does, in words that fit `w`
+// The week's legend: used, the calendar, then where builds pause and from when they never do, in words that fit `w`
 function legendEntries(u: Week, w: number): TextSeg[][] {
   const g = gateOf(u)
-  const noPause = [' no pause this week: the gate is off from ' + g.off + ' %', ' no pause: the gate is off from ' + g.off + ' %',
-    ' no pause, off from ' + g.off + ' %'].find((t) => textWidth(t) + 1 <= w) || ' no pause'
+  const free = ["no pause in the week's last 12 h", 'no pause in the last 12 h', 'no pause now'].find((t) => textWidth(t) <= w) || 'no pause'
+  const pause = !g.pauses ? []
+    : u.gate_points > 0 ? [[{ t: '┇', c: 'warning' as const }, { t: ' builds pause at ' + g.pause + ' %', c: 'warning' as const }]]
+      : [[{ t: 'builds pause past the calendar', c: 'warning' as const }]]
   return [[{ t: '━', c: weekTone(u) }, { t: ' used', c: 'inactive' }],
     ...(u.calendar != null ? [[{ t: '┃', b: true }, { t: ' calendar ' + u.calendar + ' %', c: 'inactive' as const }]] : []),
     ...(!g.on ? [[{ t: 'gate off: builds never pause', c: 'inactive' as const }]]
-      : g.pauses ? [[{ t: '┇', c: 'warning' as const }, { t: ' builds pause at ' + g.pause + ' %', c: 'warning' as const }],
-        [{ t: '┊', c: 'inactive' as const }, { t: ' off from ' + g.off + ' %', c: 'inactive' as const }]]
-        : [[{ t: '┊', c: 'inactive' as const }, { t: noPause, c: 'inactive' as const }]])]
+      : u.gate_free ? [[{ t: free, c: 'inactive' as const }]]
+        : [...pause, ...(u.gate_opens ? [[{ t: 'no pause from ' + u.gate_opens, c: 'inactive' as const }]] : [])])]
 }
 
 // The legend's entries three spaces apart, on a second line when they do not fit on one
@@ -91,11 +90,12 @@ export function Usage({ usage: u, width }: { usage?: Week | null; width: number 
   )
 }
 
-// The calm week in one line: its bar, %, pace, the calendar and where builds pause; the words first, the bar the rest
+// The calm week in one line: its bar, %, pace, the calendar and where builds pause (with points); the words first, the
+// bar the rest
 export function UsageLine({ usage: u, width }: { usage: Week; width: number }) {
   const g = gateOf(u)
   const words: TextSeg[] = [{ t: '  ' + u.week + ' %', b: true }, { t: '  ' + paceWords(u), c: weekTone(u) },
-    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (g.pauses ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
+    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (g.pauses && u.gate_points > 0 ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
   const bar = Math.max(8, Math.min(30, width - 8 - segsWidth(words)))
   return <BoardLine key="usage" width={width}
     segs={[{ t: pad('USAGE', 8), d: true, b: true }, { key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]} />

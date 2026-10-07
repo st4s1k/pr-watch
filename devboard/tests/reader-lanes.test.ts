@@ -4,7 +4,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
 import { bugRunner, planned } from '../hooks/reader/building.ts'
-import { lanes, notApplied, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
+import { lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
 import { read } from '../hooks/reader/progress.ts'
@@ -152,14 +152,23 @@ test('a stopped bug runner is stuck, and an off one only with bugs waiting', () 
 // The line of /progress that starts with <start>
 const said = (d: Partial<BoardData>, start: string) => text({ ...BASE, ...d }, new Date(2026, 9, 7, 10, 0)).find((l) => l.startsWith(start))
 
-test('the plain gate words say pause, no pause or off', () => {
+test('the plain gate words say where builds pause, the gate\'s times, the last 12 h or off', () => {
   const u: Usage = { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 11, pace: '9 % behind',
-    gate_points: 15, gate_open_from_used: 85, gate_on: true }
+    gate_points: 15, gate_on: true, gate_back: '', gate_opens: 'Sun 20:00' }
   const usage = (change: Partial<Usage>) => said({ usage: { ...u, ...change } }, 'Usage: ')
-  const line = (gate: string) => 'Usage: 20% of the week, 9 % behind of the calendar (11%; ' + gate + ').'
-  expect(usage({})).toBe(line('builds pause at 15 % ahead, off from 85 % of the week'))
-  expect(usage({ gate_points: 50, gate_open_from_used: 50 })).toBe(line('no pause this week: the gate is off from 50 %'))
-  expect(usage({ gate_points: 22, gate_on: false })).toBe(line('gate off: builds never pause (22 when on)'))
+  const line = (pace: string, gate: string) => 'Usage: 20% of the week, ' + pace + ' of the calendar (11%; ' + gate + ').'
+  expect(usage({})).toBe(line('9 % behind', 'builds pause past 15 % ahead, no pause from Sun 20:00'))
+  expect(usage({ pace: '9 % ahead', gate_points: 0, gate_back: 'Thu 14:20' }))
+    .toBe(line('9 % ahead', 'builds pause past the calendar, on pace again about Thu 14:20, no pause from Sun 20:00'))
+  expect(usage({ pace: '9 % ahead', gate_points: 0, gate_free: true })).toBe(line('9 % ahead', "no pause in the week's last 12 h"))
+  expect(usage({ gate_points: 22, gate_on: false })).toBe(line('9 % behind', 'gate off: builds never pause (22 when on)'))
+})
+
+test("the gate's pause says until when: on pace again, or the week's last 12 h when they come first", () => {
+  const log = (note: string) => [note, '2026-10-07 12:00 paused by the usage gate; looking again in 30 min']
+  expect(paused(log('Build paused: 55 % ... (5 % ahead). On pace again about Thu 14:20, no pause from Sun 20:00. Small'))).toEqual(
+    { until: 'Thu 14:20', next_look: '12:30' })
+  expect(paused(log('Build paused: 95 % ... (45 % ahead). No pause from Sun 20:00. Small'))?.until).toBe('Sun 20:00')
 })
 
 test("the plain line says the bug runner's state", () => {

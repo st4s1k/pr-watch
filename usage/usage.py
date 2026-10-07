@@ -2,10 +2,9 @@
 """Claude usage on this Mac, from the session logs (~/.claude/projects/**/*.jsonl): every reply records its tokens.
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
-    usage.py --gate [POINTS]  exit 2 (a hook refuses the build) when gate.json's "on" is not false and the week is its
-                            points (15 %) ahead of the
-                            calendar, never once one more build reaches 100 - points % of the week used, or the
-                            calendar reaches 100 - points % (85 % at 15); POINTS only without gate.json
+    usage.py --gate [POINTS]  exit 2 (a build waits) when gate.json's "on" is not false and the week used is over the
+                              pace line plus its points (0 by default), never in the last 12 h before the weekly
+                              reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
@@ -18,16 +17,15 @@ totals (by size and mtime) keeps reruns fast.
 """
 import glob
 import json
+import math
 import os
-import re
-import statistics
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))   # usage/: this file and its data (cache, calibration, readings)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
-import paths  # noqa: E402   queue.log, gate.json and gate-override, in state/
+import paths  # noqa: E402   gate.json, gate-override and usage-refill.json, in state/
 
 ROOT = os.path.expanduser("~/.claude/projects")
 CACHE = os.path.join(HERE, "usage-cache.json")
@@ -106,23 +104,50 @@ LIVE = os.path.join(HERE, "usage-live.json")
 ANCHOR = os.path.join(HERE, "usage-anchor.json")     # the last real reading, kept: estimates move on from it
 
 
-def build_step(least=1.0):
-    """What one queue build uses, in % of the week: the median of the last 10 in queue.log, at least 1 point. The
-    logged cost counts every session on this Mac meanwhile, so it errs high, which only opens the gate sooner."""
+REFILL = paths.state("usage-refill.json")            # a refill's moment: the pace line starts again from it
+FREE_HOURS = 12                                      # no pause in the week's last 12 h: what is left is used
+
+
+def fetch():
+    """The numbers /usage shows, from Anthropic with Claude Code's own login (macOS keychain, entry
+    "Claude Code-credentials"): {"window": %, "window_reset": ISO, "week": %, "week_reset": ISO}, or None.
+    The address is the one Claude Code itself uses, not a published API: it may change with a Claude Code update."""
+    import subprocess
+    import urllib.request
+    raw = subprocess.run(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+                         capture_output=True, text=True, timeout=10).stdout.strip()
+    token = (json.loads(raw).get("claudeAiOauth") or {}).get("accessToken") if raw.startswith("{") else raw
+    if not token:
+        return None
+    request = urllib.request.Request("https://api.anthropic.com/api/oauth/usage", headers={
+        "Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "Content-Type": "application/json"})
+    data = json.load(urllib.request.urlopen(request, timeout=15))
+    five, seven = data["five_hour"], data["seven_day"]
+    return {"window": float(five["utilization"]), "window_reset": five["resets_at"],
+            "week": float(seven["utilization"]), "week_reset": seven["resets_at"]}
+
+
+def same_reset(a, b):
+    return abs((a - b).total_seconds()) < 3600       # the same weekly reset, give or take its seconds
+
+
+def note_refill(reading, now):
+    """A refill (the plan's Full reset): the week's % fell to under half of the last real reading's (more than a
+    point), with the same reset time; a small dip is not one. Its moment goes to state/usage-refill.json, and the
+    pace line starts again from it (the maintainer, 2026-10-07)."""
     try:
-        per_pct = json.load(open(CALIBRATION))["week_per_pct"]
-        log = open(paths.QUEUE_LOG).read()
-        costs = [float(m) * 1e6 / per_pct for m in re.findall(r"build session: .*? · ([\d.]+) M units", log)][-10:]
-        return max(least, statistics.median(costs)) if costs else least
-    except (OSError, ValueError, KeyError, ZeroDivisionError):
-        return least
+        last = json.load(open(ANCHOR))
+        week, was = reading["week"], last["week"]
+        if same_reset(parse(reading["week_reset"]), parse(last["week_reset"])) and week < min(was / 2, was - 1):
+            json.dump({"at": now.isoformat(), "week_reset": reading["week_reset"]}, open(REFILL, "w"))
+    except (OSError, ValueError, KeyError, TypeError):  # no reading before: nothing to compare
+        pass
 
 
 def live(now, max_age=300):
-    """The real numbers /usage shows, from Anthropic with Claude Code's own login (macOS keychain, entry
-    "Claude Code-credentials"): {"window": %, "window_reset": dt, "week": %, "week_reset": dt}, or None when it cannot
-    be read (then the estimate below is used). Kept 5 min in usage-live.json (the numbers only, never the token).
-    The address is the one Claude Code itself uses, not a published API: it may change with a Claude Code update."""
+    """The real numbers /usage shows (fetch() above): {"window": %, "window_reset": dt, "week": %, "week_reset": dt},
+    or None when they cannot be read (then the estimate below is used). Kept 5 min in usage-live.json (the numbers
+    only, never the token)."""
     try:
         kept = json.load(open(LIVE))
         if (now - parse(kept["at"])).total_seconds() < max_age:
@@ -130,19 +155,11 @@ def live(now, max_age=300):
     except (OSError, ValueError, KeyError):
         pass
     try:
-        import subprocess
-        import urllib.request
-        raw = subprocess.run(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
-                             capture_output=True, text=True, timeout=10).stdout.strip()
-        token = (json.loads(raw).get("claudeAiOauth") or {}).get("accessToken") if raw.startswith("{") else raw
-        if not token:
+        reading = fetch()
+        if not reading:
             return None
-        request = urllib.request.Request("https://api.anthropic.com/api/oauth/usage", headers={
-            "Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "Content-Type": "application/json"})
-        data = json.load(urllib.request.urlopen(request, timeout=15))
-        five, seven = data["five_hour"], data["seven_day"]
-        kept = {"at": now.isoformat(), "window": float(five["utilization"]), "window_reset": five["resets_at"],
-                "week": float(seven["utilization"]), "week_reset": seven["resets_at"]}
+        kept = dict(reading, at=now.isoformat())
+        note_refill(kept, now)                           # before the anchor moves on: it compares with it
         json.dump(kept, open(LIVE, "w"))
         json.dump(kept, open(ANCHOR, "w"))
         return dict(kept, window_reset=parse(kept["window_reset"]), week_reset=parse(kept["week_reset"]))
@@ -150,17 +167,67 @@ def live(now, max_age=300):
         return None
 
 
-def calendar_pct(week_reset, now):
-    """How much of the week has passed, in %: where the week's use would be at an even pace."""
-    return (now - (week_reset - timedelta(days=7))).total_seconds() / (7 * 86400) * 100
+def line_start(week_reset, now):
+    """Where the pace line starts: a refill in this week (state/usage-refill.json, read each time), else the week's
+    start."""
+    try:
+        r = json.load(open(REFILL))
+        at = parse(r["at"])
+        if same_reset(parse(r["week_reset"]), week_reset) and at <= now < week_reset:
+            return at
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return week_reset - timedelta(days=7)
 
 
-def pace(used, week_reset, now):
-    """The week's use against the calendar: "calendar 74 %, 2 % ahead"."""
-    calendar = calendar_pct(week_reset, now)
-    gap = round(used - calendar)
+def gate_points():
+    """gate.json's points, the slack above the pace line (0 when there is none); and the gate itself ({} when none)."""
+    try:
+        rule = json.load(open(paths.GATE))
+    except (OSError, ValueError):
+        rule = {}
+    rule = rule if isinstance(rule, dict) else {}
+    try:
+        return float(rule.get("points", 0)), rule
+    except (TypeError, ValueError):
+        return 0.0, rule
+
+
+def gate(used, week_reset, now, points):
+    """What the gate does now. The pace line runs from the week's start (or a refill) to its reset, 0 to 100 %; a
+    build waits while the week used is over the line plus `points`, never in the last 12 h before the reset.
+    {"calendar": the line now in %, "start": a refill's moment or None, "waits", "free": the last 12 h,
+    "back": when the line reaches used - points if nothing more is used, None when not before "opens",
+    "opens": where the last 12 h start}"""
+    start = line_start(week_reset, now)
+    span = week_reset - start
+    calendar = (now - start) / span * 100
+    opens = week_reset - timedelta(hours=FREE_HOURS)
+    free = now >= opens
+    over = used > calendar + points
+    back = start + span * (used - points) / 100 if over else None
+    return {"calendar": calendar, "start": start if span < timedelta(days=7) else None, "waits": over and not free,
+            "free": free, "back": back if back and back < opens else None, "opens": opens}
+
+
+def ahead(used, calendar):
+    """How far the week runs ahead of the line, in whole %: any bit ahead is 1 (a build waits from there at 0 points),
+    behind rounded."""
+    return math.ceil(used - calendar) if used > calendar else round(used - calendar)
+
+
+def pace(used, week_reset, now, points):
+    """The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about
+    Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ..."."""
+    g = gate(used, week_reset, now, points)
+    gap = ahead(used, g["calendar"])
     side = "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
-    return f"calendar {calendar:.0f} %, {side}"
+    words = f"calendar {g['calendar']:.0f} %, {side}"
+    if g["start"]:
+        words += f" since the refill of {g['start'].astimezone():%a %H:%M}"
+    if g["back"]:
+        words += f", on pace again about {g['back'].astimezone():%a %H:%M}"
+    return words + (", no pause now (the week's last 12 h)" if g["free"] else f", no pause from {g['opens'].astimezone():%a %H:%M}")
 
 
 def from_anchor(rows, cal, now):
@@ -181,7 +248,7 @@ def from_anchor(rows, cal, now):
 
 
 def windows(rows, cal, now):
-    """(week start, week reset, window start, window reset) now, from the reset times /usage gave: the week moves on
+    """(week reset, window start, window reset) now, from the reset times /usage gave: the week moves on
     in whole weeks; a 5 h window starts at the first reply after the previous one ended."""
     week_reset = parse(cal["week_reset"])
     while week_reset <= now:
@@ -191,9 +258,28 @@ def windows(rows, cal, now):
     while end <= now:
         later = [t for t in times if t >= end]
         if not later:
-            return week_reset - timedelta(days=7), week_reset, None, None
+            return week_reset, None, None
         start, end = later[0], later[0] + timedelta(hours=5)
-    return week_reset - timedelta(days=7), week_reset, start, end
+    return week_reset, start, end
+
+
+def week_now(now):
+    """(the week's % used, its reset): live, else the last reading plus what was used since, else the calibration's
+    estimate (after a refill, what was used since it); None with no calibration."""
+    real = live(now)
+    if real:
+        return real["week"], real["week_reset"]
+    try:
+        cal = json.load(open(CALIBRATION))
+    except (OSError, ValueError):
+        return None
+    rows = load_all(now - timedelta(days=8))
+    kept = from_anchor(rows, cal, now)
+    if kept:
+        return kept["week"], kept["week_reset"]
+    week_reset, _, _ = windows(rows, cal, now)
+    since = line_start(week_reset, now)
+    return sum(r[1] for r in rows if r[0] >= since) / cal["week_per_pct"], week_reset
 
 
 def main(argv):
@@ -201,7 +287,7 @@ def main(argv):
     if argv[:1] == ["--calibrate"]:                      # --calibrate WEEK% WINDOW% WEEK_RESET WINDOW_RESET (ISO)
         week_pct, window_pct, week_reset, window_reset = float(argv[1]), float(argv[2]), parse(argv[3]), parse(argv[4])
         rows = load_all(now - timedelta(days=8))
-        week_units = sum(r[1] for r in rows if r[0] >= week_reset - timedelta(days=7))
+        week_units = sum(r[1] for r in rows if r[0] >= line_start(week_reset, now))   # after a refill: since it
         window_units = sum(r[1] for r in rows if r[0] >= window_reset - timedelta(hours=5))
         json.dump({"at": now.isoformat(), "week_reset": week_reset.isoformat(), "window_reset": window_reset.isoformat(),
                    "week_per_pct": week_units / week_pct, "window_per_pct": window_units / window_pct},
@@ -209,45 +295,27 @@ def main(argv):
         print(f"calibrated: 1 % of the week = {week_units / week_pct / 1e6:.2f} M units, "
               f"1 % of a 5 h window = {window_units / window_pct / 1e6:.2f} M units")
         return
-    if argv[:1] == ["--gate"]:                          # a Claude Code hook before a build: exit 2 refuses it
-        try:                                             # gate.json holds the numbers (the maintainer, 2026-10-04: 5 %
-            rule = json.load(open(paths.GATE))   # ahead; from 95 % of the week no pause, use the rest)
-        except (OSError, ValueError):
-            rule = {}
+    if argv[:1] == ["--gate"]:                          # before a build: exit 2 and it waits
+        points, rule = gate_points()                     # the board's Gate box sets them (the maintainer, 2026-10-07:
+        if not rule and len(argv) > 1:                   # "a pacing mechanism, so that we could stretch the use of
+            points = float(argv[1])                      # claude for the whole week")
         if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
             return                                       # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
-        points = float(rule.get("points", argv[1] if len(argv) > 1 else 15))
-        open_from = open_used = 100 - points             # the last (gate) % of the week: nothing left worth saving
-        # (the maintainer, 2026-10-06: "off from 100% - gate, not 95% hardcoded")
         override = paths.state("gate-override")
         if os.path.exists(override) and open(override).read().strip() == now.astimezone().strftime("%Y-%m-%d"):
             return
-        real = live(now)
-        if real:
-            week_start, used = real["week_reset"] - timedelta(days=7), real["week"]
-        else:
-            try:
-                cal = json.load(open(CALIBRATION))
-            except (OSError, ValueError):
-                return                                   # no calibration: no gate (say so elsewhere)
-            rows = load_all(now - timedelta(days=8))
-            kept = from_anchor(rows, cal, now)
-            if kept:
-                week_start, used = kept["week_reset"] - timedelta(days=7), kept["week"]
-            else:
-                week_start, week_reset, _, _ = windows(rows, cal, now)
-                used = sum(r[1] for r in rows if r[0] >= week_start) / cal["week_per_pct"]
-        calendar = calendar_pct(week_start + timedelta(days=7), now)
-        step = build_step()                              # a pause that saves less than one build before the last
-        if calendar >= open_from or used + step >= open_used:   # few % (or the week's end) saves nothing: no pause
-            return
-        if used > calendar + points:
-            back = week_start + timedelta(days=7) * (used - points) / 100
-            opens = week_start + timedelta(days=7) * min(open_from, 100) / 100
-            sys.stderr.write(f"Build paused: {used:.0f} % of the week is used, the calendar is at {calendar:.0f} % "
-                             f"(more than {points:.0f} % ahead). On pace again about "
-                             f"{back.astimezone():%a %H:%M}, no pause at all from {opens.astimezone():%a %H:%M} or from {open_used - step:.0f} % used. Small fixes can go on; the maintainer lifts it for today "
-                             f"with: date +%Y-%m-%d > {override}\n")
+        week = week_now(now)
+        if not week:
+            return                                       # no calibration: no gate (say so elsewhere)
+        used, week_reset = week
+        g = gate(used, week_reset, now, points)
+        if g["waits"]:
+            slack = f", {points:.0f} % allowed" if points else ""
+            back = f"On pace again about {g['back'].astimezone():%a %H:%M}, n" if g["back"] else "N"
+            sys.stderr.write(f"Build paused: {used:.0f} % of the week is used, the calendar is at {g['calendar']:.0f} % "
+                             f"({ahead(used, g['calendar'])} % ahead{slack}). {back}o pause from "
+                             f"{g['opens'].astimezone():%a %H:%M}. Small fixes can go on; the maintainer lifts it for "
+                             f"today with: date +%Y-%m-%d > {override}\n")
             sys.exit(2)
         return
     if argv[:1] == ["--since"]:
@@ -262,6 +330,7 @@ def main(argv):
     today = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     window, week = total(now - timedelta(hours=5)), total(now - timedelta(days=7))
     est = None
+    points = gate_points()[0]
     real = live(now)
     if real:
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
@@ -269,10 +338,10 @@ def main(argv):
                   if real["window_reset"] else "0 % of this 5 h window (none open)")
         est = (f"  {in_win} · "
                f"{real['week']:.0f} % of the week (resets {real['week_reset'].astimezone():%a %d %H:%M}), "
-               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(real['week'], real['week_reset'], now)} "
+               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(real['week'], real['week_reset'], now, points)} "
                f"(live, from Anthropic)")
         try:                                             # keep the estimate honest for when live() fails
-            week_units = total(real["week_reset"] - timedelta(days=7))
+            week_units = total(line_start(real["week_reset"], now))   # after a refill, the % counts from it
             window_units = total(real["window_reset"] - timedelta(hours=5))
             if real["week"] >= 1 and real["window"] >= 1:
                 json.dump({"at": now.isoformat(), "week_reset": real["week_reset"].isoformat(),
@@ -290,17 +359,17 @@ def main(argv):
             in_win = (f"≈ {kept['window']:.0f} % of this 5 h window (resets {kept['window_reset'].astimezone():%H:%M})"
                       if kept["window"] is not None else "the 5 h window of the last reading has ended")
             est = (f"  {in_win} · ≈ {kept['week']:.0f} % of the week (resets {kept['week_reset'].astimezone():%a %d %H:%M}), "
-                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {pace(kept['week'], kept['week_reset'], now)} "
+                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {pace(kept['week'], kept['week_reset'], now, points)} "
                    f"(from the reading of "
                    f"{kept['since'].astimezone():%a %H:%M} on)")
             raise KeyError("anchored")
-        week_start, week_reset, start, end = windows(rows, cal, now)
-        week_pct = total(week_start) / cal["week_per_pct"]
+        week_reset, start, end = windows(rows, cal, now)
+        week_pct = total(line_start(week_reset, now)) / cal["week_per_pct"]
         days_left = max((week_reset - now).total_seconds() / 86400, 0.01)
         in_window = (f"≈ {total(start) / cal['window_per_pct']:.0f} % of this 5 h window (resets {end.astimezone():%H:%M})"
                   if start else "no 5 h window open")
         est = (f"  {in_window} · ≈ {week_pct:.0f} % of the week (resets {week_reset.astimezone():%a %d %H:%M}), "
-               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {pace(week_pct, week_reset, now)}")
+               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {pace(week_pct, week_reset, now, points)}")
     except (OSError, ValueError, KeyError):
         if est is None:
             est = "  (no calibration: usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage)"

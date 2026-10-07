@@ -2,11 +2,12 @@
 // mcp__ticketboard__open tool the skill calls), and a status line. The story is the checked-out branch's until another
 // is picked (the Stories view, the command, the tool); the pick is kept for the session and names it. Every fact comes
 // from the reader (reader/); lines.ts lays it out, components/ draw it; timing.ts says how often it reads. The board's
-// own events are here (the validator follows $ within one file); talk.ts, channels.ts and jira.ts have hooks of their own.
+// own events are here (the validator follows $ within one file); talk.ts, channels.ts, jira.ts, rename.ts have their own.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
+import { registerRename } from './rename.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height, statusLine } from './lines.ts'
 import { build } from './reader/build.ts'
@@ -93,12 +94,10 @@ async function spinFrame($: EngineInterface) {
 }
 
 // The story picked in this session: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a
-// resume, and the session named after it by /rename, once per story, after the hook the command waits on (the maintainer,
-// 2026-10-07: "persist the state of the opened story"; "renames the session with /rename to the parent ticket number")
+// resume (the maintainer, 2026-10-07: "persist the state of the opened story"); and names the session (rename.ts)
 const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 async function keepPick($: EngineInterface) {
-  const story = board.data && board.data.ok && board.data.story.key !== board.named ? (board.named = board.data.story.key) : ''
-  if (story) $.clock.after(0, () => $.command.run({ command: 'rename', args: story }).catch(() => {}))
+  if (board.data && board.data.ok && board.data.story.key !== board.named) board.nameDue = board.named = board.data.story.key
   if (!sessionOf()) return
   try {
     await $.store.set('pick:' + sessionOf(), board.pinned)
@@ -190,6 +189,7 @@ export const register: Register = (on) => {
   registerTalk(on)
   registerChannels(on)
   registerJira(on)
+  registerRename(on)
 
   on('session.start', async ($, e, next) => {
     if (!e.isInteractive || !wire.io) return next(e)

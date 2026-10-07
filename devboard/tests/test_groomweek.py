@@ -1,15 +1,14 @@
-"""The weekly groom session from bash: groom_week (run-queue.sh) runs it by node (runner/ts/groom.ts, the real world in
-groomworld.mjs): one groom session in ../pr-watch, state/.groomed, its two queue.log lines with what it dropped and
-asked (runner/groom.py, state/groom.json), the tools' work.md it changed committed, nothing committed when it changed
-nothing, not again within the week, never for the bug runner, no node said once. The part itself, on a made-up world:
-runner/ts/tests/groom.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude that drops and asks
+"""The weekly groom session from bash: ts groom-week runs it by node (runner/ts/groom.ts, the real world in
+groomworld.mjs; the build loop runs it at each pass, runner/ts/buildloop.ts): one groom session in ../pr-watch,
+state/.groomed, its two queue.log lines with what it dropped and asked (runner/groom.py, state/groom.json), the tools'
+work.md it changed committed, nothing committed when it changed nothing, not again within the week, never for the bug
+runner. The part itself, on a made-up world: runner/ts/tests/groom.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude that drops and asks
 through the real groom.py; never the live state/ or work.md.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
 import json
 import os
-import re
 import unittest
 
 from test_toolsrunner import Home, git, write
@@ -40,7 +39,7 @@ class GroomWeek(Home):
 
     def groom(self, times=1, **env):
         self.env.update(env)
-        r = self.bash("groom_week; " * times + "echo rc=$?", "run-queue.sh")
+        r = self.bash("ts groom-week; " * times + "echo rc=$?", "run-queue.sh")
         self.assertIn("rc=0", r.stdout, r.stderr + self.log())
         return r
 
@@ -86,12 +85,6 @@ class GroomWeek(Home):
         self.assertEqual(self.sessions(), [])
         self.assertFalse(os.path.exists(self.groomed))
         self.assertEqual(self.log(), "")
-
-    def test_no_node_is_said_once_and_nothing_is_marked(self):
-        self.groom(2, PATH=self.bare_path())                              # two passes of the same runner
-        self.assertEqual(len(re.findall("no node that runs TypeScript", self.log())), 1)
-        self.assertEqual(self.sessions(), [])
-        self.assertFalse(os.path.exists(self.groomed))
 
 
 if __name__ == "__main__":

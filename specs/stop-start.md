@@ -32,7 +32,7 @@ tmux `pr-watch-stop`, so the board never waits. The end first ends a restart und
 - **After the current items**: STOP, STOP-bugs and STOP-tools tell each runner to end after its item; the tests job
   and the errors loop end at their next pass (a suite or a triage that runs finishes first); the watchdog ends at its
   next look and starts nothing again. A loop that only waits (the usage gate, an empty Bugs list, Pause or the health
-  check before its next item) ends within 30 s (`nap`, `ready "$STOP"`). Once every loop ended by itself, the same as
+  check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
   Stop now.
 - Then: the inbox items a killed build had taken (its base, a WORK.md-only commit, `state/.queue-base[-bugs]`) are
   pushed to main (`save_queue`), so the queue keeps them; what a build left uncommitted in `../pr-watch-dev`, `../pr-watch-bugs`, `../pr-watch-fix`,

@@ -1,8 +1,11 @@
-"""The tools runner (runner/tools-runner.sh, runner/tools-work.py): work.md's first item built by one session in a
-fresh worktree of the tools' main, the runner's own check, one fix session, the fast-forward merge, the item under Done
-with its commit, a park under "Waiting for the maintainer" with its branch kept, a rebase on a main that moved, and the
-restart after runner files. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a
-file BROKEN is there), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
+"""The tools runner from bash (runner/tools-runner.sh loop, run by node: runner/ts/toolsloop.ts and toolsland.ts, the
+real world in toolsworld.mjs; runner/tools-work.py): work.md's first item built by one session in a fresh worktree of
+the tools' main, the runner's own check, one fix session, the fast-forward merge, the item under Done with its commit,
+a park under "Waiting for the maintainer" with its branch kept, a rebase on a main that moved, the restart after runner
+files, a merge that waits for the live folder's own edits, work.md groomed, no node said once. Each test runs the loop
+for one item: the fake claude presses STOP-tools as it runs. The parts on made-up worlds: runner/ts/tests/toolsloop and
+toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a file
+BROKEN is there), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
 folder, its state/ or sessions/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -10,6 +13,7 @@ folder, its state/ or sessions/.
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -42,9 +46,11 @@ echo "ALL BOARD CHECKS PASSED (fake)"
 """
 
 # The fake claude: one step of $PLAN a call ("build <file>", "broken <file>", "fix", "noop", "park <why>", "nothing",
-# "moves <file> <file on main>"), its call (cwd, argv) in $CALLS, Claude Code's stream on stdout
+# "moves <file> <file on main>"), its call (cwd, argv) in $CALLS, Claude Code's stream on stdout; $STOP_FILE pressed
+# (a loop ends after its item)
 CLAUDE = r"""#!/usr/bin/python3
 import json, os, subprocess, sys
+os.environ.get("STOP_FILE") and open(os.environ["STOP_FILE"], "a").close()
 lines = open(os.environ["PLAN"]).read().splitlines()
 open(os.environ["PLAN"], "w").write("".join(l + "\n" for l in lines[1:]))
 with open(os.environ["CALLS"], "a") as f:
@@ -81,6 +87,15 @@ elif kind == "moves":
 print(json.dumps({"type": "system", "subtype": "init", "session_id": "s1", "model": "claude-opus-5-5"}))
 if result:
     print(json.dumps({"type": "result", "result": result, "session_id": "s1"}))
+"""
+
+# The fake usage.py: --gate presses $GATE_STOP when set and exits $GATE_RC (0: open); --since says a cost
+USAGE = """#!/usr/bin/python3
+import os, sys
+if sys.argv[1:2] == ["--gate"]:
+    os.environ.get("GATE_STOP") and open(os.environ["GATE_STOP"], "a").close()
+    sys.exit(int(os.environ.get("GATE_RC", "0")))
+print("0.10 M units since " + sys.argv[-1] + " (1 replies)")
 """
 
 TMUX = """#!/bin/bash
@@ -141,6 +156,10 @@ class Home(unittest.TestCase):
         return subprocess.run(["/bin/bash", "-c", text, "./" + script], cwd=self.t, env=self.env, capture_output=True, text=True,
                               timeout=120)                                         # a wait that never ends fails, not hangs
 
+    def fake_usage(self):
+        """usage.py: its gate open, unless $GATE_RC; $GATE_STOP pressed at each gate (a loop's nap ends at once)."""
+        write(os.path.join(self.t, "usage", "usage.py"), USAGE, 0o755)
+
     def plan(self, *steps):
         write(self.env["PLAN"], "".join(s + "\n" for s in steps))
 
@@ -179,11 +198,28 @@ class Home(unittest.TestCase):
         return bare
 
 
-class Built(Home):
+class Loop(Home):
+    """One pass of tools-runner.sh loop: the fake claude presses STOP-tools, so the loop ends after its item."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake_usage()
+        self.env.update(STOP_FILE=os.path.join(self.t, "state", "STOP-tools"))
+
+    def loop(self, **env):
+        self.env.update(env)
+        r = subprocess.run(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=self.env, capture_output=True,
+                           text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.log().endswith("[tools] stopped (STOP-tools file)\n"), self.log())
+        self.assertFalse(os.path.exists(self.env["STOP_FILE"]))
+        return r
+
+
+class Built(Loop):
     def test_an_item_is_built_in_its_worktree_checked_merged_and_put_under_done(self):
         self.plan("build devboard/x.ts")
-        r = self.bash('build_item "First item."')
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.loop()
         built = git(self.t, "rev-parse", "--short", "main~1")
         self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines(),
                          [f"work.md: First item. done ({built})", "The item", "start"])        # a fast-forward, then work.md
@@ -202,35 +238,35 @@ class Built(Home):
         f = self.flight()
         self.assertEqual((f["stage"], f["note"], f["by"], f["item"]), ("done", "the board reloads by itself", "runner", "First item."))
         log = self.log()
-        for line in ("[tools] start: First item.", "[tools]   build session: READY", "[tools]   check passed",
+        for line in ("[tools] started: work.md's queue, one item at a time", "[tools] start: First item.",
+                     "[tools]   build session: READY", "[tools]   check passed (ALL BOARD CHECKS PASSED (fake))",
                      f"[tools]   merged {built} into the tools' main"):
             self.assertIn(line, log)
         hows = [n for n in os.listdir(os.path.join(self.t, "sessions")) if n.endswith(".how")]
         with open(os.path.join(self.t, "sessions", hows[0])) as h:
             self.assertEqual(h.read().splitlines()[1], "tools")                              # the lane's settings, its .how
         self.assertNotIn("pr-watch-restart", self.tmux())                                    # board files: no restart
+        self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".tools-land.lock")))  # let go
 
     def test_runner_files_restart_every_runner_that_runs_and_the_item_is_live_once_they_did(self):
         write(self.env["TMUX_ALIVE"], "pr-watch-queue\npr-watch-tools-runner\n")
         self.plan("build runner/new.py")
-        self.bash('build_item "First item."')
+        self.loop()
         state = os.path.join(self.t, "state")
         self.assertIn("new-session -d -s pr-watch-restart LANE= " + self.t + "/run-queue.sh restart-wait", self.tmux())
-        for name in ("STOP", "STOP-tools", ".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):
+        for name in ("STOP", ".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):
             self.assertTrue(os.path.exists(os.path.join(state, name)), name)
         self.assertFalse(os.path.exists(os.path.join(state, "STOP-bugs")))                   # not running: left as it is
         self.assertEqual((self.flight()["stage"], self.flight()["note"]), ("live", "waits for the runners' restart, each after its item"))
         self.assertIn("[tools]   restart: the runners start again", self.log())
-        self.bash("settle_live")
-        self.assertEqual(self.flight()["stage"], "live")                                     # still waiting
-        for m in (".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):
-            os.remove(os.path.join(state, m))
-        self.bash("settle_live")
+        for m in (".restart-pr-watch-queue", ".restart-pr-watch-tools-runner"):              # restarted: live at the next
+            os.remove(os.path.join(state, m))                                                # pass (its gate closed here)
+        self.loop(GATE_RC="1", GATE_STOP=self.env["STOP_FILE"])
         self.assertEqual(self.flight()["stage"], "done")
 
     def test_a_failed_check_gets_one_fix_session_in_the_same_worktree(self):
         self.plan("broken devboard/y.ts", "fix")
-        self.bash('build_item "First item."')
+        self.loop()
         calls = self.calls()
         self.assertTrue(calls[1]["argv"][1].startswith("You are the tools runner's fix session"))
         self.assertEqual(os.path.realpath(calls[1]["cwd"]), os.path.realpath(self.wt))
@@ -243,26 +279,31 @@ class Built(Home):
 
     def test_a_main_that_moved_meanwhile_is_built_on_by_a_rebase(self):
         self.plan("moves devboard/z.ts notes.md")
-        self.bash('build_item "First item."')
+        self.loop()
         self.assertIn("[tools]   rebased on main", self.log())
         self.assertEqual(git(self.t, "log", "--format=%s", "-4", "main").splitlines(),
                          [f"work.md: First item. done ({git(self.t, 'rev-parse', '--short', 'main~1')})", "The item", "Main moved", "start"])
 
-    def test_the_live_folders_own_edits_in_the_way_are_named(self):
+    def test_the_merge_waits_for_the_live_folders_own_edits_in_the_way_and_names_them(self):
         self.plan("build devboard/x.ts")
-        git(self.t, "branch", "tools/x")
-        subprocess.run(["git", "-C", self.t, "worktree", "add", "-q", self.wt, "tools/x"], check=True, capture_output=True)
-        write(os.path.join(self.wt, "devboard", "x.ts"), "theirs\n")
-        git(self.wt, "add", "-A")
-        git(self.wt, "commit", "-q", "-m", "x")
         write(os.path.join(self.t, "devboard", "x.ts"), "mine, not committed\n")
-        self.assertEqual(self.bash("in_the_way tools/x").stdout.strip(), "devboard/x.ts")
+        p = subprocess.Popen(["/bin/bash", "runner/tools-runner.sh", "loop"], cwd=self.t, env=self.env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(lambda: p.poll() is None and (os.killpg(p.pid, signal.SIGKILL), p.wait()))
+        waits = "your edits to devboard/x.ts in the live folder"
+        for _ in range(600):                                                                 # said, then in flight
+            if (self.flight() or {}).get("note") == "waits: " + waits:
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.flight()["note"], "waits: " + waits)
+        self.assertIn(f"[tools]   the merge waits: {waits}\n", self.log())
+        self.assertEqual(git(self.t, "log", "--format=%s", "-1", "main"), "start")           # nothing merged meanwhile
 
 
-class Parked(Home):
+class Parked(Loop):
     def test_still_failing_after_its_fix_session_the_item_waits_for_the_maintainer_its_branch_kept(self):
         self.plan("broken devboard/y.ts", "noop")
-        self.bash('build_item "First item."')
+        self.loop()
         work = self.main_work()
         queue, waiting = work.split("## Waiting for the maintainer")
         self.assertNotIn("First item", queue.split("## Queue")[1])
@@ -279,38 +320,60 @@ class Parked(Home):
 
     def test_a_session_that_asks_parks_its_item_with_its_words_and_no_empty_branch(self):
         self.plan("park the look is not settled: two mockups wait")
-        self.bash('build_item "First item."')
+        self.loop()
         waiting = self.main_work().split("## Waiting for the maintainer")[1]
         self.assertIn("the build session says: the look is not settled: two mockups wait. Nothing was committed.", " ".join(waiting.split()))
         self.assertEqual(git(self.t, "branch", "--list", "tools/*"), "")
 
     def test_a_clash_with_main_parks_it(self):
         self.plan("moves devboard/z.ts devboard/z.ts")
-        self.bash('build_item "First item."')
+        self.loop()
         self.assertIn("it clashes with main (devboard/z.ts): rebase it by hand", " ".join(self.main_work().split()))
         self.assertEqual(len(self.calls()), 1)                                               # no fix session for a clash
 
     def test_a_session_with_no_answer_parks_it_and_a_parked_branch_name_is_never_taken_again(self):
+        git(self.t, "branch", "tools/first-item")                                           # a parked one keeps it
         self.plan("nothing")
-        self.bash('build_item "First item."')
+        self.loop()
+        self.assertIn("on branch tools/first-item-2", self.calls()[0]["argv"][1])
         self.assertIn("the build session did not finish (no result line)", " ".join(self.main_work().split()))
-        git(self.t, "branch", "tools/second-item")
-        self.assertEqual(self.bash('free_branch "Second item."').stdout.strip(), "tools/second-item-2")
 
 
-class Loop(Home):
+class Pass(Loop):
     def test_stop_tools_ends_the_loop_at_its_top(self):
-        write(os.path.join(self.t, "state", "STOP-tools"), "")
-        r = self.bash("loop")
-        self.assertEqual(r.returncode, 0)
+        write(self.env["STOP_FILE"], "")
+        self.loop()
         self.assertRegex(self.log(), r"\[tools\] started: .*\n.*\[tools\] stopped \(STOP-tools file\)\n$")
-        self.assertFalse(os.path.exists(os.path.join(self.t, "state", "STOP-tools")))
 
     def test_the_first_item_is_read_from_mains_work_md_a_wrapped_title_whole(self):
         write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **A title that runs\n   onto its next line.** *(S · bug)* x\n")
-        self.assertEqual(self.bash("first_item").stdout.strip(), "First item.")             # main's, not an edit in progress
         git(self.t, "commit", "-qam", "edit")
-        self.assertEqual(self.bash("first_item").stdout.strip(), "A title that runs onto its next line.")
+        self.plan("park not now")
+        self.loop()
+        self.assertIn("[tools] start: A title that runs onto its next line.\n", self.log())
+
+    def test_work_md_is_groomed_and_committed_before_its_first_item_is_built(self):
+        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n")
+        git(self.t, "commit", "-qam", "unsorted")
+        self.plan("park not now")
+        self.loop()
+        self.assertEqual(git(self.t, "log", "--format=%s", "-2", "main").splitlines(),
+                         ["work.md: parked Small.", "work.md: groomed by the runner (the queue rule)"])
+        self.assertIn("[tools]   groomed the tools' queue: 2 → 1 Small.", self.log())
+        self.assertIn("[tools] start: Small.", self.log())
+
+    def test_an_empty_queue_waits_said_once(self):
+        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n## Done\n")
+        git(self.t, "commit", "-qam", "empty")
+        self.loop(GATE_STOP=self.env["STOP_FILE"])
+        self.assertIn("[tools] the tools' queue is empty: waiting for an item\n", self.log())
+        self.assertTrue(os.path.exists(os.path.join(self.t, "state", ".tools-idle")))
+
+    def test_no_node_is_said_once_and_stop_tools_ends_the_wait(self):
+        write(self.env["STOP_FILE"], "")
+        self.loop(PATH=self.bare_path())
+        self.assertEqual(self.log().count("no node that runs TypeScript"), 1)
+        self.assertEqual(self.calls() if os.path.exists(self.env["CALLS"]) else [], [])
 
 
 class Work(unittest.TestCase):

@@ -60,6 +60,16 @@ class Runners(Home):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([s.split()[0] for s in self.started()], ["pr-watch-queue", "pr-watch-tools-runner", "pr-watch-watchdog"])
         self.assertEqual([n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith((".restart", "STOP"))], [])
+        self.assertIn("kill-session -t pr-watch-watchdog", self.tmux())                       # the watchdog on the new script too
+
+    def test_a_watchdog_whose_doctor_works_is_left_to_it(self):
+        doctor = subprocess.Popen(["/bin/bash", "-c", f'exec -a "{self.t}/runner/live.py x/1-doctor.txt doctor" sleep 30'])
+        try:
+            time.sleep(0.3)
+            self.queue_sh("restart_wait")
+        finally:
+            doctor.kill()
+        self.assertNotIn("kill-session", self.tmux())
 
     def test_restart_wait_lets_be_a_runner_that_runs_on_without_its_stop_file(self):
         write(self.env["TMUX_ALIVE"], "pr-watch-tools-runner\n")

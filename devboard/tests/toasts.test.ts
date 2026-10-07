@@ -4,7 +4,7 @@ import { inFlow } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { endQuestion } from '../hooks/prompts.ts'
 import { noteTone, toasts } from '../hooks/toasts.ts'
-import { BUGS_STOPPED, FAILING, RUNNING, STOPPED } from './fixtures.ts'
+import { BUGS_STOPPED, FAILING, RUNNING, STOPPED, STOPPED_BY_YOU } from './fixtures.ts'
 import { board, find, has, labels, must, opened, runs, start, stubs, texts } from './kit.tsx'
 
 test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
@@ -99,4 +99,8 @@ test('notifications: × dismisses that one, Mark all as seen the rest, and the c
   await has(ui, 'Runner stopped: the build session did not finish')
   await ui.press({ key: 'n-all' })
   expect(await ui.find({ key: 'notify' })).toBeUndefined()
+})
+
+test('stopped by you: no toast for it, the board says it once in amber', () => {
+  expect(toasts(STOPPED_BY_YOU).map((n) => n.key).filter((k) => /^(stopped|bugs-stopped|stuck):/.test(k))).toEqual([])
 })

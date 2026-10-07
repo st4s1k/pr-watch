@@ -37,6 +37,14 @@ class Stuck(unittest.TestCase):
                                                     "test_x failed: AssertionError: 1 != 0",
                                                     "the watchdog used 3 of 3 doctor sessions in 12 h"])
 
+    def test_stopped_by_you_no_row_for_the_watchdog_or_a_bug_runner_that_ended(self):
+        d = {"runner": {"running": True, "stopped": None}, "watchdog": {"running": False, "doctors": 0, "doctors_max": 3},
+             "bugs": {"runner": {"state": "off", "stopped": None}, "queue": {"count": 2}}, "failing": [], "testing": None,
+             "stop": {"how": "after", "since": "18:02", "waits": "the runner, on their items", "ended": ""}}
+        self.assertEqual(bs.stuck(d, NOW), [])
+        d.pop("stop")
+        self.assertEqual([r["key"] for r in bs.stuck(d, NOW)], ["bugs-off", "watchdog-off"])
+
 
 class Costs(unittest.TestCase):
     def test_each_item_costs_its_build_and_a_fix_that_renamed_it_and_the_usual_build_is_the_middle(self):

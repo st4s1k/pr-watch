@@ -168,8 +168,17 @@ export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true,
 export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
   runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
 
+// Stopped by you (Stop, runner/stop.sh, 2026-10-07): stopping now while a push finishes, after the current items, and
+// everything ended; the runners' own stops are quiet then (board/progressstop.py)
+export const STOPPING_NOW: BoardData = { ...SHIPPING, stop: { how: 'now', since: '18:02', waits: 'a push or release under way', ended: '' } }
+export const STOPPING_AFTER: BoardData = { ...SHIPPING, bugs: BUGS_OFF, runner: { ...RUNNING.runner, running: false },
+  stop: { how: 'after', since: '18:02', waits: 'the bug runner, the tests job, on their items', ended: '' } }
+export const STOPPED_BY_YOU: BoardData = { ...STOPPED, stuck: [], failing: [], bugs: BUGS_OFF, runner: { ...STOPPED.runner, stopped: null },
+  stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }
+
 // Every state the board draws, for the checks that run over all of them
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
+  STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
   { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },
   { ...STOPPED, tools: TOOLS_STOPPED },

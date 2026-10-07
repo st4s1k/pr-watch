@@ -96,7 +96,7 @@ def stuck(d, now):
         s = b["stopped"]
         rows.append({"key": f"bugs-stopped:{s.get('time')}:{s.get('item')}", "tone": "error",
                      "what": f"bug runner stopped: {s.get('why') or 'see the log'}", "since": s.get("time", ""), "minutes": None})
-    elif b.get("state") == "off" and ((d.get("bugs") or {}).get("queue") or {}).get("count"):
+    elif b.get("state") == "off" and not d.get("stop") and ((d.get("bugs") or {}).get("queue") or {}).get("count"):
         n = d["bugs"]["queue"]["count"]
         rows.append({"key": "bugs-off", "tone": "warning", "what": f"{n} bug{'s' if n != 1 else ''} wait: the bug runner is not running",
                      "since": "", "minutes": None})
@@ -104,7 +104,7 @@ def stuck(d, now):
     if w["doctors"] >= w["doctors_max"]:
         rows.append({"key": f"doctors:{now:%Y%m%d}", "tone": "error",
                      "what": f"the watchdog used {w['doctors']} of {w['doctors_max']} doctor sessions in 12 h", "since": "", "minutes": None})
-    elif not w["running"] and r["running"]:
+    elif not w["running"] and r["running"] and not d.get("stop"):   # Stop ends the watchdog first: no alarm
         rows.append({"key": "watchdog-off", "tone": "warning", "what": "the watchdog is not running", "since": "", "minutes": None})
     seen, kept = set(), []
     for row in rows:

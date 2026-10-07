@@ -4,7 +4,8 @@ import { expect, test } from 'claude-code/testing'
 import { WIDE } from '../hooks/components/Board.tsx'
 import type { Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BY_YOU, EVERY, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPING, STUCK, WATCHED } from './fixtures.ts'
+import { BY_YOU, EVERY, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER, STOPPING_NOW, STUCK,
+  WATCHED } from './fixtures.ts'
 import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, said, stubs } from './kit.tsx'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
@@ -90,7 +91,7 @@ test('Stuck: one green line when calm; else a card, red first, each with its age
 
 test('paused: an amber banner says by whom and until when, the top button says Resume or Pause, the status line too', () => {
   for (const [d, button] of [[BY_YOU, 'Resume'], [NO_NET, 'Pause'], [SHIPPING, 'Pause']] as const) {
-    expect(labels(board(d, 80), 'head')).toEqual([button])                 // no Close: the pane's own ✕ closes it
+    expect(labels(board(d, 80), 'head')).toEqual([button, 'Stop'])         // no Close: the pane's own ✕ closes it
   }
   const mine = must(board(BY_YOU, 80), 'banner')
   expect(edgeOf(mine)).toBe('warning')
@@ -101,6 +102,23 @@ test('paused: an amber banner says by whom and until when, the top button says R
   expect(statusLine(BY_YOU)).toMatch(/^‖ paused by you · /)
   expect(statusLine(NO_NET)).toMatch(/^‖ paused: no network · /)
   for (const cols of [80, 140]) fits(board(NO_NET, cols), cols)
+})
+
+test('stopped by you: an amber banner, never red; the top line says Start once it ended, all three while it stops', () => {
+  const ended = must(board(STOPPED_BY_YOU, 80), 'banner')
+  expect(edgeOf(ended)).toBe('warning')
+  expect(said(ended)).toBe(' ■  Stopped by you at 18:03. Nothing runs until Start.Start builds the interrupted items again from scratch.' +
+    'Kept: the queues, the inbox, the logs, the branches of interrupted builds.')
+  expect(said(ended)).not.toMatch(/runner stopped|The runner stopped/)
+  expect(labels(board(STOPPED_BY_YOU, 80), 'head')).toEqual(['Start'])
+  expect(said(must(board(STOPPING_NOW, 80), 'banner'))).toMatch(/Stopping now \(pressed at 18:02\)\. Waits for a push or release under way\./)
+  const after = must(board(STOPPING_AFTER, 140), 'banner')
+  expect(said(after)).toMatch(/Stopping after the current items \(pressed at 18:02\)\. Waits for the bug runner, the tests job, on their items\./)
+  expect(said(after)).toMatch(/runner: stopped by you/)                  // amber: its own stop is no alarm
+  for (const d of [STOPPING_NOW, STOPPING_AFTER]) expect(labels(board(d, 80), 'head')).toEqual(['Pause', 'Stop', 'Start'])
+  expect(statusLine(STOPPED_BY_YOU)).toBe('■ stopped by you at 18:03 · Start starts it all again')
+  expect(statusLine(STOPPING_NOW)).toBe('■ stopping now · waits for a push or release under way')
+  expect(statusLine(STOPPING_AFTER)).toMatch(/^■ stopping after the current items · waits for the bug runner/)
 })
 
 test('a planned restart is no mark: the states line says it restarts, no amber banner, no red', () => {

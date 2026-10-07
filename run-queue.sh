@@ -3,6 +3,8 @@
 #   run-queue.sh start [sha]  start it in tmux session pr-watch-queue (watch: tmux attach -t pr-watch-queue);
 #                             with a sha: test and ship that built commit first
 #   run-queue.sh stop         stop the three runners after the item each runs now (stop-bugs, stop-tools: that one only)
+#   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/stop.sh); start
+#                             starts them all again
 #   run-queue.sh restart      each runner that runs stops after its item and starts again at once (new runner scripts)
 #   run-queue.sh status       running or not, and the log's last lines
 #   inbox/<pos>-<name>.item   a new queue item, put at <pos> before the next build (no stop needed);
@@ -73,7 +75,8 @@ else
 fi
 CL=(-c "core.attributesFile=$T/runner/changelog.attributes" -c "merge.changelog.driver=$T/runner/changelog-merge.py %O %A %B" -c merge.keepmain.driver=true
     -c "merge.workmd.driver=$T/runner/workmd-merge.py %O %A %B" -c "merge.ratchet.driver=$T/runner/ratchet-merge.py %O %A %B")   # the two runners' WORK.md lists and the test ratchet merge by themselves  # replays keep CHANGELOG.md whole
-. "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline: shared with the tools runner
+. "$T/runner/common.sh"               # say, quiet_git, session, ready, limited, offline, nap, hold: shared with the tools runner
+. "$T/runner/stop.sh"                 # Stop and Start: stop_all, stop_wait, start_again
 
 first_item() {                      # the first queue item's bold title, from WORK.md on origin/main
   git -C "$REPO" fetch -q origin 2>/dev/null
@@ -138,16 +141,8 @@ syntax_check() {                    # syntax_check <sha>: the one check before a
 
 checks() { syntax_check "$1"; }      # checks <sha>: before a push, only that it parses
 
-ship_lock() {                       # the two runners (and a doctor's push) take turns to push and release
-  local p
-  until mkdir "$S/.ship.lock" 2>/dev/null; do
-    p=$(cat "$S/.ship.lock/pid" 2>/dev/null)
-    [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && { rm -rf "$S/.ship.lock"; continue; }   # its holder is gone
-    sleep 5
-  done
-  echo "$$" > "$S/.ship.lock/pid"           # the runner's own process: bash 3.2 has no BASHPID
-}
-ship_unlock() { rm -rf "$S/.ship.lock"; }
+ship_lock() { hold "$S/.ship.lock"; }       # the two runners (and a doctor's push) take turns to push and release;
+ship_unlock() { let_go "$S/.ship.lock"; }   # Stop now lets one under way finish (common.sh hold)
 
 push_and_release() { local rc; ship_lock; push_only "$1" && release_cut; rc=$?; ship_unlock; return $rc; }   # the doctor's push
 
@@ -288,6 +283,7 @@ queue_bugs() {                      # queue_bugs <tag> <log>: each test that sti
 tests_job() {                       # the tests job: the full suite on each new release tag, beside the builds
   local tag sha rc newest
   while :; do
+    [ -f "$S/STOPPED" ] && { tests_state off; say "tests: stopped by you"; exit 0; }   # Stop: a suite that runs finishes
     quiet_git -C "$REPO" fetch -q --tags origin
     tag=$(git -C "$REPO" tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
     if [ -n "$tag" ] && [ "$tag" != "$(cat "$S/.tested-tag" 2>/dev/null)" ] && [ -f "$S/PAUSED" ]; then
@@ -314,7 +310,7 @@ tests_job() {                       # the tests job: the full suite on each new 
     else
       tests_state idle
     fi
-    sleep 120
+    nap 120 "$S/STOPPED"
   done
 }
 
@@ -335,6 +331,7 @@ errors_loop() {                     # the errors loop (tmux pr-watch-errors): ev
   TAG="errors: "                    # session (session(): Pause, a network drop and the cost line as for the others)
   /usr/bin/python3 "$ew" --untake   # what a stopped loop was triaging comes again
   while :; do
+    [ -f "$S/STOPPED" ] && { say "stopped by you"; exit 0; }   # Stop: a batch being triaged finishes first
     if [ ! -f "$S/PAUSED" ] && /usr/bin/python3 "$T/runner/health.py" --cached 90 >/dev/null; then
       found=$(/usr/bin/python3 "$ew" --take 2>>"$LOG")
       ids=$(printf '%s' "$found" | /usr/bin/python3 -c 'import json, sys; print(" ".join(r["id"] for r in json.load(sys.stdin)))' 2>/dev/null)
@@ -348,7 +345,7 @@ errors_loop() {                     # the errors loop (tmux pr-watch-errors): ev
         esac
       fi
     fi
-    sleep 120
+    nap 120 "$S/STOPPED"
   done
 }
 
@@ -460,24 +457,25 @@ loop() {                            # item N+1 builds on item N while N's suite 
   while :; do
     [ -f "$STOP" ] && { finish; say "stopped (STOP file)"; rm -f "$STOP"; exit 0; }
     if ! /usr/bin/python3 "$T/usage/usage.py" --gate 2>>"$LOG"; then
-      finish; say "paused by the usage gate; looking again in 30 min"; sleep 1800; continue
+      finish; say "paused by the usage gate; looking again in 30 min"; nap 1800; continue
     fi
     groom_week                      # once a week: what shipped or is there twice leaves the lists
     quiet_git -C "$REPO" fetch -q origin
     base_used=${base:-$(git -C "$REPO" rev-parse origin/main)}
     local before=$base_used; base_used=$(apply_inbox "$base_used")   # new items, removals, the list's order: in the
     [ "$base_used" != "$before" ] && say "$(git -C "$REPO" log -1 --format=%s "$base_used")"   # next item's base
+    echo "$base_used" > "$S/.queue-base${LANE:+-$LANE}"   # Stop now pushes it when only the queue changed (save_queue)
     local item; item=$(next_item "$base_used")
     if [ -z "$item" ] && [ "$LANE" = bugs ]; then  # no bug waits: look again in 5 min, from main
       finish; base=""; [ -f "$S/.bugs-idle" ] || { say "no bugs queued: waiting for one"; touch "$S/.bugs-idle"; }
-      sleep 300; continue
+      nap 300; continue
     fi
     rm -f "$S/.bugs-idle" 2>/dev/null
     [ -z "$item" ] && { finish; say "the queue is empty: done"; exit 0; }
     if [ "$item" = "$last" ]; then tries=$((tries + 1)); else last="$item"; tries=1; fi
     [ "$tries" -gt 2 ] && { finish; say "no progress on \"$item\" twice: stopping"; exit 1; }
     quiet_git -C "$REPO" pull -q --ff-only
-    ready                           # paused, or the health check red: nothing new starts
+    ready "$STOP" || continue       # paused, or the health check red: nothing new starts; a stop meanwhile ends it
     say "start: $item${ship_pid:+ (while the item before is tested)}"
     session "$(cat "$T/runner/prompt.md")
 
@@ -508,12 +506,12 @@ Your item: $item" build
         if limited; then
           say "  the account's usage limit: the same item again in 30 min"   # nothing is lost: the item is built again
           git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
-          tries=$((tries - 1)); sleep 1800; continue
+          tries=$((tries - 1)); nap 1800; continue
         fi
         if offline; then
           say "  the network, the API or the login is down: the same item again in $((wait_net / 60)) min"
           git -C "$DEV" stash -q -u 2>/dev/null; git -C "$DEV" checkout -q --detach "$base_used" 2>/dev/null
-          tries=$((tries - 1)); sleep "$wait_net"; wait_net=$(( wait_net * 2 > 3600 ? 3600 : wait_net * 2 )); continue
+          tries=$((tries - 1)); nap "$wait_net"; wait_net=$(( wait_net * 2 > 3600 ? 3600 : wait_net * 2 )); continue
         fi
         finish; save_queue "$base_used"; say "stopping: the build session did not finish"; exit 1 ;;
     esac
@@ -528,7 +526,8 @@ last_stop() {                       # the runner's last stop line in queue.log, 
 
 tools_watch() {                     # the tools runner gone with no stop of its own: started again (at most 3 times in 12 h),
   local line now tries              # as the runner is after its doctor; one that stopped with a reason ("stopping: …") or by
-  tmux has-session -t pr-watch-tools-runner 2>/dev/null && return 0    # STOP-tools is left as it is (the board shows it)
+  tmux has-session -t pr-watch-tools-runner 2>/dev/null && return 0    # STOP-tools is left as it is (the board shows it),
+  [ -f "$S/STOPPED" ] && return 0                                       # and every one after the dev board's Stop
   ls "$S"/.restart-* >/dev/null 2>&1 && return 0                       # a restart starts it again
   line=$(grep -E '^[0-9-]{10} [0-9:]{5} \[tools\] ' "$LOG" 2>/dev/null | tail -1)
   [ -z "$line" ] || [ "$line" = "$(cat "$S/.watchdog-tools-seen" 2>/dev/null)" ] && return 0   # never started, or seen
@@ -548,6 +547,7 @@ watch() {                           # the watchdog: a stop that is not the maint
   last_stop | cut -d: -f1 > "$S/.watchdog-seen"   # is settled by whoever started it
   while :; do                       # (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are
     sleep 60                        # resolved, problems like these, when I clear the session and go to sleep")
+    [ -f "$S/STOPPED" ] && exit 0   # the dev board's Stop: nothing is started again
     tools_watch
     tmux has-session -t pr-watch-queue 2>/dev/null && continue
     pgrep -f "run-queue.sh (push|ship|fix|park)" >/dev/null && continue   # a step by hand runs
@@ -563,13 +563,14 @@ watch() {                           # the watchdog: a stop that is not the maint
 $(tail -40 "$LOG")
 
 You are a fresh pr-watch session started by the runner's watchdog. Nobody is watching: the maintainer sleeps and wants the queue to go on by morning (\"I want to be sure that work is done, and problems are resolved\"). Read $T/README.md, $T/run-queue.sh and WORK.md's Rules for building, then find why it stopped and settle it the way the maintainer would. You may: rebase a built commit onto main in ../pr-watch-fix (keep both sides' intent; where both changed the same words for the same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in ../pr-watch-fix (TEST_JOBS=4, foreground; ../pr-watch-test belongs to the tests job, which runs the full suite on each release by itself); fix the item's code or a test in ../pr-watch-fix and amend; ship a commit whose scripts parse with '$T/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with '$T/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the suite but passes 3 of 3 alone is a flake: it does not block, name it. Never push to main any other way, never force-push, never touch the installed app, its LaunchAgent, real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start the runner (the watchdog does); do not edit the tools' scripts (say what should change). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a built item, rebased onto main, to test and ship first> doctor · <what you did>, or READY - doctor · <what you did> (the queue goes on from main), or FAILED doctor · <why, for the maintainer>." doctor
+    [ -f "$S/STOPPED" ] && exit 0   # stopped meanwhile: the runner stays stopped
     case "$RESULT" in
       "READY - "*) say "watchdog: starting the runner again"; "$T/run-queue.sh" start >/dev/null ;;
       READY*) say "watchdog: starting the runner again, $(echo "$RESULT" | awk '{print substr($2, 1, 7)}') first"
               "$T/run-queue.sh" start "$(echo "$RESULT" | awk '{print $2}')" >/dev/null ;;
       *) if limited; then                                 # the account's limit: not a try, again in 30 min
            say "watchdog: the usage limit stopped the doctor: again in 30 min"
-           echo "$((n - 1))" > "$S/.watchdog-seen"; sed -i '' '$d' "$S/.watchdog-tries"; sleep 1800; continue
+           echo "$((n - 1))" > "$S/.watchdog-seen"; sed -i '' '$d' "$S/.watchdog-tries"; nap 1800 "$S/STOPPED"; continue
          fi
          say "watchdog: left for the maintainer: ${RESULT:-no result line}"; exit 1 ;;
     esac
@@ -623,6 +624,7 @@ restart_wait() {                    # each runner the restart stopped starts aga
 
 case "${1:-}" in
   start)
+    [ -f "$S/STOPPED" ] && start_again   # the dev board's Start: the stop is over, everything starts again
     start_watchdog
     tmux has-session -t pr-watch-health 2>/dev/null \
       || tmux new-session -d -s pr-watch-health "$T/run-queue.sh health"   # health.json every 30 s: the runners and the dev board read it
@@ -639,7 +641,10 @@ case "${1:-}" in
   stop) touch "$S/STOP" "$S/STOP-bugs" "$S/STOP-tools"; echo "the three runners stop after the item each runs now" ;;
   stop-bugs) touch "$S/STOP-bugs"; echo "the bug runner stops after the item it runs now" ;;
   stop-tools) touch "$S/STOP-tools"; echo "the tools runner stops after the item it runs now" ;;
+  stop-all) stop_all "${2:-}" ;;    # the dev board's Stop: now or after the current items (runner/stop.sh)
+  stop-wait) stop_wait ;;           # its waiter, in tmux pr-watch-stop
   restart)                          # each runner that runs stops after its item and starts again at once (new runner
+    [ -f "$S/STOPPED" ] && { echo "stopped by you: start starts everything on the new files"; exit 0; }
     found=""                        # scripts; the tools runner after it merged one): the board says "restarts after
     for r in $RUNNERS; do           # this item", never "stopping" or "stopped". One that does not run stays as it is
       tmux has-session -t "${r%%:*}" 2>/dev/null || continue
@@ -680,5 +685,5 @@ case "${1:-}" in
   push) push_and_release "$2" ;;                  # a commit whose suite already passed
   queue-bugs) queue_bugs "$2" "$3" ;;             # queue-bugs <tag> <suite log>: its failures as bug items, by hand
   loop) loop ;;
-  *) sed -n '2,17p' "$0"; exit 2 ;;
+  *) sed -n '2,19p' "$0"; exit 2 ;;
 esac

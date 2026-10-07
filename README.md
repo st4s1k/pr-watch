@@ -13,7 +13,7 @@ Layout:
   prompt) and `tools-work.py` (work.md's first item, an item under Done or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `settings.py [bugs]` (a runner's session settings,
-  below).
+  below); `stop.sh` (the dev board's Stop and Start, sourced by run-queue.sh: below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
   board's Dev tools fold.
 - `board/`: what the dev board and /progress read. `progress.py` (the progress skill, the dev board) shows each runner's
@@ -24,21 +24,22 @@ Layout:
   `--tests-job`, `--log`, `--work` and `--gate <file>` read another state file, queue.log, WORK.md or gate.json.
   Its readers sit beside it: `progressrunner.py` (the runners), `progressflight.py` (the item in flight),
   `progresslists.py` (releases, the lists, sessions, usage), `progresserrors.py` (the Errors card),
-  `progresstools.py` (work.md's queue, the tools item in flight, `state/tools-flight.json`, and the tools runner), on
+  `progresstools.py` (work.md's queue, the tools item in flight, `state/tools-flight.json`, and the tools runner),
+  `progressstop.py` (the dev board's Stop, `state/STOPPED`: how, since when, what it waits for), on
   `progressbase.py` (what they share), and
   `boardstate.py` (Stuck, the development folders, costs; read only); `suitelog.py <tag>` (a release's suite log, for
   the board's Suite log pane); `defaultmodel.py` (which model "default" is, in words).
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
-  `.restart-<tmux session>`, `.tools-idle`, …).
+  `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
   `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
-  (Pause or Resume; no Close button, the pane's own ✕ or Escape closes it)
+  (Pause or Resume, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
@@ -82,7 +83,7 @@ Layout:
   not apply (its queue.log line, the last day's) or a new Stuck row. Reads progress.py every 5 s while open, every 30 s for the status line and the toasts. Only in
   interactive sessions in ~/Workspace/pr-watch or pr-watch-tools; there it names its session pr-watch-dev as it
   starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.7.2): `hooks/register.tsx`
+  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.8.0): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/components/` one TSX component per part of the board, `hooks/ui/` the pieces they share (Line, Card, the hit
   layers), `hooks/model.ts` progress.py's JSON as a type; `tsc -p devboard` checks it. Try it: `claude --plugin-dir
@@ -151,10 +152,24 @@ on a second line) and at the end of its queue.log line ("· opus · xhigh · wor
 Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
 board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
+`stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
 not run stays as it is); `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
+
+## Stop and Start (2026-10-07)
+
+The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
+different from pause". The dev board's Stop asks "Stop now" · "After the current items" · "Cancel" and runs
+`run-queue.sh stop-all now|after` (`runner/stop.sh`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
+no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
+finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
+watchdog) and every runner session with it, not kept for a resume. After the current items: each loop finishes its
+item and ends by itself, then the same. The inbox items a killed build had taken are pushed (`save_queue`); what a
+build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
+which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
+queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.
 
 ## The tools runner (2026-10-07)
 

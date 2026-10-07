@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.6 · 2026-10-07
 
 ### A finding's "earlier" toggle and the session menu's rows show the arrow
 - **Fixed** A finding's "N earlier" toggle and the rows of a PR's "tell another session" menu showed the hand

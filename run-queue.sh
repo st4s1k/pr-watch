@@ -397,25 +397,17 @@ ship() {                            # ship <sha>: the parse check, one fix sessi
 }
 
 apply_inbox() {                     # apply_inbox <commit>: on top of it, one commit the next item builds on: the queue
-  local q="$QWT" f pos titles="" moved msg   # items from inbox/<position>-<name>.item and the removals, then its list
+  local q="$QWT" f out titles moved msg   # items from inbox/<position>-<name>.item and the removals, then its list
   # in its order (runner/groom.py: Pinned items, the queue rule; each move in queue.log); prints that commit (or <commit>)
   [ -d "$q" ] || git -C "$REPO" worktree add -q --detach "$q" "$1" >/dev/null 2>&1 || { echo "$1"; return; }
   git -C "$q" checkout -q --detach "$1" && git -C "$q" reset -q --hard "$1" || { echo "$1"; return; }
-  mkdir -p "$INBOX/done"
-  for f in $(ls "$INBOX/"remove-*.txt 2>/dev/null); do            # remove-<name>.txt: the title of an item to drop
-    if "$T/runner/queue-remove.py" "$q/WORK.md" "$(head -1 "$f")" 2>>"$LOG"; then
-      titles="$titles; dropped $(head -1 "$f")"; mv "$f" "$INBOX/done/"
-    else mv "$f" "$INBOX/done/$(basename "$f").failed"; fi
-  done
-  for f in $(ls "$INBOX/"*.item 2>/dev/null | sort); do
-    pos=$(basename "$f"); pos=${pos%%-*}
-    if "$T/runner/queue-insert.py" "$q/WORK.md" "$pos" "$f" >/dev/null 2>>"$LOG"; then
-      titles="$titles; $(sed -n '1s/^\*\*\([^*]*\)\*\*.*/\1/p' "$f")"; mv "$f" "$INBOX/done/"
-    else mv "$f" "$INBOX/done/$(basename "$f").failed"; fi
-  done
+  out=$(/usr/bin/python3 "$T/runner/inbox-apply.py" "$q/WORK.md" "$INBOX" 2>>"$LOG") \
+    || say "  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)" >/dev/null
+  printf '%s\n' "$out" | grep -E '^not (queued|dropped): ' | while IFS= read -r f; do say "  $f" >/dev/null; done   # never silent
+  titles=$(printf '%s\n' "$out" | grep -vE '^not (queued|dropped): ' | grep . | awk 'NR > 1 {printf "; "} {printf "%s", $0}')
   moved=$(/usr/bin/python3 "$T/runner/groom.py" sort "$q/WORK.md" "$(echo "$SECTION" | tr 'A-Z' 'a-z')" 2>>"$LOG")
   [ -n "$moved" ] && printf '%s\n' "$moved" | while IFS= read -r f; do say "  groomed: $f" >/dev/null; done   # stdout: the commit
-  msg=${titles:+queued ${titles#; }}
+  msg=${titles:+queued $titles}
   [ -n "$moved" ] && msg="${msg:+$msg; }groomed: $(printf '%s\n' "$moved" | wc -l | tr -d ' ') moved by the queue rule"
   [ -n "$msg" ] && git -C "$q" commit -qam "WORK.md: $msg" && { git -C "$q" rev-parse HEAD; return; }
   echo "$1"

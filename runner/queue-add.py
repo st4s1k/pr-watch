@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 """queue-add.py <name> <item file> [--dry-run]: puts a new queue item in the inbox at the place the queue rule gives it.
 
-The item file holds the item's text as in WORK.md (bold title, then "*(<size> · <kind>)*", the maintainer's words,
-Spec: ...). The place is counted on the queue as the runner will see it at its next look: WORK.md of the build in
-progress (../pr-watch-dev), without the item being built, with the inbox's pending removals and items applied.
+The item file holds the item's text as in WORK.md, no number (bold title first, then "*(<size> · <kind>)*", the
+maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted
+on the queue as the runner will see it at its next look: WORK.md of the build in progress (../pr-watch-dev), without
+the item being built, with the inbox's pending removals and items applied.
 The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: size ascending,
 then kind; a new item goes after the ones of its own size and kind). Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
 import glob
@@ -18,7 +19,6 @@ import groom  # noqa: E402   the list's order: the runner's and this, one functi
 import paths  # noqa: E402
 import queuefile  # noqa: E402
 DEV = os.path.expanduser("~/Workspace/pr-watch-dev")
-TAG = queuefile.TAG
 
 
 
@@ -69,16 +69,6 @@ def flakes_parked():
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
-def unconfirmed(text):
-    """True for an item that changes what the maintainer sees or what runs by itself (not a bug, not a move-out) and
-    carries no Confirmed: line (the maintainer, 2026-10-06: "yes" to queue-add refusing it, after four builds were
-    stopped or redone in one evening on items queued before the look or behaviour was settled)."""
-    m = TAG.search(text)
-    if not m or m.group(2) == "bug" or text.lstrip().startswith("**Move-out:"):
-        return False
-    return "Confirmed:" not in text
-
-
 RUN_SH = os.path.expanduser("~/Workspace/pr-watch/tests/run.sh")
 
 
@@ -109,10 +99,13 @@ def main():
     if len(args) != 2:
         sys.exit(__doc__)
     name, text = args[0], open(args[1]).read().strip()
+    why = queuefile.unreadable(text)                   # read as the runner's apply will read it (2026-10-07)
+    if why:
+        sys.exit(f"not queued: {why}")
     text, scrubbed = scrub(text)
     if scrubbed:
         print(f"scrubbed {scrubbed} personal or company string{'s' if scrubbed != 1 else ''} (tests/run.sh's check)")
-    if unconfirmed(text) and "--force" not in sys.argv:
+    if queuefile.unconfirmed(text) and "--force" not in sys.argv:
         sys.exit("not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines "
                  "of what they will see, then add a line Confirmed: \"<their words>\" (memory settle-before-queue; "
                  "--force for a fix with no choice in it)")

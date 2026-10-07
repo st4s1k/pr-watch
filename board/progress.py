@@ -30,8 +30,8 @@ from progresslists import held, queue, release_subjects, releases, sessions, usa
 import defaultmodel  # noqa: E402
 import progresstools  # noqa: E402
 import settings  # noqa: E402   runner/settings.py: the runners' session settings (state/sessions.json)
-from progressrunner import (bug_runner, bug_tree, building, failing, lanes, paused, planned, releasing,  # noqa: E402
-                            rerunning, stopped, suites, testing, tests_job, tree_of)
+from progressrunner import (bug_runner, bug_tree, building, failing, lanes, not_applied, paused, planned,  # noqa: E402
+                            releasing, rerunning, stopped, suites, testing, tests_job, tree_of)
 
 SEEN = os.path.join(S, ".progress-seen")
 FETCHED = os.path.join(S, ".progress-fetched")       # --json: the last fetch of main (the pane reads every 5 s)
@@ -92,6 +92,7 @@ def main():
     data["runner"] = {"running": running or restarting, "last": last[11:], "paused": paused(items), "restarting": restarting,
                       "stopped": None if running or restarting else stopped(items)}
     data["failing"] = failing(items)
+    data["not_applied"] = not_applied(log)            # inbox files a runner could not apply (the board's notifications)
     data["tests_job"] = tests_job(log, table, jobs)
     tries = []
     try:
@@ -229,6 +230,7 @@ def text(d, start):
     elif re.search(r"paused by the usage gate|stopping|queue is empty", r["last"]):
         lines.append(f"Runner: {r['last']}")
     lines += [f"Failed: {f['test']}: {f['error']}" for f in d["failing"]]
+    lines += [f"Inbox{' (bugs)' if n['lane'] else ''} at {n['time'][11:]}: {n['text']}" for n in d["not_applied"]]
     asks = (d["queue"].get("groom") or {}).get("asks") or []
     if asks:
         lines.append("The weekly groom asks you about: " + "; ".join(f"{a['title']} ({a['list']}: {a['why']})" for a in asks) + ".")

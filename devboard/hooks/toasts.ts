@@ -7,7 +7,8 @@ export type Toast = { key: string; text: string; quiet?: boolean }
 // A toast kept as a notification until dismissed, with when it was said
 export type Note = { key: string; text: string; at: number }
 
-// A stop (either runner), a failed test, a release, a tests job run that failed, a new Stuck row, a costly build
+// A stop (either runner), a failed test, a release, a tests job run that failed, an inbox file not applied, a new
+// Stuck row, a costly build
 export function toasts(d: BoardData): Toast[] {
   const out: Toast[] = []
   const r = d.runner
@@ -30,6 +31,10 @@ export function toasts(d: BoardData): Toast[] {
     out.push({ key: 'tests-failed:' + j.tag,
       text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' → ' + plural(inQueue, 'bug item') + ' queued' : '') })
   }
+  // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one)
+  for (const n of d.not_applied || []) {
+    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: (n.lane === 'bugs' ? 'Bugs inbox: ' : 'Inbox: ') + cut(n.text, 110) })
+  }
   for (const x of d.stuck || []) if (!/^(stopped|bugs-stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   // A build at twice its usual cost, once per item (the maintainer: "yes" to a toast for it, after one cost 29.9 M
   // against a usual 5.4 M and nobody saw it until it was done)
@@ -49,9 +54,10 @@ export function fresh(d: BoardData, said: string[]) {
   return { all, shown: all.filter((n) => !(first && n.quiet)), first }
 }
 
-// A notification's colour by its kind: stops and failures red, a costly build and Stuck amber, a release green
+// A notification's colour by its kind: stops, failures and an inbox file not applied red, a costly build and Stuck
+// amber, a release green
 export function noteTone(key: string): Tone {
-  if (/^(stopped|bugs-stopped|failed|tests-failed):/.test(key)) return 'error'
+  if (/^(stopped|bugs-stopped|failed|tests-failed|not-queued):/.test(key)) return 'error'
   if (/^(costly|stuck):/.test(key)) return 'warning'
   if (/^release:/.test(key)) return 'success'
   return 'permission'

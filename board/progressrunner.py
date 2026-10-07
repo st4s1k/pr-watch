@@ -224,6 +224,25 @@ def failing(log):
     return [{"test": t, "error": e} for t, e in found.items()]
 
 
+NOT_APPLIED = re.compile(r"(\[bugs\] )?  ((not (queued|dropped)|inbox not applied): .+)")
+
+
+def not_applied(log):
+    """What either runner could not put from its inbox in WORK.md in the last day (run-queue.sh apply_inbox: "not
+    queued: <file>: <why>", "not dropped: ...", "inbox not applied: ..."): [{time, lane, text}], oldest first. An
+    apply that fails again says so at each look: only its first line counts, so it is told once."""
+    since = now - datetime.timedelta(hours=24)
+    found = [(l, NOT_APPLIED.fullmatch(l[17:])) for l in log if stamp(l) and stamp(l) > since]
+    out = []
+    for l, m in found:
+        n = {"time": l[:16], "lane": "bugs" if m.group(1) else "", "text": m.group(2)} if m else None
+        again = n and n["text"].startswith("inbox not applied") and [o for o in out if o["text"] == n["text"]
+                                                                       and o["lane"] == n["lane"]]
+        if n and not again:
+            out.append(n)
+    return out
+
+
 def paused(log):
     """The usage gate's pause: when the week is on pace again and when the runner looks next."""
     if not log or "paused by the usage gate" not in log[-1]:

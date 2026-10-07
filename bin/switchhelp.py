@@ -6,7 +6,7 @@ Settings keeps its own help line under each field and shows no circle.
 A row's default is a config key read from prwatch's defaults, so the words follow a changed default, or True/False
 for a switch kept outside them: a repo's two switches are on unless turned off there (bin/switches.py), a PR's own
 Auto-fix is off until you turn it on (bin/autofix.py), its Auto-push on until you turn it off
-(bin/pushfixes.py).
+(bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
 """
@@ -44,6 +44,10 @@ SWITCHES = (
     ("auto_push", "Enable Auto-push", "auto_push.on",
      "Each of your PRs with Auto-fix on gets its own Auto-push switch, on until you turn it off.",
      "No Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it."),
+    ("auto_merge", "Merge", False,
+     "Each PR of yours into main is merged by itself at a check, once it is approved, every check is green and nothing "
+     "is open on its card (findings, comments, your calls). A PR into another branch is never merged.",
+     "Nothing is merged by itself; you merge on GitHub."),
     ("repo_auto_review", "Auto review for this repo", True,
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs only notify you; Review now still starts one."),

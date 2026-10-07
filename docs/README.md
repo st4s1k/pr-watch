@@ -11,7 +11,8 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [Themes](using/themes/README.md) · [Updates](using/updates/README.md) · [The tour](using/tour/README.md)
 - [Configuration](configuration/README.md): ⚙ Settings and how it saves; one page per section, with its picture:
   - [General](configuration/general/README.md) · [Checking](configuration/checking/README.md) ·
-    [Reviews](configuration/reviews/README.md) · [Repos & rules](configuration/repos-and-rules/README.md) ·
+    [Reviews](configuration/reviews/README.md) · [My PRs](configuration/my-prs/README.md) ·
+    [Repos & rules](configuration/repos-and-rules/README.md) ·
     [Jira & references](configuration/jira-and-references/README.md) · [Updates](configuration/updates/README.md) ·
     [Claude Code](configuration/claude-code/README.md) · [Phone](configuration/phone/README.md) ·
     [Advanced](configuration/advanced/README.md)

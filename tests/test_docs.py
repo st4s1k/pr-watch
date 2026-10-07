@@ -99,14 +99,14 @@ def config_rules():
     try:
         code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, setup; "
                 "print(json.dumps({'rules': setup.RULES, 'defaults': prwatch.DEFAULTS, 'auto': prwatch.AUTO_DEFAULTS,"
-                " 'errors': prwatch.ERRORS_DEFAULTS}))")
+                " 'errors': prwatch.ERRORS_DEFAULTS, 'features': prwatch.HOST.settings()}))")
         done = subprocess.run(["/usr/bin/python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=30,
                               env={"HOME": home, "PATH": "/usr/bin:/bin", "PR_WATCH_CONFIG": os.path.join(home, "none")})
         assert done.returncode == 0, done.stderr
         found = json.loads(done.stdout)
     finally:
         shutil.rmtree(home, True)
-    defaults = dict(found["defaults"], auto_review=found["auto"], errors=found["errors"])
+    defaults = {**found["defaults"], **found["features"], "auto_review": found["auto"], "errors": found["errors"]}
     return found["rules"], defaults
 
 
@@ -178,7 +178,8 @@ class Docs(unittest.TestCase):
         the picture script takes one per section from the page's own SECTIONS."""
         sections, _ = settings()
         self.assertEqual([id_ for id_, _, _ in sections],
-                         ["general", "checking", "reviews", "repos", "jira", "updates", "claude", "phone", "advanced"])
+                         ["general", "checking", "reviews", "mine", "repos", "jira", "updates", "claude", "phone",
+                          "advanced"])
         folders = [folder for _, _, folder in sections]
         self.assertEqual(sorted(folders), sorted(os.path.basename(os.path.dirname(page)) for page in PARTS
                                                  if page.startswith("docs/configuration/")))

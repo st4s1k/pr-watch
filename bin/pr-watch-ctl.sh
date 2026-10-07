@@ -19,6 +19,8 @@
 #                                        fixes, tests and stages the findings; pushes only with its Auto-push
 #                   auto-push-on | auto-push-off         Enable Auto-push (on by default): each My PRs card's own
 #                                        Auto-push (bin/fixpush/); off, the settled fixes stay staged for your push
+#                   auto-merge-on | auto-merge-off       Merge (bin/automerge/, off by default): each PR of yours
+#                                        into main is merged once approved and green, with nothing open on its card
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
@@ -202,6 +204,8 @@ case "$1" in
   auto-fix-off)    "$PY" "$HERE/prwatch.py" set-auto-fix false ;;
   auto-push-on)    "$PY" "$HERE/prwatch.py" set-auto-push true ;;
   auto-push-off)   "$PY" "$HERE/prwatch.py" set-auto-push false ;;
+  auto-merge-on)   "$PY" "$HERE/prwatch.py" set-auto-merge true && check_soon ;;
+  auto-merge-off)  "$PY" "$HERE/prwatch.py" set-auto-merge false ;;
   mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true && check_soon ;;
   mine-review-off) "$PY" "$HERE/prwatch.py" set-mine-review false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;

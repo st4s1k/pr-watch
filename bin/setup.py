@@ -51,8 +51,8 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import background  # noqa: E402
-import busyfront  # noqa: E402
+import background, busyfront  # noqa: E402,E401
+from automerge import api as automerge  # noqa: E402
 import claudelogin  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
@@ -451,7 +451,7 @@ RULES = {
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "merged_keep": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},   # Merged PRs stay for (bin/merged/)
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
-    **reviewmodels.rules(),                             # each kind's model and effort (Model per review)
+    **reviewmodels.rules(), "auto_merge.method": automerge.RULE,   # each kind's model and effort; how Merge merges
 }
 
 
@@ -466,9 +466,9 @@ def whole(value):
 
 
 def page_defaults(raw):
-    """Every key's default as Settings shows it: prwatch's, and each kind's model and effort from the config's own
-    auto_review (its old single keys: bin/reviewmodels.py defaults())."""
-    return dict(prwatch.DEFAULTS, errors=prwatch.ERRORS_DEFAULTS, auto_review=dict(
+    """Every key's default as Settings shows it: prwatch's, each feature's block (the host's settings point), and each
+    kind's model and effort from the config's own auto_review (its old single keys: bin/reviewmodels.py defaults())."""
+    return dict(prwatch.DEFAULTS, **prwatch.HOST.settings(), auto_review=dict(
         prwatch.AUTO_DEFAULTS, models=reviewmodels.defaults((raw or {}).get("auto_review"))))
 
 
@@ -557,6 +557,7 @@ def validate(raw, remote=True):
     clean["auto_review"] = reviewsave.cleaned(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
     clean["review_level"] = level = str(given("review_level")).strip()
     check("review_level", level)
+    check("auto_merge.method", given("method", dict(raw.get("auto_merge") or {}), automerge.DEFAULTS))   # bin/automerge/
     clean["auto_approve"] = bool(given("auto_approve"))
     clean.update({key: given(key) is not False for key in prwatch.ON_BY_DEFAULT})   # on by default
     for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, prwatch's default
@@ -829,8 +830,7 @@ def check_running(state_dir):
 
 def repo_lines(config, now):
     """Each repo's last good check (health.json): amber once it is older than 3 intervals (the watcher line says
-    why; not in Manual or while shut down), red or amber while the repo fails, by how bad
-    (failure_advice)."""
+    why; not in Manual or while shut down), red or amber while the repo fails, by how bad (failure_advice)."""
     saved = prwatch.read_health(config)
     every = prwatch.check_every(config, now)
     old = 3 * every if every and not prwatch.off_state(config) else None

@@ -1,0 +1,51 @@
+# automerge
+
+Merge, the last switch of My PRs' flow (`auto_merge.on`, off by default): at each check, inside the working hours, a
+PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every check green, mergeable,
+not a draft, with nothing open on its card (no open finding, fix only in your checkout, teammate's comment or call,
+no private review running or queued), is merged with `gh pr merge --<method> --match-head-commit <the head it read>`.
+The method is Settings → My PRs (`auto_merge.method`: squash by default, merge or rebase). Never `--admin`, never
+GitHub's own auto-merge: the repo's branch rules still decide. A PR into another branch is never merged.
+
+A merge GitHub refuses is kept with its answer, shown on the card in amber, and tried again at the next check, once;
+a new head starts again. A failure that is not GitHub's answer (the network, GitHub down, the rate limit, the login)
+counts no try: it goes up as the step's error and the next check tries again. A merge is one line in actions.log
+(Activity: "merged #73 · squash") and one notification. While Merge is on, each card of yours has one line: a green
+"merges when approved and green", or the first thing it waits for ("waits for an approval", "waits for checks"),
+"not merged: its base is feature/x", the refusal, or "merged · squash" until the next check reads it.
+
+## What it takes
+
+- From core: `core.files` (its file, written whole under its lock), `core.clock` (stamps), `core.github`
+  (`failure_kind`: a refusal or not).
+- From the host: `settings` (its block of config.json, with its defaults), `github.gh_text` (the merge), `clock`,
+  `notify` (by the rule every part keeps), `log` (actions.log).
+- From the top, as arguments: each PR's facts. The watcher's step (`bin/minesteps.py`, after Auto-rebase) reads them
+  from the cards the check wrote and the state folder (`bin/mergefacts.py`); the dashboard (`dashboard/mine.py`)
+  from what it has read for the card already.
+
+## What it gives
+
+| Name | What it does |
+|---|---|
+| `register` | hooks `settings`: `auto_merge` = `{"on": false, "method": "squash"}` |
+| `on(config)`, `method(config)` | the switch; how it merges (an unknown method: squash) |
+| `run(host, config, repo, prs, main)` | one repo's turn at a check: merges the ready ones, forgets the PRs no longer open; the actions.log lines |
+| `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| base \| refused \| merged, "text"}`; None while off |
+| `records(state_dir)` | what it did, for `line()` |
+| `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
+| `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |
+
+## The files it owns
+
+- `<state_dir>/automerge/tries.json` (and its `.lock`): `{"<repo>#<n>": {head, tries, refused, merged, method, at}}`,
+  per PR at the head it tried; a PR no longer open goes at the next check that read its repo.
+
+## Its parts
+
+| File | Job |
+|---|---|
+| `api.py` | the names others may use, `register` |
+| `rules.py` | what a PR waits for, in its card's words: pure |
+| `merge.py` | the merge at a check, and the card's line |
+| `record.py` | its file |

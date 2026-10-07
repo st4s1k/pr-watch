@@ -16,6 +16,7 @@ key in `config.json`, its default and its rule.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
 - [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
   per kind of review.
+- [My PRs](my-prs/README.md): how Merge merges your PRs.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, rules per repo or author, groups, team presets.
 - [Jira & references](jira-and-references/README.md): the Jira site and team, the tickets folder, reference repos.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
@@ -78,6 +79,7 @@ in seconds.
 | `title`, `github_host`, `me`, `merged_keep` | [General](general/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
 | `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
+| `auto_merge` | [My PRs](my-prs/README.md) |
 | `repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `jira_site`, `jira_team`, `tickets_dir`, `reference_repos` | [Jira & references](jira-and-references/README.md) |
 | `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |

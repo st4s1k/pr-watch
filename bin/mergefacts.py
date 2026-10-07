@@ -1,0 +1,49 @@
+"""What Merge (bin/automerge/) needs of a PR of yours besides what the check read on GitHub: its private review's
+open findings and the fixes only in your checkout (of its head, also after an edit of its title or description), or
+whether a review of an earlier head left some open; what waits for your call, its teammates' open comments, whether
+its private review runs or waits in line, and whether Auto-rebase pushed it at this check. of() for the dashboard's
+card (dashboard/mine.py: it has them read already), read() for the watcher's step (bin/minesteps.py): the same facts
+either way."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findingwords  # noqa: E402
+import localreview  # noqa: E402
+import needsyou  # noqa: E402
+import rebaseresults  # noqa: E402
+import selfreview  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
+
+
+def reviewing(sessions, key):
+    """True while the PR's private review runs or waits in line (background.listing(): "sessions" and "queue")."""
+    running = (sessions.get("sessions") or {}).get(key)
+    return bool(isinstance(running, dict) and running.get("phase") == "reviewing" or (sessions.get("queue") or {}).get(key))
+
+
+def rebased(result, head):
+    """True when Auto-rebase pushed this head over at this check: the cards still have the head it read."""
+    return isinstance(result, dict) and result.get("state") == "rebased" and result.get("head") == head
+
+
+def of(pr, record, calls, team, busy, pushed):
+    """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it."""
+    found, local = findingwords.open_findings(record), [f for f in (record or {}).get("findings") or []
+                                                        if isinstance(f, dict) and f.get("mark") == selfreview.LOCALLY]
+    of_head = bool(record) and selfreview.current(record, pr.get("head") or "")   # an edit since keeps them
+    comments = [t for t in (team or {}).get("threads") or [] if not t.get("mark") and not t.get("answered")]
+    return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
+                stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
+                reviewing=busy, rebased=pushed)
+
+
+def read(config, repo, pr, sessions):
+    """of() for the watcher: each part read from the state folder, as the card reads it."""
+    name, number, head = repo["name"], pr["number"], pr.get("head") or ""
+    record = localreview.record_at(config, repo, number, head, selfreview.read(config, name, number))
+    current = selfreview.current(record, head) and not selfreview.edited(record, head)
+    return of(pr, record, needsyou.of(config, name, number, record, head, current),
+              teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
+              rebased(rebaseresults.results(config, name).get(int(number)), head))

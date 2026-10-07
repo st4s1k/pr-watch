@@ -2779,7 +2779,7 @@ class BackgroundSessions(unittest.TestCase):
 
         def flip(on, number=199):
             return self.api.call("/api/action", {"action": "thread-autofix", "repo": "api", "pr": number, "on": on})
-        self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-fix is off, next to the My PRs title")
+        self.assertEqual(flip(True)[1]["message"], "api #199: Fix is off, in My PRs' flow under its title")
         self.box.edit_config(lambda c: c.update(auto_fix={"on": True}))
         self.assertEqual(mine(self.api.status())["autoFix"], {"on": False}, "off until you turn it on")
         code, answer = flip(True)
@@ -2827,7 +2827,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((answer["status"]["autoPush"], mine(answer["status"])["fixPush"]["on"]), ({"on": False}, None),
                          "off: no Auto-push on the card")
         self.assertIn("auto_push.on: true → false (dashboard: Auto-push switch)", self.box.state_file("settings.log"))
-        self.assertEqual(flip(True)[1]["message"], "api #199: Enable Auto-push is off, next to the My PRs title")
+        self.assertEqual(flip(True)[1]["message"], "api #199: Push is off, in My PRs' flow under its title")
         self.assertEqual(open(pushes).read(), kept, "each PR's own kept")
         code, answer = self.api.call("/api/action", {"action": "auto-push-on"})
         self.assertEqual((code, mine(answer["status"])["fixPush"]["on"]), (200, False), "on again: as you left it")

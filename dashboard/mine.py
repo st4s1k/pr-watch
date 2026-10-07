@@ -15,6 +15,7 @@ import checkpass  # noqa: E402
 import conflicts  # noqa: E402
 import findingwords  # noqa: E402
 import localreview  # noqa: E402
+import mergefacts  # noqa: E402
 import presence  # noqa: E402
 import minereview  # noqa: E402
 import needsyou  # noqa: E402
@@ -31,6 +32,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
+from automerge import api as automerge  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -63,9 +65,9 @@ def starts_by_itself(config, repo, pr, hands):
 
 
 def title_switches(config):
-    """The switches by My PRs' title, as the page reads them: Enable Auto-fix, Enable Auto-push and Auto review."""
+    """My PRs' flow, as the page reads it: Auto review, Enable Auto-fix, Enable Auto-push and Merge."""
     return {"autoFix": {"on": findingwords.auto_fix(config)}, "autoPush": {"on": fixpush.enabled(config)},
-            "mineReview": {"on": minereview.on(config)}}
+            "mineReview": {"on": minereview.on(config)}, "autoMerge": {"on": automerge.on(config)}}
 
 
 def cards(config, repos, sessions, past):
@@ -79,7 +81,8 @@ def cards(config, repos, sessions, past):
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":
-    bin/teamcomments/, read by the check). past(repo name, number): the card's
+    bin/teamcomments/, read by the check), and Merge's line while it is on ("merge": bin/automerge/, its facts
+    bin/mergefacts.py). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands, kept, today = [], hands_over(config, sessions["active"]), {}, prwatch.auto_today(config)
@@ -92,6 +95,7 @@ def cards(config, repos, sessions, past):
     by_name = {repo["name"]: repo for repo in config["repos"]}
     team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not
             teamcomments.words(config["state_dir"]))                                       # per card
+    merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
     for repo in repos:
         records = selfreview.records(config, repo["name"])
         rebased = rebaseresults.results(config, repo["name"])
@@ -111,6 +115,10 @@ def cards(config, repos, sessions, past):
                                                                              checked and handed(repo))
             debates = settle.card((record or {}).get("findings"), settle.of(config["state_dir"], repo["name"],
                                                                             pr["number"]))
+            calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current)
+            reviewers = teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)
+            facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
+                                  mergefacts.rebased(rebased.get(pr["number"]), pr["head"]))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
@@ -120,11 +128,11 @@ def cards(config, repos, sessions, past):
                               follows=follows(stack, pr["number"], rebased),
                               thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
                               settle=pushfixes.top(debates, push), fixPush=push,
-                              calls=needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current),
+                              calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
                               autoHandled=autohandled.handled(config, by_name.get(repo["name"]), pr, sessions["active"],
                                                               mine=True, done_today=today),
-                              fromReviewers=teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)))
+                              fromReviewers=reviewers))
     return found
 
 

@@ -22,7 +22,7 @@ switch and keeps the fixes staged, each PR's own kept for when it is on again.
 | Name | What it does |
 |---|---|
 | `read`, `of`, `change`, `drop` | the file, one PR's entry, an entry changed, a merged PR's gone |
-| `enabled`, `ENABLE_OFF` | Enable Auto-push next to the My PRs title (on unless turned off), and why the command refuses while it is off |
+| `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Enable Auto-push (on unless turned off), and why the command refuses while it is off |
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `offered` | your session is told the push of one work read once (two turns at once tell it once) |
 | `offer`, `message`, `READY` | the words to your session, the commit's message, the card's first line while it pushes |

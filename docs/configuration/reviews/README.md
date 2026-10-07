@@ -54,8 +54,8 @@ Key `investigate_checks`, default `true`; rules may set it per repo or author.
 
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
-show in red on its My PRs card. The same switch sits next to the My PRs title; it is one for every repo. More in
-[My PRs](../../using/my-prs/README.md#auto-rebase).
+show in red on its My PRs card. The same switch sits at the right of the My PRs title; it is one for every repo.
+More in [My PRs](../../using/my-prs/README.md#auto-rebase).
 
 Key `auto_rebase.on`, default `false`.
 
@@ -63,8 +63,8 @@ Key `auto_rebase.on`, default `false`.
 
 Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off:
 none starts by itself and the ones in the queue leave it; **Review now** on a My PRs card still runs one. Automatic
-review off stops these too. The same switch sits next to the My PRs title, and in the menu-bar panel. More in
-[My PRs](../../using/my-prs/README.md#the-private-review).
+review off stops these too. The same switch is Review, in the flow under the My PRs title, and in the menu-bar
+panel. More in [My PRs](../../using/my-prs/README.md#the-private-review).
 
 Key `auto_review.mine.on`, default `true`.
 

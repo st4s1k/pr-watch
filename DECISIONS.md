@@ -831,6 +831,31 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, after v1.64.0: "no need for autorebase per repo", "just my prs autorebase that's it, cause I
   can rebase only my prs, at least I have the right only for that": it only ever touched their own PRs, and a switch
   per repo read as if it might touch others'. It replaces "Each repo has its own Auto-rebase switch".
+- **My PRs' switches are one flow: Review, Fix, Push, Merge; Auto-rebase stays by the title.** The title and its
+  count on one line, never wrapped, Auto-rebase at its right end; under the summary line, in a soft inset, Review
+  (Auto review for My PRs), Fix (Enable Auto-fix), Push (Enable Auto-push) and Merge, each a slim switch with its
+  name and a few words under it, the line between two that are on green, else dashed grey. Push shows greyed and
+  cannot be turned while Fix is off (it replaces "shows while Enable Auto-fix is on"); Merge does not depend on
+  Push. A step's name shows its "?" words on hover and focus. On a phone one step per row, the lines vertical. Each
+  switch keeps its config key, its settings.log line and what it does. The summary line no longer says what
+  Auto-rebase pushes (its "?" does).
+  Why: the maintainer (2026-10-07), on four switches squeezed beside the title ("Auto-/rebase" and "My/PRs"
+  wrapping): "need a better layout for these controls ... give me some options, maybe even a different toggle
+  style", then "B: The flow".
+- **Merge only into main: PR Watch merges a PR of yours once it is approved and green, never one into another
+  branch.** Merge (`auto_merge.on`, off by default), the flow's last switch, merges at each check, inside the
+  working hours, a PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every
+  check green (none yet: it waits), mergeable, not a draft, with no open finding, fix only in your checkout,
+  teammate's comment or call on its card, no finding left open by a review of an earlier head, and no private review
+  running or queued, with `gh pr merge --<method> --match-head-commit <the head it read>`: squash unless Settings → My PRs says merge commit or rebase. Never `--admin`, never GitHub's own
+  auto-merge: the repo's branch rules decide. A PR into another branch is never merged; its card says "not merged:
+  its base is <branch>". A merge GitHub refuses is kept with its answer (amber on the card) and tried again at the
+  next check, once; a push starts again. A failure that is not GitHub's answer (the network, GitHub down, the rate
+  limit, the login) counts no try: an error record, and the next check tries again. A merge is one line in Activity ("merged #73 · squash") and one
+  notification. While Merge is on, each card says "merges when approved and green" or what it waits for. The
+  settings.log line names it "Merge switch".
+  Why: the maintainer (2026-10-07): "to mineheader flow add Merge toggle", "merge only into main, never into another
+  branch", and "lgtm" to PR Watch merging by itself: GitHub's own auto-merge is off in the team's repos.
 - **Rebase now and Rebase all behind ask first; the automatic rebase never asks.** The question, in the Shut down
   dialog's technical layout, says what the push does (branch, head, --force-with-lease), main and how far behind, that
   CI reruns, the approvals that may drop, the check; Cancel has the focus, Rebase is red; the panel asks in its rows.
@@ -1678,6 +1703,8 @@ shipped is in `CHANGELOG.md`.
   And by about 8 KB for Settings' foot and Undo last save's list (`ui/configundo/`, `ui/settingsfoot/`, the
   Uninstall dialog's words, the tour's stop): Undo is a destructive action whose dialog must say at once what it
   changes back.
+  And by about 10 KB for My PRs' flow and Merge (`ui/mineflow/`, `ui/mergeline/`, Merge's help words, Settings' My
+  PRs section, the tour's words and its two stops): the switches are the header's, drawn with the page.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

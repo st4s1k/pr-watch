@@ -268,7 +268,7 @@ class ThePush(Base):
         self.assertEqual([one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
                           if one["kind"] == thread.PUSH], [], "your session is not told to push")
         code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, "api #199: not pushed: Enable Auto-push is off, next to the My PRs title, "
+        self.assertEqual((code, said), (1, "api #199: not pushed: Push is off, in My PRs' flow under its title, "
                                            "so the push is your user's"))
         self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
         self.assertEqual(self.on_github(), self.head, "nothing pushed")

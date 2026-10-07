@@ -1,6 +1,7 @@
 // ---------- a "?" after each switch's name, on the dashboard and the panel: what it does on, off, its default ----------
 // The words come with the page, one row per switch (bin/switchhelp.py, put in by dashboard/pages.py). Circle is the
-// component, circle(id) the same markup for a part built from strings. One tooltip serves every circle, at the end of
+// component, circle(id) the same markup for a part built from strings, attrs(id) what makes another element show
+// them (My PRs' flow: a step's name, ui/mineflow/). One tooltip serves every circle, at the end of
 // the page so no box clips it: hover, keyboard focus or a tap shows it, under the circle (above where the window has
 // no room), kept inside the window; leaving, Escape, a scroll or a tap elsewhere hides it. A click on the circle
 // never flips the switch it sits in. Settings keeps its own help line under each field and has no circle.
@@ -75,5 +76,5 @@ const switchHelp = (() => {
     "a switch": {id: "notifications", name: "Notifications"},
     "its words": {id: "pr_auto_fix", name: "Auto-fix", open: true},
     "the longest words": {id: "auto_review", name: "Automatic review", open: true},
-  }}), {Circle, circle, text: id => of(id).text});
+  }}), {Circle, circle, attrs, text: id => of(id).text});
 })();

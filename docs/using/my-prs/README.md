@@ -7,6 +7,16 @@ Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the
 
 The **My PRs** tab, after the repo tabs. Its count is the PRs with findings still open.
 
+## The header
+
+The title and its count on one line, **Auto-rebase** at its right end (below), and the summary line under it
+(*"2 need you · 2 clean · private reviews"*). Under that, the **flow**: what happens to your PRs, left to right,
+each step a small switch with its name and a few words under it: **Review** (*each push, privately*), **Fix** (*your
+session fixes*), **Push** (*once all is settled*) and **Merge** (*approved and green*). The line between two steps
+that are on glows green; otherwise it is dashed grey. **Push** is greyed and cannot be turned while **Fix** is off;
+**Merge** does not depend on Push. Point at a step's name (or focus it) for what it does on and off, and its default.
+On a phone the flow stacks, one step per row.
+
 ## A card
 
 - One colour, on its left edge and in a word on its first line: amber **2 findings** (*"2 findings · 1 critical"*
@@ -39,7 +49,7 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
-- **Auto review**, next to **Auto-rebase** on the **My PRs** title (on by default; also in Settings → Reviews, and
+- **Review**, the flow's first step (Auto review for My PRs; on by default; also in Settings → Reviews, and
   as **Auto-review my PRs** in the menu-bar panel), turns that off for your PRs alone: no private review starts by
   itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.
   On again, each PR of yours new or pushed meanwhile goes in the queue at the next check. Automatic review off stops
@@ -150,10 +160,11 @@ The **My PRs** tab, after the repo tabs. Its count is the PRs with findings stil
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
-- **Enable Auto-fix**, next to **Auto-rebase** on the **My PRs** title (off by default; `auto_fix.on`), sends nothing
+- **Fix**, the flow's second step (Enable Auto-fix; off by default; `auto_fix.on`), sends nothing
   itself: on, each card with open findings gets its own **Auto-fix** switch, at its foot, off until you turn it on;
   one you turned on stays there, also with nothing open, until you turn it off (kept in the state folder,
-  `autofix.json`). The **?** after each switch's name says what it does on and off, and its default.
+  `autofix.json`). The **?** after a card's switch, or a flow step's name, says what it does on and off, and its
+  default.
 - A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself, so you read its
   findings and mark what you do not want first; **Send to my session** is yours and still tells the ticket's
   session, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
@@ -163,8 +174,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   tests, stages (`git add`) and says so to the review with the staged diff. It never commits or pushes on its own:
   **Auto-push** does that once everything is settled (below); turned off, both stay yours. Under the switch the
   card says *"sent to API-12 at 12:41"*. Each
-  flip is a line in Activity. Enable Auto-fix off hides the switches and stops what they send; on again, each is as
-  you left it.
+  flip is a line in Activity. Fix off hides the switches and stops what they send; on again, each is as you left
+  it.
 - **Which session: one per ticket.** Every PR of a ticket tells the same Claude session, chosen once, with nothing
   to set. The PR's ticket is the story of the Jira key in its branch, title or description: a subtask counts for its
   story, read from your tickets folder (where the jira-ticket skill files each subtask under its story) or, with a
@@ -237,10 +248,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   branch moved on GitHub (the next review reads it), the PR merged or its branch in a fork. Nothing is written before
   every check passed; a commit or push that fails leaves your checkout as it was. Off: the fixes stay staged for
   your push.
-- **Enable Auto-push**, beside Enable Auto-fix on the **My PRs** title and shown while that is on (on by default;
-  `auto_push.on`, each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for
-  your push (*"all agreed · ready to push"*), and `pr-watch-ctl.sh push-fixes` refuses with *"Enable Auto-push is
-  off, next to the My PRs title"*. On again, each card's Auto-push is as you left it.
+- **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
+  each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
+  (*"all agreed · ready to push"*), and `pr-watch-ctl.sh push-fixes` refuses with *"Push is off, in My PRs' flow
+  under its title"*. On again, each card's Auto-push is as you left it.
 - **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
   can clear: the card's first line ends with an
   amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you
@@ -289,7 +300,7 @@ cut, whole in its hover).
 
 ## Auto-rebase
 
-The **Auto-rebase** switch next to the **My PRs** title (off by default; also in Settings → Reviews, and as
+The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Reviews, and as
 **Auto-rebase my PRs** in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
 the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
@@ -350,3 +361,24 @@ are behind main: one question lists them all, then they are rebased one after an
 while it runs, then what it did or why not; a line under the title sums the run up for an hour ("1 rebased, 1 not:
 conflicts with main in a.txt (api #147)"). Not for a PR whose private review runs now, a fork's branch or another
 base. Only one Rebase now runs at a time; the automatic one waits for it.
+
+## Merge
+
+**Merge**, the flow's last step (off by default; `auto_merge.on`, each flip a line in Activity), merges a PR of yours
+by itself at a check, inside the working hours, once it is ready: its base is the repo's main branch, it is
+approved (GitHub's review decision), every check is green, GitHub says it merges cleanly, it is not a draft, and
+nothing is open on its card (no open finding, teammate's comment or call, no private review running or queued).
+PR Watch runs `gh pr merge` with the method set in Settings → **My PRs** (**Squash** by default, or **Merge commit**
+or **Rebase**; the repo must allow it) and the head it read, so a push made since is never merged unread. It never
+uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
+
+- **Only into main.** A PR into another branch is never merged; its card says *"not merged: its base is
+  feature/x"*.
+- **What the card says**, while Merge is on: a green *"merges when approved and green"* when nothing waits, or the
+  first thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open
+  findings"*, *"waits for your call"*, *"waits for 1 open comment"*, *"waits: changes requested"*, *"waits for an
+  approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits: a check
+  failed"*, *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for GitHub to check it merges"*.
+- **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next
+  check"*), and is tried again at the next check, once; then it waits for a push.
+- **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.

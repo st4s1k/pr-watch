@@ -1,0 +1,75 @@
+"""Step 5 of the watcher's check (bin/pr-watchd.py), after its reads and the review starts: your own PRs' automatic
+steps, repo by repo: Auto-rebase (bin/rebase.py: each PR of yours behind main rebased and pushed, one at a time,
+never one a private review runs on now), then Merge (bin/automerge/: each one ready merged). Each only while its
+switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
+before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
+failure is one error record."""
+import os
+import sys
+import traceback
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import background  # noqa: E402
+import prwatch  # noqa: E402
+from automerge import api as automerge  # noqa: E402
+
+FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
+             "auto-merge": "Nothing was merged. It is tried again at the next check."}
+
+
+def run(config, rebases, ran_ok, full_list, stop, swapped):
+    """rebases: {repo name: (repo, [the look's "# mine" PRs])}; ran_ok: the steps that worked in this check;
+    full_list: the repos whose PR list came back full; stop(): shut down meanwhile; swapped(): ends the cycle when
+    the code was swapped under it (codeswap.end_if_swapped)."""
+    if stop():
+        return
+    settings = prwatch.reread(config)
+    rebasing, merging = steps(settings)
+    if not (rebasing or merging) or not prwatch.working_hours(settings, prwatch.clock().astimezone())["active"]:
+        return
+    listing = background.listing(config)
+    import cardread                                    # the cards this check wrote: Merge's facts
+    cards = cardread.load(config)["repos"] if merging else {}
+    watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
+    for repo in config["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
+        name = repo["name"]
+        if {f"{name} watch", f"{name} login"} - ran_ok or name not in watched or stop():   # gh posts as another
+            continue
+        if rebasing:
+            guarded(settings, "auto-rebase", name, swapped,
+                    lambda: rebase_repo(settings, repo, rebases, listing, stop, name not in full_list))
+        if merging and not stop():
+            guarded(settings, "auto-merge", name, swapped, lambda: merge_repo(settings, repo, cards.get(name), listing))
+
+
+def steps(settings):
+    """(Auto-rebase on, Merge on), as config.json says now."""
+    import rebase                                      # loaded only by this step
+    return rebase.on(settings), automerge.on(settings)
+
+
+def guarded(settings, source, name, swapped, step):
+    """One repo's step; a failure is one error record of `source`, the other steps and repos go on."""
+    try:
+        step()
+    except Exception as failure:
+        swapped()
+        prwatch.report(source, "error", f"{name}: {source} failed: {prwatch.one_line(failure)}",
+                       detail=traceback.format_exc(), fix_hint=FIX_HINTS[source], state_dir=settings["state_dir"],
+                       at=prwatch.clock().strftime(prwatch.STAMP), repo=name)
+
+
+def rebase_repo(settings, repo, rebases, listing, stop, forget):
+    import rebase
+    mine = rebases.get(repo["name"], (repo, []))[1]
+    rebase.run_repo(settings, repo, mine, rebase.busy(listing["sessions"], repo["name"]), stop=stop, forget=forget)
+
+
+def merge_repo(settings, repo, cards, listing):
+    """Merge in one repo, from the cards this check read of it (none, or kept from an earlier check: nothing)."""
+    if not cards or cards.get("error") or cards.get("stale"):
+        return
+    import mergefacts
+    prs = [mergefacts.read(settings, repo, pr, listing) for pr in cards.get("mine") or []]
+    automerge.run(prwatch.HOST, settings, repo, prs, cards.get("branch"))

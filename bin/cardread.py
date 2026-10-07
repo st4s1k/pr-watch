@@ -254,8 +254,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
              "mergeable": pr.get("mergeable"), "staleMain": prwatch.stale_main_of(pr.get("statusCheckRollup")),
-             "fork": bool(pr.get("isCrossRepository")), "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"),
-             "checksKey": minechecks.key(pr)}
+             "reviewDecision": pr.get("reviewDecision") or None, "fork": bool(pr.get("isCrossRepository")),
+             "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"), "checksKey": minechecks.key(pr)}
             for pr in listed if pr["author"]["login"] == repo["me"]]
     asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
              for pr in others if pr["number"] not in reviewed}

@@ -1,4 +1,4 @@
-"""Auto review next to My PRs' title (auto_review.mine.on, on unless turned off; the menu-bar panel's "Auto-review my
+"""Auto review, Review in My PRs' flow (auto_review.mine.on, on unless turned off; the menu-bar panel's "Auto-review my
 PRs"). Off, no private review of a PR of yours starts by itself: the watcher queues none for a new PR, a push or an
 edit of the title or description (bin/mineevent.py), and the ones in line leave it at once (bin/switchoff.py), or at
 their start (background.switched_off); a running one goes on. Review now on a card still runs one. On again, each PR

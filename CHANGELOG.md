@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My PRs' switches as one flow, and Merge
+- **Changed** My PRs' header: the title and its count on one line, never wrapped, with Auto-rebase at the right end.
+  Under the summary line the flow, left to right: Review (Auto review for My PRs), Fix (Enable Auto-fix), Push
+  (Enable Auto-push) and Merge, each a slim switch with a few words under it; the line between two that are on glows
+  green. Push is greyed and cannot be turned while Fix is off (it was hidden then). Point at a step's name for what
+  it does. On a phone, one step per row.
+- **Added** Merge, the flow's last switch, off by default: at each check, a PR of yours into main that is approved,
+  every check green and nothing open on its card is merged with `gh pr merge` (squash, or the method in the new
+  Settings → My PRs). Never a PR into another branch. Each card says "merges when approved and green" or what it
+  waits for; a merge GitHub refuses says why and is tried again at the next check, once. Each merge is in Activity
+  ("merged #73 · squash") and notifies once.
+- **Changed** The summary line no longer says that Auto-rebase pushes rebased branches: its "?" says so.
+
 ### The dashboard's code watcher loads on its own again
 - **Fixed** dashboard/newcode.py, the part that restarts the dashboard on new code, now finds bin/updaterestart.py
   by itself, as the other dashboard parts do. It only loaded when the server had loaded first, so the check that no

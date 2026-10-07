@@ -322,11 +322,11 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"setCalls(false), [{link}, {tag % 22}]"), [None, ""], "nothing waits: no link, no tag")
         self.assertEqual(page.errors(), [])
 
-    def test_enable_auto_push_sits_beside_enable_auto_fix_and_off_hides_every_card_s_auto_push(self):
-        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title." The title shows Enable
-        Auto-push beside Enable Auto-fix only while that is on, with its "?"; off, no card shows its Auto-push (its
-        own state kept for on again); the card's switch is named Auto-push; no "Push by itself" in the page, the
-        help or the tour."""
+    def test_push_follows_fix_in_the_flow_and_off_hides_every_card_s_auto_push(self):
+        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title", then "My PRs' switches
+        as one flow". Push (Enable Auto-push) is the flow's step after Fix, greyed and locked while Fix is off; off,
+        no card shows its Auto-push (its own state kept for on again); the card's switch is named Auto-push; no "Push
+        by itself" in the page, the help or the tour."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""(() => { const one = state.myPrs[0];
@@ -340,13 +340,14 @@ class Components(unittest.TestCase):
                 fixPush: fix ? {on: own, ready: false, line: null} : null})];
               tab = MINE_TAB; renderPrs(); return 0; };
             return 0; })()""")
-        title = "document.querySelector('[data-autopush-switch]')"
+        title = "document.querySelector('[data-switch=auto-push]')"
         card = "document.querySelector('#mine-api-23 [data-autopush-pr]')"
-        self.assertEqual(page.js(f"setPush(true, true), [{title}.checked, {title}.closest('.fixrow')"
-                                 f" === document.querySelector('[data-autofix-switch]').closest('.fixrow'),"
-                                 f" {title}.closest('.switch').textContent,"
+        self.assertEqual(page.js(f"setPush(true, true), [{title}.checked, {title}.disabled,"
+                                 f" {title}.closest('.switch').previousElementSibling.previousElementSibling"
+                                 f" === document.querySelector('[data-switch=auto-fix]').closest('.switch'),"
+                                 f" {title}.closest('.switch').querySelector('b').textContent,"
                                  f" {title}.closest('.switch').querySelector('.swhelp').dataset.help]"),
-                         [True, True, "Enable Auto-push?", "auto_push"], "beside Enable Auto-fix, its ? says what it does")
+                         [True, False, True, "Push", "auto_push"], "after Fix in the flow, its name says what it does")
         self.assertEqual(page.js(f"setPush(true, true), [!!{card}, {card}.checked, {card}.closest('.switch').textContent,"
                                  f" {card}.closest('.switch').querySelector('.swhelp').dataset.help]"),
                          [True, False, "Auto-push?", "pr_auto_push"], "the card's, as you left it")
@@ -354,8 +355,9 @@ class Components(unittest.TestCase):
                          "Enable Auto-push off: no card shows its Auto-push")
         self.assertEqual(page.js(f"setPush(true, true, true), [!!{card}, {card}.checked]"), [True, True],
                          "on again: each card's as you left it")
-        self.assertEqual(page.js(f"setPush(false, true), [!!{title}, !!{card}]"), [False, False],
-                         "only while Enable Auto-fix is on")
+        self.assertEqual(page.js(f"setPush(false, true), [!!{title}, {title}.checked, {title}.disabled,"
+                                 f" {title}.closest('.switch').classList.contains('locked'), !!{card}]"), [True, True, True, True, False],
+                         "Fix off: Push shows greyed, as you left it, and cannot be turned; no card's")
         self.assertEqual(page.js("setPush(true, true), [document.documentElement.outerHTML, JSON.stringify(TOUR)]"
                                  ".filter(text => /push by itself/i.test(text)).length"), 0, "the page and the tour")
         self.assertEqual(page.errors(), [])

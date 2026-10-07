@@ -17,7 +17,7 @@ const repoList = (() => {
   }
 
   // The rows from the status's repos: one repo's (only: its name) or all, the ones with an error first; when(iso)
-  // says a time as the page does. Auto-rebase has no switch here: the one next to My PRs is for every repo
+  // says a time as the page does. Auto-rebase has no switch here: the one by My PRs' title is for every repo
   const slice = (all, only, when) => [...all].filter(r => !only || r.name === only)
     .sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0))
     .map(r => ({name: r.name, url: r.url || "", error: r.error || "", open: (r.prs || []).length,

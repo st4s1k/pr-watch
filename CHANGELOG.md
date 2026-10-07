@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.97.1 · 2026-10-07
 
 ### Buy me a coffee keeps its words while the header has room
 - **Changed** Buy me a coffee shows its cup alone only when its words would not fit on the header's one row,

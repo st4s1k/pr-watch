@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-After an update the dashboard server runs the new code, never a mix.
+Next to Auto-fix, the card says the finding waits for a session on the PR's branch.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -81,14 +81,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Plugin architecture, not lego: ARCHITECTURE.md and DECISIONS say what it is.** *(S · docs)* The maintainer
-   (2026-10-06): "is there a better terminology than lego? a more proffessional one?", then "yes". ARCHITECTURE.md
-   and the DECISIONS line "PR Watch is built as lego" say "plugin architecture": a small core (its adapters to
-   GitHub, Claude, files and the clock: ports and adapters), its hook points, features as plugins. The changelog's
-   v1.90.0 entry keeps its name. Spec: `~/Workspace/pr-watch-tools/specs/plugin-architecture.md` ("Words").
-   Confirmed: "yes" (2026-10-06).
-
-2. **Next to Auto-fix, the card says the finding waits for a session on the PR's branch.** *(S · polish)* The maintainer, on
+1. **Next to Auto-fix, the card says the finding waits for a session on the PR's branch.** *(S · polish)* The maintainer, on
    a repo's card (2026-10-06): "why is nothing happening". The line "No Claude session on
    <branch>: the next one you open there is told at its first prompt" read as if nothing was
    going on, beside "<repo>: busy" (sessions open in the folder, on another branch). TELL.none
@@ -104,7 +97,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    Confirmed: "yes" (2026-10-06, to the line "The finding waits for a session on <branch>; the
    first one you open there gets it."), then "yes queue it" to Channels retire, which cut the rest.
 
-3. **Health's Check again says it is checking, then what came of it.** *(S · polish)* The maintainer (2026-10-06): "when
+2. **Health's Check again says it is checking, then what came of it.** *(S · polish)* The maintainer (2026-10-06): "when
    I'm in errors view, I press check, get no visual feedback, that it's checking or what, mystery to me". Today
    `loadHealth(true)` (dashboard/index.html, Errors → Health, `#healthAgain`) shows nothing while it runs and redraws
    nothing when no check changed. Spec: pressed, the button is disabled and reads "<spinner>Checking…", the rows dim;
@@ -118,7 +111,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    answer says so and keeps the rows.
    Confirmed: "yes" (2026-10-06, to the mockup's column A and its two lines).
 
-4. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
+3. **Buy me a coffee keeps its words while the header has room.** *(S · polish)* The maintainer: "why is buy me a
    coffee button small? doesn't it have enough space?" (a window about 1000 px wide, half the header row empty, the
    button a bare cup). index.html shrinks it to its icon at a fixed width (`@media (max-width: 1239px)`), and also
    whenever the Update button shows or in Manual, whatever room is left. Now it shrinks only when its words would not
@@ -126,7 +119,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    width), with the same rule for the Update button's words; the hover keeps the full label. Tests: at 1000 px with
    the update button shown the words show when they fit; at 700 px the icon alone.
 
-5. **One dev session per ticket: every PR of a ticket tells the same session, chosen once.** *(M · behaviour)* The
+4. **One dev session per ticket: every PR of a ticket tells the same session, chosen once.** *(M · behaviour)* The
    maintainer (2026-10-07), on PR #74's card, where two sessions on the branch stood as round buttons and one click
    changed which got the findings: "this is error prone", then "one dev session per ticket". The PR's ticket
    is the story: the key in its branch, title or description (bin/ticketkey.py), a subtask's parent found with no
@@ -143,7 +136,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    on the ticket gets nothing and its warning line; no click on the card changes the session without the menu; the
    session ending shows the question once.
    Confirmed: "one dev session per ticket" (2026-10-07).
-6. **Auto-fix starts the ticket's dev session itself when none exists.** *(M · behaviour)* The maintainer (2026-10-07),
+5. **Auto-fix starts the ticket's dev session itself when none exists.** *(M · behaviour)* The maintainer (2026-10-07),
    on PR #73's card (Auto-fix on, "No Claude session on feature/API-3895: the next one you open there is told
    at its first prompt" in grey, nothing happening): "also again unclear ... autofix is on, no terminal session, no
    communication seems to be going on", then "queue it". With Auto-fix on, open findings and no dev session for the
@@ -157,7 +150,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    "needs your call" with its reason.
    Confirmed: "queue it" (2026-10-07).
    Pinned: right after "One dev session per ticket".
-7. **Your PR's card says when its checks fail.** *(M · feature)* The maintainer (2026-10-06), on trading #190's My PRs
+6. **Your PR's card says when its checks fail.** *(M · feature)* The maintainer (2026-10-06), on trading #190's My PRs
    card, green "Nothing found" while its required test check was red: "ci failed, nothing here". What you'll see: your
    PR's card gets a red line, "test failed · required · 19:42", linking to the run; the card's edge goes red while a
    required check fails; a failing check that isn't required gets an amber line instead. By itself: each check reads
@@ -167,7 +160,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    first). Spec: `~/Workspace/pr-watch-tools/specs/mine-ci.md`.
    Confirmed: "yes" (2026-10-06).
 
-8. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
+7. **A failing test check gets a short pass that investigates and suggests a fix.** *(M · feature)* The maintainer: "if
    tests fail, comment with an investigation result and fix suggestion". Like the conflict pass (finding it is code,
    the session is short): when the check finds a required test check red at a PR's head (others' PRs and yours), it
    queues one short session per (head, check), after the full reviews in its queue. The session reads the failing
@@ -191,7 +184,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    Tests: a red required check queues one pass per head; a green rerun deletes the comment; a flaky red
    (attempt 2 green) says flaky and suggests no code change; a private one writes to the card only.
 
-9. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
+8. **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.** *(M · feature)* The maintainer: "I want
    to see merged branches in Quiet section, with an expiration period configurable in settings, default 1d, but also
    with a delete button", "and in my prs as well, want to see merged PRs", "not branches", "I see it as violet/purple
    shade like github", then "I want a separate Delete remote branch button in the card title, when it's merged,
@@ -223,32 +216,32 @@ item says its size and kind after its title; a new item goes in by the same rule
    makes one DELETE call to that ref and the card says "branch deleted"; a branch that is another open PR's base gets
    no button; a fork's branch gets none.
 
-10. **A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session.**
-    *(M · feature)* The maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knows only
-    its private review's findings; others' PRs get a "Changes requested" mark from bin/cardread.py), then "and yes
-    queue comment fixing" to these three lines: what you'll see: a teammate's open comment on your PR shows on its My
-    PRs card as a finding, marked "from <login>", with the same status menu and Copy as prompt; a change request turns
-    the card amber with "Changes requested by …". What happens by itself: each check reads the PR's open comment
-    threads; with Auto-fix on, a new comment is sent to the session on your branch, like a finding. What stays:
-    pr-watch never answers or resolves a teammate's comment on GitHub; you or your session do. Spec: at each check,
-    for each PR of yours, the unresolved review threads whose first comment is not yours (GraphQL reviewThreads, as
-    bin/watch-prs.py THREAD_LIST reads them; only when the PR's updated time moved, so a quiet PR costs no read), and
-    the latest review state per reviewer (CHANGES_REQUESTED). Each thread is a finding of its own group "From
-    reviewers" under the private review's: "from <login>", path:line (a link to the thread on GitHub), its comments
-    (the last 3, older folded), "outdated" when GitHub says so; your reply last: "answered, waits for <login>"
-    (muted, not counted); resolved on GitHub: it leaves the card. The status menu marks it here only. Copy as prompt
-    and Copy all as prompt include it with its URL and the path:line. The card's state counts these with the private
-    review's open findings ("2 findings"); a change request outranks it: amber "Changes requested by <login>" until
-    that reviewer approves or dismisses. Auto-fix: a new thread or a new comment on one goes to the session on the
-    branch (bin/devtell.py's templates: who, where, the text, the URL), as a finding does; nothing is sent for your
-    own comments. DECISIONS: "Teammates' comments on your PRs show on My PRs and go to your session", with the
-    maintainer's words. The tour (My PRs) and docs follow. Tests: an open thread by another login shows "from
-    <login>" with path:line and its text; one by you does not; a resolved one leaves; your reply last shows
-    "answered" and is not counted; CHANGES_REQUESTED turns the card amber with the login; with Auto-fix on, a new
-    comment is told once, an unchanged PR is not read again.
-    Confirmed: "and yes queue comment fixing" (2026-10-06, to the three lines above).
+9. **A teammate's open comment on your PR shows on its My PRs card as a finding; Auto-fix tells your session.**
+   *(M · feature)* The maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knows only
+   its private review's findings; others' PRs get a "Changes requested" mark from bin/cardread.py), then "and yes
+   queue comment fixing" to these three lines: what you'll see: a teammate's open comment on your PR shows on its My
+   PRs card as a finding, marked "from <login>", with the same status menu and Copy as prompt; a change request turns
+   the card amber with "Changes requested by …". What happens by itself: each check reads the PR's open comment
+   threads; with Auto-fix on, a new comment is sent to the session on your branch, like a finding. What stays:
+   pr-watch never answers or resolves a teammate's comment on GitHub; you or your session do. Spec: at each check,
+   for each PR of yours, the unresolved review threads whose first comment is not yours (GraphQL reviewThreads, as
+   bin/watch-prs.py THREAD_LIST reads them; only when the PR's updated time moved, so a quiet PR costs no read), and
+   the latest review state per reviewer (CHANGES_REQUESTED). Each thread is a finding of its own group "From
+   reviewers" under the private review's: "from <login>", path:line (a link to the thread on GitHub), its comments
+   (the last 3, older folded), "outdated" when GitHub says so; your reply last: "answered, waits for <login>"
+   (muted, not counted); resolved on GitHub: it leaves the card. The status menu marks it here only. Copy as prompt
+   and Copy all as prompt include it with its URL and the path:line. The card's state counts these with the private
+   review's open findings ("2 findings"); a change request outranks it: amber "Changes requested by <login>" until
+   that reviewer approves or dismisses. Auto-fix: a new thread or a new comment on one goes to the session on the
+   branch (bin/devtell.py's templates: who, where, the text, the URL), as a finding does; nothing is sent for your
+   own comments. DECISIONS: "Teammates' comments on your PRs show on My PRs and go to your session", with the
+   maintainer's words. The tour (My PRs) and docs follow. Tests: an open thread by another login shows "from
+   <login>" with path:line and its text; one by you does not; a resolved one leaves; your reply last shows
+   "answered" and is not counted; CHANGES_REQUESTED turns the card amber with the login; with Auto-fix on, a new
+   comment is told once, an unchanged PR is not read again.
+   Confirmed: "and yes queue comment fixing" (2026-10-06, to the three lines above).
 
-11. **Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result; switching Auto review on checks at once.** *(M · feature)* The maintainer (2026-10-06): "when I toggle Auto-review, no idea what's
+10. **Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result; switching Auto review on checks at once.** *(M · feature)* The maintainer (2026-10-06): "when I toggle Auto-review, no idea what's
     going on, what is being prepared, what are the stages of autoreview, at what stage am I now? a line with points
     stages would be nice in the PR card". Today a switch flip only writes the setting (dashboard/server.py
     REPO_ACTIONS → the ctl): nothing starts until the next check, and the card shows the six steps
@@ -275,7 +268,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     Confirmed: "yes" (2026-10-06, to the mockup's column B, its words and "switching Auto review on starts a check at
     once").
 
-12. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
+11. **Moving a PR to the front of a full queue pauses a running review and starts it.** *(M · feature)* The maintainer:
     "moving an item higher in the review queue should pause the currently running worker and start a new worker for
     the higher item, in case when I want to move something from waiting for review into being reviewed quicker".
     Then: "if a job in the queue has no free worker to pick it up, and automatically it started reviewing a less
@@ -310,27 +303,27 @@ item says its size and kind after its title; a new item goes in by the same rule
     (Esc sent, status Paused, lock kept) and starts the moved one; when it ends, the paused one goes on in its own
     session; a press during end-pass waits for it.
 
-13. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
+12. **Logs: one sheet on the dashboard, Events and Activity.** *(M · polish)* The maintainer: "events log needs a design
     overhaul btw, it shouldn't be a separate window, inconsistent with other logs", then "I like the log events view for
     now". The Logs window goes; one sheet like Errors with tabs Events and Activity (the Actions tab was the same log as
     Activity); Errors stays apart; no focus ring on sheet titles. Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
     Spec: `~/Workspace/pr-watch-tools/specs/logsheet.md`.
 
-14. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
+13. **Settings: Uninstall at the foot, clear Check and Undo.** *(M · polish)* The maintainer: "last three colored text buttons can
     be on the left bottom where the tabs are, at the most bottom just a big button with background Uninstall ... a
     confirmation dialog explaining what will happen, and a delimiter". The bottom bar keeps status, Check GitHub access (was a bare "Check") and Undo; the
     sidebar ends with Take the tour, Re-run setup, a line, then a red Uninstall button that asks first and says what it
     does; Undo last save lists only what it changes (old → new) and asks with a red button. Spec:
     `~/Workspace/pr-watch-tools/specs/settingsfoot.md`.
 
-15. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
+14. **Notifications in the header, Automatic review on the Repos heading, the picker in the control bar.** *(M · polish)* The maintainer: "move
     notifications to the button in the header, and move auto review to the repos title aligned with other autoreview
     buttons". Notifications becomes a bell button next to ⚙ (slashed when off); the Automatic review switch sits on the
     Repos heading in the same column and words as each repo's Auto review. The interval picker moves into the control bar (with delimiters); the status stays in the header. Also the seven pieces from the dropped status pill (after hours, Manual, shut down, the picker's menu, the area names).
     Look:
     `~/Workspace/pr-watch-tools/specs/switches-accepted.png`. Spec: `~/Workspace/pr-watch-tools/specs/switchesmove.md`.
 
-16. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
+15. **Themes by family with Light · Dark · Auto, and a GitHub theme.** *(M · polish)* The maintainer: "add a github
     theme somewhere in the queue, dark light, and segregate colored themes by dark and light, or maybe have them in
     the picker same row, for the same theme with different modes", picked B, then for Settings "figure out an elegant
     solution ... don't take too much vertical space, don't stack them vertically", then "ok, but its big change and
@@ -348,10 +341,10 @@ item says its size and kind after its title; a new item goes in by the same rule
     family and mode in the gallery's contrast check; Auto follows the OS for each family; an old ui.json id still
     loads; no cut tile name at 600 px.
 
-17. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
+16. **PR Watch knows the skill edits it took in; only a real clash is discussed, with the session that made it.** *(L · behaviour)* The maintainer (2026-10-06), after four "kept both versions" warnings: "PR watch should not be mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my input on this matter". Spec: ~/Workspace/pr-watch-tools/specs/skill-edits-aware.md
     Confirmed: "yes queue it"
 
-18. **PR Watch pauses by itself while it can't reach GitHub or Claude, and goes on when the health check is green.**
+17. **PR Watch pauses by itself while it can't reach GitHub or Claude, and goes on when the health check is green.**
     *(L · behaviour)* The maintainer (2026-10-06): "if connection disappears assume it's paused, to avoid a multitude of
     errors", "when connection reappears resume", "make everything everywhere graceful, pr-watch & devboard I mean",
     "resumed automatically if healthcheck is green", "operations that don't require claude let them finish". What
@@ -363,7 +356,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     ("what if mac goes to sleep"). Spec: `~/Workspace/pr-watch-tools/specs/offline-pause.md`.
     Confirmed: "yes go" (2026-10-06).
 
-19. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
+18. **Rules in four groups, the switches as built-in rules, checked on Save, with an effective settings grid.** *(L · feature)*
     The maintainer: "not represented intuitively, maybe we should group them and be able to drag them in the
     list, and validate if the rule order is valid ... autoreview can be a rule ... the toggle is just a heuristic, a
     shortcut", "how can we guarantee they are not contradictory?". Rules in Everyone, Each repo, Authors, Repo + author
@@ -374,7 +367,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     reads as a sentence". Confirmed: "lgtm" (looks: specs/rules-groups-accepted.png, specs/rules-grid-accepted.png).
     Spec: `~/Workspace/pr-watch-tools/specs/rules-model.md`.
 
-20. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
+19. **PR Watch takes the dev board's look: quiet controls, three levels of text, light on the cards.** *(L · polish)*
     The maintainer, after the dev board's web mockup: "why does devboard spring night look nicer than the pr-watch
     style?", "it's more than that", then "the light effect as well, shining progress bars and icons". Same features,
     places and words; only the look changes, in every theme: regular weight by default (bold only for a card's title, a
@@ -387,7 +380,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     today: `specs/restyle-before.png`. Tests: the gallery's contrast in every theme; guards on bold and on boxes inside
     cards; no animation with reduce motion. Spec: `~/Workspace/pr-watch-tools/specs/restyle.md`.
 
-21. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
+20. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Health (the health check, bin/claudelogin.py, presence.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -397,7 +390,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-22. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+21. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -407,7 +400,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-23. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+22. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -417,7 +410,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-24. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+23. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -427,7 +420,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-25. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+24. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -437,7 +430,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-26. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+25. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -447,7 +440,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-27. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+26. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -457,7 +450,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-28. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+27. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -467,7 +460,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-29. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+28. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -477,7 +470,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-30. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+29. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

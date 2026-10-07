@@ -1309,8 +1309,9 @@ shipped is in `CHANGELOG.md`.
   only. The big files (index.html, server.py, prwatch.py, background.py) only shrink: what an item touches moves out
   when that is reasonable; the move-outs are queue items, one component or module each, parents first.
   Why: the same; a rule that no test holds drifts.
-- **PR Watch is built as lego: three layers, features as plugins, tests by feature** (ARCHITECTURE.md). Core
-  (`bin/core/`) is the only part that touches the outside world, one module each, and imports only core. A feature
+- **PR Watch has a plugin architecture: a small core, its hook points, features as plugins; tests by feature**
+  (ARCHITECTURE.md). Three layers, calls go down only. Core (`bin/core/`) is the only part that touches the outside
+  world, one adapter each with a stand-in for tests (ports and adapters), and imports only core. A feature
   (`bin/<name>/`: `api.py`, `README.md`, `tests/`) imports core, its own modules and other features' `api` only,
   and plugs into the host's hook points with `register(host)` (check, pr.changed, card.parts, routes, settings,
   errors); turning it off is not registering it. The top (the watcher, the dashboard, the app shell) only wires, and
@@ -1321,7 +1322,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "my goal is to improve development speed, remove coupling, independent
   components can be tested and developed independently and in parallel, like legos, and decrease testing time",
   "and make the code readable, with a beautifully simple and clear topology", "you see that we don't have to
-  retest the whole terminal code to test the dashboard?"; "yes" to the foundation.
+  retest the whole terminal code to test the dashboard?"; "yes" to the foundation. The name: "is there a better
+  terminology than lego? a more proffessional one?", then "yes" to "plugin architecture" (the textbook name; the
+  shipped v1.90.0 "Lego foundation" keeps its name in the changelog).
 - **Speed and weight are budgets, measured by tests.** Third-party code only vendored, each library ≤ 10 KB gzip and
   ≤ 15 KB together of what always loads; a bigger one loads only when it is used. The store tells a component only
   about its own slice, and it renders again only when that changed. The dashboard's render of its data ≤ 150 ms, a

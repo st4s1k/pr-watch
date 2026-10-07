@@ -6,8 +6,9 @@ folder (bin/errors/model.py), or absolute.
 
     a feature's file, bin/<f>/...    its own tests (bin/<f>/tests/), those of each feature that imports its api,
                                      tests/test_<f>.py when there is one, and each test module that imports it
-    a core file, bin/core/...        the kit's tests, every feature's, and each test module that imports core
-    tests/kit.py                     the kit's tests and every feature's
+    a core file, bin/core/...        the kit's tests, every feature's, each test module that imports core, and
+                                     PARTS for it
+    tests/kit.py                     the kit's tests and every feature's, and PARTS for it
     a test file                      itself (a feature's own too: bin/<f>/tests/test_x.py)
     a helper of tests/               each test module that imports it, and PARTS
     any other file                   tests/test_<name>.py and each test module that imports it (Python), PARTS for
@@ -37,7 +38,10 @@ PARTS = {                                              # files no import names: 
     "skills/": ("test_sessions",),
     "docs/": ("test_docs",),
     "README.md": ("test_docs",),
-    "DECISIONS.md": ("test_architecture",),
+    "ARCHITECTURE.md": ("test_docs",),
+    "DECISIONS.md": ("test_architecture", "test_docs"),
+    "tests/kit.py": ("test_docs",),                    # its pointer into ARCHITECTURE.md
+    "bin/core/host.py": ("test_docs",),                # the same
     "tests/architecture.json": GUARDS,
     "tests/run.sh": RUNNER,
     "tests/parallel.py": RUNNER,
@@ -89,10 +93,11 @@ def covering(path, names, graph, modules, repo=REPO):
     """The tests of one changed path (from the repo's folder)."""
     parts, stem = path.split("/"), os.path.splitext(os.path.basename(path))[0]
     in_bin = parts[0] == "bin" and len(parts) > 2
+    found = [test for start, tests in PARTS.items() if path == start or path.startswith(start) for test in tests]
     if path == "tests/kit.py":
-        return every_feature(names, repo)
+        return every_feature(names, repo) + found
     if in_bin and parts[1] == layers.CORE:
-        return every_feature(names, repo) + importers(layers.CORE, modules)
+        return every_feature(names, repo) + importers(layers.CORE, modules) + found
     if in_bin and parts[1] in names and len(parts) == 4 and parts[2] == "tests":
         return [f"{parts[1]}.tests.{stem}"] if stem.startswith("test_") else feature_tests(parts[1], repo)
     if in_bin and parts[1] in names:
@@ -101,7 +106,6 @@ def covering(path, names, graph, modules, repo=REPO):
             + old_tests(parts[1], repo) + importers(parts[1], modules)
     if parts[0] == "tests" and len(parts) == 2 and stem.startswith("test_") and path.endswith(".py"):
         return [stem]
-    found = [test for start, tests in PARTS.items() if path == start or path.startswith(start) for test in tests]
     if parts[0] == "tests" and len(parts) == 2 and path.endswith(".py"):
         return importers(stem, modules) + found
     if path.endswith(".py") and parts[0] in ("bin", "dashboard") and len(parts) == 2:

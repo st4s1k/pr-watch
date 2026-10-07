@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### Plugin architecture, not lego: ARCHITECTURE.md and DECISIONS say what it is
+- **Changed** ARCHITECTURE.md and its rule in DECISIONS.md call PR Watch's shape by its usual name, a plugin
+  architecture: a small core (its adapters to the outside world: ports and adapters), its hook points, and features
+  as plugins. The v1.90.0 entry "Lego foundation" keeps its name.
+- **Fixed** The host and the test kit pointed to ARCHITECTURE.md headings that do not exist; a test now checks that
+  every pointer into it lands on a heading, and `tests/run.sh --changed ARCHITECTURE.md` runs that test.
+
 ## v1.95.0 · 2026-10-07
 
 ### Any session reports a PR Watch problem with one command

@@ -1,6 +1,7 @@
 """The README and the docs, one folder per doc (docs/<doc>/README.md with its pictures, so GitHub shows it as soon as
 the folder opens; docs/README.md lists them): the README stays short, and every link between them (a page, a
-picture, a heading) lands somewhere that exists, as GitHub shows them."""
+picture, a heading) lands somewhere that exists, as GitHub shows them. ARCHITECTURE.md says what it is, a plugin
+architecture, by the name of its rule in DECISIONS.md, and every pointer into it lands on one of its headings."""
 import glob
 import json
 import os
@@ -22,11 +23,15 @@ def read(page):
         return file.read()
 
 
+def headings(text):
+    """A page's headings as written, outside code blocks."""
+    return re.findall(r"^#{1,6} +(.+?) *$", re.sub(r"```.*?```", "", text, flags=re.S), flags=re.M)
+
+
 def anchors(text):
     """GitHub's ids for a page's headings: lower case, the words' letters, digits, - and _, spaces as -."""
-    text = re.sub(r"```.*?```", "", text, flags=re.S)
     found = set()
-    for heading in re.findall(r"^#{1,6} +(.+?) *$", text, flags=re.M):
+    for heading in headings(text):
         heading = re.sub(r"[*`]", "", heading).strip().lower()
         found.add(re.sub(r"[^\w\- ]", "", heading).replace(" ", "-"))
     return found
@@ -40,6 +45,22 @@ def links(page):
         if not re.match(r"[a-z]+:", target):
             path = target.partition("#")[0]
             yield target, os.path.normpath(os.path.join(os.path.dirname(page), path)) if path else page
+
+
+POINTER = re.compile(r'\(ARCHITECTURE\.md,\s+"([^"]+)"\)')       # (ARCHITECTURE.md, "The test kit")
+POINTED_FROM = ("bin", "tests", "dashboard", "docs")
+WITH_POINTERS = (".py", ".js", ".sh", ".md")
+
+
+def pointers():
+    """Each (file, heading) where a file of ours points at a heading of ARCHITECTURE.md, as tests/kit.py does."""
+    for top in POINTED_FROM:
+        for folder, subfolders, files in os.walk(os.path.join(REPO, top)):
+            subfolders[:] = [name for name in subfolders if name not in ("vendor", "__pycache__")]
+            for name in files:
+                if name.endswith(WITH_POINTERS):
+                    path = os.path.relpath(os.path.join(folder, name), REPO)
+                    yield from ((path, heading) for heading in POINTER.findall(read(path)))
 
 
 def settings():
@@ -280,6 +301,27 @@ class Docs(unittest.TestCase):
             with self.subTest(page=page):
                 back = os.path.relpath("README.md", os.path.dirname(page))
                 self.assertIn(f"]({back})", "\n".join(read(page).splitlines()[:4]))
+
+
+class Map(unittest.TestCase):
+    """The maintainer (2026-10-06): "is there a better terminology than lego? a more proffessional one?", then "yes"
+    to the plugin architecture."""
+
+    def test_the_map_and_its_rule_say_plugin_architecture(self):
+        text = read("ARCHITECTURE.md")
+        self.assertNotIn("lego", text.lower(), "the map says plugin architecture")
+        rule = re.search(r'\(DECISIONS\.md\)\s+\("([^"]+)"\)', text)
+        self.assertIsNotNone(rule, "the map names its rule in DECISIONS.md")
+        self.assertIn("plugin architecture", rule.group(1))
+        title = re.search(r"^- \*\*" + re.escape(rule.group(1)) + r"[^*]*\*\*", read("DECISIONS.md"), flags=re.M)
+        self.assertIsNotNone(title, f"DECISIONS.md has no rule \"{rule.group(1)}\"")
+        self.assertNotIn("lego", title.group(0).lower())
+
+    def test_every_pointer_into_the_map_lands_on_one_of_its_headings(self):
+        found = set(headings(read("ARCHITECTURE.md")))
+        named = list(pointers())
+        self.assertIn(("tests/kit.py", "The test kit"), named)
+        self.assertEqual([f"{path}: {heading}" for path, heading in named if heading not in found], [])
 
 
 if __name__ == "__main__":

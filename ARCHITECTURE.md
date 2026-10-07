@@ -1,8 +1,10 @@
 # Architecture
 
-PR Watch as lego: three layers, calls go down only; each feature is a plugin of a small host and is tested alone on
-a test kit, in seconds. The rule is in [DECISIONS.md](DECISIONS.md) ("PR Watch is built as lego"); the guard test
-`tests/test_layers.py` holds it.
+PR Watch has a plugin architecture: a small core, its hook points, and features as plugins. The core holds the
+adapters to the outside world (GitHub, files, the clock, and Claude when its sessions move in), one module each,
+each with a stand-in for tests: ports and adapters. The host offers the hook points; a feature plugs into them and
+is tested alone on a test kit, in seconds. Three layers, calls go down only. The rule is in
+[DECISIONS.md](DECISIONS.md) ("PR Watch has a plugin architecture"); the guard test `tests/test_layers.py` holds it.
 
 ## The map
 
@@ -102,8 +104,9 @@ backwards): a feature's file runs its own tests, those of each feature that impo
 (`tests/test_<name>.py`) and each test module that imports it; a core file runs the kit's tests, every feature's
 and each test module that imports core; a test file runs itself; another file runs `tests/test_<name>.py`, the
 test modules that import it or name it (a script they run, `pr-watchd.py`), and its folder's tests (a page, a
-component, the app). A source file also runs the guards (`test_architecture`, `test_layers`); a source file that
-maps to no test runs everything. The tests job runs everything.
+component, the app). A file whose text a test reads runs that test too (`test_docs` for this page, DECISIONS.md and
+each pointer into this page's headings). A source file also runs the guards (`test_architecture`, `test_layers`); a
+source file that maps to no test runs everything. The tests job runs everything.
 
 ## The old middle
 

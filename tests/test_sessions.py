@@ -2002,10 +2002,14 @@ class Background(unittest.TestCase):
                 {"session_id": session, "cwd": clone, "hook_event_name": event})).stdout
         import devtell
         import threadhint
-        line = devtell.first("api", 199, review, "feature/retry", True) + threadhint.FROM + "\n"
+        import ticketsession
+        line = devtell.first("api", 199, review, "feature/retry", True, push=True) + threadhint.FROM + "\n"
         self.assertIn("1 open finding of the private review at aaaaaaa", line)
+        self.assertIn("pr-watch tells you the one command", line, "the PR's Auto-push is on unless turned off")
         self.assertEqual(hook("s1", "UserPromptSubmit"), line, "a prompt hears only the PR's findings, and how to answer")
         self.assertEqual(hook("s1", "UserPromptSubmit"), "", "once per review per session")
+        self.assertEqual(hook("s2", "UserPromptSubmit"), "", "s1 is the ticket's session now: another one hears nothing")
+        ticketsession.change({"state_dir": self.box.state}, "api#199", {"session": "s2", "name": "s2"})   # picked
         started = hook("s2", "SessionStart")
         self.assertIn("This session: s2", started)
         self.assertTrue(started.endswith(line), "a session's start says it after the list")

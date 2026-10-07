@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.7 · 2026-10-07
 
 ### What waits for a review is called the queue everywhere
 - **Fixed** The tour's My PRs stop says a failing check's verdict shows "under the check's line", and the My PRs

@@ -16,7 +16,7 @@ Turn it on in ⚙ Settings → [Phone](../../configuration/phone/README.md), **O
   With no network, or the port used by another app, Settings says so in one line.
 - Only devices of that network get in, and the token is still needed.
 - If macOS asks whether Python may accept incoming connections, choose Allow.
-- The setup, updates, Undo last save, a review's terminal and Delete remote branch (on a merged PR) open only on the
-  Mac. A Settings save from the phone cannot change your login, GitHub host, folders, reference repos, Jira site, update branch, auto-update or the session
+- The setup, updates, Undo last save, a review's terminal, Delete remote branch and Delete merged branches… (merged PRs) open
+  only on the Mac. A Settings save from the phone cannot change your login, GitHub host, folders, reference repos, Jira site, update branch, auto-update or the session
   list.
 - Uninstall switches it off.

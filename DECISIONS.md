@@ -972,8 +972,8 @@ shipped is in `CHANGELOG.md`.
   "ci failed, nothing here"; "yes" to the line.
 - **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.**
   A PR the page would show (the watched repos) that merged within `merged_keep` (Settings → General, "Merged PRs stay
-  for": a time field, config.json in seconds, default 1 day, 0 none) shows folded in Quiet ("approved, drafts,
-  merged"); yours in My PRs' last group "Merged", folded. GitHub's merged purple (`--merged`: #8250df light, #a371f7
+  for": a time field, config.json in seconds, default 1 day, 0 none) shows in the Merged list at the end of All
+  (next rule; it was folded in Quiet until then); yours in My PRs' last group "Merged", folded. GitHub's merged purple (`--merged`: #8250df light, #a371f7
   dark, lighter where a dark theme needs it to read) on its edge and in the word "Merged", then "merged 14:41 by
   <login>"; no Review now, no queue, no channel, never a pass or a notification. × takes the card off the page,
   kept in the state folder across restarts; nothing on GitHub. Delete remote branch, red, on the title line, only on
@@ -990,6 +990,22 @@ shipped is in `CHANGELOG.md`.
   PRs", "not branches", "I see it as violet/purple shade like github", then "I want a separate Delete remote branch
   button in the card title, when it's merged, with a confirmation dialog"; × removes the card only ("Remove the
   card").
+- **Others' merged PRs are one short list at the end of All, one line each, with Clear all.** Not in Quiet: a box
+  of its own after every band, "Merged today N" by the merge icon in --merged (N all of them; "Merged" when none is
+  from today). One line each, newest first: the repo in violet, the title opening it on GitHub, "#75 · sam · 14:41"
+  (who merged it; "you" for your login). What merged before today folds under "N more from yesterday" ("from before
+  today" with a longer merged_keep). × on each line; Delete branch (the card's Delete remote branch, same rules and
+  question) shows on a line's hover or focus, so the line stays one line. The heading: Clear all takes every line off
+  this page (× on each, kept in marks.json: only a new merge shows again; nothing on GitHub; on the phone too); on the
+  Mac, Delete merged branches…, shown while a line's branch can go, asks once: title "Delete 4 merged branches on
+  GitHub?", the branches it deletes (one per branch, commits pushed after the merge named), "Kept: <branch>, an open
+  PR is on it" (or "it lives in a fork"), Cancel focused; then one request (the heading says Deleting… meanwhile),
+  the server deleting each as Delete remote branch does (two reads, one DELETE), one after another, and one toast:
+  "Deleted 3 of 4 merged branches on GitHub; <why one was not>". My PRs' Merged group is unchanged. Its tour stop
+  (More) shows an example while nothing merged. The component is `dashboard/ui/mergedlist/`; the page grows by about
+  12 KB (the component, its gallery states, the tour stop): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-07): "merged branches view in All tab can do a design overhaul, can you mockup? I want
+  to be able to clear them all if I want to", then "I like the new merge style" (specs/merged-all-accepted.png).
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
   repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it

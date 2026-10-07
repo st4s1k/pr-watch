@@ -138,7 +138,7 @@ class TheAppsHost(unittest.TestCase):
     def test_the_errors_feature_is_plugged_in(self):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
             ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
-            ("POST", "/api/merged/remove"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")])
+            ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post")])
         self.assertEqual(prwatch.HOST.settings(), {"errors": {"still_failing_minutes": 30}})
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)

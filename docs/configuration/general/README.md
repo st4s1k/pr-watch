@@ -41,9 +41,9 @@ Key `me`, default `""`. Rule: required.
 
 ### Merged PRs stay for
 
-How long a PR that merged stays on the page, in violet: others' folded in Quiet, yours in the Merged group at the end
-of My PRs ([a merged PR](../../using/cards/README.md#a-merged-pr)). × takes one off the page; Delete remote branch
-deletes its branch on GitHub, after it asks. Off: a PR leaves the page the moment it merges, and the check reads no
+How long a PR that merged stays on the page, in violet: others' in the Merged list at the end of All, yours in the
+Merged group at the end of My PRs ([a merged PR](../../using/cards/README.md#a-merged-pr)). × takes one off the
+page, the list's Clear all every one; Delete remote branch deletes its branch on GitHub, after it asks. Off: a PR leaves the page the moment it merges, and the check reads no
 merged PRs.
 
 Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Presets from 1 h to 1 week, or a number in min

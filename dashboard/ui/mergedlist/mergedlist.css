@@ -1,0 +1,36 @@
+/* The Merged list at the end of All (ui/mergedlist/mergedlist.js): a box, a heading with Clear all, one line per merged
+   PR; Delete branch shows on a line's hover or focus. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
+   before Safari 16.5 */
+@layer components {
+  .band.mergedlist { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l);
+    padding: var(--space-s) var(--space-s) var(--space-xs); container-type: inline-size; }
+  .mergedlist .mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-m);
+    padding: 0 var(--space-xs) var(--space-xs); }
+  .mergedlist .mhead h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+  .mergedlist .mhead h2 .n { color: var(--merged); font-weight: 600; }
+  .mergedlist .micon { width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: var(--merged); background: var(--grey-bg); flex: none; }
+  .mergedlist .mheadacts { display: inline-flex; align-items: center; gap: var(--space-s); }
+  .mergedlist .mbulk { color: var(--muted); font-weight: 500; }
+  .mergedlist .mclear { font-size: 13px; padding: 3px 12px; border-radius: var(--radius-s); white-space: nowrap; }
+  .mrow.merged { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-s); padding: 6px var(--space-xs);
+    border-radius: var(--radius-s); }
+  .mrow.merged + .mrow.merged { border-top: 1px solid var(--line); }
+  .mrow.merged:hover, .mrow.merged:focus-within { background: var(--grey-bg); }
+  .mrow .mrepo { flex: none; color: var(--merged); font-size: 13px; }
+  .mrow .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text);
+    text-decoration: none; }
+  .mrow .title:hover { text-decoration: underline; }
+  .mrow .mmeta { flex: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .mrow .mgone { flex: none; color: var(--muted); font-size: 12.5px; }
+  .mrow .acts { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .mrow .acts .mbranch { border: 0; background: none; padding: 0 2px; }
+  .mrow .mbranch, .mrow .mused, .mrow .mgone { display: none; }   /* the hover's: the line stays one line */
+  .mrow:hover .mbranch, .mrow:focus-within .mbranch, .mrow:hover .mused, .mrow:focus-within .mused,
+  .mrow:hover .mgone, .mrow:focus-within .mgone { display: inline-block; }
+  .mrow.merged > .mline.bad { flex: 1 0 100%; }         /* a refusal: under the line, the whole width */
+  .mergedlist details.molder > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px var(--space-xs); }
+  .mergedlist details.molder > summary::-webkit-details-marker { display: none; }
+  .mergedlist details.molder > summary::after { content: "›"; display: inline-block; margin-left: 5px; transition: transform .15s; }
+  .mergedlist details.molder[open] > summary::after { transform: rotate(90deg); }
+  @container (min-width: 560px) { .mrow .mrepo { min-width: 7.5em; } }   /* the titles line up, where there is room */
+}

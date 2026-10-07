@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
-## Unreleased
+## v1.106.1 · 2026-10-07
 
 ### Settings: Uninstall at the foot, clear Check and Undo
 - **Changed** Settings' bottom bar keeps only the status line, Check GitHub access, Undo last save and Save. Take the

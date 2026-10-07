@@ -19,7 +19,7 @@ test('in a service repo it adds the command and the tool, and a status line', as
   expect(calls.tools).toEqual(['open'])
   await clock.advance(1000)
   await settle(clock, () => calls.status.length > 0)
-  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
+  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353')
 })
 
 test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, on) => {
@@ -36,9 +36,9 @@ test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, o
     expect(await ui.find({ key: 'pr-353' })).toBeDefined()
     await has(ui, /^CI running\s*$/)
     await has(ui, /^drafted\s*$/)
-    await has(ui, /^waits #353\s*$/)
+    await has(ui, /^waits for #353\s*$/)
     await hasNot(ui, /^Hand over/)
-    await has(ui, 'CI on PR #152 finishes, then review (ABC-102)')
+    await has(ui, 'Wait for CI on PR #152, then for its review (ABC-102)')
     await ui.unmount()
   }
 })
@@ -123,7 +123,7 @@ test('/ticketboard KEY pins the story', async ($, on) => {
   await command($, 'abc-110')
   const ui = await mount($)
   await has(ui, 'ABC-110')
-  await has(ui, /· {2}pinned$/)
+  await has(ui, /· {2}picked$/)
 })
 
 test('the tool opens the board for the key it is given', async ($, on) => {
@@ -131,7 +131,7 @@ test('the tool opens the board for the key it is given', async ($, on) => {
   on('tool.call', () => ({ result: 'claude code answered' }) as never)
   await start($)
   const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-100' })
-  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353')
+  expect(out.result).toBe('Ticket board open for ABC-100: ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353')
   expect(calls.opened).toEqual(['ticketboard'])
 })
 
@@ -141,7 +141,7 @@ test('in a narrow terminal the tool says to type /ticketboard', async ($, on) =>
   await start($)
   const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-100' })
   expect(out.result).toMatch(/Tell the user to type \/ticketboard/)
-  expect(calls.toasts).toEqual(['Ticket board for ABC-100 is ready: type /ticketboard'])
+  expect(calls.toasts).toEqual(['The ticket board for ABC-100 is ready. Type /ticketboard to see it.'])
 })
 
 test('the tool says what is missing when there is no story folder yet', async ($, on) => {
@@ -149,7 +149,7 @@ test('the tool says what is missing when there is no story folder yet', async ($
   on('tool.call', () => ({ result: 'claude code answered' }) as never)
   await start($)
   const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-500' })
-  expect(out.result).toMatch(/^No ticket board for ABC-500: no story folder for ABC-500\. It needs the story folder/)
+  expect(out.result).toMatch(/^No ticket board for ABC-500\. ABC-500 has no story folder\. Save the export with the jira-ticket skill\. It needs the story folder/)
   expect(calls.opened).toEqual([])
 })
 

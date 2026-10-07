@@ -29,7 +29,7 @@ test('widths: a button counts its keycap, a painted strip its columns; spread pu
 
 test('a subtask\'s state splits into its word and its detail; a row\'s id is its key or key@repo', () => {
   expect(stateParts('waits merge · PR #353')).toEqual(['waits merge', '#353'])
-  expect(stateParts('drafted · waits #353')).toEqual(['drafted', 'waits #353'])
+  expect(stateParts('drafted · waits for #353')).toEqual(['drafted', 'waits for #353'])
   expect(stateParts('to do')).toEqual(['to do', ''])
   expect(rowId({ key: 'ABC-1' })).toBe('ABC-1')
   expect(rowId({ key: 'ABC-1', id: 'ABC-1@platform' })).toBe('ABC-1@platform')

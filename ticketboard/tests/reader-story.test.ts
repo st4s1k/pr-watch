@@ -26,9 +26,9 @@ test('an open PR with CI running is handing over; with CI green, Hand over is do
   expect(steps(s)).toEqual(['done', 'done', 'done', 'done', 'now', 'todo'])
   expect([s.steps[4]!.fact, s.steps[5]!.fact, s.state, s.tone]).toEqual(['PR #152 into feature/ABC-99 · CI running', 'after #150 merges', 'CI running · PR #152', 'blue'])
   const green = sub(await board({ facts: facts({ runs: {} }) }), 'ABC-102')
-  expect([green.steps[4]!.state, green.state, green.steps[4]!.fact]).toEqual(['done', 'waits review · PR #152', 'PR #152 into feature/ABC-99 · CI passed'])
+  expect([green.steps[4]!.state, green.state, green.steps[4]!.fact]).toEqual(['done', 'in review · PR #152', 'PR #152 into feature/ABC-99 · CI passed'])
   // a check that is not required failed: noted, not a CI failure
-  expect([green.prs[0]!.ci, green.prs[0]!.ci_optional]).toEqual(['CI: 1 passed · 1 optional failed', 1])
+  expect([green.prs[0]!.ci, green.prs[0]!.ci_optional]).toEqual(['CI: 1 passed · 1 optional check failed', 1])
 })
 
 test('failed CI, and a merged PR', async () => {
@@ -46,7 +46,7 @@ test('checks a newer push cancelled are not a failure; a required check that fai
   expect(sub(await board({ facts: facts({ checks: cancelled, runs: {} }) }), 'ABC-102').state).toBe('CI running · PR #152')
   const required = { '152': [{ name: 'test', bucket: 'fail', required: true }, { name: 'scan', bucket: 'pass' }] }
   const s = sub(await board({ facts: facts({ checks: required, runs: {} }) }), 'ABC-102')
-  expect([s.state, s.next]).toEqual(['CI failed · PR #152', 'fix CI on PR #152 (test)'])
+  expect([s.state, s.next]).toEqual(['CI failed · PR #152', 'Fix CI on PR #152 (test)'])
 })
 
 test('comments, change requests and approvals', async () => {
@@ -55,13 +55,13 @@ test('comments, change requests and approvals', async () => {
     return [b, sub(b, 'ABC-102')] as const
   }
   let [b, s] = await withReviews({ '152': { comments: 2, threads: 3 } })
-  expect([s.state, s.tone, s.group, s.next]).toEqual(['2 comments · PR #152', 'red', 'needs you', 'answer 2 comments on PR #152'])
+  expect([s.state, s.tone, s.group, s.next]).toEqual(['2 comments · PR #152', 'red', 'needs you', 'Answer 2 comments on PR #152'])
   expect(b.attention).toEqual([{ number: 152, url: 'https://github.example/acme/acme-invoices/pull/152', status: '2 comments', key: 'ABC-102' }])
   expect(b.approved.map((p) => p.number)).toEqual([353])
   ;[b, s] = await withReviews({ '152': { changes: 1, comments: 2 } })
-  expect([s.state, s.next]).toEqual(['changes asked · PR #152', 'address the requested changes on PR #152'])
+  expect([s.state, s.next]).toEqual(['changes asked · PR #152', 'Make the changes asked for on PR #152'])
   ;[b, s] = await withReviews({ '152': { decision: 'APPROVED', approvals: 2 } })
-  expect([s.state, s.tone, s.next]).toEqual(['approved · PR #152', 'green', 'merge PR #152'])
+  expect([s.state, s.tone, s.next]).toEqual(['approved · PR #152', 'green', 'Merge PR #152'])
 })
 
 test('GitHub\'s GraphQL answer as plain facts', () => {
@@ -87,7 +87,7 @@ test('a drafted subtask without a branch waits; active is the checked-out branch
   const b = await board()
   const s = sub(b, 'ABC-103')
   expect([steps(s), s.steps[0]!.fact, s.state, s.waits, s.tone]).toEqual([['todo', 'done', 'done', 'todo', 'todo', 'todo'],
-    'not cut yet, draft in draft-ABC-103/', 'drafted · waits #353', '#353 merge, then 0.1.60 release', 'amber'])
+    'no branch yet, draft in draft-ABC-103/', 'drafted · waits for #353', '#353 to merge, then the 0.1.60 release', 'amber'])
   expect(b.subtasks.filter((x) => x.active).map((x) => x.key)).toEqual(['ABC-101', 'ABC-102'])
   expect(b.subtasks.filter((x) => x.current).map((x) => x.key)).toEqual(['ABC-102'])
 })
@@ -105,8 +105,8 @@ test('acceptance grouped; the bar, legend, next, waits and status line; the chan
     ['○', 'AC 1', 'InvoiceIssued schema declares optional integer', 'needs 0.1.60']])
   expect(b.bar).toEqual({ done: 11, now: 1, total: 18, segments: [{ tone: 'green', steps: 5 }, { tone: 'blue', steps: 4 }, { tone: 'amber', steps: 2 }] })
   expect(b.legend.map((l) => [l.label, l.count])).toEqual([['running', 1], ['waiting', 1], ['approved', 1]])
-  expect([b.next, b.waits, b.status]).toEqual(['CI on PR #152 finishes, then review (ABC-102)', 'ABC-103 waits #353 merge, then 0.1.60 release',
-    'ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits #353'])
+  expect([b.next, b.waits, b.status]).toEqual(['Wait for CI on PR #152, then for its review (ABC-102)', 'ABC-103 waits for #353 to merge, then the 0.1.60 release',
+    'ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353'])
   const c = b.channels[0]!
   expect([c.name, c.sides, c.last, c.unanswered]).toEqual(['abc-101-schema', 'invoices ⇄ platform', '12:21', []])
   expect([b.buttons.work.endsWith('ABC-100/WORK.md'), b.buttons.channel.endsWith('CHANNEL-INVOICES-PLATFORM.md')]).toEqual([true, true])
@@ -154,7 +154,7 @@ test('nested folders are found; before WORK.md the board shows planning', async 
   const fresh = NEW_TICKET.with({}, { [STORY + '/WORK.md']: null, [STORY + '/BRIEFING.md']: null, [STORY + '/CHANNEL-INVOICES-PLATFORM.md']: null })
   const b = await board({ key: 'ABC-100', facts: fresh })
   expect([b.planning.done, b.planning.steps.map((s) => s.state), b.story.title, b.next]).toEqual([false, ['done', 'todo', 'todo', 'todo', 'todo', 'todo'],
-    'InvoiceIssued Reports the Revision It Reflects', 'planning: Brief'])
+    'InvoiceIssued Reports the Revision It Reflects', 'Brief the ticket'])
   expect(b.subtasks.map((s) => s.title)).toEqual(['Schema dry-run and optional revision in InvoiceIssued', 'Publish revision from invoices.revision',
     'Tests: revision reporting and non-ordering'])
 })

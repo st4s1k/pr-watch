@@ -13,7 +13,7 @@ test('the build order may sit under another heading; a started subtask puts plan
   const order = (await board({ facts: NEW_TICKET.edit(WORK, (t) => t.replace('## Build order', '## Subtasks (build order top to bottom)')), key: 'ABC-100' })).planning.steps[4]!
   expect([order.name, order.state]).toEqual(['Order', 'done'])
   const b = await board({ facts: edited(['## Build order', '## Order of work']) })
-  expect([b.planning.done, b.next]).toEqual([true, 'CI on PR #152 finishes, then review (ABC-102)'])
+  expect([b.planning.done, b.next]).toEqual([true, 'Wait for CI on PR #152, then for its review (ABC-102)'])
 })
 
 test('an open follow-up PR is the live one', async () => {
@@ -22,8 +22,8 @@ test('an open follow-up PR is the live one', async () => {
   f.prs!['feature/ABC-101-fix'] = { number: 360, state: 'OPEN', baseRefName: 'main', headRefOid: 'aa', url: 'https://github.example/acme/acme-platform/pull/360', title: '' }
   f.refs!['acme-platform']!.push('feature/ABC-101-fix')
   const s = sub(await board({ facts: FAKE.with(f) }), 'ABC-101')
-  expect([s.done, s.state, s.active, s.steps[5]!.fact, s.next]).toEqual([6, 'follow-ups · PR #360', true, '#353 merged 2026-10-05, follow-up #360 open', 'get PR #360 reviewed'])
-  expect(s.prs.map((p) => [p.number, p.state, p.follow, p.status])).toEqual([[353, 'MERGED', false, 'merged'], [360, 'OPEN', true, 'waits review']])
+  expect([s.done, s.state, s.active, s.steps[5]!.fact, s.next]).toEqual([6, 'follow-ups · PR #360', true, '#353 merged 2026-10-05, follow-up #360 open', 'Get PR #360 reviewed'])
+  expect(s.prs.map((p) => [p.number, p.state, p.follow, p.status])).toEqual([[353, 'MERGED', false, 'merged'], [360, 'OPEN', true, 'in review']])
 })
 
 test('every open follow-up PR shows; Hand over is the subtask\'s own PR', async () => {
@@ -38,7 +38,7 @@ test('every open follow-up PR shows; Hand over is the subtask\'s own PR', async 
   expect(s.state).toBe('follow-ups · PR #362, #369')
   // Hand over is the subtask's own PR: done, whatever the follow-ups' CI does; theirs is on their own lines
   expect([s.steps.map((x) => x.state), s.steps[4]!.fact, s.steps[5]!.fact, s.next]).toEqual([['done', 'done', 'done', 'done', 'done', 'done'],
-    'PR #353 into main', '#353 merged 2026-10-05, follow-ups #362, #369 open', 'CI on PR #369 finishes, then review'])
+    'PR #353 into main', '#353 merged 2026-10-05, follow-ups #362, #369 open', 'Wait for CI on PR #369, then for its review'])
   expect(s.prs.map((p) => [p.number, p.ci])).toEqual([[353, ''], [362, 'CI: 1 passed'], [369, 'CI: 1 running']])
 })
 
@@ -88,10 +88,10 @@ const acc = async (f: FakeFacts, more: object = {}) => {
 test('the Acceptance table gives each AC its state', async () => {
   const story = edited(['## Decisions', TABLE])
   expect(await acc(story)).toEqual([0, 5, [['running', 'AC 2–3', 'in ABC-102 (#152), CI running'], ['missing', 'AC 5', 'test not found: InvoiceIssuedIT#sequenceIsVersion'],
-    ['drafted', 'AC 1', 'tests drafted in ABC-103'], ['untested', 'AC 4', 'no test named · ABC-103'], ['ignored', 'AC 6', 'ignored: Phase 2']]])
-  expect((await acc(story, { runs: {} }))[2][0]).toEqual(['tested', 'AC 2–3', 'tested in ABC-102 (#152), CI green'])
+    ['drafted', 'AC 1', 'tests drafted in ABC-103'], ['untested', 'AC 4', 'no test named yet (ABC-103)'], ['ignored', 'AC 6', 'ignored: Phase 2']]])
+  expect((await acc(story, { runs: {} }))[2][0]).toEqual(['tested', 'AC 2–3', 'tested in ABC-102 (#152), CI passed'])
   const failed = { 'feature/ABC-102': [{ databaseId: 1, status: 'completed', conclusion: 'failure', workflowName: 'ci', headSha: '637f1c83', event: 'workflow_dispatch' }] }
-  expect((await acc(story, { runs: failed }))[2][0]).toEqual(['failing', 'AC 2–3', 'CI failing in ABC-102 (#152)'])
+  expect((await acc(story, { runs: failed }))[2][0]).toEqual(['failing', 'AC 2–3', 'CI failed in ABC-102 (#152)'])
   const prs = data().prs!
   prs['feature/ABC-102'] = { ...prs['feature/ABC-102']!, state: 'MERGED' }
   const [met, total, groups] = await acc(story, { prs })
@@ -153,8 +153,8 @@ test('several repos: a row per repo, each with its own branch, steps and PR; a t
   const [home, other] = b.subtasks.filter((s) => s.key === 'ABC-102')
   expect([home, other].map((s) => [s!.id, s!.part, s!.repo])).toEqual([['ABC-102', 'invoices', '/work/acme-invoices'], ['ABC-102@platform', 'platform', '/work/acme-platform']])
   expect([home!.state, other!.prs.map((p) => p.number), other!.steps[0]!.fact, other!.state, home!.current, other!.current])
-    .toEqual(['CI running · PR #152', [360], 'feature/ABC-102-schema from main', 'waits review · PR #360', true, false])
-  expect([b.subtasks.length, b.bar.total, b.status.includes('102 platform waits review')]).toEqual([4, 24, true])
+    .toEqual(['CI running · PR #152', [360], 'feature/ABC-102-schema from main', 'in review · PR #360', true, false])
+  expect([b.subtasks.length, b.bar.total, b.status.includes('102 platform in review')]).toEqual([4, 24, true])
   expect(b.stack.filter((c) => c.repo === 'acme-platform').flatMap((c) => c.nodes.map((n) => [n.branch, n.number, n.id]))).toContainEqual(['feature/ABC-102-schema', 360, 'ABC-102@platform'])
   expect(b.stack.filter((c) => c.repo === 'acme-invoices').flatMap((c) => c.nodes.filter((n) => n.key === 'ABC-102').map((n) => n.id))).toEqual(['ABC-102'])
 })
@@ -162,7 +162,7 @@ test('several repos: a row per repo, each with its own branch, steps and PR; a t
 test('several repos: the blocker and the notes stay on the home row; a word that is no repo is no row', async () => {
   const f = edited(['| invoices |\n| ABC-103', '| invoices, platform |\n| ABC-103'], ['## Blocker: none for the code', '## Blocker\n\n- ABC-102: waits for the platform release'])
   const s = (await board({ facts: f.with({ repo_prs: { 'acme-platform': {} } }) })).subtasks.filter((x) => x.key === 'ABC-102')
-  expect([s.map((x) => x.id), s[1]!.blocker, s[1]!.steps[2]!.fact, s[1]!.steps[0]!.fact]).toEqual([['ABC-102', 'ABC-102@platform'], '', '', 'not cut yet'])
+  expect([s.map((x) => x.id), s[1]!.blocker, s[1]!.steps[2]!.fact, s[1]!.steps[0]!.fact]).toEqual([['ABC-102', 'ABC-102@platform'], '', '', 'no branch yet'])
   const word = edited(['| invoices |\n| ABC-103', '| invoices, see notes |\n| ABC-103']).with({ siblings: ['acme-platform'] })
   expect((await board({ facts: word })).subtasks.map((x) => x.id)).toEqual(['ABC-101', 'ABC-102', 'ABC-103'])
 })
@@ -170,13 +170,13 @@ test('several repos: the blocker and the notes stay on the home row; a word that
 test('several repos: a suffix-only branch is the subtask\'s; a wait names the repo; every repo with the key gets a row', async () => {
   const s = sub(await board({ facts: facts({ refs: { 'acme-invoices': ['feature/ABC-103-tests', 'feature/ABC-102', 'main'] } }) }), 'ABC-103')
   expect([s.has_branch, s.branch, s.steps[0]!.state]).toEqual([true, 'feature/ABC-103-tests', 'done'])
-  expect(sub(await board({ facts: edited(['push only after #353 merges', 'push only after platform #353 merges']) }), 'ABC-103').waits).toBe('platform #353 merge, then 0.1.60 release')
+  expect(sub(await board({ facts: edited(['push only after #353 merges', 'push only after platform #353 merges']) }), 'ABC-103').waits).toBe('platform #353 to merge, then the 0.1.60 release')
   const refs = { 'acme-invoices': ['feature/ABC-102', 'main'], 'acme-platform': ['feature/ABC-101', 'main'], 'acme-billing': ['feature/ABC-103-fix', 'main'], 'acme-tools': ['main'] }
   const prs = { 'acme-billing': { 'feature/ABC-103-fix': { number: 7, state: 'OPEN', baseRefName: 'main', title: '[ABC-103] Fix', url: 'https://github.example/acme/acme-billing/pull/7' } } }
   const b = await board({ facts: facts({ refs, repo_prs: prs, siblings: ['acme-billing', 'acme-invoices', 'acme-platform', 'acme-tools'] }) })
   expect(b.subtasks.filter((x) => x.key === 'ABC-103').map((x) => [x.id, x.part, x.repo])).toEqual([['ABC-103', 'invoices', '/work/acme-invoices'],
     ['ABC-103@billing', 'billing', '/work/acme-billing']])
   const billing = b.subtasks.find((x) => x.id === 'ABC-103@billing')!
-  expect([billing.branch, billing.state]).toEqual(['feature/ABC-103-fix', 'waits review · PR #7'])
+  expect([billing.branch, billing.state]).toEqual(['feature/ABC-103-fix', 'in review · PR #7'])
   expect(b.subtasks.filter((x) => x.key === 'ABC-101').map((x) => x.id)).toEqual(['ABC-101'])   // its Where names platform: read there already
 })

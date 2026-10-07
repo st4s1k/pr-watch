@@ -56,7 +56,7 @@ export function prDetails(p: Pr): TextSeg[] {
   if (p.ci_state === 'failed' && p.status !== 'CI failed') more.push(T('CI failed' + (p.ci_failed.length ? ' (' + p.ci_failed.join(', ') + ')' : ''), { c: 'red' }))
   if (p.ci_state === 'running' && p.status !== 'CI running') more.push(T('CI running', { c: 'blue' }))
   if (p.ci_state === 'passed') more.push(T('CI passed', { d: true }))
-  if (p.ci_optional) more.push(T(p.ci_optional + ' optional failed', { d: true }))
+  if (p.ci_optional) more.push(T(plural(p.ci_optional, 'optional check') + ' failed', { d: true }))
   if (p.approvals) more.push(T(plural(p.approvals, 'approval'), { c: 'green' }))
   if (p.comments && !/comment/.test(p.status)) more.push(T(plural(p.comments, 'comment'), { c: 'red' }))
   if (p.changes && p.status !== 'changes asked') more.push(T('changes asked', { c: 'red' }))

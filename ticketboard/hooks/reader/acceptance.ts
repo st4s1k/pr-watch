@@ -44,16 +44,16 @@ export async function acceptanceFromTable(facts: Facts, rows: AcRow[], subs: Rea
       // proven another way (a one-time check, a code reading): it follows its subtask's PR, marked not a test
       g = merged ? ['met', 'met in ' + s.key + pr + ', not a test', ''] : main ? ['review', 'in review in ' + s.key + pr + ', not a test', '']
         : ['open', 'to do in ' + s.key + ', not a test', '']
-    } else if (!r.tests.length) g = ['untested', 'no test named' + (r.in ? ' · ' + r.in : ''), '']
-    else if (!s) g = ['open', 'named, in no subtask of this story', '']
+    } else if (!r.tests.length) g = ['untested', 'no test named yet' + (r.in ? ' (' + r.in + ')' : ''), '']
+    else if (!s) g = ['open', 'its subtask is not in this story', '']
     else {
       const ref = merged ? 'origin/main' : main ? 'origin/' + main.branch : ''
       const found = ref ? await Promise.all(r.tests.map(([cls, method]) => facts.testPresent(s.repo || '', ref, cls, method))) : []
       const missing = r.tests.filter((_, i) => found[i] === false).map(([cls, method]) => cls + '#' + method)
       g = missing.length ? ['missing', 'test not found: ' + missing.join(', '), ''] : merged ? ['met', 'met in ' + s.key + pr, '']
-        : main?.ci_state === 'failed' ? ['failing', 'CI failing in ' + s.key + pr, '']
+        : main?.ci_state === 'failed' ? ['failing', 'CI failed in ' + s.key + pr, '']
         : main?.ci_state === 'running' ? ['running', 'in ' + s.key + pr + ', CI running', '']
-        : main ? ['tested', 'tested in ' + s.key + pr + (main.ci_state === 'passed' ? ', CI green' : ''), '']
+        : main ? ['tested', 'tested in ' + s.key + pr + (main.ci_state === 'passed' ? ', CI passed' : ''), '']
         : s.drafted ? ['drafted', 'tests drafted in ' + s.key, ''] : ['open', 'to do in ' + s.key, '']
     }
     if (r.nfr) {                                       // an NFR: a line of its own, under the ACs
@@ -73,7 +73,7 @@ function covered(s: ReadSubtask): [string, string] {
   if (s.group === 'merged') return ['met', 'met in ' + s.key]
   const main = s.prs.find((p) => !p.follow && p.state === 'OPEN')
   if (main) return ['review', `in review in ${s.key} (#${main.number})`]
-  return s.drafted ? ['drafted', 'tests drafted in ' + s.key] : ['open', 'open in ' + s.key]
+  return s.drafted ? ['drafted', 'tests drafted in ' + s.key] : ['open', 'to do in ' + s.key]
 }
 
 // Older WORK.md files, with no Acceptance table: the AC items in Todo, and the build order's lines for the rest
@@ -92,7 +92,7 @@ export function acceptance(subs: ReadSubtask[], total: number, covers: Record<st
         let need = note[1]!.trim()
         if (need.includes('release') && s.version) need = 'needs ' + s.version
         g = ['waits', text, need]
-      } else g = s.drafted ? ['drafted', 'tests drafted in ' + s.key, ''] : ['open', 'open in ' + s.key, '']
+      } else g = s.drafted ? ['drafted', 'tests drafted in ' + s.key, ''] : ['open', 'to do in ' + s.key, '']
       add(groups, g, a.n)
     }
   }
@@ -112,7 +112,7 @@ export function acceptance(subs: ReadSubtask[], total: number, covers: Record<st
       add(groups, [state, what, ''], n)
     } else loose.push(n)
   }
-  if (loose.length) groups.set('loose', [['loose', 'in no todo item', ''], loose])
+  if (loose.length) groups.set('loose', [['loose', 'in no Todo item', ''], loose])
   return { total: all, met: met.size, groups: grouped(groups, ['met', 'review', 'drafted', 'open', 'waits', 'loose']) }
 }
 
@@ -138,7 +138,7 @@ export async function planning(facts: Facts, folder: string, storyKey: string, w
   }
   const briefed = have('BRIEFING.md')
   const steps: Step[] = [
-    { name: 'Read', state: have(storyKey + '.xml') ? 'done' : 'todo', fact: synced ? `${xmls.length} XML exports, synced ${synced}` : 'no export yet: jira-ticket' },
+    { name: 'Read', state: have(storyKey + '.xml') ? 'done' : 'todo', fact: synced ? `${xmls.length} XML exports, synced ${synced}` : 'No export yet. Run the jira-ticket skill.' },
     { name: 'Brief', state: briefed || started ? 'done' : 'todo', fact: briefed ? 'BRIEFING.md' : started ? 'skipped' : 'only when the ticket is not obvious' },
     { name: 'Architecture', state: /architecture checked/i.test(workText) || briefed || started ? 'done' : 'todo', fact: '' },
     { name: 'Survey', state: /already in the repo|\bsurvey\b/i.test(workText) || briefed || started ? 'done' : 'todo', fact: '' },

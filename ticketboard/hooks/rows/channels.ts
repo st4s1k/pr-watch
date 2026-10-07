@@ -9,8 +9,8 @@ export function channelRows(data: BoardData, w: number, rejoining: string[] = []
   const story = (data.channels || []).filter((c) => !files.has(c.file))
   if (!joined.length && !story.length) return []
   const ended = data.joined_ended ? ` · ${data.joined_ended} closed or left` : ''
-  const toggle: Seg[] = joined.length ? [T('   '), { btn: { key: 'auto-rejoin', label: 'auto-rejoin ' + (auto ? 'on' : 'off'), press: 'toggle-auto', plain: true, hotkey: 'a', ...(auto ? {} : { dim: true }) } }] : []
-  const rows: Row[] = [{ key: 'chan-h', segs: spread([label('CHANNELS', 10)], [T((joined.length ? 'joined in this session' : 'in the story folder') + ended, { d: true }), ...toggle], w) }]
+  const toggle: Seg[] = joined.length ? [T('   '), { btn: { key: 'auto-rejoin', label: 'Auto-rejoin ' + (auto ? 'on' : 'off'), press: 'toggle-auto', plain: true, hotkey: 'a', ...(auto ? {} : { dim: true }) } }] : []
+  const rows: Row[] = [{ key: 'chan-h', segs: spread([label('Channels', 10)], [T((joined.length ? 'joined in this session' : 'in the story folder') + ended, { d: true }), ...toggle], w) }]
   const nameW = Math.min(22, Math.max(...[...joined, ...story].map((c) => c.name.length)) + 2)
   // The sides with this session's own in full colour, the others dim; then when the last message came
   const facts = (c: Channel | Joined, room: number): Seg[] => {
@@ -35,7 +35,7 @@ export function channelRows(data: BoardData, w: number, rejoining: string[] = []
     else if (rejoining.includes(c.file)) status.push(spin('spin-rejoin-' + c.name), T(' rejoining', { c: 'blue' }))
     else {
       status.push(T('○ ', { c: 'amber' }), T('not watching', { c: 'amber' }), T('  '),
-        { btn: { key: 'rejoin-' + c.name, label: 'rejoin', press: 'rejoin:' + c.file } })
+        { btn: { key: 'rejoin-' + c.name, label: 'Rejoin', press: 'rejoin:' + c.file } })
     }
     rows.push(line(c, 'chan-' + c.name, status))
   }

@@ -28,7 +28,7 @@ export function subtasksCard(subs: Subtask[], w: number, opened: string[]): Card
   const titleW = Math.max(8, w - fixed)
   rows.push({
     key: 'sub-h',
-    segs: [T('   '), label('SUBTASK', 12 + titleW), label('PROGRESS', trackW + 8), label('STATE', 2 + wordW + 2 + detailW)],
+    segs: [T('   '), label('Subtask', 12 + titleW), label('Progress', trackW + 8), label('State', 2 + wordW + 2 + detailW)],
   })
   subs.forEach((s, i) => {
     const id = rowId(s)

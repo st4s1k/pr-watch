@@ -1,12 +1,12 @@
-// The weekly groom session (run-queue.sh's groom_week; the maintainer, 2026-10-07: "you can even groom the queue"):
-// once a week the feature runner starts one short session that drops what it proves shipped or duplicated in the
-// Queue, the Bugs, Waiting for the maintainer and the tools' queue, and asks the maintainer about the rest
-// (runner/groom.py drop and ask; state/groom.json, the dev board's Waiting on the side). Its removals reach WORK.md
-// through the inbox; the tools' work.md it changed is committed here. Pure: the runner's world comes in as a
-// GroomWorld, the real one in groomworld.mjs.
+// The daily groom session (the maintainer, 2026-10-07: "you can even groom the queue"; then "once a week is too
+// slow", and "ok" to once a day): once a day the feature runner starts one short session that drops what it proves
+// shipped or duplicated in the Queue, the Bugs, Waiting for the maintainer and the tools' queue, and asks the
+// maintainer about the rest (runner/groom.py drop and ask; state/groom.json, the dev board's Waiting on the side). Its
+// removals reach WORK.md through the inbox; the tools' work.md it changed is committed here. Pure: the runner's world
+// comes in as a GroomWorld, the real one in groomworld.mjs.
 import type { SessionEnd } from './session.ts'
 
-export const WEEK = 7 * 24 * 3600                   // seconds between two groom sessions
+export const DAY = 24 * 3600                        // seconds between two groom sessions
 
 export type GroomWorld = {
   t: string                                         // the tools root
@@ -22,7 +22,7 @@ export type GroomWorld = {
 }
 
 // The groom session's task
-export const groomPrompt = (t: string, repo: string) => 'Once a week the pr-watch queue runner grooms its lists, and ' +
+export const groomPrompt = (t: string, repo: string) => 'Once a day the pr-watch queue runner grooms its lists, and ' +
   'you are that short session, started by the runner; nobody is watching. The lists: WORK.md\'s "## Queue (in ' +
   'order)", "## Bugs (in order)" and "## Waiting for the maintainer" on origin/main (git -C ' + repo + ' fetch -q ' +
   `origin, then git -C ${repo} show origin/main:WORK.md), the inbox's pending items (${t}/inbox/*.item, ` +
@@ -37,14 +37,14 @@ export const groomPrompt = (t: string, repo: string) => 'Once a week the pr-watc
   'touch code, commit or push. Never end your reply while something of yours runs. End with exactly one last line: ' +
   'READY groom, or FAILED groom · <why>.'
 
-// Once a week, the feature runner only: the groom session. True when it ran
-export async function groomWeek(w: GroomWorld): Promise<boolean> {
+// Once a day, the feature runner only: the groom session. True when it ran
+export async function groomDay(w: GroomWorld): Promise<boolean> {
   if (w.lane) return false                          // the bug runner and the tools runner never groom
   const ago = w.groomedAgo()
-  if (ago !== null && ago < WEEK) return false
-  w.groomed()                                       // first: a session that dies is not run again this week
+  if (ago !== null && ago < DAY) return false
+  w.groomed()                                       // first: a session that dies is not run again for a day
   w.begin()
-  w.say('groom: the weekly look for what shipped or is there twice')
+  w.say('groom: the daily look for what shipped or is there twice')
   await w.session(groomPrompt(w.t, w.repo), 'groom')
   w.say(`groom: ${w.summary()}`)
   w.commitWork()

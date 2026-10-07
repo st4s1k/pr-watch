@@ -1,6 +1,6 @@
 // /progress in a few plain lines, ready to pass on: released since the last look, what is being shipped and built,
 // the tests job, the bug runner, the tools, the inbox, a pause or a stop, whether the runner runs (a stopped runner
-// says on what and why), failed tests, the weekly groom's questions, the watchdog and usage against the calendar.
+// says on what and why), failed tests, the daily groom's questions, the watchdog and usage against the calendar.
 import { gateParts } from '../gate.ts'
 import type { BoardData, Bugs, Stage, Usage } from '../model.ts'
 import { hm } from './clock.ts'
@@ -84,7 +84,7 @@ export function text(d: BoardData, start: Date): string[] {
   for (const x of d.failing || []) lines.push(`Failed: ${x.test}: ${x.error}`)
   for (const n of d.not_applied || []) lines.push(`Inbox${n.lane ? ' (bugs)' : ''} at ${n.time.slice(11)}: ${n.text}`)
   const asks = d.queue?.groom?.asks || []
-  if (asks.length) lines.push('The weekly groom asks you about: ' + asks.map((a) => `${a.title} (${a.list}: ${a.why})`).join('; ') + '.')
+  if (asks.length) lines.push('The daily groom asks you about: ' + asks.map((a) => `${a.title} (${a.list}: ${a.why})`).join('; ') + '.')
   for (const l of d.watchdog.since || []) lines.push('Watchdog: ' + l)
   if (!d.watchdog.running && !st) lines.push('The watchdog is not running (run-queue.sh start starts it).')
   const u = d.usage

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
 import { saveWorld } from './buildworld.mjs'
-import { groomWeek } from './groom.ts'
+import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { hold } from './hold.ts'
 import { saveQueue } from './inbox.ts'
@@ -52,8 +52,8 @@ export const PARTS = {
   hold: { args: '<lock folder> <pid>', run: ([lock, pid]) => {   // returns once that lock is held for that pid
     hold(lockWorld(f), lock, pid)
   } },
-  'groom-week': { args: '', run: async () => {    // the weekly groom session, when a week went by
-    await groomWeek(groomWorld(f))
+  'groom-day': { args: '', run: async () => {     // the daily groom session, when a day went by
+    await groomDay(groomWorld(f))
   } },
   replay: { args: '<folder> <sha> <onto> <from>', run: async ([dir, sha, onto, from]) => {   // <from>..<sha> onto
     const moved = await replay(shipWorld(f), dir, sha, onto, from)   // <onto>, checked out in that folder: its new sha

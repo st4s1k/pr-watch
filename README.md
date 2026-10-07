@@ -166,9 +166,12 @@ fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tes
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
 said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
 shipped ships beside the next build in a node of its own (`node runner/ts/cli.mjs ship <sha> <answer file>`: a session
-of its that started is never run again). The queue change a pass took (the inbox, the order) is never lost: a build
-cut off builds again on it, and a loop that ends or waits without building on it pushes it first. The state files it
-writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with the same types.
+of its that started is never run again). The queue change a pass took (the inbox, the order) is pushed to main alone
+before its build starts (under the ship lock; when an item is being shipped, on top of it once that is on main), and
+its inbox files move to `inbox/done/` only then: a build that fails, parks or is cut takes no queue change with it
+(2026-10-07: a build cut by the usage limit took five). A push that cannot happen stops the runner, its files kept.
+The state files it writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with
+the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
 isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
@@ -204,7 +207,8 @@ different from pause". The dev board's Stop asks "Stop now" · "After the curren
 no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
 finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
 watchdog) and every runner session with it, not kept for a resume. After the current items: each loop finishes its
-item and ends by itself, then the same. The inbox items a killed build had taken are pushed (`inbox.ts`'s `saveQueue`); what a
+item and ends by itself, then the same. The inbox items a killed build had taken are on main already (pushed before
+it began; `inbox.ts`'s `saveQueue` still pushes a base that is one WORK.md-only commit on main); what a
 build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
 which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
 queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.
@@ -231,15 +235,15 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
 ## Adding to the queue while the runner works (2026-10-01)
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
   the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the next
-  build's base (a "WORK.md: queued ..." commit that ships with the next item); no stop needed. Position by the rule
-  in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the queue as it will be
-  when the runner next looks (the item being built has removed itself by then).
+  build's base (a "WORK.md: queued ..." commit, pushed to main alone before that build starts); no stop needed.
+  Position by the rule in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the
+  queue as it will be when the runner next looks (the item being built has removed itself by then).
 - `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
   the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
 - The runner applies the inbox with `runner/inbox-apply.py` (2026-10-07: an item failed while the removal beside it
-  went through, and the queue lost an item): a file applied moves to `inbox/done/`; one that is not moves there as
-  `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item: <why>", "  not dropped: ...") and a
-  notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
+  went through, and the queue lost an item): a file applied moves to `inbox/done/` once its change is on main; one
+  that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
+  <why>", "  not dropped: ...") and a notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
   of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
   kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its

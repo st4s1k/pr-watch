@@ -1,7 +1,8 @@
 // The feature and bug runners' loop (runner/ts/buildloop.ts) on a made-up world: an item built, shipped beside the next
 // build, the next one built on it; the queue empty, STOP, the usage gate, an empty Bugs list; two parks in a row, a ship
 // that failed, an item that does not move; the replay onto a fixed item before, a park when it does not replay; WAITING,
-// the usage limit, the network, a build that did not finish; a commit shipped first; the build prompt word for word.
+// the usage limit, the network, a build that did not finish; a commit shipped first; the build prompt word for word;
+// the queue change on main before its build, after the item being shipped, its inbox files taken only then.
 // The bash side: devboard/tests/test_buildloop.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -13,9 +14,10 @@ const STOP = '/s/STOP'
 const DEV = '/w/pr-watch-dev'
 
 // A made-up runner: the first item of each pass (none left: STOP comes), each session's end, each ship's answer, the
-// gate's answers, the titles the next apply queues (its commit: q-<base>, one WORK.md-only commit); a session with
-// stop: true presses STOP as it ends. What it did in w.steps, said in w.said, slept in w.slept (seconds in all)
-function world({ items = [], sessions = [], ships = [], gates = [], lane = '', inbox = [] } = {}) {
+// gate's answers, the lines the next apply prints (its commit: q-<base>, one WORK.md-only commit), each queue push's
+// sha on main (none left: the sha it was handed); a session with stop: true presses STOP as it ends. What it did in
+// w.steps, said in w.said, slept in w.slept (seconds in all)
+function world({ items = [], sessions = [], ships = [], gates = [], lane = '', inbox = [], queuePushes = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
@@ -76,11 +78,10 @@ function world({ items = [], sessions = [], ships = [], gates = [], lane = '', i
       return w.replays.shift() ?? `${sha}'`
     },
     park: (sha, why, title) => (step(`park ${sha}: ${why}`), w.titles.push(title), w.parks),
+    pushQueueChange: async (sha, from) => (step(`push queue ${sha} from ${from}`), queuePushes.shift() ?? sha),
+    takeInbox: (files) => step(`take ${files.join(' ')}`),
     pushQueue: () => (step('push queue'), true),
     setAside: (base) => step(`set aside ${base}`),
-    parentOf: (sha) => (sha.startsWith('q-') ? sha.slice(2) : 'older'),
-    changedIn: (sha) => (sha.startsWith('q-') ? ['WORK.md'] : ['app.py']),
-    pushMain: (sha) => (step(`push main ${sha}`), true),
   }
   return w
 }
@@ -185,12 +186,57 @@ test("the usage limit: the same item in 30 min, not a try; the network: in 5 min
   assert.equal(w.slept, LIMIT_WAIT + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
 })
 
-test('a build that did not finish: the queue change saved, then stopping', async () => {
-  const w = world({ items: ['A.'], sessions: [{ result: '' }], inbox: ['New.'] })
+test('a build that fails, is cut or whose item parks: its queue change and inbox files went to main before it', async () => {
+  for (const [end, ship] of [[{ result: '' }, ''], [{ limited: true }, ''], [ready('a'), 'parked']]) {
+    const w = world({ items: ['A.', ''], sessions: [end, ready('a')], ships: [ship || 'shipped'], inbox: ['New.\t01-new.item'] })
+    await buildLoop(w, '')
+    assert.deepEqual(w.steps.slice(1, 6), ['groom', 'push queue q-main0 from main0', 'take 01-new.item', 'base q-main0',
+      'session build'])
+  }
+  const failed = world({ items: ['A.'], sessions: [{ result: '' }] })
+  assert.equal(await buildLoop(failed, ''), 'stopping')
+  assert.equal(failed.said.at(-1), 'stopping: the build session did not finish')
+})
+
+test('a queue change while an item ships: that ship ends first, the change pushed alone on top, then built on', async () => {
+  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a'), ready('b')], queuePushes: ["q-a'"] })
+  w.ship = (sha) => {
+    w.steps.push(`ship ${sha}`)
+    return new Promise((done) => setTimeout(() => (w.steps.push(`shipped ${sha}`), (w.shipped = `${sha}2`), done('shipped')), 20))
+  }
+  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
+  assert.equal(await buildLoop(w, ''), 'done')
+  const at = (s) => w.steps.indexOf(s)
+  assert.ok(at('shipped a') < at('push queue q-a from a'))
+  assert.ok(at('push queue q-a from a') < at('take 01-new.item'))
+  assert.equal(w.steps[at('take 01-new.item') + 1], "base q-a'")      // the sha main has: built on it
+  assert.match(w.tasks[1], /build on commit q-a', not origin\/main/)
+  assert.ok(w.said.includes('start: B.'))                             // nothing is being shipped under it
+  assert.ok(!w.steps.some((s) => s.startsWith('replay')))             // a fixed a (a2) is on main under the change
+})
+
+test('a queue change while the item before parks: only the change goes to main, on what the park left', async () => {
+  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a'), ready('b')], ships: ['parked'] })
+  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
+  assert.equal(await buildLoop(w, ''), 'done')
+  const at = w.steps.indexOf('push queue q-a from a')                 // replayed from a: a itself stays off main
+  assert.deepEqual(w.steps.slice(at, at + 4), ['push queue q-a from a', 'take 01-new.item', 'base q-a', 'session build'])
+  assert.ok(!w.steps.some((s) => s.startsWith('replay')))
+})
+
+test('a queue change while the ship before fails: stopping, nothing pushed, its inbox files kept', async () => {
+  const w = world({ items: ['A.', 'B.'], sessions: [ready('a')], ships: ['stopping'] })
+  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
   assert.equal(await buildLoop(w, ''), 'stopping')
-  assert.deepEqual(w.steps.slice(-1), ['push main q-main0'])
-  assert.deepEqual(w.said.slice(-2), ['  pushed the queue change (the build did not finish)',
-    'stopping: the build session did not finish'])
+  assert.equal(w.said.at(-1), 'stopping: the item being tested failed')
+  assert.ok(!w.steps.some((s) => s.startsWith('push queue') || s.startsWith('take')))
+})
+
+test('a queue change that does not reach main: stopping, its inbox files kept, nothing built', async () => {
+  const w = world({ items: ['A.'], inbox: ['New.\t01-new.item'], queuePushes: [''] })
+  assert.equal(await buildLoop(w, ''), 'stopping')
+  assert.equal(w.said.at(-1), 'stopping: the queue change did not reach main (its inbox files are kept)')
+  assert.ok(!w.steps.some((s) => s.startsWith('take') || s.startsWith('session')))
 })
 
 test('the usage gate: the item being shipped waited for, then 30 min; asked again after', async () => {
@@ -229,35 +275,36 @@ test('the build prompt: runner/prompt.md, then the runner note; the bug note and
   assert.match(both, /runs in under 15 min" runs tests, as its spec says\.\n\nYour item: X\.$/)
 })
 
-test('cut off by the usage limit: the next try builds on the queue change the first one took', async () => {
+test('cut off by the usage limit: the next try builds on the queue change the first one pushed, pushed once', async () => {
   const w = world({ items: ['A.', 'A.', ''], sessions: [{ limited: true }, ready('a')], inbox: ['New.'] })
   assert.equal(await buildLoop(w, ''), 'done')
   assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base q-main0', 'base q-main0', 'base a'])
   assert.match(w.tasks[1], /build on commit q-main0, not origin\/main/)
+  assert.equal(w.steps.filter((s) => s.startsWith('push queue')).length, 1)
 })
 
-test('a STOP while paused before the item: the queue change it took pushed, then stopped', async () => {
+test('a STOP while paused before the item: the queue change already on main, then stopped', async () => {
   const w = world({ items: ['A.'], inbox: ['New.'] })
   w.paused = () => true
   w.sleep = () => {                                  // pressed while it waits for Resume
     w.stopping = true
   }
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.steps.slice(-2), ['push main q-main0', 'unstop'])
+  assert.ok(w.steps.indexOf('push queue q-main0 from main0') < w.steps.indexOf('unstop'))
   assert.deepEqual(w.tasks, [])
 })
 
-test('the queue empty after a removal, an item that does not move: the queue change pushed before the end', async () => {
-  const empty = world({ items: [''], inbox: ['(a removal)'] })
+test('the queue empty after a removal: the queue change pushed before the end; nothing new: no push', async () => {
+  const empty = world({ items: [''], inbox: ['dropped A.\tremove-a.txt'] })
   assert.equal(await buildLoop(empty, ''), 'done')
-  assert.deepEqual(empty.steps.slice(-1), ['push main q-main0'])
+  assert.deepEqual(empty.steps.slice(2, 4), ['push queue q-main0 from main0', 'take remove-a.txt'])
   const stuck = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('a1'), ready('a2')], inbox: [] })
   stuck.ship = (sha) => (stuck.steps.push(`ship ${sha}`), Promise.resolve('shipped'))
   assert.equal(await buildLoop(stuck, ''), 'stopping')
-  assert.ok(!stuck.steps.some((s) => s.startsWith('push main')))   // nothing new to keep
+  assert.ok(!stuck.steps.some((s) => s.startsWith('push queue')))
 })
 
-test('node failing midway: the item being shipped ends first, the queue change is kept, the error goes on', async () => {
+test('node failing midway: the item being shipped ends first, the error goes on', async () => {
   const w = world({ items: ['A.', 'B.'], sessions: [ready('a')], inbox: [] })
   let shipped = false
   w.ship = (sha) => {
@@ -271,9 +318,6 @@ test('node failing midway: the item being shipped ends first, the queue change i
     if (w.tasks.push('task') > 1) throw new Error('EISDIR')
     return ready('a')
   }
-  w.applyInbox = () => ({ ok: true, out: w.tasks.length ? 'New.' : '' })
-  w.mainHead = () => (shipped ? 'a' : 'main0')       // a on main once it shipped
   await assert.rejects(buildLoop(w, ''), /EISDIR/)
   assert.equal(shipped, true)
-  assert.deepEqual(w.steps.slice(-1), ['push main q-a'])
 })

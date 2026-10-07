@@ -1,17 +1,21 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
-// folder and the queue's own folder; runner/inbox-apply.py and groom.py; usage.py's gate; the daily groom
-// (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of its own; the replay and
-// the park (shipworld.mjs). Its folders and its STOP file: world.mjs's folders(); what
-// else the lane has of its own (its inbox, list and queue folder) from LANE.
+// folder and the queue's own folder; runner/inbox-apply.py and groom.py, the inbox files moved to done; usage.py's
+// gate; the daily groom (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of
+// its own; the replay, the park and the queue change's push (shipworld.mjs). Its folders and its STOP file: world.mjs's
+// folders(); what else the lane has of its own (its inbox, list and queue folder) from LANE.
 import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
+import { nowNamed } from './inbox.ts'
 import { park } from './park.ts'
+import { pushQueueChange } from './push.ts'
 import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
@@ -59,7 +63,7 @@ export async function shipBeside(say, sha, title, how = { node: process.execPath
   }
 }
 
-// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (the loop, and Stop's end in stop.ts)
+// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (Stop's end in stop.ts); the loop takes its fetch and main
 export function saveWorld(f) {
   return {
     fetch: () => {
@@ -97,6 +101,13 @@ export function buildWorld(f) {
     sortList: () => splitLines(pythonLogged(f.log, runner('groom.py'), 'sort', work, lane.list.toLowerCase()).out)
       .filter(Boolean),
     commitQueue: (message) => (gitOk(lane.queue, 'commit', '-qam', message) ? gitOut(lane.queue, 'rev-parse', 'HEAD') : ''),
+    takeInbox: (files) => {                          // each by the name it has now; one gone meanwhile is left
+      mkdirSync(join(lane.inbox, 'done'), { recursive: true })
+      for (const file of files) {
+        const name = nowNamed(file, readdirSync(lane.inbox))
+        if (name) renameSync(join(lane.inbox, name), join(lane.inbox, 'done', name))
+      }
+    },
     subject: (sha) => gitOut(f.repo, 'log', '-1', '--format=%s', sha),
     queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
     workAt: (sha) => git(f.repo, 'show', `${sha}:WORK.md`).stdout ?? '',
@@ -111,6 +122,7 @@ export function buildWorld(f) {
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
     park: (sha, why, title) => park(shipping, sha, why, title),
+    pushQueueChange: (sha, from) => pushQueueChange(shipping, sha, from),
     pushQueue: () => quietGit(f.dev, 'push', '-q', 'origin', 'HEAD:main'),
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

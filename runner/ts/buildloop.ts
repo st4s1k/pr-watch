@@ -4,10 +4,11 @@
 // session in ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice, or after two parked items in a row; the
 // bug runner waits for a bug instead of ending. A session stopped by the account's usage limit or the network is
-// built again later on the same base, never parked. The queue change a pass took is never lost: pushed when the loop
-// ends or waits without building on it. Pure: the runner's world comes in as a BuildWorld, the real one in
-// buildworld.mjs.
-import { applyInbox, firstItem, saveQueue, type InboxWorld, type SaveWorld } from './inbox.ts'
+// built again later on the same base, never parked. The queue change a pass took (the inbox, the list's order) is on
+// main before its build starts, pushed alone once the item being shipped has shipped or parked (2026-10-07: a build
+// cut by the usage limit took five queue changes with it); its inbox files move to done only then. Pure: the runner's world comes
+// in as a BuildWorld, the real one in buildworld.mjs.
+import { applyInbox, firstItem, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { nameOf, short } from './names.ts'
 import { BETWEEN, gateWait, idleWait, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import type { SessionEnd } from './session.ts'
@@ -18,14 +19,14 @@ export const NET_WAIT = 300                         // before the same item agai
 export const LONGEST_NET_WAIT = 3600                // each time up to an hour
 export const MOST_PARKS = 2                         // items parked in a row before the runner stops
 
-export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
+export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner
   dev: string                                       // its build folder: ../pr-watch-dev (../pr-watch-bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(): Promise<unknown>                         // the daily groom session (groom.ts)
   subject(sha: string): string
-  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now pushes it (stop.ts)
+  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
   workAt(sha: string): string                       // WORK.md as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
@@ -37,7 +38,9 @@ export type BuildWorld = InboxWorld & SaveWorld & PassWorld & {
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: under Waiting for the maintainer, the queue
                                                     // goes on; the item found by <title>, as the build started
-  pushQueue(): boolean                              // the build folder's HEAD (the queue change) pushed to main
+  pushQueueChange(sha: string, from: string): Promise<string>   // push.ts's: the queue change, <sha> on <from>, on
+                                                    // main alone; its sha there, '' when it could not
+  pushQueue(): boolean                              // the build folder's HEAD (its item moved down) pushed to main
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
 }
 
@@ -67,8 +70,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   const built = tries()
   let netWait = NET_WAIT
   let base = ''                                     // the item being shipped: the next one builds on it
-  let start = ''                                    // a queue change not built on yet: the next pass starts on it
-  let used = ''                                     // this pass's base: the inbox applied on top of base or main
+  let start = ''                                    // a base not built on yet: the next pass starts on it
   let parks = 0
   let shipping: Promise<string> | null = null
   const parked = () => {                            // false when two in a row: something larger is wrong
@@ -99,7 +101,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     for (;;) {
       if (w.came(w.stop)) {
         if (!(await finish())) return 'stopping'
-        if (start) saveQueue(w, start)              // the inbox items it took stay in the queue
         return stopped(w, 'stopped (STOP file)')
       }
       if (!w.gate()) {
@@ -111,14 +112,24 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       w.fetch()
       const from = start || base || w.mainHead()
       start = ''
-      used = applyInbox(w, from)                    // new items, removals, the list's order: in the next item's base
-      if (used !== from) w.say(w.subject(used))
+      const taken = applyInbox(w, from)             // new items, removals, the list's order: in the next item's base
+      let used = taken.commit                       // this pass's base
+      if (used !== from) {                          // the queue change on main before the build starts
+        w.say(w.subject(used))
+        if (!(await finish())) return 'stopping'    // the item being shipped first: the change goes on top of it
+        used = await w.pushQueueChange(used, from)
+        if (!used) {
+          w.say('stopping: the queue change did not reach main (its inbox files are kept)')
+          return 'stopping'
+        }
+        w.takeInbox(taken.files)
+        base = ''                                   // the item before shipped or parked: main has what it left
+      }
       w.queueBase(used)
       const item = firstItem(w.workAt(used), w.list)   // the item being shipped removed itself there
       if (w.lane === 'bugs') {
         if (!item) {                                // no bug waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
-          saveQueue(w, used)
           base = ''
           idleWait(w, 'no bugs queued: waiting for one')
           continue
@@ -127,7 +138,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       if (!item || built.stuck(item)) {
         if (!(await finish())) return 'stopping'
-        saveQueue(w, used)
         w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
         return item ? 'stopping' : 'done'
       }
@@ -174,15 +184,13 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       } else {
         if (!(await finish())) return 'stopping'
-        saveQueue(w, used)
         w.say('stopping: the build session did not finish')
         return 'stopping'
       }
       nap(w, BETWEEN, w.stop)
     }
-  } catch (error) {                                 // node failing midway: the item being shipped ends first and the
-    await shipping                                  // queue change is kept; then the runner stops (untilstop.ts's
-    if (used) saveQueue(w, used)                    // loopExit says so)
+  } catch (error) {                                 // node failing midway: the item being shipped ends first; then
+    await shipping                                  // the runner stops (untilstop.ts's loopExit says so)
     throw error
   }
 }

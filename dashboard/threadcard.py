@@ -67,13 +67,16 @@ def of(config, repo_name, number, review, listed, now=None):
     {since, why}}, "told": {id: when}, "tell": the telling line}. listed(): Claude Code's session list, read once for
     all cards and only when a card needs it."""
     entry, auto = thread.of(config["state_dir"], repo_name, number), autofix.active(config, repo_name, number)
-    quiet = settle.quiet((review or {}).get("findings"), settle.of(config["state_dir"], repo_name, number))
+    settled = settle.of(config["state_dir"], repo_name, number)
+    quiet = settle.quiet((review or {}).get("findings"), settled)
     unanswered = {key: at for key, at in thread.unanswered(entry).items() if key not in quiet} if auto else {}
     shown = {"threads": replies(entry), "told": unanswered,
              "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), listed, quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
     if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
-        branch = (review or {}).get("branch")
+        branch, found = (review or {}).get("branch"), listed()
         shown["tell"] = devtell.card(config, repo_name, number, branch,
-                                     devsession.on_branch(config, repo_name, branch, listed()))
+                                     devsession.on_branch(config, repo_name, branch, found),
+                                     devsession.elsewhere(config, repo_name, branch, found),
+                                     len(findingwords.open_findings(settle.work(review, settled))))
     return shown if any(shown.values()) else None

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### After an update the dashboard server runs the new code, never a mix
+- **Fixed** After an update, the dashboard and the review timer no longer run old code against the new files ("No
+  module named …" a few minutes after an update). The update tells the dashboard once the new files are in place, and
+  it restarts as soon as the update is done, never before.
+- **Changed** A dashboard on older code also restarts at its next request, any request, not only the status read.
+  A restart that waits for a running update is dropped when the app's start takes the dashboard's place.
+- **Changed** The review timer starts again on the new code before its next turn.
+
 ## v1.96.0 · 2026-10-07
 
 ### Next to Auto-fix, the card says the finding waits for a session on the PR's branch

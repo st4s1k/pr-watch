@@ -296,6 +296,7 @@ import stream  # noqa: E402
 import sessionsheet  # noqa: E402
 import terminal  # noqa: E402
 import update  # noqa: E402
+import updaterestart  # noqa: E402
 import watched  # noqa: E402
 import whatsnew  # noqa: E402
 
@@ -327,7 +328,7 @@ def use_settings(config):
     SETTINGS = config
     LABEL, WATCH_DIR = config["label"], config["state_dir"]
     PLIST = os.path.join(HOME, "Library", "LaunchAgents", LABEL + ".plist")
-    RUNFILE = os.path.join(WATCH_DIR, ".dashboard.json")
+    RUNFILE = os.path.join(WATCH_DIR, updaterestart.RUN_FILE)
 
 
 use_settings(prwatch.settings_or_defaults())   # config.json does not parse: the last good one (settings_now)
@@ -355,9 +356,10 @@ TOKEN = os.environ.pop("PR_WATCH_DASH_TOKEN", "") or SAVED_TOKEN or secrets.toke
 SERVER = None
 ROUTES = prwatch.HOST.routes()                           # the features' own addresses (the host's routes point)
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
-RESTART = {"requested": threading.Event(), "handed_over": threading.Event(), "once": threading.Lock()}
+RESTART = newcode.Restart(lambda: update.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()
 START_HEAD = None                                    # the commit (the app: the version) this server's code came from
+ON_REQUEST = newcode.nothing                         # main(): a request to a server on older code restarts it
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when it changes what a running job uses
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
@@ -899,7 +901,7 @@ def status():
                  "health": health_of(w, prwatch.read_health(config), fetch=fetch,
                                      looks=int(config.get("update_check_interval") or 0) > 0,
                                      hosts={repo["name"]: repo["host"] for repo in config["repos"]}),
-                 "timeline": timeline[:80], "now": stamp(), "update": new_code_check(update_info()),
+                 "timeline": timeline[:80], "now": stamp(), "update": update_info(),
                  "configured": config_exists(),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
@@ -950,7 +952,7 @@ def menu_summary():
         if repo.get("fetchedAt") and (now - utc(repo["fetchedAt"])).total_seconds() < LOCK_STUCK:
             reviewing |= {(repo["name"], pr["number"]) for pr in repo["prs"] if pr.get("liveLock")}
     w = watcher(config)
-    info = new_code_check(update_info())
+    info = update_info()
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
     since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
@@ -961,20 +963,6 @@ def menu_summary():
             "yourTurn": sum(1 for key in waiting if key not in reviewing), "needsYou": needsyou.count(config),
             "running": [key.replace("#", " #") for key in running],
             "update": info.get("newVersion") if info.get("behind") else None}
-
-
-def new_code_check(info):
-    """After an automatic update (or a git pull) the code on disk is newer than this server: restart on the same
-    port and token, so the page reconnects and then reloads with the new version. Not while the update still runs
-    (its re-apply, maybe in this server: Update now restarts it once done)."""
-    if SERVER is not None and START_HEAD and info.get("local") and info["local"] != START_HEAD and may_restart():
-        restart_after_update()
-    return info
-
-
-def may_restart():
-    """Not twice, and not while the update still runs."""
-    return not RESTART["requested"].is_set() and not update.installing_now(settings_now())
 
 
 def update_info():
@@ -1243,27 +1231,18 @@ def run_check(timeout=150):
 
 # ---------- update, restart ----------
 
-def restart_after_update():
-    """Stops this server and starts the updated one on the same port and token (the page keeps its URL). Once: the
-    code loop, a page's read and Update now may all ask at the same moment."""
+def hand_over():
+    """RESTART's hand-over: stops this server and starts the updated one on the same port and token (the page keeps
+    its URL), so the page reconnects and then reloads with the new version."""
     port = SERVER.server_address[1]
-    with RESTART["once"]:
-        if RESTART["requested"].is_set():
-            return
-        RESTART["requested"].set()
-
-    def hand_over():
-        time.sleep(0.5)                                   # let the answer reach the page first
-        SERVER.shutdown()
-        SERVER.server_close()
-        phone_stop()                                      # its port too: the new server listens there
-        env = dict(os.environ, PR_WATCH_DASH_PORT=str(port), PR_WATCH_DASH_TOKEN=TOKEN)
-        with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
-            subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
-                             stdin=subprocess.DEVNULL, start_new_session=True, cwd=REPO_DIR)
-        RESTART["handed_over"].set()
-
-    threading.Thread(target=hand_over, daemon=True).start()
+    time.sleep(0.5)                                       # let the answer reach the page first
+    SERVER.shutdown()
+    SERVER.server_close()
+    phone_stop()                                          # its port too: the new server listens there
+    env = dict(os.environ, PR_WATCH_DASH_PORT=str(port), PR_WATCH_DASH_TOKEN=TOKEN)
+    with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
+        subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
+                         stdin=subprocess.DEVNULL, start_new_session=True, cwd=REPO_DIR)
 
 
 # ---------- reference repos: Settings shows their last fetch, Fetch now fetches them ----------
@@ -2725,6 +2704,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         """A page request that fails answers 500 and goes to the Errors panel, never dies in its thread with its
         error only in the dashboard's own log."""
+        ON_REQUEST()
         try:
             urllib.parse.urlparse(self.path)
         except ValueError:                               # an address no page asks for ("//[x/"): no record of it
@@ -2817,6 +2797,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        ON_REQUEST()
         if not self.authorised():
             try:                                          # a body left unread makes the close reset the connection
                 self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))   # before the client
@@ -2913,7 +2894,7 @@ class Handler(BaseHTTPRequestHandler):
             result["restarting"] = bool(result.get("updated")) and SERVER is not None
             self.send(200 if result.get("ok") else 409, result)
             if result["restarting"]:
-                restart_after_update()
+                RESTART.begin()
             return
         if path == "/api/approve":
             try:
@@ -3223,7 +3204,7 @@ def pause_moved():
 
 
 def main():
-    global SERVER, START_HEAD
+    global SERVER, START_HEAD, ON_REQUEST
     opening = "--open" in sys.argv and not HANDOVER_PORT
     wizard = "--setup" in sys.argv or not config_exists()
     START_HEAD = newcode.current(update.running)         # None: neither a git checkout nor the app, no restart
@@ -3246,16 +3227,17 @@ def main():
     registered = register_pid()
     url = f"http://127.0.0.1:{server.server_address[1]}/{'setup' if wizard else ''}?t={TOKEN}"
     threading.Thread(target=idle_stop, args=(server,), daemon=True).start()
-    if START_HEAD:                                        # new code on disk restarts it, also with no page open
-        threading.Thread(target=newcode.watch, args=(START_HEAD, update.running, may_restart, restart_after_update),
-                         daemon=True).start()
+    ON_REQUEST = newcode.follow(START_HEAD, update.running, RESTART.may, RESTART.begin)   # new code: restart
     if config_exists():
         pause_moved()
         threading.Thread(target=look_for_update, daemon=True).start()
         skills_repoint()
     threading.Thread(target=phone_loop, daemon=True).start()   # also after a first setup: it reads the switch
     threading.Thread(target=health_loop, daemon=True).start()
-    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+    def stop(*_):
+        RESTART.stop()                                    # a start took its place, or Quit: no restart after it
+        threading.Thread(target=server.shutdown).start()
+    signal.signal(signal.SIGTERM, stop)
     if opening:
         prwatch.outside(["open", url], timeout=30)
     elif not HANDOVER_PORT:
@@ -3264,8 +3246,7 @@ def main():
     unregister_pid(registered)
     terminal.close_all()                                 # detaches the open terminals: their sessions go on
     phone_stop()                                         # the next server listens again (phone_follow)
-    if RESTART["requested"].is_set():
-        RESTART["handed_over"].wait(timeout=15)          # do not exit before the new server is started
+    RESTART.before_exit()                                # do not exit before the new server is started
     if PURGED["done"]:                                   # a read that ended after the uninstall may have written there
         shutil.rmtree(WATCH_DIR, ignore_errors=True)
 

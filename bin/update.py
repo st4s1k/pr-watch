@@ -92,6 +92,7 @@ from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
 import prwatch  # noqa: E402
 import runlocks  # noqa: E402
 import skillsync  # noqa: E402
+import updaterestart  # noqa: E402
 
 REPO_DIR = prwatch.REPO_DIR
 APP = prwatch.APP                                      # the desktop app this copy sits in, or None
@@ -702,11 +703,10 @@ def apply(config, how="updated", jobs="ask"):
             return answer
         remember(config, installing={"version": release, "app": bool(APP), "at": now()})   # the page says so
         try:
-            return install_app(config, info, how, jobs) if APP else fast_forward(config, info, how)
+            result = install_app(config, info, how, jobs) if APP else fast_forward(config, info, how)
         finally:
-            saved = read_state(config)
-            saved.pop("installing", None)
-            write_state(config, saved)
+            write_state(config, {key: value for key, value in read_state(config).items() if key != "installing"})
+        return updaterestart.after_update(config["state_dir"], result, running)   # swapped: the dashboard restarts
 
 
 def fast_forward(config, info, how):

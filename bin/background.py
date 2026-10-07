@@ -1438,10 +1438,10 @@ def keep_time():
     lock, and so ends. A turn that fails is reported with its step and the next turn runs (a session whose turn
     fails, a tmux call that hangs past its 30 s, is kept by settle() for the next): in Manual or after hours
     no check would start the keeper again. A config.json that does not read: its last good settings."""
+    import codeswap                                       # here: no other start of this file pays for update.py
     beat = float(os.environ.get("PR_WATCH_BEAT") or 60)
     failed_before = True                                  # a keeper before this one may have left its record open
-    while True:
-        time.sleep(beat)
+    for _ in codeswap.turns(beat):                        # new code: it starts again on it before its next turn
         step, config = "reading the settings", None
         try:
             try:

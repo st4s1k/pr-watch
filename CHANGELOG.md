@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are.
 
+## Unreleased
+
+### The test of what a core file runs counts every feature's own tests
+- **Fixed** `test_changed` no longer expects only the errors feature's tests when a core file or `tests/kit.py`
+  changes: it lists every feature's own tests itself (each `bin/<feature>/tests/`), so it passes again now that six
+  features have them, and a feature added with tests joins the list.
+
 ## v1.106.2 · 2026-10-07
 
 ### A card's running review shows its steps in the stage line's ring, not a spinner

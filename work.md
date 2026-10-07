@@ -10,24 +10,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A tools runner builds this queue by itself.** *(L · behaviour)* Pinned: first. The maintainer, 2026-10-07: "I
-   hoped it would be automated", then picked a third runner, "tool runner" (a third build at once; tools builds are
-   light). tmux pr-watch-tools-runner (LANE=tools): the first work.md item, built in a worktree of the tools on a
-   branch, devboard/check.sh and the runner's tests must pass, a fast-forward merge into the tools' main (rebased on
-   a main that moved; a clash parks it under "Waiting for the maintainer"), the item under Done with its commit.
-   Runner files changed: every runner restarts between items. Board files changed: a toast "devboard X is ready:
-   /reload-plugins". Its own session settings line, its state on the board's states line, the Tools In flight "built
-   by the tools runner". Same pause, health check, usage gate and watchdog as the others.
-2. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
+1. **The board names its session pr-watch-dev when it starts.** *(S · feature)* The maintainer, 2026-10-07: "can the
    devboard upon start run /rename pr-watch-dev?", "I know it could connect to a session automatically, with a
    command, so I think this is possible". On session.start in ~/Workspace/pr-watch or pr-watch-tools it runs the
    rename ($.command.run); a second session there becomes pr-watch-dev-2, so messages from other sessions find the
    board's session by name.
-3. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
+2. **No Close button: the pane's own ✕ closes it.** *(S · polish)* The maintainer, 2026-10-07: "there's already an x
    there, why do we need close". The header keeps Pause or Resume; the engine's ✕ (and Escape) close the pane, and
    the ui.close hook resets what Close reset. The Close button was there only for tests (a test cannot fire
    ui.close): test what the close does as a plain function instead.
-4. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
+3. **Stop and Start: a clean end of everything, beside Pause.** *(M · behaviour)* The maintainer, 2026-10-07: "a [ Stop ]
    button, which would also be a graceful shutdown of all devboard operations and sessions, different from pause ...
    Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to this. The header: [ Pause ] [ Stop ];
    Stop asks "Stop now" · "After the current items" · "Cancel". Stop now: every runner session ends (not kept for a
@@ -37,10 +29,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    run-queue.sh start, interrupted items build again from scratch. Kept: the queues, the inbox, the logs, the
    branches of interrupted builds. Never touched: the maintainer's interactive sessions. Commands run-queue.sh
    stop-all [now|after] and start; tests with fake tmux and claude, never the live loops.
-5. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
+4. **The board reads the runner's state in TypeScript; /progress becomes a board command.** *(L · feature)* The long
    run (specs/plugin-architecture.md): board/*.py into the board, no Python process every 5 s; /progress runs
    without a Claude turn.
-6. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
+5. **The runner in TypeScript, in steps.** *(XL · behaviour)* run-queue.sh (about 550 lines of bash) moves to
    TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## Done
@@ -78,3 +70,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   model and effort are Claude Code's own Select, in the line (a click opens it, ↑ ↓ Enter pick); effort gains
   "default", no --effort, named from the session's init event ("default (xhigh)"), before any from Claude Code's
   settings.
+- **A tools runner builds this queue by itself.** *(L · behaviour)* 0b969bd, a3c8849: tmux pr-watch-tools-runner
+  (runner/tools-runner.sh, LANE=tools) builds work.md's first item in ~/Workspace/pr-watch-tools.wt/runner on a
+  tools/<slug> branch, checks it itself (devboard/check.sh), one fix session, rebases on a main that moved, merges
+  fast-forward, writes the Done line, restarts the runners when runner files changed; parks under "Waiting for the
+  maintainer". runner/common.sh holds what the runners share. The board: "tools runner" on the states line, its own
+  settings line, "built by the tools runner", "devboard updated to <v>" once after it reloads itself. Built by hand,
+  the last one so.

@@ -116,12 +116,14 @@ test('stories: one row per story of a local branch, the branch\'s story first; t
   const b = await board()
   expect(b.stories.map((s) => [s.key, s.status, s.branches, s.sessions, s.this, s.shown, s.closed])).toEqual([
     ['ABC-100', 'In Progress', ['feature/ABC-102'], ['ABC-103 tests'], true, true, false],   // named after its subtask
-    ['ABC-110', 'Blocked', ['feature/ABC-111'], [], false, false, false]])                   // under its epic; a subtask's branch
+    ['ABC-110', 'Blocked', ['feature/ABC-111'], [], false, false, false],                    // under its epic; a subtask's branch
+    ['ABC-140', 'To Do', [], [], false, false, false],                                        // no branch yet; the epic ABC-90 is no story
+    ['ABC-130', 'Closed', [], [], false, false, true]])
   expect(b.no_story).toEqual(['feature/ABC-99', 'feature/ABC-98'])          // their keys have no story folder
   expect([b.stories[0]!.title, b.stories[1]!.subtasks]).toEqual(['INV-7: InvoiceIssued Reports the Revision It Reflects', 2])
   const several = await board({ facts: facts({ local: ['feature/ABC-103', 'feature/ABC-130-fix', 'feature/ABC-120', 'feature/ABC-102', 'main'] }) })
   expect(several.stories.map((s) => [s.key, s.branches, s.closed])).toEqual([['ABC-100', ['feature/ABC-103', 'feature/ABC-102'], false],
-    ['ABC-130', ['feature/ABC-130-fix'], true]])
+    ['ABC-140', [], false], ['ABC-110', [], false], ['ABC-130', ['feature/ABC-130-fix'], true]])
   expect(several.no_story).toEqual(['feature/ABC-120'])                     // only a WORK.md, no Jira export: no board to show
 })
 
@@ -130,7 +132,7 @@ test('stories: a session named after a story is on it, whatever the folder\'s br
   const sessions = [{ name: 'INV-8 credit notes', sessionId: '', repo: 'acme-invoices', branch: 'feature/ABC-102' },
     { name: 'helper', sessionId: '', repo: 'acme-invoices', branch: 'feature/ABC-102' }]
   const [rows] = await storyList(FAKE, await readTickets(FAKE, TICKETS), 'acme-invoices', 'feature/ABC-102', '', ['feature/ABC-102', 'feature/ABC-111'], sessions)
-  expect(Object.fromEntries(rows.map((r) => [r.key, r.sessions]))).toEqual({ 'ABC-100': ['helper'], 'ABC-110': ['INV-8 credit notes'] })
+  expect(Object.fromEntries(rows.map((r) => [r.key, r.sessions]))).toEqual({ 'ABC-100': ['helper'], 'ABC-110': ['INV-8 credit notes'], 'ABC-140': [], 'ABC-130': [] })
   const b = await board({ key: 'ABC-110' })
   expect([b.story.key, b.pinned, b.stories.filter((s) => s.shown).map((s) => s.key), b.stories.filter((s) => s.this).map((s) => s.key)])
     .toEqual(['ABC-110', true, ['ABC-110'], ['ABC-100']])
@@ -140,7 +142,7 @@ test('stories: a session named after a story is on it, whatever the folder\'s br
 test('stories: with no story on the branch they are still listed, and this session named', async () => {
   const d = await read({ key: 'ABC-120', facts: facts({ head: 'main', local: ['main', 'feature/ABC-111', 'feature/ABC-98'] }) })
   if (d.ok) throw new Error('a board for ABC-120')
-  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['no story folder for ABC-120', ['ABC-110'], ['feature/ABC-98'],
+  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['no story folder for ABC-120', ['ABC-110', 'ABC-140', 'ABC-100', 'ABC-130'], ['feature/ABC-98'],
     { name: 'ABC-100', sessionId: 's-own' }])
   expect((d.stories || []).some((s) => s.this || s.shown)).toBe(false)
   expect('root' in d).toBe(false)

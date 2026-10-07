@@ -1,8 +1,9 @@
-// The Stories view: the stories of this repo's local branches, one row each with its branches under it; a press shows
-// that story's board, in this session only, until the next pick. The one shown has the blue edge; "this branch" marks
-// the checked-out branch's story, which the board follows until a pick. Each row: key and title, the branch mark and
-// the other sessions on it, the Jira status. Closed ones fold into one row; branches with no story folder, one line.
-// Pure.
+// The Stories view: the stories of this repo's local branches, one row each with its branches under it, then the
+// repo's other stories in the tickets folder ("no branch yet"); a press shows that story's board, in this session
+// only, until the next pick (a story with no branch asks first whether to start its ticket workflow: start.ts). The
+// one shown has the blue edge; "this branch" marks the checked-out branch's story, which the board follows until a
+// pick. Each row: key and title, the branch mark and the other sessions on it, the Jira status. Closed ones fold into
+// one row; branches with no story folder, one line; last, a box for a ticket key to start. Pure.
 import type { Data, StoryRow } from '../model.ts'
 import { blank, card, CARD_PAD, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
 
@@ -17,20 +18,29 @@ export function openingNodes(o: { key: string; title: string }, w: number): Boar
   ])]
 }
 
+// A ticket started from the board while its story folder is not there yet: the skill's step 1 saves the export
+export function startingNodes(key: string, w: number): BoardNode[] {
+  return [card('starting', [
+    { key: 'starting', segs: [spin('spin-starting'), T(' '), T('Starting ', { d: true }), T(key, { b: true, c: 'blue' })] },
+    ...wrap('The ticket-workflow skill reads the ticket first. The board shows the story once its export is in the tickets folder.', w - 2)
+      .map((t, i) => ({ key: 'starting-what' + (i || ''), segs: [T('  '), T(t, { d: true })] })),
+  ])]
+}
+
 export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean): BoardNode[] {
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
-  const rows: Row[] = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(`${data.service} · local branches`, { d: true })], w) }]
+  const rows: Row[] = [{ key: 'st-h', segs: spread([label('STORIES', 11)], [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })], w) }]
   const tags = (s: StoryRow) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
-  const keyW = Math.max(...all.map((s) => s.key.length)) + 2
+  const keyW = Math.max(7, ...all.map((s) => s.key.length)) + 2
   const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))
   // The title keeps at least 20 columns: the tags give way first
   const tagW = Math.max(0, Math.min(28, Math.max(0, ...all.map((s) => tags(s).length)), w - 1 - keyW - 20 - 2 - statusW - 2))
   const titleW = w - 1 - keyW - 2 - statusW - (tagW ? tagW + 2 : 0)
   // The story's local branches under its title, dim, as many as fit
   const branchRow = (s: StoryRow): Row => ({ key: 'st-b-' + s.key, segs: [T(' '.repeat(1 + keyW)),
-    T(fit('⎇ ' + s.branches.map((b) => b.replace(/^feature\//, '')).join(', '), w - 1 - keyW), { d: true })] })
+    T(fit(s.branches.length ? '⎇ ' + s.branches.map((b) => b.replace(/^feature\//, '')).join(', ') : 'no branch yet', w - 1 - keyW), { d: true })] })
   const line = (s: StoryRow): Row => ({
     key: 'st-' + s.key,
     hover: true,
@@ -39,7 +49,7 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
       ...(tagW ? [T('  '), T(pad(tags(s), tagW), s.this ? { c: 'blue' } : { d: true })] : []),
       T('  '), T(pad(s.status, statusW), s.status.toLowerCase() === 'blocked' ? { c: 'amber' } : { d: true })],
   })
-  const both = (s: StoryRow) => [line(s), ...(s.branches.length ? [branchRow(s)] : [])]
+  const both = (s: StoryRow) => [line(s), ...(s.branches.length || !s.this ? [branchRow(s)] : [])]
   for (const s of open) rows.push(...both(s))
   if (closed.length) {
     rows.push({ key: 'st-closed', segs: [T(' '), { btn: { key: 'stories-closed', label: (showClosed ? '▾ ' : '▸ ') + closed.length + ' closed', press: 'stories-closed', plain: true, dim: true } }] })
@@ -48,9 +58,12 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
   if ((data.no_story || []).length) {
     rows.push({ key: 'st-loose', segs: [T(' '), T(fit('No story folder: ' + (data.no_story || []).map((b) => b.replace(/^feature\//, '')).join(', '), w - 1), { d: true })] })
   }
+  rows.push({ key: 'st-start', segs: [T(' '), T('Another ticket  ', { d: true }),
+    { input: { key: 'start-key', sessionId: '', placeholder: 'Ticket key, such as ABC-123', columns: Math.max(10, w - 17 - 12), submit: 'Start', focus: false } }] })
   rows.push(blank('st-g'))
   wrap('Pick a story to see its board in this session. It stays until you pick again, whoever switches the branch. ' +
-    'Until you pick one, the board shows the story of the checked-out branch.', w)
+    'Until you pick one, the board shows the story of the checked-out branch. A story with no branch yet, or a key ' +
+    'typed above, asks before it starts the ticket workflow.', w)
     .forEach((text, i) => rows.push({ key: 'st-hint-' + i, segs: [T(text, { d: true })] }))
   const btns: Seg[] = [{ btn: { key: 'view-board', label: 'board', press: 'view:board', plain: true, hotkey: 'b' } }]
   if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'back to branch', press: 'follow-branch', plain: true, hotkey: 'c' } })

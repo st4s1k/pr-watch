@@ -1,21 +1,27 @@
 // The queue a build starts from (it was run-queue.sh's apply_inbox, next_item and save_queue): the inbox's new items
 // and removals put in WORK.md in one commit on top of the item's base, the runner's list put in its order with them
-// (runner/groom.py: "Pinned: first" on top, then the queue rule; each move in queue.log); the first item of that list
-// as of the commit; and the commit pushed alone when the build did not finish, so the queue loses nothing (2026-10-03:
-// a failed trial lost 7). Pure: the runner's world comes in as an InboxWorld and a SaveWorld, the real ones from
-// cli.mjs (buildworld.mjs).
+// (runner/groom.py: "Pinned: first" on top, then the queue rule; each move in queue.log); the inbox files it took,
+// moved to done only once that commit is on main (buildloop.ts pushes it alone before the build: 2026-10-07, a build
+// cut by the usage limit took five changes with it); the first item of that list as of the commit; and Stop's save of
+// a base that is one WORK.md-only commit on main. Pure: the runner's world comes in as an InboxWorld and a SaveWorld,
+// the real ones from cli.mjs (buildworld.mjs).
 import { section } from '../../devboard/hooks/reader/queue.ts'
 
 export type InboxWorld = {
   queueTree(commit: string): boolean                // the queue's own folder (../pr-watch-queue, the bug runner's
                                                     // ../pr-watch-queue-bugs) clean at <commit>
-  applyInbox(): { ok: boolean; out: string }        // runner/inbox-apply.py on that WORK.md: a title a line for each
-                                                    // item queued, "not queued: " or "not dropped: " for a file not
-                                                    // applied; its errors in queue.log
+  applyInbox(): { ok: boolean; out: string }        // runner/inbox-apply.py on that WORK.md: for each file applied,
+                                                    // its title (or "dropped <title start>"), a tab and its name;
+                                                    // "not queued: " or "not dropped: " for a file not applied; its
+                                                    // errors in queue.log
   sortList(): string[]                              // runner/groom.py sort on the runner's list: each move, "7 → 3 <title>"
   commitQueue(message: string): string              // WORK.md committed there: its sha, '' when it could not
+  takeInbox(files: string[]): void                  // those inbox files moved to done/: their change is on main
   say(line: string): void                           // a queue.log line
 }
+
+// What a pass took: the commit the next item builds on, and the inbox files in it (none when nothing changed)
+export type Taken = { commit: string; files: string[] }
 
 export type SaveWorld = {
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
@@ -29,19 +35,29 @@ export type SaveWorld = {
 const REFUSED = /^not (queued|dropped): /           // a file inbox-apply.py did not apply, and why
 
 // On top of <commit>, one commit the next item builds on: the inbox's items and removals, then the list in its order.
-// That commit's sha, or <commit> when nothing changed
-export function applyInbox(w: InboxWorld, commit: string): string {
-  if (!w.queueTree(commit)) return commit
+// That commit and the inbox files it took, or <commit> and none when nothing changed
+export function applyInbox(w: InboxWorld, commit: string): Taken {
+  const none = { commit, files: [] }
+  if (!w.queueTree(commit)) return none
   const applied = w.applyInbox()
   if (!applied.ok) w.say('  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)')
   const lines = applied.out.split('\n').filter((l) => l.trim())
   for (const l of lines.filter((l) => REFUSED.test(l))) w.say(`  ${l}`)   // never silent
-  const titles = lines.filter((l) => !REFUSED.test(l))
+  const took = lines.filter((l) => !REFUSED.test(l)).map((l) => l.split('\t'))
   const moved = w.sortList()
   for (const m of moved) w.say(`  groomed: ${m}`)
-  const parts = [...(titles.length ? [`queued ${titles.join('; ')}`] : []),
+  const parts = [...(took.length ? [`queued ${took.map(([what]) => what).join('; ')}`] : []),
     ...(moved.length ? [`groomed: ${moved.length} moved by the queue rule`] : [])]
-  return parts.length ? w.commitQueue(`WORK.md: ${parts.join('; ')}`) || commit : commit
+  const made = parts.length ? w.commitQueue(`WORK.md: ${parts.join('; ')}`) : ''
+  return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f) } : none
+}
+
+// The name an applied inbox file has now, among the inbox's <names>: its own, else the one queue-add.py gave it moving
+// it down a place while it waited for main (01-a.item now 02-a.item); '' when it is gone
+export function nowNamed(name: string, names: string[]): string {
+  const rest = (n: string) => n.replace(/^\d+-/, '')
+  return names.includes(name) ? name
+    : names.filter((n) => n.endsWith('.item') && rest(n) === rest(name)).sort()[0] ?? ''
 }
 
 // The first item of WORK.md's "## <list> (in order)": its bold title, one that runs onto its next line read whole (a
@@ -55,7 +71,7 @@ export function firstItem(text: string, list: string): string {
   return title ? title[1]!.split(/\s+/).filter(Boolean).join(' ') : item.split('\n')[0]!
 }
 
-// A build that did not finish must not lose the inbox items applied in its base: that base pushed when it is one
+// Stop's end must not lose the inbox items applied in a killed build's base: that base pushed when it is one
 // WORK.md-only commit on main. True when it was
 export function saveQueue(w: SaveWorld, base: string): boolean {
   w.fetch()

@@ -1,12 +1,13 @@
 // The queue a build starts from (runner/ts/inbox.ts) on a made-up world: the inbox's items and the list's order in one
-// commit, its message as the bash wrote it; a file not applied said, never silent; an apply that failed whole said; no
-// queue folder or nothing new: the commit as it was; the first item of a list, a wrapped title read whole; the base
-// pushed alone only when it is one WORK.md-only commit on main. The bash side: devboard/tests/test_buildloop.py. Run by
-// node's own test runner (devboard/check.sh runner):
+// commit, its message as the bash wrote it, and the inbox files in it; a file not applied said, never silent; an apply
+// that failed whole said; no queue folder, nothing new or a commit that failed: the commit as it was and no file taken;
+// an applied file found by the name it has now; the first item of a list, a wrapped title read whole; Stop's base
+// pushed alone only when it is one WORK.md-only commit on main. The bash side: devboard/tests/test_buildloop.py. Run
+// by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyInbox, firstItem, saveQueue } from '../inbox.ts'
+import { applyInbox, firstItem, nowNamed, saveQueue } from '../inbox.ts'
 
 // A made-up queue folder: what inbox-apply.py and groom.py say, whether the folder and the commit go well
 function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1' } = {}) {
@@ -21,30 +22,42 @@ function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1' 
   return w
 }
 
-test('new items and the moves the order made: one commit, its message the bash one', () => {
-  const w = inbox({ out: 'A new bug.\nA polish.\n', moved: ['4 → 1 A small behaviour.'] })
-  assert.equal(applyInbox(w, 'base'), 'q1')
-  assert.deepEqual(w.commits, ['WORK.md: queued A new bug.; A polish.; groomed: 1 moved by the queue rule'])
+test('new items, a removal and the moves the order made: one commit, its message the bash one, the files it took', () => {
+  const w = inbox({ out: 'A new bug.\t01-bug.item\ndropped Old\tremove-old.txt\n', moved: ['4 → 1 A small behaviour.'] })
+  assert.deepEqual(applyInbox(w, 'base'), { commit: 'q1', files: ['01-bug.item', 'remove-old.txt'] })
+  assert.deepEqual(w.commits, ['WORK.md: queued A new bug.; dropped Old; groomed: 1 moved by the queue rule'])
   assert.deepEqual(w.said, ['  groomed: 4 → 1 A small behaviour.'])
 })
 
 test('a file not applied is said, and the rest goes on', () => {
-  const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\n' })
-  applyInbox(w, 'base')
+  const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\t02-kept.item\n' })
+  assert.deepEqual(applyInbox(w, 'base').files, ['02-kept.item'])
   assert.deepEqual(w.said, ['  not queued: 18-new.item: its first line starts with a number'])
   assert.deepEqual(w.commits, ['WORK.md: queued Kept.'])
 })
 
+test('only the order moved: one commit, no file taken', () => {
+  assert.deepEqual(applyInbox(inbox({ moved: ['2 → 1 X.'] }), 'base'), { commit: 'q1', files: [] })
+})
+
 test('an apply that failed whole is said; nothing new: the commit as it was, none made', () => {
   const w = inbox({ ok: false })
-  assert.equal(applyInbox(w, 'base'), 'base')
+  assert.deepEqual(applyInbox(w, 'base'), { commit: 'base', files: [] })
   assert.deepEqual(w.said, ['  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)'])
   assert.deepEqual(w.commits, [])
 })
 
-test('no queue folder, or a commit that failed: the commit as it was', () => {
-  assert.equal(applyInbox(inbox({ out: 'New.', tree: false }), 'base'), 'base')
-  assert.equal(applyInbox(inbox({ out: 'New.', committed: '' }), 'base'), 'base')
+test('no queue folder, or a commit that failed: the commit as it was, its files left in the inbox', () => {
+  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', tree: false }), 'base'), { commit: 'base', files: [] })
+  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', committed: '' }), 'base'), { commit: 'base', files: [] })
+})
+
+test('an applied file by the name it has now: its own, else moved down a place by queue-add.py; gone: none', () => {
+  assert.equal(nowNamed('01-a.item', ['01-a.item', '02-b.item']), '01-a.item')
+  assert.equal(nowNamed('01-a.item', ['01-b.item', '02-a.item', 'done']), '02-a.item')   // b queued at 1 meanwhile
+  assert.equal(nowNamed('remove-x.txt', ['remove-x.txt']), 'remove-x.txt')
+  assert.equal(nowNamed('01-a.item', ['done', '01-b.item']), '')
+  assert.equal(nowNamed('remove-x.txt', ['done']), '')
 })
 
 const WORK = `# Work

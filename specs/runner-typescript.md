@@ -107,10 +107,11 @@ state with the board.
    for the maintainer), so a half-built item never builds twice. The item being shipped ships beside the next build
    in a node of its own (`node cli.mjs ship`, as bash's `( ship ) &`): a node there failing before it answered is
    said once and started again in 2 min; its node gone (an nvm update): said, and the runner stops for the doctor.
-   Node failing in the loop itself waits for the item being shipped and pushes the queue change first. The queue
-   change a pass took (the inbox, the order) is never lost: a build cut off builds again on it, and a loop that ends,
-   waits for a bug or stops without building on it pushes it (bash lost it: the inbox files were in inbox/done/
-   already). ts hands each part its STOP file (STOP), so bash and node name it once. The daily groom runs in the loop
+   Node failing in the loop itself waits for the item being shipped first. The queue change a pass took (the inbox,
+   the order) is never lost: it is pushed to main alone before its build starts (`push.ts`'s `pushQueueChange`, under
+   the ship lock; an item being shipped first, so the change goes on top of it), and its inbox files move to
+   inbox/done/ only then (bash moved them at the apply; 2026-10-07: a build cut by the usage limit took five changes
+   with it). ts hands each part its STOP file (STOP), so bash and node name it once. The daily groom runs in the loop
    (`ts groom-day` stays, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
    `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own

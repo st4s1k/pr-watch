@@ -1,8 +1,9 @@
-// A built item pushed to main and released (it was run-queue.sh's push_only and push_and_release): under the ship
-// lock, so the two runners and a doctor's push take turns; replayed over main first when main got a release or the
-// other runner's item since the item's base (../pr-watch-ship, never ../pr-watch-test, where the tests job runs). No
-// network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world
-// comes in as a PushWorld, the real one in shipworld.mjs.
+// A built item pushed to main and released (it was run-queue.sh's push_only and push_and_release), and a queue change
+// pushed alone before the next build (buildloop.ts): under the ship lock, so the two runners and a doctor's push take
+// turns; replayed over main first when main got a release or the other runner's item since the item's base
+// (../pr-watch-ship, never ../pr-watch-test, where the tests job runs). No network, VPN off or GitHub down: the push
+// waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world comes in as a PushWorld, the real one in
+// shipworld.mjs.
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
 import { releaseCut, type ReleaseWorld } from './release.ts'
@@ -21,15 +22,16 @@ export type PushWorld = RebaseWorld & ReleaseWorld & {
 // Seconds before the next push after <tries> failed: 1, 2, 4, 8 min, then every 10 min
 export const pushWait = (tries: number) => Math.min(60 * 2 ** Math.min(tries - 1, 4), 600)
 
-// <sha> pushed to main, replayed over it first when main moved; false when it could not (said in queue.log)
-export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
+// <sha> pushed to main, replayed over it first when main moved (its commits after <from>; '': all those not on main):
+// the sha pushed, '' when it could not (said in queue.log)
+async function toMain(w: PushWorld, sha: string, from: string): Promise<string> {
   w.fetch()
   if (!w.isAncestor(MAIN, sha)) {
     w.shipTree()
-    const moved = await replay(w, w.ship, sha, MAIN, '')
+    const moved = await replay(w, w.ship, sha, MAIN, from)
     if (!moved) {
       w.say(`  main moved under ${short(sha)}: stopping (rebase by hand)`)
-      return false
+      return ''
     }
     w.say(`  ${short(sha)} replayed over main: ${short(moved)}`)
     sha = moved
@@ -41,12 +43,32 @@ export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
     w.fetch()
     if (!w.isAncestor(MAIN, sha)) {
       w.say(`  main moved under ${short(sha)} while waiting: stopping`)
-      return false
+      return ''
     }
   }
-  w.shipped(sha)
-  w.say(`  pushed ${short(sha)} to main`)
+  return sha
+}
+
+// <sha> pushed to main, replayed over it first when main moved; false when it could not (said in queue.log)
+export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
+  const pushed = await toMain(w, sha, '')
+  if (!pushed) return false
+  w.shipped(pushed)
+  w.say(`  pushed ${short(pushed)} to main`)
   return true
+}
+
+// A queue change, the one commit <sha> on <from>, pushed to main alone under the ship lock, replayed over main when it
+// moved: not released, and not this runner's last shipped item. The sha on main, '' when it could not
+export async function pushQueueChange(w: PushWorld, sha: string, from: string): Promise<string> {
+  w.hold()
+  try {
+    const pushed = await toMain(w, sha, from)
+    if (pushed) w.say(`  pushed the queue change to main: ${short(pushed)}`)   // not an item's push for the board
+    return pushed
+  } finally {
+    w.letGo()
+  }
 }
 
 // Under the ship lock: <sha> pushed, then main released; false when the push could not

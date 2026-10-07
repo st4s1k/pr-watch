@@ -1,11 +1,12 @@
 // The push and the release (runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a main that
 // moved, a push that fails waits for GitHub (1, 2, 4, 8, then every 10 min), said on its first try and every 6th, main
-// moving meanwhile stops it, the lock let go whatever happens. The bash side: devboard/tests/test_shipping.py. Run by
+// moving meanwhile stops it, the lock let go whatever happens; a queue change pushed alone, replayed from its base,
+// never released and never the last shipped. The bash side: devboard/tests/test_shipping.py. Run by
 // node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pushAndRelease, pushOnly, pushWait } from '../push.ts'
+import { pushAndRelease, pushOnly, pushQueueChange, pushWait } from '../push.ts'
 import { SHIP, shipKit } from './shipkit.mjs'
 
 test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
@@ -62,5 +63,30 @@ test('the lock is let go even when a step throws', async () => {
     throw new Error('git is gone')
   }
   await assert.rejects(pushAndRelease(w, 'item'), /git is gone/)
+  assert.equal(w.steps.at(-1), 'let go')
+})
+
+test('a queue change on main: pushed alone under the ship lock, said, not released, not the last shipped', async () => {
+  const w = shipKit()
+  assert.equal(await pushQueueChange(w, 'queue12345', 'item'), 'queue12345')
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'push queue12345', 'let go'])
+  assert.deepEqual(w.said, ['  pushed the queue change to main: queue12'])
+})
+
+test('a queue change on an item main does not have as such: only the change replayed over main, that sha pushed', async () => {
+  const w = shipKit()
+  w.moved = true
+  assert.equal(await pushQueueChange(w, 'queue', 'item'), "queue'")
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'ship tree', `rebase ${SHIP} queue onto origin/main from item`,
+    "push queue'", 'let go'])
+})
+
+test('a queue change that does not replay: none pushed, the lock let go', async () => {
+  const w = shipKit()
+  w.moved = true
+  w.rebases = [false, false]
+  w.sessions = [{ result: 'FAILED rebase · no' }]
+  assert.equal(await pushQueueChange(w, 'queue', 'item'), '')
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
   assert.equal(w.steps.at(-1), 'let go')
 })

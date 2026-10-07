@@ -250,7 +250,8 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in
   the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through the inbox for
   WORK.md, straight from work.md for the tools), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
-  the dev board's Waiting on the side ("Groom") and in /progress.
+  the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
+  (dropped by hand: gone; the next groom starts the record afresh).
 - `run-queue.sh start [sha]`: with a sha, that built commit is tested and shipped while the next item builds on it.
   It also starts the watchdog (tmux `pr-watch-watchdog`); `run-queue.sh unwatch` ends it (do that before working on
   a stopped runner by hand).

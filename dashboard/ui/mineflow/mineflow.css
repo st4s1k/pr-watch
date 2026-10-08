@@ -9,16 +9,16 @@
     letter-spacing: -.01em; font-size: 18px; color: var(--text); margin: 0 0 4px; }
   .band.mine > h2 .mtitle { white-space: nowrap; flex: none; }
   .band.mine > h2 .n { font-weight: 500; }
-  .band.mine > h2 > .switch { margin-left: auto; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+  .band.mine > h2 > .switch { margin-left: auto; font-family: var(--font-text); font-size: 13px; font-weight: 500; letter-spacing: 0; }
   .band > .bandnote { margin: 0 0 var(--space-m); font-size: 13px; color: var(--text); }
   .band > .bandnote .priv { color: var(--muted); }
 
   [data-mineflow], .mineflow-frame { container-type: inline-size; }
   .mineflow { display: flex; align-items: center; margin: 0 0 16px; padding: 10px 14px;
     border-radius: var(--radius-m); background: var(--bg); border: 1px solid var(--line); }
-  .flowstep { flex: 0 1 auto; }                        /* its size: common.css's .switch.slim; narrow: words wrap */
-  .flowstep.on .track { box-shadow: 0 0 8px var(--green); }
+  .flowstep { flex: 0 1 auto; }                        /* its size and glow: common.css's .switch; narrow: words wrap */
   .flowstep.locked .track { opacity: .45; }
+  .flowstep.locked input:checked + .track { box-shadow: var(--track-ring); }   /* on but locked: no glow */
   .flowstep.locked input { cursor: not-allowed; }
   .flowwords { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
   .flowwords b { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }

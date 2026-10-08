@@ -58,15 +58,13 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .badge.err { background: var(--red); color: var(--on-red); }
 .band { margin: 0 0 18px; }
 .band > h2 { display: flex; align-items: center; gap: 8px; }
-.band > h2 .n { color: var(--muted); font-weight: 600; }
-.band.me > h2 { color: var(--me); }
 .card { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px;
   margin-bottom: 10px; border-left: 4px solid var(--line); scroll-margin: 80px; }
 .card.me { border-left-color: var(--me); background: linear-gradient(90deg, var(--me-bg), var(--panel) 45%); }
 .card.reviewing { border-left-color: var(--blue); }
 .card.author { border-left-color: var(--grey-bg); }
 .card.ready { border-left-color: var(--green); }   /* Ready for your approval */
-.band.ready > h2, .card.ready .why { color: var(--green); }
+.card.ready .why { color: var(--green); }
 .card .approve { font-weight: 650; color: var(--green); }
 .card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos, body.stale .rline { filter: grayscale(1); opacity: .6; }
 .card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -503,7 +501,8 @@ a.item:hover { background: var(--grey-bg); }
    list under them (one line a row, its actions on hover); then native-menu rows: the switches, the windows, Quit.
    Errors opens inside it */
 .ptool, .pstatus, .pbody, .pmenu, .perrview, .poffline { display: none; }
-body.panel { font: 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body.panel { --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --font-title: var(--font-text);
+  font: 12px/1.35 var(--font-text); font-feature-settings: normal; -webkit-font-smoothing: antialiased; }   /* frozen: the system font */
 body.panel .wrap { max-width: none; padding: 0 0 4px; }
 body.panel header, body.panel .controls { display: none; }
 body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }

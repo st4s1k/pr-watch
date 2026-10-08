@@ -21,16 +21,23 @@ with open(os.path.join(REPO, "dashboard", "theme.js"), encoding="utf-8") as sour
 TRIES = 10                                               # a budget takes the best of this many: a busy Mac pauses
 
 # Per state: the problems found in it, as text. A cut text: a box whose content is wider than it. A colour below 4.5
-# against the first background under it (3 for bold text from 18.66 px, as WCAG's large text).
+# against the background under it (3 for bold text from 18.66 px, as WCAG's large text): the first solid one, with
+# every see-through one above it laid over it (a tint of 18 %). A color-mix() reads as "color(srgb 0.9 0.9 0.9 / a)",
+# its channels 0 to 1.
 PROBLEMS = """[...document.querySelectorAll('.gstate')].flatMap(figure => {
   const where = figure.closest('section').dataset.part + ' · ' + figure.dataset.state, found = [];
-  const rgb = text => (text.match(/[\\d.]+/g) || []).map(Number);
+  const rgb = text => { const p = (text.match(/[\\d.]+/g) || []).map(Number);
+    return text.startsWith('color(srgb') ? p.slice(0, 3).map(v => v * 255).concat(p.slice(3)) : p; };
   const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
     .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const under = el => { for (; el; el = el.parentElement) { const style = getComputedStyle(el), c = rgb(style.backgroundColor);
-    if (c.length === 3 || c[3] > 0) return c;
-    const stop = style.backgroundImage.match(/rgba?\\([^)]*\\)/);   // a gradient (a theme's --primary-bg): its first colour
-    if (stop) return rgb(stop[0]); } return [255, 255, 255]; };
+  const laid = (base, tints) => tints.reduceRight((low, top) => low.map((v, i) => top[i] * top[3] + v * (1 - top[3])), base);
+  const under = el => { const tints = [];
+    for (; el; el = el.parentElement) { const style = getComputedStyle(el), c = rgb(style.backgroundColor);
+      if (c.length === 3 || c[3] >= 1) return laid(c.slice(0, 3), tints);
+      const stop = style.backgroundImage.match(/rgba?\\([^)]*\\)/);   // a gradient (a theme's --primary-bg): its first colour
+      if (c[3] > 0) tints.push(c);
+      if (stop) return laid(rgb(stop[0]).slice(0, 3), tints); }
+    return laid([255, 255, 255], tints); };
   for (const el of figure.querySelectorAll('div *, div')) {
     const style = getComputedStyle(el);
     if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)

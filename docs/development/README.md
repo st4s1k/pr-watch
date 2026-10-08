@@ -80,8 +80,10 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
 - **Push, not poll**: `dashboard/stream.py` serves `GET /api/stream` (Server-Sent Events) and `dashboard/watched.py`
   names the files it watches and what kind of change each is. The page listens through `api.listen`; a kind with a
   slice patches it, any other makes one read. A file a read of `/api/status` writes must never be watched.
-- **`dashboard/pages.py`** puts each page together: the tokens, `common.css`, `common.js`, then `vendor/preact-htm.js`
-  and the `ui/` files in the order it lists. A new file in `ui/` goes into that list.
+- **`dashboard/pages.py`** puts each page together: the tokens, `fonts.css`, `common.css`, `common.js`, then
+  `vendor/preact-htm.js` and the `ui/` files in the order it lists. A new file in `ui/` goes into that list. The fonts
+  (Ubuntu Sans for titles, Noto Sans for the rest, `--font-title` and `--font-text`) are in `dashboard/fonts/` with
+  their licences, served by `dashboard/fontfiles.py`.
 - **The gallery**: `/gallery` on the dashboard shows every component in each of its states (the `states` it gives
   `part()`), side by side; `&theme=cosmic` in another theme, `&only=repos` one component. Only on the Mac. A new
   component is not done without its states there; `tests/test_components.py` renders the gallery in every theme and

@@ -1,4 +1,4 @@
-// ---------- Repos: the side column's list of the watched repos, each with its own Auto review switch ----------
+// ---------- Repos: the side column's list of the watched repos, each with its own Auto review switch, and their count ----------
 // With Automatic review off for all repos (the switch on the Repos heading) each repo's switch is greyed and disabled,
 // keeping its own position; on again, they are as they were. Settings → Repos & rules greys its switches the same way.
 const repoList = (() => {
@@ -15,7 +15,7 @@ const repoList = (() => {
       <label class=${"switch small" + (r.allOn ? "" : " dim")} title=${r.allOn ? undefined : allOffHover("above")}>
         <input type="checkbox" data-auto-repo=${r.name} aria-label=${"Auto review for " + r.name} checked=${r.autoReview} disabled=${!r.allOn}
           onChange=${e => onSwitch(r.name, e.target.checked, e.target.closest(".switch"))}/><span
-          class="track"></span><span>Auto review<${switchHelp.Circle} id="repo_auto_review"/></span></label>
+          class="track"></span><span><${switchHelp.Circle} id="repo_auto_review"/></span></label>
     </div>`);
   }
 
@@ -29,8 +29,8 @@ const repoList = (() => {
 
   const draw = (el, {list, onSwitch = () => {}}) => render(html`<${Repos} list=${list} onSwitch=${onSwitch}/>`, el);
 
-  function mount(el, onSwitch) {                       // the store's "repos" slice into el, from now on
-    store.subscribe("repos", list => draw(el, {list, onSwitch}));
+  function mount(el, onSwitch, count) {                // the store's "repos" slice into el, and its length into count, from now on
+    store.subscribe("repos", list => { draw(el, {list, onSwitch}); count.textContent = list.length || ""; });
   }
 
   const row = (name, more = {}) => Object.assign({name, url: "https://github.com/acme/" + name, error: "", open: 2, asOf: "", autoReview: true,

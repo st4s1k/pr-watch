@@ -23,6 +23,10 @@
   --font-text: "Noto Sans", -apple-system, system-ui, sans-serif;
   /* its shades: mixed from each theme's own colours, so every theme gets the look without new values */
   --title: color-mix(in srgb, var(--text) 92%, white);
+  --faint: color-mix(in srgb, var(--muted) 62%, var(--panel));    /* third-level text, a step not reached */
+  --hair: color-mix(in srgb, var(--line) 78%, var(--panel));      /* the line between two rows */
+  --well: color-mix(in srgb, var(--bg) 55%, var(--panel));        /* a sunken control: the stepper, the pager */
+  --r-surface: 14px; --pad: 18px;                                 /* a section's corners and its inner edge */
   /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
      lists it with another shadow stays valid */
   --shadow: 0 0 transparent;

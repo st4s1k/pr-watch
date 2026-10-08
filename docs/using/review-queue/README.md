@@ -8,13 +8,12 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 The **Review queue** panel, above Repos. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
 reviews of yours). Each has its own workers: one worker is one review running.
 
-- **Workers**: on each queue's head, a ring with the number, one arc per worker (blue busy, grey free), then
-  "workers" and how many are busy. **▲** adds one, **▼** takes one away, 1 to 8, default 1; at an end its arrow is
-  greyed and its hover says why. More workers: more reviews done in the same time, and more usage at the same time
-  (one Claude session per worker). ▲ asks first ("Add another PR-review worker?", Cancel or Add a worker); after a
-  yes it asks again only after 1 day, then 1 week, then 4 weeks. Past 4 it asks every time and says how much memory
-  each review of that queue took on this Mac. ▼ never asks and stops nothing that runs. The same in ⚙ Settings →
-  Reviews.
+- **Workers**: on each queue's head, **−** the number **+**, then "workers" and how many are busy. **+** adds one,
+  **−** takes one away, 1 to 8, default 1; at an end it is greyed and its hover says why. More workers: more
+  reviews done in the same time, and more usage at the same time (one Claude session per worker). **+** asks first
+  ("Add another PR-review worker?", Cancel or Add a worker); after a yes it asks again only after 1 day, then 1
+  week, then 4 weeks. Past 4 it asks every time and says how much memory each review of that queue took on this
+  Mac. **−** never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
 - A queued PR starts at once while its queue has a free worker: the check starts it right after it read its repo
   (not at the end of the whole check), and between two checks the next tick (every 10 s) starts the next one when a
   pass ends, a Stop or a time limit frees a worker. With every worker busy it waits, and its card has **Go first**.
@@ -34,7 +33,7 @@ reviews of yours). Each has its own workers: one worker is one review running.
 - **When every worker is busy** and you send a PR to the front (**Go first**, **Review now**, a drag to the top,
   **Resume**), the page asks: *"All 2 PR-review workers are busy. Start web #78 now?"*, with **Pause** *the review
   that started by itself last* **and start it** (when you asked for every one that runs: the one you asked for
-  first), **Add another worker and start it** (the raise ▲ asks for; past 4 it still says what each review takes),
+  first), **Add another worker and start it** (the raise **+** asks for; past 4 it still says what each review takes),
   or **Wait at the front** (Cancel too). **Do this every time** keeps the answer: ⚙ Settings → Reviews, *When every
   worker is busy*, changes it back to Ask each time. The panel asks in its rows.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review

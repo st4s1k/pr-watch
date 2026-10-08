@@ -119,7 +119,7 @@ other. Each worker uses usage at the same time; the Mac runs one Claude session 
 first ("Add another PR-review worker?"); after a yes it stays quiet for 1 day, then 1 week, then 4 weeks (kept in
 the state folder, `at-once.json`). Past 4 it asks every time, and says what each review of that queue took on this
 Mac: the average memory of its last 10 reviews, at their peak ("not known yet" with fewer than 3). A change applies
-at the next start: a review that runs is never stopped. Also with ▲ ▼ on the Review queue's head.
+at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head.
 
 Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
 when its window closes. A repo with its own local folder takes one pass at a time there: pr-watch adds nothing to

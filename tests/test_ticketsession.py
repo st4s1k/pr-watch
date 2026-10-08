@@ -18,6 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import autofix  # noqa: E402
+import devsession  # noqa: E402
 import devtell  # noqa: E402
 import minethread  # noqa: E402
 import selfreview  # noqa: E402
@@ -86,7 +87,8 @@ class TicketSession(unittest.TestCase):
     def card(self, number, at=T0):
         shown = self.chosen(number, at)
         return devtell.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
-                            shown["sessions"], (), 1, shown["ticket"], shown["ended"])
+                            shown["sessions"], (), 1, shown["ticket"], shown["ended"],
+                            devsession.besides(self.found, shown["sessions"]))
 
     def actions(self):
         try:
@@ -179,6 +181,43 @@ class TicketSession(unittest.TestCase):
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-7", "API-7"], "both PRs of the ticket tell the one picked")
+
+    def test_tell_another_session_lists_every_session_of_yours_the_tickets_first(self):
+        """The maintainer (2026-10-08), on a PR tied to a session that said it was not its PR, while the one doing it
+        was on no branch of the ticket: "there's no tell another session". The menu lists the ticket's other sessions,
+        then the rest of yours, the most recent first; never one PR Watch started or a headless run."""
+        self.found += [session("API-9", "/work/api-3", since="2026-10-07T08:10:00Z"),
+                       session("WEB-3", "/work/web", since="2026-10-07T08:20:00Z"),
+                       session("pr-watch review", "/work/api", tmux="pr-watch-api-199", pr_watch=True),
+                       session("a build", "/work/api", headless=True)]
+        self.run_once(199)
+        card = self.card(199)
+        self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7"]))
+        self.assertEqual([one["name"] for one in card["rest"]], ["WEB-3", "API-9"],
+                         "another folder, another ticket: the most recent first")
+        self.assertEqual(set(card["rest"][0]), {"session", "name", "busy", "since", "asked"}, "the shape of `also`'s")
+
+    def test_with_no_other_session_on_the_ticket_one_of_another_ticket_and_folder_can_be_picked(self):
+        self.found = [self.found[0], session("WEB-3", "/work/web")]
+        self.run_once(199)
+        card = self.card(199)
+        self.assertEqual((card["state"], card["also"], [one["session"] for one in card["rest"]]),
+                         ("telling", [], ["id-WEB-3"]), "nobody else on the ticket: the menu still has one to pick")
+        with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-WEB-3", "WEB-3"),
+                             (True, "WEB-3 is the session from now on: every PR of ABC-120 tells it"))
+        self.run_once(199, T0 + timedelta(minutes=1))
+        self.run_once(200, T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent, ["API-12", "WEB-3", "WEB-3"], "told from then on, by every PR of the ticket")
+        card = self.card(199, T0 + timedelta(minutes=2))
+        self.assertEqual((card["name"], [one["name"] for one in card["also"]], "rest" in card),
+                         ("WEB-3", ["API-12"], False), "the one told before is in the menu now; nobody else: no rest")
+
+    def test_with_nobody_on_the_ticket_the_line_auto_fix_draws_still_lists_your_sessions(self):
+        self.found = [session("WEB-3", "/work/web")]
+        card = self.card(199)
+        self.assertEqual((card["state"], [one["name"] for one in card["rest"]]), ("none", ["WEB-3"]),
+                         "Auto-fix's starting line, which this becomes (bin/devstart.py), has the menu")
 
     def test_the_session_ending_says_so_once_and_asks(self):
         self.run_once(199)
@@ -284,11 +323,13 @@ class TicketSession(unittest.TestCase):
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12-after-clear")
 
     def test_the_phone_never_gets_what_you_typed(self):
-        tell = {"state": "telling", "name": "API-12", "asked": "fix it", "also": [{"name": "API-7", "asked": "x"}]}
+        tell = {"state": "telling", "name": "API-12", "asked": "fix it", "also": [{"name": "API-7", "asked": "x"}],
+                "rest": [{"name": "WEB-3", "asked": "y"}]}
         body = {"ok": True, "status": {"myPrs": [{"repo": "api", "thread": {"tell": tell}}, {"repo": "web"}]}}
         phone = minethread.mac_only(body, True)
         self.assertEqual(phone["status"]["myPrs"][0]["thread"]["tell"],
-                         {"state": "telling", "name": "API-12", "also": [{"name": "API-7"}]})
+                         {"state": "telling", "name": "API-12", "also": [{"name": "API-7"}],
+                          "rest": [{"name": "WEB-3"}]})
         self.assertIn("asked", body["status"]["myPrs"][0]["thread"]["tell"], "the Mac's answer is untouched")
 
 

@@ -20,6 +20,7 @@ import prwatch  # noqa: E402
 
 FOLDER = os.path.join("~", ".claude", "sessions")
 TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-watch starts: background.PREFIX
+LOGS = {}                                              # {(config folder, session id): its log}: found once
 
 
 def started(pids):
@@ -146,6 +147,12 @@ def claude_dir():
 
 
 def transcript(session):
-    """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None."""
-    found = glob.glob(os.path.join(glob.escape(claude_dir()), "projects", "*", glob.escape(f"{session}.jsonl")))
+    """The log Claude Code keeps of one session, <its config folder>/projects/<folder>/<session id>.jsonl, or None.
+    One found is kept while it is there: a search reads every project folder, and each card asks it of every session."""
+    key = (claude_dir(), session)
+    if key in LOGS and os.path.exists(LOGS[key]):
+        return LOGS[key]
+    found = glob.glob(os.path.join(glob.escape(key[0]), "projects", "*", glob.escape(f"{session}.jsonl")))
+    if found:
+        LOGS[key] = found[0]
     return found[0] if found else None

@@ -2,7 +2,8 @@
 """Your Claude sessions, from Claude Code's own session list (bin/presence.py): the repo and branch of each one's
 folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
 tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
-own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()).
+own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()),
+and all the others of yours are listed after the ticket's in "Tell another session…" (besides()).
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """
@@ -21,6 +22,7 @@ import sessionfile  # noqa: E402
 LOOK_FOR = 15                                          # s a folder's repo and branch are kept
 TAIL = 262144                                          # bytes of a session's log read for its latest request
 places = {}                                            # {folder: (when, (repo short name, branch))}
+REQUESTS = {}                                          # {log path: ((size, mtime), its latest request)}
 
 
 def branch_of(folder):
@@ -73,6 +75,13 @@ def elsewhere(config, repo_name, branch, found, look=None):
             for one in sorted(there, key=recent, reverse=True)]
 
 
+def besides(found, taken):
+    """Your running sessions (yours()) but those in `taken` (the ticket's), the most recent discussion first: "Tell
+    another session…" lists them after the ticket's, so a session of another ticket or folder can be picked."""
+    ids = {one["session"] for one in taken}
+    return sorted((one for one in yours(found) if one["session"] not in ids), key=recent, reverse=True)
+
+
 def yours(found):
     """The sessions of the list a person runs: never one pr-watch started (its reviews, its messenger, the runner's
     headless builds), each with its folder. found: presence.sessions(), or None."""
@@ -87,8 +96,14 @@ def prompt_text(entry):
 
 
 def asked(session):
-    """The first line of the latest request typed into a session (its log's last prompt), or ""."""
+    """The first line of the latest request typed into a session (its log's last prompt), or "". Read again only when
+    its log changed: every card's telling line asks it of each of your sessions."""
     path = presence.transcript(session) if session else None
+    return sessionfile.per_change(REQUESTS, path, latest_request, "")
+
+
+def latest_request(path):
+    """asked() of the log at `path`, read now."""
     for entry in reversed(sessionfile.tail(path, TAIL, (b'"user"',))):
         text = prompt_text(entry)
         if text:

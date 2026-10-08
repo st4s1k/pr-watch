@@ -1167,6 +1167,50 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("[told, tl.querySelectorAll('.tmenu').length]"), [[["switch", "s2"]], 0],
                          "a row picks it, and the menu closes")
 
+    def test_tell_another_session_shows_on_every_telling_line_and_lists_all_your_sessions(self):
+        """The maintainer (2026-10-08), on a card whose ⋯ had only Open terminal and End session, its PR tied to a
+        session that was not on it: "there's no tell another session". The menu is on every line, also with nobody
+        else on the ticket or nobody told; it lists the ticket's other sessions, then the rest of yours."""
+        page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.told = []; window.tl = document.createElement('div'); document.body.append(tl);
+          window.drawn = (state, more) => tellingUi.draw(tl, {when: () => '00:22', local: true, group: 'tell-api#90',
+            since: () => '25 min', onTell: (what, one) => told.push([what, one.session]),
+            tell: Object.assign({state, branch: 'feature/ABC-123', ticket: 'ABC-123', name: 'API-12', session: 's1',
+              busy: true, asked: 'fix the retry', told: null, also: [], rest: []}, more)}); 0""")
+        for state, more in (("telling", {}), ("off", {}), ("stopped", {}), ("no messaging", {}),
+                            ("ended", {"ended": {"name": "API-12", "at": "x"}}), ("starting", {}),
+                            ("started", {"ids": ["f1"]}), ("start failed", {"why": "no clone"})):
+            page.js(f"drawn({json.dumps(state)}, {json.dumps(more)}); 0")
+            self.assertEqual(page.js("tl.querySelectorAll('[data-tell-do=menu]').length"), 1, state)
+        page.js("""drawn('telling', {rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: 'tidy the login'},
+            {session: 's8', name: 'API-9', busy: true, since: null, asked: ''}]}); 0""")
+        self.assertEqual(page.js("tl.querySelectorAll('.tellalso').length"), 0, "nobody else on the ticket: no amber line")
+        page.js("tl.querySelector('[data-tell-do=menu]').click(); 0")
+        self.assertEqual(page.js("[...tl.querySelectorAll('.tmenu [role=menuitem]')].map(b => [b.textContent, b.title])"),
+                         [["WEB-3idle", 'Last asked: "tidy the login"'], ["API-9busy", ""]],
+                         "a session of another ticket and folder")
+        page.js("tl.querySelector('.tmenu [role=menuitem]').click(); 0")
+        self.assertEqual(page.js("[told, tl.querySelectorAll('.tmenu').length]"), [[["switch", "s9"]], 0],
+                         "picking it makes it the ticket's session")
+        page.js("""drawn('telling', {also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: ''}],
+            rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: ''}]});
+          tl.querySelector('[data-tell-do=menu]').click(); 0""")
+        self.assertEqual(page.js("[...tl.querySelectorAll('.tmenu [role=menuitem]')].map(b => b.dataset.session)"),
+                         ["s2", "s9"], "the ticket's first, then the rest")
+        page.js("tl.querySelector('[data-tell-do=menu]').click(); drawn('ended', {ended: {name: 'API-12', at: 'x'}}); 0")
+        self.assertIn("you open one on ABC-123 and pick it here", page.js("tl.querySelector('.tellwords').textContent"))
+        page.js("tl.querySelector('[data-tell-do=menu]').click(); 0")
+        self.assertEqual(page.js("[tl.querySelectorAll('.tmenu [role=menuitem]').length, "
+                                 "tl.querySelector('.tmenunone').textContent]"), [0, "No other Claude session of yours runs"])
+        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, rest: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
+        self.assertIn("until you pick the next one", page.js("tl.querySelector('.tellwords').textContent"),
+                      "one of another ticket counts as one to pick")
+        draws = page.js("tellingUi.draw(tl, {when: () => '', local: false, group: 'tell-api#91', tell: {state: 'telling', "
+                        "name: 'API-12', session: 's1', also: [], rest: [{session: 's9', name: 'WEB-3'}]}}); "
+                        "tl.querySelectorAll('[data-tell-do=menu]').length")
+        self.assertEqual(draws, 0, "the phone: no menu")
+        self.assertEqual(page.errors(), [])
+
     def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):
         """Item: "Merged PRs stay on the page for a day, in violet". Others' in the Merged list at the end of All (not
         in Quiet), yours in My PRs' last group Merged, folded: "#215 · sam · 14:41" and the repo in --merged, the title

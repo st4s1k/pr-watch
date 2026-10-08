@@ -46,7 +46,23 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in toolsloop.ts. Tests: three builds of one title whose text changes each time never stop; three with the same
    text stop as today.
 
-5. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+5. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+   "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
+   `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
+   denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
+   `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
+   ls-files -s runner/ship.py` says 100755.
+
+6. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+   "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
+   four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
+   rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
+   rules, card-structure, panel, …), and builders run no tests, so test_native's check only fires after the release. DECISIONS "PR Watch feels like a
+   Mac app": the rest has the arrow. Expected: ship.py refuses an item whose diff adds `cursor: pointer` under
+   dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
+   `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
+
+7. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -61,22 +77,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whose subject names a part ("<title before its colon>, part N:"). Tests: this item's text while part 2 builds;
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
-
-6. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
-   "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
-   `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
-   denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
-   `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
-   ls-files -s runner/ship.py` says 100755.
-
-7. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
-   "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
-   four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
-   rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
-   rules, card-structure, panel, …), and builders run no tests, so test_native's check only fires after the release. DECISIONS "PR Watch feels like a
-   Mac app": the rest has the arrow. Expected: ship.py refuses an item whose diff adds `cursor: pointer` under
-   dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
-   `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
 8. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6

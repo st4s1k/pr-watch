@@ -38,8 +38,8 @@ review", §11): the fix is folded into the PR's one commit with the same subject
    another toggle?", then "yes" to: no new switch. With Auto-push on, once the push is seen, your session posts its
    drafted reply to each comment that push fixed, through the same path as Post (once, the timed-out guard, the
    comment answered at once); the message names that command. The line reads "fixed, pushed 4a1b2c3 · replied". A
-   "not changed" reply keeps Post: a no to a teammate goes out only on your click. Off: Post as now. pr-watch and your
-   session never resolve a thread. Replaces "your session never posts or resolves it itself" for fixed comments
+   "not changed" reply keeps Post: a no to a teammate goes out only on your click. Off: Post as now. pr-watch never
+   resolves a thread; your session follows its own rules. Replaces "your session never posts or resolves it itself" for fixed comments
    (DECISIONS.md, teammates' comments).
 
 No personal or company strings: the code and the message never name ticket-workflow or a commit style.

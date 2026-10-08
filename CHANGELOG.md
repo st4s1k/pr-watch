@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A private review may list its own record folder
+- **Fixed** A private review on My PRs can now list the files in its record folder with `ls`. Before, Claude Code
+  refused it, so the review went on without the list of its earlier files.
+- **Changed** A private review session now starts with its record folder, `<state_dir>/self-review/<repo>`, as one of
+  its own folders. Claude Code runs a read-only command like `ls` only inside the session's own folders. Writing there
+  still needs its rule on the session's list, as before.
+
 ## v1.120.4 · 2026-10-08
 
 ### A failing-check pass no longer reads the PR back to check its words

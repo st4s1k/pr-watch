@@ -1215,6 +1215,9 @@ shipped is in `CHANGELOG.md`.
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on
   the Mac. The refused steps show in Errors, so a gap is seen and closed one command at a time.
+  Outside the session's folders, don't-ask mode refuses even a read-only command such as `ls`, whatever the list
+  says (Claude Code 2.1.294). So a folder the session must list joins its folders with `--add-dir`, as a private
+  review's record folder does (`selfreview.launch_flags()`); writing there still needs its rule on the list.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

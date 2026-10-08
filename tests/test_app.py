@@ -294,15 +294,16 @@ class Source(unittest.TestCase):
 
     def test_the_menu_bar_icon_says_shut_down_in_its_corner_and_greys_in_manual(self):
         """The maintainer: "when it is powered off or paused I want an appropriate icon in the menu bar, with an
-        indicator in the corner of the main icon". Shut down: a red power badge; Pause is gone, and Manual only greys
-        the icon (no badge: the plainer of the two); a critical error keeps its red dot top right, also with a badge. Their colours stay in both menu bars
+        indicator in the corner of the main icon". Shut down: a red power badge; the Pause button is gone, and Manual
+        only greys the icon (no badge: the plainer of the two), as does the pause while GitHub or Claude can't be
+        reached (v1.115.0), which the tooltip names; a critical error keeps its red dot top right, also with a badge. Their colours stay in both menu bars
         (not a template), the glyph follows the menu bar's text colour, never the theme; the tooltip says the state."""
         menu = self.method("rebuildMenu")
         for line in ('let badge: MenuBadge? = off ? .off : nil',
-                     "let grey = summary == nil || off || summary?.manual == true",
+                     "let grey = summary == nil || off || summary?.manual == true || summary?.paused == true",
                      "status.button?.appearsDisabled = grey && icon.isTemplate",
                      '.foregroundColor: NSColor.secondaryLabelColor', "status.button?.title = number",
-                     'let state = off ? "shut down" : nil',
+                     'let state = off ? "shut down" : summary?.paused == true ? "paused: can\'t reach GitHub or Claude" : nil',
                      'summary?.since.map { " since \\($0)" }'):
             self.assertIn(line, menu)
         start = self.swift.index("func menuBarIcon(")
@@ -312,7 +313,9 @@ class Source(unittest.TestCase):
                      "NSColor.labelColor.withAlphaComponent(grey ? 0.45 : 1)"):
             self.assertIn(line, icon)
         self.assertNotIn("NSApp.appearance", self.swift, "the icon follows the menu bar, never the dashboard's theme")
-        self.assertNotIn("paused", self.swift, "Pause is gone: no paused badge, no Pause menu item")
+        self.assertIn("enum MenuBadge { case off }", self.swift, "the pause has no badge: it only greys")
+        for gone in ("pauseOrResume", '"Pause"', '"Resume"'):
+            self.assertNotIn(gone, self.swift, "the Pause button is gone: no Pause or Resume menu item")
         self.assertIn("let since: String?", self.swift)
 
     def test_the_icon_reads_the_state_again_at_once_after_a_press(self):

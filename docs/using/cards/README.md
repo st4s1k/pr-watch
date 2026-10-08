@@ -61,15 +61,15 @@ in **Merged today**, the list at the end of All (and of a repo's tab, its own), 
 each, newest first: the repo, the title (it opens the PR on GitHub), then *"#75 · sam · 14:41"*: its number, who
 merged it (**you** for you) and when. What merged before today folds under *"2 more from yesterday"*. No Review now,
 no queue, no channel: a merged PR never starts a review and never notifies. The same repos as the open cards; your
-own go to My PRs' **Merged** group instead, a folded card each, with the same buttons.
+own go to the same list at the end of My PRs instead. Each list's buttons act on its own lines only.
 
 Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
 
 - **×** takes it off this page at once and for good, also after a restart. Nothing changes on GitHub.
-- **Delete branch** (on a card: **Delete remote branch**), red, on the Mac only: asks first, *"Delete
+- **Delete branch**, red, on the Mac only: asks first, *"Delete
   feature/export on GitHub?"*, Cancel focused. It deletes the branch on GitHub only; your local branch and the PR
   stay. Commits pushed to the branch after the merge are named in the question, and the button says so (*"Delete
-  branch · 2 new commits"*). Done, its buttons say **branch deleted** instead (a card says it always); so does
+  branch · 2 new commits"*). Done, its buttons say **branch deleted** instead; so does
   a branch deleted elsewhere. Not offered for a fork's branch, nor while an open PR
   is on it, based on it or opened from it (GitHub would close that PR): the button is greyed and its hover names
   that PR, and Delete asks GitHub again before it deletes. GitHub refusing (no

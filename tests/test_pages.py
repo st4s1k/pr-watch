@@ -4481,7 +4481,7 @@ class Pages(unittest.TestCase):
 
         real = self.page()                                # real PRs, a line, a merged one and Recent: no example anywhere
         real.js("load = async () => {}; state.background = Object.assign({}, state.background, {running: ['api#214']});"
-                " state.merged = {keep: 86400, mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
+                " state.merged = {mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
                 " render(); startTour()")
         for part in (0, 1):
             real.js(f"tourBegin({part})")
@@ -7398,7 +7398,7 @@ class Pages(unittest.TestCase):
         page.js(f"{go}('#api/199')")                       # one of yours, named as the review's notes name it
         self.assertEqual(page.wait("document.querySelector('#mine-api-199.lit') && tab"), ":mine", "on My PRs")
         self.assertEqual(page.js("location.hash"), "#my-prs")
-        page.js("state.merged = {keep: 86400, mine: [], prs: [mergedUi.fixture({number: 4100, url:"
+        page.js("state.merged = {mine: [], prs: [mergedUi.fixture({number: 4100, url:"
                 f" 'https://github.com/acme/api/pull/4100', mergedAt: new Date().toISOString()}})]}}; {go}('#api/4100')")
         self.assertEqual(page.wait("document.querySelector('#merged-api-4100.lit') && tab"), "api", "its Merged line")
         self.assertEqual(page.js("document.querySelectorAll('.cardgone').length"), 0)

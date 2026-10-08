@@ -2,7 +2,7 @@
 Merged list at the end of All and yours for My PRs, newest first, each with who merged it and what its branch allows:
 
     byYou        you merged it (the list says "you" for the login)
-    branchState  "there": Delete remote branch is offered; "deleted": gone on GitHub (here or elsewhere); "fork": it
+    branchState  "there": Delete branch is offered; "deleted": gone on GitHub (here or elsewhere); "fork": it
                  lives in another repo, never offered; "used": an open PR is based on it or opened from it (GitHub
                  would close that PR), not offered, usedBy names it
     usedBy       the open PRs on its branch, by number: based on it (any card), opened from it (yours: only your
@@ -31,7 +31,7 @@ def open_on(open_repos):
 
 
 def branch_state(pr, marked, used):
-    """What its branch allows (module docstring): the card and Delete remote branch go by it."""
+    """What its branch allows (module docstring): the line and Delete branch go by it."""
     if pr.get("fork"):
         return "fork"
     if marked.get("deleted") or not pr.get("branchThere"):
@@ -40,10 +40,10 @@ def branch_state(pr, marked, used):
 
 
 def cards(host, config, open_repos):
-    """{"prs": others' merged PRs, "mine": yours, newest merged first (module docstring); "keep": merged_keep}."""
+    """{"prs": others' merged PRs, "mine": yours, newest merged first (module docstring)}."""
     seconds = read.keep(config)
     if not seconds:
-        return {"prs": [], "mine": [], "keep": 0}
+        return {"prs": [], "mine": []}
     state_dir, edge = config["state_dir"], host.clock() - timedelta(seconds=seconds)
     me = {repo["name"]: repo.get("me") for repo in config.get("repos") or []}   # the watched repos, your login in each
     still_open = {f"{repo['name']}#{pr['number']}" for repo in open_repos
@@ -58,5 +58,4 @@ def cards(host, config, open_repos):
         shown.append(dict(pr, branchState=state, usedBy=used, refused=None if state == "deleted" else marked.get("refused"),
                           byYou=bool(pr.get("mergedBy")) and pr.get("mergedBy") == me[pr["repo"]]))
     shown.sort(key=lambda pr: pr["mergedAt"], reverse=True)
-    return {"prs": [pr for pr in shown if not pr.get("mine")], "mine": [pr for pr in shown if pr.get("mine")],
-            "keep": seconds}
+    return {"prs": [pr for pr in shown if not pr.get("mine")], "mine": [pr for pr in shown if pr.get("mine")]}

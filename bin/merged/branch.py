@@ -1,8 +1,8 @@
-"""Delete remote branch on a merged PR's card: its head branch deleted on GitHub, nothing else (your local branch
+"""Delete branch on a merged PR's line: its head branch deleted on GitHub, nothing else (your local branch
 and the PR stay). Only a branch of the PR's own repo, still there, that no open PR is based on or opened from (GitHub
 would close that PR): those are asked of GitHub first, two reads. Then one call to the refs API, a write, never tried
-again once it reached GitHub (core/github.py). A refusal (no right, a protected branch) is said on the card and is one record in
-the Errors panel."""
+again once it reached GitHub (core/github.py). A refusal (no right, a protected branch) is said on its line and is one
+record in the Errors panel."""
 import sys
 import urllib.parse
 
@@ -32,7 +32,7 @@ def deleted(host, state_dir, key, pr):
 
 
 def delete(host, state_dir, key, pr):
-    """(status, answer) for Delete remote branch on the merged PR `pr`, its key "<repo>#<number>": {"ok",
+    """(status, answer) for Delete branch on the merged PR `pr`, its key "<repo>#<number>": {"ok",
     "message"}."""
     repo = next((entry for entry in host.config().get("repos") or [] if entry["name"] == pr.get("repo")), None)
     if not repo:
@@ -65,5 +65,5 @@ def delete(host, state_dir, key, pr):
                              "GitHub, or ask someone who may.", state_dir=state_dir, repo=repo["name"])
         return 502, {"ok": False, "message": f"{branch} not deleted: {text}"}
     deleted(host, state_dir, key, pr)
-    host.log(state_dir, f"{key}: deleted its merged branch {branch} on GitHub (Delete remote branch)")
+    host.log(state_dir, f"{key}: deleted its merged branch {branch} on GitHub (Delete branch)")
     return 200, {"ok": True, "message": f"Deleted {branch} on GitHub"}

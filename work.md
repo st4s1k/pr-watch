@@ -111,7 +111,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
-   sketch. Item 8 makes Usage about 4 lines shorter, so the hole would grow to about 8.
+   sketch. "The usage card reads as two lines of one shape" makes Usage about 4 lines shorter, so the hole would grow to about 8.
 
    ```
    ┌ IN FLIGHT ──────────────────┐ ┌ TESTS JOB ──────┐
@@ -130,7 +130,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    rows: 3). Expected, wide: the side column is Tests job, Usage, Released; Released shows as many releases as reach
    the bottom of the left column (In flight and Bugs in flight, with what they show now), never fewer than 3, no blank
    rows; its ▲ ▼ and the scroll (clampTop, the wheel, the keys) use that count. Waiting alone across the full width
-   under Queue and Bugs. Narrow: one column as today. Item 10 (the queue dropdowns, "fit") counts rows the same way:
+   under Queue and Bugs. Narrow: one column as today. "Each queue card has a dropdown" (its "fit") counts rows the same way:
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 

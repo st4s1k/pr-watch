@@ -36,6 +36,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in the message, or one more than 5 h away: 30 min as today. Tests: "resets 8:50pm (Europe/Chisinau)" at 20:26
    waits until 20:51; a reset time past midnight; a message with no time waits 30 min.
 
+4. **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* On 2026-10-08 the build of "One look across the
+   app: each section one surface, PRs as rows, slim switches." ran `pictures/shoot.py --scan` in Light and Spring
+   Night. It stopped with "TypeError: Cannot read properties of null (reading '0')". Why: SCAN_JS's `parse()` reads
+   only `rgb()` and `rgba()`, and Chrome reports a `color-mix()` as `color(srgb 0.9 0.9 0.9)`: the new look's title
+   colour and tab count. Expected: `parse()` also reads `color(srgb r g b / a)`, its channels 0 to 1; a colour it
+   cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
+   page whose text colour is a `color-mix()` scans and gets its contrast.
+
 
 ## Done
 

@@ -7,7 +7,8 @@ from core import clock  # noqa: E402
 
 
 def one_line(text, limit=300):
-    """An error text on one line (gh prints hints on extra lines; a log keeps one line per entry)."""
+    """An error text on one line (gh prints hints on extra lines; a log keeps one line per entry).
+    limit None: the whole text."""
     return " ".join(str(text).split())[:limit]
 
 

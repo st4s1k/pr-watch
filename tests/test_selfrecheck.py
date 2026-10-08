@@ -18,6 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
 import selfcarry  # noqa: E402
+import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
@@ -194,6 +195,23 @@ class SelfStart(Base):
         self.assertEqual(started["pass"], "full")
         self.assertIn("one marked done, not relevant or left as is is settled: never raise it again as a new finding", said)
         self.assertNotIn("left on purpose", said)
+
+    def test_each_earlier_finding_prints_whole_however_long(self):
+        """Bug: self-start cut each earlier finding at 160 characters with no mark of the cut, so the session read half
+        a finding and thought it whole (trading PR 190's f1 ended at "so a reviewer")."""
+        long = ("The retry loop never stops when the upload answers 503,\nso a reviewer who reads only the handler "
+                "thinks it bounded; the bound lives in the caller, which the PR removed, and nothing else stops it "
+                "now, so one bad upload holds a worker for good.")
+        whole = " ".join(long.split())
+        self.assertGreater(len(whole), 160)
+        code = {"id": "f1", "file": "src/retry.py", "line": 4, "problem": long, "mark": ""}
+        text = {"id": "f2", "where": "description", "problem": long, "mark": "not relevant"}
+        self.reviewed(findings=[code, text])
+        said, _ = self.start()
+        self.assertIn(f"  f1 src/retry.py:4 open {whole}\n", said)
+        self.assertIn(f"  f2 the PR description not relevant {whole}\n", said)
+        kept = selfdescribe.start_lines({"head": OLD, "findings": [code, text]}, PR, selfstart.finding_line)
+        self.assertEqual(kept[-1], f"  f1 src/retry.py:4 open {whole}", "a short pass on the text lists them alike")
 
     def test_after_pr_watchs_rebase_its_own_line_says_what_to_read(self):
         rebase = {"from": OLD, "to": NEW, "main": "5" * 40, "base": "main", "oldBase": "6" * 40}

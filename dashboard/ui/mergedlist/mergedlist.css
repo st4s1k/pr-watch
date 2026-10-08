@@ -1,9 +1,10 @@
-/* The Merged list at the end of All (ui/mergedlist/mergedlist.js): a box, a heading with Clear all, one line per merged
-   PR; Delete branch shows on a line's hover or focus. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
-   before Safari 16.5 */
+/* The Merged list at the end of All and of My PRs (ui/mergedlist/mergedlist.js): a box, a heading with Clear all, one
+   line per merged PR; Delete branch shows on a line's hover or focus. Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mergedlist { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l);
     padding: var(--space-s) var(--space-s) var(--space-xs); container-type: inline-size; }
+  .band.mine > .band.mergedlist { margin-top: var(--space-m); }   /* yours: last in My PRs' band */
   .mergedlist .mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-m);
     padding: 0 var(--space-xs) var(--space-xs); }
   .mergedlist .mhead h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
@@ -33,4 +34,5 @@
   .mergedlist details.molder > summary::after { content: "›"; display: inline-block; margin-left: 5px; transition: transform .15s; }
   .mergedlist details.molder[open] > summary::after { transform: rotate(90deg); }
   @container (min-width: 560px) { .mrow .mrepo { min-width: 7.5em; } }   /* the titles line up, where there is room */
+  .merged-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

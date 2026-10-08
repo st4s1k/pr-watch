@@ -2,7 +2,7 @@
 
     {"<repo name>#<number>": {"mergedAt": when it merged (the mark goes with it),
                               "removed": when × took it off the page,
-                              "deleted": when Delete remote branch deleted its branch,
+                              "deleted": when Delete branch deleted its branch,
                               "refused": what GitHub answered when it refused to}}
 
 Written by the dashboard, one writer at a time; the watcher's check drops the marks of PRs merged long ago."""

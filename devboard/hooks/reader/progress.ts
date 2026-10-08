@@ -24,6 +24,7 @@ import { sessions } from './sessions.ts'
 import { readSettings } from './sessionsettings.ts'
 import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
+import { notes, SLEEP_FILE } from './sleep.ts'
 import { costs, stuck } from './stuck.ts'
 import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
@@ -141,7 +142,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   }
   data.suite_minutes = suiteMinutes(log)
   data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
-  const watch = { held: !!data.pause, watched: data.watchdog.running }   // a stuck stage's words (reader/stuckstage.ts)
+  const watch = { held: !!data.pause, watched: data.watchdog.running,   // a stuck stage's words (reader/stuckstage.ts),
+    asleep: notes((await io.read(f.at(SLEEP_FILE))) ?? '') }   // the Mac's sleep not counted
   const lock = ((await io.read(f.at('.ship.lock/pid'))) ?? '').trim()   // the other runner's turn to push and release
   data.flight = await flight(io, items, { ...data, ...watch, testing: test, building: build, ship: data.ship,
     rerunning: data.rerunning ?? null, releasing: data.releasing ?? null, waiting: data.waiting ?? null,

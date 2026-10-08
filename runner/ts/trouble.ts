@@ -1,10 +1,12 @@
 // What went wrong in a lane, from its own lines in queue.log and its processes (the maintainer, 2026-10-08: "fixing is
 // your responsibility, or rather orchestrators responisiblity"): a stop that is not the maintainer's, a release that
 // failed, a stage or session stuck (devboard/hooks/reader/hang.ts's rule: past three times its usual time, at least
-// 10 min, no new line from the lane, no new step from the session). Pure: what the watchdog sees comes in as a Look.
+// 10 min, no new line from the lane, no new step from the session, the Mac's sleep not counted). Pure: what the
+// watchdog sees comes in as a Look.
 import { stamp } from '../../devboard/hooks/reader/clock.ts'
 import { lastAt, newest, sessionMinutes, shipStage, stuck, usuals, waits } from '../../devboard/hooks/reader/hang.ts'
 import type { Steps } from '../../devboard/hooks/reader/hang.ts'
+import type { Note } from '../../devboard/hooks/reader/sleep.ts'
 import { labels, shipRun, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { parse, suiteMinutes } from '../../devboard/hooks/reader/testsjob.ts'
 import type { Lane } from './watchlanes.ts'
@@ -19,6 +21,7 @@ export type Look = {
   theirLock: boolean                                // the other runner holds the ship lock: its turn to push and release
   lock: string                                      // what holds the ship lock (pid · command), '' when nothing does
   steps: Steps                                      // each of its sessions' newest step, by its label (<answer>.live)
+  asleep: Note[]                                    // the Mac's sleep, noted at each look, the newest now (sleep.ts)
 }
 
 // A stage or session stuck: since when, what it usually takes, the commit its ship ships, what tells this one from
@@ -105,9 +108,10 @@ function running(lane: Lane, k: Look): Stuck[] {
 // Its newest sign of life: its lane's newest line, or its session's newest step
 export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step)
 
-// The lane's stage or session stuck now, null when none is: a session whose steps go on is not
+// The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only
+// waited for the Mac to wake
 export const stuckIn = (lane: Lane, k: Look): Stuck | null =>
-  running(lane, k).find((r) => stuck(k.now, r.since, lifeOf(r, k), r.usual)) ?? null
+  running(lane, k).find((r) => stuck(k.now, r.since, lifeOf(r, k), r.usual, k.asleep)) ?? null
 
 // The processes of the lane, for the doctor: pid, how long it runs, its command's start
 export const procsOf = (k: Look) => k.table.filter((p) => k.tree.has(p.pid))

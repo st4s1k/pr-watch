@@ -3,7 +3,9 @@
 // starts again (first the commit the doctor names); the maintainer's stop or an empty queue is no trouble; a failed
 // release, fixed and cut again in its lane; a Check stuck at 4 h, its hung process ended by the doctor, else the lane
 // restarted with its build shipped first (its STOP file kept), one doctor only though ps's time moves; a 4th in 12 h
-// left for the maintainer; a build whose session's steps go on is no hang, its steps stopped it is; the usage limit
+// left for the maintainer; a build whose session's steps go on is no hang, its steps stopped it is; a suite the Mac
+// slept through is no hang (the Mac's sleep noted at each look, in state/.mac-sleep; a failed reading keeps the notes),
+// one that hangs after a night asleep is stuck for its time awake; the usage limit
 // is no try; a step by hand holds the doctor back; a lane gone with no word
 // starts again (never one turned off, nor one the maintainer stopped, whatever came after); its code changing starts
 // the watchdog again; Stop ends it. What a lane's trouble is: trouble.test.mjs. The bash side:
@@ -95,7 +97,7 @@ test('a Check at 4 h is stuck: one doctor ends its hung process', async () => {
   }] })
   assert.equal(await lookOnce(w), true)
   assert.deepEqual(w.tasks, ['doctor'])
-  assert.ok(w.prompts[0].includes("the bug runner's Check is stuck: it runs 4 h (usually under 1 min)"))
+  assert.ok(w.prompts[0].includes("the bug runner's Check is stuck: it runs 4 h awake (usually under 1 min)"))
   assert.ok(w.prompts[0].includes('102 · 240 min · node --no-warnings /t/runner/ts/cli.mjs ship 3cf1224abcdef'))
   assert.deepEqual(w.said, ['watchdog: the bug runner Check stuck 4 h (usually under 1 min): a doctor session is on it',
     'watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 102); the bug runner ships it again'])
@@ -265,7 +267,7 @@ test("a build whose session's steps go on is no hang, though its lane wrote no l
     assert.deepEqual([w.tasks, w.said], [[], []])
     const hung = watchWorld({ ...building, steps: live(18), results: [{ result: 'READY - doctor · ended the hung test' }] })
     assert.equal(await lookOnce(hung), true)
-    assert.ok(hung.prompts[0].includes("the runner's Build is stuck: it runs 18 min (usually 6 min), no new line or step from it"))
+    assert.ok(hung.prompts[0].includes("the runner's Build is stuck: it runs 18 min awake (usually 6 min), no new line or step from it"))
   })
 
 test('a build whose steps went on after its doctor gets a doctor again when they stop again; never a restart', async () => {
@@ -287,4 +289,32 @@ test('a build whose steps went on after its doctor gets a doctor again when they
   steps['/t/sessions/1-build.txt'] = live(20)['/t/sessions/1-build.txt']   // they stop again
   assert.equal(await lookOnce(w), true)
   assert.deepEqual([w.tasks, w.killed], [['doctor', 'doctor'], []])
+})
+
+test("the Mac's sleep is noted at each look; a suite 52 min old that slept 48 of them gets no doctor, awake it does", async () => {
+  const suite = { alive: ['pr-watch-tests'], panes: { 'pr-watch-tests': ['100'] },
+    lines: [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(385, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+      ago(384, 'tests v1.79.0: passed'), ago(52, 'tests v1.80.0: the full suite, beside the builds')],
+    files: { '.mac-sleep': `${NOW - 53 * 60} 600\n${NOW - 49 * 60} 600\n` } }
+  const slept = watchWorld({ ...suite, asleep: 600 + 48 * 60 })
+  assert.equal(await lookOnce(slept), false)
+  assert.equal(slept.read('.mac-sleep'), `${NOW - 53 * 60} 600\n${NOW - 49 * 60} 600\n${NOW} ${600 + 48 * 60}\n`)
+  const awake = watchWorld({ ...suite, asleep: 600, results: [{ result: 'READY - doctor · ended the hung test' }] })
+  assert.equal(await lookOnce(awake), true)
+  assert.deepEqual([awake.tasks, awake.read('.mac-sleep')], [['doctor'], `${NOW - 53 * 60} 600\n${NOW} 600\n`])
+  const known = `${suite.files['.mac-sleep']}${NOW - 60} ${600 + 48 * 60}\n`   // noted a minute ago
+  const unread = watchWorld({ ...suite, files: { '.mac-sleep': known }, asleep: null })   // Python failed: the notes stay
+  assert.equal(await lookOnce(unread), false)
+  assert.equal(unread.read('.mac-sleep'), known)
+})
+
+test('a suite that hangs 50 min after 6 h asleep is stuck for its 50 min awake, in its line and its prompt', async () => {
+  const w = watchWorld({ alive: ['pr-watch-tests'], panes: { 'pr-watch-tests': ['100'] },
+    lines: [ago(500, 'tests v1.79.0: the full suite, beside the builds'), ago(485, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+      ago(484, 'tests v1.79.0: passed'), ago(410, 'tests v1.80.0: the full suite, beside the builds')],
+    files: { '.mac-sleep': `${NOW - 411 * 60} 600\n${NOW - 405 * 60} 600\n${NOW - 45 * 60} ${600 + 360 * 60}\n` },
+    asleep: 600 + 360 * 60, results: [{ result: 'READY - doctor · ended the hung test' }] })
+  assert.equal(await lookOnce(w), true)
+  assert.ok(w.prompts[0].includes("the tests job's suite is stuck: it runs 50 min awake (usually 15 min)"))
+  assert.ok(w.said.includes('watchdog: the tests job suite stuck 50 min (usually 15 min): a doctor session is on it'))
 })

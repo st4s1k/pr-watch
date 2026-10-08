@@ -1,8 +1,8 @@
 // A stage stuck and the ship that runs (reader/hang.ts, stuckstage.ts, shipping.ts): a ship process with no log line
 // shows its Check running since it started, never an older ship's; a Check at 4 h is stuck, amber with its usual time
 // and the watchdog (on it, or gave up); a Release within its usual time is not, nor one waiting for its turn at the
-// ship lock, nor a fix session while paused; a build past three times its usual; the watchdog's "unstuck" line for an
-// hour. Made-up lines and git answers only.
+// ship lock, nor a fix session while paused; a build past three times its usual, not when the Mac slept most of it,
+// its time awake when it did; the watchdog's "unstuck" line for an hour. Made-up lines and git answers only.
 import { expect, test } from 'claude-code/testing'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
@@ -68,12 +68,16 @@ test('once the watchdog gave up on it, the stuck stage says so', async () => {
     gaveUp(said('a doctor session is on it'), 'the bug runner'), gaveUp([], 'the runner')]).toEqual([true, false, false])
 })
 
-test('a build past three times its usual time is stuck, not while the sessions are held', async () => {
+test('a build past three times its usual time is stuck, not while the sessions are held nor the Mac slept', async () => {
   const b: Building = { item: 'Fix the hang.', minutes: 130, seconds: 7800, note: '', label: 'build', cost: 1, expected: 30 }
   const log = [at('09:50', 'start: Fix the hang.')]
   expect((await flight(io(), log, input({ building: b })))?.stages[0]).toMatchObject({ stuck: true, unit: '2 h 10 min',
     detail: '(usually 30 min) · the watchdog is on it' })
   expect((await flight(io(), log, input({ building: b, held: true })))?.stages[0]?.stuck).toBeUndefined()
+  const asleep = [{ at: new Date(2026, 9, 7, 9, 55).getTime() / 1000, slept: 0 }, { at: NOW.getTime() / 1000, slept: 6000 }]
+  expect((await flight(io(), log, input({ building: b, asleep })))?.stages[0]?.stuck).toBeUndefined()   // 100 min asleep
+  const longer = [at('08:00', 'start: Fix the hang.')]                          // 4 h, 100 min of them asleep: stuck awake
+  expect((await flight(io(), longer, input({ building: b, asleep })))?.stages[0]).toMatchObject({ stuck: true, unit: '2 h 20 min' })
 })
 
 test("the watchdog's unstuck line, for an hour; times in hours and minutes", () => {

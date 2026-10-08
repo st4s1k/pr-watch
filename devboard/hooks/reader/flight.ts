@@ -7,6 +7,7 @@ import { stepsBy } from './hang.ts'
 import type { Io } from './io.ts'
 import { startItem } from './lanes.ts'
 import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
+import type { Note } from './sleep.ts'
 import { markStuck, stuckStage } from './stuckstage.ts'
 import { plain } from './text.ts'
 
@@ -17,6 +18,7 @@ export type FlightInput = {
   build_minutes?: number
   held?: boolean; watched?: boolean                 // the Claude sessions are held (a pause); the watchdog runs
   gaveUp?: boolean; theirLock?: boolean             // it gave up on a stuck stage here; the other runner holds the ship lock
+  asleep?: Note[]                                   // the Mac's sleep, as the watchdog noted it (reader/sleep.ts)
 }
 
 // This lane's runner sessions (the feature runner's lane is '')
@@ -120,8 +122,9 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
   if (!isShipping && !b) return null
   const subject = isShipping ? await shipped(io, log, d, push, release) : building(b!, io.now, push, release)
   const steps = stepsBy(ownSessions(d).map((r) => ({ label: r.label, steps: r.steps || [] })), io.now)   // signs of life
-  const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock, steps)
-  if (stuck) markStuck(subject.stages, stuck, io.now, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
+  const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock, steps,
+    d.asleep)
+  if (stuck) markStuck(subject.stages, stuck, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
   const [size, kind] = await sizeKind(io, subject.item, subject.commit, d.folder || 'pr-watch-dev')
   let next: Flight['next'] = null
   if (isShipping && b) next = { state: 'building', item: plain(b.item), minutes: b.minutes, expected: b.expected ?? null }

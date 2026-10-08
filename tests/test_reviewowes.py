@@ -4,7 +4,6 @@ session's answer owed: "I see yellow and red, and I don't see anybody fixing it"
 tmux's answers given, the clock fixed."""
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,6 +17,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import answerclock  # noqa: E402
 import background  # noqa: E402
+import launches  # noqa: E402
 import prwatch  # noqa: E402
 import reviewowes  # noqa: E402
 import rogue  # noqa: E402
@@ -31,7 +31,6 @@ NAME, REOPENED = sessionend_tests.NAME, sessionend_tests.NAME + background.REOPE
 ASKED = "Agreed, fixed locally and staged: can you read it?"
 OVER = ("api PR 215: private review session ended: its 30 min open for questions are over "
         "(tmux pr-watch-api-215)")
-CLAUDE = "/usr/local/bin/claude"
 
 
 def stamp(text):
@@ -87,19 +86,10 @@ class Owes(sessionend_tests.Finished):
 
     def start(self, **entry):
         """api #215's next private pass started as session s-2: the prompt it got."""
-        calls = []
-
-        def tmux(*args, server=None):
-            calls.append(args)
-            return subprocess.CompletedProcess(args, 0, "", "")
-        with mock.patch.object(background, "tmux", side_effect=tmux), \
-                mock.patch.object(background, "tool", return_value=CLAUDE), \
-                mock.patch.object(background.claudelogin, "ready", return_value=(True, "")), \
-                mock.patch.object(background.jobfiles, "link", return_value=os.path.join(self.state, "bin")):
-            background.start(self.config, self.config["repos"][0], dict({"pr": 215, "private": True}, **entry),
-                             self.state, stamp(sessionend_tests.NEXT_TURN), "s-2")
-        args = next(call for call in calls if call[0] == "new-session")
-        return args[args.index(CLAUDE) + 1]
+        args = launches.new_session(self.config, self.config["repos"][0], dict({"pr": 215, "private": True}, **entry),
+                                    self.state, stamp(sessionend_tests.NEXT_TURN), "s-2",
+                                    os.path.join(self.state, "bin"))
+        return args[args.index(launches.CLAUDE) + 1]
 
     def test_a_description_pass_started_with_one_owed_lists_it_in_its_start_lines(self):
         """The incident: your session's answer was typed into the review's window, then a pass on the edited

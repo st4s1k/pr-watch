@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.19 · 2026-10-09
 
 ### My PRs say what each PR waits for, and Settings looks like the page
 - **Changed** An opened row of **My PRs** starts with one sentence. It says what the PR waits for, on whom, and how

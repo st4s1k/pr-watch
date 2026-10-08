@@ -4174,14 +4174,14 @@ class Pages(unittest.TestCase):
         reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour", ready="!document.getElementById('tour').hidden")
         steps = page.js("TOUR.map(part => part.filter(step => !step.settings).map(step => [step.title, step.menu || step.example ? tourHas(step) && 1 : tourTargets(step).length]))")
-        self.assertEqual([len(part) for part in steps], [10, 15])
+        self.assertEqual([len(part) for part in steps], [10, 16])
         for title, found in steps[0] + steps[1]:
             with self.subTest(step=title):
                 self.assertGreater(found, 0, "no element on the page, nor its example")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
         parts = ["#chip", "#everyBtn", "#powerBtn", "#runBtn", "#bellBtn", "#autoSw", "#everyMenu .pm-hours", "#tabs",
                  '[data-tab=":mine"]', "#needsYou .needsyou", "#logsBtn", "#checkUpd", "#activityBtn", "#sessionsBtn", "#errorsBtn", "#versionBtn",
-                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2"]
+                 "#coffeeBtn", "#themeBtn", "#gearBtn", "#repoList", "#timeline", "#prs .card", "#prs .band > h2", "#prs .roundnext"]
         self.assertEqual(page.js("(parts => { const lit = TOUR.flat().flatMap(s => [].concat(s.at, s.or || []));"
                                  " return parts.filter(p => !lit.includes(p)); })(%s)" % json.dumps(parts)), [])
         self.assertEqual(page.js("TOUR.flat().filter(s => /guard|\\bhold/i.test(s.title + ' ' + s.text)).map(s => s.title)"), [])
@@ -4204,11 +4204,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW), [False, "Settings · 13 of 13", "Tour, setup, Uninstall.", "Done", False, False])
         page.click("#tourMore")
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "More is on the page: Settings closes")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 15", "Notifications."])
-        for _ in range(14):
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 16", "Notifications."])
+        for _ in range(15):
             page.key("ArrowRight", 39)
             self.assertEqual(page.js(lit), [True, True, True], page.js("$('tourTitle').textContent"))
-        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 15 of 15", "Support.", "Done", True])
+        self.assertEqual(page.js(self.TOUR_NOW)[1:5], ["More · 16 of 16", "Support.", "Done", True])
         page.js("tourBegin(1)")
         page.key("ArrowLeft", 37)
         self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["Settings · 13 of 13", "Tour, setup, Uninstall."], "Back from More: the last essential, in Settings")
@@ -4233,7 +4233,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(self.TOUR_NOW)[:2], [False, "1 of 10"])
         self.assertFalse(page.js("$('settings').classList.contains('open')"), "Settings closes first")
         page.js("tourBegin(1)")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 13", "One tab per repo."], "Notifications and Working hours not shown: skipped")
+        self.assertEqual(page.js(self.TOUR_NOW)[1:3], ["More · 1 of 14", "One tab per repo."], "Notifications and Working hours not shown: skipped")
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colours = page.js("[...document.querySelectorAll('#tourCard .count, #tourCard p, #tourCard button:not(.primary)')].map(e =>"

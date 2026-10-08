@@ -1640,6 +1640,17 @@ shipped is in `CHANGELOG.md`.
   PR (an error, an update) keeps its own target. The page grows about 3 KB (ui/cardfocus/): dashboard_bytes raised.
   Why: the layouts investigation (2026-10-03): the click went to GitHub and skipped the app's verdict; the
   maintainer (2026-10-08) picked it, then "yes" to the mockup's panel 1.
+- **Next goes through the PRs that wait for you one at a time, on the same cards: Ready for your approval, then Your
+  turn, each oldest first.** No new view. The order is counted when the round starts. Before a round, the first card
+  of that order and a card a notification opened show "1 of 5" and Next ›. In a round only its card has them, lit,
+  with Skip and Open on GitHub beside its own buttons; "then Your turn" names the band that comes next. Next and Skip
+  change nothing on GitHub. A PR that leaves the two bands before its turn is passed over; a new one joins the end;
+  the round's own card leaving after your Approve or Review now moves the light on by itself. Only what the server
+  took counts. After the last: "Nothing left", "5 of 5: 2 approved, 1 reviewed, 2 skipped", where the skipped ones
+  are now, and Back to the list. Choosing All or a repo's tab ends a round; My PRs keeps it. The page grows about
+  14 KB (ui/nextround/): dashboard_bytes raised.
+  Why: the layouts investigation (2026-10-03), "Unanimous" 2; the maintainer (2026-10-08) picked it, then "yes" to
+  the mockup's panel 2 (layouts-picked).
 
 ## How we build
 

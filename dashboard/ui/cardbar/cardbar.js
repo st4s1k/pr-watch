@@ -1,19 +1,21 @@
 // ---------- a PR card's controls in one bar on top, under its title and fact lines ----------
 // Left: its switches (a My PRs card's Auto-fix and Auto-push); right: its main button (Review now, Go first, Stop,
-// Approve), Copy all as prompt, and ⋯, a menu of the rare ones (Open or Reopen terminal, Export, End session). The
-// menu floats over the card (its height stays) and opens upward near the window's bottom (ui/floatmenu/); Escape, a
-// click outside or Tab out of it closes it; the arrows move in it. The cards are drawn again at every status read: the
-// open menu stays open. The maintainer (2026-10-06): "buttons are all over the place", then (2026-10-07): "I'd like
-// to see controls on top of the card". Its buttons keep their data-<name>: the page's bindButtons binds them.
+// Approve), Copy all as prompt, and ⋯, a menu of the rare ones (Open or Reopen terminal, Export, End session); on
+// Next's card (ui/nextround/) its buttons go left, and its count and Next › right. The menu floats over the card (its
+// height stays) and opens upward near the window's bottom (ui/floatmenu/); Escape, a click outside or Tab out of it
+// closes it; the arrows move in it. The cards are drawn again at every status read: the open menu stays open. The
+// maintainer (2026-10-06): "buttons are all over the place", then (2026-10-07): "I'd like to see controls on top of
+// the card". Its buttons keep their data-<name>: the page's bindButtons binds them.
 const cardBar = (() => {
   let openKey = "";                                     // the card whose ⋯ menu is open, kept across the cards' redraws
 
-  function html(key, {left = "", main = "", more = []}) {   // "" for a card with no control
+  function html(key, {left = "", main = "", more = [], round = ""}) {   // "" for a card with no control; round: Next's (ui/nextround/)
     const rare = more.filter(Boolean);
-    if (!left && !main && !rare.length) return "";
+    if (!left && !main && !rare.length && !round) return "";
     const menu = rare.length ? `<span class="cbmore"><button class="cbmorebtn" data-cardmenu="${esc(key)}" aria-haspopup="menu"`
       + ` aria-expanded="false" aria-label="More for ${esc(key)}">⋯</button><div class="cbmenu" role="menu" hidden>${rare.join("")}</div></span>` : "";
-    return `<div class="cardbar">${left ? `<span class="cbleft">${left}</span>` : ""}<span class="acts">${main}${menu}</span></div>`;
+    return `<div class="cardbar${round ? " inround" : ""}">${left ? `<span class="cbleft">${left}</span>` : ""}<span class="acts">${main}${menu}</span>`
+      + `${round ? `<span class="cbround">${round}</span>` : ""}</div>`;
   }
 
   const menuOf = button => button.parentElement.querySelector(".cbmenu");

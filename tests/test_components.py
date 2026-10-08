@@ -497,6 +497,122 @@ class Components(unittest.TestCase):
                          ["15", "14", "13", "12", "11"], "what needs you first, then not reviewed, then clean: newest first in each")
         self.assertEqual(page.errors(), [])
 
+    def round_page(self):
+        """The dashboard with its reads off and its posts kept (api.post), for Next's round (ui/nextround/):
+        setBands([...]) puts the PRs there (pr(repo, number, turn, hours ago or null)), lit() says the card with Next."""
+        page = self.dashboard()
+        page.js("""(() => { window.posted = []; window.realPost = api.post; window.realLoad = load; load = () => 0;
+            api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'done'});
+            state.background = Object.assign({}, state.background, {active: true});
+            const at = h => h === null ? null : new Date(Date.now() - h * 3600e3).toISOString().replace(/\\.\\d+Z$/, 'Z');
+            const seed = Object.fromEntries(state.repos.map(r => [r.name, r.prs[0]]));
+            window.pr = (repo, number, turn, hours) => Object.assign({}, seed[repo], {repo, number, turn, title: 'PR ' + number,
+              url: `https://github.com/acme/${repo}/pull/${number}`, activeAt: at(hours), head: 'abc' + number,
+              background: null, queued: null, lock: null, claim: null, past: null, review: null});
+            window.setBands = list => { state.repos.forEach(r => { r.prs = list.filter(p => p.repo === r.name); }); renderPrs(); return 0; };
+            window.lit = () => [...document.querySelectorAll('#prs [data-roundnext]')].map(b => [b.dataset.roundnext,
+              b.closest('.cardbar').querySelector('.roundhint').textContent, b.closest('.card').classList.contains('onround')]);
+            window.press = (name, key) => { document.querySelector(`#prs [data-${name}="${key}"]`).click(); return 0; };
+            return 0; })()""")
+        self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
+        return page
+
+    def test_next_walks_ready_then_your_turn_oldest_first_and_ends_with_nothing_left(self):
+        """Item: "Next: one PR at a time, from a Next button on the lit card." The order: Ready for your approval,
+        then Your turn, oldest first (no known time last), counted when the round starts. Before it, the first card
+        has "1 of 5 · then Your turn" and Next; Next lights the next card, which says where it is, with Skip and Open
+        on GitHub beside its buttons. Next and Skip change nothing on GitHub; Approve and Review now count. After the
+        last: Nothing left, with the numbers, and Back to the list."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1),"
+                " pr('web', 4, 'me', 10), pr('api', 5, 'me', null), pr('web', 6, 'author', 30)])")
+        self.assertEqual(page.js("lit()"), [["api#1", "1 of 5 · then Your turn", False]], "the first of Ready, not lit yet")
+        page.js("press('roundnext', 'api#1')")
+        self.assertEqual(page.js("lit()"), [["web#2", "2 of 5 · then Your turn", True]], "the next of Ready, lit")
+        self.assertEqual(page.js("""(bar => [[...bar.querySelectorAll('.acts > button, .acts > a')].map(b => b.textContent.trim()),
+            bar.querySelector('.roundgh').href, document.activeElement.dataset.roundnext])(document.querySelector('#pr-web-2 .cardbar'))"""),
+                         [["Approve", "Review now", "Skip", "Open on GitHub"], "https://github.com/acme/web/pull/2", "web#2"],
+                         "its buttons, Skip and Open on GitHub; Next has the focus")
+        self.assertEqual(page.js("render(), document.activeElement.dataset.roundnext"), "web#2", "kept through a redraw")
+        page.js("press('approve', 'web#2')")
+        page.wait("posted.length === 1")
+        page.js("press('roundnext', 'web#2')")
+        self.assertEqual(page.js("lit()"), [["web#4", "3 of 5", True]], "then Your turn, oldest first")
+        page.js("press('roundskip', 'web#4')")
+        self.assertEqual(page.js("lit()"), [["api#3", "4 of 5", True]], "Skip moves on too")
+        page.js("press('revnow', 'api#3')")
+        page.wait("posted.length === 2")
+        page.js("press('roundnext', 'api#3')")
+        self.assertEqual(page.js("lit()"), [["api#5", "5 of 5", True]], "no known time: last")
+        page.js("press('roundnext', 'api#5')")
+        self.assertEqual(page.js("""[[...document.querySelectorAll('#prs .roundend h3, #prs .roundend p, #prs .roundend button')]
+            .map(e => e.textContent), document.querySelectorAll('#prs .card').length, document.activeElement.textContent]"""),
+                         [["Nothing left", "5 of 5: 1 approved, 1 reviewed, 3 skipped. The skipped ones stay in "
+                           "Ready for your approval and Your turn.", "Back to the list"], 0, "Back to the list"],
+                         "the end frame in place of the bands")
+        self.assertEqual([path for path, _ in page.js("posted")], ["/api/approve", "/api/action"],
+                         "only Approve and Review now posted: Next and Skip change nothing")
+        page.js("document.querySelector('#prs [data-roundback]').click(); 0")
+        self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .card.onround').length]"),
+                         [[["api#1", "1 of 5 · then Your turn", False]], 0], "back to the list: no round")
+        self.assertEqual(page.errors(), [])
+
+    def test_next_passes_over_a_pr_that_leaves_and_takes_one_that_arrives(self):
+        """A PR merged mid-round is passed over; one that arrives joins the end; yours leaving its band after your
+        Review now counts, and the light moves on by itself. A card a notification opened has Next too, its round
+        starting from it. Another tab ends a round."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 4, 'me', 10), pr('api', 3, 'me', 1)])")
+        page.js("press('roundnext', 'api#1')")
+        self.assertEqual(page.js("lit()"), [["web#4", "2 of 3", True]])
+        page.js("setBands([pr('web', 4, 'me', 10), pr('api', 7, 'me', 0.1)])")   # api#3 merged, api#7 new
+        self.assertEqual(page.js("lit()"), [["web#4", "2 of 3", True]], "api#3 passed over, api#7 at the end")
+        page.js("press('revnow', 'web#4')")
+        page.wait("posted.length === 1")
+        page.js("setBands([pr('web', 4, 'reviewing', 10), pr('api', 7, 'me', 0.1)])")
+        self.assertEqual(page.js("lit()"), [["api#7", "3 of 3", True]], "yours left after Review now: the light moved on")
+        page.js("press('roundnext', 'api#7')")
+        self.assertEqual(page.js("document.querySelector('#prs .roundend p').textContent"),
+                         "3 of 3: 0 approved, 1 reviewed, 2 skipped. The skipped one stays in Your turn.",
+                         "where the skipped ones are now: api#1 has left the bands")
+
+        page.js("cardWanted = {name: 'web', pr: 4, terminal: false}; tab = 'web';"
+                " setBands([pr('web', 2, 'ready', 2), pr('web', 4, 'me', 10)])")
+        self.assertEqual(page.js("lit()"), [["web#4", "1 of 2 · then Ready for your approval", False],
+                                            ["web#2", "1 of 2 · then Your turn", False]],
+                         "a notification's card has Next, and so has the first; the end frame gave way")
+        page.js("press('roundnext', 'web#4')")
+        self.assertEqual(page.js("lit()"), [["web#2", "2 of 2", True]], "the round started from the notification's card")
+        page.js("chooseTab('all')")
+        self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .card.onround').length]"),
+                         [[["web#2", "1 of 2 · then Your turn", False]], 0], "another tab: the round ended")
+        self.assertEqual([path for path, _ in page.js("posted")], ["/api/action"])
+        self.assertEqual(page.errors(), [])
+
+    def test_next_counts_only_an_approval_the_server_took_and_moves_on_when_its_card_leaves(self):
+        """An Approve the server refuses (a new push) is not counted: the PR is skipped. One it takes moves the PR out
+        of Ready: the light goes to the next card by itself, and the end frame counts it approved."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 9, 'ready', 1.5),"
+                " pr('api', 3, 'me', 1)])")
+        page.js("press('roundnext', 'api#1')")
+        page.js("api.post = async (path, body) => (posted.push([path, body]), {ok: false, message: 'web #2: a new push'}); 0")
+        page.js("press('approve', 'web#2')")
+        page.wait("posted.length === 1 && !locks.has('approve:web#2')")
+        page.js("press('roundnext', 'web#2')")
+        self.assertEqual(page.js("lit()"), [["api#9", "3 of 4 · then Your turn", True]])
+        page.js("api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'Approved'}); 0")
+        page.js("press('approve', 'api#9')")
+        page.wait("posted.length === 2 && !locks.has('approve:api#9')")
+        page.js("setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 9, 'done', 1.5), pr('api', 3, 'me', 1)])")
+        self.assertEqual(page.js("lit()"), [["api#3", "4 of 4", True]], "approved: it left Ready, the light moved on")
+        page.js("press('roundnext', 'api#3')")
+        self.assertEqual(page.js("document.querySelector('#prs .roundend p').textContent"),
+                         "4 of 4: 1 approved, 0 reviewed, 3 skipped. The skipped ones stay in Ready for your approval and Your turn.")
+        self.assertEqual(page.js("nextRound.endText({total: 1, approved: 0, reviewed: 0, skipped: 1, staying: 1, stay: ['Your turn']})"),
+                         "1 of 1: 0 approved, 0 reviewed, 1 skipped. The skipped one stays in Your turn.")
+        self.assertEqual(page.errors(), [])
+
     def test_a_pr_built_on_another_open_pr_is_grey_base_moved_when_it_moves_red_only_on_a_conflict(self):
         """Item: "A PR of yours built on another open PR shows grey "Base moved" when that PR moves, red only on a
         conflict". The maintainer: "ok" to grey; rebasing on every push of the base PR is churn. Behind its base PR

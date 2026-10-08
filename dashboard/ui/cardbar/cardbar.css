@@ -12,6 +12,9 @@
     align-items: center; justify-content: flex-end; gap: 4px 14px; }
   .cardbar .acts .linkbtn { white-space: nowrap; }  /* its size: the page's .card .acts */
   .cardbar .acts .linkbtn.stop { color: var(--red); }
+  .cardbar.inround .acts { margin-left: 0; justify-content: flex-start; }   /* Next's card: links at the left, as its mockup */
+  .cardbar.inround .acts .linkbtn { font-size: 13px; font-weight: 600; }
+  .cardbar .cbround { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
   .cardbar .cbmore { position: relative; display: inline-flex; }
   .cardbar .cbmorebtn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 9px;
     padding: 5px 10px; font-weight: 700; line-height: 1; }
@@ -27,5 +30,6 @@
   @media (max-width: 700px) {                         /* a phone: the buttons go under the switches */
     .minecard.open > .cardbar { margin-left: -6px; }
     .cardbar .cbleft + .acts { flex-basis: 100%; }
+    .cardbar.inround .cbround { flex-basis: 100%; justify-content: flex-end; }
   }
 }

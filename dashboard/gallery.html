@@ -23,7 +23,7 @@
 <main class="gallery" id="gallery" aria-label="Components"></main>
 <script>
 // Every component in each of its states (parts.js), side by side: for mockups, docs pictures and the page tests.
-// ?theme=<id> shows one theme (common.js); ?only=<component> shows one component.
+// ?theme=<id> shows one theme (theme.js); ?only=<component> shows one component.
 (() => {
   const only = new URLSearchParams(location.search).get("only");
   for (const [name, spec] of Object.entries(parts)) {

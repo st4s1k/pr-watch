@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Themes by family with Light · Dark · Auto, and a GitHub theme
+
+- **Added** Two new themes in GitHub's own colours: GitHub Light and GitHub Dark. Their green buttons darken under the
+  mouse, as on GitHub.
+- **Changed** The themes now come in families: Plain, GitHub, Spring, Ocean Breeze, Cosmic and Steampunk. A family
+  with a Light and a Dark also has Auto. Auto shows its Light by day and its Dark by night, as macOS switches.
+- **Changed** The theme button's menu shows one row per family, with the modes it has on the row. ⚙ Settings →
+  General → Theme shows one row of family tiles, and Mode under them. A mode the family lacks is greyed, with why,
+  such as "Cosmic is dark only".
+- **Changed** Your saved theme in `ui.json` stays as it was. Plain · Auto is the old Auto, and still the default. The
+  menu-bar panel and the phone follow your pick.
+
 ## v1.111.1 · 2026-10-08
 
 ### writing-std holds only writing rules, and each skill that uses it keeps its own details

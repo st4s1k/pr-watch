@@ -39,7 +39,7 @@ Each has its own page, with its picture:
   did, every error as it happened.
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
 - [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
-- [Themes](themes/README.md): Auto, Light, Dark and the colour themes.
+- [Themes](themes/README.md): the theme families, each with Light, Dark or Auto, GitHub's own colours among them.
 - [Updates](updates/README.md): Update, Check for updates, auto-update, the restart, What's new.
 - [The tour](tour/README.md): the dashboard explained, one part at a time.
 

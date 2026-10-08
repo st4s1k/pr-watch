@@ -97,6 +97,9 @@
 }
 /* Both Spring themes draw the native checkboxes and radios in their green, not Chrome's blue */
 :root[data-theme="spring"], :root[data-theme="springnight"] { accent-color: var(--primary-ink); }
+/* GitHub's green buttons darken under the mouse, as on GitHub: their white words stay readable */
+:root[data-theme="githublight"] button.primary:hover { filter: brightness(.94); }
+:root[data-theme="githubdark"] button.primary:hover { filter: brightness(.94); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }

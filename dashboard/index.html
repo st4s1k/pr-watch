@@ -481,40 +481,12 @@ a.item:hover { background: var(--grey-bg); }
 .coffee svg { width: 16px; height: 16px; flex: none; }
 /* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line */
 #gearBtn { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
-.themepick { position: relative; }
-.themebtn { padding: 9px; }                             /* 34 px round: as tall as its neighbours */
-.themebtn svg { width: 16px; height: 16px; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
 .menu[hidden] { display: none; }
 .menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 8px;
   border-radius: 9px; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: var(--grey-bg); }
-.menu button .tx { flex: 1; min-width: 0; } .menu button b { display: block; font-weight: 600; }
-.menu button svg { width: 14px; height: 14px; color: var(--hl); flex: none; }
-.menuhead { padding: 6px 8px 4px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--muted); }
-.menu [role=group] + [role=group] { margin-top: 6px; }
-.sw { width: 26px; height: 26px; border-radius: 8px; flex: none; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
-.sw-auto { background: linear-gradient(135deg, #f4f5f7 0 50%, #171a21 50% 100%); }
-.sw-light { background: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%); }
-.sw-dark { background: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%); }
-.sw-ocean { background: linear-gradient(135deg, #eef6fb 0 46%, #0ea5a4 46% 56%, #0077b8 56% 78%, #1d63ed 78% 100%); }
-.sw-cosmic { background: radial-gradient(circle at 28% 30%, #fff 0 1px, transparent 1.6px),
-  radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1b1e38 0 45%, #5b63c9 45% 72%, #715cb4 72% 100%); }
-.sw-steampunk { background: linear-gradient(135deg, #2a3135 0 46%, #d89841 46% 53%, #b26e41 53% 78%, #63806a 78% 100%); }
-.sw-spring { background: linear-gradient(135deg, #ffffff 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%); }
-.sw-springnight { background: linear-gradient(135deg, #23292d 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%); }
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* 3 a row: Default's 3 fit */
-.themegroup { color: var(--muted); font-size: 12px; font-weight: 600; margin: 7px 0 6px; }
-.themes + .themegroup { margin-top: 14px; }
-@media (max-width: 620px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.themeopt { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid var(--line);
-  border-radius: 12px; font-weight: 600; font-size: 12.5px; }
-.themeopt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.themeopt .sw { width: 100%; height: 40px; }
-.themeopt.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
-.themeopt:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .pager[hidden] { display: none; }
 .pager .nums { display: flex; gap: 2px; margin: 0 auto; }
@@ -719,8 +691,8 @@ body.panel.perr .perrview { display: block; }
         <button class="linkbtn cfgback" id="cfgBack">‹ Settings</button>
         <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
         <div class="field" id="themeField"><span class="name" id="themeLabel">Theme</span>
-          <div id="themeRadios" role="radiogroup" aria-labelledby="themeLabel"></div>
-          <div class="help">Auto follows macOS between Light and Dark. <span class="hmore" hidden>Kept by pr-watch for every page (the app, the panel, the phone), also after a restart; not in config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
+          <div id="themeRadios"></div>
+          <div class="help">How every page looks, on this Mac and on your phone. Kept after a restart. <span class="hmore" hidden>Auto shows the theme's Light by day and its Dark by night, as macOS switches. pr-watch keeps the theme for every page (the app, the panel, the phone), not config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
         <div id="cfgForm"></div>
         <div class="cfgnone" id="cfgNone" hidden>No setting matches.</div>
         <div class="path" id="cfgPath"></div>
@@ -2354,30 +2326,13 @@ $("everyPick").addEventListener("focusout", e => {     // Tab goes through the h
   if (!$("everyPick").contains(e.target) && !tourShown()) closeEveryMenu(false);   // the tour opens and closes it itself
 }));
 
-// ---------- theme: the header menu and the rows in Settings (common.js keeps the choice) ----------
-function themeName(id) { return (THEMES.find(t => t.id === id) || THEMES[0]).name; }
-function themeGroups() { return THEME_GROUPS.map(g => [g, THEMES.filter(t => t.group === g.id)]).filter(([, list]) => list.length); }
-function renderThemePickers() {                         // both in groups: a heading, then that group's themes in order
-  const current = themeChoice();
-  $("themeBtn").innerHTML = THEME_ICON[current];
+// ---------- theme: the header menu and the tiles in Settings (theme.js keeps the choice) ----------
+function renderThemePickers() {                         // the header's button and menu (ui/thememenu), Settings' tiles (ui/themetiles)
+  const current = themeChoice(), props = {current, onPick: pickTheme};
+  $("themeBtn").innerHTML = themeIcon(current);
   $("themeBtn").title = `Theme: ${themeName(current)}`; $("themeBtn").setAttribute("aria-label", `Theme: ${themeName(current)}`);
-  $("themeMenu").innerHTML = themeGroups().map(([g, list]) => `<div role="group" aria-labelledby="themeMenu-${g.id}">`
-    + `<div class="menuhead" id="themeMenu-${g.id}" aria-hidden="true">${esc(g.name)}</div>`   // names the group, not an item
-    + list.map(t => `<button role="menuitemradio" tabindex="-1" data-theme-pick="${t.id}" aria-checked="${t.id === current}">`
-    + `<span class="sw sw-${t.id}"></span><span class="tx"><b>${esc(t.name)}</b><span class="hint">${esc(t.hint)}</span></span>${t.id === current ? ICON.check : ""}</button>`).join("")
-    + `</div>`).join("");
-  $("themeMenu").querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => {   // the menu stays open: try one after another
-    pickTheme(b.dataset.themePick);
-    const again = $("themeMenu").querySelector(`[data-theme-pick="${b.dataset.themePick}"]`); if (again) again.focus();
-  });
-  $("themeRadios").innerHTML = themeGroups().map(([g, list]) => `<div class="themegroup" id="themeRadios-${g.id}">${esc(g.name)}</div>`
-    + `<div class="themes">` + list.map(t => `<label class="themeopt${t.id === current ? " on" : ""}" title="${esc(t.hint)}">`
-    + `<input type="radio" name="theme" value="${t.id}" aria-describedby="themeRadios-${g.id}"${t.id === current ? " checked" : ""}><span class="sw sw-${t.id}"></span>${esc(t.name)}</label>`).join("")
-    + `</div>`).join("");                                // one name for every radio: arrows cross the rows
-  $("themeRadios").querySelectorAll("input").forEach(r => r.onchange = () => {
-    pickTheme(r.value);
-    const again = $("themeRadios").querySelector(`input[value="${r.value}"]`); if (again) again.focus();
-  });
+  themeMenu.draw($("themeMenu"), props);
+  themeTiles.draw($("themeRadios"), props);
 }
 function pickTheme(id) {                                // shown at once; kept by pr-watch for every page, also after a restart
   const kept = setTheme(id);
@@ -2398,11 +2353,8 @@ function closeThemeMenu(focusButton) {
   if (focusButton) $("themeBtn").focus();
 }
 $("themeBtn").onclick = () => $("themeMenu").hidden ? openThemeMenu() : closeThemeMenu(false);
-$("themeMenu").addEventListener("keydown", e => {        // arrows move over the themes, not the headings; Tab leaves, Escape closes (document handler)
-  const items = [...$("themeMenu").querySelectorAll("[role=menuitemradio]")], at = items.indexOf(document.activeElement);
-  const go = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[e.key];
-  if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
-  else if (e.key === "Tab") closeThemeMenu(false);
+$("themeMenu").addEventListener("keydown", e => {        // the arrows: the menu's (ui/thememenu); Tab leaves, Escape closes (document handler)
+  if (!themeMenu.keys(e) && e.key === "Tab") closeThemeMenu(false);
 });
 document.addEventListener("click", e => {             // the path the click took: a picked theme's button is re-rendered by now
   if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick"))) closeThemeMenu(false);
@@ -4039,7 +3991,7 @@ const TOUR = [[
   {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used. A rogue one is red: End it closes it."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
-  {at: "#themeBtn", title: "Themes.", text: "Light, Dark, Auto (follows your Mac) and the colour themes. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
+  {at: "#themeBtn", title: "Themes.", text: "One row per theme family, with the modes it has: Light, Dark, Auto. Auto follows your Mac. Your pick is kept: the app, the panel and the phone show it, also after a restart."},
   {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch; a click shows the details."},
 ]];
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, tourTimer = null, tourMissed = 0;

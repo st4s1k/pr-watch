@@ -16,7 +16,7 @@ sys.path.insert(0, TESTS)
 import browser  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
-with open(os.path.join(REPO, "dashboard", "common.js"), encoding="utf-8") as source:
+with open(os.path.join(REPO, "dashboard", "theme.js"), encoding="utf-8") as source:   # every family and mode, Autos too
     THEMES = re.findall(r'\{id: "([a-z]+)", name:', re.search(r"const THEMES = \[(.*?)\n\];", source.read(), re.S).group(1))
 TRIES = 10                                               # a budget takes the best of this many: a busy Mac pauses
 
@@ -76,7 +76,7 @@ class Components(unittest.TestCase):
         for theme in THEMES:
             with self.subTest(theme=theme):
                 page.open(f"{self.base}/gallery?t={self.token}&theme={theme}")
-                page.wait(f"document.documentElement.dataset.theme === {theme!r} && document.querySelectorAll('.gstate').length > 0")
+                page.wait(f"document.documentElement.dataset.theme === themeShown({theme!r}) && document.querySelectorAll('.gstate').length > 0")
                 self.assertEqual(page.js("window.__errors"), [])
                 self.assertEqual(page.js(PROBLEMS), [])
         page.js("const c = document.querySelector('.gstate .repo-line .count'); c.style.color = getComputedStyle(c).backgroundColor"

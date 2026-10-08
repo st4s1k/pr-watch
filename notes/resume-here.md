@@ -339,3 +339,35 @@ a ticket's session never one named for another story (bug).
 - 18:00 queued: answered reviewer comments fold to one line (inbox answered, specs/answered-accepted.png).
 - 18:05 Chrome for Testing headless shell installed (~/.cache/chrome-headless-shell/current, a wrapper); run-queue.sh exports CHROME to it, mock.py uses it; loops and tests job restarted onto it. The 17:21 inbox commit was lost (limit cut the build); the old writing-standard build stopped, inbox files put back, flow with Merge building. Tools bug queued: inbox changes reach main at once. The maintainer should open Chrome → About once to repair its updater.
 - 18:06 GoogleUpdater repaired: broken copy moved to ~/.claude/backups/, bundled --install run, Current -> 156, the wake job exits 0 (memory headless-chrome).
+
+## Resume here: 2026-10-08 03:40 (pr-watch-dev, before /clear)
+
+Rule of the night: runner/charter.md ("Who does what"): the maintainer steers (queue, looks, pause, model, effort);
+fixing is the orchestrator's; never hand them a command; report "found, fixed" / "found, queued"; texts follow
+writing-std. Memory maintainer-out-of-loop points at it.
+
+Waiting for the maintainer:
+- **Font for "One look across the app"** (mockup A, queued L · polish, spec specs/applook-rows.md, flat, every theme:
+  mockups/applook-themes/sheet). Font sheets: mockups/fontpairs/sheet (1 SF Pro, 2 Geist, 3 Plex, 4 Space Grotesk /
+  Inter, 5 Instrument, 6 Bricolage / Figtree) and sheet2 (4, 7 Onest, 8 Poppins, 9 Poppins / Onest). He asked "try
+  onest or poppins". Onest's "1" is wide ("1 2 files"). Once he picks: add the font to the spec (bundled woff2, OFL;
+  files in mockups/fontpairs/fonts), commit, and tell the inbox item applook-rows (if not applied yet) or queue a
+  one-line follow-up.
+- Two parked runner questions (progress.py "Needs your answer").
+
+In flight (built by the runners):
+- PR Watch: Auto-push (session pushes its own way, replies after the push) building; queued behind it: merge-heads-up,
+  comments-your-rules (one commit per PR, reply/resolve by your rules, card follows GitHub), writing-std rules only,
+  applook-rows; bugs lane: session-renamed (renamed session id), stack-retarget. Bug lane was stuck since 22:08 (parse
+  check hung); the watchdog item fixes it.
+- Tools: "The watchdog fixes whatever goes wrong in any lane" building since 02:17 (Pinned first), then the parse-check
+  item, the mockup-compare item, notes-only-no-recheck.
+
+Done tonight: v1.108.0 released (README pictures fix 0c93f8ba: the headless shell exits by itself); release notes
+follow writing-std (CHANGELOG note 3403d951); writing-std learned rule "a title says what changes" (eaa78f1b); #74
+pushed by API-018-billing (e6466aa, threads replied/resolved, 14629 kept open); API-4654 back in the shared
+billing folder on feature/API-4654 (take turns; ticket-workflow §7 says no worktrees: my worktree request was
+wrong). #86's local branch is one rebase behind (harmless; the classifier blocked my reset).
+
+Follow-ups on ship (memory): comments-rule-on-ship (drop ticket-workflow's "reply and resolve anyway" exception),
+writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.108.0 is out), skill-taken-on-ship.

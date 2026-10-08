@@ -251,7 +251,7 @@ class Words(Base):
 
     def test_your_session_is_told_to_take_the_fix_or_answer_with_a_better_one(self):
         self.assertIn("answer with a better one or with evidence", findingwords.ask(True))
-        self.assertIn("never commit, never push", findingwords.ask(True))
+        self.assertIn("leave the push to your user", findingwords.ask(True))
 
 
 class CardEndsClean(Base):

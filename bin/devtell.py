@@ -32,6 +32,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 from core import files  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -52,13 +53,12 @@ COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
             "asks in this checkout, run the repo's tests and stage what you changed (git add); {ends} Then say what "
             "you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|\"not changed\" "
-            "\"<why, one line>\" --reply \"<your reply to the teammate>\". fixed: changed and staged; your call: only "
-            "your user can decide it (say why); not changed: say why. The reply is a draft: {post}")
-# who posts the reply; True: the PR's Auto-push on, a fix's reply goes up after your session's push
-POSTS = {False: "your user posts it with one click on the My PRs card. Never answer or resolve the comment on GitHub "
-                "yourself.",
-         True: "once your push is seen, pr-watch tells you to post the replies of the comments it fixed; any other "
-               "waits for your user's click on the My PRs card. Never resolve the comment on GitHub."}
+            "\"<why, one line>\" [--reply \"<your reply to the teammate>\"]. fixed: changed and staged; your call: "
+            "only your user can decide it (say why); not changed: say why. A --reply shows under the comment on the My "
+            "PRs card, with Post, until a reply of yours is on GitHub. {threads}{post}")
+# the replies you drafted; True: the PR's Auto-push on, pr-watch says when to post a fix's after your session's push
+POSTS = {False: "",
+         True: " Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it fixed."}
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
           "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
           "ListAgents shows several rows with that name, take the one in that folder, with its [ref]. Load SendMessage "
@@ -174,7 +174,7 @@ def carried(repo_name, number, branch, messages, auto, push=False):
     only_comments = comments == len(messages)
     alone = not auto and all(one.get("kind") == thread.SETTLE for one in messages)
     teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
-                                post=POSTS[push])] if comments else []
+                                threads=fixpush.THREADS, post=POSTS[push])] if comments else []
     ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
         + ([] if only_comments else [answer(repo_name, number)])
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "

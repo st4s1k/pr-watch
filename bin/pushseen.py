@@ -1,11 +1,12 @@
-"""Auto-push's push, seen (bin/fixpush/): your session pushed the settled fixes its own way, and the watcher or the
-card's read found the PR at a head whose change over the head reviewed is the work the review read (bin/
+"""Auto-push's push, seen (bin/fixpush/): your session pushed the settled fixes in the PR's one commit, and the watcher
+or the card's read found the PR at a head whose change over the head reviewed is the work the review read (bin/
 localreview.py landed(): the review moved there with no new pass, a new commit on top or one folded and force-pushed
-alike). When pr-watch told your session to push that work (bin/pushfixes.py), the card says "pushed 4a1b2c3 · fixes
-f1, c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the
-replies it drafted to them, with one command (bin/postreplies.py). A "not changed" reply is never in it: a no to a
-teammate goes out only on your Post. A push pr-watch did not ask for (Auto-push off, or before everything was settled)
-or one made after a switch of it went off moves the review alone, as before."""
+alike). When pr-watch told your session to push that work (bin/pushfixes.py), the card says "pushed 4a1b2c3 · fixes f1,
+c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
+it drafted to them, with one command (bin/postreplies.py), then to settle the threads by its own rules
+(fixpush.THREADS). A "not changed" reply is never in it: a no to a teammate goes out only on your Post. A push pr-watch
+did not ask for (Auto-push off, or before everything was settled) or one made after a switch of it went off moves the
+review alone, as before."""
 import os
 import sys
 import traceback

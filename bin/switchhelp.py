@@ -56,8 +56,8 @@ SWITCHES = (
      "tests and stages the change; with Auto-push on, it pushes once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
     ("pr_auto_push", "Auto-push for this PR", True,
-     "Once all is settled, the session is told to push the fixes the way it pushes in this repo, then to post its "
-     "replies to the comments fixed.",
+     "Once all is settled, the session is told to push the fixes in the PR's one commit, then to post its replies "
+     "to the comments fixed.",
      "The settled fixes stay staged for your push."),
 )
 

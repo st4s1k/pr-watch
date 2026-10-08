@@ -3,7 +3,7 @@
 (through Claude Code's messaging: bin/devtell.py): pr-watch's one hook in ~/.claude/settings.json
 (bin/session-start.sh) runs this at a session's start and at each prompt, and prints the PR's open findings with the
 command that answers them, as devtell's first message says it; once every finding is settled, with Enable Auto-push
-and the PR's Auto-push on, and its checkout clear, the word to push them its own way (bin/pushfixes.py), as
+and the PR's Auto-push on, and its checkout clear, the word to push them in the PR's one commit (bin/pushfixes.py), as
 pr-watch's message says it. Nothing to set: the session's folder gives the repo (its git origin, a watched repo,
 with "Show waiting PRs when you start Claude" on) and its branch the PR (the head branch its private review read).
 Once per review head per session (the push: once per work the review read; heard.json in the state folder); a

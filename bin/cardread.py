@@ -21,19 +21,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
 import behind  # noqa: E402
 import minechecks  # noqa: E402
+import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
                "headRefName,statusCheckRollup,isCrossRepository,updatedAt")
 CHECKS = "query($owner: String!, $name: String!) {\n  repository(owner: $owner, name: $name) {\n%s  }\n}"
-PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ nodes {{ commit {{
+PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ totalCount nodes {{ commit {{
       statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename
         ... on CheckRun {{ name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: {n})
                           checkSuite {{ workflowRun {{ workflow {{ name }} }} }} }}
         ... on StatusContext {{ context state description targetUrl createdAt isRequired(pullRequestNumber: {n}) }}
       }} }} }} }} }} }} }}
-"""                                                     # one PR's part of CHECKS, under the alias pr<number>
+"""                                                     # one PR's part of CHECKS, under the alias pr<number>, with
+                                                        # its commits' count (bin/minecommits.py)
 CHECKS_AT_ONCE = 10                                    # PRs per CHECKS query, not one each; GitHub stops one at ~10 s
 REVIEWS_LINE = "# reviews "                            # a look's line with a PR's reviews (bin/watch-prs.py)
 LOCK_STEP = re.compile(r"reviewing: step (\d+) of (\d+), (\w+)")
@@ -100,15 +102,15 @@ def reviews_of(repo, number, timeout=120):
 
 
 def checks_of(repo, numbers):
-    """{number: the checks on its head} for some PRs of a repo, as GitHub lists them under each PR (check runs and
-    commit statuses), each with whether GitHub requires it for that PR's merge: one GraphQL query for all of them
-    (CHECKS_AT_ONCE at most), not one per PR, which GitHub counts against its limit one by one. The first 100 checks of
-    a PR only: no PR has more."""
+    """{number: its part of the answer} for some PRs of a repo: the checks on its head as GitHub lists them under the
+    PR (contexts(): check runs and commit statuses, each with whether GitHub requires it for that PR's merge) and its
+    commits' count (minecommits.count()). One GraphQL query for all of them (CHECKS_AT_ONCE at most), not one per PR,
+    which GitHub counts against its limit one by one. The first 100 checks of a PR only: no PR has more."""
     owner, name = repo["repo"].split("/")
     query = CHECKS % "".join(PR_CHECKS.format(n=number) for number in numbers)
     found = gh(repo["host"], "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
     prs = ((found or {}).get("data") or {}).get("repository") or {}
-    return {number: contexts(prs.get(f"pr{number}")) for number in numbers}
+    return {number: prs.get(f"pr{number}") or {} for number in numbers}
 
 
 def contexts(pr):
@@ -128,7 +130,7 @@ def check_state(item):
 
 
 def ci_of(contexts):
-    """The checks of a PR head (its part of checks_of): "failing", one entry per failing check {name, required, url
+    """The checks of a PR head (contexts() of its part of checks_of): "failing", one entry per failing check {name, required, url
     (its Details on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it),
     running, amber (only checks it does not require fail), green or none; "running": how many still run. The repo's
     Stale main check is left out: it shows on its own (prwatch.stale_main_of)."""
@@ -260,7 +262,9 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
     asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
              for pr in others if pr["number"] not in reviewed}
     last = minechecks.kept((before or {}).get("mine"))  # your PRs' checks: read again only when they moved
-    numbers = [pr["number"] for pr in others] + minechecks.wanted(mine, last)
+    counted = minecommits.kept((before or {}).get("mine"))   # and their commits, only at a head not counted yet
+    numbers = [pr["number"] for pr in others] + list(dict.fromkeys(minechecks.wanted(mine, last)
+                                                                   + minecommits.wanted(mine, counted)))
     checks = [pool.submit(checks_of, repo, numbers[at:at + CHECKS_AT_ONCE])
               for at in range(0, len(numbers), CHECKS_AT_ONCE)]
     names = {login: pool.submit(authors.name, state_dir, host, author)
@@ -273,7 +277,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              for pr in mine if behind.wanted(pr)}
     authors.remember(state_dir, repo["name"], others)
     locks = {pr.get("number"): pr.get("lock") for pr in (before or {}).get("prs") or []}
-    ci = {number: ci_of(nodes) for part in checks for number, nodes in part.result().items()}
+    parts = {number: node for part in checks for number, node in part.result().items()}
+    ci = {number: ci_of(contexts(node)) for number, node in parts.items()}
     prs = []
     for pr in others:
         url = pr["url"]
@@ -291,6 +296,7 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
         pr["behindMain"] = behind.behind_main(pr, branch, main, lacked.get("behind", 0), lacked.get("base"), lacked.get("pr"))
         pr["compared"] = behind.compared(repo["repo"], pr["head"], lacked.get("tip"))
         pr["ci"] = minechecks.ci(pr, ci, last)
+        pr["commits"] = minecommits.of(pr, parts, counted)
     return {"name": repo["name"], "repo": repo["repo"], "host": host, "url": f"https://{host}/{repo['repo']}/pulls",
             "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
             "readFrom": read_from, "fetchedAt": stamp()}

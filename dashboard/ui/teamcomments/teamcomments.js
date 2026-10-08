@@ -1,16 +1,17 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
 // (bin/teamcomments/: the check reads a PR of yours when it moved, one with something open every 10 min.) Under the
-// private review's findings, the group "From reviewers": per thread GitHub has open and you did not open, its path:line
-// (the thread on GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), Copy
-// as prompt and the status menu, which marks it here only. Your reply last: "answered, waits for <login>", muted and
-// not counted. The card's word counts the open ones with the private review's ("2 findings"); a change request outranks
-// it: amber "Changes requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
+// private review's findings, the group "From reviewers": per thread you did not open, its path:line (the thread on
+// GitHub), "from <login>", "outdated" when GitHub says so, its comments (the last 3, older folded), Copy as prompt and
+// the status menu, which marks it here only. Your reply last: "answered, waits for <login>"; resolved on GitHub:
+// "resolved"; either muted and not counted, its draft and Post gone (replied: your reply is on GitHub). The card's
+// word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber "Changes
+// requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
 // (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it as a finding's settle line: "fixed, staged"
 // (green; "fixed, pushed 4a1b2c3 · replied" once Auto-push's push carried it and its reply is up), "your call" (amber:
 // the card needs your call), "not changed", each with why; the reply it drafted shows under that with Post (for a
-// fix, once it is pushed), which posts it on GitHub in your name, once (Auto-push on: your session posts a fix's). The page's esc, api, toast, threadUi and
-// findingsUi; Copy as prompt is the page's (data-copy); threadUi.bind() opens the older comments' folds as a finding's;
-// when and the prompt's icon are props.
+// fix, once it is pushed) until a reply of yours is on GitHub; Post posts it there in your name, once (Auto-push on:
+// your session posts a fix's). The page's esc, api, toast, threadUi and findingsUi; Copy as prompt is the page's
+// (data-copy); threadUi.bind() opens the older comments' folds as a finding's; when and the prompt's icon are props.
 const teamUi = (() => {
   const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -25,11 +26,10 @@ const teamUi = (() => {
       : staged(pr, w) ? "fixed, staged" : "fixed";      // a push of yours since: no longer staged
     return `<span class="fsettle fs-${SAID[w.state] || "unchanged"}">${esc(what)}${w.why ? ` · ${esc(w.why)}` : ""}</span>`;
   }
-  function draft(pr, t, when) {                         // the reply your session drafted: Post once its fix is pushed
-    const w = t.said || {};
-    if (!w.reply) return "";
+  function draft(pr, t, when) {                         // the reply your session drafted: Post once its fix is pushed,
+    const w = t.said || {};                             // until a reply of yours is on GitHub or the thread is resolved
+    if (!w.reply || t.replied || t.resolved) return "";
     const head = w.posted ? `<span class="tdhead">your reply, posted ${esc(when(w.posted))}</span>`
-      : t.answered ? `<span class="tdhead">reply drafted by your session</span>`
       : staged(pr, w) ? `<span class="tdhead">reply to post once the fix is pushed</span>`
       : `<span class="tdhead">reply to post</span><button class="linkbtn" data-teampost="${esc(keyOf(pr))}" data-thread="${esc(t.id)}" title="Posts this reply on GitHub in your name, in this comment's thread">Post</button>`;
     return `<div class="tdraft">${head}<div class="tdtext">${esc(w.reply)}</div></div>`;
@@ -53,14 +53,14 @@ const teamUi = (() => {
     const key = keyOf(pr);
     return `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${threads(pr).map(t => `<div class="finding${t.mark || t.answered ? " marked" : ""}" id="team-${esc(pr.repo)}-${pr.number}-${esc(t.id)}"><div class="frow">
       <div class="ftext"><a class="fline" href="${esc(t.url)}" target="_blank" rel="noopener" title="This thread on GitHub">${esc(placeOf(t))}</a><span class="tfrom">from ${esc(t.by)}</span>${t.outdated ? '<span class="tout">outdated</span>' : ""}${
-        t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>
+        t.resolved ? '<span class="tanswered">resolved</span>' : t.answered ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}</div>
       <div class="fside"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button>
         <select data-teammark="${esc(key)}" data-thread="${esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub">${MARKS
           .map(([v, w]) => `<option value="${v}"${(t.mark || "") === v ? " selected" : ""}>${w}</option>`).join("")}</select></div></div>${comments(pr, t, when)}${draft(pr, t, when)}</div>`).join("")}</div>`;
   }
 
   function prompted(pr) {                               // each thread as the page's Copy as prompt takes a finding (promptOf)
-    return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: t.mark || (t.answered ? "answered" : ""),
+    return threads(pr).map(t => ({id: t.id, file: t.path || "", line: t.line, mark: t.mark || (t.resolved ? "resolved" : t.answered ? "answered" : ""),
       problem: `A teammate's comment, from ${t.by} on GitHub (${t.url})${t.outdated ? ", on an outdated line" : ""}:\n`
         + t.comments.map(c => `${c.by}: ${c.text}`).join("\n")}));
   }
@@ -91,7 +91,9 @@ const teamUi = (() => {
   function draw(el, {list}) { el.innerHTML = `<div class="card minecard open">${html(pr(list), stamp => stamp.slice(11, 16))}</div>`; }
   return Object.assign(part("teamcomments", {draw, frame: "fromreviewers-frame", states: {
     "one open comment": {list: [thread()]},
-    "answered by you, outdated": {list: [thread({outdated: true, answered: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},
+    "answered by you, outdated": {list: [thread({outdated: true, answered: true, replied: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},
+    "resolved on GitHub": {list: [thread({answered: true, resolved: true, said: {state: "fixed", why: "the save runs in the transaction now",
+      reply: "Good catch: the save is inside the transaction now.", at: at("15", "10"), pushed: "4a1b2c3d"}})]},
     "a long thread, older folded": {list: [thread({path: "README.md", line: null, comments: [1, 2, 3, 4, 5].map(n => said(n, n % 2 ? "lena" : "sam", `Comment ${n} of the thread.`, String(10 + n)))})]},
     "marked done": {list: [thread({mark: "done"})]},
     "fixed, staged, its reply waits for the push": {list: [thread({said: {state: "fixed", why: "the save runs in the transaction now",

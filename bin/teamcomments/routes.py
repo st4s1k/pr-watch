@@ -24,7 +24,7 @@ def asked(request):
 
 
 def thread_of(state_dir, key, thread_id):
-    """The thread as last read, or None: no longer open on the card."""
+    """The thread as last read (a resolved one too), or None: no longer on the card."""
     return next((one for one in (read.read(state_dir).get(key) or {}).get("threads") or [] if one["id"] == thread_id),
                 None)
 

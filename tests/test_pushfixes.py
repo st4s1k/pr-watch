@@ -1,12 +1,13 @@
 """Auto-push (bin/pushfixes.py, bin/pushseen.py, bin/postreplies.py, bin/fixpush/) and what waits for your call
 (bin/needsyou.py): once every finding of your PR's private review is settled, your session is told to push the fixes
-the way it pushes in this repo; pr-watch never commits or pushes. A push whose change over the head reviewed is the
-change the review read counts as reviewed, a folded commit force-pushed too; any other is a recheck. After that push
-your session posts its replies to the comments it fixed. Changes beyond the fixes hold the word to your session, and
-the card says why; a finding gone to you, or a hold only you can clear, is a call: on the card, in the menu bar's
-count, one notification each. The maintainer: "auto-push follows dev session convention on pushing", then, on the
-Post button: "why doesn't it auto reply? do we need another toggle?". No sandbox: temporary folders, git clones of our
-own and a bare repo for GitHub, the clock given, GitHub's answer faked."""
+folded into the PR's one commit, force-pushed with a lease; pr-watch never commits or pushes. A push whose change
+over the head reviewed is the change the review read counts as reviewed, a folded commit force-pushed too; any other
+is a recheck. After that push your session posts its replies to the comments it fixed and settles their threads by
+its own rules. Changes beyond the fixes hold the word to your session, and the card says why; a finding gone to
+you, or a hold only you can clear, is a call: on the card, in the menu bar's count, one notification each. The
+maintainer: "auto-push follows dev session convention on pushing", then, on the Post button: "why doesn't it auto
+reply? do we need another toggle?". No sandbox: temporary folders, git clones of our own and a bare repo for GitHub,
+the clock given, GitHub's answer faked."""
 import json
 import os
 import shutil
@@ -277,7 +278,7 @@ class ThePush(Base):
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "the checkout is clear: told")
         self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
         self.assertEqual(needsyou.of(self.config, "api", 199), [])
-        self.assertIn("the way you push in this repo", self.told()[0]["text"])
+        self.assertIn(fixpush.ONE_COMMIT, self.told()[0]["text"])
 
     def pushed_after(self, off):
         """Your session told, then `off` turns a switch off, then it pushes the work read."""
@@ -429,7 +430,9 @@ class Comments(Base):
         self.assertEqual(replies[0]["ids"], ["c5"])
         self.assertIn(f"pr-watch saw your push {sha[:7]}", replies[0]["text"])
         self.assertIn(devtell.ctl("post-replies", "api", 199), replies[0]["text"])
-        self.assertIn("Never resolve a thread", replies[0]["text"])
+        self.assertIn("Then resolve the threads that are fixed, and keep open, with a reply saying why",
+                      replies[0]["text"])
+        self.assertNotIn("Never resolve", replies[0]["text"])
         localreview.record_at(self.config, self.repo, 199, sha, self.record())   # the card reads it again
         self.assertEqual(len([one for one in self.told() if "post-replies" in one["text"]]), 1, "still once")
         code, said = postreplies.run(self.config, "api", 199, host=self.host)
@@ -518,7 +521,7 @@ class Comments(Base):
                           if one["to"] == thread.REVIEW], [], "nothing for the review to read")
 
     def test_the_command_refuses_what_it_does_not_know(self):
-        for args, why in ((("c9", "fixed", "x"), "api #199: no open teammate's comment c9; its open ones: c5"),
+        for args, why in ((("c9", "fixed", "x"), "api #199: no teammate's comment c9; its comments: c5"),
                           (("c5", "done", "x"), "say 'fixed', 'your call', 'not changed', not 'done'"),
                           (("c5", "fixed", "  "), "say why, in one line")):
             self.assertEqual(commentreport.report(self.config, "api", 199, *args), (1, why))
@@ -547,7 +550,7 @@ class TheOffer(Base):
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "once per work read")
         [told] = self.told()
         self.assertEqual(told["ids"], ["f1"])
-        self.assertIn("the way you push in this repo", told["text"])
+        self.assertIn(fixpush.ONE_COMMIT, told["text"])
         self.assertIn("- f1: at most 3 tries", told["text"])
         for word in ("push-fixes", "git ", "Review fixes", "--force", "commit -", "ABC-12"):
             self.assertNotIn(word, told["text"])
@@ -577,7 +580,7 @@ class TheOffer(Base):
         presence.start()
         self.addCleanup(presence.stop)
         heard = threadhint.line(self.config, "s9", self.clone, now=T0)
-        self.assertIn("the way you push in this repo", heard)
+        self.assertIn(fixpush.ONE_COMMIT, heard)
         self.assertNotIn("push-fixes", heard)
         self.assertTrue(heard.endswith(threadhint.FROM))
         self.assertEqual(threadhint.line(self.config, "s9", self.clone, now=T0), "", "once per work read")
@@ -592,7 +595,7 @@ class TheOffer(Base):
         with mock.patch("presence.messaging", return_value=False), \
                 mock.patch.object(pushfixes, "check_tree", side_effect=AssertionError("no look at the checkout")):
             heard = threadhint.line(self.config, "s9", self.clone, now=T0)
-        self.assertIn("the way you push in this repo", heard, "a session pr-watch's messages do not reach hears it")
+        self.assertIn(fixpush.ONE_COMMIT, heard, "a session pr-watch's messages do not reach hears it")
         self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
         self.assertEqual(needsyou.of(self.config, "api", 199), [])
 
@@ -607,8 +610,8 @@ class TheOffer(Base):
         with mock.patch("presence.messaging", return_value=False):
             heard = threadhint.line(self.config, "s9", self.clone, now=T0)
         self.assertIn("f1 · src/retry.py:42", heard)
-        self.assertIn("pr-watch tells you to push them, the way you push in this repo", heard)
-        self.assertNotIn("never commit, never push", heard)
+        self.assertIn("pr-watch tells you to push them. " + fixpush.ONE_COMMIT, heard)
+        self.assertNotIn("never commit", heard)
 
     def test_nothing_is_offered_while_something_is_open(self):
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)
@@ -623,9 +626,9 @@ class TheOffer(Base):
 class Words(unittest.TestCase):
 
     def test_your_session_hears_who_pushes(self):
-        self.assertTrue(findingwords.ask(True).endswith("never commit, never push."))
+        self.assertTrue(findingwords.ask(True).endswith("leave the push to your user. " + fixpush.ONE_COMMIT))
         self.assertIn("pr-watch tells you to push them", findingwords.ask(True, push=True))
-        self.assertNotIn("never commit, never push", findingwords.ask(True, push=True))
+        self.assertNotIn("leave the push to your user", findingwords.ask(True, push=True))
         self.assertEqual(findingwords.ask(False, push=True), findingwords.ASK[False], "Auto-fix off: nothing is fixed")
         text = devtell.first("api", 199, {"head": "1" * 40, "findings": [{"id": "f1", "problem": "x", "mark": ""}]},
                              BRANCH, True, push=True)
@@ -634,12 +637,34 @@ class Words(unittest.TestCase):
     def test_a_teammates_comment_says_who_posts_the_reply(self):
         message = {"kind": thread.COMMENT, "who": "lena on GitHub", "text": "c5 · src/db.py:9 · x"}
         mine = devtell.carried("api", 199, BRANCH, [message], True, push=False)
-        self.assertIn("never commit, never push.", mine)
-        self.assertIn("your user posts it with one click on the My PRs card", mine)
+        self.assertIn("leave the push to your user. " + fixpush.ONE_COMMIT, mine)
+        self.assertIn("A --reply shows under the comment on the My PRs card, with Post, until a reply of yours is on "
+                      "GitHub", mine)
+        self.assertIn(fixpush.THREADS, mine)
         pushes = devtell.carried("api", 199, BRANCH, [message], True, push=True)
         self.assertIn("do not commit or push yet", pushes)
-        self.assertIn("once your push is seen, pr-watch tells you to post the replies of the comments it fixed", pushes)
-        self.assertNotIn("Never answer or resolve the comment on GitHub yourself", pushes)
+        self.assertIn("Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it "
+                      "fixed", pushes)
+        self.assertIn(fixpush.THREADS, pushes)
+
+    def test_no_message_forbids_your_sessions_own_rules_and_none_asks_for_a_second_commit(self):
+        """Item: "A PR of yours keeps one commit, and your session replies to and resolves review comments by your
+        rules": every message about a push says a fix goes into the PR's one commit, force-pushed with a lease; none
+        says "never commit", "never push", "never answer" or "never resolve", and none asks for a new commit."""
+        comment = {"kind": thread.COMMENT, "who": "lena on GitHub", "text": "c5 · src/db.py:9 · x"}
+        review = {"head": "1" * 40, "findings": [{"id": "f1", "problem": "x", "mark": ""}]}
+        pushing = [findingwords.ask(True, push) for push in (True, False)] \
+            + [devtell.carried("api", 199, BRANCH, [comment], auto, push)
+               for auto in (True, False) for push in (True, False)] \
+            + [devtell.first("api", 199, review, BRANCH, True, push=push) for push in (True, False)] \
+            + [fixpush.offer([("f1", "at most 3 tries")])]
+        for text in pushing + [findingwords.ask(False), fixpush.replies("a" * 40, ["c5"], ["c5"], "post-replies")]:
+            for word in ("never answer", "never commit", "never push", "never resolve", "a new commit", "commit on top",
+                         "the reply is a draft"):
+                self.assertNotIn(word, text.lower(), text)
+        for text in pushing:
+            self.assertIn("folded into the PR's one commit and force-pushed with a lease on the old head, not added as "
+                          "a second commit", text)
 
     def test_the_offer_names_each_fix_in_a_few_words(self):
         said = fixpush.offer([("f1", "at most 3 tries"), ("f3", "x" * 100 + "\nmore")])
@@ -651,7 +676,7 @@ class Words(unittest.TestCase):
         self.assertIn("pr_auto_push", switchhelp.words())
         self.assertTrue(switchhelp.words()["pr_auto_push"]["text"].endswith("On by default."))
         self.assertEqual(switchhelp.words()["pr_auto_push"]["name"], "Auto-push for this PR")
-        self.assertIn("the way it pushes in this repo", switchhelp.words()["pr_auto_push"]["text"])
+        self.assertIn("in the PR's one commit", switchhelp.words()["pr_auto_push"]["text"])
 
     def test_enable_auto_push_is_on_by_default_explained_and_flipped_like_the_others(self):
         import setup

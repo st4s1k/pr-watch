@@ -15,6 +15,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import cardread  # noqa: E402
 import minechecks  # noqa: E402
+import minecommits  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 RUN = "https://github.com/acme/api/actions/runs/7/job/8"
@@ -34,7 +35,7 @@ class GitHub:
     which answers each PR's list rollup with isRequired from `required`; asked: the PR numbers of each query."""
 
     def __init__(self):
-        self.rollup, self.required, self.asked = {4: [], 5: []}, {"test"}, []
+        self.rollup, self.required, self.asked, self.commits = {4: [], 5: []}, {"test"}, [], {4: 1, 5: 1}
         self.head, self.updated = "a" * 40, "2026-10-06T19:00:00Z"
 
     def pr(self, number, author):
@@ -53,8 +54,9 @@ class GitHub:
             self.asked.append(numbers)
             nodes = lambda n: [dict(item, isRequired=(item.get("name") or item.get("context")) in self.required)
                                for item in self.rollup[n]]
-            return {"data": {"repository": {f"pr{n}": {"commits": {"nodes": [{"commit": {"statusCheckRollup": {
-                "contexts": {"nodes": nodes(n)}}}}]}} for n in numbers}}}
+            count = lambda n: {"totalCount": self.commits[n]} if self.commits.get(n) is not None else {}   # noqa: E731
+            return {"data": {"repository": {f"pr{n}": {"commits": dict(count(n), nodes=[{"commit": {"statusCheckRollup": {
+                "contexts": {"nodes": nodes(n)}}}}])} for n in numbers}}}
         return []                                         # each PR's reviews
 
 
@@ -119,6 +121,47 @@ class MineChecks(unittest.TestCase):
         self.github.rollup[5] = [dict(STALE, state="SUCCESS"), run("test")]   # main moved: Stale main posted again
         self.read()
         self.assertEqual(self.github.asked[-1], [4], "Stale main alone moved: your checks are not read again")
+
+    def test_a_pr_of_yours_with_two_commits_says_so_and_is_counted_again_only_at_a_new_head(self):
+        """Item: "A PR of yours with more than one commit says so on its card ('2 commits: fold them into one')". The
+        count comes with the checks' query, at no extra call, and is read again only when the head moves (a new
+        commit always moves it)."""
+        self.github.commits[5] = 2
+        self.assertEqual(self.read()["commits"], 2)
+        self.assertEqual(self.github.asked, [[4, 5]], "in the one query of the repo")
+        self.github.commits[5] = 1
+        self.assertEqual(self.read()["commits"], 2, "the same head: the last check's count kept")
+        self.assertEqual(self.github.asked[-1], [4])
+        self.github.head = "c" * 40                       # folded into one and force-pushed
+        self.assertEqual(self.read()["commits"], 1)
+        self.assertEqual(self.github.asked[-1], [4, 5])
+
+    def test_a_card_from_before_the_count_is_read_once(self):
+        self.github.commits[5] = 3
+        self.read()
+        del self.cards["mine"][0]["commits"]               # as an older version wrote the cards
+        self.assertEqual(self.read()["commits"], 3)
+        self.assertEqual(self.github.asked[-1], [4, 5], "its checks did not move, its count was not known")
+        self.read()
+        self.assertEqual(self.github.asked[-1], [4], "known now: not asked again")
+
+    def test_an_answer_without_the_count_keeps_the_last_one_and_asks_again(self):
+        self.github.commits[5] = 2
+        self.read()
+        self.github.commits[5] = None
+        self.github.head = "c" * 40                       # read at a new head, the count not given
+        self.assertIsNone(self.read()["commits"], "another head: the old count says nothing of it")
+        self.assertEqual(self.read()["commits"], None)
+        self.assertEqual(self.github.asked[-1], [4, 5], "not known: asked again")
+        self.github.commits[5] = 1
+        self.assertEqual(self.read()["commits"], 1)
+        self.github.commits[5] = None
+        self.github.rollup[5] = [run("test")]             # its checks moved: read again, the count not given
+        self.assertEqual(self.read()["commits"], 1, "the same head: the last count kept")
+
+    def test_a_count_github_does_not_give_is_none_and_never_a_number_of_another_kind(self):
+        nodes = ({"commits": {"totalCount": 2}}, {"commits": {}}, None, {"commits": {"totalCount": True}})
+        self.assertEqual([minecommits.count(node) for node in nodes], [2, None, None, None])
 
     def test_the_key_moves_with_the_head_the_update_and_the_checks_only(self):
         pr = {"headRefOid": "a" * 40, "updatedAt": "2026-10-06T19:00:00Z", "statusCheckRollup": [run("test"), STALE]}

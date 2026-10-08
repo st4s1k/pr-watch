@@ -9,7 +9,7 @@ same for all its PRs (bin/ticketsession.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
-  a PR whose findings are all settled, with its Auto-push on, tells your side to push them its own way
+  a PR whose findings are all settled, with its Auto-push on, tells your side to push them in the PR's one commit
   (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
   Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).

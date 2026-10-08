@@ -83,10 +83,13 @@ class TeamCarry(unittest.TestCase):
         self.assertEqual(name, "API-12")
         self.assertIn(f"lena on GitHub: c1 · src/db.py:42 · a new thread · {URL}1\nWrap it in a transaction.", text)
         self.assertIn("a teammate's comment on the PR, not one of the review's findings", text)
-        self.assertIn("comment api 199 <c-id> fixed|\"your call\"|\"not changed\" \"<why, one line>\" --reply", text,
-                      "the one command that says what it did with each comment")
-        self.assertIn("The reply is a draft: once your push is seen, pr-watch tells you to post the replies of the "
-                      "comments it fixed; any other waits for your user's click", text, "Auto-push is on by default")
+        self.assertIn("comment api 199 <c-id> fixed|\"your call\"|\"not changed\" \"<why, one line>\" [--reply", text,
+                      "the one command that says what it did with each comment, its reply optional")
+        self.assertIn("Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it "
+                      "fixed", text, "Auto-push is on by default")
+        self.assertIn("After the push, reply to each comment that has no reply of yours on GitHub yet", text)
+        self.assertIn("resolve the threads that are fixed", text)
+        self.assertNotIn("The reply is a draft", text)
         self.assertIn("do not commit or push yet", text)
         self.assertNotIn("reply api 199", text, "pr-watch's reply command is for its own findings")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199)), {},

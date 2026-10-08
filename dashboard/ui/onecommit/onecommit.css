@@ -1,0 +1,5 @@
+/* A PR of yours with more than one commit (ui/onecommit/onecommit.js): one amber line, as Merge's line is sized;
+   only its top and bottom margins: the card puts it under the title, as the byline */
+@layer components {
+  .onecommit { margin-block: var(--space-xs); font-size: var(--text-s); color: var(--amber); font-weight: 600; }
+}

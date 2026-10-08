@@ -4,8 +4,8 @@
 marked Done, Not relevant, Left as is or fixed locally) to the Claude session on its branch now
 (dashboard/minethread.py), then each new wave of that PR by itself (bin/threadcarry.py, bin/devtell.py, the hook:
 bin/threadhint.py), to fix them, run the repo's tests and stage the change; no commit or push of its own: once all is
-settled, the PR's Auto-push tells it to push them its own way (bin/pushfixes.py). Off, nothing goes to your sessions
-by itself for that PR; Send to my session still tells them, to read. Kept per PR in
+settled, the PR's Auto-push tells it to push them in the PR's one commit (bin/pushfixes.py). Off, nothing goes to
+your sessions by itself for that PR; Send to my session still tells them, to read. Kept per PR in
 <state_dir>/autofix.json ({"<repo>#<PR>": true}); each flip a settings.log line.
 
 The maintainer: "autofix should be per PR ... so that I would have some time to review the findings, maybe make some

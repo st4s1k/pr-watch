@@ -8,8 +8,9 @@ limited to unsticking runners, "too narrow of a rule". Who does what: `runner/ch
 ## The lanes and their trouble
 
 tmux `pr-watch-watchdog` (`runner/ts/watchdog.ts`) looks once a minute at each lane: the runner, the bug runner, the
-tools runner, the tests job, the errors loop and the health loop (`watchlanes.ts`: each lane's tmux session and its own
-lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`):
+tools runner, the tests job, the errors loop and the health loop (`devboard/hooks/reader/watchlanes.ts`: each lane's
+tmux session and its own lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`; a stage or
+session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
 
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`) nor the end (`the queue is empty`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
@@ -43,9 +44,13 @@ lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`):
   is left; a runner is looked at again after a push, ship, fix or park run by hand.
 
 Each lane has at most 3 doctors (or starts) in 12 h (`state/.watchdog-tries`, `-bugs`, `-tools`, `-tests`, `-errors`,
-`-health`); the 4th is "left for the maintainer". A doctor has no usage gate: the account's limit only, then again in 30
-min, not counted. What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by
-whoever started it (`state/.watchdog-seen-<lane>`, gone at `unwatch`). After the dev board's Stop nothing starts again.
+`-health`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
+job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
+while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
+running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
+2026-10-08: "yes, queue it"). A doctor has no usage gate: the account's limit only, then again in 30 min, not counted.
+What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by whoever started it
+(`state/.watchdog-seen-<lane>`, gone at `unwatch`). After the dev board's Stop nothing starts again.
 
 ## The doctor
 

@@ -75,7 +75,9 @@ room the line leaves.
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with
-   most), its last line (specs/watchdog.md).
+   most), its last line (specs/watchdog.md). Each lane that used all 3 is a Stuck line: "tests job: 3 of 3 doctors
+   used, next free at 17:09", amber while that lane runs, red (and a toast) only while it is stopped or stuck, as the
+   watchdog sees it (reader/doctors.ts).
    On the same states line, the bug runner's and the tools runner's state ("tools runner: building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.

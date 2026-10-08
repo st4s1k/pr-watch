@@ -41,7 +41,8 @@ Layout:
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort low to max; workflows on and off; written to
   `state/sessions.json`), the runner's
-  banner, Stuck (what waits on nobody: a stop, a failed test, the doctors used up, a channel message to PR Watch's
+  banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
+  doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages Build, Check, Push, Release, the build's cost against the usual one; its edge pulses green while the
   runner works, a Claude session of its own or a stage running, steady green with reduced motion; grey while it
@@ -169,8 +170,9 @@ groom-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A w
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
-(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, its lanes `watchlanes.ts`, what went wrong
-`trouble.ts`, the doctor `doctor.ts`, `watchworld.mjs`); the build loops (`buildloop.ts`, the
+(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, what went wrong `trouble.ts`, the doctor `doctor.ts`,
+`watchworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts`,
+`lanehang.ts`); the build loops (`buildloop.ts`, the
 inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
 `toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
 `hold.ts`; `sessionworld.mjs`, `waitsworld.mjs`, `lockworld.mjs`: claude and live.py side by side under node,

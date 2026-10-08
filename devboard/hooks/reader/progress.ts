@@ -9,13 +9,13 @@ import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from '
 import { costsOf } from './cost.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
 import { defaults } from './defaultmodel.ts'
+import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, lanes, notApplied, paused, stopped } from './lanes.ts'
 import { after } from './text.ts'
-import { recentTries } from './tries.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
@@ -28,6 +28,7 @@ import { notes, SLEEP_FILE } from './sleep.ts'
 import { costs, stuck } from './stuck.ts'
 import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
+import { MOST } from './tries.ts'
 import { held, usage } from './usage.ts'
 
 export type Options = {
@@ -57,22 +58,13 @@ async function fetch(io: Io, f: Files, json: boolean) {
   await io.run(['git', '-C', f.repo, 'fetch', '-q', '--tags'], 20000)
 }
 
-// The doctors the watchdog used in 12 h for one lane (state/.watchdog-tries, -bugs, -tools, …): the lane with most
-async function doctors(io: Io, f: Files) {
-  let most = 0
-  for (const e of await io.list(f.state)) {
-    if (!/^\.watchdog-tries(-\w+)?$/.test(e.name)) continue
-    most = Math.max(most, recentTries((await io.read(f.at(e.name))) ?? '', io.now.getTime() / 1000))
-  }
-  return most
-}
-
-// The watchdog: whether it runs, the doctors it used in 12 h (the lane with most), what it said last and since the
-// last look
+// The watchdog: whether it runs, the doctors it used in 12 h (the lane with most, and each lane that used them all),
+// what it said last and since the last look
 async function watchdog(io: Io, f: Files, log: string[], running: boolean, start: Date) {
   const saidBy = log.filter((l) => l.includes(' watchdog: '))
   const last = saidBy[saidBy.length - 1]
-  return { running, doctors: await doctors(io, f), doctors_max: 3,
+  const { most, full } = await doctors(io, f)
+  return { running, doctors: most, doctors_max: MOST, full,
     last: last ? last.slice(11, 16) + ' ' + after(last, 'watchdog: ') : '',
     since: saidBy.filter((l) => (stamp(l)?.getTime() ?? 0) > start.getTime()).map((l) => after(l.slice(11), 'watchdog: ') + ' (' + l.slice(11, 16) + ')') }
 }
@@ -153,6 +145,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, gaveUp: gaveUp(log, 'the bug runner'),
     theirLock: queueTree.has(lock) })
   delete bugs.releasing
+  await down(io, f, data, table, log, watch.asleep)        // each lane out of doctors: stopped or stuck now
   data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
   bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
   if (opts.json) {
@@ -165,7 +158,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       const each = (await subjects(r.tag)).map((s) => bySubject[s])
       r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
     }
-    data.stuck = stuck(data, io.now)
+    data.stuck = stuck(data)
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))

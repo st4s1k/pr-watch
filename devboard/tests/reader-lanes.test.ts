@@ -157,9 +157,9 @@ const BASE: BoardData = { now: '12:00', runner: { running: true }, watchdog: { r
 
 test('a stopped bug runner is stuck, and an off one only with bugs waiting', () => {
   const stop = { item: 'A bug.', why: 'the build session did not finish', time: '01:40' }
-  const rows = stuck({ ...BASE, bugs: { runner: { running: false, state: 'stopped', stopped: stop }, queue: { next: [], count: 1 } } }, NOW)
+  const rows = stuck({ ...BASE, bugs: { runner: { running: false, state: 'stopped', stopped: stop }, queue: { next: [], count: 1 } } })
   expect(rows.map((r) => [r.key, r.tone, r.what])).toEqual([['bugs-stopped:01:40:A bug.', 'error', 'bug runner stopped: the build session did not finish']])
-  const off = (n: number) => stuck({ ...BASE, bugs: { runner: { running: false, state: 'off', stopped: null }, queue: { next: [], count: n } } }, NOW)
+  const off = (n: number) => stuck({ ...BASE, bugs: { runner: { running: false, state: 'off', stopped: null }, queue: { next: [], count: n } } })
   expect(off(2).map((r) => r.what)).toEqual(['2 bugs wait: the bug runner is not running'])
   expect(off(0)).toEqual([])
 })

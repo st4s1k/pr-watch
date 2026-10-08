@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A pass's own folder starts at the PR's head
+- **Fixed** Reviews now read the PR's own files. Each pass folder started at the commit PR Watch's copy of
+  the repo was cloned at, often weeks old, so a review read old code.
+- **Fixed** The folder now starts at the PR's head, fetched first. When the head cannot be fetched, it starts
+  at today's main, and the pass is told so.
+- **Changed** `start-pass` and `self-start` print a `folder:` line. It says whether the folder holds the PR's
+  files, and points to `gh pr diff` when it does not.
+
 ## v1.122.0 · 2026-10-08
 
 ### PR Watch reads main's own CI in each repo

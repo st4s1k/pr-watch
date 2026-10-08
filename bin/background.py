@@ -162,6 +162,7 @@ import localreview  # noqa: E402
 import minereview  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import passcard  # noqa: E402
+import passfolder  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
 from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
@@ -592,7 +593,7 @@ def checkout(config, repo):
 
 
 def own_copy(config, repo, entry, where, session):
-    """A pass's own folder: a worktree of pr-watch's clone `where`, at the clone's commit, one per PR
+    """A pass's own folder: a worktree of pr-watch's clone `where`, at the PR's head (bin/passfolder.py), one per PR
     (<state_dir>/checkouts/.passes/<repo>-<PR>, made again for each pass), so passes on several PRs of one repo
     (side by side: auto_review.at_once) never share a folder, also while their windows stay open for questions. While
     a reopened session works in that folder (reopen(): Claude Code finds a session by its folder), the new pass gets
@@ -605,14 +606,7 @@ def own_copy(config, repo, entry, where, session):
     if path in held_copies(config):
         path += f"-{session[:8]}"
     drop_copy(config, {"repo": repo["name"], "copy": path})   # its last pass's, if left: start() closes that window
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        made = subprocess.run(["git", "-C", where, "worktree", "add", "--quiet", "--detach", path, "HEAD"],
-                              capture_output=True, text=True, timeout=300).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        made = False
-    if not made:
-        shutil.rmtree(path, ignore_errors=True)
+    if not passfolder.make(where, repo, entry["pr"], path):
         return None
     trust(config, path)
     return path
@@ -1598,27 +1592,14 @@ def reopenable(config, record):
     return ""
 
 
-def remake_copy(config, record):
+def remake_copy(config, record, repo):
     """A pass's own folder, removed when its window closed, added again at the same path and the head it reviewed
-    (fetched when the clone lacks it; else at the clone's commit, as the pass's own began): Claude Code finds a
-    session by its folder. True when it is there."""
+    (else where a new pass's begins: bin/passfolder.py): Claude Code finds a session by its folder. True when it is
+    there."""
     clone, path = os.path.join(config["state_dir"], "checkouts", record["repo"]), record["copy"]
     if os.path.isdir(path):
         return True
-
-    def git(*args):
-        try:
-            return subprocess.run(["git", "-C", clone, *args], capture_output=True, text=True, timeout=120).returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-    git("worktree", "prune")
-    head = record.get("head") or "HEAD"
-    made = git("worktree", "add", "--quiet", "--detach", path, head) \
-        or (head != "HEAD" and git("fetch", "--quiet", "origin", head)
-            and git("worktree", "add", "--quiet", "--detach", path, head)) \
-        or (head != "HEAD" and git("worktree", "add", "--quiet", "--detach", path, "HEAD"))   # as its pass began
-    if not made:
-        shutil.rmtree(path, ignore_errors=True)
+    if not passfolder.make(clone, repo, record["pr"], path, head=record.get("head")):
         return False
     trust(config, path)
     return True
@@ -1666,7 +1647,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         records[key] = dict(fields, pending=True, openedAt=stamp(now))
         prwatch.write_json(path, records)
     try:
-        if record.get("copy") and not remake_copy(config, record):
+        if record.get("copy") and not remake_copy(config, record, repo):
             raise Nothing("its folder cannot be made again (git worktree add failed)")
         if older:                                         # an older session: closed once the latest can start
             close_reopened(config, name, "replaced by a newer session")

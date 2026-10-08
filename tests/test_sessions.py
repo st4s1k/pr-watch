@@ -201,6 +201,18 @@ class PassCommands(unittest.TestCase):
             kept = json.load(source)
         return started.stdout, kept
 
+    def test_start_pass_says_when_its_folder_does_not_hold_the_prs_files(self):
+        """Errors record 5ab320190780: a pass's folder sat at an old main, and nothing told the session."""
+        folder = self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})   # main, not the PR's head
+        at = self.box.git(folder, "rev-parse", "HEAD")
+        os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
+        with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
+            json.dump({"pr-watch-api-215": {"name": "pr-watch-api-215", "repo": "api", "pr": 215,
+                                            "session": "session-a", "where": folder}}, out)
+        out, _ = self.start()
+        self.assertIn(f"folder: {folder}, at {at[:7]}, not the PR's head {HEAD[:7]}, so Read and Grep there show other "
+                      "files than the PR's. Read the PR's changes with gh pr diff 215\n", out)
+
     def test_start_pass_claims_locks_and_starts_the_loop_end_pass_takes_it_all_off(self):
         out, kept = self.start()
         [lock] = [m for m in self.posted() if m["path"] == "repos/acme/api/pulls/215/reviews"]

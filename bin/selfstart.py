@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import localreview  # noqa: E402
+import passfolder  # noqa: E402
 import passloop  # noqa: E402
 import reviewsteps  # noqa: E402
 import selfcriteria  # noqa: E402
@@ -89,6 +90,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
+    passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket))
     for line in selfcriteria.start_lines(ticket, old, fetch=not (text_only or who), again=whole):   # one by one
         print(line)

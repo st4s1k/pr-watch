@@ -141,19 +141,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    survives a reload.
 
 
-## Waiting for the maintainer
-
-- **mock.py draws links and buttons unlike the app.** *(S · bug)* Parked by the tools runner on 2026-10-09 00:36: it
-  clashes with main (pictures/mock.py): rebase it by hand. Its branch: tools/mock-py-draws-links-and-buttons-unlike-t
-  (git -C ~/Workspace/pr-watch-tools log -p main..tools/mock-py-draws-links-and-buttons-unlike-t). Back into the Queue
-  by hand once settled. The item: On 2026-10-08 the build of "My PRs' merged PRs use the same one-line list as others'
-  on All." found mockups/merged-mine/ unlike the page: blue titles, rows 40 px tall instead of 32, a taller Clear all.
-  Why: the page puts common.css inside `@layer base` (index.html's `/*{{COMMON_CSS}}*/`), but mock.py (pictures/mock.py,
-  `common` before `style`) puts it outside any layer, so its `a` and `button` rules beat every component's. Expected:
-  mock.py fills `/*{{COMMON_CSS}}*/` as the page does, the tokens where the page puts them; a mockup of a part looks
-  like the part. Test: a mock of ui/mergedlist/'s list: its title's colour is `--text` and a line is as tall as on the
-  page.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
@@ -549,3 +536,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   of a later part. An item that names a mockup and shows a part is still refused without one. So is an item that says
   "nothing visible changes beyond" one part. The build prompt says the same. The refused build of "PR Watch keeps a log
   of what moved" can now ship as it is. Live at the next build session after the merge.
+- **mock.py draws links and buttons unlike the app.** 97a5c71: mock.py now puts a mockup's styles together the way the
+  page's server does (pictures/pagecss.py): common.css sits inside the page's base layer, then each part's own styles,
+  so a part's rules win again, as on the page. A mockup of the Merged list now has titles in the text colour, not blue,
+  lines as tall as on the page, and a Clear all of the page's size. Parked on a clash with b0dc3ea (mock.py's own UI_CSS
+  fill), rebased by hand: pagecss fills /*{{UI_CSS}}*/ too, so that helper went. Live from the next mock.py run.

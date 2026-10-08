@@ -8,7 +8,8 @@ Layout:
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
   rebase-resolve, changelog-merge, live, health, errorwatch and errorstore), `ship.py` (build sessions run it; it
   refuses release notes with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25
-  words: `writingcheck.py`),
+  words: `writingcheck.py`; and an item that names a mockup when the build has no side-by-side picture in
+  `tests/looks/`: `lookcheck.py`),
   `prompt.md` (the build sessions' prompt) and `paths.py` (where every Python part finds the folders and the files they
   share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its
@@ -30,8 +31,8 @@ Layout:
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
-- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states); their output goes to `shots/` and
-  `mockups/` at the top (not in git).
+- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), and `chrome.py`, the
+  headless Chrome of mock and side-by-side. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
   (Pause or Resume, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
@@ -110,6 +111,11 @@ Layout:
   read (a number before its bold title, no bold title first) is refused with why.
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
   icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`).
+- `pictures/side-by-side.py <built.png> <mockup.png> --out <picture.png>`: the built part next to its accepted mockup,
+  in one picture, each at its real size and named ("Built", "Mockup", its file and width). A 144 dpi picture counts as
+  a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A build that changes the look puts it in
+  its commit, in `tests/looks/` (`runner/prompt.md`), and the
+  review fails any difference it shows. The maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern".
 
 - `pictures/panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel
   in every state of its top line as one sheet (sandbox + headless Chrome, no tokens); variants are JS files run on the

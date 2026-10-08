@@ -3,11 +3,13 @@
 --changelog  inserts FILE's section at the top of CHANGELOG.md (after the intro); refuses, writing nothing, when the
              section or CHANGELOG.md's release sections have a line that is not a tagged bullet (ReleaseNotes test),
              or the section has a sentence over 25 words (writingcheck.py)
---remove     drops the queue item whose bold title is exactly that, and renumbers the queue
+--remove     drops the queue item whose bold title is exactly that, and renumbers the queue; refuses, writing nothing,
+             when the item names a mockup and the build has no side-by-side picture in tests/looks/ (lookcheck.py)
 --in-progress replaces the body of "## In progress" with TEXT"""
 import re
 import sys
 
+import lookcheck
 import writingcheck
 
 
@@ -28,6 +30,12 @@ def queue_items(work):
             lead = len(line) - len(line.lstrip(' '))
             cur.append(line[min(col, lead):])
     return start, end, head, items
+
+
+def item_text(work, title):
+    """The queue item whose bold title is exactly that, its lines as one text ('' when it is not there)."""
+    items = queue_items(work)[3]
+    return next(('\n'.join(i) for i in items if i[0].startswith(f'**{title}**')), '')
 
 
 def render(items):
@@ -68,15 +76,18 @@ def untagged(text, everywhere=True):
 def main():
     wt, args = sys.argv[1], sys.argv[2:]
     opts = dict(zip(args[::2], args[1::2]))
+    refused = []
+    if '--remove' in opts:                              # a look item without its side-by-side picture
+        refused.append(lookcheck.refusal(wt, item_text(open(f'{wt}/WORK.md').read(), opts['--remove'])))
     if '--changelog' in opts:
         section = open(opts['--changelog']).read().strip()
         bad = untagged(section)
-        refused = [FORMAT + '\n  '.join(bad)] if bad else []
-        writing = writingcheck.refusal(wt, opts['--changelog'])   # a sentence over 25 words (writing-std)
-        if writing:
-            refused.append(writing)
-        if refused:                                     # both at once, so one fix and one rerun
-            sys.exit('\n\n'.join(refused))
+        refused.append(FORMAT + '\n  '.join(bad) if bad else None)
+        refused.append(writingcheck.refusal(wt, opts['--changelog']))   # a sentence over 25 words (writing-std)
+    refused = [r for r in refused if r]
+    if refused:                                         # all at once, so one fix and one rerun
+        sys.exit('\n\n'.join(refused))
+    if '--changelog' in opts:
         path = f'{wt}/CHANGELOG.md'
         text = open(path).read()
         at = text.index('\n## ') + 1

@@ -30,8 +30,18 @@ and never start anything with run_in_background.
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
    checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). UI: one screenshot run with
    ~/Workspace/pr-watch-tools/pictures/shoot.py, look, fix.
+   A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that
+   mockup's CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the
+   mockups/ folder it was shot from. Use a theme token only where the token has the same value. The maintainer,
+   2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built part at the
+   mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in one picture:
+   `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
+   ../pr-watch-dev/tests/looks/<item>.png`. Look at it and fix every difference: size, colour, weight, spacing, glow,
+   words that wrap. Shoot again until the two match. That picture goes in the commit; ship.py refuses the item
+   without one.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
-   the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool.
+   the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool. For a look item, give it
+   the built shot, the mockup's picture and the side-by-side picture; any difference it can see fails the review.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (first list if it is everyday, else More), one it removes loses its stop, one it renames or changes gets new
    words; the tour's page test passes. Then README. Then write the CHANGELOG section to a file: a "### <title>"

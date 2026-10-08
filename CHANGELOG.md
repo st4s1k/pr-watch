@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.24 · 2026-10-09
 
 ### The Logs, Errors, Sessions and What's new sheets, the tour and the menus look like the page
 - **Changed** The Logs sheet's tabs look like the page's tabs. Each day is a heading, such as **Today**, no longer small grey capitals.

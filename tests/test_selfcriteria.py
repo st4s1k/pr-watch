@@ -75,6 +75,17 @@ class Prompt(unittest.TestCase):
                 "  AC 3 missed Logs each retry as retry=<n>", "  AC 4 out of scope The admin page"])
 
 
+    def test_self_start_prints_each_criterion_whole_however_long(self):
+        """A row cut at 160 characters with no mark read as the whole criterion, and a recheck that wrote the row
+        again from it saved it cut (bug: self-start cuts each earlier finding at 160 characters)."""
+        says = ("A message older than max_age is dropped before the retry, logged once with its key and age, and "
+                "counted in the dropped total the admin page shows, so nobody retries a message the consumer refused.")
+        self.assertGreater(len(says), 160)
+        record = selfreview.merge(API, 5, None, draft(ticket="ABC-7", acs=[{"ac": "2", "says": says,
+                                                                            "verdict": "met"}]), "2026-10-06T10:00:00Z")
+        self.assertEqual(selfcriteria.start_lines(("ABC-7", "branch"), record)[1:], [f"  AC 2 met {says}"])
+
+
 class Record(unittest.TestCase):
 
     def test_the_table_is_kept_with_where_the_code_meets_each_criterion(self):

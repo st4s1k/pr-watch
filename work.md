@@ -10,13 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
-   Found by the pr-watch-dev session (2026-10-08): "Release notes are written to the writing-std skill" passed its
-   check five times from 02:03 to 02:17, because each queue or spec commit on main made the tools runner rebase and
-   check again. Fix: when the commits main gained touch only work.md, specs/, notes/, mockups/ or runner/charter.md,
-   the runner rebases and merges without a new check; any other file checks again, as now. Tests: a work.md-only
-   commit on main merges at once; a runner/ change checks again.
-
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.
@@ -348,3 +341,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   (runner/lookcheck.py). mock.py and side-by-side.py now share one headless Chrome (pictures/chrome.py). You see a
   side-by-side picture in each look item's commit. Live at the next build session after the merge: prompt.md and ship.py
   are read as each session starts.
+- **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+  83e85ee: When main moves after a tools item passed the runner's own check, the runner rebases on it as before, then
+  looks at what changed since the check passed. If that is only work.md, specs/, notes/, mockups/ or runner/charter.md,
+  it merges at once with no new check and queue.log says "no new check: since it passed, main gained only work.md, specs
+  or notes". Any other file, a file moved out of the code, a git error, the first check and a check after a fix session:
+  checked again, as now. The restart decision now counts a moved file under both its names too. Tests: a work.md-only
+  commit on main merges after one check; a runner/ change and a code file moved into notes/ check again. Live at the
+  runners' restart.

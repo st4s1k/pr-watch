@@ -10,6 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+- **The watchdog does not count the Mac's sleep as stuck time.** *(S · bug)* On 2026-10-08 the lid was shut from
+  04:34 to 10:56. The Mac woke for under a minute about every 16 min. At 07:27 the watchdog called the tests job's suite
+  stuck: "52 min (usually 15 min)". The suite had run only a few minutes awake. It started a doctor session for nothing.
+  The tests job already knows: it counts sleep with slept() (testsworld.mjs) and runs again. Expected: the stuck check
+  (trouble.ts, hang.ts) takes the Mac's sleep out of a stage's run time and quiet time, for every lane. A stage is
+  stuck only after 3 times its usual time awake. Test: a suite 52 min old with 48 min of sleep is not stuck; the same
+  suite with no sleep is.
+
 ## Done
 
 Built on branch tools-batch1, merged into the live folder by the maintainer.

@@ -108,6 +108,12 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
 
 ## Its buttons
 
+A card's buttons are in one bar under its title and fact lines, above its folds. Its main button sits at the right:
+**Review now**, **Queued**, **Go first**, **Approve** or **Stop**. The rare ones are in **⋯** beside it: **Open
+terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats over the card and opens upward near
+the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
+under the switches.
+
 - **Review now**, on every card no review runs on or waits for (Your turn, Ready for your approval, Waiting on the
   author): a full review in the background now, the whole PR and its ticket as a first review, also at a head reviewed
   before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
@@ -134,7 +140,7 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
   newer one runs or waits, the reopened session changes nothing, and the terminal says so with **Reopen** (opens the
   newer one). It closes by itself as long after your last input as a review's window stays open; **End session**
   ends it now. When it cannot be reopened, the card says why ("Nothing to reopen: Claude Code no longer has its session").
-- **Export**, on the card and in the terminal: saves the session's whole history as one Markdown file in
+- **Export**, in the card's ⋯ and in the terminal: saves the session's whole history as one Markdown file in
   `<state_dir>/exports/` and shows it in Finder.
 - **Stop**: ends the review pass now; its claim and lock come off.
 - **End session**, once the review is done (its session stays open for your questions): ends that session early.

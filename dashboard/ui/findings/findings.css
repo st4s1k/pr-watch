@@ -1,5 +1,9 @@
-/* A My PRs card's findings (ui/findings/findings.js): "critical" beside "new"; where each debate stands */
+/* A My PRs card's findings (ui/findings/findings.js): "critical" beside "new"; where each debate stands; under its
+   text one row: who was told on the left, its mark and Copy as prompt on the right (a teammate's comment too) */
 @layer components {
+  .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: 12px;
+    color: var(--muted); }
+  .finding .fside select { margin-left: auto; }
   .finding .fcrit { font-size: 11px; font-weight: 700; color: var(--red); margin-right: 6px; }
   .finding .fsettle, .finding .fpos { display: block; color: var(--muted); }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }

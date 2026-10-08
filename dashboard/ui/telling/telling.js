@@ -76,7 +76,7 @@ const tellingUi = (() => {
   const waits = (t, repo) => `${t.waits === 1 ? "The finding waits" : `The ${t.waits} findings wait`} for a session on ${
     t.ticket ? `${t.ticket} (its key in the session's branch or name)` : t.branch}; the first one you open there gets it.`
     + (t.others && t.others.length ? ` Other sessions in ${repo}: ${onBranches(t.others)}.` : "");
-  const note = pr => {                                  // next to Auto-fix, in place of what starts the next review
+  const note = pr => {                                  // under the findings, in place of what starts the next review
     const t = (pr.thread || {}).tell;
     return t && t.state === "none" && t.waits ? `<span class="waitnote">${esc(waits(t, pr.repo))}</span>` : "";
   };

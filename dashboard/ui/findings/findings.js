@@ -1,5 +1,6 @@
 // ---------- My PRs: a private review's findings on its card, per file, critical first ----------
-// Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
+// Each: its text and code first, then one row: who was told and when (or Send to my session) on the left, muted; its
+// mark and Copy as prompt on the right. Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
 // "your call" with both positions, picked in its box), then its thread (threadUi); under them the ticket's criteria
 // (criteriaUi), then what the head fixed; a long fix folds (foldUi). The page's esc, when, ICON, threadUi, LOCAL_PAGE
 // and fixedShown.
@@ -33,7 +34,7 @@ const findingsUi = (() => {
     if (!all.length && !(r.fixed || []).length && !r.summary && !(r.acs || []).length) return "";   // a clean one keeps its summary
     const files = [...new Set(all.map(placeOf))];
     const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
-    let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: at the card's foot
+    let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: in the card's bar
     const fileHead = (file, item) => {                    // the folder muted before the name, both wrapping anywhere
       if (file.startsWith("@")) return `<div class="ffile"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">The PR ${esc(file.slice(1))}</a></div>`;
       const cut = file.lastIndexOf("/") + 1;
@@ -43,13 +44,13 @@ const findingsUi = (() => {
     for (const file of files) {
       const items = all.filter(f => placeOf(f) === file);
       html += fileHead(file, items[0])
-        + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><div class="frow">
-          <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>
-          <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}"><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${(settleOf(pr, f) || {}).kind === "call" ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
-            <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
-              .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>${f.fix
+        + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
+          <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${f.fix
             ? foldUi.box("pre", "", esc(f.fix), `${key} ${r.head} ${f.id}`) : ""}${f.fallback
-            ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}${threadUi.thread(pr.thread, f.id, when, key)}</div>`).join("");
+            ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
+          <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${(settleOf(pr, f) || {}).kind === "call" ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
+            <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
+              .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</div>`).join("");
     }
     html += criteriaUi.html(pr);                          // the ticket's criteria, folded under the findings
     const fixed = r.previousHead ? r.fixed || [] : [];

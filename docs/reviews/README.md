@@ -172,7 +172,8 @@ that PR, with the claim and release steps and the session's id.
   add; pr-watch's own scripts, the skills' helpers, posts on GitHub (their rows have fixed words) and helper agents
   need none. The hook is passed with the session
   (`--settings`), never written into your `~/.claude/settings.json`.
-- A step it was refused anyway is in **Errors** once, with the command, when its pass ends.
+- A step it was refused anyway is in **Errors** once, with the command, when its pass ends. The record names the
+  pass: *"Failing-check pass of api #74: a step was refused: …"*, and its hint names that pass's list.
 - In the desktop app the scripts and the state folder have spaces in their paths (`/Applications/PR Watch.app/…`,
   `~/Library/Application Support/PR Watch/state`): the session's prompt and its allowed list give them quoted.
 
@@ -324,7 +325,9 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
   then green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last
   runs of the same workflow (the same failure there: not the PR) and its artifacts. The session reads the failing
   test and the code it runs; `checks-log` prints more of a run's log, `checks-artifact` downloads an artifact into
-  its own folder (a scan's findings may be only there); `gh run view <run> --log-failed` is on its list as written.
+  its own folder (a scan's findings may be only there); `gh run view <run> --log-failed` is on its list as written,
+  and so is `gh pr view <n> --repo <host/owner/repo> --json
+  baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup` (the PR's branches, merge state and checks).
 - It writes per check a verdict (the PR, flaky or infra, and what to do) and what failed, why and a suggested fix.
   `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
   inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no

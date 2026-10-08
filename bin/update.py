@@ -90,6 +90,7 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 from notes import cut, sections  # noqa: E402  (CHANGELOG.md's text)
 import prwatch  # noqa: E402
+import refusals  # noqa: E402
 import runlocks  # noqa: E402
 import skillsync  # noqa: E402
 import updaterestart  # noqa: E402
@@ -419,7 +420,7 @@ def install_app(config, info, how, jobs="ask"):
     ok = result.returncode == 0
     log_action(config, f"{how} {span} (app): " + "; ".join(steps))
     if ok:
-        steps_may_work(config)
+        refusals.may_work(config["state_dir"])   # the refused steps may be on the lists now
     elif not unfinished(steps):                          # a watcher not loaded again: reapply's critical record
         prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                        detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],
@@ -572,14 +573,6 @@ def check(config, write=True, seen=False):
 
 
 NO_RELEASE = "No release to update to yet"             # the Errors panel's record while the upstream branch has none
-
-
-def steps_may_work(config):
-    """After an update: the steps background reviews were refused may be allowed now; their records close."""
-    for name in [repo.get("name") for repo in config.get("repos") or [] if isinstance(repo, dict)]:
-        if name:
-            prwatch.recovered("background reviews", f"Background review of {name} #", state_dir=config["state_dir"],
-                              prefix=True, repo=name)
 
 
 def update_host(config):
@@ -735,7 +728,7 @@ def fast_forward(config, info, how):
     ok = result.returncode == 0
     log_action(config, f"{how} {span} ({old[:7]} -> {new[:7]}): " + "; ".join(steps))
     if ok:
-        steps_may_work(config)
+        refusals.may_work(config["state_dir"])   # the refused steps may be on the lists now
     elif not unfinished(steps):                          # a watcher not loaded again: reapply's critical record
         prwatch.report("updates", "error", f"Updated {span}, but re-applying it failed",
                        detail="\n".join(steps + [result.stderr.strip()]), state_dir=config["state_dir"],

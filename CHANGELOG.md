@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass may read its PR's branches and checks, and Errors names the pass
+- **Fixed** A failing-check pass can now read its PR's base branch, head, merge state and checks. Before, its
+  list refused `gh pr view <n> --repo <owner/repo> --json` with those fields, so the pass had to guess them.
+- **Fixed** A step a background session is refused now names its own pass in Errors, as in "Failing-check pass
+  of api #74: a step was refused". Before, every pass was called "Background review of", so the hint pointed at
+  the wrong list.
+- **Changed** A clean pass now closes only the refused steps of its own kind in its repo. An update still closes
+  them all.
+
 ## v1.122.1 · 2026-10-08
 
 ### A pass's own folder starts at the PR's head

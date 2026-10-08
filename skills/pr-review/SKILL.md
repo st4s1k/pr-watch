@@ -658,6 +658,13 @@ per comment, under ~100 words, this shape:
 3. `Expected:` one line.
 4. A **small snippet** with the fix — the few lines that change, never a whole method.
 5. **Links inside the sentences** — each claim links its source right where it is made, never a list at the end.
+6. **The way out, as the last line, only where the review approves by itself** (start-pass's `verdict:` line says
+   `--verdict approve`), in italics: `_Wrong or disagree? Resolve this thread and the review won't hold back its approval for it._`
+   No such line on Comments only, or while Approve by itself is off: there the review never approves, so the line
+   would promise nothing.
+   Why: the author must be able to overrule a comment without a round trip; a resolved thread is their answer. The
+   maintainer (2026-10-08): "this message is irrelevant for PRs that are not auto approved", then "it should say that
+   it won't hold the approve".
 
 > The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/ReminderService.java#L88-L94).
 > If this read fails, `send` never runs and the reminder stays QUEUED, which

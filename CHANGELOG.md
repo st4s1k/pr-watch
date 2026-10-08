@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Review comments say the way out again, where the review approves by itself
+- **Changed** Where the review approves by itself, each comment ends again with one line: "Wrong or disagree?
+  Resolve this thread and the review won't hold back its approval for it." On Comments only, or with the approval
+  yours, the line stays out: there the review never approves.
+
 ## v1.119.0 · 2026-10-08
 
 ### Each rule answers one question, and the switches are the lowest rule of their kind

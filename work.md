@@ -10,38 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
-   Pinned: first.
-   The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck,
-   then "I want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you
-   to add items to the queue, but fixing is your responsibility, or rather orchestrators responisiblity, the main
-   runner", then on a rule limited to unsticking runners, "too narrow of a rule". Releases failed five times from
-   2026-10-07 18:04 to 2026-10-08 01:36 (the README pictures) with no one acting, and on 2026-10-08 the bug runner's ship of 3cf1224 hung in Check from 22:08 (item 2's stall); its In flight
-   showed the last ship (d0828dd, Release failed, red) for hours, nothing restarted it, and the runners' planned
-   restart waited behind it. Fix:
-   - The board reads the running `cli.mjs ship <sha>` process (its sha and start time, as it reads a release) and
-   shows that ship, Check running since then.
-   - Every lane (the feature runner, the bug runner, the tools runner, the tests job, the errors and health loops)
-   and every kind of trouble gets a doctor session, as the feature runner's stop does today (same limits: at most
-   3 in 12 h per lane, no usage gate): a stop; a failed stage (check, push, release, merge, live; a release that
-   failed is fixed and cut again, not left for the next ship); a hang (a stage or session past three times its
-   usual time from the last ships and builds in queue.log, at least 10 min, with no new line from that lane): the
-   hung process found and ended, or the lane restarted. Built items are replayed, nothing is lost. The doctor
-   fixes the cause where it lies (PR Watch's scripts as an S · bug item it ships, the tools in their own repo).
-   "watchdog: <lane> <what went wrong>: <what the doctor did>" in queue.log.
-   - The card: the stage amber, "Check · stuck 3 h 52 min (usually under 1 min) · the watchdog is on it", then for
-   an hour "unstuck at 02:31 (Check ran 4 h)". Red stays for a runner that stopped; amber is for the watchdog,
-   never a request to the maintainer.
-   - The watchdog has no item to finish: it restarts itself on new files at once, so this goes live without waiting
-   for the lanes (today's restart waits for the hung lane).
-   - The watchdog knows the maintainer's intent: runner/charter.md opens the prompt of every session the runners
-   start (the doctor, the build, the tools build, the errors triage). The maintainer: "maybe it shouldn't be a
-   memory, but something a watchdog knows".
-   Tests: a failed release gets a doctor and is cut again; a ship process with no log line shows its Check running;
-   a Check at 4 h is a hang and gets one doctor; a
-   Release within its usual time is not; a fourth hang in 12 h is left with "left for the maintainer"; the
-   watchdog's code changing restarts the watchdog; each runner prompt starts with charter.md.
-2. **The check that changed files still parse can never stall a runner.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
+1. **The check that changed files still parse can never stall a runner.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
    bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
    stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
    so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
@@ -49,7 +18,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
    once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
    no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
-3. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
+2. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
    (2026-10-08): "the styles don't match ... are you using a different style for the mockup? I like the mockup style
    it's cleaner, more modern". The My PRs header shipped with the app's older parts (the big switch, flat green,
    full-strength glow, words wrapping) instead of the accepted mockup's values. runner/prompt.md: an item that names a
@@ -59,7 +28,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    goes in the commit. The review subagent gets both pictures and fails a visible difference. Tests: the prompt names
    the step; an item with a mockup path and no side-by-side picture in its commit is refused by ship.py.
    Confirmed: "yes" (2026-10-08).
-4. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+3. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
    Found by the pr-watch-dev session (2026-10-08): "Release notes are written to the writing-std skill" passed its
    check five times from 02:03 to 02:17, because each queue or spec commit on main made the tools runner rebase and
    check again. Fix: when the commits main gained touch only work.md, specs/, notes/, mockups/ or runner/charter.md,
@@ -367,3 +336,17 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   past sections are not checked. Live at the next build session after the merge (prompt.md and ship.py are read at each
   build, no restart). What waits: the pr-watch-dev session adds one line to the note at the top of PR Watch's
   CHANGELOG.md, each entry is written to the writing-std skill.
+- **The watchdog fixes whatever goes wrong in any lane by itself, and the In flight card shows it.** *(M · bug)*
+  710f382: The watchdog now watches every lane (the runner, the bug runner, the tools runner, the tests job, the errors
+  loop, the health loop) and gives each kind of trouble one doctor session, at most 3 in 12 h a lane, no usage gate: a
+  stop that is not yours, then the runner starts again; a release that failed, fixed and cut again (run-queue.sh
+  release, in its own tmux session); a stage or session stuck past three times its usual time (at least 10 min, its lane
+  quiet; a push waiting for GitHub or its turn at the ship lock, or a session while paused, is not stuck), where the
+  doctor ends the hung process or the lane restarts with its ship shipped first; a lane gone with no word starts again.
+  Each step is one queue.log line, "watchdog: <lane> <what went wrong>: <what the doctor did>", and the doctor fixes the
+  cause where it lies (a bug item for PR Watch, a tools item in work.md). Every runner session's prompt now opens with
+  runner/charter.md. On the dev board a ship with no line yet shows its own Check running, never the last ship's red
+  Release; a stuck stage is amber ("stuck 3 h 52 min (usually under 1 min) · the watchdog is on it"), its card's edge
+  too, then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays for a runner that stopped. Spec:
+  specs/watchdog.md. The board reloads by itself; the watchdog goes live at once at run-queue.sh restart and from then
+  on restarts itself when its code changes; the runners' sessions get the charter at the runners' restart.

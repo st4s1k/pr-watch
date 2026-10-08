@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
-   queue runner stopped with "no progress on "One look across the app: …" twice: stopping". That item is built in
-   five parts: part 1 shipped in v1.122.4 and part 2 in v1.122.13, so it did progress. Why: tries() in
-   runner/ts/pass.ts counts the builds in a row by the item's title (inbox.ts firstItem()), and every part has the
-   same title. The third build stops the runner, so after its restart it stops again before part 5. Expected: the
-   count keys on the item's whole text in WORK.md at the pass's base, title and body. A shipped part writes "Part N
-   built", so its count starts again. An item shipped but left unchanged still stops on the third build. The same
-   in toolsloop.ts. Tests: three builds of one title whose text changes each time never stop; three with the same
-   text stop as today.
-
-2. **Each runner pauses on its own: a Pause on each In flight card, its session goes on where it stopped at Resume.**
+1. **Each runner pauses on its own: a Pause on each In flight card, its session goes on where it stopped at Resume.**
    *(S · feature)* Pinned: right after "An item built in parts no longer stops the runner as "no progress"." (the
    maintainer, 2026-10-09: "the pausing is [critical], I want to use it asap"). The maintainer: "I wish I could
    choose which runners to leave going overnight, for example pause bugs in flight and dev tools in flight, leave
@@ -38,14 +28,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    session id; a paused lane starts no item; the header's Pause still pauses every lane; the watchdog leaves a
    paused lane alone; each card's button says Pause or Resume.
 
-3. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+2. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
    `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
    denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
    `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
    ls-files -s runner/ship.py` says 100755.
 
-4. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+3. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
    "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
    four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
    rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
@@ -54,7 +44,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
    `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
-5. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+4. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -70,7 +60,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-6. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+5. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -99,7 +89,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-7. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+6. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -126,7 +116,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-8. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+7. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -555,3 +545,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   read (oklch(), a channel with no number) is skipped, and the scan goes on. The scan now has its own file,
   pictures/contrast.js, with a test that runs it on a page with color-mix() colours in the headless browser. Live at
   once: shoot.py reads it at each run.
+- **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* ee240ec: The feature and bug
+  runners now count an item's builds by its whole text and their own "Next:" line in WORK.md, not by its title. A part
+  built changes one of them, so the one-look item can build parts 3 to 5 without a stop. Parts 3 and 4 changed only the
+  "Next:" line, so the text alone was not enough. An item that does not change still stops before its third build. The
+  tools runner counts by the item's text in work.md. The build prompt now tells a part's builder to write "Part N built"
+  in the item and to name the next part. Live at the runners' restart. Found, not queued: a part ships without --remove,
+  so ship.py does not check its side-by-side picture; a tools item for a ship.py --part would close that.

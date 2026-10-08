@@ -107,7 +107,7 @@ from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from prsettings import (EVERYONE_LEVELS, LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
                         ASKED, SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
 import runlocks, switches  # noqa: E402,E401
-import automerge.api as automerge_api, errors.api as errors_api  # noqa: E402,E401
+import automerge.api as automerge_api, errors.api as errors_api, pulse.api as pulse_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
@@ -2102,7 +2102,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action)                            # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api)   # the plugins, each once (off: left out)
+FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, pulse_api)   # the plugins (off: left out)
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point

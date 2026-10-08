@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch keeps a log of what moved
+- **Added** Nothing changes on the page yet. At each check, PR Watch now writes each move it finds to `pulse.log`
+  in the state folder. A move is a PR that is new, pushed, reviewed, approved, merged or closed, or whose checks
+  went red or green again. Your own PRs count too.
+- **Added** Each move is one line, written once, also after a restart. Lines older than 14 days go. The log is a
+  file of its own, apart from `events.log`, so no line in it can start a review. The coming pulse page reads it.
+- **Changed** Each check now also reads the reviews of your own PRs, to know who approved them. An unchanged answer
+  does not count against your GitHub limit.
+
 ## v1.120.6 · 2026-10-08
 
 ### A PR's findings never go to a session named for another story

@@ -44,6 +44,8 @@ The parts of PR watch, how they talk to each other, and where each file lives. B
 **In the state folder:**
 
 - `events.log` and `actions.log`: what the watcher saw and what it did.
+- `pulse.log`: what moved at each check (a PR new, pushed, reviewed, approved, merged or closed, its checks gone red
+  or green again), one line each, kept 14 days; `pulse/` holds what the last check saw.
 - `health.json`: what the last check found. `errors.log`: one record per distinct error.
 - `errors-history.log`: every error as it happened, one line each (`.1` past 5 MB): the Logs sheet's Errors tab.
 - `settings.log`: each change to `config.json`.

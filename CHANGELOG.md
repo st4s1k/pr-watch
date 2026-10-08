@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review's answer goes to the session that sent the reply
+
+- **Fixed** The review's answer to a reply now goes to the Claude session that sent that reply. Before, it went to
+  the session PR Watch tells about the PR, even when another session asked. That session ignored it, so the one that
+  asked never got its answer.
+- **Changed** The session that asked may no longer run, or the answer may not reach it. Then the answer goes to the
+  session PR Watch tells, as before.
+
 ## v1.117.0 · 2026-10-08
 
 ### Sessions follow one protocol: a session claims its PR, every message gets an answer, every open item has an owner

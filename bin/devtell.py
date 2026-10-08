@@ -37,6 +37,8 @@ FILE = "tell.json"                                     # in the state folder
 DELIVERY = 120                                         # s for a sent message to reach its session's log
 TOOK = ("sent", "delivered", "held", "prompt")         # told: its hook's line is not needed
 CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-watch-ctl.sh reply …
+UNNAMED = "an unnamed session"                         # a session Claude Code's list gives no name
+FAILED = "Tell again on its My PRs card sends the open findings once more; Copy as prompt gives them as text."
 HEAD = "pr-watch, {repo} #{pr} ({branch})"
 ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>\" (several: f1,f3). pr-watch types "
           "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
@@ -245,13 +247,18 @@ def remember(config, repo_name, number, target, now, what, status, notice=None, 
 
 
 def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
-    """What was told (remember()), in actions.log: a held one is an info in Errors (Claude Code's rule), a failed one
-    a warning."""
-    name = target["name"] or "the session"
+    """What was told (remember()), in actions.log and Errors (report_told())."""
     remember(config, repo_name, number, target, now, what, status, notice, log, ids)
+    report_told(config, repo_name, number, target["name"], what, status, notice)
+
+
+def report_told(config, repo_name, number, name, what, status, notice, failed=FAILED, group="tell"):
+    """A message to a session, in actions.log: a held one is an info in Errors (Claude Code's rule), a failed one a
+    warning whose fix hint is `failed`; one record per PR and `group`."""
+    name = name or "the session"
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
                                             f"messaging: {status}" + (f": {notice}" if notice else ""))
-    group = f"tell {repo_name}#{int(number)}"
+    group = f"{group} {repo_name}#{int(number)}"
     if status == "held":
         prwatch.report(SOURCE, "info", f"{repo_name} #{number}: pr-watch's message to {name} waits for your approval "
                        "there", fix_hint="Approve it in that session: Claude Code holds a message between sessions in "
@@ -259,8 +266,7 @@ def record_told(config, repo_name, number, target, now, what, status, notice, lo
                        repo=repo_name, group=group)
     elif status == "failed":
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: pr-watch could not tell {name}: {notice}",
-                       fix_hint="Tell again on its My PRs card sends the open findings once more; Copy as prompt "
-                       "gives them as text.", state_dir=config["state_dir"], repo=repo_name, group=group)
+                       fix_hint=failed, state_dir=config["state_dir"], repo=repo_name, group=group)
 
 
 def settle(config, now):
@@ -330,7 +336,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}
-    rows = lambda some: [{"session": one["session"], "name": one["name"] or "an unnamed session",   # noqa: E731
+    rows = lambda some: [{"session": one["session"], "name": one["name"] or UNNAMED,   # noqa: E731
                           "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
                          for one in some]
     shown.update({"rest": rows(rest)} if rest else {})   # "none" too: Auto-fix's starting line has the menu
@@ -339,7 +345,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     if not sessions:
         return dict(shown, waits=waits, others=list(others)) if auto else shown
     target, told = sessions[0], tell.get("told") or {}
-    shown.update(name=target["name"] or "an unnamed session", session=target["session"], busy=target["busy"],
+    shown.update(name=target["name"] or UNNAMED, session=target["session"], busy=target["busy"],
                  since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
                  told={key: told.get(key) for key in ("at", "what", "status", "notice")}
                  if told.get("session") == target["session"] else None, claimed=claimed,

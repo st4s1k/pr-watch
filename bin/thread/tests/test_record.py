@@ -73,6 +73,25 @@ class Record(unittest.TestCase):
         thread.given(self.state, "api", 199, thread.REVIEW, 1)
         self.assertEqual(self.entry()["given"]["review"], 2, "never back")
 
+    def test_the_reviews_answer_keeps_the_session_of_the_reply_it_answers_and_goes_there_once(self):
+        """2026-10-08: a reply from one session while another was told; the answer went to the one told."""
+        thread.say(self.state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "why?", self.now, session="id-API-12")
+        thread.say(self.state, "api", 199, thread.YOU, thread.REVIEW, ["f2", "f3"], "fixed locally", self.now,
+                   session="id-API-7")
+        self.say(thread.YOU, ["f4"], "noted")
+        entry = self.entry()
+        self.assertEqual((thread.asker(entry, ["f1"]), thread.asker(entry, ["f3"]), thread.asker(entry, ["f1", "f2"])),
+                         ("id-API-12", "id-API-7", "id-API-7"), "the last reply that names one of them")
+        self.assertEqual((thread.asker(entry, ["f4"]), thread.asker(entry, ["f9"])), (None, None),
+                         "a reply from a session not known, and none")
+        answer = thread.say(self.state, "api", 199, thread.REVIEW, thread.YOU, ["f1"], "it loops", self.now,
+                            goes_to="id-API-12")
+        self.assertEqual((answer["for"], "session" in answer, "for" in self.entry()["log"][3]),
+                         ("id-API-12", False, True))
+        later = self.say(thread.REVIEW, ["f2"], "read it", 1)
+        thread.went(self.state, "api", 199, [answer])
+        self.assertEqual(thread.due(self.entry(), thread.YOU), ([later], 5), "one that went is not given again")
+
     def test_one_run_takes_the_threads_and_a_dead_one_is_taken_again(self):
         self.assertTrue(thread.claim(self.state, "api", 199, self.now))
         self.assertFalse(thread.claim(self.state, "api", 199, self.now + timedelta(minutes=1)))

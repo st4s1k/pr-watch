@@ -510,7 +510,10 @@ shipped is in `CHANGELOG.md`.
   the review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
   message its first, else a new session with its record: bin/threadreview.py; while a pass of the PR runs it waits for
   that pass; nobody, or typed and not sent: the card says why), the review's to your session through Claude Code's
-  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). Under each finding one line per reply,
+  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). The
+  review's answer goes to the session that sent the reply it answers (its process's Claude Code session), not to the
+  one told, while that one runs and takes messages; else, or when its send fails, to the one told. The card names
+  that session under its reply. Under each finding one line per reply,
   "<who> · <time> · <text>", newest last, folded past 3; its text as written (its lines, lists and code blocks:
   dashboard/replytext.py), one past 6 lines folded with Show all; a diff goes as a file (`reply … --diff <file>`,
   "-": stdin), kept beside the text, given whole to the other side, and shown, like one pasted in the text, as one
@@ -534,6 +537,9 @@ shipped is in `CHANGELOG.md`.
   window: no reply, no mark, and the card said "did not answer (idle)" for good.
   2026-10-07, PR #74: your session's reply pasted its whole staged diff and the card showed it as one paragraph,
   several screens long (the maintainer: "this doesn't even fit in my screen").
+  2026-10-08, PR #90: one session replied while another was told; the review's answer went to the one told, which
+  ignored the PR, and the card named the wrong session. The maintainer: "yes" to the answer going back to the session
+  that sent the reply.
 - **A finding's replies are its thread; one message in it is a reply.** Every word on the page, the tour, the docs
   and the code's own names say so (bin/thread/, bin/threadreply.py, dashboard/threadcard.py, `pr.thread` on a card);
   "talk" is gone. Saved data reads as before: the files keep their names (`<state_dir>/talk.json`, a push reading's

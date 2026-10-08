@@ -28,6 +28,8 @@ import presence  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
+import threadcard  # noqa: E402
+import threadreply  # noqa: E402
 import threadreview  # noqa: E402
 import ticketsession  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -481,6 +483,60 @@ class Carry(unittest.TestCase):
         devtell.settle(self.config, T0 + timedelta(minutes=3))
         self.assertEqual(thread.unanswered(thread.of(self.config["state_dir"], "api", 199)), {},
                          "its session never took it: Send to my session is back")
+
+    # ---------- the review's answer goes back to the session that asked ----------
+
+    def reply_from(self, name, ids, text, at):
+        """Your side's reply command, run in the session named `name` (caller.who()'s)."""
+        return threadreply.reply(self.config, "api", 199, ids, text, thread.YOU, at,
+                                 session={"session": f"id-{name}", "name": name})
+
+    def review_answers(self, ids, text, at):
+        return threadreply.reply(self.config, "api", 199, ids, text, thread.REVIEW, at)
+
+    def test_the_reviews_answer_goes_to_the_session_that_sent_the_reply_and_the_card_names_it(self):
+        """2026-10-08: a session replied while another was told; the answer went to the one told, which ignored it."""
+        self.found = [session("API-12"), session("API-7", "/work/web")]
+        self.run_once()                                   # API-12, the ticket's own, told the findings
+        self.reply_from("API-7", "f1", "why does it never stop?", T0)
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.SENT)
+        self.review_answers("f1", "it retries on every error", T0 + timedelta(minutes=2))
+        self.run_once(T0 + timedelta(minutes=3))
+        self.assertEqual([name for name, _ in self.sent], ["API-12", "API-7"])
+        self.assertIn("review (f1): it retries on every error", self.sent[1][1])
+        threadcarry.marked(self.config, "api", 199, "f2", "done", T0 + timedelta(minutes=4))
+        self.run_once(T0 + timedelta(minutes=5))
+        self.assertEqual(self.sent[2][0], "API-12", "what pr-watch says by itself still goes to the ticket's own")
+        self.assertNotIn("it retries", self.sent[2][1], "the answer went once")
+        self.assertEqual(devtell.who(self.config, "api", 199), "API-12", "the telling line stays the ticket's own")
+        shown = threadcard.replies(thread.of(self.config["state_dir"], "api", 199))["f1"]
+        self.assertEqual([one["who"] for one in shown], ["API-7", "review"], "the card names who sent it")
+
+    def test_an_answer_whose_session_is_gone_or_did_not_take_it_goes_to_the_tickets_own(self):
+        self.run_once()
+        self.reply_from("API-7", "f1", "why?", T0)
+        self.review_answers("f1", "it loops", T0 + timedelta(minutes=1))
+        self.run_once(T0 + timedelta(minutes=2), review=False)   # API-7 is not in the list: gone
+        self.assertEqual(self.sent[1][0], "API-12")
+        self.assertIn("review (f1): it loops", self.sent[1][1])
+        self.found.append(session("API-7", "/work/web"))
+        self.reply_from("API-7", "f2", "why?", T0 + timedelta(minutes=3))
+        self.review_answers("f2", "it leaks", T0 + timedelta(minutes=4))
+        answers, sent = {"API-7": ("failed", "the messenger did not start"), "API-12": ("sent", "")}, []
+        threadcarry.run(self.config, "api", 199, T0 + timedelta(minutes=5), found=self.found, look=self.look,
+                        send=lambda config, target, text: sent.append((target["name"], text)) or answers[target["name"]],
+                        review=False)
+        self.assertEqual([name for name, _ in sent], ["API-7", "API-12"])
+        self.assertIn("review (f2): it leaks", sent[1][1], "its send failed: the ticket's own gets it")
+
+    def test_the_turn_starts_a_run_for_an_answer_going_back_also_with_nobody_on_the_ticket(self):
+        autofix.put(self.config, "api", 199, False, "test")
+        self.reply_from("API-7", "f1", "why?", T0)
+        thread.given(self.config["state_dir"], "api", 199, thread.REVIEW, 1)   # the review has it
+        self.review_answers("f1", "it loops", T0 + timedelta(minutes=1))
+        self.assertEqual(self.due(T0 + timedelta(minutes=2), found=[session("API-7", "/work/web")]), [("api", 199)],
+                         "a send: in a process of its own, never in the turn")
 
     # ---------- the turn ----------
 

@@ -1,10 +1,13 @@
 #!/usr/bin/python3
 """pr-watch's messenger: one message to one of your Claude sessions, through Claude Code's session messaging. One
 short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude Code's notice (a message held for
-an approval: the two sides run in different permission modes), or FAILED and why. It has SendMessage and ListAgents
-and nothing else (ToolSearch loads them when deferred; no MCP server; safe mode: no CLAUDE.md, hooks or skills of
-yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no session of pr-watch stays open for
-it. It tells your PR's session (bin/devtell.py) and the session whose skill edit clashes with an update
+an approval: the two sides run in different permission modes), or FAILED and why. It sends to the session's own socket
+(`uds:<socket>`, of the newest process of its id: bin/presence.py), never to a name: a name ListAgents may not show,
+or one two sessions share, reached the wrong one (the maintainer, 2026-10-08: "I don't see a robust communication
+protocol between review and dev sessions"). A session with no process left is not sent to: "the session is gone". It
+has SendMessage and nothing else (ToolSearch loads it when deferred; no MCP server; safe mode: no CLAUDE.md, hooks or
+skills of yours); it runs in the state folder, never a repo, and ends within SEND_LIMIT s: no session of pr-watch
+stays open for it. It tells your PR's session (bin/devtell.py) and the session whose skill edit clashes with an update
 (bin/skilltalk.py).
 """
 import os
@@ -14,16 +17,19 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import presence  # noqa: E402
 import prwatch  # noqa: E402
 import reviewmodels  # noqa: E402
 
 SEND_LIMIT = 120                                       # s a send may take
-TOOLS = ("SendMessage", "ListAgents", "ToolSearch")    # all the messenger has
+TOOLS = ("SendMessage", "ToolSearch")                  # all the messenger has
+GONE = "the session is gone: no process of it runs"
 PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, "
-          "unchanged, with SendMessage to the Claude session named \"{name}\" (session id {session}, folder {cwd}); if "
-          "ListAgents shows several rows with that name, take the one in that folder, with its [ref]. Load SendMessage "
-          "and ListAgents with ToolSearch first when they are deferred. Then print one line and nothing else: SENT; or "
-          "HELD and the delivery notice, when it says the message waits for an approval; or FAILED and why.\n"
+          "unchanged, with SendMessage to \"uds:{socket}\" (the Claude session {name}, session id {session}, folder "
+          "{cwd}); use that address as it is, never a name. Load SendMessage with ToolSearch first when it is "
+          "deferred. "
+          "Then print one line and nothing else: SENT; or HELD and the delivery notice, when it says the message waits "
+          "for an approval; or FAILED and why.\n"
           "-----\n{message}\n-----")
 
 
@@ -47,15 +53,25 @@ def verdict(done):
     return "failed", prwatch.one_line(done.stderr or (lines[-1] if lines else "") or f"exit {done.returncode}", 200)
 
 
-def send(config, target, text):
+def socket_of(target, found=None):
+    """The socket of the newest process of the target's session id, or "" when none runs. found:
+    presence.sessions(), read when not given."""
+    row = presence.newest(target.get("session"), presence.sessions() if found is None else found)
+    return (row or {}).get("socket") or ""
+
+
+def send(config, target, text, found=None):
     """The message to the session (target: {name, session, cwd}, e.g. a row of bin/ticketsession.py's chosen()), by
-    one `claude -p` run: (status, notice)."""
+    one `claude -p` run to its socket: (status, notice)."""
     import background                                     # here: its import is heavy, and the hook needs none of it
+    socket = socket_of(target, found)
+    if not socket:
+        return "failed", GONE
     claude = background.tool("claude")
     if not claude:
         return "failed", "Claude Code is not installed"
-    done = prwatch.outside([claude, "-p", PROMPT.format(name=target["name"], session=target["session"],
-                                                        cwd=target["cwd"], message=text),
+    done = prwatch.outside([claude, "-p", PROMPT.format(socket=socket, name=target["name"] or "an unnamed session",
+                                                        session=target["session"], cwd=target["cwd"], message=text),
                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
                             "--strict-mcp-config", "--safe-mode",
                             *reviewmodels.flags(reviewmodels.of(config, reviewmodels.ANSWERS))], timeout=SEND_LIMIT,

@@ -8,5 +8,4 @@
   .finding .thread ul, .finding .thread ol { margin: 2px 0 0; padding-left: 18px; }
   .finding .thread pre { color: var(--text); }
   .finding .thread .twait { margin-top: 2px; color: var(--amber); }
-  .finding .fside .linkbtn.fsent { color: var(--muted); }
 }

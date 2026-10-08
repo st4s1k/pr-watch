@@ -1,0 +1,120 @@
+// ---------- Owner: who is on each open item of a My PRs card, and since when ----------
+// One line under a finding or a failing check (bin/owners.py): "API-12 is on it · 3 min", "Sent to API-12 at 14:52",
+// "Waits for a session"; amber when the session said not mine, red when stuck (no answer in 20 min:
+// bin/answerclock.py). The first item of a kind that asks something carries the card's moves: stuck: Open its window
+// (a session PR Watch started) and Send to another session; not mine: a select and "Send f1, f5 there"; nobody: a
+// select, "Give #199 to it" and "Start a new one" (only while nobody is on it). A check judged flaky also says PR
+// Watch's re-run (bin/checktell.py). candidates() is also the telling row's Change session list (ui/telling/). An
+// item stuck turns the card red, its word "2 findings · stuck 22 min" (over()).
+// The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
+// the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
+// page's esc, act and openTerminal.
+const ownerUi = (() => {
+  const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the gallery has none
+  const minutes = (v, at) => Math.max(0, Math.round(v.seconds(at) / 60));
+  const nudged = (v, o) => o.nudged ? ` · nudged at ${v.when(o.nudged)}` : "";
+  const WORDS = {                                       // each owner kind: its words and its tone
+    "sent": (o, v) => [`Sent to ${o.who} at ${v.when(o.at)}`, ""],
+    "on it": (o, v) => [`${o.who} is on it · ${v.span(v.seconds(o.since))}`, ""],
+    "not mine": (o, v) => [`${o.who} says not mine, ${v.when(o.at)}${o.acts && o.why ? `: "${o.why}"` : ""}`, "amber"],
+    "stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: ${o.who} has not answered${nudged(v, o)}`, "red"],
+    "review stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: the review has not answered${nudged(v, o)}`, "red"],
+    "waits": () => ["Waits for a session", ""],
+  };
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
+  const tellOf = pr => (pr.thread || {}).tell || {};
+  const candidates = t => {                             // the sessions an item may go to: the ticket's others, the repo's, the rest
+    const seen = new Set([t.session]);
+    return [...t.also || [], ...t.others || [], ...t.rest || []].filter(one => one.session && !seen.has(one.session) && seen.add(one.session));
+  };
+  const options = list => list.map(one => `<option value="${esc(one.session)}">${esc(one.name)}</option>`).join("");
+  const pick = (pr, ids, label) => {                    // a select of the candidates; none: nothing to pick
+    const list = candidates(tellOf(pr));
+    return list.length ? `<select class="plainselect" data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}">${options(list)}</select>` : "";
+  };
+  const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
+    esc(ids.join(","))}" title="${esc(title)}">${esc(text)}</button>`;
+  const ACTS = {                                        // the moves under the first item of a kind
+    stuck: (pr, o) => {
+      const t = tellOf(pr), list = candidates(t);
+      const started = t.state === "started" || String(t.tmux || "").startsWith("pr-watch+dev-");   // a window PR Watch started
+      return `${started ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : ""}${list.length
+        ? `<select class="plainselect" data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(o.ids.join(","))}" data-owner-now="1" aria-label="Send to another session"><option value="">Send to another session</option>${options(list)}</select>` : ""}`;
+    },
+    "not mine": (pr, o) => {
+      const choose = pick(pr, o.ids, "The session they go to");
+      return choose ? choose + link("give", pr, o.ids, `Send ${o.ids.join(", ")} there`, "That session runs the PR from now on, and gets these now") : "";
+    },
+    nobody: (pr, o) => {
+      const choose = pick(pr, o.ids, "The session to give it to");
+      return (choose ? choose + link("give", pr, o.ids, `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : "")
+        + (tellOf(pr).state === "none" ? link("start", pr, o.ids, "Start a new one", "Auto-fix starts a session of its own for this PR now, without waiting for a claim") : "");
+    },
+  };
+
+  function line(pr, o, v) {                             // an owner's line, and its moves on the Mac
+    const [words, tone] = (WORDS[o.kind] || (() => ["", ""]))(o, v);
+    if (!words) return "";
+    const moves = v.local && o.acts && ACTS[o.acts] ? ACTS[o.acts](pr, o) : "";
+    return `<div class="ownerline${tone ? " " + tone : ""}">${esc(words)}</div>${moves ? `<div class="owneracts">${moves}</div>` : ""}`;
+  }
+  const html = (pr, id, view) => {                      // under a finding (its id) or a check ("check:<name>")
+    const o = ((pr.thread || {}).owners || {})[id];
+    return o ? line(pr, o, view || PAGE()) : "";
+  };
+  function rerun(c, v) {                                // a check judged flaky: PR Watch's re-run of it
+    const r = c.rerun;
+    if (!r.ok) return `<div class="ownerline amber">Judged flaky · PR Watch could not run it again: ${esc(r.why || "GitHub refused")}</div>`;
+    const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
+    return `<div class="ownerline${again ? " red" : ""}">Judged flaky · PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
+  }
+  const check = (pr, c, view) => (c.rerun ? rerun(c, view || PAGE()) : "") + html(pr, `check:${c.name}`, view);
+  const STUCK = ["stuck", "review stuck"];
+  function over(pr, s, view) {                          // s: the card's state; an item stuck: red, "2 findings · stuck 22 min"
+    const late = Object.values((pr.thread || {}).owners || {}).filter(o => STUCK.includes(o.kind));
+    if (!late.length) return s;
+    const v = view || PAGE(), longest = Math.max(...late.map(o => minutes(v, o.since)));
+    const word = s.kind === "findings" ? `${s.word.split(" · ")[0]} · stuck ${longest} min` : s.word;
+    return Object.assign({}, s, {word, colour: "red", needs: true, rank: Math.min(s.rank, 1)});
+  }
+
+  function bind(root, prs) {                            // the moves, after the cards are drawn
+    const prOf = key => prs.find(p => keyOf(p) === key);
+    const give = (pr, select, ids) => {
+      const one = candidates(tellOf(pr)).find(s => s.session === select.value);
+      if (one) act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: "give", session: one.session, name: one.name, ids});
+    };
+    root.querySelectorAll("[data-owner-do]").forEach(button => button.onclick = () => {
+      const pr = prOf(button.dataset.owner), ids = button.dataset.ids.split(",").filter(Boolean);
+      if (!pr) return;
+      if (button.dataset.ownerDo === "term") openTerminal({dataset: {term: keyOf(pr), dev: "1"}, textContent: "Open its window"});
+      else if (button.dataset.ownerDo === "start") act("thread-tell", button, {repo: pr.repo, pr: pr.number, do: "start"});
+      else give(pr, button.parentElement.querySelector("[data-owner-pick]"), ids);
+    });
+    root.querySelectorAll("[data-owner-pick][data-owner-now]").forEach(select => select.onchange = () => {
+      const pr = prOf(select.dataset.ownerPick);
+      if (pr && select.value) give(pr, select, select.dataset.ids.split(",").filter(Boolean));
+    });
+  }
+
+  const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
+  const card = (owners, tell = {}) => ({repo: "web", number: 199, thread: {owners, tell: Object.assign({state: "telling",
+    session: "s12", name: "API-12-web", also: [], others: [{session: "s7", name: "API-7-web", branch: "main"}]}, tell)}});
+  const view = {when: () => "15:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
+  const shown = (pr, ids) => ids.map(id => `<div class="finding">${html(pr, id, view)}</div>`).join("");
+  const stuck = {kind: "stuck", who: "API-12", since: ago(22), nudged: ago(12)};
+  const refused = {kind: "not mine", who: "API-7", at: ago(40), why: "#199 is API-12's PR"};
+  return Object.assign(part("owner", {frame: "panel", draw: (el, {pr, ids}) => { el.innerHTML = shown(pr, ids); }, states: {
+    "sent, then on it": {pr: card({f5: {kind: "sent", who: "API-12", at: ago(3)}, f6: {kind: "on it", who: "API-12", since: ago(3)}}),
+      ids: ["f5", "f6"]},
+    "stuck, with its moves": {pr: card({f5: Object.assign({}, stuck, {acts: "stuck", ids: ["f5", "f6"]}), f6: stuck}, {state: "started"}),
+      ids: ["f5", "f6"]},
+    "not mine, asks where": {pr: card({f1: Object.assign({}, refused, {acts: "not mine", ids: ["f1", "f5", "f6"]}), f5: refused, f6: refused},
+      {name: "API-7-web", session: "s7", state: "not mine", others: [{session: "s12", name: "API-12-web", branch: "main"},
+        {session: "s9", name: "API-9-web", branch: "main"}]}), ids: ["f1", "f5", "f6"]},
+    "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
+      name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
+        branch: "main"}]}), ids: ["f1", "f5"]},
+    "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
+  }}), {html, check, bind, over, candidates});
+})();

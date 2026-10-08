@@ -591,30 +591,57 @@ shipped is in `CHANGELOG.md`.
   The note: on a card whose line read "No Claude session on <branch>: the next one you open there is told at its first
   prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
   happening", "autofix why did I toggle it? what's the point?", then "yes" to the note's words next to the switch.
-- **One dev session per ticket: every PR of a ticket tells the same session, chosen once.** The PR's ticket is the
+- **One dev session per ticket, the one that claims it; PR Watch's own pick only proposes.** The PR's ticket is the
   story of the key it names (its review's, else its branch's or title's); a subtask's story comes from the tickets
   folder (the folder its export is filed in), else the jira-ticket skill's jira-root.sh in a process of its own, kept
-  per key (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. The first of
-  your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key in its name)
-  becomes its session for all its PRs and keeps it, also on another branch (bin/ticketsession.py). The card says
-  "Telling API-12 · ABC-123 · told 00:22 · Stop telling", the session's last request in its hover; another one on
-  the ticket gets "API-7 is on this ticket too: it gets nothing", never a choice on the card. Only "Tell another
-  session…" changes it: on every telling line (also with nobody else on the ticket, or nobody told), a menu of all your
-  running sessions (never one PR Watch started or a headless run), the ticket's others first, then the rest, the most
-  recent discussion first. When it ends, PR Watch says so once (actions.log) and every
-  card of the ticket asks which is next, telling nobody meanwhile; one that comes back is the ticket's again. Stop
-  telling and Auto-fix stay per PR. This replaces the picker of the rule above. The page grows by about 3 KB for it
-  (the line's menu, the ended question, their gallery states and words): tests/architecture.json's dashboard_bytes
-  raised.
+  per key (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session
+  claims it with `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the
+  command, found by its process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of
+  that session id: bin/caller.py), never by folder, branch or name. A claim, or your pick on the card (Change
+  session, Give #N to it), ties the ticket to it for all its PRs (bin/ticketsession.py). Until then PR Watch picks
+  the first of your sessions that works on the ticket (on the PR's branch, on a branch of the ticket, or with its key
+  in its name) and tells it, but only proposes: the card says "API-12 · picked by PR Watch", and a claim beats it.
+  A pick never replaces a claim. A session that let the PR go or said "not mine" for it is never picked for it
+  again. The card's row: "API-12 · claimed #199 at 14:52" (or "given #199 at 14:52"), the session's last
+  request in its hover, Change session at its right, on every line (a select of all your running sessions, never one
+  PR Watch started or a headless run: the ticket's others first, then the repo's, then the rest, the most recent
+  first; with none, "No other Claude session of yours runs"; Stop telling or Tell again at its end); another one on
+  the ticket gets "API-7 is on this ticket too: it gets nothing". When it
+  ends, PR Watch says so once (actions.log) and every card of the ticket asks which is next, telling nobody
+  meanwhile; one that comes back is the ticket's again. Stop telling and Auto-fix stay per PR.
   Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
   changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
-  the ticket automatically without token usage from the subtask in the PR title?"
-  All your sessions in the menu: a PR was tied to a session that said it was not its PR, and the one doing it was on
-  no branch of the ticket, so the card had no menu; the maintainer (2026-10-08): "there's no tell another session",
-  then "yes" to the menu on every line, listing all your running sessions. The page grows by about 0.8 KB for it (the
-  menu's empty line, its gallery states, the tour's words): dashboard_bytes raised.
+  the ticket automatically without token usage from the subtask in the PR title?". Then (2026-10-08), on #90 and
+  #89: "I see yellow and red, and I don't see anybody fixing it", "I don't see a robust communication protocol
+  between review and dev sessions", and "ok" to the mockup `mockups/session-protocol` (4 states): #90's findings
+  had gone to a session that said in its own window it was not its PR, and PR Watch kept showing them told.
+  All your sessions in the select: a PR was tied to a session that said it was not its PR, and the one doing it was
+  on no branch of the ticket, so the card had no way to pick it; the maintainer (2026-10-08): "there's no tell
+  another session", then "yes" to it on every line, listing all your running sessions. The page grows by about
+  0.8 KB for it: dashboard_bytes raised.
+- **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
+  an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
+  process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
+  the socket itself. A session with no process left is not sent to: "the session is gone". Every message says how
+  to claim and how to answer: `pr-watch-ctl.sh ack <repo> <pr>` (taking it), `not-mine <repo> <pr> "<why>"` or a
+  reply (bin/answers.py); only the session told, or the ticket's own, may answer. An item open now (a finding not
+  marked, a check still failing), told and not answered any of those ways: one reminder at 10 min; at 20 min it
+  turns red on the card, "Stuck 22 min: API-12 has not answered · nudged at 15:02", with Send to another session
+  (and Open its window for a session PR Watch started), and one notification by the app's rule (bin/answerclock.py).
+  Each item gets its reminder and its notification once per telling; an answer brings none back. The same clock
+  runs for the review: your session's question it has not answered. Not mine puts the session's words on its items
+  in amber, with a select and "Send f1, f5, f6 there" under the first; nothing more goes to that session. Nobody on
+  the ticket: "No session has claimed #90", each open item "Waits for a session", a select, "Give #90 to it" and
+  "Start a new one" (only then) under the first, and a note with the claim command. Under every open finding and failing check
+  its owner (bin/owners.py): "Sent to API-12 at 14:52", "API-12 is on it · 3 min", "Waits for a session". A reply
+  names the session that ran the command, never the one told. Values from the mockup's CSS (ui/owner/,
+  ui/telling/). The page grows by about 13 KB for it (the owner part and its gallery states, the who row, the tour's
+  words): tests/architecture.json's dashboard_bytes raised.
+  Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it", "I don't see a robust
+  communication protocol between review and dev sessions", then "ok" to the mockup, its 10 min nudge and 20 min red.
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
-  gone to you) and no session on its ticket (the rule above; its own not seen gone), PR Watch starts one
+  gone to you) and no session on its ticket for 10 min (the rule above; its own not seen gone; a session may claim it
+  first, and "Start a new one" on the card ends the wait: bin/claimwait.py), PR Watch starts one
   (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of the PR's branch, of PR Watch's own clone
   (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never your checkout or repos[].folder), in a
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
@@ -726,19 +753,22 @@ shipped is in `CHANGELOG.md`.
   is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
   2026-10-07, a PR of the maintainer's: the review read the fix for f1 but never marked it; the push of that work was
   carried over with no pass and f1 stayed open at its old line, and its summary said "same patch" of a changed one.
-- **Send to my session on a My PRs finding tells the session on the PR's branch; a finding told waits for its
-  answer.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
-  by id, in the words of Copy as prompt, with the command that answers them, go to the Claude session on the PR's
-  branch at once, also with the PR's Auto-fix off (a press is yours: the session lists them and asks you before it
-  changes anything). With the PR's Auto-fix on, a finding told by itself (the first message, a later review's new
-  findings) shows "sent to API-12 at 20:58", muted, until a reply of your session names it; a press meanwhile sends
-  nothing ("Already with your session since 20:58"); Send all sends only the others, and is gone while every open
-  finding waits so.
+- **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
+  clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
+  by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the
+  rule above) at once, also with the PR's Auto-fix off (a press is yours: the session lists them and asks you before
+  it changes anything). A finding told shows its owner under it, "Sent to API-12 at 20:58", muted, until the session
+  answers it (ack: "API-12 is on it · 3 min"; not-mine; a reply); no answer in 10 min gets one reminder, in 20 it
+  turns red (the protocol above). With the PR's Auto-fix on, a finding told by itself has no Send button meanwhile;
+  a press sends nothing ("Already with your session since 20:58"); Send all sends only the others, and is gone while
+  every open finding waits so.
   Why: the maintainer (2026-10-06): "yes queue it" to Send to channel becoming "Send to my session". Before:
   "queue first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I
   have to always press send all to channel with autofix on?", "should we gray out send (all) to channel if autofix is
   on?" (by what the channel holds, not by the switch): a channel opened by itself held f1, the card still offered
-  Send, and a press sent f1 a second time. Auto-fix off: "if it's off no messaging", and a press is yours.
+  Send, and a press sent f1 a second time. Auto-fix off: "if it's off no messaging", and a press is yours. Then
+  (2026-10-08) "ok" to the mockup in which every open item says who is on it and since when, and an answer 20 min
+  late turns red.
 - **A push the review answering your session reads counts as that head's review.** The review answering your
   session reads a push it announces (`threadread.py start`, in its window), writes its findings as a private review does and records
   them (`threadread.py end`): fixed, new and still open, and the private review
@@ -936,12 +966,18 @@ shipped is in `CHANGELOG.md`.
   (required) — the verdict`, a `<br>` right after it, none at its end) in a "Failing checks" section of the triage
   note, edited in place; with no note yet, a comment of its own that the next note takes in; a check that turns green
   leaves the section, and the section goes with the last one. Your PRs: under the check's line on the card, with
-  Copy as prompt; nothing on GitHub. No lock, approval or change request. `investigate_checks`, on by default, global
+  Copy as prompt; nothing on GitHub. With the PR's Auto-fix on, the check then goes to the PR's session as a message
+  (item "check:<name>", answered and clocked like a finding); one judged flaky (its verdict's first part) is re-run
+  instead, once per head (`gh run rerun <run> --failed`, bin/checktell.py): "Judged flaky · PR Watch ran it again at
+  14:50 · running"; one that fails again then goes to the session.
+  No lock, approval or change request. `investigate_checks`, on by default, global
   and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpass.py`). The
   card has no Send to channel: the channels are gone.
   Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
   failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the
   spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
+  Then (2026-10-08), on #89 whose failing check was judged flaky and nobody re-ran it: "I see yellow and red, and I
+  don't see anybody fixing it".
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
   request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last

@@ -8,8 +8,10 @@ built here from fixed templates; the messenger sends it (bin/messenger.py: one s
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
 {"<repo>#<PR>": {stopped: the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press
-owes it, told: {session, name, at, what, status, notice, log}}}. A message sent that its session's log did not take
-within DELIVERY s is "not delivered" (settle()).
+owes it, told: {session, name, at, what, status, notice, log}, refused: {session: {name, at, why, ids, word}}: the
+sessions that said "not mine" or let the PR go (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message
+sent that its session's log did not take within DELIVERY s is "not delivered" (settle()). Every message says how to
+claim the PR and how to answer: ack, not-mine or a reply.
 """
 import json
 import os
@@ -40,6 +42,10 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
           "it into the review's window and brings its answer here. A question, or \"fixed locally\", waits for the "
           "review's answer; \"noted\" asks nothing. A diff never goes in the text: add --diff <file> (--diff -: "
           "from stdin, as in git diff --staged | … --diff -); its card folds it to one line.")
+PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking it), {not_mine} \"<why>\" (not your "
+            "PR: PR Watch asks the person where it goes and tells you nothing more about it) or a reply. No answer: "
+            "one reminder at 10 minutes, and at 20 the card turns red. {claim} makes this PR yours, so PR Watch tells "
+            "you and only you; {unclaim} lets it go.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
@@ -130,7 +136,13 @@ def comment_command(repo_name, number):
 
 
 def answer(repo_name, number):
-    return ANSWER.format(command=command(repo_name, number))
+    """How to answer: per finding, then the protocol's ack, not-mine and claim."""
+    return ANSWER.format(command=command(repo_name, number)) + "\n\n" + protocol(repo_name, number)
+
+
+def protocol(repo_name, number):
+    return PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
+                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
 
 
 def first(repo_name, number, review, branch, auto, ids=None, push=False):
@@ -162,7 +174,7 @@ def carried(repo_name, number, branch, messages, auto, push=False):
     teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
                                 threads=fixpush.THREADS, post=POSTS[push])] if comments else []
     ends = ([] if alone or only_comments else [findingwords.ask(auto, push)]) + teammate \
-        + ([] if only_comments else [answer(repo_name, number)])
+        + ([protocol(repo_name, number)] if only_comments else [answer(repo_name, number)])
     return (f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'} for "
             "you.\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
 
@@ -179,6 +191,35 @@ def comment(found):
 
 def stopped(repo_name, number, branch):
     return STOP.format(head=head(repo_name, number, branch))
+
+
+# ---------- who said no ----------
+
+def refuse(config, repo_name, number, target, now, why, ids, word):
+    """The session said "not mine" for the PR (word) or let it go ("unclaimed"): nothing more goes to it about the PR,
+    and PR Watch never picks it for it again. target: {session, name}."""
+    with files.locked(path(config)):
+        data = read(config)
+        kept = data.setdefault(thread.key_of(repo_name, number), {})
+        kept.setdefault("refused", {})[target["session"]] = {
+            "name": target.get("name") or "an unnamed session", "at": now.strftime(prwatch.STAMP),
+            "why": str(why or "").strip(), "ids": list(ids), "word": word}
+        prwatch.write_json(path(config), data)
+
+
+def welcome(config, repo_name, number, session):
+    """The session claimed the PR, or you gave it to it: it takes what it said no to (refuse()) again."""
+    with files.locked(path(config)):
+        data = read(config)
+        kept = data.get(thread.key_of(repo_name, number)) or {}
+        if session in (kept.get("refused") or {}):
+            kept["refused"].pop(session)
+            prwatch.write_json(path(config), data)
+
+
+def refused(tell, session):
+    """What the session said when it refused the PR ({name, at, why, ids, word}), or None."""
+    return (tell.get("refused") or {}).get(session) if session else None
 
 
 # ---------- the send ----------
@@ -270,20 +311,25 @@ def press(config, repo_name, number, do, session, name=None):
     return True, PRESSES[do].format(name=name or "that session")
 
 
-def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None, rest=()):
-    """The card's telling line: {state, branch, ticket, name, session, busy, since, asked, told, also, rest, ended,
-    waits, others}. sessions: the ticket's that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's
-    story, None when it names none (one session per PR); ended: {name, at} while the ticket's own is gone, then none of
-    `sessions` is told and the line asks which one is next ("Tell another session…": `also`, then `rest`). state:
-    "off" (the PR's Auto-fix off: nothing by itself), "none" (no session on the ticket: the note next to Auto-fix says
-    that `waits` open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another
-    branch: devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it:
-    the hook tells it at its next prompt), "ended". also: the ticket's other sessions, which get nothing, each with its
-    latest request for its hover (asked); rest: the rest of your running sessions, the most recent first
-    (devsession.besides()), the same shape, no key when there are none: "Tell another session…" lists also, then rest,
-    on every line drawn (also Auto-fix's starting line, which "none" becomes: bin/devstart.py)."""
+def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None, claimed=None,
+         rest=()):
+    """The card's telling line: {state, number, branch, ticket, name, session, busy, since, asked, told, also, rest,
+    ended, waits, others, claimed, refused, tmux}. claimed: {by: "session" | "card", at} when the session claimed the
+    PR or you gave it, None when PR Watch picked it (the card says "picked by PR Watch"); refused: what it said when it
+    said "not mine" (state "not mine": nothing goes to it, the card asks where the items go). sessions: the ticket's
+    that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story, None when it names none (one
+    session per PR); ended: {name, at} while the ticket's own is gone, then none of `sessions` is told and the line
+    asks which one is next (Change session: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
+    itself), "none" (no session on the ticket: "No session has claimed #N", `waits` open findings wait for one, none
+    gone to you), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it: the hook tells it at
+    its next prompt), "not mine", "ended". also: the ticket's other sessions, which get nothing, each with its latest
+    request for its hover (asked); others: your sessions in the repo on another branch (devsession.elsewhere()); rest:
+    the rest of your running sessions, the most recent first (devsession.besides()), the same shape as also, no key
+    when there are none. The card's selects offer also, others, then rest (Change session on every line drawn, also
+    Auto-fix's starting line, which "none" becomes: bin/devstart.py; Send to another session, Give #N to it)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
-    shown = {"state": "off" if not auto else "none", "branch": branch or "its branch", "ticket": ticket}
+    shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
+             "ticket": ticket}
     rows = lambda some: [{"session": one["session"], "name": one["name"] or "an unnamed session",   # noqa: E731
                           "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
                          for one in some]
@@ -296,8 +342,11 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     shown.update(name=target["name"] or "an unnamed session", session=target["session"], busy=target["busy"],
                  since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
                  told={key: told.get(key) for key in ("at", "what", "status", "notice")}
-                 if told.get("session") == target["session"] else None)
-    if auto:
+                 if told.get("session") == target["session"] else None, claimed=claimed,
+                 tmux=target.get("tmux") or "", refused=refused(tell, target["session"]), others=list(others))
+    if shown["refused"]:
+        shown["state"] = "not mine"
+    elif auto:
         shown["state"] = "stopped" if tell.get("stopped") == target["session"] \
             else "telling" if target["messaging"] else "no messaging"
     return shown

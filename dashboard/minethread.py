@@ -1,6 +1,6 @@
 """The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
 PR's Auto-fix switch (bin/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
-telling, Tell again and Tell another session… (bin/devtell.py, bin/ticketsession.py). Which PR of yours, its
+telling, Tell again and Change session (bin/devtell.py, bin/ticketsession.py). Which PR of yours, its
 private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
 in a background thread)."""
 import os
@@ -11,6 +11,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import autofix  # noqa: E402
 import background  # noqa: E402
+import checktell  # noqa: E402
+import claimwait  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import presence  # noqa: E402
@@ -147,14 +149,43 @@ def carry(config, name, number):
 PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": auto_push}   # on a PR of yours
 
 
-def switch(config, name, number, do, session, who=None):
-    """Tell another session… on the telling line: the session picked is the PR's ticket's from now on, for every PR
-    of it (bin/ticketsession.py)."""
-    return ticketsession.switch(config, name, number, session, who)
+def give(config, name, number, request):
+    """Change session on the telling row, and "Give #N to it", "Send f1, f5 there", "Send to another session" under
+    an item: the session picked runs the PR's ticket from now on, for every PR of it (a claim you made:
+    bin/ticketsession.py), and the items named (ids) go to it now: findings by a Send, checks with their reading
+    (bin/checktell.py)."""
+    ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
+    ids = [str(one) for one in request.get("ids") or []]
+    findings = [one for one in ids if not one.startswith(thread.check_id(""))]
+    if ok and findings:
+        devtell.owe(config, name, number, findings)
+    if ok and len(findings) < len(ids):
+        checktell.resend(config, name, number, ids)
+    return ok, message
 
 
-TELLS = {"switch": switch}                             # the telling line's presses on the ticket; the PR's own (Stop
-                                                       # telling, Tell again): devtell.press
+def start_now(config, name, number, request):
+    """"Start a new one": Auto-fix starts the ticket's session at its next turn, without the 10 min wait for a
+    claim (bin/claimwait.py); only while nobody is on the ticket."""
+    review = selfreview.read(config, name, number)
+    ticket = ticketsession.of_pr(config, name, number, review)
+    if not autofix.active(config, name, number):
+        return False, f"{name} #{number}: its Auto-fix is off: open a session on it and claim it"
+    if not ticket["key"]:
+        return False, f"{ticket['ticket']}'s story is being read from Jira: try again in a minute"
+    chosen = ticketsession.chosen(config, name, number, review, presence.sessions())
+    if chosen["sessions"] or chosen["ended"]:
+        return False, f"{name} #{number}: a session is on it already: Change session gives it to another"
+    claimwait.skip(config, ticket["key"], prwatch.clock())
+    return True, f"{name} #{number}: PR Watch starts a session for {ticket['ticket'] or 'it'} now"
+
+
+def told_press(config, name, number, request):
+    """Stop telling or Tell again, the PR's own (devtell.press)."""
+    return devtell.press(config, name, number, request.get("do"), request.get("session"), request.get("name"))
+
+
+TELLS = {"switch": give, "give": give, "start": start_now, "stop": told_press, "again": told_press}   # by "do"
 
 
 def mac_only(body, remote):
@@ -189,8 +220,7 @@ def action(config, repos, request, remote):
         number = int(request.get("pr"))
     except (TypeError, ValueError):
         return 400, {"ok": False, "message": "which PR?"}
-    tells = TELLS.get(request.get("do"), devtell.press)
-    ok, message = tells(config, name, number, request.get("do"), request.get("session"), request.get("name"))
+    ok, message = TELLS.get(request.get("do"), told_press)(config, name, number, request)
     if ok:
         carry(config, name, number)
     return 200 if ok else 400, {"ok": ok, "message": message}

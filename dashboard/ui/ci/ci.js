@@ -4,7 +4,8 @@
 // colour follows: red while a required one fails (the review's word stays), amber for only others over a calm green
 // or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the suggested fix inside, and Copy
-// as prompt; nothing of it goes to GitHub. The page's esc, state and copyText; when and the prompt's icon are props.
+// as prompt; nothing of it goes to GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,
+// else the session it went to. The page's esc, state and copyText; when and the prompt's icon are props.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];
   const first = pr => failing(pr).find(c => c.required) || failing(pr)[0];   // the one to name: a required one first
@@ -14,7 +15,8 @@ const ciUi = (() => {
   function lines(pr, when, icon = "") {                 // the card's lines, required first (bin/cardread.py's order)
     return failing(pr).map(c => {
       const name = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>` : esc(c.name);
-      return `<div class="cifail ${c.required ? "red" : "amber"}">${name} failed${c.required ? " · required" : ""}${c.at ? ` · ${esc(when(c.at))}` : ""}</div>${found(pr, c, when, icon)}`;
+      return `<div class="cifail ${c.required ? "red" : "amber"}">${name} failed${c.required ? " · required" : ""}${c.at ? ` · ${esc(when(c.at))}` : ""}</div>${
+        ownerUi.check(pr, c)}${found(pr, c, when, icon)}`;
     }).join("");
   }
   function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line

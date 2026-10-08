@@ -1249,8 +1249,9 @@ class Pages(unittest.TestCase):
     def test_send_to_my_session_tells_the_session_on_the_branch_and_a_finding_told_waits_muted(self):
         """The maintainer: "'send to channel' in my prs, near the copy as prompt button", then "yes queue it" to Send to
         channel becoming "Send to my session". A press tells the Claude session on the PR's branch (none here: the
-        toast says so); with the PR's Auto-fix on, a finding told by itself shows "sent to your session at 18:40",
-        muted, until your session answers it, and Send all stays for the one not told."""
+        toast says so); with the PR's Auto-fix on, a finding told by itself has no Send: its owner line says "Sent to
+        your session at 18:40", muted, until your session answers it (bin/owners.py), and Send all stays for the one
+        not told."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1274,17 +1275,16 @@ class Pages(unittest.TestCase):
         with open(os.path.join(box.state, "talk.json"), "w") as out:
             json.dump({"api#199": {"told": {"f2": "2026-10-03T15:40:00Z"}}}, out)
         page.js("load(); 0")
-        page.wait(f"/^sent to your session at /.test(document.querySelector('{send}').textContent)")
-        self.assertEqual(page.js("(b => [b.title, getComputedStyle(b).color === getComputedStyle(document.body).color])"
-                                 f"(document.querySelector('{send}'))"),
-                         ["Told to your session, no answer yet: a press sends nothing", False], "muted, with its hover")
+        owner = "#finding-api-199-f2 .ownerline"
+        page.wait(f"/^Sent to your session at /.test((document.querySelector('{owner}') || {{}}).textContent || '')")
+        self.assertEqual(page.js(f"document.querySelectorAll('{send}').length"), 0, "told, not answered: no Send")
+        self.assertFalse(page.js(f"getComputedStyle(document.querySelector('{owner}')).color === "
+                                 "getComputedStyle(document.body).color"), "muted")
         self.assertEqual(page.js("document.querySelector('#fside-api-199-f1 [data-thread-send]').textContent"),
                          "Send to my session")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .cardbar [data-copy], .minecard .cardbar [data-thread-send]')]"
                                  ".map(b => b.textContent)"),
                          ["Copy all as prompt", "Send all to my session"], "f1 is not told: Send all sends it")
-        page.click(send)                                  # told and not answered: nothing sent
-        page.wait("$('toastText').textContent.startsWith('Already with your session since ')")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open]').length"), 0,
                          "no channel box, no Open channel")
         self.assertFalse(os.path.exists(os.path.join(box.state, "channels")), "no channel file")
@@ -1359,9 +1359,10 @@ class Pages(unittest.TestCase):
         """The maintainer: "yes queue it" to "no channel box, no Open channel, no join line; each finding's talk shows
         under it on the card". One line per message, "<who> · <time> · <text>", newest last, folded past 3; its text
         as written, its code a code block, a diff one line that opens to it, one past 6 lines folded with Show all; a
-        question waiting for the review's answer says so; one line says which session pr-watch tells, and with none on
-        the PR's branch the note next to Auto-fix says what waits for one, in place of what starts the next review
-        (the maintainer, on "No Claude session on <branch>": "why is nothing happening")."""
+        question waiting for the review's answer says so; one row says which session pr-watch tells, and with none on
+        the PR's ticket it says "No session has claimed #199", each open finding "Waits for a session", and the note in
+        place of what starts the next review gives the claim command (the maintainer, on "No Claude session on
+        <branch>": "why is nothing happening"; then "ok" to the mockup mockups/session-protocol)."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1415,19 +1416,21 @@ class Pages(unittest.TestCase):
                          f"waiting for the review's answer since {at(6)} · the review's session ended: your session's "
                          "next message opens it again", "a question, late, says why")
         self.assertEqual(page.js("document.querySelector('.minecard .foot .waitnote').textContent"),
-                         "The 2 findings wait for a session on feature/retry; the first one you open there gets it.",
-                         "none is open on the PR's branch in this sandbox: the note under the findings says what waits")
-        self.assertEqual(page.js("[document.querySelectorAll('.minecard .tellline').length, "
-                                 "document.querySelectorAll('.minecard .pushhint').length]"), [0, 0],
-                         "no telling line saying nobody is told, and the note stands in place of the next review's")
+                         "A session claims a PR with one command: pr-watch-ctl.sh claim api 199. With Auto-fix on and no "
+                         "claim in 10 min, PR Watch starts one.",
+                         "none is on the PR's ticket in this sandbox: the note under the findings says how to claim it")
+        self.assertEqual(page.js("[document.querySelector('.minecard .tellline .tellwho').textContent, "
+                                 "document.querySelectorAll('.minecard .pushhint').length]"),
+                         ["No session has claimed #199", 0], "the row says nobody has it; the note stands in place of "
+                         "the next review's")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .finding .ownerline')].map(e => e.textContent)"),
+                         ["Waits for a session", "Waits for a session"], "each open finding says it waits")
         self.assertEqual(page.js("[...document.querySelector('.minecard .foot').children].map(e => e.className)"),
                          ["waitnote"], "its own line under the findings, no button with it")
-        note = lambda tell: page.js(f"tellingUi.note({json.dumps({'repo': 'api', 'thread': {'tell': tell}})})")  # noqa: E731
-        none = {"state": "none", "branch": "feature/retry", "waits": 1, "others": [
-            {"name": "API-7", "branch": "main"}, {"name": "API-9", "branch": "main"}, {"name": "API-3", "branch": "fix/<a>"}]}
-        self.assertEqual(note(none), '<span class="waitnote">The finding waits for a session on feature/retry; the first '
-                         'one you open there gets it. Other sessions in api: API-7, API-9 on main; API-3 on fix/&lt;a&gt;.'
-                         '</span>', "one finding; the sessions in the repo on another branch named with their branch")
+        note = lambda tell: page.js(f"tellingUi.note({json.dumps({'repo': 'api', 'number': 199, 'thread': {'tell': tell}})})")  # noqa: E731
+        none = {"state": "none", "number": 199, "branch": "feature/retry", "waits": 1, "others": []}
+        self.assertEqual(note(none), '<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh '
+                         'claim api 199</code>. With Auto-fix on and no claim in 10 min, PR Watch starts one.</span>')
         self.assertEqual([note(dict(none, state="off")), note(dict(none, waits=0)),
                           note({"state": "telling", "branch": "feature/retry", "name": "API-12"})], ["", "", ""],
                          "no note with Auto-fix off, with nothing that waits (marked, or gone to you), or with a "

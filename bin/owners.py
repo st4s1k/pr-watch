@@ -1,0 +1,118 @@
+#!/usr/bin/python3
+"""Every open item on a My PRs card has an owner line: who is on it and since when. An item is an open finding or a
+check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds:
+
+    "not mine"      the session said so (bin/answers.py): "API-7 says not mine, 12:39: "#199 is API-12's PR""
+    "stuck"         told 20 min ago, no answer (bin/answerclock.py): "Stuck 22 min: API-12 has not answered · …"
+    "review stuck"  your session's question, the review's answer 20 min late
+    "on it"         the session took it (ack): "API-12 is on it · 3 min"
+    "sent"          told, no answer yet: "Sent to API-12 at 14:52"
+    "waits"         nobody to tell it to: "Waits for a session"
+
+A finding marked or gone to you says where its debate stands instead (bin/settle/); a check judged flaky also says
+PR Watch's re-run (bin/checktell.py, on the check itself). The first item of a kind that asks something carries the
+card's moves ("acts"): "stuck" (Open its window, Send to another session), "not mine" (Send … there), "waits" (Give
+#N to it, Start a new one), with the ids they move. The page words each kind (dashboard/ui/owner/).
+
+Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it"; "ok" to the mockup in
+which every open item says who is on it and since when.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import findingwords  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+NOBODY = ("none", "ended", "not mine")                 # the telling line's states with no session to tell
+ACTS = {"stuck": "stuck", "not mine": "not mine", "waits": "nobody"}   # the kinds whose first item asks something
+
+
+def short(name, repo_name):
+    """A session's name as an owner line says it: "API-12-web" in web is "API-12"."""
+    name, tail = str(name or ""), f"-{repo_name}"
+    return name[:-len(tail)] if repo_name and name.endswith(tail) and len(name) > len(tail) else name or "your session"
+
+
+def open_items(review, quiet=(), failing=()):
+    """The ids of the open items as the card shows them: the open findings (critical first, else as found; none
+    marked or gone to you), then the checks failing now (failing: their names)."""
+    found = [item for item in findingwords.open_findings(review) if str(item.get("id")) not in set(quiet)]
+    return [str(item.get("id")) for item in sorted(found, key=lambda item: item.get("severity") != "critical")] \
+        + [thread.check_id(name) for name in failing]
+
+
+# ---------- each kind: its owner of an item, or None ----------
+
+def answered(at, one):
+    """The session's word on the item since it was told, or {}: {word, who, at, why}."""
+    said, told = at["answers"].get(one) or {}, at["told"].get(one)
+    return said if said and (not told or said.get("at", "") >= told) else {}
+
+
+def late(at, side, one, since):
+    """{since, nudged} when the side's clock turned the item stuck for this telling (since: when it was told)."""
+    clock = at["clock"].get(side) or {}
+    return {"since": since, "nudged": (clock.get("nudged_when") or {}).get(one)} \
+        if since and (clock.get("stuck") or {}).get(one) == since else None
+
+
+def not_mine(at, one):
+    said = answered(at, one)
+    return {"who": short(said.get("who"), at["repo"]), "at": said["at"], "why": said.get("why") or ""} \
+        if said.get("word") == thread.NOT_MINE else None
+
+
+def stuck(at, one):
+    found = late(at, "you", one, at["owed"].get(one))
+    return dict(found, who=short(at["told_name"], at["repo"])) if found else None
+
+
+def review_stuck(at, one):
+    return late(at, "review", one, at["waiting"].get(one))
+
+
+def on_it(at, one):
+    said = answered(at, one)
+    return {"who": short(said.get("who"), at["repo"]), "since": said["at"]} if said.get("word") == thread.ACK else None
+
+
+def sent(at, one):
+    return {"who": short(at["told_name"], at["repo"]), "at": at["owed"][one]} if one in at["owed"] else None
+
+
+def waits(at, one):
+    return {} if at["state"] in NOBODY and one not in at["told"] else None
+
+
+OWNERS = (("not mine", not_mine), ("stuck", stuck), ("review stuck", review_stuck), ("on it", on_it),
+          ("sent", sent), ("waits", waits))
+
+
+def owner(one, at):
+    """One item's owner ({kind, …}), or None when the card says it some other way (its thread, its debate)."""
+    return next((dict(found, kind=kind) for kind, find in OWNERS for found in [find(at, one)] if found is not None),
+                None)
+
+
+def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=()):
+    """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move.
+    entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line (devtell.card()), None when
+    there is none; told_name: the session the last message went to (else the line's); quiet: the findings marked or
+    gone to you; failing: the names of the checks failing now."""
+    line = line or {}
+    at = {"repo": repo_name, "told": entry.get("told") or {}, "answers": thread.answers_of(entry), "clock": clock,
+          "owed": thread.owed(entry), "waiting": thread.waiting(entry), "state": line.get("state"),
+          "told_name": told_name or (line.get("name") if line.get("session") else None)}
+    shown = {}
+    for one in open_items(review, quiet, failing):
+        found = owner(one, at)
+        if found:
+            shown[one] = found
+    for kind, acts in ACTS.items():
+        ids = [one for one, found in shown.items() if found["kind"] == kind]
+        if ids:
+            shown[ids[0]] = dict(shown[ids[0]], acts=acts, ids=ids)
+    return shown

@@ -4,7 +4,7 @@
 // (foldUi). Newest last; past 3 the older ones fold. A finding whose last word is your session's question says
 // "waiting for the review's answer since 22:27", and why once late (dashboard/threadcard.py). Send to my session on
 // a finding's row, and Send all in the card's bar, tell the Claude session on the PR's branch (dashboard/minethread.py);
-// one told by itself and not answered shows when it went. The page's esc, when and act; the gallery gives its own time.
+// one told by itself and not answered has no Send: its owner line (ui/owner/) says when it went. The page's esc, when and act; the gallery gives its own time.
 const threadUi = (() => {
   const SHOWN = 3;                                      // the newest lines shown; the older ones fold
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -28,13 +28,9 @@ const threadUi = (() => {
 
   const toldAt = (pr, f) => ((pr.thread || {}).told || {})[f.id];   // told by itself, no answer yet (Auto-fix on)
   const sessionName = pr => ((pr.thread || {}).tell || {}).name || "your session";
-  function sendButton(pr, f, local) {                   // muted "sent to API-12 at 20:58" until your session answers it
-    if (!local || f.mark) return "";
-    const at = toldAt(pr, f);
-    return `<button class="linkbtn${at ? " fsent" : ""}" data-thread-send="${esc(keyOf(pr))}" data-id="${esc(f.id)}" title="${at
-      ? "Told to your session, no answer yet: a press sends nothing"
-      : "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here"}">${at
-      ? `sent to ${esc(sessionName(pr))} at ${esc(when(at))}` : "Send to my session"}</button>`;
+  function sendButton(pr, f, local) {                   // gone while told by itself and not answered: its owner line says so
+    if (!local || f.mark || toldAt(pr, f)) return "";
+    return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" data-id="${esc(f.id)}" title="Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here">Send to my session</button>`;
   }
   function sendAllButton(pr, local) {                   // the card's bar: the open findings not told yet
     if (!local || pr.review.findings.every(f => f.mark || toldAt(pr, f))) return "";

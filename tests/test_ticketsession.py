@@ -1,5 +1,5 @@
 """One dev session per ticket (bin/ticketsession.py, bin/ticketroot.py): every PR of a ticket tells the same session,
-chosen once; another one on the ticket gets nothing and the card says so; only "Tell another session…" changes it; when
+chosen once; another one on the ticket gets nothing and the card says so; only Change session (or a claim) changes it; when
 it ends PR Watch says so once and asks. The maintainer (2026-10-07), on a card where two sessions on the branch stood
 as round buttons: "this is error prone", then "one dev session per ticket". No sandbox: temporary folders, a fake
 session list, a fake send and the clock given; Jira is never asked (no jira_site, or an ask given)."""
@@ -166,18 +166,19 @@ class TicketSession(unittest.TestCase):
         self.run_once(199, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-12"], "the others get nothing")
 
-    def test_no_press_but_tell_another_session_changes_who_is_told(self):
+    def test_no_press_but_change_session_changes_who_is_told(self):
         self.run_once(199)
         for do in ("pick", "switch"):
             self.assertEqual(devtell.press(self.config, "api", 199, do, "id-API-7", "API-7"),
                              (False, "which session?"), "the PR's own presses never change the ticket's session")
         self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12")
-        self.assertIs(minethread.TELLS["switch"], minethread.switch, "the menu's row: thread-tell, do switch")
+        self.assertIs(minethread.TELLS["switch"], minethread.give, "Change session's pick: thread-tell, do switch")
         with mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
-            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-API-7", "API-7"),
+            self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-API-7", "name": "API-7"}),
                              (True, "API-7 is the session from now on: every PR of ABC-120 tells it"))
-            self.assertEqual(minethread.switch(self.config, "api", 199, "switch", "id-gone", "API-1"),
+            self.assertEqual(minethread.give(self.config, "api", 199, {"session": "id-gone", "name": "API-1"}),
                              (False, "API-1 no longer runs: pick another"))
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["claimed"], "card", "you gave it: a claim")
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-7", "API-7"], "both PRs of the ticket tell the one picked")

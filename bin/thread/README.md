@@ -20,13 +20,14 @@ nothing to watch.
 | `say`, `threads`, `asks`, `waiting` | a message kept; each finding's replies; a message that waits for an answer; the findings whose last word is your session's question |
 | `due`, `given`, `claim`, `release` | what goes to each side and how far it went; one run at a time |
 | `told`, `unanswered` | the findings told to your session, and the ones it has not answered yet |
+| `answer`, `answers_of`, `owed`, `check_id` | your session's ack or not-mine per item; the items told it has not answered any way |
 | `nobody`, `seen_in`, `drop` | why nobody took your session's messages; the folders your session sits in; a merged PR's threads gone |
 
 ## The file it owns
 
 `<state_dir>/talk.json` (and its `.lock`; named before threads, kept: a pass running across an update on the
 version it started on still writes it at its end):
-`{"<repo>#<PR>": {"log", "given", "giving", "told", "folders", "nobody"}}`, written only when it changed (the dashboard
+`{"<repo>#<PR>": {"log", "given", "giving", "told", "answers", "folders", "nobody"}}`, written only when it changed (the dashboard
 redraws when it does). A PR's threads go when it is merged or closed.
 
 ## Its parts
@@ -35,4 +36,5 @@ redraws when it does). A PR's threads go when it is merged or closed.
 |---|---|
 | `api.py` | the names others may use |
 | `record.py` | talk.json: what is said, what waits, what goes to each side |
+| `answers.py` | your session's ack or not-mine per item, and what it still owes |
 | `tests/` | its tests on the test kit (`tests/kit.py`): seconds |

@@ -3,7 +3,7 @@
 folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
 tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
 own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()),
-and all the others of yours are listed after the ticket's in "Tell another session…" (besides()).
+and all the others of yours are listed after them in Change session (besides()).
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """
@@ -57,8 +57,14 @@ def recent(one):
 
 
 def row(one):
-    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging}."""
-    return {key: one.get(key) for key in ("session", "name", "pid", "cwd", "busy", "since", "messaging")}
+    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging, socket, tmux}."""
+    return {key: one.get(key) for key in ("session", "name", "pid", "cwd", "busy", "since", "messaging", "socket",
+                                          "tmux")}
+
+
+def by_id(found):
+    """{session id: the row of its newest process} of yours (yours()): a message goes to that process's socket."""
+    return {one["session"]: presence.newest(one["session"], found) for one in yours(found)}
 
 
 def elsewhere(config, repo_name, branch, found, look=None):
@@ -71,8 +77,8 @@ def elsewhere(config, repo_name, branch, found, look=None):
         repo, at = look(one["cwd"])
         if repo == repo_name and at != branch:
             there.append(dict(one, branch=at))
-    return [{"name": one["name"] or "an unnamed session", "branch": one["branch"] or "no branch"}
-            for one in sorted(there, key=recent, reverse=True)]
+    return [{"session": one["session"], "name": one["name"] or "an unnamed session",
+             "branch": one["branch"] or "no branch"} for one in sorted(there, key=recent, reverse=True)]
 
 
 def besides(found, taken):

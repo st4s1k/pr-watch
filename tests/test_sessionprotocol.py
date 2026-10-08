@@ -1,0 +1,367 @@
+"""Review and dev sessions follow one protocol (bin/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
+bin/owners.py, bin/checktell.py, bin/claimwait.py): a session claims its PR, every message gets an answer or turns
+red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody
+fixing it", "I don't see a robust communication protocol between review and dev sessions", then "ok" to the mockup
+mockups/session-protocol (4 states, 10 min nudge, 20 min red). No sandbox: temporary folders, a fake session list,
+a fake re-run and notifier, and the clock given."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import answerclock  # noqa: E402
+import answers  # noqa: E402
+import autofix  # noqa: E402
+import caller  # noqa: E402
+import checkpass  # noqa: E402
+import checktell  # noqa: E402
+import claims  # noqa: E402
+import claimwait  # noqa: E402
+import devstart  # noqa: E402
+import devtell  # noqa: E402
+import messenger  # noqa: E402
+import owners  # noqa: E402
+import presence  # noqa: E402
+import selfreview  # noqa: E402
+import threadcarry  # noqa: E402
+import threadreply  # noqa: E402
+import ticketroot  # noqa: E402
+import ticketsession  # noqa: E402
+from failingchecks import api as failingchecks  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+T0 = datetime(2026, 10, 8, 14, 52, tzinfo=timezone.utc)
+BRANCH = "feature/retry"                               # no ticket key: the PR is its own ticket, "api#199"
+MIN = timedelta(minutes=1)
+
+
+def session(name, cwd="/work/api", since="2026-10-08T14:00:00Z", **more):
+    return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False,
+                 "tmux": "", "pr_watch": False, "headless": False, "messaging": True, "since": since,
+                 "socket": f"/tmp/cc-socks/{name}.sock", "started": 1}, **more)
+
+
+def who(name):
+    return {"session": f"id-{name}", "name": name, "pid": 1000 + sum(map(ord, name))}
+
+
+class Protocol(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for target, name, value in ((ticketroot, "spawn", mock.Mock(side_effect=AssertionError("Jira asked"))),
+                                    (presence, "FOLDER", os.path.join(self.tmp, "sessions"))):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "tickets_dir": os.path.join(self.tmp, "tickets"),
+                       "reference_repos": [], "auto_review": {}, "auto_fix": {"on": True},
+                       "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
+        os.makedirs(self.config["state_dir"])
+        self.review = {"head": "1" * 40, "branch": BRANCH, "findings": [
+            {"id": "f1", "severity": "critical", "file": "src/retry.py", "problem": "The retry never stops."},
+            {"id": "f2", "file": "src/db.py", "problem": "The connection leaks."}]}
+        os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+        autofix.put(self.config, "api", 199, True, "test")
+        self.found = [session("API-12", since="2026-10-08T14:40:00Z"), session("API-7", "/work/api-2")]
+
+    def look(self, folder):
+        return {"/work/api": ("api", BRANCH), "/work/api-2": ("api", BRANCH)}.get(folder, (None, ""))
+
+    def chosen(self, now=T0):
+        return ticketsession.chosen(self.config, "api", 199, self.review, self.found, self.look, now)
+
+    def told(self, ids, at=T0, name="API-12"):
+        thread.told(self.config["state_dir"], "api", 199, ids, at)
+        devtell.change(self.config, "api", 199, {"told": {"session": f"id-{name}", "name": name,
+                                                          "at": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                                          "status": "delivered"}})
+
+    def owners(self, clock=None, line=None):
+        entry = thread.of(self.config["state_dir"], "api", 199)
+        return owners.of("api", self.review, entry, answerclock.of(self.config, "api", 199) if clock is None else clock,
+                         line or {"state": "telling", "name": "API-12", "session": "id-API-12"},
+                         failing=checktell.failing_names(self.config, "api", 199))
+
+    # ---------- claim ----------
+
+    def test_a_claim_ties_the_pr_by_session_id_and_wins_over_pr_watchs_pick(self):
+        first = self.chosen()
+        self.assertEqual((first["sessions"][0]["session"], first["claimed"]), ("id-API-12", None),
+                         "PR Watch picks the most recent one on it, and only proposes it")
+        code, said = claims.claim(self.config, "api", 199, who("API-7"), T0 + MIN)
+        self.assertEqual(code, 0, said)
+        after = self.chosen(T0 + 2 * MIN)
+        self.assertEqual(after["sessions"][0]["session"], "id-API-7", "the claim wins")
+        self.assertEqual(after["claimed"], {"by": "session", "at": "2026-10-08T14:53:00Z"})
+        line = devtell.card(self.config, "api", 199, BRANCH, after["sessions"], claimed=after["claimed"])
+        self.assertEqual((line["state"], line["name"], line["claimed"]["by"], line["number"]),
+                         ("telling", "API-7", "session", 199))
+        self.found = [session("API-12", since="2026-10-08T15:00:00Z"), session("API-7", "/work/api-2")]
+        self.assertEqual(self.chosen(T0 + 9 * MIN)["sessions"][0]["session"], "id-API-7",
+                         "a more recent session never takes it over")
+        self.assertEqual(claims.claim(self.config, "api", 199, None)[0], 1, "a terminal claims nothing")
+        claims.claim(self.config, "api", 199, who("API-12"), T0 + 10 * MIN)
+        self.assertEqual(self.chosen(T0 + 11 * MIN)["sessions"][0]["session"], "id-API-12",
+                         "a claim replaces another session's claim")
+
+    def test_unclaim_lets_the_pr_go_and_pr_watch_never_picks_that_session_for_it_again(self):
+        claims.claim(self.config, "api", 199, who("API-12"), T0)
+        self.assertEqual(claims.unclaim(self.config, "api", 199, who("API-7"), T0)[0], 1, "only its own claim")
+        code, said = claims.unclaim(self.config, "api", 199, who("API-12"), T0 + MIN)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(devtell.of(self.config, "api", 199)["refused"]["id-API-12"]["word"], "unclaimed")
+        self.assertEqual(self.chosen(T0 + 2 * MIN)["sessions"][0]["session"], "id-API-7",
+                         "the next pick skips the one that let it go")
+        claims.claim(self.config, "api", 199, who("API-12"), T0 + 3 * MIN)
+        self.assertNotIn("id-API-12", devtell.of(self.config, "api", 199).get("refused") or {},
+                         "a claim takes it back")
+
+    def test_the_caller_is_the_session_of_the_nearest_ancestor_with_a_session_file(self):
+        folder = presence.FOLDER
+        os.makedirs(folder)
+        with open(os.path.join(folder, "4000.json"), "w") as out:
+            json.dump({"pid": 4000, "sessionId": "id-API-7"}, out)
+        table = {os.getpid(): 5000, 5000: 4000, 4000: 3000, 3000: 1}
+        self.assertEqual(caller.session_id({}, table), "id-API-7")
+        self.assertEqual(caller.session_id({"CLAUDE_CODE_SESSION_ID": "id-env"}, {os.getpid(): 1}), "id-env",
+                         "no session file above it: Claude Code's own variable")
+        self.assertIsNone(caller.session_id({}, {os.getpid(): 1}), "a terminal")
+        rows = [dict(session("API-7", pid=4000, started=1), name="old name"), session("API-7", pid=4100, started=2)]
+        self.assertEqual(caller.who(rows, {}, table)["name"], "API-7", "the newest process names it")
+
+    # ---------- address by session ----------
+
+    def test_a_message_goes_to_the_newest_process_of_the_session_and_never_to_a_gone_one(self):
+        rows = [session("API-12", pid=1, started=1, socket="/tmp/cc-socks/1.sock"),
+                session("API-12", pid=2, started=2, socket="/tmp/cc-socks/2.sock"),
+                dict(session("API-12-copy", pid=3, started=3, socket="/tmp/cc-socks/3.sock"), name="API-12")]
+        self.assertEqual(messenger.socket_of({"session": "id-API-12"}, rows), "/tmp/cc-socks/2.sock",
+                         "the newest process of that id, never another session with the same name")
+        self.assertEqual(messenger.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
+                                        found=rows), ("failed", messenger.GONE))
+        self.assertNotIn("ListAgents", messenger.TOOLS)
+
+    def test_every_message_says_how_to_claim_and_how_to_answer(self):
+        said = devtell.first("api", 199, self.review, BRANCH, True)
+        for word in ("ack api 199", "not-mine api 199", "claim api 199", "unclaim api 199", "reply api 199"):
+            self.assertIn(word, said)
+
+    # ---------- answer or escalate ----------
+
+    def test_no_answer_gets_one_nudge_at_10_min_then_red_and_one_notification_at_20(self):
+        self.told(["f1", "f2"])
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            self.assertEqual(answerclock.due(self.config, T0 + 9 * MIN), [])
+            nudges = lambda: [m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []   # noqa
+                              if m["kind"] == thread.NUDGE]
+            self.assertEqual(nudges(), [])
+            answerclock.due(self.config, T0 + 10 * MIN)
+            self.assertEqual([(m["to"], m["ids"]) for m in nudges()], [(thread.YOU, ["f1", "f2"])], "one nudge")
+            self.assertIn("ack, not-mine", nudges()[0]["text"])
+            answerclock.due(self.config, T0 + 15 * MIN)
+            self.assertEqual(len(nudges()), 1, "only one")
+            notify.assert_not_called()
+            answerclock.due(self.config, T0 + 20 * MIN)
+            answerclock.due(self.config, T0 + 25 * MIN)
+            self.assertEqual(notify.call_count, 1, "one notification")
+            self.assertIn("API-12 has not answered f1 and f2 for 20 min.", notify.call_args[0][1])
+            self.assertEqual(notify.call_args[1]["subtitle"], "#199 is stuck.")
+        shown = self.owners()
+        self.assertEqual((shown["f1"]["kind"], shown["f1"]["who"], shown["f1"]["acts"], shown["f1"]["ids"]),
+                         ("stuck", "API-12", "stuck", ["f1", "f2"]))
+        self.assertEqual((shown["f2"]["kind"], shown["f2"]["nudged"]), ("stuck", "2026-10-08T15:02:00Z"))
+        thread.answer(self.config["state_dir"], "api", 199, ["f1"], thread.ACK, "API-12", "id-API-12", T0 + 26 * MIN)
+        shown = self.owners(clock={})
+        self.assertEqual((shown["f1"]["kind"], shown["f2"]["kind"]), ("on it", "sent"), "ack: on it; f2 still owed")
+
+    def test_the_review_owes_its_answer_on_the_same_clock(self):
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f2"], "why does it leak?", T0)
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 10 * MIN)
+            log = thread.of(self.config["state_dir"], "api", 199)["log"]
+            self.assertEqual((log[-1]["kind"], log[-1]["to"], log[-1]["ids"]), (thread.NUDGE, thread.REVIEW, ["f2"]))
+            answerclock.due(self.config, T0 + 20 * MIN)
+            self.assertIn("the review has not answered f2", notify.call_args[0][1])
+        self.assertEqual(self.owners()["f2"]["kind"], "review stuck")
+
+    def test_the_review_owes_nothing_while_its_pass_runs(self):
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f2"], "why does it leak?", T0)
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify, \
+                mock.patch.object(answerclock.threadreview, "busy", return_value=True):
+            answerclock.due(self.config, T0 + 25 * MIN)
+            notify.assert_not_called()
+        self.assertEqual([m for m in thread.of(self.config["state_dir"], "api", 199)["log"]
+                          if m["kind"] == thread.NUDGE], [], "it answers once the pass ends")
+
+    def test_not_mine_shows_its_words_and_nothing_more_goes_to_that_session(self):
+        self.told(["f1", "f2"])
+        self.assertEqual(answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "", who("API-12"))[0], 1,
+                         "it must say why")
+        self.assertEqual(answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "x", None)[0], 1, "a terminal")
+        self.assertEqual(answers.answer(self.config, "api", 199, thread.ACK, "", "", who("API-7"))[0], 1,
+                         "only the session told, or the ticket's own, answers")
+        code, said = answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "#199 is API-7's PR",
+                                    who("API-12"), T0 + MIN)
+        self.assertEqual(code, 0, said)
+        tell = devtell.of(self.config, "api", 199)
+        self.assertEqual(devtell.refused(tell, "id-API-12")["why"], "#199 is API-7's PR")
+        self.assertIsNone(threadcarry.tellable(tell, [session("API-12")]), "nothing more goes to it")
+        shown = self.owners()
+        self.assertEqual((shown["f1"]["kind"], shown["f1"]["who"], shown["f1"]["why"], shown["f1"]["acts"],
+                          shown["f1"]["ids"]), ("not mine", "API-12", "#199 is API-7's PR", "not mine", ["f1", "f2"]))
+        line = devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], [{"session": "id-API-7"}])
+        self.assertEqual((line["state"], line["refused"]["why"], line["others"]),
+                         ("not mine", "#199 is API-7's PR", [{"session": "id-API-7"}]))
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 30 * MIN)
+            notify.assert_not_called()
+        self.assertEqual(self.chosen()["sessions"][0]["session"], "id-API-7", "PR Watch never picks it for #199")
+        self.assertFalse(ticketsession.hears(self.config, "api", 199, self.review, "id-API-12", T0 + 2 * MIN),
+                         "nor does the prompt hook tell it")
+
+    def test_each_item_gets_its_own_nudge_and_notification_and_an_answer_brings_none_back(self):
+        self.told(["f1"])
+        thread.told(self.config["state_dir"], "api", 199, ["f2"], T0 + 5 * MIN)
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 20 * MIN)
+            self.assertEqual(notify.call_count, 1)
+            self.assertIn("has not answered f1 for 20 min", notify.call_args[0][1])
+            thread.answer(self.config["state_dir"], "api", 199, ["f1"], thread.ACK, "API-12", "id-API-12",
+                          T0 + 21 * MIN)
+            answerclock.due(self.config, T0 + 22 * MIN)
+            self.assertEqual(notify.call_count, 1, "f1 answered: nothing comes back for f2 before its own 20 min")
+            answerclock.due(self.config, T0 + 25 * MIN)
+            answerclock.due(self.config, T0 + 30 * MIN)
+            self.assertEqual(notify.call_count, 2, "f2's own, once")
+        nudges = [m["ids"] for m in thread.of(self.config["state_dir"], "api", 199)["log"] if m["kind"] == thread.NUDGE]
+        self.assertEqual(nudges, [["f1", "f2"]], "one reminder for the items due by then")
+
+    def test_a_check_that_turns_green_or_a_finding_marked_owes_nothing(self):
+        failingchecks.change(self.config["state_dir"], "api", 199, {"head": "abc1234", "failing": [{"name": "test"}]})
+        self.told(["f1", "check:test"])
+        self.assertEqual(self.owners(clock={})["check:test"]["kind"], "sent")
+        failingchecks.change(self.config["state_dir"], "api", 199, {"failing": []})   # green
+        self.review["findings"][0]["mark"] = "done"
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 25 * MIN)
+            notify.assert_not_called()
+        self.assertEqual(answerclock.of(self.config, "api", 199), {})
+        self.assertNotIn("check:test", self.owners(clock={}), "a green check has no owner line")
+
+    # ---------- nobody claimed it ----------
+
+    def test_nobody_on_it_waits_for_a_session_and_auto_fix_starts_one_after_10_min(self):
+        line = devtell.card(self.config, "api", 199, BRANCH, [], [], 2)
+        self.assertEqual((line["state"], line["number"], line["waits"]), ("none", 199, 2))
+        shown = self.owners(line=line)
+        self.assertEqual((shown["f1"]["kind"], shown["f1"]["acts"], shown["f1"]["ids"], shown["f2"]["kind"]),
+                         ("waits", "nobody", ["f1", "f2"], "waits"))
+        started = []
+        start = lambda *pr: started.append(pr)   # noqa: E731
+        devstart.due(self.config, T0, lambda: [], self.look, start)
+        devstart.due(self.config, T0 + 9 * MIN, lambda: [], self.look, start)
+        self.assertEqual(started, [], "a session may claim it first")
+        devstart.due(self.config, T0 + 10 * MIN, lambda: [], self.look, start)
+        self.assertEqual(started, [("api", 199)])
+
+    def test_start_a_new_one_ends_the_wait_and_a_session_clears_it(self):
+        self.assertFalse(claimwait.ready(self.config, "api#199", T0))
+        self.assertTrue(claimwait.ready(self.config, "api#199", T0 + 10 * MIN))
+        claimwait.clear(self.config, "api#199")
+        self.assertFalse(claimwait.ready(self.config, "api#199", T0 + 11 * MIN), "a new wait")
+        claimwait.skip(self.config, "api#199", T0 + 11 * MIN)
+        self.assertTrue(claimwait.ready(self.config, "api#199", T0 + 11 * MIN))
+
+    # ---------- failing checks ----------
+
+    def test_a_check_judged_flaky_is_run_again_once_per_head_and_else_goes_to_the_session(self):
+        failingchecks.change(self.config["state_dir"], "api", 199, {
+            "head": "abc1234", "failing": [{"name": "test", "required": True, "at": "2026-10-08T14:40:00Z",
+                                            "url": "https://github.com/acme/api/actions/runs/123/job/9"}]})
+        reruns = []
+        ran = lambda repo, run: (reruns.append(run), (True, ""))[1]   # noqa: E731
+        flaky = {"test": {"verdict": "Flaky: green and red on this same commit.", "details": "- What failed: x"}}
+        repo = self.config["repos"][0]
+        checks = lambda: [m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []   # noqa: E731
+                          if m["kind"] == thread.CHECK]
+        checktell.found(self.config, repo, 199, "abc1234", flaky, T0, rerun_it=ran)
+        self.assertEqual((reruns, checks()), (["123"], []), "re-run, not told")
+        checktell.found(self.config, repo, 199, "abc1234", flaky, T0 + MIN, rerun_it=ran)
+        self.assertEqual(reruns, ["123"], "once per head")
+        self.assertEqual(checks()[-1]["ids"], ["check:test"], "the second time it goes to the session")
+        checktell.found(self.config, repo, 199, "def5678", flaky, T0 + 2 * MIN, rerun_it=ran)
+        self.assertEqual(reruns, ["123", "123"], "a new head: once more")
+        self.assertEqual(failingchecks.of(self.config["state_dir"], "api", 199)["reruns"]["test"],
+                         {"head": "def5678", "at": "2026-10-08T14:54:00Z", "run": "123", "ok": True, "why": ""})
+        broke = {"test": {"verdict": "The PR: the query plan changed.", "details": "- Fix: add the index"}}
+        checktell.found(self.config, repo, 199, "fff0000", broke, T0, rerun_it=ran)
+        self.assertEqual(reruns, ["123", "123"], "the PR's fault: no re-run")
+        self.assertIn("The PR: the query plan changed.", checks()[-1]["text"])
+        self.assertIn("ack api 199 check:test", checks()[-1]["text"])
+        refused = lambda repo, run: (False, "gh run rerun: HTTP 403")   # noqa: E731
+        before = len(checks())
+        checktell.found(self.config, repo, 199, "aaa1111", flaky, T0, rerun_it=refused)
+        self.assertEqual(len(checks()), before + 1, "a re-run GitHub refused: told instead")
+
+    def test_only_a_verdict_that_says_flaky_first_is_flaky_and_auto_fix_off_runs_nothing(self):
+        self.assertTrue(checktell.flaky("Flaky: green and red on this same commit."))
+        self.assertFalse(checktell.flaky("The PR, not flaky: the new test asserts the wrong value; a flaky retry won't help"))
+        self.assertFalse(checktell.flaky("Infra: the runner died."))
+        autofix.put(self.config, "api", 199, False, "test")
+        ran = mock.Mock(return_value=(True, ""))
+        self.assertEqual(checktell.found(self.config, self.config["repos"][0], 199, "abc1234",
+                                         {"test": {"verdict": "Flaky.", "details": "x"}}, T0, rerun_it=ran), ([], False))
+        ran.assert_not_called()
+
+    def test_a_flaky_check_that_fails_again_after_its_re_run_goes_to_the_session_once(self):
+        failingchecks.change(self.config["state_dir"], "api", 199, {
+            "head": "abc1234", "mine": True, "failing": [{"name": "test", "at": "2026-10-08T14:58:00Z"}],
+            "found": {"test": {"verdict": "Flaky.", "details": "x", "head": "abc1234"}},
+            "reruns": {"test": {"head": "abc1234", "at": "2026-10-08T14:55:00Z", "run": "1", "ok": True, "why": ""}}})
+        checks = lambda: [m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []   # noqa: E731
+                          if m["kind"] == thread.CHECK]
+        self.assertEqual(len(checktell.again(self.config, T0 + 10 * MIN)), 1)
+        self.assertIn("failed again", checks()[0]["text"])
+        checktell.again(self.config, T0 + 11 * MIN)
+        self.assertEqual(len(checks()), 1, "once")
+
+    def test_the_card_shows_pr_watchs_re_run_of_a_flaky_check(self):
+        failingchecks.change(self.config["state_dir"], "api", 199, {
+            "head": "abc1234", "failing": [{"name": "test", "required": True}],
+            "found": {"test": {"verdict": "Flaky.", "details": "x", "head": "abc1234", "at": "2026-10-08T14:45:00Z"}},
+            "reruns": {"test": {"head": "abc1234", "at": "2026-10-08T14:50:00Z", "run": "1", "ok": True, "why": ""}}})
+        pr = {"number": 199, "head": "abc1234" + "0" * 33, "ci": {"failing": [{"name": "test", "required": True}]}}
+        self.assertEqual(checkpass.card(self.config, "api", pr)["failing"][0]["rerun"],
+                         {"at": "2026-10-08T14:50:00Z", "ok": True, "why": ""})
+
+    # ---------- the real sender ----------
+
+    def test_a_reply_names_the_session_that_ran_it_never_the_one_told(self):
+        self.told(["f1"])
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed locally", thread.YOU, T0, name="API-7")
+        self.assertEqual(code, 0, said)
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "and noted", thread.YOU, T0 + MIN)
+        self.assertEqual(code, 0, said)
+        lines = thread.threads(thread.of(self.config["state_dir"], "api", 199))["f1"]
+        self.assertEqual([one["who"] for one in lines], ["API-7", "API-12"], "from a terminal: the session told")
+
+
+if __name__ == "__main__":
+    unittest.main()

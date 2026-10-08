@@ -6,18 +6,21 @@ PR's Auto-fix on: Send does not send them again); and which Claude session pr-wa
 (bin/ticketsession.py, bin/devtell.py), while the PR's Auto-fix is on or something was told, and while its last
 message failed (Tell again sends what waits); with nobody on the ticket, the session Auto-fix starts
 (bin/devstart.py). A finding marked, or gone to you (bin/settle/), waits for nobody's answer: the card says
-none."""
+none. Every open item's owner line: bin/owners.py."""
 import os
 import sys
 from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
+import answerclock  # noqa: E402
 import autofix  # noqa: E402
+import checktell  # noqa: E402
 import devsession  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import owners  # noqa: E402
 import prwatch  # noqa: E402
 import replytext  # noqa: E402
 import threadreview  # noqa: E402
@@ -81,8 +84,13 @@ def of(config, repo_name, number, review, listed, now=None):
         branch, found = (review or {}).get("branch"), listed()
         chosen = ticketsession.chosen(config, repo_name, number, review, found)
         ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]
+        near = [{"session": one["session"], "name": one["name"] or "an unnamed session", "branch": "this ticket"}
+                for one in chosen["near"]]                # on the ticket, every one said no to the PR
         tell = devtell.card(config, repo_name, number, branch, chosen["sessions"],
-                            devsession.elsewhere(config, repo_name, branch, found), len(ids), chosen["ticket"],
-                            chosen["ended"], devsession.besides(found, chosen["sessions"]))
+                            near + devsession.elsewhere(config, repo_name, branch, found), len(ids), chosen["ticket"],
+                            chosen["ended"], chosen["claimed"], devsession.besides(found, chosen["sessions"]))
         shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids)
+    shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
+                                shown.get("tell"), told.get("name"), quiet,
+                                checktell.failing_names(config, repo_name, number))
     return shown if any(shown.values()) else None

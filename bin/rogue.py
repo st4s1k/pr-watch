@@ -23,6 +23,7 @@ import background  # noqa: E402
 import sessionend  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
+import reviewowes  # noqa: E402
 import sessionhistory  # noqa: E402
 
 GROUP = "rogue sessions"                               # one warning in Errors, whatever it lists
@@ -118,7 +119,8 @@ def records(config):
 
 def overdue(config, record, now):
     """A pass's window past its time limit and its time open for questions; one someone has open (sessionend.busy()),
-    or one your session replies to (sessionend.replied(): its time open counts from your last message), stays."""
+    one your session replies to (sessionend.replied(): its time open counts from your last message), or one that owes
+    your session an answer (sessionend.owes(): it stays until it answers), stays."""
     try:
         late = prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=int(record["limit"]) + int(record["stay"]))
     except (KeyError, TypeError, ValueError):
@@ -126,7 +128,7 @@ def overdue(config, record, now):
     last = sessionend.replied(config, record)[0]
     late = max(late, last + timedelta(minutes=int(record["stay"]))) if last else late
     return now > late + GRACE and not sessionend.busy(config, record, record.get("name"), background.SERVER,
-                                                      background.tmux)
+                                                      background.tmux) and not sessionend.owes(config, record)
 
 
 def rogues(config, found, now):
@@ -222,6 +224,8 @@ def end_it(config, tmux=None, pid=None, now=None):
         background.end(config, rogue["repo"], rogue["pr"], by="Sessions")
     else:
         background.close_reopened(config, rogue["tmux"], "End it from Sessions")
+        if rogue.get("repo") and rogue.get("pr") and rogue["why"] != sessionhistory.GONE:   # gone: it ended itself
+            reviewowes.left(config, rogue["repo"], rogue["pr"], "Sessions")   # what it owed then: not asked again
     said = f"rogue session {words(rogue)} ended from Sessions"
     prwatch.log_action(config["state_dir"], said)
     return True, said[0].upper() + said[1:]

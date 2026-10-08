@@ -19,7 +19,9 @@ nothing to watch.
 |---|---|
 | `say`, `threads`, `asks`, `waiting` | a message kept; each finding's replies; a message that waits for an answer; the findings whose last word is your session's question |
 | `asker` | the session that sent the reply the review's answer is about: the answer goes back to it (`bin/threadsender.py`) |
+| `questions` | your session's replies on some findings since the review last answered each (`bin/reviewowes.py`) |
 | `due`, `given`, `claim`, `release`, `went` | what goes to each side and how far it went; one run at a time; an answer gone to the session that asked, not given again |
+| `asked_again`, `ended_by_you` | when the questions a closed window of the review owed went to it again; when you ended a window that owed one (`bin/reviewowes.py`) |
 | `told`, `unanswered` | the findings told to your session, and the ones it has not answered yet |
 | `answer`, `answers_of`, `owed`, `check_id` | your session's ack or not-mine per item; the items told it has not answered any way |
 | `nobody`, `seen_in`, `drop` | why nobody took your session's messages; the folders your session sits in; a merged PR's threads gone |
@@ -28,7 +30,7 @@ nothing to watch.
 
 `<state_dir>/talk.json` (and its `.lock`; named before threads, kept: a pass running across an update on the
 version it started on still writes it at its end):
-`{"<repo>#<PR>": {"log", "given", "giving", "told", "answers", "folders", "nobody"}}`, written only when it changed (the dashboard
+`{"<repo>#<PR>": {"log", "given", "giving", "told", "answers", "folders", "nobody", "askedAgain", "endedByYou"}}`, written only when it changed (the dashboard
 redraws when it does). A PR's threads go when it is merged or closed.
 
 ## Its parts

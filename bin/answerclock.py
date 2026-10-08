@@ -28,14 +28,11 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import checktell  # noqa: E402
 import devtell  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
-import selfreview  # noqa: E402
 import threadreview  # noqa: E402
 from core import files  # noqa: E402
-from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -63,13 +60,6 @@ def of(config, repo_name, number):
 
 
 # ---------- what each side owes ----------
-
-def open_now(config, repo_name, number):
-    """The ids of the PR's items open now: its open findings (none marked or gone to you), its checks failing now."""
-    review = selfreview.read(config, repo_name, number) or {}
-    calm = settle.quiet(review.get("findings"), settle.of(config["state_dir"], repo_name, number))
-    return set(owners.open_items(review, calm, checktell.failing_names(config, repo_name, number)))
-
 
 SIDES = {                                              # side: what it owes, {item id: when it was told or asked}
     "you": lambda entry: thread.owed(entry),
@@ -118,7 +108,7 @@ def tick(config, key, entry, kept, now):
     repo_name, number = thread.pr_of(key)
     if not any(owes(entry) for owes in SIDES.values()):   # nothing owed: no file read
         return {}, []
-    still, clocks, said = open_now(config, repo_name, number), {}, []
+    still, clocks, said = owners.open_now(config, repo_name, number), {}, []
     for side, owes in SIDES.items():
         if side == "review" and threadreview.busy(config, repo_name, number):
             if kept.get(side):

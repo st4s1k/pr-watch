@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review's window waits until it answers your session
+
+- **Fixed** A review's window no longer closes while your session waits for its answer. Before, it closed after
+  its 30 minutes (`stay_open_minutes`), and the question was lost.
+- **Fixed** A new pass of the PR answers your session's open question first. Before, a pass on an edited
+  description started in that window and never saw the question.
+- **Fixed** PR Watch reopens a review window that ended while it owed an answer, at the next check, with that
+  question. This happens when Claude Code quits or the Mac sleeps. It reopens at most once every 10 minutes.
+- **Changed** A window you end with End session, Stop or End it stays ended. PR Watch does not reopen it for
+  questions asked before you ended it. An update, a shut down or the app's Quit is not your choice, so PR Watch
+  reopens those windows.
+- **Fixed** The Sessions sheet no longer shows a window that waits to answer as a rogue session.
+
 ## v1.117.2 · 2026-10-08
 
 ### "What the review did" drops the rows that say only "ran a command"

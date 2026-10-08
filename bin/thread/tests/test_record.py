@@ -61,6 +61,18 @@ class Record(unittest.TestCase):
         self.assertFalse(thread.asks("noted, ready to push"))
         self.assertTrue(thread.asks("Can you check the bound?"))
 
+    def test_the_questions_behind_an_answer_owed_are_your_sessions_since_the_reviews_last_answer(self):
+        self.say(thread.YOU, ["f1"], "why?")
+        self.say(thread.REVIEW, ["f1"], "because", 1)
+        self.say(thread.YOU, ["f1", "f2"], "and now, fixed?", 2)
+        self.say(thread.YOU, ["f2"], "please read it", 3)
+        self.say(thread.YOU, ["f3"], "f3?", 4)
+        texts = lambda *args: [one["text"] for one in thread.questions(self.entry(), *args)]  # noqa: E731
+        self.assertEqual(texts(["f1", "f2"]), ["and now, fixed?", "please read it"], "not what the review answered")
+        self.assertEqual(texts(["f2"], 3), ["and now, fixed?"], "upto: only those given already")
+        thread.asked_again(self.state, "api", 199, self.now)
+        self.assertEqual(self.entry()["askedAgain"], self.now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
     def test_each_side_gets_its_messages_once(self):
         self.say(thread.YOU, ["f1"], "why?")
         self.say(thread.REVIEW, ["f1"], "it loops")

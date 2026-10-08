@@ -25,7 +25,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: One look across the app, part 5: the other panels (Logs, Activity, Sessions, Errors, What's new, the tour) and the menus take look A, then the tour, docs and README pictures are retaken.
+Next: Long bands fold to one-line rows by themselves.
 Next bug: test_decisions.FailureLog.test_once_then_every_30_min_then_recovered_once fails on v1.115.0.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -125,32 +125,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **One look across the app: each section one surface, PRs as rows, slim switches.** *(L · polish)* The maintainer
-   (2026-10-08): "my PRs header should be a whole app style consistency redesign", then of two mockups "I'd go with A".
-   Every page and panel takes the look of `~/Workspace/pr-watch-tools/mockups/redesign-rows/redesign-rows.png`: a
-   section is one surface with its sentence-case heading inside; PRs are rows (title, a state mark with its words,
-   the time), no coloured left bars; Reviewing now shows the current step large over one segmented bar; every switch
-   is the slim one; tabs are words with an underline; My PRs gets its header with the four steps. Only the nine theme
-   tokens differ per theme, every other shade a color-mix() of them. Same words and features; the menu-bar panel
-   stays as accepted. Flat, no 3D (the maintainer: "3d is too oldschool"): no shadows, lifted cards or top lights. Replaces "PR Watch takes the dev board's look" (its flat parts kept, see the spec) and the held "My PRs' header looks like its mockup". Spec:
-   `~/Workspace/pr-watch-tools/specs/applook-rows.md`.
-   An opened My PRs row is part of it (the maintainer, 2026-10-08, on #90's card: "invisible spoilers, a lot of
-   information, no structure", then "consolidate card structure with other UI work in the queue, make sure you're on
-   the same page"): build it to `~/Workspace/pr-watch-tools/mockups/card-structure/card-structure.png` (look A's
-   CSS plus its own, same folder): the closed row's state words say what it waits for and on whom; opened, one
-   muted sentence, the session line with "Tell another session…", "Open N" one line per finding with its owner
-   line (from "Review and dev sessions follow one protocol"), each fold a blue › with words saying what opens,
-   nothing grey clickable, "Done" one line, one muted status line, then the PR's Auto-fix and Auto-push (slim
-   switches), Review now, Copy all as prompt and ···. The five-step line shows only while a review runs, as
-   Reviewing now's bar. No coloured left bar. Add it to specs/applook-rows.md point 9.
-   Built in five parts, in the spec's order. Part 1 built 2026-10-08: the fonts, the look's shades, flat surfaces,
-   slim switches, sentence-case headings and the tab bar (`tests/looks/one-look-1-*.png`). Part 2 built 2026-10-08:
-   the main page's rows (`ui/prrow/`), Reviewing now's bar (`ui/reviewrail/`), the header row, the side column and
-   the card's action line without its strip, also on My PRs (`tests/looks/one-look-2-*.png`). Power keeps its red
-   fill (DECISIONS.md, destructive buttons). Next, part 3: My PRs with its opened row; part 4: Settings and dialogs;
-   part 5: the other panels (Activity's and Sessions' pagers still say Previous / Next), the tour and the pictures.
-   Confirmed: "I'd go with A" (2026-10-08, to mockups/redesign-rows).
-2. **Long bands fold to one-line rows by themselves.** *(M · feature)* The maintainer (2026-10-08) picked it from the
+1. **Long bands fold to one-line rows by themselves.** *(M · feature)* The maintainer (2026-10-08) picked it from the
    layouts investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Unanimous" 3), then "yes" to panel 3 of the
    mockup `~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png` (right side). Builds on the one-look item (rows on one surface): after it ships. Build: Your turn and
    Ready for your approval keep their two-line rows. Reviewing, Author's turn and Quiet show one line per PR (title,
@@ -161,7 +136,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    opens its card.
    Confirmed: "yes" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png panel 3, right side).
    Pinned: after "One look across the app: each section one surface, PRs as rows, slim switches."
-3. **The pulse page: a view-only page for a second screen, live.** *(M · feature)* The maintainer (2026-10-08) picked
+2. **The pulse page: a view-only page for a second screen, live.** *(M · feature)* The maintainer (2026-10-08) picked
    panel B of ~/Workspace/pr-watch-tools/mockups/pulse/pulse.png ("B, I want main's CI"), after round 3 of the layouts
    investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Round 3"). Builds on the two items before it (the
    pulse log, main's CI) and on look A (rows on one surface). Build: the dashboard at #pulse, wide, no buttons,
@@ -175,7 +150,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    the counts since a visit; live update on a new log line; a click opens the card; the phone's one column.
    Confirmed: "B, I want main's CI" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/pulse/pulse.png panel B).
    Pinned: after "One look across the app: each section one surface, PRs as rows, slim switches."
-4. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
+3. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Health (the health check, bin/claudelogin.py, presence.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -185,7 +160,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-5. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+4. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -195,7 +170,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-6. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+5. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -205,7 +180,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-7. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+6. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -215,7 +190,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-8. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+7. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -225,7 +200,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-9. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+8. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -235,17 +210,17 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-10. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
+9. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+   development speed, remove coupling, independent components can be tested and developed independently and in
+   parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+   docs and suite stay green; the item says how long its tests take.
+   Confirmed: "yes to all" (2026-10-06).
 
-11. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+10. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -255,7 +230,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-12. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+11. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -265,7 +240,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-13. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+12. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

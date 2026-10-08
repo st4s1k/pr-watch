@@ -70,25 +70,9 @@
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "links" "prs" "side"; }
     .grid > .cover { grid-row: 3 / -1; }
   }
-  .links .linkbtn { white-space: nowrap; padding: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
-  .links .linkbtn:hover { color: var(--text); text-decoration: none; }
-  /* the tab bar (look A, mockups/redesign-rows): plain words over one line, the chosen one underlined in green; a
-     count after the name, amber on its own tint (an error's stays red). A light theme mixes its amber 30% toward the
-     text, so the count reads (4.5:1, also on Ocean's and Spring's painted page); an engine without light-dark() does
-     that in every theme */
+  /* the tab bar (look A, mockups/redesign-rows): plain words over one line; its tabs and links: ui/tabbar/ */
   .tabs { display: flex; gap: 6px 24px; flex-wrap: wrap; align-items: flex-end; min-width: 0; min-height: 34px;
     border-bottom: 1px solid var(--line); }
-  .tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 0 10px; border: 0; border-radius: 0;
-    flex: none; background: none; font-size: 14px; font-weight: 550; color: var(--muted); }
-  .tab:hover { background: none; color: var(--text); }
-  .tab.on { color: var(--title); }
-  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
-    background: var(--green); }
-  .tab .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
-    color: color-mix(in srgb, var(--amber) 70%, var(--text));
-    color: light-dark(color-mix(in srgb, var(--amber) 70%, var(--text)), var(--amber));
-    background: color-mix(in srgb, var(--amber) 18%, transparent); }
-  .tab .badge.err { color: var(--on-red); background: var(--red); }
   .prsbox { min-width: 0; }
   /* the side column: each section one surface, its heading inside (look A: .sec, .sh); Recent's pages on its heading */
   .side > section.sec { margin-bottom: 18px; padding: 14px 0 6px; background: var(--panel); border-radius: var(--r-surface); }

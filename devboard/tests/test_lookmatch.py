@@ -1,8 +1,8 @@
 """A build that changes the look matches its accepted mockup before it commits (the maintainer, 2026-10-08: "I like
 the mockup style it's cleaner, more modern"). runner/prompt.md names the step; ship.py --remove refuses an item that
-names a mockup when the build has no side-by-side picture in tests/looks/ (runner/lookcheck.py); and
-pictures/side-by-side.py puts the two pictures in one, each at its real size, shot by a fake Chrome here.
-Everything runs in temp folders: a git folder stands for ../pr-watch-dev.
+names a mockup when the build has no side-by-side picture in tests/looks/ (runner/lookcheck.py), unless the item says
+"Nothing visible yet"; and pictures/side-by-side.py puts the two pictures in one, each at its real size, shot by a fake
+Chrome here. Everything runs in temp folders: a git folder stands for ../pr-watch-dev.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_lookmatch.py'
 """
@@ -30,6 +30,13 @@ ACCEPTED = """1. **The picker takes its look.** *(S · polish)* Look: specs/pane
 """
 EVENTS = """1. **The log rows take their look.** *(S · polish)* Look: `~/Workspace/pr-watch-tools/specs/logs-accepted-events.png`.
 """
+HIDDEN = """1. **PR Watch keeps a log of what moved.** *(M · feature)* The first part of the pulse page (the maintainer,
+   2026-10-08: "B, I want main's CI" to ~/Workspace/pr-watch-tools/mockups/pulse/pulse.png panel B). Read through one
+   function the page will use. Nothing
+   visible yet. Tests: each kind is written once per move.
+"""
+SHOWN = HIDDEN.replace("Nothing\n   visible yet. ", "")
+OTHER = HIDDEN.replace("Nothing\n   visible yet. ", "Nothing visible changes beyond the header. ")
 PLAIN = """1. **A fix with no look.** *(S · bug)* The count is off by one.
 """
 NEXT = """2. **The next item.** *(S · bug)* Stays.
@@ -78,6 +85,7 @@ class ThePrompt(unittest.TestCase):
                       "pictures/side-by-side.py <built.png> <mockup.png> --out ../pr-watch-dev/tests/looks/<item>.png",
                       "An accepted picture's CSS is in the mockups/ folder it was shot from",
                       "fix every difference", "ship.py refuses the item without one",
+                      'An item that says "Nothing visible yet" has no part to shoot: it needs no picture',
                       "the built shot, the mockup's picture and the side-by-side picture",
                       "any difference it can see fails the review"):
             self.assertIn(words.lower(), text.lower())
@@ -128,6 +136,24 @@ class ShipLook(Folder):
         self.start(PLAIN)
         run = self.ship("A fix with no look.")
         self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_an_item_that_says_nothing_is_visible_ships_with_no_picture(self):
+        self.start(HIDDEN)
+        run = self.ship("PR Watch keeps a log of what moved.")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("keeps a log", self.read("WORK.md"))
+
+    def test_the_same_item_that_shows_a_part_is_still_refused(self):
+        self.assertNotIn("visible", SHOWN)
+        self.start(SHOWN)
+        run = self.ship("PR Watch keeps a log of what moved.")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("this item names a mockup (mockups/pulse)", run.stderr)
+        self.assertEqual(self.read("WORK.md"), work(SHOWN))
+
+    def test_nothing_visible_changing_but_one_part_is_still_refused(self):
+        self.start(OTHER)
+        self.assertEqual(self.ship("PR Watch keeps a log of what moved.").returncode, 1)
 
     def test_a_file_that_is_not_a_png_does_not_count(self):
         self.start(LOOK)

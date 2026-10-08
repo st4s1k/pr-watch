@@ -20,7 +20,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    WORK.md with both lines: a bug ship changes only "Next bug:", a feature ship only "Next:"; with no such line, it is
    added in its place.
 
-2. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
+2. **mock.py draws links and buttons unlike the app.** *(S · bug)* On 2026-10-08 the build of "My PRs' merged PRs use
+   the same one-line list as others' on All." found mockups/merged-mine/ unlike the page: blue titles, rows 40 px tall
+   instead of 32, a taller Clear all. Why: the page puts common.css inside `@layer base` (index.html's
+   `/*{{COMMON_CSS}}*/`), but mock.py (pictures/mock.py, `common` before `style`) puts it outside any layer, so its
+   `a` and `button` rules beat every component's. Expected: mock.py fills `/*{{COMMON_CSS}}*/` as the page does, the
+   tokens where the page puts them; a mockup of a part looks like the part. Test: a mock of ui/mergedlist/'s list:
+   its title's colour is `--text` and a line is as tall as on the page.
+
+3. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
    board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
    was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
    the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with

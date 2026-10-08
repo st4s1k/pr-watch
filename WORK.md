@@ -116,6 +116,8 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 21. **test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small fails on v1.120.5.** *(S · bug)* Found by the tests job, the full suite on release v1.120.5 (2026-10-08 21:06), and it fails alone too. First error: AssertionError: 'bin/devtell.py' not found in {'app/PRWatch.swift': 1…. Alone: `tests/run.sh test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
+22. **A new finding can take the id of a fixed one, and the fixed one's talk shows under it.** *(S · bug)* Found by the review of "The review cannot answer your session about a finding it has already recorded as fixed." (2026-10-09). Where: merge() in bin/selfreview.py counts the ids taken (`used`) from the earlier record's "findings" only, not its "fixed". Example: f2, the highest id, is fixed; the next pass names its new finding f2, and the replies about the old f2 in talk.json show under the new one on the card and count as its thread. bin/localreview.py already counts both lists. Fix: `used` also counts the ids in the earlier record's "fixed". Test: a record whose highest id f2 sits in "fixed", then a pass with one new finding: the new finding is f3.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

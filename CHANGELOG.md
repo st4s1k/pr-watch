@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of which tests a change runs
+- **Fixed** Nothing changes for you, only a test.
+  `test_a_features_file_runs_its_own_tests_its_older_module_those_that_import_it_and_the_guards` failed since
+  `v1.115.0`. That release added the pause feature, which uses the errors feature. So a change to the errors
+  feature now also runs the pause feature's tests, as it should. The test now finds such features by itself and
+  expects their tests too.
+
 ## v1.122.22 · 2026-10-09
 
 ### Fixed a failing test of the menu-bar icon after the pause came back

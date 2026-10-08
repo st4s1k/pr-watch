@@ -3,6 +3,7 @@ runner finding each feature's own tests in bin/<feature>/tests/ (tests/parallel.
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -27,11 +28,29 @@ def every_features_tests():
     return [f"{feature}.tests.{module}" for feature, module in sorted(found)]
 
 
+def users_tests(feature):
+    """The own tests of each other feature whose files import `feature`'s api ("from errors import api"), found by
+    their text so the test does not trust the code it checks; a feature that starts using it joins the list."""
+    uses = re.compile(rf"^\s*(from {feature} import api\b|from {feature}\.api import|import {feature}\.api\b)", re.M)
+    users = set()
+    for path in glob.glob(os.path.join(REPO, "bin", "*", "**", "*.py"), recursive=True):
+        user = os.path.relpath(path, os.path.join(REPO, "bin")).split(os.sep)[0]
+        if user == feature:
+            continue
+        with open(path, encoding="utf-8") as source:
+            if uses.search(source.read()):
+                users.add(user)
+    return [test for test in every_features_tests() if test.split(".")[0] in users]
+
+
 class Changed(unittest.TestCase):
 
     def test_a_features_file_runs_its_own_tests_its_older_module_those_that_import_it_and_the_guards(self):
+        users = users_tests("errors")
+        self.assertIn("netpause.tests.test_netpause", users, "netpause imports errors' api")
+        head = ["errors.tests.test_plugin"] + users + ["test_errors"]
         found = changed.tests_of(["bin/errors/model.py"])
-        self.assertEqual(found[:2] + found[-2:], ["errors.tests.test_plugin", "test_errors"] + GUARDS)
+        self.assertEqual(found[:len(head)] + found[-2:], head + GUARDS)
         self.assertIn("test_faults", found, "it imports errors.model")
 
     def test_a_core_file_runs_the_kits_tests_every_features_and_those_that_import_core(self):

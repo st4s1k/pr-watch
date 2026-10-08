@@ -17,13 +17,14 @@ the ones of its own size and kind.
   groom.py begin                            the daily groom session starts: state/groom.json afresh
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
                                             and waiting (PR Watch's WORK.md) through the runners' inboxes, a
-                                            remove-groom-*.txt the runner applies at its next look; tools straight
-                                            from work.md (the runner commits it)
+                                            remove-groom-*.txt the runner applies at its next look (a name taken
+                                            gets a number); tools straight from work.md (the runner commits it)
   groom.py ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
   groom.py summary                          what that session did, in one line for queue.log
 
 state/groom.json: {"at": ISO, "dropped": [{list, title, why}], "asks": [{list, title, why}]}."""
 import datetime
+import glob
 import json
 import os
 import re
@@ -193,11 +194,29 @@ def drop(lane, start, why):
         intro, items = queuefile.without(intro, items, found)
         open(WORK_MD, "w").write(queuefile.write(head, intro, items, tail, "queue"))
     else:                                               # PR Watch's: the runner applies it at its next look
-        os.makedirs(INBOX[lane], exist_ok=True)
-        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40]
-        open(os.path.join(INBOX[lane], f"remove-groom-{slug}.txt"), "w").write(title.rstrip(".") + "\n")
+        removal(INBOX[lane], title)
     note("dropped", lane, title, why)
     print(f"dropped from {lane}: {title}")
+
+
+def removal(folder, title):
+    """Writes remove-groom-<the title's first 40 letters>.txt in <folder>, its line the title. A name already taken
+    gets a number (-2, -3 …): a drop never writes over a removal still waiting (2026-10-08: two Bugs titles alike for
+    40 letters, the second drop wrote over the first). The same title already waiting: that file is kept, no other."""
+    os.makedirs(folder, exist_ok=True)
+    slug, line = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].rstrip("-"), title.rstrip(".") + "\n"
+    for path in glob.glob(os.path.join(folder, f"remove-groom-{slug}*.txt")):   # the same title waits, any number: kept
+        if open(path).read() == line:
+            return path
+    n = 1
+    while True:
+        path = os.path.join(folder, f"remove-groom-{slug}{'' if n == 1 else f'-{n}'}.txt")
+        try:
+            with open(path, "x") as f:                  # "x": never over a file already there
+                f.write(line)
+            return path
+        except FileExistsError:
+            n += 1
 
 
 def note(kind, lane, title, why):

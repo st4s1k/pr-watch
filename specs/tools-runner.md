@@ -39,7 +39,10 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
    check again; still failing: parked.
 5. `git merge --ff-only` into the tools' main (git writes each changed file anew, so a running loop keeps its old
    copy). The live folder's own edits in the files it writes, or the folder off main: Merge is held, said on the
-   board, tried every 2 min. Main moved meanwhile: back to 4.
+   board, tried every 2 min. Main moved meanwhile: back to 4. When main gained only work.md, specs/, notes/,
+   mockups/ or runner/charter.md since the check passed, the rebase merges with no new check, "no new check" in
+   queue.log (the pr-watch-dev session, 2026-10-08: one item was checked five times in 14 min, each time a queue or
+   spec commit landed on main). A first check, a check after a fix, and any other file: checked again.
 6. work.md: the item under Done with its commit and the commit's paragraph, one commit on main (never over an edit
    in progress there: it waits). The worktree and the branch go.
 7. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and devboard/hooks/reader/ and

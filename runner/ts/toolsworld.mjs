@@ -112,7 +112,11 @@ export function toolsWorld(f) {
       const merged = git(t, 'merge', '-q', '--ff-only', branch)
       return { ok: merged.status === 0, said: firstLine((merged.stdout ?? '') + (merged.stderr ?? '')) }
     },
-    changedBetween: (a, b) => splitLines(gitOut(t, 'diff', '--name-only', a, b)),
+    changedBetween: (a, b) => splitLines(gitOut(t, 'diff', '--name-only', '--no-renames', a, b)),
+    changedSince: (sha) => {
+      const diff = git(wt, 'diff', '--name-only', '--no-renames', sha, 'HEAD')
+      return diff.status === 0 ? splitLines(diff.stdout ?? '') : null
+    },
     firstAfter: (from, to) => splitLines(gitOut(t, 'rev-list', '--reverse', `${from}..${to}`))[0] ?? '',
     subject: (sha) => gitOut(t, 'log', '-1', '--format=%s', sha),
     body: (sha) => git(t, 'log', '-1', '--format=%b', sha).stdout ?? '',

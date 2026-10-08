@@ -1,11 +1,11 @@
 // A tools item from built to merged or parked (it was runner/tools-runner.sh's land and the steps it took): the
-// runner's own check (devboard/check.sh, never the session's word) on a clean worktree, rebased on a main that moved;
-// one fix session when it fails; a fast-forward merge into the tools' main under the land lock (Stop now lets it
-// finish), the item under work.md's Done with its commit and the commit's paragraph; then the runners restart when
-// runner files changed, and the board reloads by itself. Still failing, a clash with main or a session that asks: the
-// item goes under work.md's "Waiting for the maintainer", its branch kept for a look. Each stage in
-// state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the runner's world comes
-// in as a LandWorld, the real one in toolsworld.mjs.
+// runner's own check (devboard/check.sh, never the session's word) on a clean worktree, rebased on a main that moved
+// (no new check after a passed one when main gained only work.md, specs or notes); one fix session when it fails; a
+// fast-forward merge into the tools' main under the land lock (Stop now lets it finish), the item under work.md's Done
+// with its commit and the commit's paragraph; then the runners restart when runner files changed, and the board
+// reloads by itself. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting
+// for the maintainer", its branch kept for a look. Each stage in state/tools-flight.json (runner/tools-flight.py), for
+// the dev board's Tools In flight. Pure: the runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
 import type { SessionEnd } from './session.ts'
@@ -19,6 +19,11 @@ export const NAMED = 5                              // the files a reason names,
 // Merged: the runners restart after their items (bash and node keep the code they started with); the runner's
 // TypeScript reads the runner's state files the board's way (devboard/hooks/reader/, statefiles.ts)
 export const RUNNER_FILES = /^(run-queue\.sh|runner\/|board\/|usage\/|hooks\/|devboard\/hooks\/(reader\/|statefiles\.ts$))/
+
+// Words only, never code: main gaining only these after a passed check merges with no new check (the pr-watch-dev
+// session, 2026-10-08: one item checked five times in 14 min, each time a queue or spec commit landed on main)
+export const NOTES = /^(work\.md$|specs\/|notes\/|mockups\/|runner\/charter\.md$)/
+export const notesOnly = (files: string[]) => files.every((f) => NOTES.test(f))
 
 export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   t: string                                         // the tools root, the live folder
@@ -46,7 +51,9 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   workEdited(): boolean                             // work.md changed in the live folder, not committed
   toolsWork(args: string[]): boolean                // runner/tools-work.py <how> work.md <args>: false when it exits 1
   commitWork(message: string): boolean              // work.md committed alone in the live folder
-  changedBetween(a: string, b: string): string[]
+  changedBetween(a: string, b: string): string[]    // a file moved: both its names
+  changedSince(sha: string): string[] | null        // the files the worktree's HEAD changes from <sha>, a file moved:
+                                                    // both its names; null when git fails
   firstAfter(from: string, to: string): string      // the first commit of <from>..<to>, '' when none
   subject(sha: string): string
   body(sha: string): string                         // its message after the title
@@ -91,8 +98,9 @@ export function summaryOf(body: string, subject: string) {
   return text || subject
 }
 
-// The branch, rebased on the tools' main when main moved, passes devboard/check.sh in its worktree
-export function verify(w: LandWorld, branch: string, log: string): Verified {
+// The branch, rebased on the tools' main when main moved, passes devboard/check.sh in its worktree. <passed>: the
+// commit that passed the check before, '' when none: only words changed since then, no new check (git failed: checked)
+export function verify(w: LandWorld, branch: string, log: string, passed = ''): Verified {
   if (w.branchNow() !== branch) w.checkoutBranch(branch)   // the session's top commit
   const dirty = w.dirty().slice(0, NAMED)
   if (dirty.length) return { ok: false, clash: false, why: `uncommitted changes in the worktree: ${dirty.join(' ')}` }
@@ -102,6 +110,11 @@ export function verify(w: LandWorld, branch: string, log: string): Verified {
     const files = clash?.slice(0, NAMED).join(' ')
     if (clash) return { ok: false, clash: true, why: `it clashes with main (${files}): rebase it by hand` }
     w.say(`  rebased on main: ${short(w.head(w.wt))}`)
+  }
+  const since = passed ? w.changedSince(passed) : null
+  if (since && notesOnly(since)) {
+    w.say('  no new check: since it passed, main gained only work.md, specs or notes')
+    return { ok: true }
   }
   if (w.check(log)) {
     w.say(`  check passed (${lastLine(w.read(log))})`)
@@ -113,7 +126,8 @@ export function verify(w: LandWorld, branch: string, log: string): Verified {
 }
 
 // The tools' main fast-forwarded to <branch>, the land lock held (let go once the item is under Done): true; false
-// when main moved meanwhile (check again). Waits while the live folder is off main or its own edits are in the way
+// when main moved meanwhile (rebase, and check again unless main gained only words). Waits while the live folder is
+// off main or its own edits are in the way
 export function mergeMain(w: LandWorld, branch: string): boolean {
   for (let held = ''; ; w.sleep(MERGE_LOOK)) {
     let busy = 'the live folder is not on main'
@@ -188,13 +202,14 @@ export function parkItem(w: LandWorld, item: string, branch: string, why: string
 // The runner's own check, one fix session when it fails, then the merge; else parked
 export async function land(w: LandWorld, item: string, branch: string) {
   const log = `${w.t}/sessions/tools-check-${branch.replace(/^tools\//, '')}.log`
-  for (let fixes = 0; ;) {
+  for (let fixes = 0, passed = ''; ;) {
     w.flight(['check', '--note', "the runner's own check"])
-    const v = verify(w, branch, log)
+    const v = verify(w, branch, log, passed)
+    passed = v.ok ? w.head(w.wt) : ''
     if (v.ok) {
       const before = w.mainSha()
       w.flight(['merge', '--note', 'into the live folder'])
-      if (!mergeMain(w, branch)) continue           // main moved meanwhile: rebased and checked again
+      if (!mergeMain(w, branch)) continue           // main moved meanwhile: rebased, checked again unless only words
       const sha = short(w.mainSha())
       w.say(`  merged ${sha} into the tools' main`)
       const first = w.firstAfter(before, sha) || sha

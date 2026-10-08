@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The theme menu and Settings' Mode look as their accepted pictures
+- **Fixed** The theme menu and Settings' theme part now look like the pictures you accepted, `themepick-accepted.png`
+  and `themesettings-accepted.png`. Before, the menu was clearly different.
+- **Fixed** Each theme's modes are one joined group. The lines between them run its full height, and the mode in force
+  fills its whole part in the theme's blue. Before, it was a green pill with short lines.
+- **Fixed** A theme's swatch in the menu is wide, 30 × 22 px, with its Light half beside its Dark half. Before, it was
+  a 26 px square. A thin edge keeps a white half visible on a light page.
+- **Changed** The menu uses the picture's sizes: a 13 px name, an 11.5 px hint and 12 px modes. Settings' Mode is a
+  little larger, 12.5 px.
+- **Changed** Settings' theme tiles show a 56 × 34 px swatch on a darker tile. The chosen tile's ring takes the focus
+  colour.
+- **Changed** The GitHub swatch is plain white and blue, as in the pictures, without the green line.
+
 ## v1.122.16 · 2026-10-09
 
 ### My PRs as rows, each finding on one line

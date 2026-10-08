@@ -1,21 +1,22 @@
-/* Settings' Theme (ui/themetiles/themetiles.js): the family tiles on one row (a narrow window: as many rows as they
-   need, a name wraps, never cut), the chosen one ringed; under them Mode, its joined group (.tseg: ui/thememenu/, its
-   radios here, the missing modes greyed) and what it shows. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Settings' Theme (ui/themetiles/themetiles.js): the family tiles on one row (a narrow window: more rows, a name
+   wraps, never cut), the chosen one ringed; under them Mode (.tseg: ui/thememenu/, radios here, the missing ones
+   greyed) and what it shows. Values: the accepted mockup's. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
   .tt-frame { padding: 12px; }
-  .tt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }   /* 76: Steampunk fits */
+  .tt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; }   /* 76: Steampunk fits; 6: one row */
   .tt-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
-    padding: 6px 2px 7px; border: 1px solid var(--line); border-radius: 12px; font-size: 12px; font-weight: 600;
-    text-align: center; }
+    padding: 8px 2px 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 12px;
+    font-weight: 600; text-align: center; }
   .tt-tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }   /* over its label */
-  .tt-tile .tsw { width: 100%; height: 38px; }
-  .tt-name { max-width: 100%; line-height: 1.25; }   /* wraps at a space only: Ocean / Breeze */
-  .tt-tile.on { border-color: var(--hl); box-shadow: 0 0 0 1px var(--hl); }
+  .tt-tile .tsw { width: 56px; height: 34px; border-radius: 7px; }
+  .tt-name { max-width: 100%; line-height: 1.15; text-wrap: balance; }   /* wraps at a space only: Ocean / Breeze */
+  .tt-tile.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
   .tt-tile:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .tt-mode .tseg > .off, .tt-mode .tseg > .off:hover { background: none; color: var(--muted); opacity: .6; cursor: not-allowed; }
+  .tt-mode .tseg > * { font-size: 12.5px; padding: 4px 12px; }
+  .tt-mode .tseg > .off, .tt-mode .tseg > .off:hover { background: none; color: var(--muted); opacity: .4; cursor: not-allowed; }
   .tt-mode .tseg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-  .tt-mode .tseg > label:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
-  .tt-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
-  .tt-label { font-weight: 600; color: var(--muted); }
-  .tt-note { color: var(--muted); font-size: 12.5px; }
+  .tt-mode .tseg > label:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .tt-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
+  .tt-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .tt-note { color: var(--muted); font-size: 12px; }
 }

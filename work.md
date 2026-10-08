@@ -10,7 +10,17 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
+1. **ship.py --in-progress drops the other runner's Next line.** *(S · bug)* On 2026-10-08 the bug runner's build of
+   "self-start cuts each earlier finding at 160 characters with no mark of the cut." ran ship.py with --in-progress
+   "<next bug>"; ship.py replaced the whole body of "## In progress", so the feature runner's "Next: PR Watch keeps a
+   log of what moved…" line went too, and the build put it back by hand. Where: runner/ship.py, the re.sub on
+   "## In progress" (it replaces everything up to "**Live install state"). Expected: the bug runner's call replaces
+   only the "Next bug:" line and the feature runner's only the "Next:" line (a --bug flag, or ship.py reads which
+   runner from the build folder: ../pr-watch-bugs is the bug runner's); the other line and the rest stay. Tests: a
+   WORK.md with both lines: a bug ship changes only "Next bug:", a feature ship only "Next:"; with no such line, it is
+   added in its place.
+
+2. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
    board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
    was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
    the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with

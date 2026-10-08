@@ -223,6 +223,11 @@ QA result, a bug's expected result) is a reply under that comment. Before postin
 comments and pick the one it follows up; only a note that follows up no one's comment goes top-level. **Why:**
 2026-10-08, two notes telling QA that a decision reversed their test results went out top-level: "why did you not use
 the normal reply feature? check skills".
+**A comment of ours posted in the wrong place is deleted without asking**, once the right one is posted: a top-level
+duplicate of a reply, a note on the wrong ticket, a second copy. Check first that nobody replied under it, then
+`DELETE /rest/api/3/issue/<KEY>/comment/<id>` (credentials from `~/.config/jira/credentials`) and confirm with a GET
+that answers 404. Say the deleted ids in the reply. **Why:** 2026-10-08, asked to delete two top-level duplicates:
+"yes, delete both never ask please make it a rule somewhere".
 Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
 that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,

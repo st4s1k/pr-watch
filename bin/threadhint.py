@@ -88,6 +88,8 @@ def line(config, session, folder, now=None):
     now, key = now or prwatch.clock(), thread.key_of(repo["name"], number)
     if devtell.told_it(config, repo["name"], number, session):
         return ""                                         # pr-watch's messages reach it: the push's too
+    if devtell.stopped_for(devtell.of(config, repo["name"], number), session):
+        return ""                                         # you stopped telling it (Stop telling on the card)
     if not ticketsession.hears(config, repo["name"], number, review, session, now):
         return ""                                         # another session is the ticket's own
     if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):

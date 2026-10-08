@@ -209,6 +209,20 @@ class Protocol(unittest.TestCase):
         self.assertEqual([m for m in thread.of(self.config["state_dir"], "api", 199)["log"]
                           if m["kind"] == thread.NUDGE], [], "it answers once the pass ends")
 
+    def test_a_session_you_stopped_telling_owes_nothing(self):
+        self.told(["f1", "f2"])
+        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 25 * MIN)
+            notify.assert_not_called()
+        self.assertEqual([m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []
+                          if m["kind"] == thread.NUDGE], [], "nothing reaches it: no nudge, no red")
+        with mock.patch.object(devtell.prwatch, "clock", return_value=T0 + 60 * MIN):
+            devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12")
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + 61 * MIN)
+            notify.assert_not_called()                    # told again: the clock starts over
+
     def test_not_mine_shows_its_words_and_nothing_more_goes_to_that_session(self):
         self.told(["f1", "f2"])
         self.assertEqual(answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "", who("API-12"))[0], 1,

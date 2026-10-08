@@ -7,9 +7,10 @@ to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into 
 built here from fixed templates; the messenger sends it (bin/messenger.py: one short `claude -p` run).
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
-{"<repo>#<PR>": {stopped: the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press
-owes it, told: {session, name, pid: the process it went to, at, what, status, notice, log, ids, pressed: it carried a
-Send press}, refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
+{"<repo>#<PR>": {stopped: the one you stopped telling (stopped_for(): nothing about the PR goes to it, by itself or by
+a press, until you pick it again), owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told:
+{session, name, pid: the process it went to, at, what, status, notice, log, ids, pressed: it carried a Send press},
+refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
 (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
 within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
 not-mine or a reply.
@@ -109,6 +110,20 @@ def named(config, repo_name, number, session, name):
     told = of(config, repo_name, number).get("told") or {}
     if told.get("session") == session and told.get("name") != name:
         change(config, repo_name, number, {"told": dict(told, name=name)})
+
+
+def moved(config, old, new):
+    """A session runs under a new id in the same process (/clear starts one): the stop you set on it follows it, on
+    every PR, and so does what it was told before (the answer clock waits for it: bin/answerclock.py)."""
+    with files.locked(path(config)):
+        data = read(config)
+        tells = [tell for tell in data.values() if tell.get("stopped") == old]
+        for tell in tells:
+            tell["stopped"] = new
+            if (tell.get("told") or {}).get("session") == old:
+                tell["told"]["session"] = new
+        if tells:
+            prwatch.write_json(path(config), data)
 
 
 def drop(config, keys):
@@ -228,6 +243,12 @@ def welcome(config, repo_name, number, session):
             prwatch.write_json(path(config), data)
 
 
+def stopped_for(tell, session):
+    """True when you stopped telling this session about the PR (Stop telling on its card): nothing goes to it, by
+    itself or by a Send, until you pick it again (Tell it again, or Change session back to it)."""
+    return bool(session) and tell.get("stopped") == session
+
+
 def refused(tell, session):
     """What the session said when it refused the PR ({name, at, why, ids, word}), or None."""
     return (tell.get("refused") or {}).get(session) if session else None
@@ -303,6 +324,7 @@ def settle(config, now):
 
 PRESSES = {"stop": "Stopped telling {name}: nothing more about this PR goes to it",
            "again": "Telling {name} again: the open findings go first"}
+AGAIN_OFF = "Telling {name} again: Auto-fix is off for this PR, so Send to my session tells it"
 
 def owe(config, repo_name, number, ids, paid=False):
     """A Send press on the card: these findings go to the ticket's session (also with Auto-fix off); paid: they
@@ -324,7 +346,18 @@ def press(config, repo_name, number, do, session, name=None):
     changes = {"stop": {"stopped": session, "owed": "stop"},
                "again": {"stopped": None, "owed": None, "told": None}}[do]
     change(config, repo_name, number, changes)
-    return True, PRESSES[do].format(name=name or "that session")
+    name = name or "that session"
+    if do == "stop":
+        return True, PRESSES["stop"].format(name=name)
+    told_again(config, repo_name, number)
+    return True, (PRESSES["again"] if autofix.active(config, repo_name, number) else AGAIN_OFF).format(name=name)
+
+
+def told_again(config, repo_name, number):
+    """Tell it again: each item its session owes an answer starts its clock over (bin/answerclock.py), so the time it
+    was stopped never counts."""
+    owed = thread.owed(thread.of(config["state_dir"], repo_name, number))
+    thread.told(config["state_dir"], repo_name, number, list(owed), prwatch.clock())
 
 
 def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None, claimed=None,
@@ -337,12 +370,13 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     session per PR); ended: {name, at} while the ticket's own is gone, then none of `sessions` is told and the line
     asks which one is next (Change session: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
     itself), "none" (no session on the ticket: "No session has claimed #N", `waits` open findings wait for one, none
-    gone to you), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it: the hook tells it at
-    its next prompt), "not mine", "ended". also: the ticket's other sessions, which get nothing, each with its latest
-    request for its hover (asked); others: your sessions in the repo on another branch (devsession.elsewhere()); rest:
-    the rest of your running sessions, the most recent first (devsession.besides()), the same shape as also, no key
-    when there are none. The card's selects offer also, others, then rest (Change session on every line drawn, also
-    Auto-fix's starting line, which "none" becomes: bin/devstart.py; Send to another session, Give #N to it)."""
+    gone to you), "telling", "stopped" (Stop telling; also with Auto-fix off: a Send is refused too), "no messaging"
+    (a Claude Code without it: the hook tells it at its next prompt), "not mine", "ended". also: the ticket's other
+    sessions, which get nothing, each with its latest request for its hover (asked); others: your sessions in the repo
+    on another branch (devsession.elsewhere()); rest: the rest of your running sessions, the most recent first
+    (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
+    others, then rest (Change session on every line drawn, also Auto-fix's starting line, which "none" becomes:
+    bin/devstart.py; Send to another session, Give #N to it)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}
@@ -362,7 +396,8 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
                  tmux=target.get("tmux") or "", refused=refused(tell, target["session"]), others=list(others))
     if shown["refused"]:
         shown["state"] = "not mine"
+    elif stopped_for(tell, target["session"]):
+        shown["state"] = "stopped"
     elif auto:
-        shown["state"] = "stopped" if tell.get("stopped") == target["session"] \
-            else "telling" if target["messaging"] else "no messaging"
+        shown["state"] = "telling" if target["messaging"] else "no messaging"
     return shown

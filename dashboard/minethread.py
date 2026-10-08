@@ -26,6 +26,12 @@ from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 ACTIONS = ("thread-send", "thread-autofix", "thread-autopush", "thread-tell")
+STOPPED = {                                            # a press while you stopped telling the ticket's session
+    "send": "{pr}: you stopped telling {who}, so nothing goes to it. Which session gets it? Pick one in Change "
+            "session, or choose Tell it again.",
+    "auto-fix": "{pr}: Auto-fix on, but you stopped telling {who}: nothing goes to it until you choose Tell it again "
+                "or pick another session in Change session.",
+}
 
 
 class Refused(Exception):
@@ -61,15 +67,26 @@ def open_ids(config, repos, request):
     return repo, number, ids
 
 
+def stopped_on(config, name, number):
+    """The name of the PR's ticket's session while you stopped telling it about the PR (Stop telling), else None."""
+    own = ticketsession.current(config, name, number)
+    if own and devtell.stopped_for(devtell.of(config, name, number), own["session"]):
+        return own.get("name") or devtell.UNNAMED
+    return None
+
+
 def send(config, repos, request):
     """Send to my session (an "id": that finding; none: every open one): (ok, message). The findings go to the session
     of the PR's ticket (also with the PR's Auto-fix off: a press is yours), but one told by itself that waits for its
-    answer (Auto-fix on) is not sent again."""
+    answer (Auto-fix on) is not sent again. One you stopped telling gets nothing: the press asks which session."""
     try:
         repo, number, ids = open_ids(config, repos, request)
     except Refused as why:
         return False, str(why)
     name = repo["name"]
+    who = stopped_on(config, name, number)
+    if who:
+        return False, STOPPED["send"].format(pr=f"{name} #{number}", who=who)
     asked = ids if request.get("id") is None else [str(request["id"])]
     if not set(asked) <= set(ids):
         return False, f"{name} #{number}: no open finding {', '.join(asked)}"
@@ -98,6 +115,9 @@ def auto_fix(config, repos, request):
     autofix.put(config, name, number, on, "dashboard: its My PRs card")
     if not on:
         return True, f"{name} #{number}: Auto-fix off: nothing goes to its Claude session by itself"
+    who = stopped_on(config, name, number)
+    if who:
+        return True, STOPPED["auto-fix"].format(pr=f"{name} #{number}", who=who)
     try:
         _, _, ids = open_ids(config, repos, request)
     except Refused:
@@ -153,8 +173,10 @@ def give(config, name, number, request):
     """Change session on the telling row, and "Give #N to it", "Send f1, f5 there", "Send to another session" under
     an item: the session picked runs the PR's ticket from now on, for every PR of it (a claim you made:
     bin/ticketsession.py), and the items named (ids) go to it now: findings by a Send, checks with their reading
-    (bin/checktell.py)."""
+    (bin/checktell.py). Picking one you stopped telling is its Tell it again."""
     ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
+    if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
+        devtell.press(config, name, number, "again", request["session"], request.get("name"))
     ids = [str(one) for one in request.get("ids") or []]
     findings = [one for one in ids if not one.startswith(thread.check_id(""))]
     if ok and findings:

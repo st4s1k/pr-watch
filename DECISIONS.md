@@ -593,7 +593,10 @@ shipped is in `CHANGELOG.md`.
   finding waits for a session on <branch>; the first one you open there gets it." ("The 2 findings wait"), then the
   sessions in the repo's clones on other branches, each with its branch ("Other sessions in api: API-7 on main").
   A Claude Code without session messaging: the hook's way, as before. "Stop telling <name>" per PR, said to it; "Tell
-  <name> again" sends the open findings once more (also after a message held or not delivered). Each message is built
+  <name> again" sends the open findings once more (also after a message held or not delivered). After a stop nothing
+  about the PR goes to that session, by itself or by a press, also with Auto-fix off, until you pick it again (Tell it
+  again, or Change session back to it); a Send press then asks which session (the maintainer, 2026-10-08: "yes", on
+  a stop that a Send and the review's answer went past). Each message is built
   from fixed templates (bin/devtell.py) and sent by one short `claude -p` run whose list is SendMessage and
   ListAgents, in the state folder, within 2 min; a message Claude Code holds for an approval is said on the box with
   one info in Errors and the next one still goes; one its session's log did not take in 2 min is "not delivered".

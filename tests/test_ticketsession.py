@@ -17,6 +17,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+import answerclock  # noqa: E402
 import autofix  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
@@ -182,6 +183,43 @@ class TicketSession(unittest.TestCase):
         self.run_once(199, T0 + timedelta(minutes=1))
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "API-7", "API-7"], "both PRs of the ticket tell the one picked")
+
+    def test_a_send_press_while_stopped_asks_which_session_and_picking_it_again_tells_it_again(self):
+        """The maintainer (2026-10-08): Send all after Stop telling sent the findings to the session stopped."""
+        self.run_once(199)                                # API-12, the ticket's own, told f1
+        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
+        repos = [{"name": "api", "mine": [{"number": 199, "title": "Retry"}]}]
+        with mock.patch.object(minethread.background, "listing", return_value={"sessions": {}}), \
+                mock.patch.object(ticketsession.presence, "sessions", return_value=self.found):
+            self.assertEqual(minethread.send(self.config, repos, {"repo": "api", "pr": 199}),
+                             (False, "api #199: you stopped telling API-12, so nothing goes to it. Which session gets "
+                                     "it? Pick one in Change session, or choose Tell it again."))
+            ok, said = minethread.auto_fix(self.config, repos, {"repo": "api", "pr": 199, "on": True})
+            self.assertTrue(ok)
+            self.assertIn("you stopped telling API-12: nothing goes to it", said)
+            self.assertNotIn("findings", devtell.of(self.config, "api", 199), "nothing owed to it")
+            self.run_once(199, T0 + timedelta(minutes=2))
+            self.assertEqual(self.sent, ["API-12", "API-12"], "only the stop went")
+            minethread.give(self.config, "api", 199, {"session": "id-API-7", "name": "API-7"})
+            minethread.give(self.config, "api", 199, {"session": "id-API-12", "name": "API-12"})
+        self.assertNotIn("stopped", devtell.of(self.config, "api", 199), "picked again: the stop is over")
+        self.run_once(199, T0 + timedelta(minutes=3))
+        self.assertEqual(self.sent, ["API-12", "API-12", "API-12"], "told again, the open findings first")
+
+    def test_a_stop_follows_its_session_to_a_new_id_in_the_same_process(self):
+        """/clear starts a new session id in the same window: the ticket's claim follows it, and so does the stop."""
+        self.run_once(199)
+        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        self.run_once(199, T0 + timedelta(minutes=1))     # the stop, said once
+        self.found[0] = dict(self.found[0], session="id-API-12-cleared")   # the same process (pid), a new id
+        self.run_once(199, T0 + timedelta(minutes=2))
+        self.assertEqual(ticketsession.read(self.config)["ABC-120"]["session"], "id-API-12-cleared")
+        self.assertEqual(devtell.of(self.config, "api", 199)["stopped"], "id-API-12-cleared")
+        self.assertEqual(self.sent, ["API-12", "API-12"], "still stopped: nothing more")
+        with mock.patch.object(answerclock.prwatch, "notify_by_rule") as notify:
+            answerclock.due(self.config, T0 + timedelta(minutes=25))
+            notify.assert_not_called()                    # f1, told at T0, waits: no nudge, no red
 
     def test_tell_another_session_lists_every_session_of_yours_the_tickets_first(self):
         """The maintainer (2026-10-08), on a PR tied to a session that said it was not its PR, while the one doing it

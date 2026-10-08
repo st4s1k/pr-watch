@@ -128,7 +128,8 @@ user is leaving themselves comments".
 
   Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the
   line the problem is on in the new file. An earlier finding still there goes in again with its id as "earlier"
-  (it keeps the person's mark); an earlier one not named again counts as fixed. A finding about the PR's
+  (it keeps the person's mark); an earlier one not named again counts as fixed, except one marked not relevant or
+  left as is: it stays, with its mark, until a pass names it in "fixed". A finding about the PR's
   description or title has `"where": "description"` (or `"title"`) in place of `file` and `line`, and its `fix` is
   the text to put there; the page shows it under "The PR description".
   Why: a finding about the description anchored on a code line was shown under a file, and its fix (an edit of the

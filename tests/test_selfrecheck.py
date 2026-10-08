@@ -65,6 +65,15 @@ class Base(unittest.TestCase):
         with open(selfreview.start_path(self.config, "api", 5)) as source:
             return out.getvalue(), json.load(source)
 
+    def end_pass(self, start, draft):
+        """self-end of a pass that wrote this start file and findings file: its message and the record."""
+        prwatch.write_json(selfreview.start_path(self.config, "api", 5), start)
+        prwatch.write_json(selfreview.draft_path(self.config, "api", 5), draft)
+        with mock.patch.object(threadcarry, "reviewed"):      # the record alone: nothing goes to your session here
+            code, said = selfreview.end(self.config, API, 5)
+        self.assertEqual(code, 0, said)
+        return said, selfreview.read(self.config, "api", 5)
+
 
 class Prompt(Base):
 
@@ -231,17 +240,11 @@ class SelfStart(Base):
 class Record(Base):
 
     def end(self, kind):
-        prwatch.write_json(selfreview.start_path(self.config, "api", 5),
-                           dict({"head": NEW, "branch": "feature/retry", "title": PR["title"]},
-                                **({"pass": kind} if kind else {})))
-        prwatch.write_json(selfreview.draft_path(self.config, "api", 5),
-                           {"head": NEW, "summary": "one line", "pass": "full", "findings": [
-                               {"file": "src/retry.py", "line": 4, "problem": "The retry never stops.",
-                                "earlier": "f1"}], "fixed": []})
-        with mock.patch.object(threadcarry, "reviewed"):      # the record alone: nothing goes to your session here
-            code, said = selfreview.end(self.config, API, 5)
-        self.assertEqual(code, 0, said)
-        return selfreview.read(self.config, "api", 5)
+        return self.end_pass(dict({"head": NEW, "branch": "feature/retry", "title": PR["title"]},
+                                  **({"pass": kind} if kind else {})),
+                             {"head": NEW, "summary": "one line", "pass": "full", "findings": [
+                                 {"file": "src/retry.py", "line": 4, "problem": "The retry never stops.",
+                                  "earlier": "f1"}], "fixed": []})[1]
 
     def test_a_recheck_keeps_the_last_full_review_and_says_it_was_one(self):
         self.reviewed(fullHead=FULL)

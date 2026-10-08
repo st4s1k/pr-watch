@@ -2106,8 +2106,8 @@ FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_ap
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point
-acknowledge, announce_recovered, scripts_back = (functools.partial(found, HOST) for found in (
-    errors_api.acknowledge, errors_api.announce_recovered, errors_api.scripts_back))
+acknowledge, announce_recovered, scripts_back, recovered_if = (functools.partial(found, HOST) for found in (
+    errors_api.acknowledge, errors_api.announce_recovered, errors_api.scripts_back, errors_api.recovered_if))
 ERRORS_DEFAULTS = errors_api.DEFAULTS
 
 

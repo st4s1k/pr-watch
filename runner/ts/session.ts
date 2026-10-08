@@ -2,8 +2,10 @@
 // (waits.ts); one the network or a Pause cut off goes on in the same session when it is green again (at most 6
 // times). Its model, effort and workflows: the dev board's for the runner's lane (state/sessions.json, read once: a
 // session keeps them to its end; "default": no --model, no --effort, Claude Code's own). Its answer, the last READY,
-// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller. Nothing it
-// does shows on the maintainer's screen: its prompt says so and a guard refuses what would (screen.ts).
+// WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller. Its prompt opens
+// with runner/charter.md, who does what (the maintainer, 2026-10-08: "maybe it shouldn't be a memory, but something a
+// watchdog knows"). Nothing it does shows on the maintainer's screen: its prompt says so and a guard refuses what would
+// (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { SCREEN_RULE } from './screen.ts'
@@ -15,6 +17,7 @@ export const AFTER_DROP = 60                        // seconds before it goes on
 export type Settings = { model: string; effort: string; flows: string }   // as settings.py says them: '' when not said
 
 export type SessionWorld = WaitsWorld & {
+  charter: string                                   // runner/charter.md: who does what, the maintainer's intent
   lane: string                                      // '' the feature runner, bugs or tools
   held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
   guard: string                                     // claude's --settings: screen.ts's guardSettings
@@ -89,7 +92,8 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
   const since = sinceOf(w.now())
   const s = w.settings()
   const how = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
-  let prompt = [task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : [])].join('\n\n')
+  let prompt = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : [])]
+    .filter(Boolean).join('\n\n')
   let sid = ''
   let answer = ''
   let result = ''

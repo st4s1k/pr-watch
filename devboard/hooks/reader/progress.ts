@@ -11,11 +11,13 @@ import { building, bugRunner, inbox, planned, releasing, rerunning, suites, test
 import { defaults } from './defaultmodel.ts'
 import { errors } from './errors.ts'
 import { flight } from './flight.ts'
+import { gaveUp, unstuck } from './hang.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, lanes, notApplied, paused, stopped } from './lanes.ts'
 import { after } from './text.ts'
+import { recentTries } from './tries.ts'
 import { filesOf, type Files } from './paths.ts'
-import { procs, ps, treeOf } from './procs.ts'
+import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
 import { releases, subjectsOf } from './releases.ts'
 import { sessions } from './sessions.ts'
@@ -54,12 +56,22 @@ async function fetch(io: Io, f: Files, json: boolean) {
   await io.run(['git', '-C', f.repo, 'fetch', '-q', '--tags'], 20000)
 }
 
-// The watchdog: whether it runs, the doctors it used in 12 h, what it said last and since the last look
+// The doctors the watchdog used in 12 h for one lane (state/.watchdog-tries, -bugs, -tools, …): the lane with most
+async function doctors(io: Io, f: Files) {
+  let most = 0
+  for (const e of await io.list(f.state)) {
+    if (!/^\.watchdog-tries(-\w+)?$/.test(e.name)) continue
+    most = Math.max(most, recentTries((await io.read(f.at(e.name))) ?? '', io.now.getTime() / 1000))
+  }
+  return most
+}
+
+// The watchdog: whether it runs, the doctors it used in 12 h (the lane with most), what it said last and since the
+// last look
 async function watchdog(io: Io, f: Files, log: string[], running: boolean, start: Date) {
-  const tries = ((await io.read(f.at('.watchdog-tries'))) ?? '').split(/\s+/).filter((t) => /^\d+$/.test(t)).map(Number)
   const saidBy = log.filter((l) => l.includes(' watchdog: '))
   const last = saidBy[saidBy.length - 1]
-  return { running, doctors: tries.filter((t) => t > io.now.getTime() / 1000 - 43200).length, doctors_max: 3,
+  return { running, doctors: await doctors(io, f), doctors_max: 3,
     last: last ? last.slice(11, 16) + ' ' + after(last, 'watchdog: ') : '',
     since: saidBy.filter((l) => (stamp(l)?.getTime() ?? 0) > start.getTime()).map((l) => after(l.slice(11), 'watchdog: ') + ' (' + l.slice(11, 16) + ')') }
 }
@@ -83,9 +95,10 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const { mine, jobs } = await suites(io, table)
   const { costs: spent, save } = await costsOf(io, f)
   const trees = { bugs: tree, tools: await treeOf(io, table, 'pr-watch-tools-runner') }
+  const queueTree = await treeOf(io, table, 'pr-watch-queue')
   const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0 }
   const test = await testing(io, mine, durations)
-  const build = await building(io, items, table, people.own, tree)
+  const build = await building(io, items, table, people.own, tree, false, trees.tools)
   const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
   const running = procs(table, /run-queue.sh (loop|push|ship|fix)/).some((p) => !tree.has(p.pid))   // a hand push or ship runs too
   const restarting = await planned(io, 'pr-watch-queue')    // run-queue.sh restart: stops after its item, starts at once
@@ -127,13 +140,19 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     ;[build.size, build.kind] = await sizeKind(io, build.item)
   }
   data.suite_minutes = suiteMinutes(log)
-  data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null)
-  data.flight = await flight(io, items, { ...data, testing: test, building: build, ship: data.ship, rerunning: data.rerunning ?? null,
-    releasing: data.releasing ?? null, waiting: data.waiting ?? null })
+  data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
+  const watch = { held: !!data.pause, watched: data.watchdog.running }   // a stuck stage's words (reader/stuckstage.ts)
+  const lock = ((await io.read(f.at('.ship.lock/pid'))) ?? '').trim()   // the other runner's turn to push and release
+  data.flight = await flight(io, items, { ...data, ...watch, testing: test, building: build, ship: data.ship,
+    rerunning: data.rerunning ?? null, releasing: data.releasing ?? null, waiting: data.waiting ?? null,
+    gaveUp: gaveUp(log, 'the runner'), theirLock: tree.has(lock) })
   bugs.flight = await flight(io, bugLines, { testing: null, rerunning: null, building: bugs.building ?? null, ship: bugs.ship ?? null,
     releasing: (bugs.releasing as never) ?? null, waiting: bugs.waiting ?? null, runner: bugs.runner, queue: bugs.queue,
-    sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs' })
+    sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, gaveUp: gaveUp(log, 'the bug runner'),
+    theirLock: queueTree.has(lock) })
   delete bugs.releasing
+  data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
+  bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
   if (opts.json) {
     const paid = await costs(io, items, f.repo)             // what builds cost: the usual one, and what each release shipped
     const paidBugs = await costs(io, bugLines, f.repo)      // each runner's own: a fix session follows its own lane's check

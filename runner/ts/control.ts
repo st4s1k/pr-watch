@@ -49,17 +49,30 @@ const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it wo
 // tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the
 // maintainer: "even our services run under 15 min")
 
-// A runner's tmux command; <first>: a built commit the feature runner ships first
+// A runner's tmux command; <first>: a built commit the feature runner or the bug runner ships first (the watchdog's
+// restart of a lane whose ship hung)
 const runnerCommand = (t: string, name: string, first: string) => name === BUGS
-  ? `LANE=bugs ${NICE} ${t}/run-queue.sh loop`
+  ? `LANE=bugs FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
   : name === TOOLS ? `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop` : `FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
 
 const once = (w: ControlWorld, name: string, command: string) => {
+  w.remove(`.off-${name}`)                          // turned off by you (turnOff): on again
   if (!w.has(name)) w.start(name, command)
 }
 
-export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, `${NICE} ${w.t}/run-queue.sh watch`)   // awake
-// while it watches
+// The loops beside the runners and their tmux commands: the health check every 30 s (the runners and the dev board
+// read health.json), PR Watch's new error records triaged, the full suite on each release
+const LOOPS: Record<string, (t: string) => string> = {
+  [HEALTH]: (t) => `${t}/run-queue.sh health`,
+  [ERRORS]: (t) => `nice -n 10 ${t}/run-queue.sh errors`,
+  [TESTS]: (t) => `${NICE} ${t}/run-queue.sh tests`,
+}
+
+// That loop started, once
+export const startLoop = (w: ControlWorld, name: string) => once(w, name, LOOPS[name]!(w.t))
+
+export const watchdogCommand = (t: string) => `${NICE} ${t}/run-queue.sh watch`   // awake while it watches
+export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, watchdogCommand(w.t))
 
 // A runner started, its STOP file gone first; false when it runs already
 export function startRunner(w: ControlWorld, name: string, first = ''): boolean {
@@ -73,9 +86,7 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
 // tests job, the three runners); with a sha the feature runner tests and ships that built commit first
 export function startAll(w: ControlWorld, first: string) {
   startWatchdog(w)
-  once(w, HEALTH, `${w.t}/run-queue.sh health`)    // health.json every 30 s: the runners and the dev board read it
-  once(w, ERRORS, `nice -n 10 ${w.t}/run-queue.sh errors`)   // PR Watch's new error records, triaged
-  once(w, TESTS, `${NICE} ${w.t}/run-queue.sh tests`)   // the full suite on each release
+  for (const name of [HEALTH, ERRORS, TESTS]) startLoop(w, name)
   startRunner(w, BUGS)
   startRunner(w, TOOLS)
   if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
@@ -100,8 +111,8 @@ export function stopAfter(w: ControlWorld, command: string) {
   w.print(how.said)
 }
 
-// run-queue.sh stop-tests, stop-errors, unwatch: that loop ends now (start starts it); the errors loop's batch comes
-// again at its next start
+// run-queue.sh stop-tests, stop-errors, unwatch: that loop ends now (start starts it), marked off so the watchdog
+// leaves it; the errors loop's batch comes again at its next start
 export const OFFS: Record<string, { name: string; what: string }> = {
   'stop-tests': { name: TESTS, what: 'the tests job' },
   'stop-errors': { name: ERRORS, what: 'the errors loop' },
@@ -109,7 +120,10 @@ export const OFFS: Record<string, { name: string; what: string }> = {
 }
 export function turnOff(w: ControlWorld, command: string) {
   const off = OFFS[command]!
+  w.touch(`.off-${off.name}`)
   w.kill(off.name)
+  if (off.name === WATCHDOG) for (const seen of w.named('.watchdog-seen-')) w.remove(seen)   // what goes wrong while
+  // it is off is yours: started again, it looks only at what comes after
   w.print(`${off.what} is off (start turns it on)`)
 }
 

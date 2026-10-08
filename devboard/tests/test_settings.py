@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(TOOLS, "runner"))
 import settings as S  # noqa: E402
+from test_toolsrunner import after_charter, task  # noqa: E402
 
 CLAUDE = """#!/bin/bash
 printf '%s\\n' "$@" > "$ARGS"
@@ -104,7 +105,7 @@ class Session(unittest.TestCase):
         r, args, line = self.session({"": {"model": "opus", "effort": "max", "workflows": False}})
         self.assertEqual(args[args.index("--model") + 1], "opus")
         self.assertEqual(args[args.index("--effort") + 1], "max")
-        self.assertEqual(args[1], "Do the task.")                          # no workflows note
+        self.assertEqual(task(after_charter("\n".join(args[1:args.index("--model")]))), "Do the task.")   # no workflows note
         self.assertRegex(line, r"  build session: READY abc1234 build · .* · opus · max · workflows off$")
         hows = [f for f in os.listdir(os.path.join(self.tools, "sessions")) if f.endswith(".how")]
         with open(os.path.join(self.tools, "sessions", hows[0])) as f:
@@ -138,7 +139,8 @@ class Session(unittest.TestCase):
     def test_workflows_on_a_build_prompt_allows_one_workflow_for_its_review_and_no_other_session_gets_it(self):
         _, args, line = self.session({"": {"workflows": True}})
         prompt = "\n".join(args[1:args.index("--permission-mode")])
-        self.assertTrue(prompt.startswith("Do the task.\n\nNothing on the maintainer's screen "))   # then the screen rule
+        self.assertTrue(after_charter(prompt).startswith("Do the task.\n\nNothing on the maintainer's screen "))   # then the
+        # screen rule
         self.assertIn(".\n\nWORKFLOWS ON, overrides step 4", prompt)
         self.assertIn("then one more that checks their findings", prompt)
         self.assertTrue(line.endswith("· default · default · workflows on"))

@@ -11,9 +11,11 @@
 #   inbox/remove-<name>.txt   its first line: the title start of a queue item to drop
 #   tail -f state/live.log    each step of the running session as it happens
 #   run-queue.sh ship <sha>   the runner's second half by hand: the parse check, push, release
+#   run-queue.sh release      main's head cut as the next release (the watchdog, once a doctor fixed a failed one)
 #   run-queue.sh park <sha|-> <why> [title]   an item out of the queue, under Waiting for the maintainer; the queue goes on
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
-#   run-queue.sh stop-tests   end the tests job (start starts it); its state: state/tests-job.json
+#   run-queue.sh watch        the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md)
+#   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
 #   run-queue.sh pause|resume the dev board's Pause and Resume: the Claude sessions stop now and go on at Resume
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
@@ -71,5 +73,5 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 # started and killed many times an hour, left a half-copied GoogleUpdater that macOS refused ("Not Opened" popups,
 # 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
-[ $# = 0 ] && { sed -n '2,19p' "$0"; exit 2; }   # what it does: the lines above
+[ $# = 0 ] && { sed -n '2,21p' "$0"; exit 2; }   # what it does: the lines above
 run_node "$@"

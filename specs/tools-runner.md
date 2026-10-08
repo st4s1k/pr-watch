@@ -53,8 +53,8 @@ Parked: the item moves under work.md's "Waiting for the maintainer" (made after 
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
-that stopped with a reason ("stopping: …", "no progress on … twice") or by STOP-tools is left as it is. Node failing
-after the loop began says "stopping: the loop failed in node", so its item, maybe half built, waits for the maintainer.
+that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in node") gets a
+doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped by STOP-tools is left as it is.
 
 ## What stays
 

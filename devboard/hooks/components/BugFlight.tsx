@@ -6,7 +6,7 @@ import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { NOT_READ, startWith } from '../ui/segs.ts'
-import { After, Journey, meta, StageLine } from './Flight.tsx'
+import { After, Journey, meta, StageLine, Unstuck } from './Flight.tsx'
 import { bugEdge } from '../working.ts'
 
 const BUG_STATE: Record<string, [string, Tone?]> = {
@@ -59,6 +59,7 @@ export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps)
       ] : r.state === 'waiting' ? <Line key="bf-wait" width={iw} segs={[{ t: 'No bug queued. It looks at main every 5 min.', d: true }]} />
         : stopped || r.state === 'off' || (r.state === 'paused' && r.paused) ? null
           : <Line key="bf-none" width={iw} segs={[{ t: 'Nothing builds or ships now.', c: 'inactive' }]} />}
+      <Unstuck key="bf-unstuck" words={r.unstuck} width={iw} />
     </BoardCard>
   )
 }

@@ -2,7 +2,7 @@
 an end makes the session's pass over, as release does.
 
     conflict-start, conflict-end [--none]    a conflict pass (bin/conflicts.py)
-    checks-start, checks-log <run> [--whole], checks-runs <workflow>, checks-summary <run>,
+    checks-start, checks-log <run> [--attempt <n>] [--whole], checks-runs <workflow>, checks-summary <run>,
     checks-artifact <run> <name>, checks-end [--none]
                                              a failing-check pass (bin/checkpass.py, bin/checkread.py)
 """
@@ -13,6 +13,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import checkread  # noqa: E402
 import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 
@@ -23,8 +24,7 @@ COMMANDS = {                                           # each command: its kind,
     "conflict-start": ("conflict", "", lambda args: len(args) == 3),
     "conflict-end": ("conflict", " [--none]", END),
     "checks-start": ("checks", "", lambda args: len(args) == 3),
-    "checks-log": ("checks", " <run> [--whole]",
-                   lambda args: len(args) in (4, 5) and args[3].isdigit() and args[4:] in ([], ["--whole"])),
+    "checks-log": ("checks", " <run> [--attempt <n>] [--whole]", lambda args: checkread.log_args(args[3:]) is not None),
     "checks-runs": ("checks", " <workflow>", lambda args: len(args) == 4 and bool(WORKFLOW.fullmatch(args[3]))),
     "checks-summary": ("checks", " <run>", lambda args: len(args) == 4 and args[3].isdigit()),
     "checks-artifact": ("checks", " <run> <name>",
@@ -66,7 +66,6 @@ def conflict(config, action, args, repo, number, session, own):
 
 def checks(config, action, args, repo, number, session, own):
     import checkpass
-    import checkread
     from failingchecks import api as failingchecks
     try:
         if action == "checks-start":

@@ -341,6 +341,8 @@ class Protocol(unittest.TestCase):
         self.assertTrue(checktell.flaky("Flaky: green and red on this same commit."))
         self.assertFalse(checktell.flaky("The PR, not flaky: the new test asserts the wrong value; a flaky retry won't help"))
         self.assertFalse(checktell.flaky("Infra: the runner died."))
+        self.assertFalse(checktell.flaky("Slower since 4055370 (850 → 5090 ms) and never flaky: fix the query"),
+                         "a timing test that climbs is never re-run")
         autofix.put(self.config, "api", 199, False, "test")
         ran = mock.Mock(return_value=(True, ""))
         self.assertEqual(checktell.found(self.config, self.config["repos"][0], 199, "abc1234",

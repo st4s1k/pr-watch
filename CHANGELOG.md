@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.118.1 · 2026-10-08
 
 ### Stop telling holds: nothing more goes to that session
 - **Fixed** After **Stop telling**, nothing about the PR reaches that session until you pick it again. Before, a

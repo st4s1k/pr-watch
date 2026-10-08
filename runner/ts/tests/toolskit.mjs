@@ -2,6 +2,8 @@
 // w.steps; each queue.log line in w.said; each Tools In flight call in w.flights; the seconds it slept in w.slept. What
 // it answers comes from its fields, which a test changes before the call. Everything goes well unless a test says
 // otherwise.
+import { NO_RESET } from '../limitwait.ts'
+
 export const T = '/t'
 export const WT = '/t.wt/runner'
 export const STOP = '/s/STOP-tools'
@@ -45,7 +47,8 @@ export function toolsKit() {
     session: async (task, label) => {
       step(`session ${label}`)
       w.tasks.push(task)
-      const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, ...w.sessions.shift() }
+      const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
+        ...w.sessions.shift() }
       if (end.stop) w.stopping = true
       return end
     },

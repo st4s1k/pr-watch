@@ -1,14 +1,13 @@
 // One doctor session for one trouble of one lane (the maintainer, 2026-10-08: "fixing is your responsibility, or
 // rather orchestrators responisiblity, the main runner"): at most 3 in 12 h per lane, no usage gate (only the
-// account's limit: then again in 30 min, no try). Its task names what went wrong, the log's end and what it may do; it
-// fixes the cause where it lies (PR Watch's scripts as an S · bug item, the tools as a tools item in work.md). Each
-// step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>". Pure: the world comes in as a
-// DoctorWorld (watchdog.ts's).
+// account's limit: then again once it resets, at most 30 min later, no try). Its task names what went wrong, the
+// log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug item, the tools as
+// a tools item in work.md). Each step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>".
+// Pure: the world comes in as a DoctorWorld (watchdog.ts's).
 import { MOST, recentTries, triesIn } from '../../devboard/hooks/reader/tries.ts'
+import { LIMIT_WAIT, NO_RESET } from './limitwait.ts'
 import type { SessionEnd } from './session.ts'
 import { triesFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
-
-export const LIMIT_WAIT = 1800                      // before the doctor again after the account's usage limit
 
 export type DoctorWorld = {
   t: string                                         // the tools root
@@ -78,11 +77,13 @@ export async function doctor(w: DoctorWorld, lane: Lane, what: string, said: str
     const sha = end.result.split(' ')[1] ?? '-'
     return { how: 'done', words: wordsOf(end.result), sha: sha === '-' ? '' : sha }
   }
-  if (end.limited) {                                // the account's limit: not a try, again in 30 min
-    w.say(`watchdog: ${lane.name} ${what}: the usage limit stopped the doctor: again in 30 min`)
+  if (end.limited) {                                // the account's limit: not a try, again once it resets, at most
+    // 30 min later: the watchdog looks at no lane while it naps
+    const wait = end.limitWait.seconds <= LIMIT_WAIT ? end.limitWait : NO_RESET
+    w.say(`watchdog: ${lane.name} ${what}: the usage limit stopped the doctor: ${wait.again}`)
     const kept = triesIn(w.read(triesFile(lane)))
     w.write(triesFile(lane), kept.slice(0, -1).map((t) => `${t}\n`).join(''))
-    w.nap(LIMIT_WAIT)
+    w.nap(wait.seconds)
     return { how: 'again' }
   }
   w.say(`watchdog: ${lane.name} ${what}: left for the maintainer (${end.result || 'no result line'})`)

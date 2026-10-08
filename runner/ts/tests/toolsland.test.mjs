@@ -92,7 +92,7 @@ test('what the fix session is told: files left uncommitted, or nothing committed
   assert.equal(none.said.at(-1), `  parked "${ITEM}": the fix session says: fix · no idea`)
 })
 
-test('a fix session that did not finish parks; one cut off: the check again in 30 min', async () => {
+test('a fix session that did not finish parks; one cut off: the check again in 30 min, or once the limit resets', async () => {
   const w = toolsKit()
   w.checks = [false]
   await land(w, ITEM, BRANCH)
@@ -101,9 +101,17 @@ test('a fix session that did not finish parks; one cut off: the check again in 3
   cut.checks = [false, false]
   cut.sessions = [{ offline: true }, { result: 'READY abc fix' }]
   await land(cut, ITEM, BRANCH)
-  assert.ok(cut.said.includes('  the fix session was cut off (the usage limit or the network): the check again in 30 min'))
+  assert.ok(cut.said.includes('  the fix session was cut off (the network): the check again in 30 min'))
   assert.equal(cut.slept, CUT_WAIT)
   assert.ok(cut.steps.includes(`merge ${BRANCH}`))   // the second session's fix passed
+  const limited = toolsKit()
+  limited.checks = [false, false]
+  const limitWait = { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' }
+  limited.sessions = [{ limited: true, limitWait }, { result: 'READY abc fix' }]
+  await land(limited, ITEM, BRANCH)
+  assert.ok(limited.said.includes('  the usage limit stopped the fix session: the check again at 20:51 (the limit resets 20:50)'))
+  assert.equal(limited.slept, 1500)
+  assert.ok(limited.steps.includes(`merge ${BRANCH}`))
 })
 
 test('the merge waits while the live folder is off main or its edits are in the way, each said once', async () => {

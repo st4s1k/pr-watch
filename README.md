@@ -302,7 +302,10 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   in a row stop it). A park finds the item by the title its build started with (the "start:" line; a build may rename
   it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
   that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
-  is tried again after 30 min, never parked. /progress names parked items and flaky tests.
+  is tried again a minute after the limit resets, never parked: the time its message names ("resets 8:50pm
+  (Europe/Chisinau)": "again at 20:51 (the limit resets 20:50)"), or 30 min when it names none or one more than 5 h
+  away (`runner/ts/limitwait.ts`; every runner and the ship's fix session; the watchdog's doctor at most 30 min
+  later, so the watchdog keeps looking). /progress names parked items and flaky tests.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; spec: `specs/watchdog.md`). The runner, the bug runner,
   the tools runner, the tests job, the errors loop and the health loop each get one doctor session (at most 3 in 12 h

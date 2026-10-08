@@ -2,6 +2,7 @@
 // with queue.log's lines, the processes and the tmux panes, the doctors' results one a session, Stop at a given look,
 // its code's stamp, its sessions' steps, the Mac's sleep, and what it started and said in lists.
 import { hm, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { NO_RESET } from '../limitwait.ts'
 import { controlWorld } from './controlkit.mjs'
 
 export const NOW = 1_800_000_000                    // seconds since 1970: the watchdog's clock
@@ -16,9 +17,9 @@ export const step = (minutes, words) => `${hm(new Date((NOW - minutes * 60) * 10
 // A process: its pid, its parent, how long it runs (minutes), its command
 export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes * 60, command })
 
-// <results>: the doctors' ends, one a session ({ result, limited }, or a function of the world); <stopAt>: Stop at
-// that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer file;
-// <asleep>: the seconds the Mac has slept since it started
+// <results>: the doctors' ends, one a session ({ result, limited, limitWait }, or a function of the world); <stopAt>:
+// Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
+// file; <asleep>: the seconds the Mac has slept since it started
 export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, asleep = 0,
   ...opts } = {}) {
   const w = controlWorld(opts)
@@ -37,7 +38,8 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
       w.prompts.push(task)
       const next = w.results.shift() ?? { result: '' }
       const end = typeof next === 'function' ? next(w) : next
-      return { result: end.result ?? '', answer: '/a', limited: end.limited ?? false, offline: false }
+      return { result: end.result ?? '', answer: '/a', limited: end.limited ?? false, offline: false,
+        limitWait: end.limitWait ?? NO_RESET }
     },
     table: () => w.procs,
     panes: (name) => panes[name] ?? [],

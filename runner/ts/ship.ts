@@ -3,14 +3,13 @@
 // release). A check that timed out twice on a file stops the ship with no fix session: the runner stops, the
 // watchdog's doctor looks. Still failing after the fix session, or a fix session that did not finish: the item is
 // parked (park.ts, found by the title its build started with) and the queue goes on. A fix session stopped by the
-// account's usage limit is tried again 30 min later, never parked. Pure: the runner's world comes in as a ShipWorld,
-// the real one in shipworld.mjs.
+// account's usage limit is tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world
+// comes in as a ShipWorld, the real one in shipworld.mjs.
 import { nameOf } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
-export const LIMIT_WAIT = 1800                      // seconds before the check again after the usage limit
 export const NAMED = 3                              // the files a park names, at most
 
 export type ShipWorld = PushWorld & ParkWorld & CheckWorld & {
@@ -52,8 +51,8 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
       continue
     }
     if (end.limited) {
-      w.say('  the usage limit stopped the fix session: the check again in 30 min')
-      w.sleep(LIMIT_WAIT)
+      w.say(`  the usage limit stopped the fix session: the check ${end.limitWait.again}`)
+      w.sleep(end.limitWait.seconds)
       fixes = 0
       continue
     }

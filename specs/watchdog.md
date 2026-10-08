@@ -48,7 +48,8 @@ Each lane has at most 3 doctors (or starts) in 12 h (`state/.watchdog-tries`, `-
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
-2026-10-08: "yes, queue it"). A doctor has no usage gate: the account's limit only, then again in 30 min, not counted.
+2026-10-08: "yes, queue it"). A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
+later, since the watchdog looks at no lane while it waits.
 What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by whoever started it
 (`state/.watchdog-seen-<lane>`, gone at `unwatch`). After the dev board's Stop nothing starts again.
 

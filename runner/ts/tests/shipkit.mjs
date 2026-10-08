@@ -1,6 +1,8 @@
 // A made-up shipping world for the tests of runner/ts/ship.ts and the parts it calls (syntax, release, rebase, push,
 // park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
 // which a test changes before the call. Everything goes well unless a test says otherwise.
+import { NO_RESET } from '../limitwait.ts'
+
 export const FIX = '/w/pr-watch-fix'
 export const DEV = '/w/pr-watch-dev'
 export const SHIP = '/w/pr-watch-ship'
@@ -31,7 +33,8 @@ export function shipKit() {
     session: async (task, label) => {
       step(`session ${label}`)
       w.tasks.push(task)
-      return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, ...w.sessions.shift() }
+      return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
+        ...w.sessions.shift() }
     },
     hold: () => step('hold'),
     letGo: () => step('let go'),

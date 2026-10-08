@@ -1,12 +1,12 @@
 // A built item shipped (runner/ts/ship.ts) on a made-up world: the parse check, then the push and the release; one
 // fix session in the fix folder when it does not parse, its sha checked again; still failing, or a fix session that
-// did not finish: parked (stopping when the park cannot); the usage limit: the check again in 30 min, never parked;
-// the check timed out twice on a file: stopping, with no fix session.
+// did not finish: parked (stopping when the park cannot); the usage limit: the check again once it resets, never
+// parked; the check timed out twice on a file: stopping, with no fix session.
 // The bash side: devboard/tests/test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fixPrompt, LIMIT_WAIT, ship } from '../ship.ts'
+import { fixPrompt, ship } from '../ship.ts'
 import { shipKit } from './shipkit.mjs'
 
 const BUILT = 'built00aaa'
@@ -80,13 +80,14 @@ test('a fix session that did not finish: parked with its result line, or that th
   }
 })
 
-test('the usage limit stopped the fix session: the check again in 30 min, with a fix session of its own', async () => {
+test('the usage limit stopped the fix session: the check again once it resets, with a fix session of its own', async () => {
   const w = world({ 'a.py': 'BROKEN\n' })
-  w.sessions = [{ limited: true }, { result: `READY ${FIXED} fix` }]
+  const limitWait = { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' }
+  w.sessions = [{ limited: true, limitWait }, { result: `READY ${FIXED} fix` }]
   assert.equal(await ship(w, BUILT), 'shipped')
-  assert.deepEqual(w.slept, [LIMIT_WAIT])
+  assert.deepEqual(w.slept, [1500])
   assert.equal(w.steps.filter((s) => s === 'session fix').length, 2)
-  assert.ok(w.said.includes('  the usage limit stopped the fix session: the check again in 30 min'))
+  assert.ok(w.said.includes('  the usage limit stopped the fix session: the check again at 20:51 (the limit resets 20:50)'))
 })
 
 test('the push could not: stopping', async () => {

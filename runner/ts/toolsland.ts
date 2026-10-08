@@ -11,7 +11,8 @@ import { short } from './names.ts'
 import type { SessionEnd } from './session.ts'
 import type { WaitsWorld } from './waits.ts'
 
-export const CUT_WAIT = 1800                        // seconds before the check again after a fix session was cut off
+export const CUT_WAIT = 1800                        // seconds before the check again after the network cut a fix
+                                                    // session
 export const MERGE_LOOK = 120                       // between two tries of a merge that waits
 export const EDIT_LOOK = 60                         // between two looks at a work.md being edited in the live folder
 export const NAMED = 5                              // the files a reason names, at most
@@ -230,8 +231,9 @@ export async function land(w: LandWorld, item: string, branch: string) {
     if (end.result.startsWith('READY')) continue
     if (end.result) return parkItem(w, item, branch, `the fix session says: ${said(end.result)}`)
     if (end.limited || end.offline) {
-      w.say('  the fix session was cut off (the usage limit or the network): the check again in 30 min')
-      w.sleep(CUT_WAIT)
+      w.say(end.limited ? `  the usage limit stopped the fix session: the check ${end.limitWait.again}`
+        : '  the fix session was cut off (the network): the check again in 30 min')
+      w.sleep(end.limited ? end.limitWait.seconds : CUT_WAIT)
       fixes = 0
       continue
     }

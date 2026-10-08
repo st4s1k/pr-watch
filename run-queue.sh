@@ -44,7 +44,7 @@
 # (runner/ts/watchdog.ts).
 # It stops when the queue
 # is empty, when STOP exists, when an item does not move twice, or after two parked items in a row. A session stopped
-# by the account's usage limit is tried again 30 min later, never parked. The watchdog (tmux pr-watch-watchdog,
+# by the account's usage limit is tried again once the limit resets, never parked. The watchdog (tmux pr-watch-watchdog,
 # runner/ts/watchdog.ts) gives any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h),
 # then starts it again.
 # One line per step in queue.log, with each session's cost.

@@ -54,17 +54,18 @@ test('a session that asks parks its item with its words; one with no answer park
   }
 })
 
-test('cut off by the usage limit or the network: nothing kept, the same item in 30 min, not counted as a try', async () => {
+test('cut off by the usage limit or the network: nothing kept, the same item once the limit resets or in 30 min, not a try', async () => {
   const w = toolsKit()
   w.items = [ITEM, ITEM, ITEM]
-  w.sessions = [{ limited: true }, { offline: true }, { result: 'READY abc x' }]
+  const limitWait = { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' }
+  w.sessions = [{ limited: true, limitWait }, { offline: true }, { result: 'READY abc x' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.said.filter((l) => l.includes('again in 30 min')), [
-    "  the account's usage limit: the same item again in 30 min",
+  assert.deepEqual(w.said.filter((l) => l.includes(': the same item again')), [
+    "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
     '  the network, the API or the login is down: the same item again in 30 min'])
   assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 3)   // twice cut, once merged
   assert.deepEqual(w.flights.filter((f) => f === 'clear'), ['clear', 'clear'])
-  assert.equal(w.slept, 2 * AGAIN_WAIT + 3 * 30)
+  assert.equal(w.slept, 1500 + AGAIN_WAIT + 3 * 30)
 })
 
 test('no worktree: stopping, said', async () => {

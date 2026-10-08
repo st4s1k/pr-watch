@@ -141,16 +141,28 @@ test('a Release within its usual time is not stuck', async () => {
   assert.deepEqual([w.tasks, w.said], [[], []])
 })
 
-test('the usage limit stopping the doctor is no try: the same stop again in 30 min', async () => {
-  const w = watchWorld({ results: [{ limited: true }, { result: 'FAILED doctor · cannot' }], stopAt: 4 })
+test('the usage limit stopping the doctor is no try: the same stop again once the limit resets', async () => {
+  const resets = { limited: true, limitWait: { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' } }
+  const w = watchWorld({ results: [resets, { result: 'FAILED doctor · cannot' }], stopAt: 4 })
+  await watching(w, () => {
+    w.logLines = [ago(1, 'stopping: x')]
+  })
+  assert.deepEqual(w.napped, [1500])
+  assert.deepEqual(w.tasks, ['doctor', 'doctor'])
+  assert.deepEqual(w.said.filter((s) => !s.includes('is on it')), ['watchdog: the runner stopped (stopping: x): the usage limit ' +
+    'stopped the doctor: again at 20:51 (the limit resets 20:50)',
+    'watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)'])
+  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)
+})
+
+test('a limit that resets more than 30 min away: the doctor again in 30 min, the watchdog looking meanwhile', async () => {
+  const far = { limited: true, limitWait: { seconds: 3 * 3600, again: 'again at 23:51 (the limit resets 23:50)' } }
+  const w = watchWorld({ results: [far, { result: 'FAILED doctor · cannot' }], stopAt: 4 })
   await watching(w, () => {
     w.logLines = [ago(1, 'stopping: x')]
   })
   assert.deepEqual(w.napped, [1800])
-  assert.deepEqual(w.tasks, ['doctor', 'doctor'])
-  assert.deepEqual(w.said.filter((s) => !s.includes('is on it')), ['watchdog: the runner stopped (stopping: x): the usage limit ' +
-    'stopped the doctor: again in 30 min', 'watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)'])
-  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)
+  assert.ok(w.said.includes('watchdog: the runner stopped (stopping: x): the usage limit stopped the doctor: again in 30 min'))
 })
 
 test("a ship waiting for the other runner's turn at the ship lock is not stuck; one held by no runner's process is", async () => {

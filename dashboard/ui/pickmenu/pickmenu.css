@@ -24,10 +24,10 @@
   .pm-list button.sel { background: var(--hl-bg); color: var(--hl); font-weight: 650; }
 
   body:not(.panel) #everyMenu { width: max-content; max-width: calc(100vw - 16px); padding: 12px 16px; border-radius: var(--radius-m); }
-  body:not(.panel) #everyMenu .pm-hours { gap: 10px; min-height: 28px; font-size: 12px; }
-  body:not(.panel) #everyMenu .pm-hours .switch { margin: 0; }
+  body:not(.panel) #everyMenu .pm-hours { flex-wrap: wrap; gap: 10px; min-height: 28px; font-size: 12px; }   /* too wide for a phone's menu: the times go under the words */
+  body:not(.panel) #everyMenu .pm-hours .switch { margin: 0 24px 0 0; }   /* the space before the times, so a wrapped line starts flush */
   body:not(.panel) #everyMenu .pm-hours .switch .track { transform: none; }
-  body:not(.panel) #everyMenu .pm-times { gap: 8px; margin-left: 24px; }
+  body:not(.panel) #everyMenu .pm-times { gap: 8px; margin-left: 0; }
   body:not(.panel) #everyMenu .pm input.pm-time { width: 58px; padding: 4px 0; border-radius: 7px; font-size: 13px; }
   body:not(.panel) #everyMenu .pm-off { font-size: 12px; margin-top: 4px; }
   body:not(.panel) #everyMenu .pm-sep { margin: 12px 0 6px; box-shadow: -16px 0 0 var(--line), 16px 0 0 var(--line); }

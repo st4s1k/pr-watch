@@ -50,8 +50,8 @@ Outside the working hours it says the slower interval in force, in a night tint.
 
 **Working hours**, at the top of the same menu: check slower outside them, and keep reviews for the morning.
 
-- Its switch, and with it on the times on the same row: click the hour or the minutes, type digits or press ↑ ↓.
-  Enter or leaving the field saves; a wrong time is refused.
+- Its switch, and with it on the times on the same row (on a narrow phone, under the words): click the hour or the
+  minutes, type digits or press ↑ ↓. Enter or leaving the field saves; a wrong time is refused.
 - On: two rows, **During hours** and **After hours**, each with its own interval.
 - Off: **off: the same at any hour** under it, and one **Check every** row.
 - Outside the hours: notifications wait (a critical error still notifies), reviews wait for the morning. What you

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The interval menu fits a narrow phone again
+- **Fixed** On a screen about 320 px wide, the working hours' times now sit under "Working hours" in the interval
+  menu. Before, they stuck out of the menu and the page scrolled sideways. Wider screens look the same.
+- **Fixed** `test_pages.Pages.test_the_pills_menu_by_keyboard_closes_and_stays_on_a_phone` failed since `v1.108.0`.
+  That release put the times on one row with the switch, which needs about 318 px. A 320 px screen leaves 270.
+  The row now wraps when it is too wide, and the test also checks that nothing sticks out of the menu.
+
 ## v1.122.11 · 2026-10-08
 
 ### Buttons show the arrow again, not the hand

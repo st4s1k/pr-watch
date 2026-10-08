@@ -634,7 +634,7 @@ What does not survive goes in "Checked and clean" in the record, never on the PR
 
 ## 5. Write and post
 
-Write to the `writing-std` skill: the author may be a non-native speaker reading this cold.
+Follow the `writing-std` skill: the author may be a non-native speaker reading this cold.
 
 Plain, factual, straightforward. State what the code does and what it should do. No rhetorical framing,
 no verdict as a headline, no cleverness — "Green-but-wrong is inverted here: the red test is telling the

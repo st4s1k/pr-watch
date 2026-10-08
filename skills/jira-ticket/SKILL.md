@@ -182,10 +182,11 @@ to download attachments and read them".
 
 ## 4b. Post a comment (only when the user asks)
 
-Write to the `writing-std` skill: every text a person reads, here and in 4b2 to 4d and WORK.md (§5).
+Follow the `writing-std` skill: every text a person reads, here and in 4b2 to 4d and WORK.md (§5).
 
-A story's status comment follows the user's status template when they have one (a ticket workflow skill's
-"one status comment" step). Write the text to a file in the ticket folder, e.g. `JIRA-COMMENT.md`, then:
+Write the text to a file in the ticket folder, `<tickets_dir>/<service>/<EPIC-KEY>/<ROOT-KEY>/` (§3), such as
+`JIRA-COMMENT.md`. Any other message written while working a ticket goes there too, such as
+`ARCHITECT-QUESTIONS.md`. Then:
 
 ```bash
 ~/.claude/skills/jira-ticket/jira-comment.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" ABC-123 <file>
@@ -202,6 +203,13 @@ the status, the comment id and the link; open the link so the user sees it. Jira
 status comment. Why v3: a REST v2 body is wiki markup,
 so backticks show as literal characters. The token is read inside the script, never put on a command line.
 2026-10-05, the maintainer: "update the ticket with what we did".
+
+**A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the ticket, Not
+changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one). It is
+posted and edited in place with `jira-comment.py`, which turns headings, tables, bold, code and SQL blocks into Jira's
+own format. It is the one Jira text that is not plain text. The QA part uses only the HTTP API and the database.
+**Why:** 2026-10-05: "should have a beautiful structure, consistent everywhere, and should contain QA notes ... they
+have access to API and DB only".
 
 **Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira here has no comment threads, so
 a reply is a new comment that opens with a mention of the author and a link to their comment:

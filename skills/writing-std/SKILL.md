@@ -14,8 +14,7 @@ metadata:
 # Writing standard
 
 One place for every writing rule: the rules for every text, then the practices by kind of text, then the learned
-rules. A skill that writes for people says "Follow the writing-std skill." and keeps only its own templates and
-steps.
+rules.
 
 Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
 each sentence it lists, and say what changed.
@@ -43,19 +42,16 @@ each sentence it lists, and say what changed.
 - **Screen text** (Microsoft and Google style). A button or link says what it does ("Delete branch", never "OK").
   An action keeps its name through the flow (the button "Push", then "Pushed"). Use sentence case. An error says
   what happened and what to do next, and never says sorry. An empty view says what to do first. Name a control
-  exactly as the screen shows it. Every text a mod draws follows these too: panes, bands, status lines, toasts and
-  its /commands' output. So does every line a skill's script prints for a person, errors included.
+  exactly as the screen shows it. Every text an app or a tool shows or prints follows these too, errors included.
 - **Messages, PR comments, Jira comments** (plain language, ISO 24495, and the section below). Write for a reader
   with no context. Put the ask first. Write each problem as what happens now and what is expected. End with who
   must do what. Use the Jira and Slack formats and the shape of one item as the section below has them.
 - **PR descriptions**. Say what changes for the user or the system first, then how, then how it was tested. Leave
   out the story of the work.
-- **Tickets**. Write the behaviour as Given / When / Then with real numbers (a ticket-writing skill keeps its own
-  template).
+- **Tickets**. Write the behaviour as Given / When / Then with real numbers.
 - **Docs** (Diátaxis). Each page is one kind, never mixed. It is a tutorial (learn by doing), a how-to (one task),
   a reference (facts to look up) or an explanation (why it works this way).
-- **Where a rule gives way** (found on a pane's text, 2026-10-07, its lines approved by the maintainer). A line
-  other scripts read word for word stays as it is (`ALL CHECKS PASSED`). A plain-text screen such as a pane writes
+- **Where a rule gives way**. A line other scripts read word for word stays as it is. A plain-text screen writes
   names exactly but without backticks, because it would show them (rule 13). A " · " between facts on one row lays
   out the row and joins no ideas (rule 11).
 
@@ -89,15 +85,12 @@ The message must work with zero context.
 
 ### Format
 
-- **Jira**: a story's status comment is the exception, see the learned rule "A story's status comment uses the
-  status template". Any other Jira text: plain text only. Jira markup does NOT render in pasted comments,
-  so no `*bold*`, no `# ` lists, no `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put
-  literal names and values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
+- **Jira**: plain text only. Jira markup does NOT render in pasted comments, so no `*bold*`, no `# ` lists, no
+  `{{monospace}}`. Use `1.` `2.` for numbered lines and a plain heading line for each section. Put literal names and
+  values (metrics, tags, fields, statuses) in backticks; see the learned rule on inline code.
 - **Slack / chat**: max ~10 lines, written as the user types. See "Slack is compact and casual" below.
-- Always write the result **to a file** so it can be copied, and say the path. When working a
-  ticket, put it in the ticket folder: `<tickets_dir>/<service>/<STORY-KEY>/` (`tickets_dir` from the pr-watch
-  config, `~/.claude/skills/writing-std/config.sh tickets_dir`; e.g. `JIRA-COMMENT.md`,
-  `ARCHITECT-QUESTIONS.md`). Otherwise ask where, or use the job tmp dir.
+- Always write the result **to a file** so it can be copied, and say the path. If nothing names a folder
+  for it, ask where, or use the job tmp dir.
 
 ### Shape of one item
 
@@ -244,11 +237,6 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
   2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
   maintainer: "leave only parts that require change on his part, we don't want to confuse the author".
-- **A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the
-  ticket, Not changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one), posted and
-  edited in place with `jira-ticket/jira-comment.py`, which turns headings, tables, bold, code and SQL blocks into
-  Jira's own format. The QA part uses only the HTTP API and the database. **Why:** 2026-10-05: "should have a
-  beautiful structure, consistent everywhere, and should contain QA notes ... they have access to API and DB only".
 - **A link written as `#N` opens that PR.** Use `…/pull/N`, never a file view pinned to a commit
   (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
   2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".
@@ -264,8 +252,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   literally to avoid confusion".
 - **A title says what changes, in the words a reader would use.** Write "Release notes follow the writing-std
   rules", not "Release notes are written to the writing-std skill". This holds for queue item titles, commit
-  subjects, headings and status lines. Writers' phrases ("written to a standard") and the runners' own words
-  ("ship", "lane", "in flight") need a plain word instead, or five words that explain them. **Why:** 2026-10-08, the
-  maintainer read a queue item titled "Release notes are written to the writing-std skill" and asked "what does
-  release notes are written to the writing-std skill?", then "this is why language and it's usage is important, we
-  even created a skill for that".
+  subjects, headings and status lines. Writers' phrases ("written to a standard") and a system's own words need a
+  plain word instead, or five words that explain them. **Why:** 2026-10-08, the maintainer read a queue item titled
+  "Release notes are written to the writing-std skill" and asked "what does release notes are written to the
+  writing-std skill?", then "this is why language and it's usage is important, we even created a skill for that".

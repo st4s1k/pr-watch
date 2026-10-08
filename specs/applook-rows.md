@@ -33,17 +33,21 @@ changes the look matches its accepted mockup").
 10. **Settings, dialogs and the other panels** (Logs, Activity, Sessions, Errors, What's new, the tour) take the same
    surfaces, headings, switches and spacing.
 
-## Font: Ubuntu Sans
+## Fonts: Ubuntu Sans titles, Noto Sans text
 
-The maintainer (2026-10-08), after comparing eleven fonts on look A (`mockups/fontpairs/`, sheets `sheet`, `sheet2`,
-`sheet3`): "go with Ubuntu Sans". One family for titles and text, its weights 400, 500, 600 and 700 (one variable
-font). The app works offline, so it ships the font: `specs/fonts/ubuntu-sans-latin-variable.woff2` (31 KB, the Latin
-subset, from Google Fonts) goes to `dashboard/fonts/`, with `specs/fonts/LICENCE.txt` (the Ubuntu Font Licence 1.0,
-which allows bundling; keep the licence beside the file and never rename or modify the font). One `@font-face`
-(`font-weight: 400 700`), and the font stack `"Ubuntu Sans", -apple-system, system-ui, sans-serif`, so a missing file
-falls back to today's font. Numbers stay tabular where they line up (`font-variant-numeric: tabular-nums`). The
-picture's sizes and weights stay; check the titles at 600 against `mockups/fontpairs/11-ubuntu-sans/11-ubuntu-sans.png`.
-The menu-bar panel keeps the system font (it is native and frozen).
+The maintainer (2026-10-08), after comparing fonts on look A (`mockups/fontpairs/`: sheets `sheet` to `sheet4`, and
+`notointer` for Inter against Noto): "go with Ubuntu Sans" for titles, then "noto it is" for small text and text
+blocks. Titles (the app name, section headings, the big step line, dialog titles) use Ubuntu Sans; everything else
+(rows, meta, buttons, tabs, settings, release notes, findings) uses Noto Sans. Both are variable fonts, weights 400
+to 700, one file per script. The app works offline, so it ships them from `specs/fonts/` into `dashboard/fonts/`:
+`ubuntu-sans-latin-variable.woff2` (31 KB) and `ubuntu-sans-cyrillic-variable.woff2` (22 KB) with `LICENCE.txt`
+(Ubuntu Font Licence 1.0); `noto-sans-latin-variable.woff2` (36 KB) and `noto-sans-cyrillic-variable.woff2` (20 KB)
+with `OFL.txt` (SIL Open Font License 1.1). Cyrillic is shipped because teammates' comments and names come in Russian.
+Keep each licence beside its files; never rename or modify a font. One `@font-face` per file with its
+`unicode-range` (from Google Fonts' CSS) and `font-weight: 400 700`. Stacks: `"Ubuntu Sans", -apple-system,
+system-ui, sans-serif` and `"Noto Sans", -apple-system, system-ui, sans-serif`, so a missing file falls back to
+today's font. Numbers stay tabular where they line up. Check against `mockups/fontpairs/b6-noto/b6-noto.png`. The
+menu-bar panel keeps the system font (it is native and frozen).
 
 ## Flat, not 3D
 

@@ -1,7 +1,8 @@
 """The PRs of yours built on one that pr-watch rebased follow it (bin/rebasestack.py): the watcher's Auto-rebase and
 Rebase now move them with git rebase --onto, against a local bare remote and the fake gh. Item: "A rebase by pr-watch
 moves the PRs of yours built on the rebased one, so it never leaves them in conflict" (seen: #149 rebased on main left
-#150, built on it, in conflict with the rebased commits)."""
+#150, built on it, in conflict with the rebased commits), and one whose base PR merged gets main as its base first
+(bin/rebasemerged.py)."""
 import json
 import os
 import sys
@@ -89,7 +90,7 @@ class Stack(unittest.TestCase):
             "findings": [{"id": "f1", "file": "stack.txt", "line": 1, "problem": "Say why.", "fix": "x",
                           "since": "new", "mark": "", "link": "old"}],
             "fixed": [], "previousHead": None, "pushSeen": None})
-        box.push_to("acme/api", {"other.txt": "someone else's change\n"}, "Add other (#151)")
+        main = box.push_to("acme/api", {"other.txt": "someone else's change\n"}, "Add other (#151)")
         self.cycle()
         new_a, new_b = self.head("feature"), self.head("stack")
         self.assertNotEqual(new_a, self.a)
@@ -99,8 +100,7 @@ class Stack(unittest.TestCase):
         self.assertEqual((result["state"], result["base"], result["main"], result["head"], result["newHead"],
                           result["patches"]), ("rebased", "feature", new_a, self.b, new_b, True), result)
         self.assertEqual(self.comments(150), [
-            f"Rebased on feature {new_a[:7]} after #199 was rebased on main: new head {new_b[:7]} (was {self.b[:7]}).\n"
-            "The changes are the same; only the base moved."])
+            f"Rebased on #199 `{new_a[:7]}`, which is now on main `{main[:7]}`.\nThis PR's diff is unchanged."])
         record = json.loads(box.state_file(os.path.join("self-review", "api", "150.json")))
         self.assertEqual((record["head"], record["carried"]["from"], record["carried"]["base"]),
                          (new_b, self.b, "feature"), "patches unchanged: its review carried over")
@@ -144,11 +144,95 @@ class Stack(unittest.TestCase):
         self.cycle()
         new_a, new_b, new_c = self.head("feature"), self.head("stack"), self.head("top")
         self.assertEqual((self.parent(new_b), self.parent(new_c)), (new_a, new_b))
-        self.assertTrue(self.comments(151)[0].startswith(f"Rebased on stack {new_b[:7]} after #150 was rebased on "
-                                                         f"feature: new head {new_c[:7]}"), self.comments(151))
+        self.assertEqual(self.comments(151), [f"Rebased on #150 `{new_b[:7]}`, which is now on feature `{new_a[:7]}`.\n"
+                                              "This PR's diff is unchanged."])
         order = [line.split(": ")[0].split()[-1] for line in self.box.state_file("actions.log").splitlines()
                  if " pushed " in line]
         self.assertEqual(order, ["199", "150", "151"])
+
+    def merge_199(self, squash=True):
+        """#199 merged into main (squashed: one new commit with its change; else main moved to its head), its branch
+        deleted as GitHub Enterprise does, #150 still on that branch; returns main's new head."""
+        box = self.box
+        main = box.push_to("acme/api", {"feature.txt": "my change\n"}, "Part 199 (#199)") if squash else self.a
+        box.git(self.remote, "update-ref", "refs/heads/main", main)
+        box.git(self.remote, "branch", "-D", "feature")
+        box.repo("acme/api", lambda d: self.pr(d, 199).update(state="MERGED"))
+        return main
+
+    def base_on_github(self, number):
+        seen = []
+        self.box.repo("acme/api", lambda d: seen.append(self.pr(d, number)["baseRefName"]))
+        return seen[0]
+
+    def edits(self, number):
+        return [m["base"] for m in self.box.mutations() if m.get("path") == f"pr edit {number}"]
+
+    def test_a_merged_base_pr_gives_b_main_as_its_base_then_its_own_commit_moves_onto_main(self):
+        """Item: "When a lower PR of yours merges, PR Watch moves the PR above it onto main and its note says
+        "merged"" (seen: #153 kept the deleted base of #152, showed its old head and DIRTY after the push, no CI)."""
+        main = self.merge_199()
+        self.cycle()
+        new_b = self.head("stack")
+        self.assertEqual(self.parent(new_b), main, "its one commit on main: #199's own commit is not carried again")
+        self.assertEqual(self.box.git(self.remote, "show", "-s", "--format=%s", new_b), "change on stack")
+        self.assertEqual((self.edits(150), self.base_on_github(150)), (["main"], "main"))
+        writes = [m.get("path") for m in self.box.mutations()]
+        self.assertLess(writes.index("pr edit 150"), writes.index("repos/acme/api/issues/150/comments"))
+        self.assertEqual(self.comments(150), [f"#199 merged; rebased on main `{main[:7]}`.\n"
+                                              "This PR's diff is unchanged."])
+        result = self.results()["150"]
+        self.assertEqual((result["state"], result["base"], result["main"], result["upstream"], result["patches"]),
+                         ("rebased", "main", main, self.a, True), result)
+        self.heads_read(**{"150": new_b})
+        self.cycle()
+        self.assertEqual((self.head("stack"), self.edits(150), len(self.comments(150))), (new_b, ["main"], 1),
+                         "on main now: nothing more")
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_a_pr_holding_main_when_its_base_pr_merged_gets_only_the_new_base(self):
+        self.merge_199(squash=False)
+        self.cycle()
+        self.assertEqual((self.edits(150), self.head("stack"), self.comments(150)), (["main"], self.b, []),
+                         "nothing to rebase: no push, no note")
+        self.assertEqual(self.results()["150"]["state"], "current")
+
+    def test_a_pr_on_someone_elses_open_pr_keeps_its_base(self):
+        self.box.repo("acme/api", lambda d: self.pr(d, 199).update(author={"login": "james"}))
+        self.box.push_to("acme/api", {"other.txt": "x\n"})
+        self.cycle()
+        self.assertEqual((self.edits(150), self.head("stack"), self.base_on_github(150)), ([], self.b, "feature"))
+
+    def test_a_base_github_does_not_change_is_red_and_nothing_is_pushed(self):
+        self.merge_199()
+        self.box.repo("acme/api", lambda d: self.pr(d, 150).update(edit_refused="HTTP 403: Must have admin rights"))
+        self.cycle()
+        result = self.results()["150"]
+        self.assertEqual((result["state"], self.head("stack"), self.comments(150)), ("skipped", self.b, []))
+        self.assertTrue(result["text"].startswith("not rebased: #199 merged, but its base stays feature: "),
+                        result["text"])
+        records = [json.loads(line) for line in self.box.state_file("errors.log").splitlines()]
+        self.assertEqual([r["message"] for r in records if r["severity"] == "warning"], [f"api #150: {result['text']}"])
+        self.cycle()
+        self.assertEqual(self.edits(150), ["main"], "the same pair: not tried again")
+
+    def test_the_pr_built_on_b_follows_it_onto_main_and_keeps_its_base(self):
+        c = self.commit("top", {"top.txt": "on the stack\n"}, start="stack")
+        self.open_pr(151, c, "top", "stack")
+        main = self.merge_199()
+        self.cycle()
+        new_b, new_c = self.head("stack"), self.head("top")
+        self.assertEqual((self.parent(new_b), self.parent(new_c)), (main, new_b))
+        self.assertEqual(self.comments(151), [f"Rebased on #150 `{new_b[:7]}`, which is now on main `{main[:7]}`.\n"
+                                              "This PR's diff is unchanged."])
+        self.assertEqual((self.edits(151), self.base_on_github(151)), ([], "stack"), "#150 is open: its base stays")
+
+    def test_a_merged_branch_that_lives_on_keeps_the_pr_on_it(self):
+        """#199 merged but its branch stays (an integration branch such as develop): only a deleted one counts."""
+        self.merge_199()
+        self.box.git(self.remote, "update-ref", "refs/heads/feature", self.a)
+        self.cycle()
+        self.assertEqual((self.edits(150), self.head("stack"), self.comments(150)), ([], self.b, []))
 
     def rebase_by_hand(self, branch, onto="main", to=None):
         """`branch` rebased on `onto` outside pr-watch and pushed (to `to`, else to itself); returns the new head."""

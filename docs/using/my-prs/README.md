@@ -380,9 +380,15 @@ ever rebases your own PRs.
 - The PRs of yours built on it follow it, so none is left in conflict with the rebased commits. A PR whose base is
   the rebased PR's branch and that still holds its old head gets only its own commits moved onto the new head
   (`git rebase --onto`), then the PRs built on that one, in order: the same skips, push with lease, one comment
-  (*"Rebased on feature/x 472b1ff after #149 was rebased on main"*), its review carried over when its patches did not
-  change. One that waited (its private review ran) is moved at a later check, or now by **Rebase now** on its own
-  card. A PR whose base someone else rebased is left alone.
+  (*"Rebased on #149 `472b1ff`, which is now on main `20b8045`. This PR's diff is unchanged."*), its review carried
+  over when its patches did not change. One that waited (its private review ran) is moved at a later check, or now
+  by **Rebase now** on its own card. A PR whose base someone else rebased is left alone.
+- When your PR that another one of yours is built on merges, the one above moves onto main. GitHub Enterprise
+  deletes the merged branch but leaves the PR above it on that branch, so it gets no CI. Auto-rebase first sets the
+  PR's base to main (`gh pr edit <n> --base main`). Then it moves only the PR's own commits onto main, with the same
+  skips and one comment: *"#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."* A PR already on
+  main only gets the new base. A PR on someone else's open PR is left alone, and so is one whose base branch is
+  not deleted after the merge (such as `develop`).
 
 ## Rebase now
 

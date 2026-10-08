@@ -898,16 +898,30 @@ shipped is in `CHANGELOG.md`.
 - **A rebase by pr-watch moves the PRs of yours built on the rebased one.** When Auto-rebase or Rebase now pushes a
   PR of yours from head O to N, each open PR of yours whose base is its branch and that still holds O gets its own
   commits moved onto N (`git rebase --onto N O`) and pushed with lease, then the PRs built on that one, base first;
-  the same skips, comment ("Rebased on feature/x 472b1ff after #149 was rebased on main") and carried-over review.
+  the same skips, comment ("Rebased on #149 `472b1ff`, which is now on main `20b8045`. This PR's diff is
+  unchanged.") and carried-over review.
   Only pr-watch's own pushes count (kept with the base PR's result, its last five): a PR whose base someone else
   rebased is left alone; one passed over (its private review ran) moves at a later check while Auto-rebase is on, or
   by Rebase now on its own card. Rebase now's question names the PRs that follow.
   Why: the maintainer, on a PR red "Conflicts with feature/…" after Auto-rebase rebased its base PR on main:
   "why is this not rebased yet?", then "yes queue it as bug"; `git rebase --onto` applied clean.
+- **When the PR yours is built on merges, Auto-rebase sets your PR's base to main first, then moves it onto main.**
+  A PR of yours whose base branch no open PR has, whose newest PR there is yours and merged into the default branch,
+  and which is gone (deleted with the merge), gets `gh pr edit <n> --base <default branch>`, then only its
+  own commits (after the last one it shares with that PR's last head) rebased onto main, with Auto-rebase's skips;
+  its comment says "merged", never "rebased", for the PR below: "#152 merged; rebased on main `20b8045`. This PR's
+  diff is unchanged." One on main already gets only the new base; a base GitHub refuses to change is a skip, red,
+  nothing pushed. A PR on someone else's open PR, or on a branch that lives on (develop), keeps its base.
+  Why: #153 (2026-10-06): GitHub Enterprise deleted #152's merged branch but left #153 on it, so it kept the deleted
+  base, showed its old head and DIRTY after the push, got no CI, and its note said "#152 was rebased on main". The
+  maintainer (2026-10-08): "maybe PR watch should learn a thing or two from ticket workflow", then "queue 123".
 - **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
   and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the
   changes moved ("The changes are the same; only the base moved." or the files whose patches changed: "worth a second
-  look"), and the check only when one ran. No footer, nothing about pr-watch or its settings, no tool names.
+  look"), and the check only when one ran. No footer, nothing about pr-watch or its settings, no tool names. A PR
+  built on another says it as ticket-workflow's push note does, without the heads: "Rebased on #73 `6a8e0a4`, which
+  is now on main `20b8045`." or "#152 merged; rebased on main `20b8045`.", then "This PR's diff is unchanged." (the
+  two rules above; the maintainer, 2026-10-08: "queue 123").
   Why: the maintainer: "Auto-rebase by pr-watch, for the PR's author. is a redundant line, no need for it", "just a
   message about the rebase and if anything else important as well, but not the apps status and stuff", then, seeing
   the footer again: "I thought we discussed not adding this kind of things".

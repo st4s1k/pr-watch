@@ -32,11 +32,12 @@ export function lifted(rows: Row[], dx: number, dy: number) {
   })
 }
 
-// A loose row (the buttons under the cards), its hit layer over it, its buttons over that
-export function LayeredLine({ row }: { row: Row }) {
+// A loose row (the buttons under the cards), `width` wide, its hit layer over it, its buttons over that. Without a
+// width the box has no room for the layer and the buttons lifted over it, and they hear no click (devboard's block())
+export function LayeredLine({ row, width }: { row: Row; width: number }) {
   const { Box } = drawing().el
   return (
-    <Box key={'w-' + row.key} flexDirection="column">
+    <Box key={'w-' + row.key} flexDirection="column" width={width}>
       <Line row={blanked(row)} />
       <HitLayer key={row.key} />
       {lifted([row], 0, 0)}

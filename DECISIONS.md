@@ -307,3 +307,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.28.2 Refresh in the Stories view is seen** (the maintainer: "is this refresh a button? no reaction from it"): it
   read again, but the Stories view drew nothing while it read and nothing changed after. Now a press shows at once,
   and the Stories card's corner says "refreshing" with a spinner until the read ends, as the story card's does.
+- **0.28.3 The buttons under the cards take clicks**: Refresh in the Stories view still took no hover or click in the
+  real pane. The box of a loose row (`LayeredLine`, ui/HitLayer.tsx) had no width, so its hit layer and the buttons
+  lifted over it had no room. It now takes the card's width, as devboard's `block()` does. A test pins the width;
+  the tests press by key, so only a real click proves it.

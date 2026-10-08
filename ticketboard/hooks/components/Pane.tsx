@@ -5,7 +5,7 @@
 // row, where the scroll keys bring the window while a hit layer holds the keyboard.
 import { height } from '../lines.ts'
 import type { BoardNode } from '../rows/text.ts'
-import { EDGE_X, EDGE_Y } from '../rows/text.ts'
+import { cardWidth, EDGE_X, EDGE_Y } from '../rows/text.ts'
 import { drawing } from '../ui/context.ts'
 import { HitLayer, LayeredLine } from '../ui/HitLayer.tsx'
 import { Card } from './Card.tsx'
@@ -26,7 +26,7 @@ export function Pane({ nodes, cols }: { nodes: BoardNode[]; cols: number }) {
         <Room key="left" width={EDGE_X} />
         <Box key="board" flexDirection="column" width={cols - 2 * EDGE_X}>
           {nodes.flatMap((n, i) => [...(i ? [<Room key={'gap-' + i} height={1} />] : []),
-            n.k === 'card' ? <Card card={n} cols={cols} /> : <LayeredLine row={n} />])}
+            n.k === 'card' ? <Card card={n} cols={cols} /> : <LayeredLine row={n} width={cardWidth(cols)} />])}
         </Box>
         <Room key="right" width={EDGE_X} />
       </Box>

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.7 · 2026-10-08
 
 ### The Jira skill's new script leaves no cache folder in the app
 - **Fixed** Nothing changes for you, only how a skill script loads. `test_nothing_it_runs_writes_into_the_app`

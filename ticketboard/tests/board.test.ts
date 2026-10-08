@@ -13,7 +13,7 @@ test('every line fits its card at every width, collapsed and opened', () => {
 
 test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:jira', 'card:sessions', 'card:channels', 'row:buttons'])
+    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:jira', 'card:sessions', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

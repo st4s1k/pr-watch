@@ -10,7 +10,7 @@ export type FactsFile = {
   repo?: string; head?: string; local?: string[]; refs?: Record<string, string[]>
   prs?: Record<string, Omit<GhPr, 'headRefName'>>; repo_prs?: Record<string, Record<string, Omit<GhPr, 'headRefName'>>>
   checks?: Record<string, Check[]>; reviews?: Record<string, Partial<Review>>; runs?: Record<string, Run[]>
-  tests?: string[]; default_branch?: Record<string, string>; watching?: string[]; siblings?: string[]
+  tests?: string[]; default_branch?: Record<string, string>; siblings?: string[]
   sessions_dir?: string; own_pid?: number; alive?: number[]; now_ms?: number; git?: Record<string, [string, string]>
   jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]> } | null
 }
@@ -81,10 +81,6 @@ export class FakeFacts implements Facts {
   async sessionsDir() { const d = this.f.sessions_dir || 'nowhere'; return d.startsWith('/') ? d : join(ROOT, d) }
   async ownPid() { return this.f.own_pid ?? -1 }
   async alive(pid: number) { return (this.f.alive || []).includes(pid) }
-  async watched(paths: string[]) {
-    const w = this.f.watching || []
-    return new Set(paths.filter((p) => w.includes(p) || w.includes(basename(p))))
-  }
   async nowMs() { return this.f.now_ms || 0 }
   async config() { return '' }
   async jiraSite() { return 'https://jira.example' }

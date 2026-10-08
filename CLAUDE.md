@@ -30,5 +30,4 @@ by WORK.md carrying a fact, change that table and the skill's instructions in th
 ## Other sessions
 
 - pr-watch-dev (`~/Workspace/pr-watch-tools`) keeps the create-mod skill and devboard; it sends requests here.
-- The pr-watch session decides when channels retire (WORK.md, "Open").
 - Find sessions with ListAgents; show the maintainer a request before sending it (global CLAUDE.md).

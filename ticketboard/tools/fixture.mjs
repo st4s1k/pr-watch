@@ -29,10 +29,9 @@ const put = (name, body) => {
   }
 }
 put('data.js', text)
-// The board: what tests/readkit.ts's read() gives with the story's channel joined and Jira read
+// The board: what tests/readkit.ts's read() gives with Jira read
 const { build } = await import('../hooks/reader/build.ts')
 const { FakeFacts, CWD, TICKETS } = await import('../tests/fakefacts.ts')
 const fake = new FakeFacts(facts, files)
-const story = TICKETS + '/acme-invoices/ABC-100'
-const board = await build(fake, { cwd: CWD, key: '', tickets: TICKETS, state: '', joined: [{ file: story + '/CHANNEL-INVOICES-PLATFORM.md' }], jiraSeen: {}, now: '12:52' })
+const board = await build(fake, { cwd: CWD, key: '', tickets: TICKETS, state: '', jiraSeen: {}, now: '12:52' })
 put('board.js', '// Written by tools/fixture.mjs: the reader\'s board on the fixture.\nexport default ' + JSON.stringify(board, null, 1) + '\n')

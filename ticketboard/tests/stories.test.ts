@@ -214,7 +214,7 @@ test('a story with no branch asks first: Start runs the ticket-workflow skill an
   await ui.press({ key: 'pick-ABC-140' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
   await clock.advance(2000)
-  expect(calls.commands).toEqual(['/rename INV-9-acme-invoices', '/ticket-workflow start ABC-140'])   // named first; the pick names it no more
+  expect(calls.commands).toEqual(['/rename INV-9-invoices', '/ticket-workflow start ABC-140'])   // named first; the pick names it no more
   expect(shows(calls, 'ABC-140')).toBe(true)
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })                    // a story with a branch opens at once, as before
@@ -230,7 +230,7 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   await ui.input({ key: 'start-key', text: 'abc-500' })
   await settle(clock, () => calls.commands.some((c) => c.startsWith('/ticket-workflow')))
   expect(asked.map(([q]) => q)).toEqual(['Start the ticket workflow for ABC-500, which has no story folder yet?'])
-  expect(calls.commands).toEqual(['/rename ABC-500-acme-invoices', '/ticket-workflow start ABC-500'])   // the key, until its number is read
+  expect(calls.commands).toEqual(['/rename ABC-500-invoices', '/ticket-workflow start ABC-500'])   // the key, until its number is read
   await has(ui, 'Starting ')
   await has(ui, 'ABC-500')
   world.fake = FIXTURE.with({}, { '/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml':                // step 1 saved the export
@@ -284,9 +284,9 @@ test('a typed /ticket-workflow KEY names the session as its prompt is sent, not 
   const ui = await opened($)
   const title = async (prompt: string) => (await $.classic.UserPromptSubmit({ prompt })).sessionTitle
   expect(await title('let us work on ABC-110')).toBeUndefined()                         // only the skill's command
-  expect(await title('/ticket-workflow ABC-102')).toBe('INV-7-acme-invoices')           // a subtask: its story's number
-  expect(await title('/ticket-workflow start abc-500')).toBe('ABC-500-acme-invoices')   // no story folder: the key
-  expect(await title('/ticket-workflow ABC-110')).toBe('INV-8-acme-invoices')
+  expect(await title('/ticket-workflow ABC-102')).toBe('INV-7-invoices')           // a subtask: its story's number
+  expect(await title('/ticket-workflow start abc-500')).toBe('ABC-500-invoices')   // no story folder: the key
+  expect(await title('/ticket-workflow ABC-110')).toBe('INV-8-invoices')
   await ui.press({ key: 'view-stories' })
   await ui.press({ key: 'pick-ABC-110' })
   await clock.advance(2000)

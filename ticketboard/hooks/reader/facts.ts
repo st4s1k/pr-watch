@@ -49,7 +49,6 @@ export interface Facts {
   sessionsDir(): Promise<string>
   ownPid(): Promise<number>
   alive(pid: number): Promise<boolean>
-  watched(paths: string[]): Promise<Set<string>>            // the channel files this session's own processes watch
   nowMs(): Promise<number>
   // the pr-watch config (tickets_dir, state_dir, jira_site); '' when it cannot say
   config(key: string): Promise<string>

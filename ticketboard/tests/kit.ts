@@ -23,7 +23,7 @@ export const pane = (columns: number) => ({
 }) as const
 
 type Options = {
-  fake?: FakeFacts; state?: string; watching?: string[]; messages?: object[]
+  fake?: FakeFacts; state?: string; messages?: object[]
   placed?: boolean; store?: Map<string, unknown>; sendFails?: string
 }
 export type Calls = {
@@ -34,7 +34,7 @@ export type Calls = {
 export function stubs(on: On, opts: Options = {}) {
   const calls: Calls = { sends: [], commands: [], prompts: [], blits: [], runs: [], registered: [], tools: [], status: [], toasts: [], opened: [] }
   const clock = mock.clock(on)
-  const world: World = { fake: opts.fake || FIXTURE, state: opts.state, watching: opts.watching, written: new Map() }
+  const world: World = { fake: opts.fake || FIXTURE, state: opts.state, written: new Map() }
   answerFrom(on, world, calls.runs, () => clock.now())
   on('session.start', ($, e) => ({ cwd: e.cwd }) as never)
   on('session.messages', () => ({ value: opts.messages || [] }) as never)

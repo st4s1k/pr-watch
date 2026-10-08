@@ -1,18 +1,15 @@
 // What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
-// it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen",
-// the auto-rejoin toggle.
-import type { Ref } from './joins.ts'
+// it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen".
 import type { View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
 import type { Io } from './reader/real.ts'
-import { REJOINING_MS } from './timing.ts'
 
 export const PANE = 'ticketboard'
 
 export const board = {
   service: '',                         // this repo's name, set once the session is a service repo
   tickets: '',                         // the tickets folder (pr-watch's config, else ~/Workspace/tickets)
-  stateDir: '',                        // pr-watch's state folder (its channels registry)
+  stateDir: '',                        // pr-watch's state folder (its own sessions, left off the Sessions card)
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
   named: '',                           // the name this module last gave the session (/rename)
@@ -58,23 +55,15 @@ export const talk = {
   draft: [] as string[],               // its lines so far
 }
 
-// The channels this session joined, opened or wrote to (joins.ts, channels.ts)
-export const channels = {
-  joined: [] as Ref[],
-  rejoined: {} as Record<string, number>,   // channel file → clock time this board last asked the session to join it again
-  auto: false,                         // rejoin by itself: off until the person turns it on; in $.store, for every session
-}
-
 // The calls one file's hooks make into another's. Each is set by the file that owns it, from its session.start, as a
 // closure over its own $: the validator follows $ within one file only, so $ never crosses a file. A feature's own
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
   io: null as Io | null,                                   // facts.ts: the reader's way out, through $
-  refresh: (): void => {},                                 // register.tsx: read the board again (a channel was joined)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
-  afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (channels: rejoin what is due)
+  afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (talk: load the conversations)
 }
 
 // The Sessions card's scrolling, as devboard's lists (scroll.ts): its first session, the ended ones unfolded, selected
@@ -86,9 +75,8 @@ export const sessionsView = {
 
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
-  left: board.left, checking: board.checking, auto: channels.auto, jira: jira.last, view: board.view, showClosed: board.showClosed,
+  left: board.left, checking: board.checking, jira: jira.last, view: board.view, showClosed: board.showClosed,
   opening: board.opening, starting: board.starting,
-  rejoining: Object.keys(channels.rejoined).filter((f) => board.nowMs - channels.rejoined[f]! < REJOINING_MS),
   talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,
     top: sessionsView.top, showEnded: sessionsView.showEnded, selected: sessionsView.selected },
 })

@@ -1,9 +1,8 @@
 // ticketboard's layout: the reader's answer laid out as cards of rows for a given width. Pure, no $.
-// The look: rounded cards with padding (story, planning, subtasks, branches, acceptance, next, Jira, Slack, sessions,
-// channels), a gradient story bar, one segmented track per subtask, a dot and a word for its state, opened steps as a
+// The look: rounded cards with padding (story, planning, subtasks, branches, acceptance, next, Jira, Slack, sessions),
+// a gradient story bar, one segmented track per subtask, a dot and a word for its state, opened steps as a
 // small tree, keycap buttons under the cards. Each card's rows are built in rows/; this file puts them in order.
 import type { Data, Jira } from './model.ts'
-import { channelRows } from './rows/channels.ts'
 import { jiraRows, slackRows } from './rows/jira.ts'
 import { acceptanceCard, nextCard } from './rows/next.ts'
 import { sessionRows, type Talk } from './rows/sessions.ts'
@@ -16,16 +15,16 @@ import { card, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, ty
 export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
 
-// What the board shows besides the reader's answer: the countdown, a refresh running, the channels being rejoined, the
-// auto-rejoin toggle, the last Jira read, the view (board or stories), the closed stories folded or not, the talks
+// What the board shows besides the reader's answer: the countdown, a refresh running, the last Jira read, the view
+// (board or stories), the closed stories folded or not, the talks
 export type View = {
-  left?: number | null; checking?: boolean; rejoining?: string[]; auto?: boolean; jira?: Jira | null
+  left?: number | null; checking?: boolean; jira?: Jira | null
   view?: string; showClosed?: boolean; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
 }
 
 // The board as nodes: cards ({ k: 'card', key, rows }) laid out for innerWidth(cols), and loose rows (the buttons)
-// for cardWidth(cols). Story, planning (until done), subtasks, branches, acceptance, next, Jira, Slack, sessions,
-// channels; the buttons under them.
+// for cardWidth(cols). Story, planning (until done), subtasks, branches, acceptance, next, Jira, Slack, sessions; the
+// buttons under them.
 export function board(data: Data | null, cols: number, opened: string[] = [], problem = '', view: View = {}): BoardNode[] {
   const w = innerWidth(cols)
   if (view.opening) return openingNodes(view.opening, w)
@@ -47,7 +46,6 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
     ['jira', jiraRows(view.jira || data.jira, w, data.story.key)],           // the story, its subtasks, links, what is new
     ['slack', slackRows(data.slack || [], w)],                                // the thread links in the notes
     ['sessions', sessionRows(data, w, view.talk || {})],                      // the other sessions on this Mac, to message
-    ['channels', channelRows(data, w, view.rejoining || [], Boolean(view.auto))],   // joined, then the story folder's
   ]
   for (const [key, rows] of more) if (rows.length) nodes.push(key === 'sessions' ? { ...card(key, rows), selected: Boolean(view.talk?.selected) } : card(key, rows))
   // Keycap buttons under the cards, in line with the cards' text

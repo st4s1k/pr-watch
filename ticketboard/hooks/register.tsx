@@ -2,7 +2,6 @@
 // line; the story is the branch's until one is picked (Stories, command, tool), kept and naming the session. reader/ reads,
 // lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
-import { registerChannels } from './channels.ts'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
@@ -15,7 +14,7 @@ import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, channels, jira, look, PANE, sessionsView, talk, viewNow, wire } from './state.ts'
+import { board, jira, look, PANE, sessionsView, talk, viewNow, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
@@ -32,7 +31,7 @@ async function read($: EngineInterface, fresh: boolean) {
   if (theme) look.theme = String(theme.value)
   try {
     const data = await build(makeFacts(wire.io!, fresh), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
-      joined: channels.joined, jiraSeen: null })
+      jiraSeen: null })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
     board.data = data
     board.problem = ''
@@ -152,7 +151,7 @@ async function show($: EngineInterface, unasked: boolean) {
   return placed
 }
 
-// A press on the pane, by the button's press word (rows/); talk.ts and channels.ts take their own buttons first
+// A press on the pane, by the button's press word (rows/); talk.ts takes its own buttons first
 async function press($: EngineInterface, what: string) {
   if (what.startsWith('view:') || what === 'stories-closed' || what.startsWith('toggle:')) {
     if (what.startsWith('view:')) board.view = what.slice(5)
@@ -168,8 +167,8 @@ async function press($: EngineInterface, what: string) {
     await refresh($, true)
     return
   }
-  const b = board.data && board.data.ok ? board.data.buttons : { work: '', channel: '' }
-  const target = what.startsWith('url:') ? what.slice(4) : what === 'open:work' ? b.work : what === 'open:channel' ? b.channel : ''
+  const b = board.data && board.data.ok ? board.data.buttons : { work: '' }
+  const target = what.startsWith('url:') ? what.slice(4) : what === 'open:work' ? b.work : ''
   if (!target) return
   try {
     const r = await $.process.run(['/usr/bin/open', target], { cwd: board.cwd, timeoutMs: 10000 })
@@ -182,7 +181,6 @@ async function press($: EngineInterface, what: string) {
 export const register: Register = (on) => {
   registerFacts(on)                          // first: its start hands the reader its Io before the others run
   registerTalk(on)
-  registerChannels(on)
   registerJira(on)
   registerRename(on)
   registerMerges(on)
@@ -199,7 +197,6 @@ export const register: Register = (on) => {
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
-    wire.refresh = () => { if (board.known) refresh($) }
     wire.pick = (key) => pick($, key)
     wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own

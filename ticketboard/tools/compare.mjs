@@ -39,7 +39,7 @@ const tickets = (await facts.config('tickets_dir')) || join(process.env.HOME, 'W
 const now = new Date().toTimeString().slice(0, 5)
 const jira = process.argv.includes('--jira')
 const mine = JSON.parse(JSON.stringify(jira ? await jiraOnly(facts, cwd, key, tickets, {})
-  : await build(facts, { cwd, key, tickets, state: '', joined: [], jiraSeen: null, now })))
+  : await build(facts, { cwd, key, tickets, state: '', jiraSeen: null, now })))
 const against = process.argv.includes('--against') ? process.argv[process.argv.indexOf('--against') + 1] : ''
 if (!against) {
   console.log(JSON.stringify(mine, null, 1))

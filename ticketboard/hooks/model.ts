@@ -33,10 +33,6 @@ export type Chain = { repo: string; base: string; nodes: StackNode[] }
 export type BarPart = { tone: Tone; steps: number }
 export type PrRef = { number: number; url: string; status: string; key: string }
 
-// A channel message not answered yet, or new for this session since it last wrote
-export type ChannelMsg = { from: string; to?: string; time: string; what: string }
-export type Channel = { name: string; sides: string; file: string; last: string; unanswered: ChannelMsg[] }
-export type Joined = { name: string; file: string; sides: string; me: string; last: string; new: ChannelMsg[]; state: string; watching: boolean }
 
 export type Session = {
   name: string; sessionId: string; pid?: number; cwd?: string; repo?: string; branch?: string
@@ -70,12 +66,11 @@ export type BoardData = {
   stack: Chain[]
   next: string; waits: string
   attention: PrRef[]; approved: PrRef[]
-  channels: Channel[]; joined: Joined[]; joined_ended: number
   sessions: Session[]; me: { name: string; sessionId: string } | null
   stories: StoryRow[]; no_story?: string[]
   jira: Jira | null
   slack: SlackLink[]
-  buttons: { work: string; channel: string }
+  buttons: { work: string }
   status: string
 }
 

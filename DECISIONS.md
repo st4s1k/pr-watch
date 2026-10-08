@@ -1003,6 +1003,13 @@ shipped is in `CHANGELOG.md`.
   spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
   Then (2026-10-08), on #89 whose failing check was judged flaky and nobody re-ran it: "I see yellow and red, and I
   don't see anybody fixing it".
+  **Your PR's red required check is yours to fix, whoever broke it** (the ticket-workflow skill's rule). Its verdict
+  names the fix, in this PR or in its own small PR to rebase on, never "not this PR" or "re-run" alone (checks-end
+  refuses one); flaky only when one commit went red, then green, and a flaky test still gets a fix. Each new failure
+  of it on the same head (another attempt or run) gets a new pass; others' PRs keep one per (head, check) and their
+  verdicts. The card drops "the choice is yours". Why: the maintainer (2026-10-08), on #89 red on attempts 1, 2 and
+  3 while the pass said "Flaky, not this PR: re-run the job": "you say not this PR, check the ticket workflow about
+  how we treat failing tests that are not ours".
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
   request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last

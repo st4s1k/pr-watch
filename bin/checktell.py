@@ -8,9 +8,13 @@
 - else, or the re-run could not start, or it failed again (again(), at the turn): it goes to the PR's session as a
   message of its threads (thread.CHECK, carried with the PR's Auto-fix on, bin/threadcarry.py), item
   "check:<name>", which the session answers with ack or not-mine (bin/answers.py) and the clock watches
-  (bin/answerclock.py). resend(): a check you move to another session on the card goes to it the same way.
+  (bin/answerclock.py); a required one is the session's to fix, whoever broke it (WHOSE). A new failure of your PR
+  gets a new pass (bin/checkpass.py); one after PR Watch's re-run goes to the session once, from again() or from
+  that pass's end, whichever comes first (told_already()). resend(): a check you move to another session on the
+  card goes to it the same way.
 
-Kept in the PR's failing-checks record (bin/failingchecks/): "reruns": {check name: {head, at, run, ok, why, told}}.
+Kept in the PR's failing-checks record (bin/failingchecks/): "reruns": {check name: {head, at, run, ok, why, told:
+the failure again() told}}.
 
 Why: the maintainer (2026-10-08), on #89 whose failing check was judged flaky and nobody re-ran it: "I see yellow
 and red, and I don't see anybody fixing it".
@@ -31,9 +35,14 @@ FLAKY = re.compile(r"\bflaky\b", re.I)                 # the verdict's word (bin
 NOT = re.compile(r"\bnot\b", re.I)
 FIRST = re.compile(r"[:;,.—–]| - ")                   # the verdict's first part: "flaky: …", "the PR, not flaky: …"
 RUN = re.compile(r"/actions/runs/(\d+)")               # a check's Details link of a GitHub Actions run
-TELL = ("{name} failed{required} at {head}. The failing-check pass read it: {verdict}\n\n{details}\n\nIf the PR "
-        "caused it, fix it in this checkout, run the repo's tests and stage it (git add). Say first whether you take "
-        "it, one command: {ack} {item}, or {not_mine} \"<why>\" {item}.")
+TELL = ("{name} failed{required} at {head}. The failing-check pass read it: {verdict}\n\n{details}\n\n{whose} Say "
+        "first whether you take it, one command: {ack} {item}, or {not_mine} \"<why>\" {item}.")
+WHOSE = {   # by whether GitHub requires the check; required: the ticket-workflow skill's rule (2026-10-08)
+    True: "A red required check is yours to fix, whoever broke it: in this checkout (run the repo's tests and stage "
+          "it, git add), or in its own small PR to rebase this one on. Never only re-run and wait.",
+    False: "Not required: it does not block the merge. If the PR caused it, fix it in this checkout, run the repo's "
+           "tests and stage it (git add).",
+}
 
 
 def flaky(verdict):
@@ -66,6 +75,7 @@ def rerun(repo, run):
 def message(repo_name, number, name, check, one, head):
     import devtell                                        # here: devtell reaches the session list, this needs only words
     return TELL.format(name=name, required=" (required)" if check.get("required") else "", head=head,
+                       whose=WHOSE[bool(check.get("required"))],
                        verdict=one.get("verdict") or "", details=one.get("details") or "",
                        ack=devtell.ctl("ack", repo_name, number), not_mine=devtell.ctl("not-mine", repo_name, number),
                        item=thread.check_id(name))
@@ -87,6 +97,8 @@ def found(config, repo, number, head, read, now=None, rerun_it=None):
     failing = {check.get("name"): check for check in kept.get("failing") or []}
     reruns, said, reran = dict(kept.get("reruns") or {}), [], False
     for name, one in read.items():
+        if told_already(kept, name, head):
+            continue
         check = failing.get(name) or {}
         run = run_of(check.get("url"))
         if flaky(one.get("verdict")) and run and (reruns.get(name) or {}).get("head") != head:
@@ -117,11 +129,12 @@ def again(config, now):
             for name, one in reruns.items():
                 check = failing.get(name) or {}
                 if one.get("head") != kept.get("head") or not one.get("ok") or one.get("told") \
-                        or str(check.get("at") or "") <= one["at"]:
-                    continue
+                        or str(check.get("at") or "") <= one["at"] \
+                        or str((found.get(name) or {}).get("failed") or "") >= str(check.get("at")):
+                    continue                           # not failed since its re-run, told, or a pass read it (told)
                 reading = dict(found.get(name) or {}, verdict="failed again after PR Watch's re-run of the flaky check")
                 tell(config, repo["name"], int(key), name, check, reading, kept["head"], now)
-                reruns[name] = dict(one, told=True)
+                reruns[name] = dict(one, told=check["at"])   # the failure told: its pass's end does not tell it
                 said.append(f"{repo['name']} PR {key}: {name} failed again after its re-run: it goes to its session")
             if reruns != (kept.get("reruns") or {}):
                 failingchecks.change(config["state_dir"], repo["name"], int(key), {"reruns": reruns})
@@ -136,6 +149,13 @@ def resend(config, repo_name, number, ids, now=None):
         if name in failing:
             tell(config, repo_name, number, name, failing[name], found.get(name) or {}, kept.get("head") or "",
                  now or prwatch.clock())
+
+
+def told_already(kept, name, head):
+    """True when again() told the session the very failure the pass read (its re-run's "told", the found "failed"):
+    a later failure on the same head is told again."""
+    told = (rerun_of(kept, name, head) or {}).get("told")
+    return bool(told) and told == ((kept.get("found") or {}).get(name) or {}).get("failed")
 
 
 def rerun_of(kept, name, head):

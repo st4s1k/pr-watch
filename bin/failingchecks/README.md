@@ -18,19 +18,21 @@ own. Only checks that fail now and that a pass read at the PR's head show; the s
 | Name | What it does |
 |---|---|
 | `read`, `of`, `change`, `forget` | a repo's file, one PR's record, a record changed (only the keys given), closed PRs' records gone |
-| `due` | the failing checks no pass was queued for at this head |
+| `due`, `marked`, `anew`, `latest` | the failing checks no pass was queued for at this head (your PR: also one that failed again since, a new attempt or run), and the record once they are in line |
 | `shown`, `block` | the checks to show (failing now, read at this head) and the section as it should read on GitHub |
 | `into`, `has_section` | a triage note with its section put in, replaced or taken out, the rest as written |
 | `comment`, `is_comment` | the comment of its own, and how it is found again |
 | `read_findings`, `parse_findings`, `FILE_NAME` | the pass's file: a `## <check>` per check, its `Verdict:` line, the details |
+| `dodges` | your PR's red required check whose verdict says only re-run or not this PR, with no fix named |
 | `NOT_REQUIRED`, `LOOK` | how a check GitHub does not require is named; the key of a repo's first look |
 
 ## The file it owns
 
 `<state_dir>/failing-checks/<repo>.json` (and its `.lock`): `{"_look": {"at"}, "<PR>": {"head", "author", "mine",
-"failing": [{name, required, url, at}], "queued": [names], "reading": {head, names}, "found": {name: {verdict,
-details, head, at}}, "posted": {where: "note" | "comment", id, block}}}`. The watcher's look writes what it reads
-(head, failing, queued), checks-start the reading, checks-end what was found, the publishing where the section is. A
+"failing": [{name, required, url, at}], "queued": [names], "tried": {name: at}, "reading": {head, names, failed},
+"found": {name: {verdict, details, head, at, failed}}, "posted": {where: "note" | "comment", id, block}}}`. The
+watcher's look writes what it reads (head, failing, queued, tried: the failure each pass was queued for),
+checks-start the reading, checks-end what was found, the publishing where the section is. A
 PR's record goes when it is merged or closed.
 
 ## Its parts
@@ -40,4 +42,4 @@ PR's record goes when it is merged or closed.
 | `api.py` | the names others may use |
 | `record.py` | the file: each PR's failing checks, what was queued, read and posted; what shows |
 | `words.py` | how it reads on GitHub: the fold, the section, the comment of its own |
-| `findings.py` | the pass's file, read and checked |
+| `findings.py` | the pass's file, read and checked (your PR's red required check: its verdict names the fix) |

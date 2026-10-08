@@ -3,8 +3,9 @@
 // check's Details on GitHub: red when GitHub requires it, amber when not; running checks say nothing. The card's
 // colour follows: red while a required one fails (the review's word stays), amber for only others over a calm green
 // or grey. The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
-// pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the suggested fix inside, and Copy
-// as prompt; nothing of it goes to GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,
+// pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
+// yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
+// GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,
 // else the session it went to. The page's esc, state and copyText; when and the prompt's icon are props.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];
@@ -24,10 +25,10 @@ const ciUi = (() => {
     if (!f) return "";
     const fold = `${keyOf(pr)} ${c.name}`;
     return `<div class="cifound ${c.required ? "red" : "amber"}"><details data-cifold="${esc(fold)}"${opened.has(fold) ? " open" : ""}><summary>${esc(f.verdict)}</summary><pre>${esc(f.details)}</pre></details>`
-      + `<div class="fhead">Investigated${f.at ? ` · ${esc(when(f.at))}` : ""} · the choice is yours <button class="linkbtn" data-cicopy="${esc(keyOf(pr))}" data-check="${esc(c.name)}" title="The check's investigation as text, to paste into a session open in this repo">Copy as prompt${icon}</button></div></div>`;
+      + `<div class="fhead">Investigated${f.at ? ` · ${esc(when(f.at))}` : ""} <button class="linkbtn" data-cicopy="${esc(keyOf(pr))}" data-check="${esc(c.name)}" title="The check's investigation as text, to paste into a session open in this repo">Copy as prompt${icon}</button></div></div>`;
   }
-  function prompt(pr, c) {                              // what was found, as text: what to do is the session's call
-    return `Check ${c.name} of PR #${pr.number} failed${c.required ? " (required)" : " (not required: does not block the merge)"}.`
+  function prompt(pr, c) {                              // what was found, as text: a required one is the session's to fix
+    return `Check ${c.name} of PR #${pr.number} failed${c.required ? " (required: yours to fix, whoever broke it; never only re-run)" : " (not required: does not block the merge)"}.`
       + `\nPR Watch's investigation:\nVerdict: ${c.found.verdict}\n${c.found.details}`;
   }
   function bind(root) {                                // each fold remembers that you opened it

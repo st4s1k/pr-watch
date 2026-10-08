@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A red required check on your PR is yours to fix
+- **Fixed** On your own PRs, the failing-check pass no longer says "not this PR, re-run". A red required check is
+  yours to fix, even when another PR broke it.
+- **Changed** Its verdict names the fix, in this PR or in its own small PR that you rebase this one on. `checks-end`
+  refuses a verdict that only says to re-run, and the pass writes it again.
+- **Changed** A check is flaky only when one commit went red, then green. A flaky test still gets a fix.
+- **Fixed** A new failure on the same commit now gets a new pass, for example a third attempt that fails on another
+  test. Before, the pass read only the first failure.
+- **Changed** The line under the check on the My PRs card no longer says "the choice is yours". The message to the
+  PR's session and Copy as prompt say the check is yours to fix.
+- **Changed** Others' PRs keep the old verdicts and one pass per check and commit.
+
 ### Review comments say the way out again, only where the review approves by itself
 - **Changed** Where the review approves by itself, each comment ends again with one line: "Wrong or disagree?
   Resolve this thread and the review won't hold back its approval for it."

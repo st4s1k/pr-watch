@@ -329,6 +329,8 @@ class Protocol(unittest.TestCase):
         checktell.found(self.config, repo, 199, "fff0000", broke, T0, rerun_it=ran)
         self.assertEqual(reruns, ["123", "123"], "the PR's fault: no re-run")
         self.assertIn("The PR: the query plan changed.", checks()[-1]["text"])
+        self.assertIn("A red required check is yours to fix, whoever broke it", checks()[-1]["text"])
+        self.assertNotIn("If the PR caused it", checks()[-1]["text"], "required: never only when the PR caused it")
         self.assertIn("ack api 199 check:test", checks()[-1]["text"])
         refused = lambda repo, run: (False, "gh run rerun: HTTP 403")   # noqa: E731
         before = len(checks())
@@ -356,6 +358,21 @@ class Protocol(unittest.TestCase):
         self.assertIn("failed again", checks()[0]["text"])
         checktell.again(self.config, T0 + 11 * MIN)
         self.assertEqual(len(checks()), 1, "once")
+        state, repo = self.config["state_dir"], self.config["repos"][0]
+        read = lambda failed: failingchecks.change(state, "api", 199, {"found": {"test": {   # noqa: E731
+            "verdict": "Flaky: fix the test's wait in its own small PR.", "details": "- x", "head": "abc1234",
+            "failed": failed}}})
+        anew = {"test": {"verdict": "Flaky: fix the test's wait in its own small PR.", "details": "- x"}}
+        read("2026-10-08T14:58:00Z")                   # the new failure's pass read the failure again() told
+        checktell.found(self.config, repo, 199, "abc1234", anew, T0 + 12 * MIN)
+        self.assertEqual(len(checks()), 1, "that pass does not tell it a second time")
+        read("2026-10-08T15:20:00Z")                   # a later failure on the same head
+        checktell.found(self.config, repo, 199, "abc1234", anew, T0 + 13 * MIN)
+        self.assertEqual(len(checks()), 2, "a later failure is told")
+        failingchecks.change(state, "api", 199, {"reruns": {"test": {"head": "abc1234", "at": "2026-10-08T14:55:00Z",
+                                                                     "run": "1", "ok": True, "why": ""}}})
+        read("2026-10-08T14:58:00Z")
+        self.assertEqual(checktell.again(self.config, T0 + 14 * MIN), [], "a pass read it first: it told, not again()")
 
     def test_the_card_shows_pr_watchs_re_run_of_a_flaky_check(self):
         failingchecks.change(self.config["state_dir"], "api", 199, {

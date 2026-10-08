@@ -586,6 +586,11 @@ class Components(unittest.TestCase):
         behind = {"behindMain": {"branch": "main", "main": "a0a0a0a", "forked": None, "behind": 2, "pr": None, "conflicts": False}}
         self.assertEqual(page.js(f"setMine({json.dumps(red)}, {json.dumps(behind)}), {row}"), ["pn red", "behind main"],
                          "behind main says more: its word stays")
+        read = dict(test, found={"verdict": "Main's: fix it in its own small PR.", "details": "- x", "at": test["at"]})
+        line = page.js(f"setMine({json.dumps(dict(red, failing=[read, labeler]))}),"
+                       " document.querySelector('.cifound .fhead').textContent")
+        self.assertIn(f"Investigated · {at}", line)
+        self.assertNotIn("the choice is yours", line, "a red check of yours is yours to fix (the maintainer, 2026-10-08)")
         self.assertEqual(page.errors(), [])
 
     def test_a_teammates_open_comment_shows_on_your_card_as_a_finding_and_a_change_request_turns_it_amber(self):

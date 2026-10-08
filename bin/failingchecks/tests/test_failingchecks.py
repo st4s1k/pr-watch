@@ -71,6 +71,23 @@ class Findings(unittest.TestCase):
         self.assertEqual(failingchecks.parse_findings("## test\nVerdict: x\n", ["test"])[1],
                          "the section of test has nothing under its verdict")
 
+    def test_your_pr_s_red_required_check_names_its_fix_never_only_a_re_run(self):
+        """Item: "A red required check on your PR is yours to fix". The maintainer (2026-10-08), on a PR red three
+        times while the pass said "Flaky, not this PR: re-run the job": "check the ticket workflow about how we treat
+        failing tests that are not ours"."""
+        said = lambda verdict: {"test": {"verdict": verdict, "details": "- x"}}   # noqa: E731
+        for verdict in ("Flaky, not this PR: re-run the job, no code change needed in this PR.",
+                        "Infra: a rerun should clear it.", "Not caused by this PR.", "Retry it.",
+                        "Flaky, not this PR: no fix needed, re-run.", "Nothing to fix here; re-run it.",
+                        "Unrelated to this PR.", "The fixture failed to start; re-run."):
+            self.assertEqual(failingchecks.dodges(said(verdict), ["test"]), "test", verdict)
+        for verdict in ("Main's: fix the container wait in its own small PR, then rebase this one on it.",
+                        "The PR: the new test asserts the wrong value.",
+                        "Flaky (red, then green on abc1234): fix the test's timeout here; PR Watch re-runs it.",
+                        "Fix the wait in its own small PR; no change in this PR; re-run after the rebase."):
+            self.assertIsNone(failingchecks.dodges(said(verdict), ["test"]), verdict)
+        self.assertIsNone(failingchecks.dodges(said("Re-run it."), []), "a check not required: not asked")
+
     def test_the_file_is_read_from_the_session_s_own_folder(self):
         own = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, own, True)
@@ -88,10 +105,29 @@ class Record(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state, True)
 
     def test_a_check_is_due_once_per_head(self):
-        kept = {"head": "aaaaaaa", "queued": ["test"]}
-        self.assertEqual(failingchecks.due(kept, "aaaaaaa", ["test", "lint"]), ["lint"])
-        self.assertEqual(failingchecks.due(kept, "bbbbbbb", ["test"]), ["test"], "a push: due again")
-        self.assertEqual(failingchecks.due({}, "aaaaaaa", ["test"]), ["test"])
+        kept = {"head": "aaaaaaa", "queued": ["test"], "tried": {"test": "2026-10-08T08:00:00Z"}}
+        test, lint = {"name": "test", "at": "2026-10-08T08:00:00Z"}, {"name": "lint", "at": "2026-10-08T08:00:00Z"}
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", [test, lint]), ["lint"])
+        self.assertEqual(failingchecks.due(kept, "bbbbbbb", [test]), ["test"], "a push: due again")
+        self.assertEqual(failingchecks.due({}, "aaaaaaa", [test]), ["test"])
+
+    def test_your_pr_s_check_that_fails_again_on_the_same_head_is_due_again(self):
+        """Item: "A red required check on your PR is yours to fix". A third red attempt on the same head, on another
+        test, is a new failure: your PR's pass is due again; another's keeps one pass per head."""
+        kept = {"head": "aaaaaaa", "queued": ["test"], "tried": {"test": "2026-10-08T08:00:00Z"}}
+        third = {"name": "test", "at": "2026-10-08T08:40:00Z"}
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", [third], again=True), ["test"])
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", [third]), [], "another's PR: today's one pass per head")
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", [dict(third, at="2026-10-08T08:00:00Z")], again=True), [],
+                         "the same failure: not again")
+        self.assertEqual(failingchecks.due({"head": "aaaaaaa", "queued": ["test"]}, "aaaaaaa", [third], again=True),
+                         [], "a record from before: no failure known, not again")
+        self.assertFalse(failingchecks.anew(third["at"], None))
+        twice = [third, {"name": "test", "at": "2026-10-08T08:00:00Z"}]   # one job of two workflows, the later first
+        self.assertEqual(failingchecks.due(kept, "aaaaaaa", twice, again=True), ["test"], "once, by the later")
+        marked = failingchecks.marked(kept, "aaaaaaa", twice, ["test"])
+        self.assertEqual(marked, {"queued": ["test"], "tried": {"test": third["at"]}})
+        self.assertEqual(failingchecks.due(dict(kept, **marked), "aaaaaaa", twice, again=True), [], "not again")
 
     def test_only_checks_failing_now_that_a_pass_read_at_this_head_show(self):
         kept = {"head": "bbbbbbb", "failing": [{"name": "test", "required": True}, {"name": "lint"}],

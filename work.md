@@ -10,32 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Each runner pauses on its own: a Pause on each In flight card, its session goes on where it stopped at Resume.**
-   *(S · feature)* Pinned: right after "An item built in parts no longer stops the runner as "no progress"." (the
-   maintainer, 2026-10-09: "the pausing is [critical], I want to use it asap"). The maintainer: "I wish I could
-   choose which runners to leave going overnight, for example pause bugs in flight and dev tools in flight, leave
-   only the build in flight", then "pause not stop, is it possible to pause and resume their work, so that they
-   don't start over again?". Today Pause (runner/ts/control.ts pause, state/PAUSED) is one switch: every runner's
-   session ends now and goes on in the same session at Resume (session.ts, the cut-off loop). Expected: the same per
-   runner. state/PAUSED-<lane> (queue, bugs, tools) beside PAUSED; a lane is paused while either is there: its
-   session ends now (only that lane's pids), it starts no new session or item, and at Resume its session goes on in
-   the same session (--resume, as a Pause cut does today); the other runners go on. run-queue.sh pause <lane> and
-   resume <lane> (no lane: all, as today). The dev board: [ Pause ] beside [ Watch ] on In flight, Bugs in flight
-   and the Dev tools fold's In flight (Resume while paused by you); the card says "paused by you" and since when;
-   the header's Pause still pauses all. A push or a release under way finishes first, as with Pause today. The
-   watchdog sends no doctor to a lane paused by you. Live: each runner at its next restart (after its item). Tests:
-   pause bugs ends only the bug runner's session and the build runner's goes on; resume bugs goes on in the same
-   session id; a paused lane starts no item; the header's Pause still pauses every lane; the watchdog leaves a
-   paused lane alone; each card's button says Pause or Resume.
-
-2. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+1. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
    `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
    denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
    `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
    ls-files -s runner/ship.py` says 100755.
 
-3. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+2. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
    "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
    four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
    rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
@@ -44,7 +26,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
    `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
-4. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+3. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -60,7 +42,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-5. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+4. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -89,7 +71,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-6. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+5. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -116,7 +98,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-7. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+6. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -552,3 +534,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   tools runner counts by the item's text in work.md. The build prompt now tells a part's builder to write "Part N built"
   in the item and to name the next part. Live at the runners' restart. Found, not queued: a part ships without --remove,
   so ship.py does not check its side-by-side picture; a tools item for a ship.py --part would close that.
+- **Each runner pauses on its own: a Pause on each In flight card, its session goes on where it stopped at Resume.** *(S
+  · feature)* 6a480b5: Each In flight card (the runner's, the bug runner's and the Dev tools fold's) now has its own
+  Pause beside Watch: it ends only that runner's Claude session, starts no new session or item for it, and at Resume the
+  same session goes on where it stopped; the other runners go on, and a push or release under way (a rebase in it too)
+  finishes first. The card then shows Resume and "Paused by you since 21:04", its edge goes calm, /progress lists it
+  under Paused, and the watchdog sends it no doctor until Resume. The top line's Pause still pauses every runner, and
+  its Resume leaves a runner paused on its own as it is; Start clears every pause. By hand: run-queue.sh pause or resume
+  with queue, bugs or tools. The board reloads by itself; the runners' side is live at their next restart.

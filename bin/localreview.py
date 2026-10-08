@@ -15,8 +15,10 @@ before you push them, so you push once. The maintainer: "fix locally until the r
   (the same patch id) and the review answered each open finding after that read (unanswered()), the record moves to
   the new head with no new pass (selfcarry.move(), "carried": {"from", "at", "local": true}: "reviewed before the
   push" on the card, its summary "At <head read>, before the push: …"): its findings fixed locally are done, the
-  others keep their marks, their lines moved. Any other push drops the read and is reviewed again, as always, unless
-  it only rebased the PR (bin/pushcarry.py: the review moves with it).
+  others keep their marks, their lines moved. The change is `git diff <head reviewed> <new head>`, whatever the
+  commits: a new commit on top, or the PR's commit amended with the fixes and force-pushed. A push Auto-push asked
+  your session for is noted on the card too (bin/pushseen.py). Any other push drops the read and is reviewed again,
+  as always, unless it only rebased the PR (bin/pushcarry.py: the review moves with it).
 
     localreview.py read <repo> <pr>
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
@@ -31,6 +33,7 @@ sys.path.insert(0, HERE)
 import devsession  # noqa: E402
 import prwatch  # noqa: E402
 import pushcarry  # noqa: E402
+import pushseen  # noqa: E402
 import rebase  # noqa: E402
 import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
@@ -277,6 +280,7 @@ def landed(config, repo, number, head):
     if carry:
         prwatch.log_action(config["state_dir"], f"{pushed}: the private review moved from {old[:7]}, no new review"
                            + (f"; {', '.join(done)} done" if done else ""))
+        pushseen.seen(config, repo["name"], number, record, head, done)   # Auto-push's: the card's line, the replies
     elif waiting:
         prwatch.log_action(config["state_dir"], f"{pushed}, but the review never answered {', '.join(waiting)} after "
                            "that read: reviewed again")

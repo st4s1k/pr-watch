@@ -3,7 +3,9 @@ name as a reply in the comment's thread, exactly as drafted and once (claimed un
 One GraphQL write, never tried again once it reached GitHub (core/github.py). A call that never reached GitHub, or
 that GitHub refused, gives the draft back for another Post; one that may have landed (it timed out after it was sent)
 keeps it posted, so a second click never posts it twice, until the next read shows whether it landed (said.landed():
-not there, Post comes back). Nothing is posted without your click; pr-watch never resolves the thread."""
+not there, Post comes back). Nothing is posted without your click, except, with Auto-push on, the reply to a comment
+the push your session was told to make fixed: your session posts it by this same path (bin/postreplies.py). pr-watch
+never resolves the thread."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -21,8 +23,9 @@ def sent(text):
     return github.transient(text) and not github.NEVER_SENT.search(text)
 
 
-def post(host, state_dir, key, thread):
-    """(status, answer) for Post on `thread` (as read) of the PR `key`, "<repo>#<number>": {"ok", "message"}."""
+def post(host, state_dir, key, thread, by="your Post"):
+    """(status, answer) for Post on `thread` (as read) of the PR `key`, "<repo>#<number>": {"ok", "message"}. by: who
+    posted it, for actions.log."""
     name = key.rsplit("#", 1)[0]
     repo = next((entry for entry in host.config().get("repos") or [] if entry["name"] == name), None)
     if not repo:
@@ -43,5 +46,5 @@ def post(host, state_dir, key, thread):
         return 504, {"ok": False, "message": f"Maybe posted: {text}. It is not posted again; the next read shows "
                                              "whether it landed, and Post comes back if it did not"}
     host.log(state_dir, f"{key}: your reply to {thread.get('by')}'s comment at {read.place(thread)} posted on GitHub "
-                        f"by your Post: {log.one_line(draft, 160)}")
+                        f"by {by}: {log.one_line(draft, 160)}")
     return 200, {"ok": True, "message": f"{key}: your reply to {thread.get('by')} is posted on GitHub"}

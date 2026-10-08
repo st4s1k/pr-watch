@@ -7,11 +7,13 @@ bin/commentreport.py), <state_dir>/team-comments/said.json:
                                              comment of the thread then, by GitHub's id), "asked" (the head the
                                              review was asked to read the fix at), "posted" (when your Post
                                              sent it), "unsure" (that post timed out: it may not have landed),
-                                             "pushed" (Auto-push's commit that carried its fix)}}}
+                                             "pushed" (the push that carried its fix, made by your
+                                             session as Auto-push told it)}}}
 
 A new word replaces the last; a draft already posted stays posted while its text is the same. The draft goes to GitHub
-only by your Post on the card (post.py): claim() takes it once, under the file's lock, so two clicks post it once; a
-post that may not have landed is settled by the first read after it (landed()). The check drops the threads no longer
+only by your Post on the card, or, for a fix that push carried, by your session's post-replies (post.py): claim()
+takes it once, under the file's lock, so two clicks post it once; a post that may not have landed is settled by the
+first read after it (landed()). The check drops the threads no longer
 read (resolved on GitHub, the PR merged or closed)."""
 import os
 import sys
@@ -105,7 +107,7 @@ def asked(state_dir, key, thread_id, head):
 
 
 def pushed(state_dir, key, thread_ids, sha):
-    """The threads whose fix Auto-push's commit `sha` carried: the card says so, the next push does not name them."""
+    """The threads whose fix the push `sha` carried: the card says so, the next push does not name them."""
     for thread_id in thread_ids:
         change(state_dir, key, thread_id, lambda last: dict(last, pushed=sha) if last.get("state") == FIXED else last)
 

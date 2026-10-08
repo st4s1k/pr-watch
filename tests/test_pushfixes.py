@@ -1,10 +1,12 @@
-"""Auto-push (bin/pushfixes.py, bin/fixpush/) and what waits for your call (bin/needsyou.py): once every finding of
-your PR's private review is settled, your session is told one command, which commits exactly the change the review read
-in one commit and pushes it, never a force push; changes beyond the fixes or a moved branch hold it, and the card says
-why; a finding gone to you, or a push only you can clear, is a call: on the card, in the menu bar's count, one
-notification each. The maintainer: "I don't want to always manually approve changes with autofix", then "but I need
-to see it evidently in UI that something is waiting for my call". No sandbox: temporary folders, git clones of our
-own and a bare repo for GitHub, the clock given, GitHub's answer patched."""
+"""Auto-push (bin/pushfixes.py, bin/pushseen.py, bin/postreplies.py, bin/fixpush/) and what waits for your call
+(bin/needsyou.py): once every finding of your PR's private review is settled, your session is told to push the fixes
+the way it pushes in this repo; pr-watch never commits or pushes. A push whose change over the head reviewed is the
+change the review read counts as reviewed, a folded commit force-pushed too; any other is a recheck. After that push
+your session posts its replies to the comments it fixed. Changes beyond the fixes hold the word to your session, and
+the card says why; a finding gone to you, or a hold only you can clear, is a call: on the card, in the menu bar's
+count, one notification each. The maintainer: "auto-push follows dev session convention on pushing", then, on the
+Post button: "why doesn't it auto reply? do we need another toggle?". No sandbox: temporary folders, git clones of our
+own and a bare repo for GitHub, the clock given, GitHub's answer faked."""
 import json
 import os
 import shutil
@@ -13,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +30,7 @@ import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
+import postreplies  # noqa: E402
 import prwatch  # noqa: E402
 import pushcarry  # noqa: E402
 import pushfixes  # noqa: E402
@@ -36,6 +40,7 @@ import selfreview  # noqa: E402
 import settlefinding  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
+from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -83,13 +88,9 @@ class Base(unittest.TestCase):
         git(self.clone, "commit", "-q", "-m", "base")
         git(self.clone, "checkout", "-q", "-b", BRANCH)
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "while True: retry()\n"))
-        git(self.clone, "commit", "-q", "-am", "the PR")
+        git(self.clone, "commit", "-q", "-am", "ABC-12 Retry the upload")
         git(self.clone, "push", "-q", "origin", "main", BRANCH)
         self.head = git(self.clone, "rev-parse", "HEAD")
-        self.github = {"state": "open", "head": {"sha": self.head, "repo": {"full_name": "acme/api"}}}   # GitHub's PR
-        answer = mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: self.github)
-        answer.start()
-        self.addCleanup(answer.stop)
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me", "folder": self.clone}
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "repos": [self.repo], "session_list": True, "title": "PR Watch", "auto_fix": {"on": True},
@@ -126,8 +127,29 @@ class Base(unittest.TestCase):
                                                      ["the pool closes it"], now=T0)
         self.assertEqual(code, 0, said)
 
+    def folded(self):
+        """Your session's own way: the fixes folded into the PR's one commit, force-pushed with a lease. Its sha."""
+        git(self.clone, "commit", "-q", "--amend", "--no-edit")
+        git(self.clone, "push", "-q", f"--force-with-lease={BRANCH}:{self.head}", "origin", BRANCH)
+        return git(self.clone, "rev-parse", "HEAD")
+
+    def on_top(self):
+        """Another session's way: a new commit on top, a plain push. Its sha."""
+        git(self.clone, "commit", "-q", "-m", "ABC-12 Bound the retry")
+        git(self.clone, "push", "-q", "origin", BRANCH)
+        return git(self.clone, "rev-parse", "HEAD")
+
+    def seen(self, sha):
+        """The watcher, or the card's read, sees the PR at `sha`."""
+        return localreview.landed(self.config, self.repo, 199, sha)
+
     def on_github(self):
         return git(self.bare, "rev-parse", f"refs/heads/{BRANCH}")
+
+    def told(self):
+        """What Auto-push told your session: the push, then the replies."""
+        return [one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
+                if one["kind"] == thread.PUSH and one["to"] == thread.YOU]
 
     def notified(self):
         try:
@@ -139,41 +161,66 @@ class Base(unittest.TestCase):
 
 class ThePush(Base):
 
-    def test_all_settled_is_one_commit_of_exactly_the_agreed_change_and_one_push(self):
+    def test_your_session_is_told_to_push_and_pr_watch_writes_nothing_to_git(self):
         self.settle_all()
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual(code, 0, said)
-        sha = git(self.clone, "rev-parse", "HEAD")
-        self.assertEqual(said, f"api #199: pushed {sha[:7]} to {BRANCH} · fixes f1")
-        self.assertEqual(self.on_github(), sha, "a plain push to the PR's branch")
-        self.assertEqual(git(self.clone, "rev-parse", f"{sha}^"), self.head, "one commit on the head reviewed")
-        self.assertEqual(git(self.clone, "diff", "--name-only", self.head, sha), "src/retry.py")
-        self.assertEqual(git(self.clone, "log", "-1", "--format=%B", sha),
-                         "ABC-12 Review fixes: f1\n\nf1: at most 3 tries")
-        self.assertEqual(git(self.clone, "status", "--porcelain"), "", "nothing left behind")
-        entry = fixpush.of(self.config["state_dir"], "api", 199)["pushed"]
-        self.assertEqual((entry["sha"], entry["ids"], entry["from"]), (sha, ["f1"], self.head))
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(git(self.clone, "rev-parse", "HEAD"), self.head, "nothing committed")
+        self.assertEqual(self.on_github(), self.head, "nothing pushed")
+        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
+
+    def test_a_folded_commit_force_pushed_is_reviewed_before_the_push(self):
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        sha = self.folded()
+        self.assertEqual(git(self.clone, "rev-parse", f"{sha}^"), git(self.clone, "rev-parse", f"{self.head}^"),
+                         "the PR's one commit, amended")
+        self.assertTrue(self.seen(sha))
         record = self.record()
         self.assertEqual((record["head"], record["carried"]["local"]), (sha, True), "reviewed before the push")
         self.assertEqual(next(item for item in record["findings"] if item["id"] == "f1")["mark"], "done")
+        entry = fixpush.of(self.config["state_dir"], "api", 199)["pushed"]
+        self.assertEqual((entry["sha"], entry["ids"], entry["from"]), (sha, ["f1"], self.head))
         card = pushfixes.card(self.config, "api", 199, record, sha)
         self.assertEqual(card["line"], {"text": f"pushed {sha[:7]} · fixes f1", "needs": False})
 
-    def test_one_push_per_round(self):
+    def test_the_same_force_push_with_one_more_changed_line_is_a_recheck(self):
         self.settle_all()
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0)[0], 0)
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual(code, 1)
-        self.assertIn("not pushed: the review has not read the local work", said)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, one more change\n"))
+        git(self.clone, "add", "src")
+        sha = self.folded()
+        self.assertFalse(self.seen(sha))
+        record = self.record()
+        self.assertEqual(record["head"], self.head, "the review stays where it was: the new head is reviewed again")
+        self.assertNotIn("local", record, "the read counts for one push")
+        self.assertEqual(next(item for item in record["findings"] if item["id"] == "f1")["mark"], selfreview.LOCALLY)
+        self.assertNotIn("pushed", fixpush.of(self.config["state_dir"], "api", 199))
+
+    def test_a_new_commit_on_top_is_still_reviewed_before_the_push(self):
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        sha = self.on_top()
+        self.assertEqual(git(self.clone, "rev-parse", f"{sha}^"), self.head)
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(self.record()["head"], sha)
+        self.assertEqual(pushfixes.card(self.config, "api", 199, self.record(), sha)["line"]["text"],
+                         f"pushed {sha[:7]} · fixes f1")
+
+    def test_a_push_your_session_was_not_told_to_make_moves_only_the_review(self):
+        fixpush.put(self.config["state_dir"], "api", 199, False, "test", lambda line: None)
+        self.settle_all()
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        sha = self.folded()                               # your own push, Auto-push off
+        self.assertTrue(self.seen(sha), "the review moves with it, as before")
+        self.assertNotIn("pushed", fixpush.of(self.config["state_dir"], "api", 199))
+        self.assertIsNone(pushfixes.card(self.config, "api", 199, self.record(), sha)["line"])
+        self.assertEqual(self.told(), [])
 
     def test_changes_beyond_the_fixes_hold_it_and_need_your_call(self):
         self.settle_all()
         self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual(code, 1)
-        self.assertIn("not pushed: changes the review did not read are in src/db.py", said)
-        self.assertEqual(self.on_github(), self.head, "nothing pushed")
-        self.assertEqual(git(self.clone, "rev-parse", "HEAD"), self.head, "nothing committed")
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(self.told(), [], "your session is not told")
         self.assertIn("db line 3, a change of mine", open(os.path.join(self.clone, "src/db.py")).read())
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         line = card["line"]
@@ -183,52 +230,71 @@ class ThePush(Base):
         calls = needsyou.of(self.config, "api", 199)
         self.assertEqual([call["text"] for call in calls], [line["text"]])
         self.assertEqual(needsyou.count(self.config), 1, "the menu bar's count")
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(len(self.notified()), 1, "one notification, not one per turn")
+        self.assertTrue(self.notified()[0].startswith("api #199 needs your call: not pushed: changes"))
         pushed = {"number": 199, "head": "8" * 40, "title": "pushed since"}   # another size: the cards are read again
         prwatch.write_json(cardread.path(self.config), {"fetchedAt": None, "repos": {"api": {"prs": [], "mine": [pushed]}}})
         self.assertEqual(needsyou.count(self.config), 0, "a push since: the review is of an older head, as on the card")
-        self.assertEqual(len(self.notified()), 1)
-        self.assertTrue(self.notified()[0].startswith("api #199 needs your call: not pushed: changes"))
 
-    def test_a_branch_moved_on_github_holds_it_and_the_next_review_reads_it(self):
+    def test_a_checkout_on_another_branch_holds_it(self):
         self.settle_all()
-        self.github["head"]["sha"] = "9" * 40
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, f"api #199: not pushed: {pushfixes.MOVED_WHY}"))
-        self.assertEqual(git(self.clone, "rev-parse", "HEAD"), self.head)
-        self.assertFalse(pushfixes.card(self.config, "api", 199, self.record(), self.head)["line"]["needs"])
-        self.assertEqual(needsyou.of(self.config, "api", 199), [], "it waits: nothing for you to decide")
+        git(self.clone, "checkout", "-q", "-b", "elsewhere")
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        line = pushfixes.card(self.config, "api", 199, self.record(), self.head)["line"]
+        self.assertEqual(line, {"text": f"not pushed: {self.clone} is not on the PR's branch {BRANCH} any more",
+                                "needs": True})
+
+    def test_a_hold_in_your_checkout_cleared_tells_your_session(self):
+        self.settle_all()
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.write("src/db.py", DB)                       # you put your change away
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "clear: your session is told")
+        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
+        self.assertEqual(needsyou.of(self.config, "api", 199), [], "nothing waits for your call any more")
+
+    def test_your_sessions_commit_after_it_was_told_holds_nothing(self):
+        """Told, your session folds the fixes into the PR's commit before it pushes: a commit since the head reviewed
+        is its own way, never "changes the review did not read"."""
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        git(self.clone, "commit", "-q", "--amend", "--no-edit")
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "told once")
+        self.assertEqual(pushfixes.checked(self.config, "api", 199, self.record(), T0), ["f1"],
+                         "the change over the head reviewed is still the one the review read")
+        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
+        self.assertEqual(needsyou.of(self.config, "api", 199), [])
         self.assertEqual(self.notified(), [])
 
-    def test_a_merged_pr_or_a_fork_s_branch_is_never_pushed_to(self):
+    def test_a_hold_the_old_command_wrote_clears_and_your_session_is_told_the_new_way(self):
+        """Before this release push-fixes held the push after your session was told ("offered" kept, "tree")."""
         self.settle_all()
-        self.github["state"] = "closed"
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said),
-                         (1, "api #199: not pushed: the PR is closed on GitHub: there is nothing to push to"))
-        self.github.update(state="open", head={"sha": self.head, "repo": {"full_name": "someone/api"}})
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, "api #199: not pushed: the PR's branch is in a fork: the push is yours"))
-        self.assertEqual((self.on_github(), git(self.clone, "rev-parse", "HEAD")), (self.head, self.head))
+        record = self.record()
+        fixpush.change(self.config["state_dir"], "api", 199, {"offered": record["local"]["patch"], "held": {
+            "why": f"{self.clone} has commits since {self.head[:7]}, the head reviewed", "needs": True, "tree": True,
+            "patch": record["local"]["patch"], "head": self.head, "at": "2026-10-07T09:00:00Z"}})
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "the checkout is clear: told")
+        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
+        self.assertEqual(needsyou.of(self.config, "api", 199), [])
+        self.assertIn("the way you push in this repo", self.told()[0]["text"])
 
-    def test_a_push_git_refuses_leaves_the_checkout_as_it_was(self):
-        """GitHub's answer was old: the push is refused (never forced), the commit undone, the fix staged again."""
+    def pushed_after(self, off):
+        """Your session told, then `off` turns a switch off, then it pushes the work read."""
         self.settle_all()
-        other = os.path.join(self.tmp, "other")
-        git(self.tmp, "clone", "-q", "-b", BRANCH, self.bare, other)
-        with open(os.path.join(other, "NOTES"), "w") as out:
-            out.write("someone else\n")
-        git(other, "add", "NOTES")
-        git(other, "-c", "user.name=o", "-c", "user.email=o@o", "-c", "commit.gpgsign=false", "commit", "-q", "-m",
-            "theirs")
-        git(other, "push", "-q", "origin", BRANCH)
-        moved = self.on_github()
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, f"api #199: not pushed: {pushfixes.MOVED_WHY}"))
-        self.assertEqual(self.on_github(), moved, "their commit stays")
-        self.assertEqual(git(self.clone, "rev-parse", "HEAD"), self.head, "the commit undone")
-        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "the fix staged again")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        off()
+        self.assertTrue(self.seen(self.folded()), "the review moves with it, as for any push of the work read")
+        self.assertNotIn("pushed", fixpush.of(self.config["state_dir"], "api", 199))
+        self.assertEqual(len(self.told()), 1, "only the word to push: no replies to post")
 
-    def test_a_finding_gone_to_you_blocks_the_push_and_is_your_call(self):
+    def test_enable_auto_push_turned_off_between_the_word_and_the_push_keeps_it_yours(self):
+        self.pushed_after(lambda: self.config.update(auto_push={"on": False}))
+
+    def test_the_prs_auto_fix_turned_off_between_the_word_and_the_push_keeps_it_yours(self):
+        self.pushed_after(lambda: autofix.put(self.config, "api", 199, False, "test"))
+
+    def test_a_finding_gone_to_you_blocks_it_and_is_your_call(self):
         settle.settle(self.config["state_dir"], "api", 199, "f1", "agreed", ["at most 3 tries"], T0)
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
         git(self.clone, "add", "src")
@@ -237,9 +303,9 @@ class ThePush(Base):
         code, said, _ = settlefinding.record_verdict(self.config, "api", 199, "f2", "repeated",
                                                      ["Close it here", "The pool closes it"], now=T0)
         self.assertEqual(code, 0, said)
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, "api #199: not pushed: f2 waits for your call on the My PRs card"))
-        self.assertEqual(self.on_github(), self.head)
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "f2 waits for your call on the My PRs card"))
         self.assertEqual([call["id"] for call in needsyou.of(self.config, "api", 199)], ["f2"])
         self.assertEqual(self.notified(), ["api #199 needs your call: f2: a position repeated"])
         needsyou.announce(self.config, "api", 199)
@@ -251,42 +317,22 @@ class ThePush(Base):
         self.assertEqual(logged, ["config changed: auto_push of api #199: true → false (test)"])
         self.settle_all()
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual(code, 1)
-        self.assertIn("its Auto-fix or its Auto-push is off", said)
         self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py")
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         self.assertEqual((card["on"], card["ready"]), (False, False))
 
-    def test_enable_auto_push_off_keeps_the_fixes_staged_and_push_fixes_refuses(self):
-        """Item: "Push by itself is Auto-push, with Enable Auto-push next to the My PRs title." Off, with the PR's own
-        Auto-push on: your session is not told, push-fixes refuses and says where to turn it on, the fixes stay
-        staged ("all agreed · ready to push") and the card shows no Auto-push."""
+    def test_enable_auto_push_off_keeps_the_fixes_staged_and_tells_nobody(self):
+        """Off, with the PR's own Auto-push on: your session is not told, the fixes stay staged ("all agreed · ready to
+        push") and the card shows no Auto-push."""
         self.settle_all()
         self.config["auto_push"] = {"on": False}
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
-        self.assertEqual([one for one in thread.of(self.config["state_dir"], "api", 199).get("log") or []
-                          if one["kind"] == thread.PUSH], [], "your session is not told to push")
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual((code, said), (1, "api #199: not pushed: Push is off, in My PRs' flow under its title, "
-                                           "so the push is your user's"))
-        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
-        self.assertEqual(self.on_github(), self.head, "nothing pushed")
+        self.assertEqual(self.told(), [], "your session is not told to push")
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         self.assertEqual((card["on"], card["ready"]), (None, False), "no switch on the card")
         debates = settle.card(self.record()["findings"], settle.of(self.config["state_dir"], "api", 199))
         self.assertEqual(pushfixes.top(debates, card)["top"], "all agreed · ready to push")
         self.assertFalse(pushfixes.active(self.config, "api", 199), "the hook and the threads say your push")
-
-    def test_a_push_refused_while_enable_auto_push_was_off_is_told_again_once_it_is_on(self):
-        self.settle_all()
-        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
-        self.config["auto_push"] = {"on": False}
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0)[0], 1)
-        self.config["auto_push"] = {"on": True}
-        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "your session is told the command again")
-        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "once")
-        self.assertIs(fixpush.on(self.config["state_dir"], "api", 199), True, "its own Auto-push as it was")
 
     def test_enable_auto_push_on_again_brings_back_each_pr_s_own(self):
         """Off leaves fixpush.json as it was; on again, a PR whose own Auto-push you turned off shows it off, and one
@@ -302,18 +348,22 @@ class ThePush(Base):
         self.config.pop("auto_push")
         self.assertIs(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"], True, "on by default")
 
-    def test_the_review_s_window_may_not_push(self):
-        with mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": "1"}), \
-                mock.patch.object(sys, "argv", ["pushfixes.py", "api", "199"]):
-            with self.assertRaises(SystemExit) as stopped:
-                pushfixes.main()
-        self.assertIn("not the review's", str(stopped.exception))
+    def test_push_fixes_writes_nothing_and_says_to_push_your_own_way(self):
+        """A session told before this release may still run it: no commit, no push, exit 0."""
+        self.settle_all()
+        kept = fixpush.read(self.config["state_dir"])
+        done = subprocess.run([sys.executable, "-B", os.path.join(REPO, "bin", "pushfixes.py"), "api", "199"],
+                              capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, fixpush.gone("api", 199)))
+        self.assertIn("the way you push in this repo", done.stdout)
+        self.assertEqual((git(self.clone, "rev-parse", "HEAD"), self.on_github()), (self.head, self.head))
+        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
+        self.assertEqual(fixpush.read(self.config["state_dir"]), kept)
 
 
 class Comments(Base):
     """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to
-    post." The maintainer, on a PR whose session fixed two of four comments and asked about two: "why isn't this
-    auto-fixing". lena's open comment c5 on src/db.py:9, read by the check."""
+    post." lena's open comment c5 on src/db.py:9, read by the check."""
 
     def setUp(self):
         super().setUp()
@@ -327,43 +377,142 @@ class Comments(Base):
                                        "by": "lena", "answered": False, "comments": [{
                                            "id": 5, "by": "lena", "at": "2026-10-07T09:00:00Z", "url": url,
                                            "text": "The connection leaks here too.", "mine": False}]}]}}, out)
+        self.posts = []
+        self.host = Host(clock=lambda: T0, config=lambda: self.config, notify=lambda *args, **kw: None,
+                         github=SimpleNamespace(gh=lambda host, *args, **kw: self.posts.append(args) or {}),
+                         log=lambda state_dir, line: None)
 
-    def test_auto_push_waits_for_the_comment_then_pushes_its_fix_with_the_findings(self):
+    def fix_the_comment(self, state="fixed", reply="Closed it with a with block."):
+        """Your session's word on c5 (its fix staged with f1's), then the review reads the local work again."""
         self.settle_all()
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
-                         (1, "api #199: not pushed: c5 waits for your session's word"))
         self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
         git(self.clone, "add", "src")
         later = datetime.now(timezone.utc) + timedelta(hours=1)   # after the review's read in settle_all()
+        code, said = commentreport.report(self.config, "api", 199, "c5", state, "closes the connection",
+                                          reply=reply, now=later)
+        self.assertEqual(code, 0, said)
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+
+    def test_auto_push_waits_for_the_comment_then_your_push_carries_its_fix_with_the_findings(self):
+        self.settle_all()
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "c5 waits for your session's word"))
+        self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
         code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closes the connection",
                                           reply="Closed it with a with block.", now=later)
         self.assertEqual((code, said), (0, "c5: fixed, staged · on its My PRs card; the review reads your local work "
-                                           "again; your reply waits there for your user's Post"))
-        [told] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.REVIEW]
-        self.assertTrue(told["text"].startswith("fixed locally c5, lena's comment on GitHub at src/db.py:9"), told)
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
-                         (1, "api #199: not pushed: c5 waits for the review to read the fix"))
+                                           "again; pr-watch tells you to post your reply once your push is seen"))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "c5 waits for the review to read the fix"))
         with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
             code, text = localreview.read(self.config, "api", 199)   # the review reads the local work again
         self.assertEqual(code, 0, text)
-        code, said = pushfixes.run(self.config, "api", 199, now=T0)
-        self.assertEqual(code, 0, said)
-        sha = git(self.clone, "rev-parse", "HEAD")
-        self.assertEqual(said, f"api #199: pushed {sha[:7]} to {BRANCH} · fixes f1, c5")
-        self.assertEqual(git(self.clone, "diff", "--name-only", self.head, sha), "src/db.py\nsrc/retry.py")
-        self.assertEqual(git(self.clone, "log", "-1", "--format=%B", sha),
-                         "ABC-12 Review fixes: f1, c5\n\nf1: at most 3 tries\nc5: lena at src/db.py:9: closes the "
-                         "connection")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        [told] = self.told()
+        self.assertEqual(told["ids"], ["f1", "c5"])
+        self.assertIn("- f1: at most 3 tries\n- c5: lena at src/db.py:9: closes the connection", told["text"])
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["ids"], ["f1", "c5"])
         [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
         self.assertEqual((shown["said"]["state"], shown["said"]["pushed"], shown["answered"]), ("fixed", sha, False),
-                         "pushed; its reply still waits for your Post")
+                         "pushed; its reply not posted yet")
+
+    def test_after_the_push_your_session_posts_the_replies_once_through_posts_path(self):
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        replies = [one for one in self.told() if "post-replies" in one["text"]]
+        self.assertEqual(len(replies), 1, "told once")
+        self.assertEqual(replies[0]["ids"], ["c5"])
+        self.assertIn(f"pr-watch saw your push {sha[:7]}", replies[0]["text"])
+        self.assertIn(devtell.ctl("post-replies", "api", 199), replies[0]["text"])
+        self.assertIn("Never resolve a thread", replies[0]["text"])
+        localreview.record_at(self.config, self.repo, 199, sha, self.record())   # the card reads it again
+        self.assertEqual(len([one for one in self.told() if "post-replies" in one["text"]]), 1, "still once")
+        code, said = postreplies.run(self.config, "api", 199, host=self.host)
+        self.assertEqual((code, said), (0, "c5: api#199: your reply to lena is posted on GitHub"))
+        [call] = self.posts
+        self.assertIn("thread=T5", call)
+        self.assertIn("body=Closed it with a with block.", call)
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertTrue(shown["said"]["posted"])
+        self.assertTrue(shown["answered"], "answered at once")
+        self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host)[0], 0)
+        self.assertEqual(len(self.posts), 1, "posted once")
+
+    def test_a_not_changed_reply_keeps_post(self):
+        self.settle_all()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it",
+                                          reply="The pool closes it, so it stays.", now=later)
+        self.assertEqual(code, 0, said)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        self.assertEqual([one for one in self.told() if "post-replies" in one["text"]], [], "not in a message")
+        self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host),
+                         (0, "api #199: no reply to post: none drafted to a comment a push of yours fixed"))
+        self.assertEqual(self.posts, [])
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertNotIn("posted", shown["said"], "it waits for your Post")
+
+    def test_a_comment_said_fixed_after_the_reviews_read_is_not_counted_as_pushed(self):
+        self.settle_all()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it", now=later)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closed it after all",
+                                          reply="Closed it.", now=later + timedelta(minutes=5))
+        self.assertEqual(code, 0, said)
+        sha = self.folded()                               # the push of the work read: c5's fix is not in it
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["ids"], ["f1"])
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertNotIn("pushed", shown["said"])
+        self.assertEqual([one for one in self.told() if "post-replies" in one["text"]], [], "no reply to post")
+
+    def test_a_reply_github_refuses_comes_back_for_post(self):
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertTrue(self.seen(self.folded()))
+
+        def refused(host, *args, **kw):
+            raise RuntimeError("HTTP 422: Unprocessable Entity")
+        self.host.github = SimpleNamespace(gh=refused)
+        code, said = postreplies.run(self.config, "api", 199, host=self.host)
+        self.assertEqual(code, 1)
+        self.assertTrue(said.startswith("c5: Not posted: "), said)
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertNotIn("posted", shown["said"], "the draft is back: Post on the card, or post-replies again")
+        self.assertFalse(shown["answered"])
+
+    def test_with_auto_push_off_post_stays_yours(self):
+        self.fix_the_comment()
+        fixpush.put(self.config["state_dir"], "api", 199, False, "test", lambda line: None)
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(self.told(), [], "no push and no replies told")
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertNotIn("pushed", shown["said"], "the card's Post shows as before: the fix is on GitHub")
+        self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host),
+                         (1, "api #199: not posted: its Auto-push is off on its My PRs card, so Post on its My PRs "
+                             "card is your user's"))
+        self.assertEqual(self.posts, [])
 
     def test_a_comment_left_to_you_is_a_call_and_holds_the_push(self):
         self.settle_all()
         code, said = commentreport.report(self.config, "api", 199, "c5", "your call", "it asks for a new pool")
         self.assertEqual((code, said), (0, "c5: your user's call · on its My PRs card, as needs your call"))
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0),
-                         (1, "api #199: not pushed: c5 waits for your call on the My PRs card"))
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "c5 waits for your call on the My PRs card"))
         self.assertEqual([call["id"] for call in needsyou.of(self.config, "api", 199)], ["c5"])
         self.assertEqual([call["id"] for call in needsyou.of(self.config, "api", 199, current=False)], ["c5"],
                          "a comment's call counts also while the private review is of an older head")
@@ -379,29 +528,33 @@ class Comments(Base):
             self.assertEqual(commentreport.report(self.config, "api", 199, *args), (1, why))
         self.assertEqual(teamcomments.words(self.config["state_dir"]), {})
 
-    def test_the_reviews_window_may_not_say_it_and_a_reply_needs_its_text(self):
-        script = os.path.join(REPO, "bin", "commentreport.py")
-        run = lambda *args, **env: subprocess.run([sys.executable, "-B", script, *args], capture_output=True,  # noqa: E731
-                                                  text=True, env=dict(os.environ, **env))
-        done = run("api", "199", "c5", "fixed", "why", "--reply")
+    def test_the_reviews_window_may_not_say_it_nor_post_the_replies_and_a_reply_needs_its_text(self):
+        def run(name, *args, **env):
+            return subprocess.run([sys.executable, "-B", os.path.join(REPO, "bin", name), *args], capture_output=True,
+                                  text=True, env=dict(os.environ, **env))
+        done = run("commentreport.py", "api", "199", "c5", "fixed", "why", "--reply")
         self.assertEqual(done.returncode, 1)
         self.assertIn("commentreport.py <repo> <pr> <c-id>", done.stderr, "--reply with no text: the usage")
-        done = run("api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="1")
+        done = run("commentreport.py", "api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="1")
         self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the word on a teammate's comment is the "
                                                                      "session's on the PR's branch, not the review's"))
+        done = run("postreplies.py", "api", "199", PR_WATCH_BACKGROUND="1")
+        self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the replies are the session's on the "
+                                                                     "PR's branch, not the review's"))
 
 
 class TheOffer(Base):
 
-    def test_all_settled_your_session_is_told_the_one_command_once(self):
+    def test_all_settled_your_session_is_told_once_with_no_commit_message_or_git_command(self):
         self.settle_all()
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "once per work read")
-        told = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["kind"] == thread.PUSH]
-        self.assertEqual(len(told), 1)
-        self.assertEqual((told[0]["to"], told[0]["ids"]), (thread.YOU, ["f1"]))
-        self.assertIn("push-fixes api 199", told[0]["text"])
-        self.assertIn("never a force push", told[0]["text"])
+        [told] = self.told()
+        self.assertEqual(told["ids"], ["f1"])
+        self.assertIn("the way you push in this repo", told["text"])
+        self.assertIn("- f1: at most 3 tries", told["text"])
+        for word in ("push-fixes", "git ", "Review fixes", "--force", "commit -", "ABC-12"):
+            self.assertNotIn(word, told["text"])
         card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
         self.assertEqual((card["on"], card["ready"]), (True, True))
         debates = settle.card(self.record()["findings"], settle.of(self.config["state_dir"], "api", 199))
@@ -413,19 +566,7 @@ class TheOffer(Base):
     def test_the_threads_turn_offers_it(self):
         self.settle_all()
         threadcarry.due(self.config, T0, start=lambda *args: None, found=[])
-        self.assertEqual([one["kind"] for one in thread.of(self.config["state_dir"], "api", 199)["log"]
-                          if one["kind"] == thread.PUSH], [thread.PUSH])
-
-    def test_a_hold_in_your_checkout_cleared_tells_your_session_again(self):
-        self.settle_all()
-        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
-        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))
-        self.assertEqual(pushfixes.run(self.config, "api", 199, now=T0)[0], 1)
-        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "still in the way: nothing again")
-        self.write("src/db.py", DB)                       # you put your change away
-        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0), "clear: your session is told again")
-        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
-        self.assertEqual(needsyou.of(self.config, "api", 199), [], "nothing waits for your call any more")
+        self.assertEqual(len(self.told()), 1)
 
     def test_auto_push_turned_on_again_tells_your_session_again(self):
         self.settle_all()
@@ -440,15 +581,37 @@ class TheOffer(Base):
         presence.start()
         self.addCleanup(presence.stop)
         heard = threadhint.line(self.config, "s9", self.clone, now=T0)
-        self.assertIn("push-fixes api 199", heard)
+        self.assertIn("the way you push in this repo", heard)
+        self.assertNotIn("push-fixes", heard)
         self.assertTrue(heard.endswith(threadhint.FROM))
         self.assertEqual(threadhint.line(self.config, "s9", self.clone, now=T0), "", "once per work read")
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["offered"], self.record()["local"]["patch"],
+                         "its push is the one pr-watch asked for")
+
+    def test_the_hook_looks_at_the_checkout_only_until_your_session_was_told(self):
+        """Told, your session rebases on main before it pushes: no hold, no call, no git at each prompt."""
+        self.settle_all()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, main's change\n"))
+        with mock.patch("presence.messaging", return_value=False), \
+                mock.patch.object(pushfixes, "check_tree", side_effect=AssertionError("no look at the checkout")):
+            heard = threadhint.line(self.config, "s9", self.clone, now=T0)
+        self.assertIn("the way you push in this repo", heard, "a session pr-watch's messages do not reach hears it")
+        self.assertIsNone(pushfixes.held_now(self.config, "api", 199, self.record()))
+        self.assertEqual(needsyou.of(self.config, "api", 199), [])
+
+    def test_the_hook_holds_it_too_while_changes_are_in_the_way(self):
+        self.settle_all()
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, a change of mine\n"))
+        with mock.patch("presence.messaging", return_value=False):
+            self.assertEqual(threadhint.line(self.config, "s9", self.clone, now=T0), "")
+        self.assertTrue(pushfixes.held_now(self.config, "api", 199, self.record()))
 
     def test_the_hook_s_findings_say_who_pushes(self):
         with mock.patch("presence.messaging", return_value=False):
             heard = threadhint.line(self.config, "s9", self.clone, now=T0)
         self.assertIn("f1 · src/retry.py:42", heard)
-        self.assertIn("pr-watch tells you the one command", heard)
+        self.assertIn("pr-watch tells you to push them, the way you push in this repo", heard)
         self.assertNotIn("never commit, never push", heard)
 
     def test_nothing_is_offered_while_something_is_open(self):
@@ -465,23 +628,34 @@ class Words(unittest.TestCase):
 
     def test_your_session_hears_who_pushes(self):
         self.assertTrue(findingwords.ask(True).endswith("never commit, never push."))
-        self.assertIn("pr-watch tells you the one command", findingwords.ask(True, push=True))
+        self.assertIn("pr-watch tells you to push them", findingwords.ask(True, push=True))
         self.assertNotIn("never commit, never push", findingwords.ask(True, push=True))
         self.assertEqual(findingwords.ask(False, push=True), findingwords.ASK[False], "Auto-fix off: nothing is fixed")
         text = devtell.first("api", 199, {"head": "1" * 40, "findings": [{"id": "f1", "problem": "x", "mark": ""}]},
                              BRANCH, True, push=True)
-        self.assertIn("pr-watch tells you the one command", text)
+        self.assertIn("pr-watch tells you to push them", text)
 
-    def test_the_commit_message_names_the_ticket_and_each_fix(self):
-        self.assertEqual(fixpush.message("ABC-12", [("f1", "at most 3 tries"), ("f3", "x" * 100)]),
-                         "ABC-12 Review fixes: f1, f3\n\nf1: at most 3 tries\nf3: " + "x" * 71 + "…")
-        self.assertEqual(fixpush.message("", [("f1", "a\nb")]), "Review fixes: f1\n\nf1: a")
+    def test_a_teammates_comment_says_who_posts_the_reply(self):
+        message = {"kind": thread.COMMENT, "who": "lena on GitHub", "text": "c5 · src/db.py:9 · x"}
+        mine = devtell.carried("api", 199, BRANCH, [message], True, push=False)
+        self.assertIn("never commit, never push.", mine)
+        self.assertIn("your user posts it with one click on the My PRs card", mine)
+        pushes = devtell.carried("api", 199, BRANCH, [message], True, push=True)
+        self.assertIn("do not commit or push yet", pushes)
+        self.assertIn("once your push is seen, pr-watch tells you to post the replies of the comments it fixed", pushes)
+        self.assertNotIn("Never answer or resolve the comment on GitHub yourself", pushes)
+
+    def test_the_offer_names_each_fix_in_a_few_words(self):
+        said = fixpush.offer([("f1", "at most 3 tries"), ("f3", "x" * 100 + "\nmore")])
+        self.assertIn("- f1: at most 3 tries\n- f3: " + "x" * 71 + "…\n", said)
+        self.assertNotIn("more", said, "a fix's first line only")
 
     def test_the_switch_is_on_by_default_and_explained(self):
         import switchhelp
         self.assertIn("pr_auto_push", switchhelp.words())
         self.assertTrue(switchhelp.words()["pr_auto_push"]["text"].endswith("On by default."))
         self.assertEqual(switchhelp.words()["pr_auto_push"]["name"], "Auto-push for this PR")
+        self.assertIn("the way it pushes in this repo", switchhelp.words()["pr_auto_push"]["text"])
 
     def test_enable_auto_push_is_on_by_default_explained_and_flipped_like_the_others(self):
         import setup
@@ -505,13 +679,15 @@ class Words(unittest.TestCase):
                           for more in ({}, {"auto_push": {"on": False}}, {"auto_push": {"on": True}})],
                          [{"on": True}, {"on": False}, {"on": True}], "Settings' Save keeps it, on by default")
 
-    def test_no_push_by_itself_left_in_the_page_the_help_or_the_tour(self):
+    def test_no_page_help_or_doc_says_push_by_itself_or_that_pr_watch_commits_the_fixes(self):
         import switchhelp
         sources = ["dashboard/index.html", "dashboard/ui/autofix/autofix.js", "bin/switchhelp.py",
                    "docs/using/my-prs/README.md", "README.md"]
         for path in sources:
             with open(os.path.join(REPO, path), encoding="utf-8") as source, self.subTest(path=path):
-                self.assertNotIn("push by itself", source.read().lower())
+                text = source.read().lower()
+                for words in ("push by itself", "never a force push", "review fixes:"):
+                    self.assertNotIn(words, text)
         self.assertNotIn("push by itself", json.dumps(switchhelp.words()).lower())
 
 

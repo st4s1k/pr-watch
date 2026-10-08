@@ -9,7 +9,7 @@ same for all its PRs (bin/ticketsession.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
-  a PR whose findings are all settled, with its Auto-push on, gets the one command that pushes them
+  a PR whose findings are all settled, with its Auto-push on, tells your side to push them its own way
   (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
   Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).
@@ -79,7 +79,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
     try:
         devtell.settle(config, now)
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
-        for key in autofix.read(config):                  # all settled: the push's one command goes to your side
+        for key in autofix.read(config):                  # all settled: your side is told to push them
             pushfixes.offer(config, *thread.pr_of(key), now)
         teamcarry.due(config, now, takes)                 # a teammate's new comment: to your side, Auto-fix on
         fixing, tells, threads = autofix.read(config), devtell.read(config), thread.read(config["state_dir"])

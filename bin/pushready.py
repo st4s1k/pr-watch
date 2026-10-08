@@ -1,9 +1,9 @@
-"""What Auto-push waits for (bin/pushfixes.py): the review's read of your local work at the head it reviewed, every
-finding of the PR's private review settled (fixed locally and checked by the review, or agreed not a problem; none
-gone to you: bin/settle/) and every teammate's open comment settled by your session's word (bin/teamcomments/:
-fixed, or not changed; none your call, none with no word), each comment's fix read by the review after your session
-said it. settled() gives the ids the push carries (the findings fixed locally, then the comments fixed) or why not;
-fixes() gives each its few words for the commit."""
+"""What Auto-push waits for before your session is told to push (bin/pushfixes.py): the review's read of your local
+work at the head it reviewed, every finding of the PR's private review settled (fixed locally and checked by the
+review, or agreed not a problem; none gone to you: bin/settle/) and every teammate's open comment settled by your
+session's word (bin/teamcomments/: fixed, or not changed; none your call, none with no word), each comment's fix read
+by the review after your session said it. settled() gives the ids the push carries (the findings fixed locally, then
+the comments fixed) or why not; fixes() gives each its few words for that message."""
 import os
 import sys
 
@@ -44,8 +44,8 @@ def settled(config, repo_name, number, record):
 
 
 def fixes(config, repo_name, number, record, ids):
-    """[(id, its few words)] for the commit: a finding's agreed fix (else its problem), a comment's who, where and
-    why."""
+    """[(id, its few words)] for the message to your session: a finding's agreed fix (else its problem), a comment's
+    who, where and why."""
     state_dir = config["state_dir"]
     entries, said = settle.of(state_dir, repo_name, number), teamcomments.fixes(state_dir, repo_name, number)
     problems = {str(item.get("id")): item.get("problem") for item in record.get("findings") or []

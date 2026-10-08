@@ -22,7 +22,7 @@ READ_IT = ("fixed locally {label}, {by}'s comment on GitHub at {place} (not one 
 
 def ask_review(config, repo_name, number, now):
     """Each comment your session said fixed on the head the PR's private review is at, the review not asked yet at
-    that head: told to the review as "fixed locally", so it reads the local work before Auto-push pushes it (a word
+    that head: told to the review as "fixed locally", so it reads the local work before your session pushes it (a word
     said while the review was behind waits for it to reach that head). Returns how many."""
     review, key = selfreview.read(config, repo_name, number) or {}, thread.key_of(repo_name, number)
     asks = teamcomments.unasked(config["state_dir"], repo_name, number, review.get("head")) if review else []

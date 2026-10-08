@@ -1322,7 +1322,7 @@ class Pages(unittest.TestCase):
         self.assertIn("f3 · src/db.py:9\nThe connection leaks.", sent)
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
-        self.assertIn("never commit or push yourself", sent, "Auto-push is on by default")
+        self.assertIn("do not commit or push yet", sent, "Auto-push is on by default")
         page.wait("/^sent to API-12 at \\d\\d:\\d\\d$/.test("
                   "(document.querySelector('.minecard .fixsent') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))

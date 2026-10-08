@@ -85,8 +85,9 @@ class TeamCarry(unittest.TestCase):
         self.assertIn("a teammate's comment on the PR, not one of the review's findings", text)
         self.assertIn("comment api 199 <c-id> fixed|\"your call\"|\"not changed\" \"<why, one line>\" --reply", text,
                       "the one command that says what it did with each comment")
-        self.assertIn("your user posts it with one click on the My PRs card. Never answer or resolve the comment on "
-                      "GitHub yourself.", text)
+        self.assertIn("The reply is a draft: once your push is seen, pr-watch tells you to post the replies of the "
+                      "comments it fixed; any other waits for your user's click", text, "Auto-push is on by default")
+        self.assertIn("do not commit or push yet", text)
         self.assertNotIn("reply api 199", text, "pr-watch's reply command is for its own findings")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199)), {},
                          "no reply under a finding")

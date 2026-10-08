@@ -78,7 +78,17 @@ def fixes(state_dir, repo_name, number):
             for thread, _, word in threads(state_dir, repo_name, number) if word.get("state") == said.FIXED}
 
 
+def replies(state_dir, repo_name, number):
+    """[thread] said fixed, its fix carried by a push your session was told to make, whose drafted reply is not posted
+    yet nor answered on GitHub: what your session posts after that push (bin/postreplies.py). A "not changed" reply
+    is never one: a no to a teammate waits for your Post."""
+    return [thread for thread, _, word in threads(state_dir, repo_name, number)
+            if word.get("state") == said.FIXED and word.get("pushed") and word.get("reply")
+            and is_open(thread, None, word)]
+
+
 def pushed(state_dir, repo_name, number, labels, sha):
-    """Auto-push's commit `sha` carried the fixes of these labels (a finding's ids among them are left alone)."""
+    """The push `sha` your session was told to make carried the fixes of these labels (a finding's ids among them are
+    left alone)."""
     ids = [thread["id"] for thread, _, _ in threads(state_dir, repo_name, number) if read.label(thread) in labels]
     said.pushed(state_dir, f"{repo_name}#{int(number)}", ids, sha)

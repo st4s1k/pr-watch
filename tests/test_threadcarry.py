@@ -144,7 +144,7 @@ class Carry(unittest.TestCase):
                                         "1111111."), text)
         self.assertIn("f1 · src/retry.py:42\nThe retry never stops.", text)
         self.assertIn("run the repo's tests, stage what you changed (git add)", text)
-        self.assertIn("never commit or push yourself: once every finding is settled, pr-watch tells you the one command",
+        self.assertIn("do not commit or push yet: once every finding is settled, pr-watch tells you to push them",
                       text, "Auto-push is on by default")
         self.assertIn(f"Answer each finding with one command: {devtell.command('api', 199)} <id>", text)
         self.assertEqual(devtell.command("api", 199), f"{shlex.quote(devtell.CTL)} reply api 199")

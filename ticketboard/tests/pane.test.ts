@@ -195,3 +195,17 @@ test('loading the architecture skill marks that step at once, before WORK.md say
   await $.skill.prompt({ skill: 'verify-changes', text: 'Not a planning step.' })
   expect(saved.get('planned')).toEqual({ 'ABC-100': ['Architecture'] })
 })
+
+test('Refresh in the stories view reads again and says so while it reads', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  const ui = await opened($)
+  await ui.press({ key: 'view-stories' })
+  await clock.advance(3000)
+  const before = calls.runs.length
+  await ui.press({ key: 'refresh' })                          // the press waits for its read
+  expect(calls.runs.length).toBeGreaterThan(before)
+  await hasNot(ui, ' refreshing')
+  await has(ui, /acme-invoices · branches and story folders/)
+  const reading = board({ ...BOARD, stories: [] } as never, 95, [], '', { view: 'stories', checking: true })
+  expect(said(allRows(reading)[0])).toMatch(/^Stories +refreshing$/)          // while it reads
+})

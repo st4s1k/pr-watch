@@ -160,6 +160,7 @@ async function press($: EngineInterface, what: string) {
   }
   if (what.startsWith('pick:') || what === 'follow-branch') return pick($, what.startsWith('pick:') ? what.slice(5) : '')
   if (what === 'refresh') {
+    board.checking = true; $.ui.invalidate('ui.render')   // seen at once, before a read under way ends
     if (board.inflight) await board.inflight   // a local read now would not ask GitHub
     await schedule($)
     await refresh($, true)

@@ -27,11 +27,13 @@ export function startingNodes(key: string, w: number): BoardNode[] {
   ])]
 }
 
-export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean): BoardNode[] {
+export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, showClosed: boolean, checking = false): BoardNode[] {
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
-  const rows: Row[] = [{ key: 'st-h', segs: spread([label('Stories', 11)], [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })], w) }]
+  // While Refresh reads, the corner says so, as the story card's does (the maintainer, 2026-10-08: "no reaction from it")
+  const corner = checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : [T(fit(`${data.service} · branches and story folders`, w - 12), { d: true })]
+  const rows: Row[] = [{ key: 'st-h', segs: spread([label('Stories', 11)], corner, w) }]
   const tags = (s: StoryRow) => [s.this ? 'this branch' : '', s.sessions.join(', ')].filter(Boolean).join(' · ')
   const keyW = Math.max(7, ...all.map((s) => s.key.length)) + 2
   const statusW = Math.min(14, Math.max(0, ...all.map((s) => s.status.length)))

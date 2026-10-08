@@ -857,9 +857,21 @@ shipped is in `CHANGELOG.md`.
   next check, once; a push starts again. A failure that is not GitHub's answer (the network, GitHub down, the rate
   limit, the login) counts no try: an error record, and the next check tries again. A merge is one line in Activity ("merged #73 · squash") and one
   notification. While Merge is on, each card says "merges when approved and green" or what it waits for. The
-  settings.log line names it "Merge switch".
+  settings.log line names it "Merge switch". Only a head current with main merges: in a repo without a Stale main
+  check, a PR behind main waits ("waits: behind main"), one not compared with main yet waits too, and an updated
+  head waits for its own green checks; where the repo has that check, the check decides. One PR merges per repo
+  at a check: main moved, so the others wait for the next check, which compares them with it.
   Why: the maintainer (2026-10-07): "to mineheader flow add Merge toggle", "merge only into main, never into another
-  branch", and "lgtm" to PR Watch merging by itself: GitHub's own auto-merge is off in the team's repos.
+  branch", and "lgtm" to PR Watch merging by itself: GitHub's own auto-merge is off in the team's repos. Current
+  with main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict, since a PR merged
+  just before it still called that method.
+- **A private review never turns "this works once another service ships" into "Do not merge".** It says it once,
+  as a heads-up in its summary: which service must ship what. Never as a finding: an open finding holds Merge. "Do
+  not merge" stays for what the merge itself breaks: the build, data, a contract. A rule in the pr-review skill's
+  private mode.
+  Why: the maintainer (2026-10-03), when a private review turned "deploy after the other service sends `result`"
+  into "Do not merge before": "not a hard blocker, just an inter service communication hiccup"; where a merge to
+  main deploys by itself, holding it holds the deploy for nothing. Queued 2026-10-08 ("queue 123").
 - **Rebase now and Rebase all behind ask first; the automatic rebase never asks.** The question, in the Shut down
   dialog's technical layout, says what the push does (branch, head, --force-with-lease), main and how far behind, that
   CI reruns, the approvals that may drop, the check; Cancel has the focus, Rebase is red; the panel asks in its rows.

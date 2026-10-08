@@ -21,11 +21,12 @@ MERGE = ("pr", "merge")
 
 
 def ready(number=73, **changes):
-    """A PR of yours into main with nothing to wait for: approved, green, mergeable, nothing open on its card."""
+    """A PR of yours into main with nothing to wait for: approved, green, mergeable, current with main (the compare
+    says it lacks none of main's commits), nothing open on its card."""
     return dict({"number": number, "head": HEAD, "title": "Add the export", "url": f"https://github.com/acme/api/pull/{number}",
                  "base": "main", "draft": False, "reviewDecision": "APPROVED", "ci": {"state": "green"}, "staleMain": None,
                  "mergeable": "MERGEABLE", "findings": 0, "calls": 0, "comments": 0, "reviewing": False,
-                 "rebased": False}, **changes)
+                 "rebased": False, "behind": 0}, **changes)
 
 
 class Waits(unittest.TestCase):
@@ -54,17 +55,28 @@ class Waits(unittest.TestCase):
             ({"reviewDecision": None}, "waits for an approval"),
             ({"mergeable": "CONFLICTING"}, "waits: it conflicts with main"),
             ({"staleMain": {"state": "red"}}, "waits: Stale main, update the branch"),
+            ({"behind": 2, "ci": {"state": "red"}}, "waits: behind main"),
             ({"ci": {"state": "red"}}, "waits: a check failed"),
             ({"ci": {"state": "amber"}}, "waits: a check failed"),
             ({"ci": {"state": "running"}}, "waits for checks"),
             ({"ci": {"state": "none"}}, "waits for checks"),
             ({"rebased": True}, "waits for checks"),
+            ({"rebased": True, "behind": 3}, "waits for checks"),
             ({"staleMain": {"state": "pending"}}, "waits for checks"),
+            ({"behind": None}, "waits for a compare with main"),
             ({"mergeable": "UNKNOWN"}, "waits for GitHub to check it merges"),
         ]
         for changes, words in cases:
             with self.subTest(changes=changes):
                 self.assertEqual(api.waits(ready(**changes), "main"), ("waits", words))
+
+    def test_where_the_repo_has_a_stale_main_check_it_decides_not_the_compare(self):
+        """No Stale main check: the compare is what keeps a head that is not current with main from merging (the
+        table's rows above). Where the repo has one, it decides: green is current enough."""
+        green = {"state": "green"}
+        self.assertEqual(api.waits(ready(staleMain=green, behind=3), "main")[0], "ready")
+        self.assertEqual(api.waits(ready(staleMain=green, behind=None), "main")[0], "ready",
+                         "no compare is asked while Stale main is green")
 
 
 class Merge(unittest.TestCase):
@@ -109,12 +121,21 @@ class Merge(unittest.TestCase):
                 self.run_once(kit, ready())
                 self.assertIn("--squash", self.merges(kit)[0])
 
-    def test_a_pr_into_another_branch_a_draft_an_open_finding_or_a_red_check_is_never_merged(self):
+    def test_a_pr_into_another_branch_a_draft_an_open_finding_a_red_check_or_behind_main_is_never_merged(self):
         kit = self.kit()
         lines = self.run_once(kit, ready(71, base="feature/x"), ready(72, draft=True), ready(74, findings=1),
                               ready(75, ci={"state": "red"}), ready(76, comments=1), ready(77, calls=1),
-                              ready(78, reviewDecision="REVIEW_REQUIRED"))
+                              ready(78, reviewDecision="REVIEW_REQUIRED"), ready(79, behind=2),
+                              ready(80, behind=None))
         self.assertEqual((self.merges(kit), lines, kit.messages), ([], [], []))
+
+    def test_one_merge_per_repo_at_a_check_the_others_are_compared_with_the_new_main_at_the_next(self):
+        """#73 and #74 both ready at one read: #74 merged right after #73 would land without #73's commit, unread."""
+        kit = self.kit()
+        self.assertEqual(self.run_once(kit, ready(73), ready(74)), ["api PR 73: merged #73 · squash"])
+        self.assertEqual(self.run_once(kit, ready(74)), ["api PR 74: merged #74 · squash"],
+                         "the next check: compared with the new main, still current")
+        self.assertEqual([words[2] for words in self.merges(kit)], ["73", "74"])
 
     def test_a_refused_merge_says_why_and_is_tried_again_at_the_next_check_once(self):
         refused = RuntimeError("gh pr merge: Pull request acme/api#73 is not mergeable: the base branch policy "
@@ -159,6 +180,7 @@ class Merge(unittest.TestCase):
         self.assertEqual(self.line(kit, ready()), {"kind": "ready", "text": "merges when approved and green"})
         self.assertEqual(self.line(kit, ready(reviewDecision="REVIEW_REQUIRED")), {"kind": "waits", "text": "waits for an approval"})
         self.assertEqual(self.line(kit, ready(base="feature/x")), {"kind": "base", "text": "not merged: its base is feature/x"})
+        self.assertEqual(self.line(kit, ready(behind=4)), {"kind": "waits", "text": "waits: behind main"})
         off = self.kit(on=False)
         self.assertIsNone(self.line(off, ready()))
         self.assertFalse(api.on(off.config()))

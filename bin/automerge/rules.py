@@ -4,7 +4,10 @@ A PR's facts, as its card has them: base, draft, reviewDecision (GitHub's), ci {
 repo's Stale main check left out), staleMain {"state"} or None, mergeable (GitHub's), and what is open on its card:
 findings (its private review's, of its head), local (fixes in your checkout, not pushed), stale (a review of an
 earlier head left some open), calls (what waits for your call), comments (teammates' open threads), reviewing (its
-private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run again)."""
+private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run again), behind
+(how many of main's commits its head lacks, by the check's compare; None: not known). In a repo without a Stale main
+check, behind is what keeps a head that is not current with main from merging: a PR that removes a method can break
+main with no conflict, when a PR merged before it still calls that method."""
 
 READY = "merges when approved and green"
 
@@ -26,9 +29,12 @@ WAITS = (
     (lambda pr: pr.get("reviewDecision") != "APPROVED", lambda pr: "waits for an approval"),
     (lambda pr: pr.get("mergeable") == "CONFLICTING", lambda pr: "waits: it conflicts with main"),
     (lambda pr: ((pr.get("staleMain") or {}).get("state")) == "red", lambda pr: "waits: Stale main, update the branch"),
+    (lambda pr: not pr.get("staleMain") and not pr.get("rebased") and (pr.get("behind") or 0) > 0,
+     lambda pr: "waits: behind main"),                 # rebased at this check: the card still has the old head
     (lambda pr: ((pr.get("ci") or {}).get("state")) in ("red", "amber"), lambda pr: "waits: a check failed"),
     (lambda pr: pr.get("rebased") or ((pr.get("ci") or {}).get("state")) != "green"
      or ((pr.get("staleMain") or {}).get("state")) == "pending", lambda pr: "waits for checks"),
+    (lambda pr: not pr.get("staleMain") and pr.get("behind") is None, lambda pr: "waits for a compare with main"),
     (lambda pr: pr.get("mergeable") != "MERGEABLE", lambda pr: "waits for GitHub to check it merges"),
 )
 

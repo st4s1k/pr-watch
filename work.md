@@ -28,16 +28,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    tokens where the page puts them; a mockup of a part looks like the part. Test: a mock of ui/mergedlist/'s list:
    its title's colour is `--text` and a line is as tall as on the page.
 
-3. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
-   board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
-   was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
-   the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with
-   most; stuck.ts prints it). Expected: one line per lane at its limit, "<lane>: 3 of 3 doctors used, next free at
-   <HH:MM>" (its oldest try in the 12 h plus 12 h); amber while that lane runs, red only while that lane is stopped or
-   stuck. The line goes when a try ages out. Test: tests at 3 of 3 and running: one amber line naming the tests job and
-   17:09; the same lane stopped: red; two lanes at the limit: two lines.
-   Confirmed: "yes, queue it" (2026-10-08, to: "tests job: 3 of 3 doctors used, next free at 17:09", amber while
-   nothing is stuck, red only when that part is stuck).
 
 ## Done
 
@@ -415,3 +405,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   file still waiting in a runner's inbox: when two titles start alike for 40 letters, the second file gets a number (-2,
   -3), so each dropped item really leaves its list. Dropping the same title again keeps the file already waiting instead
   of writing a second one. Live at the next groom; nothing to restart.
+- **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* 567b996: The board's
+  Stuck card now has one line for each lane that used all 3 of the watchdog's doctors in 12 h, as "tests job: 3 of 3
+  doctors used, next free at 17:09" (its oldest try plus 12 h). The line is amber while that lane runs. It is red, with
+  a toast, only while the watchdog would see the lane gone or stuck: not when you turned it off, stopped it, or it is
+  restarting. The line goes when a try ages out, and the Doctors count under Waiting turns red only in the same case.
+  The board and the watchdog now share one lane table and one stuck rule (devboard/hooks/reader/watchlanes.ts and
+  lanehang.ts), so they always agree. Devboard 1.12.3: the board reloads by itself, and the watchdog starts again by
+  itself on its changed files.

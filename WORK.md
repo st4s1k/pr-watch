@@ -114,6 +114,19 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 18. **A new finding can take the id of a fixed one, and the fixed one's talk shows under it.** *(S · bug)* Found by the review of "The review cannot answer your session about a finding it has already recorded as fixed." (2026-10-09). Where: merge() in bin/selfreview.py counts the ids taken (`used`) from the earlier record's "findings" only, not its "fixed". Example: f2, the highest id, is fixed; the next pass names its new finding f2, and the replies about the old f2 in talk.json show under the new one on the card and count as its thread. bin/localreview.py already counts both lists. Fix: `used` also counts the ids in the earlier record's "fixed". Test: a record whose highest id f2 sits in "fixed", then a pass with one new finding: the new finding is f3.
 
+19. **What's new wraps long words inside the dialog: a test name breaks onto the next line, no sideways scroll.** *(S · bug)*
+    The maintainer (2026-10-09), on What's new for v1.122.23 and its Earlier releases: "would be nice to wrap words
+    here, fixed popup width afterall", "everything is great except the wrapping, I don't want vertical scrolling,
+    it's weird how it wraps" (the sideways scroll: their third picture shows the text moved left, cut). A note's
+    code span (`test_a_features_file_runs_its_own_tests_its_older_module_those_that_import_it_and_the_guards`) has no
+    place to break, and the note's text is a flex item of `.entry li` (ui/whatsnew/whatsnew.css) with min-width auto,
+    so the line grows past the dialog: a sideways scrollbar, each line of that note cut on the right. Expected: the
+    dialog keeps its width; a note's text wraps inside it and a long code span breaks anywhere (min-width: 0 on the
+    text, overflow-wrap: anywhere on its code); no sideways scroll in What's new, Earlier releases or the update
+    dialog. Its height stays as today: it grows, then scrolls up and down. Tests: a release note with a 90-character
+    code span in What's new and in Earlier releases: the dialog's scrollWidth equals its clientWidth and the span's
+    box stays inside the note.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

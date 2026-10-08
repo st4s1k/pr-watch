@@ -78,7 +78,36 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-8. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+8. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+   the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
+   gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
+   its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
+   "ok let's try this". Where: devboard/hooks/components/Usage.tsx (the wide card; UsageLine and GateLine, the calm
+   one-line view, stay). Expected, at the card's width (35 columns here):
+
+   ```
+   USAGE
+   5-hour window   44 % · resets 01:49
+   ━━━━━━━━━━━━━━━────────────────────
+
+   Week            44 % · 16 % ahead
+   ━━━━━━━━━━┃━━━━──┇─────────────────
+   ┃ calendar 28 % · resets Mon 07:59
+   ┇ pause 53 % · gate [on] 25 % ▲▼
+     no pause from Sun 19:59
+   ```
+
+   The title is "Usage". The 5-hour line and bar as today, first. The week's line in the same shape, its % in the same
+   column as the window's, then its pace in the week tone ("16 % ahead", "on pace", "3 % behind"; ≈ before an
+   estimate as today); its bar as thin as the window's, with the calendar ┃ and the pause ┇ marks on it. Under it, grey
+   lines, each led by the mark it names: the calendar and when the week resets (weekday and time, no date); where
+   builds pause and the gate's box (gatebox.tsx, as today: switch, points, ▲ ▼); from when nothing pauses. Gate off:
+   "┇ gate [off] · builds never pause", no "no pause" line; gate_free: its words on the last line. Gone: the separate
+   legend (━ used, ┃ calendar on their own lines), the "Resets" and "Gate" rows with values at both edges. A line
+   that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
+   card drops the last parts, never wraps.
+
+9. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The test of the app's plugged-in features knows Merge's settings
+- **Fixed** Nothing changes for you, only a test. `test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in` failed
+  since v1.108.0. That release plugged in Merge, which adds its own `auto_merge` block to `config.json`, off by
+  default. The test still expected only the `errors` block. It now expects both. Merge added its block on purpose, so
+  the code stays as it is.
+
 ## v1.122.9 · 2026-10-08
 
 ### The panel's doc links to "Quit the app" again

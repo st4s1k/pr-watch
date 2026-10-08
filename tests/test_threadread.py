@@ -3,12 +3,13 @@ its reading of a pushed head as that head's private review, in files of its own,
 that head leaves the queue. No sandbox: a temporary state folder, gh's answer given, the clock given, its window's
 tmux answers given."""
 import io
+import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -16,6 +17,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
+import newerreview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfcarry  # noqa: E402
@@ -278,6 +280,122 @@ class Refuses(Base):
         self.assertEqual(self.record()["head"], "d" * 40)
         self.assertEqual(len(self.queue()), 1, "the queued pass stays")
         self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
+
+
+class AReopenedWindowWritesWhatItReads(Base):
+    """Errors record 09868bfc4b67 (2026-10-08): threadread.py start handed a reopened window a newer push and its
+    findings file, then the hook refused that file because a review of the same push was queued (bin/newerreview.py).
+    The two now agree: the window may write the findings file of the push it reads; all else from it stays refused."""
+
+    def setUp(self):
+        super().setUp()
+        prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {   # opened for the older head
+            "repo": "api", "pr": 199, "session": SESSION, "private": True, "thread": True, "head": OLD}})
+
+    def hook(self, path, tool="Write"):
+        """`background.py why` on an edit of `path` from the reopened window: (exit code, what it says)."""
+        call = {"session_id": SESSION, "tool_name": tool, "tool_input": {"file_path": path, "content": "{}"}}
+        said = io.StringIO()
+        with mock.patch.object(sys, "argv", ["background.py", "why"]), \
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(call))), \
+                mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": os.path.join(self.tmp, "config.json")}), \
+                mock.patch.object(prwatch, "load", return_value=self.config), redirect_stderr(said):
+            try:
+                background.main()
+            except SystemExit as stop:
+                return stop.code, said.getvalue()
+        return 0, said.getvalue()
+
+    def test_its_findings_file_goes_through_while_that_heads_review_is_queued_and_its_record_takes_it_off(self):
+        self.queued()                                     # the private review of the push it is handed
+        draft = selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)
+        code, said = self.start()
+        self.assertEqual(code, 0, said)
+        self.assertIn(draft, said)
+        self.assertEqual(self.hook(draft), (0, ""), "the file threadread.py start told it to write")
+        self.assertEqual(self.hook(draft, "Edit")[0], 0)
+        for path in (selfreview.start_path(self.config, "api", 199, readsnow.THREAD),
+                     selfreview.draft_path(self.config, "api", 199), selfreview.record_path(self.config, "api", 199),
+                     os.path.join(self.tmp, "src", "retry.py")):
+            with self.subTest(path=path):
+                code, refused = self.hook(path)
+                self.assertEqual(code, 2, "any other file stays refused")
+                self.assertIn(f"A newer review of this PR ({NEW[:7]}) is queued since", refused)
+                self.assertIn(f"This session is about {OLD[:7]}", refused)
+        self.draft([dict(FINDINGS[1], earlier="f2")], ["f1"])
+        code, said = threadread.end(self.config, self.repo, 199)
+        self.assertEqual(code, 0, said)
+        self.assertEqual((self.record()["head"], self.record()["readIn"]), (NEW, READ_IN))
+        self.assertEqual(self.queue(), [], "the queued pass for that head leaves the queue")
+
+    def test_a_newer_push_queued_meanwhile_waits_for_the_reading_and_stays_in_the_queue(self):
+        self.queued()
+        self.assertEqual(self.start()[0], 0)
+        self.queued(head="c" * 40)                        # pushed while it reads: no private review starts meanwhile
+        self.assertEqual(self.hook(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD))[0], 0)
+        self.draft([], ["f1", "f2"])
+        self.assertEqual(threadread.end(self.config, self.repo, 199)[0], 0)
+        self.assertEqual([entry["head"] for entry in self.queue()], ["c" * 40])
+
+    def test_its_findings_file_is_refused_once_it_reads_nothing(self):
+        self.queued()
+        draft = selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)
+        self.assertEqual(self.hook(draft)[0], 2, "before threadread.py start")
+        self.assertEqual(self.start()[0], 0)
+        started = selfreview.start_path(self.config, "api", 199, readsnow.THREAD)
+        begun = background.load(started, {})
+        prwatch.write_json(started, dict(begun, session="s-other"))   # another session's reading
+        self.assertEqual(self.hook(draft)[0], 2)
+        prwatch.write_json(started, begun)
+        self.alive = False                                # its window ended: the queued review may start
+        self.assertEqual(self.hook(draft)[0], 2)
+        self.alive = True
+        prwatch.write_json(background.home(self.config, "sessions.json"), {background.session_name("api", 199): {
+            "repo": "api", "pr": 199, "private": True, "session": "s1", "head": NEW, "startedAt": "2026-10-05T14:01:00Z"}})
+        code, refused = self.hook(draft)
+        self.assertEqual(code, 2, "a private review runs")
+        self.assertIn("is running since", refused)
+
+    def test_start_hands_no_push_whose_findings_file_the_hook_refuses(self):
+        newer = {"session": "s-newer", "repo": "api", "pr": 199, "head": "d" * 40,
+                 "startedAt": "2026-10-05T13:40:00Z", "passEndedAt": "2026-10-05T13:50:00Z"}
+        prwatch.write_json(background.home(self.config, "past.json"), {"api#199": [newer]})   # a review ran since
+        code, said = self.start()
+        self.assertEqual(code, 3, said)
+        self.assertIn("refused: A newer review of this PR (ddddddd) ran at", said)
+        self.assertIn("Close this terminal and reopen it", said)
+        self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.THREAD)))
+        self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
+
+    def test_a_fresh_window_is_newer_than_the_passes_before_it(self):
+        """A new session answers when the review's own cannot be opened again (threadreview.fresh_session()): no pass
+        that started before it opened is newer than it."""
+        prwatch.write_json(background.home(self.config, "reopened.json"), {WINDOW: {
+            "repo": "api", "pr": 199, "session": SESSION, "private": True, "thread": True, "fresh": True,
+            "openedAt": "2026-10-05T13:55:00Z"}})
+        before = {"session": "s-pass", "repo": "api", "pr": 199, "head": OLD,
+                  "startedAt": "2026-10-05T13:30:00Z", "passEndedAt": "2026-10-05T13:40:00Z"}
+        prwatch.write_json(background.home(self.config, "past.json"), {"api#199": [before]})
+        self.queued()
+        draft = selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)
+        code, said = self.start()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.hook(draft), (0, ""))
+        self.assertEqual(self.hook(selfreview.record_path(self.config, "api", 199))[0], 2, "the queued one is newer")
+        after = dict(before, session="s-after", head="d" * 40, startedAt="2026-10-05T13:58:00Z", passEndedAt=None)
+        prwatch.write_json(background.home(self.config, "past.json"), {"api#199": [before, after]})
+        code, refused = self.hook(draft)
+        self.assertEqual(code, 2, "a pass that started after it opened is newer")
+        self.assertIn("(ddddddd) ran at", refused)
+
+    def test_the_hook_reads_the_file_an_edit_changes(self):
+        for call, path in (({"tool_name": "Write", "tool_input": {"file_path": "/a/b.json"}}, "/a/b.json"),
+                           ({"tool_name": "MultiEdit", "tool_input": {"file_path": "/a/b.json"}}, "/a/b.json"),
+                           ({"tool_name": "NotebookEdit", "tool_input": {"notebook_path": "/a/n.ipynb"}}, "/a/n.ipynb"),
+                           ({"tool_name": "Bash", "tool_input": {"command": "rm /a/b.json"}}, None),
+                           ({"tool_name": "Write", "tool_input": "not a dict"}, None), (None, None)):
+            with self.subTest(call=call):
+                self.assertEqual(newerreview.edited_file(call), path)
 
 
 class TheReviewIsToldHow(Base):

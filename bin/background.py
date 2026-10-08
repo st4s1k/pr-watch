@@ -160,6 +160,7 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
 import minereview  # noqa: E402
+import newerreview  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import passcard  # noqa: E402
 import passfolder  # noqa: E402
@@ -737,7 +738,7 @@ def why_refusal(call):
 
 def hook_settings(here):
     """--settings for a session: its PreToolUse hook (`background.py why`, in `here`), for this session only: on Bash
-    (a why in each description) and on every edit (no change while a newer review of its PR runs: newer_refusal())."""
+    (a why in each description) and on every edit (no change while a newer review of its PR runs: newerreview.py)."""
     hook = {"type": "command", "command": shlex.quote(os.path.join(here, "background.py")) + " why"}
     return json.dumps({"hooks": {"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]}})
 
@@ -1511,7 +1512,7 @@ def revive_timer(config):
 # PAST_KEPT of each. Open terminal on a PR whose window has closed starts its latest one again, `claude --resume <id>`
 # in its own folder (a pass's worktree made again at the reviewed head), with the list and the hook it had, in tmux
 # pr-watch-<repo>-<PR>-reopened (reopened.json). It closes stay_open_minutes after its last input. A newer pass is
-# always a new session: the hook refuses any change from an older one (newer_refusal()).
+# always a new session: the hook refuses any change from an older one (bin/newerreview.py).
 
 PAST_KEPT = 5
 PAST_KEYS = ("session", "name", "repo", "pr", "where", "copy", "private", "head", "queuedAt", "startedAt", "passEndedAt", "kind")
@@ -1802,43 +1803,6 @@ def changes(call):
             rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
         return bool(rest) and rest[0] not in READ_GIT
     return False
-
-
-def newer_refusal(config, session, tmux_name=None):
-    """The hook's answer to a change from a reopened session (reopened.json, by its tmux name or its session id) while
-    a newer review of its PR runs, is queued or ran since: what to say, "" when none. A pass's own session, also in
-    its window open for questions, is never refused: it is the newest of its PR until it closes."""
-    reopened = [record for key, record in load(home(config, "reopened.json"), {}).items() if isinstance(record, dict)
-                and (key == tmux_name or (session and record.get("session") == session))]
-    if not reopened:
-        return ""
-    mine = reopened[0]
-    key = (mine.get("repo"), str(mine.get("pr")))
-    newer = None
-    for record in load(home(config, "sessions.json"), {}).values():
-        if isinstance(record, dict) and (record.get("repo"), str(record.get("pr"))) == key \
-                and record.get("session") != mine.get("session") and not shortpass.kind(record):
-            newer = (record.get("head"), record.get("startedAt"), "is running since")
-    if newer is None:
-        waiting = [entry for entry in load(home(config, "queue.json"), [])
-                   if isinstance(entry, dict) and (entry.get("repo"), str(entry.get("pr"))) == key
-                   and not shortpass.kind(entry)]
-        if waiting:
-            newer = (waiting[0].get("head"), waiting[0].get("at"), "is queued since")
-    if newer is None:
-        last = latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
-        if last and last.get("session") != mine.get("session"):
-            newer = (last.get("head"), last.get("passEndedAt") or last.get("startedAt"), "ran at")
-    if newer is None:
-        return ""
-    head, since, how = newer
-    try:
-        since = f" {how} {prwatch.when(since)}" if since else f" {how.rsplit(' ', 1)[0]}"
-    except (TypeError, ValueError):
-        since = f" {how.rsplit(' ', 1)[0]}"
-    old = (mine.get("head") or "")[:7] or "an older head"
-    return (f"A newer review of this PR{f' ({head[:7]})' if head else ''}{since}. This session is about {old}: "
-            "nothing it changes now. Close this terminal and reopen it to get the new one.")
 
 
 def note_of(record, head_now, pushes):
@@ -2247,7 +2211,8 @@ def main():
         if not refused and changes(call) and os.environ.get("PR_WATCH_CONFIG"):
             try:                                          # the newer session wins: no change from an older one
                 config = prwatch.load()
-                refused = newer_refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"))
+                refused = newerreview.refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"),
+                                              newerreview.edited_file(call))
             except Exception:                             # settings that do not read: never block on them
                 refused = ""
         if refused:

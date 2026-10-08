@@ -7,13 +7,15 @@ import { BOARD, cardOf, fits, said } from './kit.ts'
 
 const find = (rows: Row[], key: string) => rows.find((r) => r.key === key)
 
-test('every line fits its card at every width, collapsed and opened', () => {
+test('every line fits its card at every width, collapsed and opened, the foldable cards open and shut', () => {
   fits(BOARD, ['ABC-101', 'ABC-102', 'ABC-103'])
+  fits(BOARD, ['ABC-101', 'ABC-102', 'ABC-103'], { fold: { jira: true, sessions: true } })
+  fits(BOARD, ['ABC-101', 'ABC-102', 'ABC-103'], { fold: { jira: false, sessions: false } })
 })
 
-test('the board is cards: story, subtasks, acceptance, next, then the buttons', () => {
+test('the board is cards: story, then next, what to do, read first; subtasks, branches, acceptance, Jira, sessions; the buttons', () => {
   expect(board(BOARD, 95, []).map((n) => n.k + ':' + n.key)).toEqual(
-    ['card:story', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:next', 'card:jira', 'card:sessions', 'row:buttons'])
+    ['card:story', 'card:next', 'card:subtasks', 'card:stack', 'card:acceptance', 'card:jira', 'card:sessions', 'row:buttons'])
 })
 
 test('two active subtasks carry the edge, the others none', () => {

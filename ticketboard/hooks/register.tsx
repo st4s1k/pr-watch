@@ -14,7 +14,7 @@ import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, jira, look, PANE, sessionsView, talk, viewNow, wire } from './state.ts'
+import { board, jira, look, PANE, sessionsView, talk, viewNow, viewPress, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
@@ -153,10 +153,7 @@ async function show($: EngineInterface, unasked: boolean) {
 
 // A press on the pane, by the button's press word (rows/); talk.ts takes its own buttons first
 async function press($: EngineInterface, what: string) {
-  if (what.startsWith('view:') || what === 'stories-closed' || what.startsWith('toggle:')) {
-    if (what.startsWith('view:')) board.view = what.slice(5)
-    else if (what === 'stories-closed') board.showClosed = !board.showClosed
-    else board.opened = board.opened.includes(what.slice(7)) ? board.opened.filter((k) => k !== what.slice(7)) : [...board.opened, what.slice(7)]
+  if (viewPress(what)) {
     $.ui.invalidate('ui.render')
     return
   }

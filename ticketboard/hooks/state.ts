@@ -26,6 +26,7 @@ export const board = {
   starting: '',                        // a ticket started from the board (start.ts), until its story folder is read
   offer: '',                           // a key given to /ticketboard with no story folder: start.ts asks whether to start it
   showClosed: false,                   // the Stories view lists the closed stories too
+  fold: {} as Record<string, boolean>, // a card the person opened (true) or shut (false), by card key; else by what it holds
   nextCheck: 0,                        // clock time of the next GitHub check while the pane is open
   left: null as number | null,         // seconds until then, drawn on the pane
   checking: false,                     // a read that asks GitHub runs now
@@ -76,7 +77,20 @@ export const sessionsView = {
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
   left: board.left, checking: board.checking, jira: jira.last, view: board.view, showClosed: board.showClosed,
-  opening: board.opening, starting: board.starting,
+  opening: board.opening, starting: board.starting, fold: board.fold,
   talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,
     top: sessionsView.top, showEnded: sessionsView.showEnded, selected: sessionsView.selected },
 })
+
+// A press that changes only what the pane shows: the view, the closed stories, a subtask's steps, a card opened or shut
+// (kept for the module's life). False for any other press. Changes board only.
+export function viewPress(what: string): boolean {
+  const at = what.indexOf(':')
+  const [word, arg] = at < 0 ? [what, ''] : [what.slice(0, at), what.slice(at + 1)]
+  if (word === 'view') board.view = arg
+  else if (word === 'stories-closed') board.showClosed = !board.showClosed
+  else if (word === 'toggle') board.opened = board.opened.includes(arg) ? board.opened.filter((k) => k !== arg) : [...board.opened, arg]
+  else if (word === 'fold' || word === 'unfold') board.fold = { ...board.fold, [arg]: word === 'unfold' }
+  else return false
+  return true
+}

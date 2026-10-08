@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
-   (2026-10-08): "the styles don't match ... are you using a different style for the mockup? I like the mockup style
-   it's cleaner, more modern". The My PRs header shipped with the app's older parts (the big switch, flat green,
-   full-strength glow, words wrapping) instead of the accepted mockup's values. runner/prompt.md: an item that names a
-   mockup or an accepted picture copies that mockup's CSS values (its extra.css) and maps them onto theme tokens only
-   where a token has the same value. Before the commit, the builder shoots the built part at the mockup's width
-   (pictures/shoot.py), puts it next to the mockup in one picture, looks, and fixes every difference; that picture
-   goes in the commit. The review subagent gets both pictures and fails a visible difference. Tests: the prompt names
-   the step; an item with a mockup path and no side-by-side picture in its commit is refused by ship.py.
-   Confirmed: "yes" (2026-10-08).
-2. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+1. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
    Found by the pr-watch-dev session (2026-10-08): "Release notes are written to the writing-std skill" passed its
    check five times from 02:03 to 02:17, because each queue or spec commit on main made the tools runner rebase and
    check again. Fix: when the commits main gained touch only work.md, specs/, notes/, mockups/ or runner/charter.md,
@@ -349,3 +339,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   queue.log and no fix session, so the watchdog's doctor looks. A real syntax error goes on as before. Tests: a parser
   and a git read that sleep past the timeout, the check and the ship on a second timeout, a 700 KB Python file and shell
   script that parse. Live at the runners' restart.
+- **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* c5897c4: A pr-watch
+  build whose item names a mockup or an accepted picture now copies that mockup's CSS values. It uses a theme token only
+  where the value is the same. Before it commits, it shoots the built part at the mockup's width. It puts that shot next
+  to the mockup in one picture, with pictures/side-by-side.py (headless, no window). It fixes every difference it sees,
+  and the picture goes into the commit, in pr-watch's tests/looks/. The review gets the shot, the mockup and that
+  picture, and fails any difference. ship.py refuses such an item while the build has no new picture there
+  (runner/lookcheck.py). mock.py and side-by-side.py now share one headless Chrome (pictures/chrome.py). You see a
+  side-by-side picture in each look item's commit. Live at the next build session after the merge: prompt.md and ship.py
+  are read as each session starts.

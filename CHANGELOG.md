@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review can answer your session about a finding a newer pass recorded as fixed
+- **Fixed** The review's answer about a finding now reaches your session, also when a newer pass has recorded that
+  finding as fixed meanwhile. Before, `pr-watch-ctl.sh reply` refused that answer with "no finding f2; its findings:
+  none", so your session never got it.
+- **Changed** When the command refuses an id it does not know, it now lists the fixed findings too, for example "its
+  findings: none; fixed: f1, f2".
+
 ## v1.122.20 · 2026-10-09
 
 ### A failing check's pass says "slower since" a commit when a timing test climbs, and shows every attempt of main's runs

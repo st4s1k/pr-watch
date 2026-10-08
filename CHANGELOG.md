@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The check for personal or company words passes again
+- **Fixed** Nothing changes for you, only the examples in a skill. The full suite's check for personal or company
+  words failed on the writing-std skill since `v1.112.0`.
+- **Changed** The writing-std rule on writing in a colleague's language gives neutral examples now: build, release,
+  deploy and merge. Its point stays: the team's words are never translated.
+- **Changed** A sample repo in the rules gallery is now named `billing`, in place of a company word the check also
+  caught.
+- **Fixed** No new test: the check in `tests/run.sh` is the test. It found these two lines before and finds none now.
+
 ## v1.122.25 · 2026-10-09
 
 ### Fixed a failing test of the log while GitHub can't be reached

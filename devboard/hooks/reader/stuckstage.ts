@@ -1,0 +1,43 @@
+// The In flight stage that is stuck (reader/hang.ts's rule), amber: "stuck 3 h 52 min (usually under 1 min) · the
+// watchdog is on it" (the maintainer, 2026-10-08: "yes" to a step far past its usual time showing as stuck). A ship's
+// stage from the ship that runs and the lines since it started; a build from its start line. Never a request to the
+// maintainer: the watchdog acts on it.
+import type { Building, Ship, Stage } from '../model.ts'
+import { secondsBetween, stamp } from './clock.ts'
+import { hoursMinutes, lastAt, shipStage, stuck, usually, usuals, waits } from './hang.ts'
+
+export type Stuck = { name: string; since: Date; usual: number }
+
+// When the last build started, null when none did
+function started(log: string[]) {
+  for (let i = log.length - 1; i >= 0; i--) if (log[i]!.includes(' start: ')) return stamp(log[i]!)
+  return null
+}
+
+// The stage stuck now: of the ship that runs, else of the build; none that waits on purpose: a Claude session while
+// the sessions are held (a Pause, the network down), a push or release while the other runner holds the ship lock
+// (<theirs>)
+export function stuckStage(log: string[], ship: Ship | null, build: Building | null, now: Date, held: boolean,
+  theirs = false): Stuck | null {
+  const u = usuals(log)
+  const last = lastAt(log)
+  if (ship?.running_secs != null) {
+    const r = shipStage(log, new Date(now.getTime() - ship.running_secs * 1000), u)
+    return r && !waits(r, held, theirs) && stuck(now, r.since, last, r.usual) ? { name: r.stage, since: r.since, usual: r.usual }
+      : null
+  }
+  const since = build && !held ? started(log) : null
+  const usual = build?.expected || u.Build
+  return since && stuck(now, since, last, usual) ? { name: 'Build', since, usual } : null
+}
+
+// What the watchdog does about it: on it, gave up (left for the maintainer), or not running
+const WATCHDOG = { on: 'the watchdog is on it', gaveUp: 'the watchdog gave up', off: 'the watchdog is not running' }
+
+// That stage, amber with how long it runs, its usual time and the watchdog
+export function markStuck(stages: Stage[], s: Stuck, now: Date, watchdog: keyof typeof WATCHDOG) {
+  const x = stages.find((st) => st.name === s.name && st.state !== 'done')
+  if (!x) return
+  Object.assign(x, { state: 'running', stuck: true, value: 'stuck', unit: hoursMinutes(secondsBetween(s.since, now) / 60),
+    failed: 0, detail: `(${usually(s.usual)}) · ${WATCHDOG[watchdog]}` })
+}

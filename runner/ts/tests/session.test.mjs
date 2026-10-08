@@ -1,8 +1,9 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
-// .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log line, a session the network or a Pause cut
-// off going on in the same session (at most 6 times), one that cannot, the usage limit and the network read from the
-// end of its answer and its stderr, and the end its caller reads. The bash side: devboard/tests/test_session.py and
-// test_settings.py. Run by node's own test runner (devboard/check.sh runner):
+// .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log
+// line, a session the network or a Pause cut off going on in the same session (at most 6 times), one that cannot, the
+// usage limit and the network read from the end of its answer and its stderr, the end its caller reads, and
+// charter.md opening every prompt. The bash side: devboard/tests/test_session.py and test_settings.py. Run by node's
+// own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -16,10 +17,11 @@ const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as c
 
 // A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
 // Pause and the health check at each look
-function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', paused = () => false } = {}) {
+function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', paused = () => false,
+  charter = '' } = {}) {
   const files = new Map()
   const w = {
-    lane, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
+    charter, lane, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
     settings: () => settingsOf(said),
     answerFile: (label) => ANSWER.replace('build', label),
@@ -151,4 +153,15 @@ test('its result is the last READY, WAITING, FAILED or PARKED line; its end, lin
   assert.equal(endLines({ result: 'READY a b', answer: '/a.txt', limited: false, offline: false }), '/a.txt\nREADY a b\n\n')
   assert.equal(endLines({ result: '', answer: '/a.txt', limited: true, offline: true }), '/a.txt\n\nlimited offline\n')
   assert.equal(sinceOf(new Date(Date.UTC(2026, 9, 7, 8, 5, 9, 999))), '2026-10-07T08:05:09Z')
+})
+
+test('each runner prompt starts with charter.md, then its task and the screen rule; one cut off is not told it again', async () => {
+  for (const label of ['build', 'doctor', 'triage', 'fix']) {
+    const w = world({ charter: '# Who does what\n\nFixing is ours.\n' })
+    await session(w, 'Do the task.', label)
+    assert.equal(w.calls[0].args[1], `# Who does what\n\nFixing is ours.\n\n${ruled('Do the task.')}`)
+  }
+  const cut = world({ charter: '# Who', runs: [{ err: 'ECONNRESET\n', sid: 's1\n' }, { answer: 'READY x\n' }] })
+  await session(cut, 'Do the task.', 'build')
+  assert.equal(cut.calls[1].args[1], cutOffPrompt(false))
 })

@@ -16,17 +16,22 @@ const MARK: Record<Stage['state'], (name: string, lane?: string) => Seg[]> = {
   held: (name) => [{ t: '‖', c: 'inactive', b: true }, { t: ' ' + name, b: true }],
 }
 
-const value = (x: Stage): TextSeg[] => [{ t: x.value, ...(x.state === 'waits' || x.state === 'held' ? { d: true } : { b: true }) },
-  ...(x.unit ? [{ t: ' ' + x.unit, c: 'inactive' as const }] : [])]
-const detailTone = (x: Stage): Partial<TextSeg> =>
-  (x.failed || x.state === 'failed' ? { c: 'error' } : x.state === 'held' ? { c: 'inactive' } : { d: true })
+// A stuck stage (reader/stuckstage.ts) is amber: the watchdog's, never red
+const STUCK = (name: string): Seg[] => [{ t: '◷', c: 'warning', b: true }, { t: ' ' + name, c: 'warning', b: true }]
+const markOf = (x: Stage, lane = '') => (x.stuck ? STUCK(x.name) : MARK[x.state](x.name, lane))
+
+const value = (x: Stage): TextSeg[] => [{ t: x.value, ...(x.stuck ? { c: 'warning' as const, b: true }
+  : x.state === 'waits' || x.state === 'held' ? { d: true } : { b: true }) },
+...(x.unit ? [{ t: ' ' + x.unit, c: x.stuck ? 'warning' as const : 'inactive' as const }] : [])]
+const detailTone = (x: Stage): Partial<TextSeg> => (x.stuck ? { c: 'warning' }
+  : x.failed || x.state === 'failed' ? { c: 'error' } : x.state === 'held' ? { c: 'inactive' } : { d: true })
 
 // A stage as a small card, for a wide pane: mark and name, its number, what it does on up to two lines
 export function StageCard({ stage: x, width }: { stage: Stage; width: number }) {
   const iw = inside(width)
   return (
-    <Card key={'st-' + x.name} width={width} edge={x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim'}>
-      <Line key="m" width={iw} segs={MARK[x.state](x.name)} />
+    <Card key={'st-' + x.name} width={width} edge={x.stuck ? 'warning' : x.state === 'running' ? 'permission' : x.state === 'failed' ? 'error' : 'dim'}>
+      <Line key="m" width={iw} segs={markOf(x)} />
       <Line key="v" width={iw} segs={value(x)} />
       {pack(x.detail.split(' · '), iw).map((t, i) => <Line key={'x' + i} width={iw} segs={[{ t, ...detailTone(x) }]} />)}
     </Card>
@@ -35,7 +40,7 @@ export function StageCard({ stage: x, width }: { stage: Stage; width: number }) 
 
 // A stage on one line, for a narrow pane (and the bug runner's): mark and name, its number, what it does
 export function StageLine({ stage: x, width, lane = '' }: { stage: Stage; width: number; lane?: string }) {
-  const name = MARK[x.state](x.name, lane)
+  const name = markOf(x, lane)
   const nameGap = Math.max(1, 10 - segsWidth(name))
   const v = value(x)
   return <Line key={'st-' + lane + x.name} width={width} segs={[...name, { t: ' '.repeat(nameGap) }, ...v,
@@ -74,3 +79,8 @@ export function After({ key, next: n, width, noun }: { key: string; next?: NextB
   }
   return <Line key={key} width={width} segs={[{ t: '●', c: 'success' }, { t: ' Built, next to ship: ', c: 'success' }, { t: n.item }]} />
 }
+
+// For an hour after the watchdog unstuck a stage of this runner: "Unstuck at 02:31 (Check ran 4 h)"
+export const Unstuck = ({ key, words, width }: { key: string; words?: string; width: number }) => (words
+  ? <Line key={key} width={width} segs={[{ t: '✓', c: 'success' }, { t: ' ' + words[0]!.toUpperCase() + words.slice(1), d: true }]} />
+  : null)

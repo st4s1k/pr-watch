@@ -1,10 +1,10 @@
 """run-queue.sh with three runners (runner/ts/control.ts and restart.ts, the real world in controlworld.mjs): start
 starts the tools runner beside the others, stop and stop-tools stop it after its item, restart stops each runner that
 runs after its item and restart-wait starts each again as soon as it ended (never one that did not run, never twice),
-then the watchdog, unless its doctor works; the watchdog starts a tools runner that ended with no word of its own
-(the part tools-watch, its look once) and leaves one that stopped with a reason. The watchdog's doctor on a made-up
-world: runner/ts/tests/watchdog.test.mjs. tmux is a fake that starts nothing (test_toolsrunner.Home): the sessions it
-calls alive are listed in a file.
+then the watchdog, unless its doctor works; the watchdog starts a tools runner it saw running that ended with no word
+of its own (the part watch-look, its look once) and leaves one the maintainer stopped. The watchdog's doctors on a
+made-up world: runner/ts/tests/watchdog.test.mjs. tmux is a fake that starts nothing (test_toolsrunner.Home): the
+sessions it calls alive are listed in a file.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
 """
@@ -81,25 +81,29 @@ class Watchdog(Home):
     def say(self, *lines):
         write(os.path.join(self.t, "state", "queue.log"), "".join(f"2026-10-07 01:0{i} {l}\n" for i, l in enumerate(lines)))
 
+    def up(self, *names):
+        write(os.path.join(self.t, "state", ".watchdog-up"), "".join(n + "\n" for n in names))
+
     def watch(self):
-        return self.ok(self.part("tools-watch"))
+        return self.ok(self.part("watch-look"))
 
     def starts(self):
         return [l for l in self.tmux().splitlines() if l.startswith("new-session -d -s pr-watch-tools-runner")]
 
     def test_a_tools_runner_gone_with_no_word_is_started_again_once(self):
         self.say("[tools] started: work.md's queue, one item at a time", "[tools] start: First item.", "  build session: READY x")
+        self.up("pr-watch-tools-runner")
         self.watch()
         self.assertEqual(len(self.starts()), 1)
-        self.assertIn("watchdog: the tools runner stopped with no word of its own (last: start: First item.): starting it again",
+        self.assertIn("watchdog: the tools runner stopped with no word of its own (last: start: First item.): started it again",
                       self.log())
-        self.watch()                                                                          # the same last line: seen
+        self.watch()                                                                          # not seen running since
         self.assertEqual(len(self.starts()), 1)
 
-    def test_a_stop_of_its_own_a_running_one_or_a_restart_is_left_as_it_is(self):
-        for last in ("[tools] stopped (STOP-tools file)", "[tools] stopping: no worktree at x", '[tools] no progress on "x" twice: stopping'):
-            self.say("[tools] start: x", last)
-            self.watch()
+    def test_the_maintainers_stop_a_running_one_or_a_restart_is_left_as_it_is(self):
+        self.say("[tools] start: x", "[tools] stopped (STOP-tools file)")
+        self.up("pr-watch-tools-runner")
+        self.watch()
         self.say("[tools] start: y")
         write(self.env["TMUX_ALIVE"], "pr-watch-tools-runner\n")
         self.watch()
@@ -110,11 +114,13 @@ class Watchdog(Home):
 
     def test_a_fourth_stop_in_12_hours_is_left_for_the_maintainer(self):
         now = int(time.time())
-        write(os.path.join(self.t, "state", ".watchdog-tools-tries"), f"{now - 60}\n{now - 30}\n{now - 10}\n")
+        write(os.path.join(self.t, "state", ".watchdog-tries-tools"), f"{now - 60}\n{now - 30}\n{now - 10}\n")
         self.say("[tools] start: x")
+        self.up("pr-watch-tools-runner")
         self.watch()
         self.assertEqual(self.starts(), [])
-        self.assertIn("watchdog: the tools runner stopped a 4th time in 12 h: left for the maintainer", self.log())
+        self.assertIn("watchdog: the tools runner stopped with no word of its own (last: start: x): left for the maintainer "
+                      "(the 4th in 12 h)", self.log())
 
 
 if __name__ == "__main__":

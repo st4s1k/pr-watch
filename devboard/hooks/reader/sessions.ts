@@ -7,7 +7,7 @@ import type { OtherSession, RunnerSession } from '../model.ts'
 import { asRecord, out, splitLines, str, type Io } from './io.ts'
 import { cost, type Costs } from './cost.ts'
 import type { Files } from './paths.ts'
-import type { Proc } from './procs.ts'
+import { labels, type Proc } from './procs.ts'
 
 const STEPS = 12
 
@@ -48,16 +48,12 @@ export type Trees = { bugs: Set<string>; tools: Set<string> }
 
 // The runners' sessions; with <others>, the other sessions in the development folders and how many elsewhere
 export async function sessions(io: Io, f: Files, table: Proc[], trees: Trees, costs: Costs, others: boolean) {
-  const labels = new Map<string, string>()
-  for (const p of table) {
-    const m = /live\.py (\S+) (\S+)$/.exec(p.command)
-    if (m) labels.set(p.ppid, m[2]!)
-  }
+  const named = labels(table)
   const lane = (pid: string, label: string) => (trees.bugs.has(pid) ? 'bugs' : trees.tools.has(pid) ? 'tools' : label === 'triage' ? 'errors' : '')
   const byPid = await answers(io, f.answers)
   const own: RunnerSession[] = []
   for (const p of table) {
-    const label = labels.get(p.ppid)
+    const label = named.get(p.ppid)
     if (!p.command.startsWith('claude -p ') || label === undefined) continue
     const answer = byPid.get(p.pid)
     own.push({ label, pid: p.pid, minutes: Math.floor(p.secs / 60), cost: await cost(io, p.pid, costs), lane: lane(p.pid, label),

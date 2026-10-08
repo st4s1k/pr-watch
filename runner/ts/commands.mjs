@@ -15,7 +15,7 @@ import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
 import { fixByHand } from './fix.ts'
 import { park } from './park.ts'
-import { pushAndRelease } from './push.ts'
+import { pushAndRelease, releaseAgain } from './push.ts'
 import { restart, restartWait } from './restart.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
@@ -77,6 +77,7 @@ export const COMMANDS = {
   } },
   park: { args: '<sha|-> <why> [title]', run: ([sha, why, title = '']) => (park(shipWorld(f), sha, why, title) ? 0 : 1) },
   push: { args: '<sha>', run: async ([sha]) => ((await pushAndRelease(shipWorld(f), sha)) ? 0 : 1) },
+  release: by(() => releaseAgain(shipWorld(f))),   // main's head cut as the next release (the watchdog, after a doctor)
   fix: { args: '<sha> <failing log>', run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),
     session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
   watch: by(() => watch(watchWorld(f))),

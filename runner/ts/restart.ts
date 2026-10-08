@@ -7,10 +7,20 @@ import { RESTART, RUNNERS, startRunner, startWatchdog, WATCHDOG, type ControlWor
 export const LOOK = 3                               // seconds between two looks at the runners that end
 const MARK = '.restart-'                            // state/.restart-<tmux session>: that runner restarts
 
-// run-queue.sh restart: each runner that runs gets its mark and its STOP file; the wait for them runs in its own tmux
-// session, pr-watch-restart (the caller never waits). Nothing while stopped by the dev board's Stop
+// The watchdog on the new files at once, unless its doctor works now (it starts again by itself once it sees its
+// code changed) or you turned it off (run-queue.sh unwatch)
+function watchdogAgain(w: ControlWorld) {
+  if (w.there(`.off-${WATCHDOG}`)) return
+  if (!w.running(`${w.t}/runner/live.py [^ ]*-doctor.txt doctor`)) w.kill(WATCHDOG)
+  startWatchdog(w)
+}
+
+// run-queue.sh restart: the watchdog at once (it never waits for a lane: one may be stuck); each runner that runs gets
+// its mark and its STOP file; the wait for them runs in its own tmux session, pr-watch-restart (the caller never
+// waits). Nothing while stopped by the dev board's Stop
 export function restart(w: ControlWorld) {
   if (w.there('STOPPED')) return w.print('stopped by you: start starts everything on the new files')
+  if (w.has(WATCHDOG)) watchdogAgain(w)
   const found = RUNNERS.filter((r) => w.has(r.name))
   if (!found.length) return w.print('no runner runs: run-queue.sh start starts them')
   for (const r of found) {
@@ -39,7 +49,7 @@ function waits(w: ControlWorld, mark: string, name: string): boolean {
 }
 
 // run-queue.sh restart-wait: each marked runner starts again once its session ended; then the watchdog on the new
-// files (it may have ended on the runner's "stopped (STOP file)"), unless its doctor works now
+// files, unless its doctor works now
 export function restartWait(w: ControlWorld) {
   for (let left = true; left;) {
     left = false
@@ -54,7 +64,6 @@ export function restartWait(w: ControlWorld) {
     }
     if (left) w.sleep(LOOK)
   }
-  if (!w.running(`${w.t}/runner/live.py [^ ]*-doctor.txt doctor`)) w.kill(WATCHDOG)
-  startWatchdog(w)
+  watchdogAgain(w)
   w.remove('.restarting')
 }

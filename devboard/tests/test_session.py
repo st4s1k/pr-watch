@@ -15,7 +15,7 @@ import subprocess
 import time
 import unittest
 
-from test_toolsrunner import Home, write
+from test_toolsrunner import Home, after_charter, write
 
 # The fake claude: its call (argv, cwd, the pid files that name it, what runs beside it under the same parent) in
 # $CALLS; Claude Code's stream on stdout: the session id $SID (none when empty), the result $ANSWER (none when
@@ -61,7 +61,7 @@ class Session(Home):
         self.assertRegex(answer, "^" + re.escape(os.path.join(self.t, "sessions")) + r"/\d{8}-\d{6}-build\.txt$")
         call = self.calls()[0]
         self.assertEqual(call["argv"][0], "-p")
-        self.assertTrue(call["argv"][1].startswith("Do the task.\n\nNothing on the maintainer's screen "), call["argv"][1])
+        self.assertTrue(after_charter(call["argv"][1]).startswith("Do the task.\n\nNothing on the maintainer's screen "))
         self.assertEqual(os.path.realpath(call["cwd"]), self.repo)
         self.assertEqual(call["pidfiles"], [os.path.basename(answer) + ".pid"])  # Pause and Stop end it by that pid
         self.assertTrue(any(re.search(r"live\.py \S+ build$", c) for c in call["beside"]), call["beside"])

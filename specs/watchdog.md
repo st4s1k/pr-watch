@@ -1,0 +1,70 @@
+# The watchdog fixes whatever goes wrong, in every lane
+
+The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck, then "I
+want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you to add items to
+the queue, but fixing is your responsibility, or rather orchestrators responisiblity, the main runner", then, on a rule
+limited to unsticking runners, "too narrow of a rule". Who does what: `runner/charter.md`.
+
+## The lanes and their trouble
+
+tmux `pr-watch-watchdog` (`runner/ts/watchdog.ts`) looks once a minute at each lane: the runner, the bug runner, the
+tools runner, the tests job, the errors loop and the health loop (`watchlanes.ts`: each lane's tmux session and its own
+lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`):
+
+- **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`) nor the end (`the queue is empty`): one
+  doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
+- **A release that failed** (`  release vX failed`): one doctor session fixes its cause, then the watchdog cuts it again
+  (`run-queue.sh release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
+  for the lock), never left for the next ship.
+- **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
+  (`devboard/hooks/reader/hang.ts`, the board's rule too). The usual times come from the last ships and builds in
+  queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
+  suite, a triage; a health check (runner/health.py) running past 10 min. A ship's stage comes from its process
+  (`node cli.mjs ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
+  usage limit, a push or release while the other runner holds the ship lock (its turn comes; a holder that is no
+  runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a
+  fix, a rebase, a triage) while the sessions are held (a Pause, the health check red). One doctor session gets the
+  lane's processes and ends the hung one; still stuck after it, the lane restarts (a ship that hung ships first:
+  `FIRST=<sha>`; nothing built is lost; a STOP file asked for stays). One hang gets one doctor, known by its ship's
+  process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another.
+- **Gone with no word**: a lane it saw running (`state/.watchdog-up`) whose tmux session ended while its newest line of
+  its own is no stop (the steps under a stop, a doctor's push after it, do not count) starts again, no doctor. One
+  turned off by `stop-tests`, `stop-errors` or `unwatch` (`state/.off-<tmux>`, gone at `start`) or in a planned restart
+  is left; a runner is looked at again after a push, ship, fix or park run by hand.
+
+Each lane has at most 3 doctors (or starts) in 12 h (`state/.watchdog-tries`, `-bugs`, `-tools`, `-tests`, `-errors`,
+`-health`); the 4th is "left for the maintainer". A doctor has no usage gate: the account's limit only, then again in 30
+min, not counted. What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by
+whoever started it (`state/.watchdog-seen-<lane>`, gone at `unwatch`). After the dev board's Stop nothing starts again.
+
+## The doctor
+
+`doctor.ts`: one session in ../pr-watch, its prompt opened by `runner/charter.md` (every runner session's is: build,
+tools build, fix, rebase, triage, groom). It names what went wrong, the log's last 40 lines and what it may do; it fixes
+the cause where it lies: PR Watch's scripts as an S · bug item for the bug runner (`runner/queue-add.py --force`), the
+tools as a tools item in work.md's queue, never the tools' scripts by hand. It ends `READY <sha> doctor · …`,
+`READY - doctor · …` or `FAILED doctor · …`. Its own queue.log lines start "watchdog: ", so they are no lane's.
+
+queue.log says each step as "watchdog: <lane> <what went wrong>: <what the doctor did>":
+
+    watchdog: the bug runner Check stuck 3 h 52 min (usually under 1 min): a doctor session is on it
+    watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 4242)
+    watchdog: the runner release v1.80.0 failed: bin/release.sh's tag step fixed; cut again
+    watchdog: the tools runner stopped with no word of its own (last: start: x): started it again
+
+## Live at once
+
+The watchdog has no item to finish: when a file of its code changes (runner/ts/, the board's readers) it says so and
+starts again in its own tmux pane (`tmux respawn-pane`), and `run-queue.sh restart` restarts it at once, never after the
+lanes (one may be stuck), unless its doctor works or `unwatch` turned it off.
+
+## The In flight cards
+
+- The board reads the ship that runs (`node cli.mjs ship <sha>`, its sha and how long) as it reads a release: a ship
+  with no line yet shows its own Check running since it started ("scripts being parsed · since 22:08"), never the last
+  ship's.
+- A stuck stage is amber: "◷ Check  stuck 3 h 52 min  (usually under 1 min) · the watchdog is on it" ("the watchdog is
+  not running" when it is not, "the watchdog gave up" once it left it for the maintainer), a line a stage even on a wide
+  pane; the card's edge amber. Red stays for a runner that stopped; amber is the watchdog's, never a request to the
+  maintainer. A push or release that waits for the other runner's turn, or a session while paused, is not stuck.
+- For an hour after the watchdog's "unstuck" line: "✓ Unstuck at 02:31 (Check ran 4 h)" on that runner's card.

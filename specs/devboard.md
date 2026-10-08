@@ -74,7 +74,8 @@ room the line leaves.
 [ Start ] (specs/stop-start.md). One block each:
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, paused by the gate and until when.
-2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3), its last line.
+2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with
+   most), its last line (specs/watchdog.md).
    On the same states line, the bug runner's and the tools runner's state ("tools runner: building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
 3. **Being built**: the item, minutes in, its latest note (live.log), the session's cost so far.
@@ -144,6 +145,8 @@ actually working"): the runner's, the bug runner's and the tools' pulse green wh
 session of its own, or a stage running; a build a pause cut off does not count), steady green with reduced motion
 (and in the Desktop app), calm while waiting, grey while restarting, red only when it really stopped (the bug
 runner's amber while it is off). A border is no Raster: the pane is drawn again 4 times a second while one pulses.
+A stage stuck far past its usual time is amber, the card's edge too, "the watchdog is on it", then "Unstuck at …"
+for an hour (2026-10-08, specs/watchdog.md).
 
 And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,

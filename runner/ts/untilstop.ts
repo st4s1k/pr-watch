@@ -1,7 +1,7 @@
 // A loop that runs in node, when node fails in it (it was run-queue.sh's until_stop and common.sh's run_loop): the
 // tests job and the errors loop say it once and try again in 2 min, the dev board's Stop meanwhile ending them with
 // their words; a build loop stops, said ("stopping: …"), so a half-built item never builds twice: the watchdog's
-// doctor looks (the tools runner's: left for the maintainer). Pure: the loop's world comes in as a LoopWorld.
+// doctor looks (the tools runner's too). Pure: the loop's world comes in as a LoopWorld.
 import type { LoopEnd } from './pass.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 

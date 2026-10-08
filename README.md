@@ -155,11 +155,12 @@ still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing 
 that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
 is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
 the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
-groom-day, replay, fix-tree, tools-watch, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+groom-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
-(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, `watchworld.mjs`); the build loops (`buildloop.ts`, the
+(`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, its lanes `watchlanes.ts`, what went wrong
+`trouble.ts`, the doctor `doctor.ts`, `watchworld.mjs`); the build loops (`buildloop.ts`, the
 inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
 `toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
 `hold.ts`; `sessionworld.mjs`, `waitsworld.mjs`, `lockworld.mjs`: claude and live.py side by side under node,
@@ -202,7 +203,7 @@ board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
-not run stays as it is); `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
+not run stays as it is; the watchdog at once); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 
@@ -237,7 +238,8 @@ the runner's TypeScript reads with):
 `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files; restart-wait
 runs in its own tmux session, so the tools runner never waits on itself); the board reloads by itself. Each stage in
 `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog starts a tools runner that ended with no
-word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
+word of its own again, and gives one that stopped with a reason a doctor (at most 3 in 12 h). Spec:
+`specs/tools-runner.md`.
 
 ## Adding to the queue while the runner works (2026-10-01)
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
@@ -278,11 +280,22 @@ word of its own again (at most 3 in 12 h). Spec: `specs/tools-runner.md`.
   in a row stop it). A park finds the item by the title its build started with (the "start:" line; a build may rename
   it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
   that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
-  is tried again after 30 min, never parked. Any
-  other stop (not STOP, not an empty queue): the watchdog starts one doctor session with the log (at most 3 in 12 h),
-  which settles it (rebase, fix, ship through `run-queue.sh push`, or park) and ends READY <sha>, READY - or FAILED;
-  the watchdog then starts the runner again or leaves it for the maintainer. All of it in queue.log; /progress names
-  parked items and flaky tests.
+  is tried again after 30 min, never parked. /progress names parked items and flaky tests.
+- The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
+  or rather orchestrators responisiblity, the main runner"; spec: `specs/watchdog.md`). The runner, the bug runner,
+  the tools runner, the tests job, the errors loop and the health loop each get one doctor session (at most 3 in 12 h
+  a lane, no usage gate) for: a stop that is not STOP nor an empty queue (then the runner starts again); a release
+  that failed (fixed, then cut again: `run-queue.sh release`); a stage or session stuck, past three times its usual
+  time from the last ships and builds, at least 10 min, with no new line from its lane (the doctor ends the hung
+  process; still stuck, the lane restarts, a ship that hung shipped first). A lane gone with no word starts again; one
+  turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
+  ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
+  S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,
+  who does what. Each step in queue.log: "watchdog: <lane> <what went wrong>: <what the doctor did>". The watchdog
+  starts again by itself when its code changes, and `run-queue.sh restart` restarts it at once. The dev board reads
+  the ship that runs (a Check with no line yet shows as running), shows a stuck stage amber ("stuck 3 h 52 min
+  (usually under 1 min) · the watchdog is on it"), then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays
+  for a runner that stopped.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): `runner/health.py` checks GitHub,
   Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,

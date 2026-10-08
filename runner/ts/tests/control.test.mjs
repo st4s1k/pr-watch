@@ -1,7 +1,9 @@
 // The switches (runner/ts/control.ts) and the restart (restart.ts) on a made-up world: start starts each loop that does
 // not run, in order, the runners with their STOP files gone; a feature runner that runs is said; stop, stop-bugs and
 // stop-tools; the loops turned off; Pause ends the runners' sessions; status; the restart marks only the runners that
-// run and waits in its own tmux session; restart-wait starts each again once it ended, never twice, then the watchdog.
+// run and waits in its own tmux session, the watchdog again at once; restart-wait starts each again once it ended,
+// never twice, then the watchdog, unless turned off; stop-tests marks the tests job off for the watchdog, start turns
+// it on; unwatch forgets what the watchdog saw.
 // The bash side: devboard/tests/test_restart.py and test_stop.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -18,7 +20,7 @@ test('start starts each loop that does not run, in order, the runners with their
   startAll(w, 'abc1234')
   assert.deepEqual(w.started, [`pr-watch-watchdog ${NICE} /t/run-queue.sh watch`,
     'pr-watch-errors nice -n 10 /t/run-queue.sh errors', `pr-watch-tests ${NICE} /t/run-queue.sh tests`,
-    `pr-watch-bugs LANE=bugs ${NICE} /t/run-queue.sh loop`, `pr-watch-tools-runner LANE=tools ${NICE} /t/runner/tools-runner.sh loop`,
+    `pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-tools-runner LANE=tools ${NICE} /t/runner/tools-runner.sh loop`,
     `pr-watch-queue FIRST=abc1234 ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(marks(w), [])                    // no restart waits: its mark goes too
   assert.deepEqual(w.printed, ['started: tmux attach -t pr-watch-queue (log: /t/state/queue.log)'])
@@ -41,6 +43,9 @@ test('stop, stop-bugs and stop-tools touch their STOP files; the loops are turne
   turnOff(w, 'unwatch')
   assert.deepEqual(w.killed, ['pr-watch-tests', 'pr-watch-watchdog'])
   assert.deepEqual(w.printed.slice(-2), ['the tests job is off (start turns it on)', 'the watchdog is off (start turns it on)'])
+  assert.ok(w.there('.off-pr-watch-tests'))         // the watchdog leaves it off
+  startAll(w, '')
+  assert.ok(!w.there('.off-pr-watch-tests') && w.has('pr-watch-tests'))   // start turns it on
 })
 
 test('Pause writes when, ends each runner session by its pid and says so; Resume takes it away', () => {
@@ -66,11 +71,24 @@ test('restart marks each runner that runs, waits in its own session, and leaves 
   const none = controlWorld()
   restart(none)
   assert.deepEqual([none.printed, none.started], [['no runner runs: run-queue.sh start starts them'], []])
-  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'] })
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner', 'pr-watch-watchdog'] })
   restart(w)
   assert.deepEqual(marks(w), ['.restart-pr-watch-bugs', '.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
-  assert.deepEqual(w.started, ['pr-watch-restart LANE= /t/run-queue.sh restart-wait'])
+  assert.deepEqual(w.killed, ['pr-watch-watchdog'])  // the watchdog on the new files at once: a lane may be stuck
+  assert.deepEqual(w.started, [`pr-watch-watchdog ${NICE} /t/run-queue.sh watch`,
+    'pr-watch-restart LANE= /t/run-queue.sh restart-wait'])
   assert.deepEqual(w.printed, ['restarts after its item: pr-watch-bugs pr-watch-tools-runner'])
+})
+
+test('unwatch forgets what the watchdog saw; a restart leaves a watchdog you turned off', () => {
+  const w = controlWorld({ alive: ['pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-seen-runner': '12\n', '.watchdog-up': '' } })
+  turnOff(w, 'unwatch')
+  assert.deepEqual([w.there('.watchdog-seen-runner'), w.there('.off-pr-watch-watchdog')], [false, true])
+  restart(w)
+  w.files.delete('STOP-bugs')                       // the bug runner ended after its item
+  w.tmux.delete('pr-watch-bugs')
+  restartWait(w)
+  assert.deepEqual(w.started.map((s) => s.split(' ')[0]), ['pr-watch-restart', 'pr-watch-bugs'])
 })
 
 test('restart does nothing while stopped by the dev board', () => {

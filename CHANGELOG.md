@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.17 · 2026-10-09
 
 ### The theme menu and Settings' Mode look as their accepted pictures
 - **Fixed** The theme menu and Settings' theme part now look like the pictures you accepted, `themepick-accepted.png`

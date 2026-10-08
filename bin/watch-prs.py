@@ -155,6 +155,7 @@ import commentfooter  # noqa: E402
 import fullreview  # noqa: E402
 from filelock import locked  # noqa: E402
 import prwatch  # noqa: E402
+import passfolder  # noqa: E402
 import passloop  # noqa: E402
 import passmark  # noqa: E402
 import rangediff  # noqa: E402
@@ -709,6 +710,7 @@ def start_pass(config, repo, number, session, whole=False):
     print(f"head: {head} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
+    passfolder.say(config, repo, number, session, head)   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket, steps=True))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
     line = fullreview.LINE if whole else passmark.since_line(held, head)   # else the head reviewed: what came since
@@ -733,8 +735,6 @@ def start_pass(config, repo, number, session, whole=False):
     except Exception as failure:
         print(f"threads: not read ({prwatch.one_line(failure, 160)})")
     return 0
-
-
 
 
 def verdict_line(settings):

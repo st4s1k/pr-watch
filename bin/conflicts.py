@@ -30,6 +30,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import shortevent  # noqa: E402
@@ -110,8 +111,7 @@ def have(where, head, number):
     """True when the clone has the PR's head (a fork's is fetched from its pull ref)."""
     if rebase.git(where, "cat-file", "-e", f"{head}^{{commit}}")[0] == 0:
         return True
-    rebase.git(where, "fetch", "--quiet", "origin", f"+refs/pull/{int(number)}/head:refs/remotes/origin/pr/{int(number)}")
-    return rebase.git(where, "cat-file", "-e", f"{head}^{{commit}}")[0] == 0
+    return passfolder.fetch_head(where, number) and rebase.git(where, "cat-file", "-e", f"{head}^{{commit}}")[0] == 0
 
 
 def clone(config, repo):

@@ -29,6 +29,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import checkread  # noqa: E402
 import checktell  # noqa: E402
+import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import shortevent  # noqa: E402
@@ -256,8 +257,7 @@ def start_info(config, repo, number, own, folder):
         return 3
     rebase.AUTH.clear()
     rebase.AUTH.update(rebase.auth(folder, repo))
-    rebase.git(folder, "fetch", "--quiet", "origin",
-               f"+refs/pull/{int(number)}/head:refs/remotes/origin/pr/{int(number)}")
+    passfolder.fetch_head(folder, number)
     moved = rebase.git(folder, "checkout", "--quiet", "--detach", head)[0] == 0
     failingchecks.change(config["state_dir"], repo["name"], number, {"reading": {
         "head": kept["head"], "names": [check["name"] for check in checks],

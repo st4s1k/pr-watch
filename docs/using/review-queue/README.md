@@ -47,8 +47,8 @@ reviews of yours). Each has its own workers: one worker is one review running.
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".
-- Each pass works in a folder of its own (a worktree of pr-watch's copy of the repo). A repo with its own local
-  folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
+- Each pass works in a folder of its own (a worktree of pr-watch's copy of the repo), at the PR's head. A repo with
+  its own local folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
 
 ## The automatic order
 

@@ -86,8 +86,10 @@ inside tmux, so it survives a dashboard restart and you can open it.
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the check starts it right after it read that PR's repo, not at the end of the check; the next
   starts when a pass ends (between two checks the next 10 s tick starts it). A higher number asks first, as more workers use more usage (past 4 every time, with the memory each review of that queue took on this Mac); a lower one stops nothing that runs.
-- Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`). A repo
-  with its own local folder takes one pass at a time there; its other PRs wait for it, other repos go on.
+- Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), at the
+  PR's head, so its files are the PR's. When the head cannot be fetched, the worktree starts at main, and the pass's
+  start lines say its files are not the PR's. A repo with its own local folder takes one pass at a time there, as it
+  is; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes
   first**. Its wait counts only while it could start (not outside the working hours, not while it waits for its

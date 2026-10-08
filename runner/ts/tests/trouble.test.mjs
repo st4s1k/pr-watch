@@ -3,7 +3,8 @@
 // three times its usual time (at least 10 min) with its lane quiet, known by its process, a Release within its usual
 // time not, a push that waits for GitHub or for the other runner's turn at the ship lock not, a fix session not while
 // held, a build (beside a ship that waits), a suite, a triage and a health check that hangs; nothing while the lane
-// writes lines or the Claude sessions are held. The watchdog acting on it: watchdog.test.mjs.
+// writes lines, the session's steps go on (a build 18 min old with a step 1 min ago) or the Claude sessions are held.
+// The watchdog acting on it: watchdog.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -15,11 +16,13 @@ import { ago, NOW, proc } from './watchkit.mjs'
 const lane = (key) => LANES.find((l) => l.key === key)
 
 // What the watchdog sees of <key>'s lane: <log>, the processes (all of them the lane's), held or not, the other
-// runner's turn at the ship lock or not
-function look(key, log, { procs = [], held = false, theirLock = false } = {}) {
+// runner's turn at the ship lock or not, its sessions' newest steps by label
+function look(key, log, { procs = [], held = false, theirLock = false, steps = new Map() } = {}) {
   return { lines: laneLines(log)[key], log, now: new Date(NOW * 1000), table: procs, tree: new Set(procs.map((p) => p.pid)),
-    held, theirLock, lock: '' }
+    held, theirLock, lock: '', steps }
 }
+
+const stepAgo = (minutes) => new Date((NOW - minutes * 60) * 1000)   // a session's newest step, <minutes> ago
 
 const SHIPS = [ago(600, 'start: Old.'), ago(590, '  build session: READY d0828dd1 Old.'), ago(590, '  d0828dd parses'),
   ago(589, '  pushed d0828dd to main'), ago(586, '  released v1.80.0'), ago(250, 'start: New.'),
@@ -43,7 +46,7 @@ test('the first release that failed, from the line given on', () => {
 
 test('a ship whose Check runs 4 h with no line is stuck; one at 5 min, or with a line a minute ago, is not', () => {
   assert.deepEqual(stuckIn(lane('runner'), look('runner', SHIPS, { procs: ship(240) })),
-    { stage: 'Check', since: new Date((NOW - 240 * 60) * 1000), usual: 0, sha: '3cf1224abc', id: '102 3cf1224abc' })
+    { stage: 'Check', since: new Date((NOW - 240 * 60) * 1000), usual: 0, sha: '3cf1224abc', id: '102 3cf1224abc', step: null })
   assert.equal(stuckIn(lane('runner'), look('runner', SHIPS, { procs: ship(5) })), null)
   assert.equal(stuckIn(lane('runner'), look('runner', [...SHIPS, ago(1, 'start: Next.')], { procs: ship(240) })), null)
 })
@@ -110,4 +113,29 @@ test('the tests job, the errors triage and the health check stuck', () => {
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11) }))?.stage, 'health check')
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(1) })), null)
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11).slice(0, 1) })), null)   // between two checks
+})
+
+test("a build 18 min old (usually 6) with a step 1 min ago is not stuck; its last step 18 min old, it is", () => {
+  const build = [proc('101', '100', 200, 'node cli.mjs loop'), proc('102', '101', 18, 'python3 /t/runner/live.py /t/s/2-build.txt build'),
+    proc('103', '101', 18, 'claude -p # Who does what')]
+  const lines = [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(18, 'start: B.')]
+  const at = (minutes) => look('runner', lines, { procs: build, steps: new Map([['build', stepAgo(minutes)]]) })
+  assert.equal(stuckIn(lane('runner'), at(1)), null)
+  assert.deepEqual(stuckIn(lane('runner'), at(18))?.step, stepAgo(18))
+  assert.equal(stuckIn(lane('runner'), look('runner', lines, { procs: build }))?.stage, 'Build')   // no steps seen
+})
+
+test("a fix, a rebase or a triage session's steps keep it from stuck; another session's steps do not", () => {
+  const fixing = [...SHIPS, ago(120, '  3cf1224 does not parse: a.py')]
+  const fix = (label) => look('runner', fixing, { procs: ship(121), steps: new Map([[label, stepAgo(1)]]) })
+  assert.equal(stuckIn(lane('runner'), fix('fix')), null)
+  assert.equal(stuckIn(lane('runner'), fix('build'))?.stage, 'Check')          // the build beside it is not its session
+  const parsing = look('runner', SHIPS, { procs: ship(240), steps: new Map([['build', stepAgo(1)]]) })
+  assert.equal(stuckIn(lane('runner'), parsing)?.stage, 'Check')               // a parse check is no session
+  const rebasing = [...SHIPS, ago(120, '  3cf1224 parses'), ago(119, '  3cf1224 clashes with main: a rebase session')]
+  const rebase = (label) => look('runner', rebasing, { procs: ship(121), steps: new Map([[label, stepAgo(1)]]) })
+  assert.equal(stuckIn(lane('runner'), rebase('rebase')), null)
+  assert.equal(stuckIn(lane('runner'), rebase('fix'))?.stage, 'Push')
+  const triage = [ago(60, 'errors: 2 new: a, b')]
+  assert.equal(stuckIn(lane('errors'), look('errors', triage, { steps: new Map([['triage', stepAgo(2)]]) })), null)
 })

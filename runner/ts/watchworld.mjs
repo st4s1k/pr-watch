@@ -51,6 +51,7 @@ export function watchWorld(f) {
     table: () => psLines(out(PS[0], PS.slice(1))),
     panes: (name) => out('tmux', ['list-panes', '-t', name, '-F', '#{pane_pid}']).split(/\s+/).filter(Boolean),
     held: () => waits.paused() || !!waits.red(),
+    steps: (answer) => readText(answer + '.live'),
     code: () => codeStamp(f.t),
     again: () => {                                  // its pane's process ended and the watchdog started in it afresh
       spawnSync('tmux', ['respawn-pane', '-k', '-t', WATCHDOG, watchdogCommand(f.t)], { stdio: 'ignore' })

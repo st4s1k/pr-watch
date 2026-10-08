@@ -296,8 +296,8 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   the tools runner, the tests job, the errors loop and the health loop each get one doctor session (at most 3 in 12 h
   a lane, no usage gate) for: a stop that is not STOP nor an empty queue (then the runner starts again); a release
   that failed (fixed, then cut again: `run-queue.sh release`); a stage or session stuck, past three times its usual
-  time from the last ships and builds, at least 10 min, with no new line from its lane (the doctor ends the hung
-  process; still stuck, the lane restarts, a ship that hung shipped first). A lane gone with no word starts again; one
+  time from the last ships and builds, at least 10 min, with no new line from its lane nor a new step from its Claude
+  session (the doctor ends the hung process; still stuck, the lane restarts, a ship that hung shipped first). A lane gone with no word starts again; one
   turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
   ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
   S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,

@@ -1,11 +1,11 @@
-/* Auto-fix: each PR's own in its card's bar with Auto-push beside it (ui/autofix/autofix.js), what it sent after them, and
-   the push line under the findings. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Auto-fix: each PR's own in its card's bar with Auto-push beside it (ui/autofix/autofix.js); what it sent and the
+   push line, in the card's status line. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .fixslot, .autofix-frame { display: inline-flex; flex-wrap: wrap; align-items: center;
     gap: var(--space-xs) var(--space-m); }
   .fixrow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-m); }
   .fixsent { color: var(--muted); font-size: var(--text-s); }
-  .pushline { color: var(--muted); font-size: var(--text-s); margin-top: var(--space-xs); margin-bottom: var(--space-xs); }   /* its left: the card's */
+  .pushline { color: var(--muted); font-size: var(--text-s); }
   .pushline.needs { color: var(--amber); font-weight: 600; }
   .autofix-frame { padding: var(--space-s) var(--space-m); }
 }

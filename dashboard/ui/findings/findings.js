@@ -1,9 +1,11 @@
-// ---------- My PRs: a private review's findings on its card, per file, critical first ----------
-// Each: its text, its owner under it (ui/owner/: who is on it and since when), its code, then one row: Send to my
-// session on the left while nobody has it; its mark and Copy as prompt on the right. Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
-// "your call" with both positions, picked in its box), then its thread (threadUi); under them the ticket's criteria
-// (criteriaUi), then what the head fixed; a long fix folds (foldUi). The page's esc, when, ICON, threadUi, LOCAL_PAGE
-// and fixedShown.
+// ---------- My PRs: a private review's findings on its card, critical first ----------
+// Look A's opened row (mockups/card-structure, the maintainer 2026-10-08: "invisible spoilers, a lot of information, no
+// structure"): "Open N", then one line per finding, its severity, what is wrong and where (a file and line, or the
+// PR's description), its owner under it (ui/owner/: who is on it and since when), then a blue › with words saying
+// what it opens to ("The finding, its fix and 2 replies"): the fix, Send to my session, its mark and Copy as prompt,
+// where its debate stands (pr.settle), its thread (threadUi). Each stays as you left it; one that waits for your call
+// starts open: its box is the control that settles it. Under them the ticket's criteria (criteriaUi), then what the head fixed, per
+// file; a long fix folds (foldUi). The page's esc, when, ICON, threadUi, LOCAL_PAGE and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const critical = f => f.severity === "critical";
@@ -29,32 +31,50 @@ const findingsUi = (() => {
   const settles = value => !!value && !value.startsWith("pick:");   // a mark; a pick of a fix keeps the finding open
   const fallbackText = f => f.fallback ? `\n\nFallback, which leaves open ${f.stays || ""}:\n${f.fallback.trimEnd()}` : "";   // Copy as prompt's
 
-  function html(pr) {                                   // per file: what is wrong, the fix, its line on GitHub, your mark
+  const chosen = new Map();                             // "api#199 <head> f1" → open: your click, kept through a redraw
+  const replies = (pr, f) => (((pr.thread || {}).threads || {})[f.id] || []).length;
+  function foldWords(pr, f) {                           // what the fold opens to: "The finding, its fix and 2 replies"
+    const n = replies(pr, f), parts = ["The finding", f.fix && (f.where ? "the suggested words" : "its fix"),
+      n && `${n} repl${n === 1 ? "y" : "ies"}`].filter(Boolean);
+    return parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  }
+  function place(pr, f) {                               // where, at the line's right: "retry.py :48", "description"
+    if (f.where || !f.file) return `<a class="fline" href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">${esc(f.where || "the PR")}</a>`;
+    const name = f.file.slice(f.file.lastIndexOf("/") + 1), at = f.line ? ` :${f.line}` : "";
+    return `<a class="fline" href="${esc(f.link || pr.url)}" target="_blank" rel="noopener" title="${esc(f.file)}${f.line
+      ? `, line ${f.line}, on GitHub at the head reviewed` : ""}">${esc(name)}${at}</a>`;
+  }
+
+  function finding(pr, f) {                             // its line, its owner, its fold
+    const r = pr.review, key = `${pr.repo}#${pr.number}`, fold = `${key} ${r.head} ${f.id}`, call = (settleOf(pr, f) || {}).kind === "call";
+    const sev = f.severity ? `<span class="fsev${critical(f) ? " fcrit" : ""}">${esc(f.severity)}</span>` : '<span class="fsev"></span>';
+    return `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
+      <div class="ftext frow">${sev}<span class="fwhat">${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${
+        esc(f.problem)}</span>${settleLine(pr, f)}</span>${place(pr, f)}</div>${ownerUi.html(pr, f.id)}
+      <details class="ffold" data-ffold="${esc(fold)}"${(chosen.has(fold) ? chosen.get(fold) : call) ? " open" : ""}><summary>${esc(foldWords(pr, f))}</summary>${f.fix
+        ? foldUi.box("pre", "", esc(f.fix), fold) : ""}${f.fallback
+        ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
+        <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
+          <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
+            .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</details></div>`;
+  }
+
+  function html(pr) {                                   // "Open N", each finding on its line; the criteria; the fixed ones
     const r = pr.review, all = ordered(r.findings || []), key = `${pr.repo}#${pr.number}`;
     if (!all.length && !(r.fixed || []).length && !r.summary && !(r.acs || []).length) return "";   // a clean one keeps its summary
-    const files = [...new Set(all.map(placeOf))];
-    const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
-    let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`;   // Copy all: in the card's bar
-    const fileHead = (file, item) => {                    // the folder muted before the name, both wrapping anywhere
-      if (file.startsWith("@")) return `<div class="ffile"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">The PR ${esc(file.slice(1))}</a></div>`;
-      const cut = file.lastIndexOf("/") + 1;
-      return `<div class="ffile">${file ? `<a href="${esc(fileLink(item))}" target="_blank" rel="noopener" title="${esc(file)}">${cut
-        ? `<span class="fdir">${esc(file.slice(0, cut))}</span>` : ""}<span class="fname">${esc(file.slice(cut))}</span></a>` : "The PR"}</div>`;
-    };
-    for (const file of files) {
-      const items = all.filter(f => placeOf(f) === file);
-      html += fileHead(file, items[0])
-        + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
-          <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}${f.fix
-            ? foldUi.box("pre", "", esc(f.fix), `${key} ${r.head} ${f.id}`) : ""}${f.fallback
-            ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
-          <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${(settleOf(pr, f) || {}).kind === "call" ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}
-            <select data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding">${marks(pr, f)
-              .map(([v, t]) => `<option value="${v}"${(f.mark || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select><button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button></div>${threadUi.thread(pr.thread, f.id, when, key)}</div>`).join("");
-    }
+    const open = all.filter(f => !f.mark).length;
+    let html = `<div class="findings">${r.summary ? `<div class="fhead">${esc(r.summary)}</div>` : ""}`   // Copy all: in the card's bar
+      + (all.length ? `<div class="fopen">Open<span class="n">${open}</span></div>` : "") + all.map(f => finding(pr, f)).join("");
     html += criteriaUi.html(pr);                          // the ticket's criteria, folded under the findings
     const fixed = r.previousHead ? r.fixed || [] : [];
-    if (fixed.length) {                                   // the same form, muted, a check before each: done, not new
+    if (fixed.length) {                                   // per file, muted, a check before each: done, not new
+      const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
+      const fileHead = (file, item) => {                  // the folder muted before the name, both wrapping anywhere
+        if (file.startsWith("@")) return `<div class="ffile"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">The PR ${esc(file.slice(1))}</a></div>`;
+        const cut = file.lastIndexOf("/") + 1;
+        return `<div class="ffile">${file ? `<a href="${esc(fileLink(item))}" target="_blank" rel="noopener" title="${esc(file)}">${cut
+          ? `<span class="fdir">${esc(file.slice(0, cut))}</span>` : ""}<span class="fname">${esc(file.slice(cut))}</span></a>` : "The PR"}</div>`;
+      };
       html += `<details class="fixedlist" data-fixed="${esc(key)} ${esc(r.head)}"${fixedShown.has(`${key} ${r.head}`) ? " open" : ""}><summary>Fixed since ${esc(String(r.previousHead).slice(0, 7))}: ${fixed.length}</summary>`;
       for (const file of [...new Set(fixed.map(placeOf))]) {
         const items = fixed.filter(f => placeOf(f) === file);
@@ -67,5 +87,12 @@ const findingsUi = (() => {
     return html + "</div>";
   }
 
-  return {html, word, top, settles, fallbackText};
+  function bind(root) {                                 // after the cards are drawn: a fold stays as you left it; opened,
+    root.querySelectorAll("details[data-ffold]").forEach(d => d.ontoggle = () => {   // its long fix is measured and cut
+      chosen.set(d.dataset.ffold, d.open);
+      if (d.open) foldUi.bind(d);
+    });
+  }
+
+  return {html, bind, word, top, settles, fallbackText};
 })();

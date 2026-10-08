@@ -85,9 +85,9 @@ const stageLine = (() => {
   const item = s => `<li class="${s.state === "res" ? `res ${s.tone}` : s.state}"><span class="p${s.parts ? " stlring" : ""}">${point(s)}</span>`
     + `<b>${esc(s.name)}</b><small${s.state === "now" && s.name === NAMES[0] ? " data-stage-next" : ""}>${esc(s.words)}</small></li>`;
 
-  function html(pr, props) {                            // "" for no line; folded: only before the result
+  function html(pr, props) {                            // "" for no line
     const list = stages(pr, props);
-    if (!list || props.folded && list[4].state === "res") return "";   // the result folds away with the card
+    if (!list) return "";
     return `<ol class="api" aria-label="Review stages">${list.map(item).join("")}</ol>`;
   }
 

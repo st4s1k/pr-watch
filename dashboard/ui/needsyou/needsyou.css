@@ -1,4 +1,4 @@
-/* What waits for your call (ui/needsyou/needsyou.js): the amber words at the end of a My PRs card's first line, and
+/* What waits for your call (ui/needsyou/needsyou.js): the amber words under a My PRs row's state, and
    the header's "Needs you · 2": a button of the header's own shape, amber on its light amber, read on every theme's
    header; in the menu-bar panel plain amber words on its status line. Flat selectors: the app's lowest macOS (13.0)
    has no CSS nesting before Safari 16.5 */

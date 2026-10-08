@@ -1,12 +1,12 @@
 /* Reviewing now (ui/reviewrail/reviewrail.js): a faint blue wash on its band only, the current step large in the title
    font, one segmented bar of the five stages (the running Review split in its steps, the current one lit), then what
-   it waits for. Look A's values (mockups/redesign-rows, extra.css: .sec.live, .now, .rail, .stg, .wait). A slow or
+   it waits for; the same under a My PRs row whose review runs (ui/minerow/). Look A's values (mockups/redesign-rows, extra.css: .sec.live, .now, .rail, .stg, .wait). A slow or
    paused review lights amber, a stuck one red, and neither breathes. Reduce motion: nothing breathes (common.css).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   #prs > .band.reviewing { padding-bottom: 1px; background: radial-gradient(640px 260px at 72% -60px,
     color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%), var(--panel); }
-  .lockbox .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
+  .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
   .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 2.3fr .9fr; gap: 6px; }
   .rail .stg { min-width: 0; }
@@ -22,7 +22,9 @@
     animation: raillive 1.6s ease-in-out infinite alternate; }
   @keyframes raillive { from { opacity: .82; } to { opacity: 1; } }
   .lockbox.slow .rail .now:not(.split) .bar, .lockbox.slow .rail .split .bar i.now,
-  .lockbox.paused .rail .now:not(.split) .bar, .lockbox.paused .rail .split .bar i.now { background: var(--amber); box-shadow: none; animation: none; }
+  .lockbox.paused .rail .now:not(.split) .bar, .lockbox.paused .rail .split .bar i.now,
+  .minerail.slow .rail .now:not(.split) .bar, .minerail.slow .rail .split .bar i.now,
+  .minerail.paused .rail .now:not(.split) .bar, .minerail.paused .rail .split .bar i.now { background: var(--amber); box-shadow: none; animation: none; }
   .lockbox.stuck .rail .now:not(.split) .bar, .lockbox.stuck .rail .split .bar i.now { background: var(--red); box-shadow: none; animation: none; }
   .rail b { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
@@ -31,9 +33,9 @@
   .rail .now b { color: var(--blue); }
   .rail .wait b { color: var(--muted); }
   .rail .res.green b { color: var(--green); } .rail .res.amber b { color: var(--amber); } .rail .res.red b { color: var(--red); }
-  .lockbox .waiting { display: flex; align-items: center; gap: 8px; margin: 16px calc(var(--pad) * -1) 0;
+  .lockbox .waiting, .minerail .waiting { display: flex; align-items: center; gap: 8px; margin: 16px calc(var(--pad) * -1) 0;
     padding: 11px var(--pad) 0; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--muted); }
-  .lockbox .waiting svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
+  .lockbox .waiting svg, .minerail .waiting svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
   @media (max-width: 620px) {                         /* a phone: only the current stage's name fits under the bar */
     .rail { grid-template-columns: 1fr 1fr 1fr 2fr 1fr; gap: 4px; }
     .rail small, .rail .stg:not(.now) b { display: none; }

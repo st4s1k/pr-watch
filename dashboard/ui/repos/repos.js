@@ -12,7 +12,7 @@ const repoList = (() => {
       ${r.error && html`<span class="err" title=${r.error}>!</span>`}
       <span class="count">${`${r.open} open${r.asOf && " · as of " + r.asOf}`}</span>
       <span class="spacer"></span>
-      <label class=${"switch small" + (r.allOn ? "" : " dim")} title=${r.allOn ? undefined : allOffHover("above")}>
+      <label class=${"switch small wordsfirst" + (r.allOn ? "" : " dim")} title=${r.allOn ? undefined : allOffHover("above")}>
         <input type="checkbox" data-auto-repo=${r.name} aria-label=${"Auto review for " + r.name} checked=${r.autoReview} disabled=${!r.allOn}
           onChange=${e => onSwitch(r.name, e.target.checked, e.target.closest(".switch"))}/><span
           class="track"></span><span><${switchHelp.Circle} id="repo_auto_review"/></span></label>

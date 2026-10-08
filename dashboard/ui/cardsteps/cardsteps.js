@@ -43,7 +43,7 @@ const cardSteps = (() => {
   }
 
   function finished(key, done) {                        // done: {steps, title, did} of the PR's last pass here, or none
-    return done && (done.steps || []).length ? fold(`${key} reviewed`, `Reviewed · ${esc(done.title)}`, list(key, done.steps, done.did)) : "";
+    return done && (done.steps || []).length ? fold(`${key} reviewed`, `Reviewed<span class="csrest"> · ${esc(done.title)}</span>`, list(key, done.steps, done.did)) : "";
   }
 
   function follow(prs, cards) {                         // the stream's reviewing cards ({lock}) onto My PRs' running

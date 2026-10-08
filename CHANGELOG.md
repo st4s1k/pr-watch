@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.26 · 2026-10-09
 
 ### The check for personal or company words passes again
 - **Fixed** Nothing changes for you, only the examples in a skill. The full suite's check for personal or company

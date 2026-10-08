@@ -8,7 +8,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - It starts by itself after the first setup. Again any time: ⚙ Settings → **Take the tour**, or the app's menu.
 - The page dims, one part stays lit, and a small card says what it is and counts the stops ("7 of 10").
   The card never covers what it lights: on a phone or a short window, a long stop's words scroll inside the card.
-- The essentials first: the status (in the header), the picker (in the control bar), Check now, Automatic review
+- The essentials first: the status (in the header), the picker (in the header too), Check now, Automatic review
   (on the Repos heading), power, the bands, a card, My PRs, the review queue, ⚙ Settings.
 - Then Settings: it opens by itself and stops at each section, its key field lit, then Search, the Save bar and the
   sidebar's foot (this tour, Re-run setup, Uninstall). It closes again and saves nothing.

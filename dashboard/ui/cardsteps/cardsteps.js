@@ -1,7 +1,7 @@
 // ---------- A reviewing card's steps, live, as the lock on GitHub says them (bin/passcard.py) ----------
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
 // with its action count; under them the fold "What the review did · N actions" (step, what, why, ×). Once the pass
-// ended, the same folded to one line, "Reviewed · 4 steps done, 2 skipped". Its bar too: a skipped step grey. Others'
+// ended, the same folded to one line, "Reviewed · 4 steps done, 2 skipped". Its bar's segments too (Reviewing now's). Others'
 // PRs and your private reviews alike. The page's esc and ICON.
 const cardSteps = (() => {
   const shown = new Set();                              // "api#7 did": a fold you opened stays open through a redraw
@@ -16,8 +16,8 @@ const cardSteps = (() => {
     return Array.from({length: steps.length || lock.of || 6}, (_, i) => steps[i] ? SEGMENT[steps[i].state] || "" : at(i));
   }
 
-  // done green, the current one blue, skipped grey, waiting empty
-  const bar = lock => parts(lock).map(kind => `<i class="${kind}"></i>`).join("");
+  // a bar's segments, one per part: done green, the current one blue, skipped grey, waiting empty (ui/reviewrail/)
+  const segments = list => list.map(kind => `<i class="${kind}"></i>`).join("");
 
   const row = s => `<div class="cstep cs-${esc(s.state)}"><span class="csmark">${s.state === "working" ? ICON.spinner : MARK[s.state] || ""}</span>`
     + `<span class="csname">${esc(s.name)}</span><span class="cswhat">${esc(s.state === "skipped" && s.why ? s.why : s.what)}</span>`
@@ -62,5 +62,5 @@ const cardSteps = (() => {
       d.open ? shown.add(d.dataset.csfold) : shown.delete(d.dataset.csfold));
   }
 
-  return {parts, bar, running, finished, follow, bind};
+  return {parts, segments, running, finished, follow, bind};
 })();

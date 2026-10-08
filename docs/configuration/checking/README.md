@@ -3,7 +3,7 @@
 How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/checking`. The picker in the control bar ("every 1m") sets the
+Open it with ⚙, or the link `#settings/checking`. The picker in the header ("every 1m") sets the
 interval and the working hours too.
 
 ![Settings, Checking](settings-checking.png)

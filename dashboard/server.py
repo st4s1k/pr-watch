@@ -1280,7 +1280,7 @@ def reload_agent(old_label, config, move=False):
 
 
 def set_at_once(request, by):
-    """The Review queue's workers (▲ ▼ on each queue's head): auto_review.at_once[queue] in config.json, 1 to
+    """The Review queue's workers (− and + on each queue's head): auto_review.at_once[queue] in config.json, 1 to
     prwatch.AT_ONCE_MOST. A higher number asks first (workerask.question(): the answer has "ask" and nothing is
     saved) unless the request says yes ("ack"); a lower one never
     asks. It applies at the next start: a pass that runs is never stopped. Returns the answer."""

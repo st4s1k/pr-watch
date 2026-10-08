@@ -82,7 +82,7 @@ With automatic review on, the watcher starts the review itself: one Claude Code 
 inside tmux, so it survives a dashboard restart and you can open it.
 
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
-  of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; ▲ ▼ on the Review
+  of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; − and + on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the check starts it right after it read that PR's repo, not at the end of the check; the next
   starts when a pass ends (between two checks the next 10 s tick starts it). A higher number asks first, as more workers use more usage (past 4 every time, with the memory each review of that queue took on this Mac); a lower one stops nothing that runs.

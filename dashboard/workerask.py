@@ -1,4 +1,4 @@
-"""The question before more workers (▲ on a Review queue's head, or a Settings save that raises a number), asked
+"""The question before more workers (+ on a Review queue's head, or a Settings save that raises a number), asked
 before anything is saved: "Add another PR-review worker?". A raise to at most ALWAYS_PAST workers stays quiet after a
 yes for a while that grows (prwatch.raise_quiet(): 1 day, then 1 week, then 4 weeks); one past it always asks, also
 in that quiet time, and says what each review of its queue took on this Mac (bin/sessionmemory.py).

@@ -1,10 +1,5 @@
-/* A reviewing card's steps and what the review did (ui/cardsteps/cardsteps.js), and its step bar: a skipped step grey */
+/* A reviewing card's steps and what the review did (ui/cardsteps/cardsteps.js); its step bar: ui/reviewrail/ */
 @layer components {
-  .bar { display: inline-flex; gap: 3px; }
-  .bar i { width: 16px; height: 6px; border-radius: 3px; background: var(--grey-bg); }
-  .bar i.done { background: var(--green); } .bar i.skip { background: var(--grey); }
-  .bar i.now { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
-  .lockbox.slow .bar i.now { background: var(--amber); animation: none; } .lockbox.stuck .bar i.now { background: var(--red); animation: none; }
   .csteps { display: grid; grid-template-columns: 16px max-content 1fr max-content; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; }
   .cstep { display: contents; }
   .cstep .csmark { color: var(--muted); text-align: center; }

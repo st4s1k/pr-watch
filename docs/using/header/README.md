@@ -1,13 +1,13 @@
-# The header and the control bar
+# The header
 
 The top of the dashboard: is the watcher well, how often it checks, and the buttons that start and stop it.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The header: the title, the status, the version, the theme, the bell and Settings; under it the control bar](header.png)
 
-The page has four areas: the **header** (the title, the status, the header's buttons), the **control bar** (Check
-now, the picker, Power), the **main column** (the tab bar and the PR bands) and the **side column** (the links,
-Review queue, Repos, Recent).
+The page has three areas: the **header**, one row (the title, the status, Check now, the picker, then the header's
+buttons and Power), the **main column** (the tab bar and the PR bands) and the **side column** (the links, Review
+queue, Repos, Recent).
 
 ## The status
 
@@ -37,7 +37,7 @@ When something fails, the actions log gets it once, a "still failing" line at mo
 
 ![The picker's menu: the working hours and how often it checks](header-check-menu.png)
 
-The **every 1m** in the control bar, right after Check now. Use it to check more or less often, or only when you ask.
+The **every 1m** in the header, right after Check now. Use it to check more or less often, or only when you ask.
 Outside the working hours it says the slower interval in force, in a night tint.
 
 - **manual**: the one way to stop the checks for a while. No PR check by itself, not even at login; only **Check
@@ -57,10 +57,10 @@ Outside the working hours it says the slower interval in force, in a night tint.
 - Outside the hours: notifications wait (a critical error still notifies), reviews wait for the morning. What you
   press runs at any hour.
 
-## The control bar
+## Check now and Power
 
-**Check now** at the left, then the picker, and **Power** alone at the far right, a thin line after Check now and
-before Power. One line, also on a phone.
+**Check now** and the picker come right after the status; **Power** is alone at the header's far right, after a
+thin line. On a phone, Check now and the picker share one line under the status.
 
 - **Check now**: looks at GitHub right away and says what it found ("api #209: reply from james", "nothing new").
   From the press until that answer the status says **checking now** and its countdown stops (the panel:
@@ -95,7 +95,7 @@ coffee shows its cup alone first (its name in the tooltip), then Update its arro
 release).
 
 On a phone, top to bottom: the title, with the version in its top right corner; the header's buttons on one row at
-the right; the status across the width; then the control bar.
+the right; the status across the width; then Check now and the picker.
 
 ## Notifications
 

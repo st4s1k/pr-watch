@@ -38,10 +38,10 @@ On a phone the flow stacks, one step per row.
   **Queue**, **Get code**, **Review**, **Result**, as on [others' cards](../cards/README.md#the-reviews-stages); a
   folded card shows them until the result, which folds away with it. None while My PRs' Auto review or its repo's
   is off, but while a Review now's review waits or runs.
-- An open card's buttons are in one bar under its title and fact lines. At its left, **Auto-fix** and **Auto-push**.
-  At its right, **Review now** (or **Go first**, **Stop**), **Copy all as prompt** and **⋯**, which holds its
-  review session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
-  buttons: a click on its first line opens it.
+- An open card's buttons are on one line under its title and fact lines. First **Auto-fix** and **Auto-push**, then
+  **Review now** (or **Go first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end,
+  which holds its review session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A
+  folded card shows no buttons: a click on its first line opens it.
 - Under each finding, its text and fix first, then one row: who was told and when at the left, muted; its mark and
   **Copy as prompt** at the right. The push line, *"pushed 4a1b2c3 · fixes f1, f3"*, stays under the findings.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.

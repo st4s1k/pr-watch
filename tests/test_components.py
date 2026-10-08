@@ -165,6 +165,31 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("repoList.slice([{name: 'a'}], null, String, false).map(r => r.allOn)"), [False],
                          "Automatic review off for all repos: each row knows, to grey its switch")
 
+    def test_a_row_s_mark_and_reviewing_now_s_bar(self):
+        """Look A (mockups/redesign-rows): a row's mark by whose move it is (ui/prrow/), from a table: amber for you,
+        blue while reviewing, the red diamond only while the author has something to fix; Reviewing now's large step
+        and its bar (ui/reviewrail/): the lock's detail large, or the current stage's words before the review."""
+        page = self.page("/gallery?only=repos", "typeof prRow === 'object' && typeof reviewRail === 'object'")
+        marks = page.js("[['me', false], ['ready', false], ['reviewing', false], ['author', true], ['author', false],"
+                        " ['done', false], ['skipped', false], ['new-kind', true]].map(([turn, fix]) => prRow.mark(turn, fix))")
+        self.assertEqual(marks, ["you", "you", "run", "fix", "idle", "idle", "idle", "idle"])
+        self.assertEqual(page.js("prRow.why('Ready', 'Ready in full')"),
+                         '<div class="why" title="Ready in full"><i class="mk" aria-hidden="true"></i>Ready</div>')
+        alone = page.js("(d => { d.innerHTML = reviewRail.html(null, {step: 2, of: 6, name: 'Code', detail: 'review · reading the code'});"
+                        " return [d.querySelector('.bigstep').textContent, !d.querySelector('.rail'), !d.querySelector('.waiting')]; })"
+                        "(document.createElement('div'))")
+        self.assertEqual(alone, ["Reading the code", True, True], "no stages: the detail's last part alone, large")
+        self.assertEqual(page.js("reviewRail.html(null, {})"), "", "no lock, no stages: nothing")
+        stages = [{"name": n, "state": st, "words": w} for n, st, w in
+                  (("Next check", "done", "seen"), ("Queue", "done", "taken"), ("Get code", "now", "fetching abc1234"),
+                   ("Review", "wait", "6 steps"), ("Result", "wait", ""))]
+        stages[2]["parts"] = ["now"]
+        drawn = page.js(f"(d => {{ d.innerHTML = reviewRail.html({json.dumps(stages)}, {{waiting: 'a worker'}});"
+                        " return [d.querySelector('.bigstep').textContent, [...d.querySelectorAll('.rail > li')].map(l => l.className),"
+                        " d.querySelectorAll('.rail .bar i').length, d.querySelector('.waiting').textContent]; })(document.createElement('div'))")
+        self.assertEqual(drawn, ["Fetching abc1234", ["stg done", "stg done", "stg now", "stg wait", "stg wait"], 0,
+                                 "Waiting for: a worker"], "before the review: the current stage's words, large; one whole part each")
+
     def test_the_cover_says_why_only_when_something_is_wrong(self):
         """Item: back after a minute away, the grey cover ("Reading GitHub…") sat over both columns for the ~15 s of the
         read the return started, every time. Now (ui/cover/, plain functions of the state and the clock) the cards are
@@ -507,12 +532,12 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(f"tab = 'all', setBands(), {bands}"),
                          {"band me": ["api-2", "web-5", "api-1", "web-8"], "band author": ["web-6", "api-3"],
                           "quiet band": ["api-4", "web-7"]}, "newest first in every band, the repos mixed, unknown last")
-        self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .why .age').textContent,"
-                                 " document.querySelector('#pr-api-2 .why .age').dataset.age"
+        self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .ptime .age').textContent,"
+                                 " document.querySelector('#pr-api-2 .ptime .age').dataset.age"
                                  " === state.repos.find(r => r.name === 'api').prs[1].activeAt,"
-                                 " document.querySelector('#pr-api-3 .why .age').classList.contains('old'),"
-                                 " !document.querySelector('#pr-web-8 .why .age')]"),
-                         ["· 1 h", True, True, True], "the card's age is its last activity; none when not known")
+                                 " document.querySelector('#pr-api-3 .ptime .age').classList.contains('old'),"
+                                 " !document.querySelector('#pr-web-8 .ptime .age')]"),
+                         ["1 h", True, True, True], "the row's time is its last activity, in its own column; none when not known")
         self.assertEqual(page.js(f"setBands({{1: 0}}), {bands}")["band me"], ["api-1", "api-2", "web-5", "web-8"],
                          "a push moves a card to the top of its band")
         self.assertEqual(page.js(f"tab = 'web', setBands(), {bands}"),
@@ -953,9 +978,9 @@ class Components(unittest.TestCase):
                                      ["Lockpr-watch bookkeeping (start of pass)to keep the lock and the status current3",
                                       "Coderead values.yaml at the PR headto see the new affinity defaults4"],
                                      "values.yaml"])
-        self.assertEqual(page.js(f"cardSteps.bar({json.dumps(lock)})"), '<i class="done"></i><i class="skip"></i>'
+        self.assertEqual(page.js(f"cardSteps.segments(cardSteps.parts({json.dumps(lock)}))"), '<i class="done"></i><i class="skip"></i>'
                          '<i class="now"></i><i class=""></i><i class=""></i><i class=""></i>', "a skipped step grey")
-        self.assertEqual(page.js("cardSteps.bar({step: 2, of: 6})"), '<i class="done"></i><i class="now"></i>'
+        self.assertEqual(page.js("cardSteps.segments(cardSteps.parts({step: 2, of: 6}))"), '<i class="done"></i><i class="now"></i>'
                          + '<i class=""></i>' * 4, "a lock read from GitHub: its step alone")
         self.assertEqual(page.js("cardSteps.running('api#1', {step: 2, of: 6})"), "", "a pass run elsewhere: its line only")
         done = {"title": "4 steps done, 2 skipped", "did": lock["did"], "steps": [
@@ -971,7 +996,7 @@ class Components(unittest.TestCase):
                         f" Object.assign(pr, {{turn: 'reviewing', lock: {json.dumps(lock)}}}); renderPrs();"
                         " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`);"
                         " return [card.querySelectorAll('.csteps .cstep').length, card.querySelectorAll('.lockbox .bar i.skip').length]; })()")
-        self.assertEqual(shown, [6, 1], "a reviewing card on the page lists them under its line")
+        self.assertEqual(shown, [6, 1], "a reviewing card on the page lists them under its line, its bar's Review part too")
         mine = [{"repo": "api", "number": 199, "background": {"phase": "reviewing", "progress": {"step": 2}}},
                 {"repo": "api", "number": 7, "background": {"phase": "open"}}]
         followed = page.js(f"(() => {{ const prs = {json.dumps(mine)}, cards = {{'api#199': {{lock: {json.dumps(lock)}}},"

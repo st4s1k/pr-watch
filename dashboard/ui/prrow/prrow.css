@@ -1,0 +1,61 @@
+/* PRs as rows, each band one surface (ui/prrow/prrow.js). Look A's values (mockups/redesign-rows, extra.css: .sec, .sh,
+   .row, .t, .m, .when, .why, .sw, .s2, .mk). My PRs keeps its cards until its own part, the merged list its own look.
+   Flat: no shadow, no coloured edge. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  /* a band: one surface, its heading inside, sentence case, the count muted */
+  #prs > .band:not(.mine, .mergedlist) { background: var(--panel); border-radius: var(--r-surface); padding: 14px 0 6px;
+    margin: 0 0 18px; }
+  #prs > .band:not(.mine, .mergedlist) > h2, #prs > .band.quiet > summary > h2 { display: flex; align-items: baseline; gap: 7px;
+    margin: 0; padding: 0 var(--pad) 6px; }
+  #prs > .band.quiet:not([open]) { padding-bottom: 8px; }
+  #prs > .band.quiet > summary h2::before { align-self: center; font-size: 13px; color: var(--muted); }
+  #prs > .band > .clear { margin: 0; padding: 11px var(--pad); background: none; border-radius: 0; box-shadow: none; }
+
+  /* a row: no box of its own, split from the one above by a faint line (ui/hairline/); a lit one (a link's, Next's)
+     keeps its blue edge and wash (ui/cardfocus/) */
+  #prs > .band > .card:not(.minecard), #prs > .band.quiet > .row { position: relative; margin: 0; padding: 11px var(--pad);
+    border: 0; border-radius: 0; font-size: 13px; }
+  #prs > .band > .card:not(.minecard, .lit, .onround), #prs > .band.quiet > .row:not(.lit) { background: none; box-shadow: none; }
+  #prs > .band > .card.lit:not(.minecard), #prs > .band > .card.onround, #prs > .band.quiet > .row.lit { border-radius: 8px; }
+  .prow { display: grid; grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px; align-items: start; }
+  .pwhat { min-width: 0; }
+  .prow .title { display: block; font-size: 14px; font-weight: 600; color: var(--title); text-decoration: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .title:hover { color: var(--blue); }
+  .pwhat .byline { margin-top: 3px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .byline .repo { color: var(--text); font-weight: 600; margin-right: 2px; }
+  .byline .msep { color: var(--muted); margin: 0 2px; }
+  .ptime { font-size: 12.5px; color: var(--muted); text-align: right; padding-top: 1px; white-space: nowrap; }
+  .ptime .age { font-weight: 400; }
+
+  /* the state: a small mark (its shape and colour) and its words in that colour; the facts under them, plain */
+  .pstate { --c: var(--muted); min-width: 0; }
+  .pstate.m-you { --c: var(--amber); } .pstate.m-run { --c: var(--blue); } .pstate.m-fix { --c: var(--red); }
+  .lockbox.slow .pstate, .lockbox.paused .pstate { --c: var(--amber); } .lockbox.stuck .pstate { --c: var(--red); }
+  .pstate .why { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; font-weight: 600;
+    color: color-mix(in srgb, var(--c) 62%, var(--text)); overflow-wrap: anywhere; }
+  .pstate.m-idle .why { color: var(--text); font-weight: 550; }
+  .pstate .why .state { color: color-mix(in srgb, var(--green) 62%, var(--text)); }   /* Quiet: approved green, a draft muted */
+  .pstate .why .state.draft { color: var(--muted); }
+  .pstate .why a { color: inherit; text-decoration: none; } .pstate .why a:hover { text-decoration: underline; }
+  .pstate .why .age { font-weight: 400; }
+  .mk { width: 8px; height: 8px; flex: none; margin-top: 5px; border-radius: 50%; background: var(--c); }
+  .m-you .mk { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+  .m-fix .mk { border-radius: 1.5px; transform: rotate(45deg) scale(.92); }
+  .m-idle .mk { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+  .m-run .mk { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 10px var(--c); }
+  .pstate > :not(.why) { margin: 3px 0 0 17px; font-size: 12.5px; color: var(--muted); }
+  .pstate .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .pstate .pill { padding: 0; border-radius: 0; background: none; font-size: 12.5px; font-weight: 400; color: var(--muted); gap: 6px; }
+  .pstate .pill.red { color: color-mix(in srgb, var(--red) 45%, var(--muted)); }
+  .pstate .pill.amber { color: color-mix(in srgb, var(--amber) 45%, var(--muted)); }
+  .pstate a.pill:hover { filter: none; text-decoration: underline; }
+  .pstate .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
+  .pstate .bgline { gap: 0 6px; font-size: 12.5px; }
+
+  /* a phone: the title and the time on one line, the state under them */
+  @media (max-width: 620px) {
+    .prow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+    .prow .pstate { grid-column: 1 / -1; grid-row: 2; }
+  }
+}

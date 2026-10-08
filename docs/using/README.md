@@ -9,14 +9,14 @@ Back to the [README](../../README.md).
 
 From the top:
 
-1. **The header**: the title, the status, and on the right the header's buttons: Update, the version, the theme,
-   the bell (notifications) and ⚙ Settings.
-2. **The control bar**: **Check now**, the picker (**every 1m**: how often it checks), and **Power** at its far
-   right.
-3. **The main column**: the tab bar (**All**, one tab per repo, then **My PRs**; each counts the PRs that wait for
-   you), then the PRs in bands by who has the next move: **Your turn** first.
-4. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
-   **Review queue**, your **Repos** with **Auto review** for all of them on their heading, and **Recent**.
+1. **The header**, one row: the title, the status, **Check now**, the picker (**every 1m**: how often it checks),
+   and on the right Update, the version, the coffee, the theme, the bell (notifications), ⚙ Settings and **Power**.
+2. **The main column**: the tab bar (**All**, one tab per repo, then **My PRs**; each counts the PRs that wait for
+   you), then the PRs in bands by who has the next move: **Your turn** first. Each band is one surface, each PR a
+   row in it.
+3. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
+   **Review queue**, your **Repos** with their count and **Auto review** for all of them on their heading, and
+   **Recent** with its pages (‹ 1 2 ›) on its heading.
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
@@ -24,9 +24,9 @@ A notification link like `#api/209` opens that card; `#my-prs/api/199` opens you
 
 Each has its own page, with its picture:
 
-- [The header and the control bar](header/README.md): the status, the picker, Manual and working hours, power,
-  Check now, the bell (notifications).
-- [Cards](cards/README.md): the bands, a PR's card, its pills (failing checks, Stale main, conflicts) and its
+- [The header](header/README.md): the status, the picker, Manual and working hours, power, Check now, the bell
+  (notifications).
+- [Cards](cards/README.md): the bands, a PR's row, its facts (failing checks, Stale main, conflicts) and its
   buttons (Review now, Go first, Approve, Stop).
 - [My PRs](my-prs/README.md): your own PRs, their private review, its findings and prompts, behind main.
 - [Review queue](review-queue/README.md): what reviews next, in which order, and your own order.

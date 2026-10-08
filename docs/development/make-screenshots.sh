@@ -12,7 +12,7 @@
 #     dashboard-all.png       1240 wide, as tall as the page (about 1080): All, with Your turn, Reviewing now
 #                                        (its step and what it waits for), Author's turn, Quiet, Repos and Recent
 #     dashboard-tab.png       1240x760   one repo's tab (api)
-#     header.png              1240 wide: the header and the control bar, as far as the control bar
+#     header.png              1240 wide: the header row
 #     header-check-menu.png   1240 wide: the same with the picker's menu open
 #     repos.png, recent.png   Repos and Recent alone, as the side column draws them
 #     tour.png                1240x900   the tour at its stop on a card
@@ -293,10 +293,10 @@ try:
 
         # docs/using/<part>/: the header, its check menu open, Repos, Recent, the tour at a card
         on_all = "document.querySelector('[data-tab=\"all\"]').classList.contains('on')"
-        shot("header", 1240, None, on_all, clip=part("#controls", wide=True))
+        shot("header", 1240, None, on_all, clip=part("header", wide=True))
         page.js("openEveryMenu(true); 0")
         shot("header-check-menu", 1240, None, "!document.getElementById('everyMenu').hidden",
-             clip=part("#controls", wide=True, below="#everyMenu"))
+             clip=part("header", wide=True, below="#everyMenu"))
         fresh(f"{url}&theme={THEME}")
         shot("repos", 1240, None, cards, header=False, clip=part("#repoList", pad=0).replace(
             "document.querySelector(sel)", "document.querySelector(sel).parentElement"))

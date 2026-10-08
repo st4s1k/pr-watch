@@ -21,7 +21,7 @@
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
 .chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
 .chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
-/* the interval picker, in the control bar after Check now ("every 1m", "manual"): a fixed width, its words centred, a
+/* the interval picker, in the header after Check now ("every 1m", "manual"): a fixed width, its words centred, a
    drawn chevron pinned at its right edge; its menu (ui/pickmenu) under it. The menu-bar panel has the same one */
 .every { position: relative; flex: none; }
 #everyBtn { position: relative; width: 120px; padding: 7px 28px 7px 14px; border: 0; background: var(--grey-bg); color: var(--text);
@@ -33,8 +33,6 @@
 #everyBtn.night { background: color-mix(in srgb, var(--blue) 16%, var(--grey-bg)); }
 #everyBtn.night:hover { background: color-mix(in srgb, var(--blue) 24%, var(--grey-bg)); }
 .every.busy { opacity: .5; pointer-events: none; }
-.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 14px;
-  padding: 10px 12px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
 .sep { width: 1px; height: 24px; background: var(--line); }
 #runBtn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
 .strip { display: none; margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber);
@@ -60,21 +58,13 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .band > h2 { display: flex; align-items: center; gap: 8px; }
 .card { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px;
   margin-bottom: 10px; border-left: 4px solid var(--line); scroll-margin: 80px; }
-.card.me { border-left-color: var(--me); background: linear-gradient(90deg, var(--me-bg), var(--panel) 45%); }
-.card.reviewing { border-left-color: var(--blue); }
-.card.author { border-left-color: var(--grey-bg); }
-.card.ready { border-left-color: var(--green); }   /* Ready for your approval */
-.card.ready .why { color: var(--green); }
-.card .approve { font-weight: 650; color: var(--green); }
 .card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos, body.stale .rline { filter: grayscale(1); opacity: .6; }
 .card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px;
   background: var(--grey-bg); color: var(--muted); }
 .card .head { flex: 1 1 0; min-width: 0; display: flex; }
-.row .head { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }   /* the title, "#81 by Lena Kim" under it */
 .card .title { font-weight: 600; text-decoration: none; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
-.row .head a { max-width: 100%; }
-.card > .byline, .row .byline { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.card > .byline { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .card > .byline { margin-top: 1px; }
 .card .title:hover { color: var(--blue); }
 .card .acts { margin-left: auto; flex: none; display: inline-flex; gap: 12px; }   /* Review now, Approve */
@@ -83,7 +73,6 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .card .acts .revnow:disabled { color: var(--muted); text-decoration: none; }   /* Queued, Queuing… */
 .card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card > .bgline.refused .meta { color: var(--red); }
 .card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
-.card .why { margin: 4px 0 8px; font-size: 13.5px; font-weight: 550; }
 /* My PRs: a private review of your own PRs, findings per file */
 /* one colour and one word per state (the card's edge, its first line); what needs you open, the rest one line each */
 .card.minecard { margin-bottom: 8px; padding: 10px 18px; }
@@ -142,23 +131,11 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .ffix { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; overflow-wrap: anywhere; }   /* a fixed finding */
 .ffix > svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 6px; color: var(--green); }
 pre.prompt { white-space: pre-wrap; max-height: 50vh; overflow: auto; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); }
-.card.me .why { color: var(--me); }
-.card.author .why { color: var(--muted); font-weight: 500; }
 .age { color: var(--muted); font-weight: 500; }
 .age.old { color: var(--amber); font-weight: 650; }
-.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.pills .note { color: var(--muted); font-size: 12px; }
-.lockbox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 8px; font-size: 13px; }
-.lockbox a { color: inherit; text-decoration: none; }
-.lockbox a:hover { text-decoration: underline; }
-.lockbox .what { font-weight: 650; color: var(--blue); }
-.lockbox.slow .what, .lockbox.paused .what { color: var(--amber); } .lockbox.stuck .what { color: var(--red); }
 .owner { color: var(--muted); font-size: 12px; font-weight: 500; white-space: pre-line; }
-header { gap: 12px; }
 @keyframes pulse { 50% { opacity: .45; } }
-.lockbox .waiting { color: var(--muted); width: 100%; }
 .bgline { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }   /* a background session */
-.lockbox .bgline { width: 100%; }
 .card > .bgline { margin: -2px 0 8px; }
 .bgline .dot { color: var(--muted); }
 .modal.term { align-items: center; padding: 20px 16px; }   /* a background session's terminal */
@@ -177,12 +154,6 @@ details.quiet > summary::-webkit-details-marker { display: none; }
 details.quiet > summary h2 { display: inline-flex; gap: 8px; margin: 0 0 8px; }
 details.quiet > summary h2::before { content: "▸"; transition: transform .15s; display: inline-block; }
 details.quiet[open] > summary h2::before { transform: rotate(90deg); }
-.row { display: flex; gap: 8px; align-items: baseline; padding: 7px 12px; background: var(--panel); border-radius: 10px;
-  margin-bottom: 6px; font-size: 13px; box-shadow: var(--shadow); }
-.row a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.row a:hover { color: var(--blue); }
-.row .state { margin-left: auto; flex: none; color: var(--green); font-weight: 600; font-size: 12px; }
-.row .state.draft { color: var(--muted); }
 .clear { color: var(--muted); font-size: 13px; padding: 10px 14px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
 /* why the cards are grey: over both columns (PRs, Repos, Recent), blurred and dimmed under it; the header, the
    controls and the tabs row stay usable. The box keeps to the middle of the screen while the page scrolls */
@@ -207,15 +178,10 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .coverbox .sub { color: var(--muted); font-size: 12.5px; flex-basis: 100%; }
 .coverbox [hidden] { display: none; }
 .empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
-.timeline { padding: 6px 0; }
-.rline { padding: 6px 0; }
 .rline .pos { flex: none; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }   /* its column: ui/queuerow/ */
 .rline .lines { color: var(--muted); font-size: 12px; font-weight: 400; }
 .rline .now .pos, .rline .now .lwhy { color: var(--blue); }
 .rline .now .pos svg { width: 13px; height: 13px; margin-right: 0; }
-.rline .lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 14px 2px; color: var(--muted); font-size: 12px; font-weight: 650; }
-.rline .lgroup + .lgroup { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
-.rline .lnone { padding: 2px 14px 4px; color: var(--muted); font-size: 12px; }
 .lgroup:has(.tourex) .lnone { display: none; }           /* the tour's example stands in for it */
 .rline .lfoot { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .rline .lfoot .linkbtn, .pnote .linkbtn { padding: 0 2px; font-size: 12px; }
@@ -450,8 +416,6 @@ a.item:hover { background: var(--grey-bg); }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
 .coffee[hidden] { display: none; }
 .coffee svg { width: 16px; height: 16px; flex: none; }
-/* Settings: its gear alone, round (the name is in its tooltip), so the header keeps to one line */
-#gearBtn { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 16px; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
 .menu[hidden] { display: none; }
@@ -504,7 +468,7 @@ a.item:hover { background: var(--grey-bg); }
 body.panel { --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --font-title: var(--font-text);
   font: 12px/1.35 var(--font-text); font-feature-settings: normal; -webkit-font-smoothing: antialiased; }   /* frozen: the system font */
 body.panel .wrap { max-width: none; padding: 0 0 4px; }
-body.panel header, body.panel .controls { display: none; }
+body.panel header { display: none; }
 body.panel .ptool { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; }
 body.panel #powerBtn { flex: none; width: 26px; height: 22px; padding: 0; border-radius: 6px; }
 body.panel #powerBtn svg { width: 12px; height: 12px; }
@@ -1153,13 +1117,13 @@ function renderTabs() {
   store.put("tabs", pageShell.slice({repos, all: allPrs(), chosen: tab, mineTab: PANEL ? "" : MINE_TAB, findings: PANEL ? 0 : withFindings()}));
 }
 
-// ---------- cards: one colour per card, set by whose turn it is ----------
+// ---------- cards: one row each in its band (ui/prrow/), its mark set by whose turn it is ----------
 function ageHtml(pr) {
   const s = secondsSince(pr.activeAt);                  // when the PR last moved: its band's order
   if (s === null) return "";
-  return ` <span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.activeAt)}">· ${span(s)}</span>`;
+  return `<span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.activeAt)}">${span(s)}</span>`;
 }
-function lockHtml(pr) {
+function lockHtml(pr, facts) {                          // Reviewing now's row, its step large over the stages' bar (ui/reviewrail/)
   const lock = pr.lock || {};
   const changed = lock.changedAt || (pr.background || {}).startedAt;   // a background pass before its lock: since its start
   const age = secondsSince(changed) ?? 0, L = limits();
@@ -1167,18 +1131,17 @@ function lockHtml(pr) {
   // a lock seen only on GitHub (a pass run by hand elsewhere) is as fresh as the check that read it: quiet until then
   const quiet = !lock.local && pr.readAt ? Math.max(0, age - (secondsSince(pr.readAt) ?? 0)) : age;
   const level = queueRow.held(pr.background) ? "paused" : asking ? "slow" : !lock.changedAt ? "ok" : quiet >= L.lockStuck ? "stuck" : quiet >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
-  const segs = cardSteps.bar(lock);                     // a skipped step grey (ui/cardsteps/)
   let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : pr.liveLock ? "Reviewing now"
     : asking ? "May be waiting for your answer" : "Starting in the background";
   if (level === "slow" && !asking) what = `Reviewing · no update ${span(quiet)}`;
   if (level === "stuck") what = `Lock stuck: no update for ${span(quiet)}`; if (level === "paused") what = queueRow.cardWord(pr.background);
   const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
-  return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}
-    <span class="bar">${segs}</span><span class="age" data-age="${esc(changed || "")}">${esc(ago(changed))}</span>
-    ${lock.detail || lock.actions != null ? `<span class="meta">${esc([lock.detail, lock.actions != null
-      ? `${lock.actions} action${lock.actions === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "))}</span>` : ""}
-    ${pr.claim && !pr.background ? sessionLine.claim(pr) : ""}
-    ${lock.waiting ? `<span class="waiting">Waiting for: ${esc(lock.waiting)}</span>` : ""}${sessionLine.facts(pr)}</div>`;
+  const actions = lock.actions != null ? `<span class="meta">${lock.actions} action${lock.actions === 1 ? "" : "s"}</span>` : "";
+  const state = prRow.why(`${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}`) + actions
+    + (pr.claim && !pr.background ? sessionLine.claim(pr) : "") + sessionLine.facts(pr) + facts;
+  const time = `<span class="age lock" data-age="${esc(changed || "")}">${changed ? span(age) : ""}</span>`;
+  return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${prRow.html(pr, {kind: "run", state, time})}`
+    + reviewRail.html(stageLine.stages(pr, stageProps(pr, "prs")), lock) + "</div>";
 }
 function checkPills(failing) {                         // a failing check's pill opens its Details on GitHub; past 3, "+2 more"
   const tip = c => `${c.name} failed. ` + (c.required ? "GitHub requires it: it blocks the merge" : "Not required: it does not block the merge");
@@ -1212,16 +1175,16 @@ function cardOf(pr) {
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve, Review now, the session's; the rare ones in ⋯
   const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
+  const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
+  const card = `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
+  if (pr.turn === "reviewing") return card + lockHtml(pr, facts) + bar + cardSteps.running(key, pr.lock) + "</div>";
   const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
-  const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
-  const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${asOf}</div>`;
-  return `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">
-    <div class="top"><span class="tag">${esc(pr.repo)}</span>
-      <span class="head"><a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${pr.lines} lines">${esc(pr.title)}</a></span></div>
-    ${byline(pr)}${stageLine.html(pr, stageProps(pr, "prs"))}
-    ${pr.turn === "reviewing" ? lockHtml(pr) + bar + cardSteps.running(key, pr.lock)
-    : why + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr) + bar + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed)}
-    ${pills.length || notes.length ? `<div class="pills">${pills.join("")}${notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`).join(" · ")}</div>` : ""}</div>`;
+  const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? pr.reason : "";
+  const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
+  const meta = notes.map(n => ' <span class="msep">·</span> ' + (n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)).join("");
+  return card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)})
+    + stageLine.html(pr, stageProps(pr, "prs")) + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr) + bar
+    + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed) + "</div>";
 }
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil, free = pr.turn !== "reviewing" && !pr.claim,
@@ -1274,10 +1237,9 @@ function quietText(until, unanswered, open) {         // "waits: 2 of your 3 com
   if (Number((state.watcher || {}).interval) === 0) return `${what} · starts at a Check now once all are answered, or from ${when(until)}`;
   return `${what} · starts by ${when(until)} at the latest`;
 }
-function quietRow(pr) {
-  return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}"><span class="tag">${esc(pr.repo)}</span>
-    <span class="head"><a href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>${byline(pr)}</span>
-    <span class="state ${pr.draft ? "draft" : ""}">${esc(pr.reason)}</span></div>`;
+function quietRow(pr) {                                 // approved or a draft: a row with a hollow mark, nothing under it
+  return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`
+    + prRow.html(pr, {kind: "idle", state: prRow.why(`<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`)}) + "</div>";
 }
 let quietOpen = false, skippedOpen = false;
 const mergedProps = key => ({when, local: LOCAL_PAGE, key});   // ui/mergedlist/'s: "all" (others'), "mine" (yours)
@@ -1521,26 +1483,17 @@ function lineToday() {                                  // "4 of 10 passes today
 }
 const QUEUES = [["theirs", "prs", "PR reviews"], ["mine", "mine", "My PRs"]];   // each with its own number of workers
 const atOnceOf = queue => ((state.background || {}).atOnce || {})[queue] || 1;
-const atOnceMost = () => (state.background || {}).atOnceMost;   // past it ▲ greys (prwatch.AT_ONCE_MOST)
+const atOnceMost = () => (state.background || {}).atOnceMost;   // past it + greys (prwatch.AT_ONCE_MOST)
 const busyOf = queue => (((state.background || {}).runs || {})[queue] || []).length;
-const workers = n => `${n} worker${n === 1 ? "" : "s"}`;
+const workers = workerUi.workers;
 function atOnceNote(queue) {                            // " · 2 workers, both busy": its queue's sessions side by side
   const n = atOnceOf(queue), busy = busyOf(queue);
   return n < 2 || !busy ? "" : ` · ${workers(n)}, ` + (busy >= n ? (n === 2 ? "both busy" : "all busy") : `${busy} busy`);
 }
 const workersPending = {};                              // queue → the number a press asked for, until its answer
-function atOnceHtml(queue, name, empty) {               // a queue's head: its title, then the ring, "workers · N busy", ▲ ▼
-  const n = workersPending[queue] || atOnceOf(queue), busy = busyOf(queue), most = atOnceMost();
-  const whose = queue === "mine" ? "private reviews of your PRs" : "reviews of other people's PRs";
-  const arrow = (step, sym, end, why, what) => `<button id="wk-${queue}-${step > 0 ? "up" : "down"}" data-workers="${queue}" data-step="${step}" aria-label="${name}: ${what}"`
-    + (end ? ` aria-disabled="true" title="${why}"` : ` title="${what[0].toUpperCase() + what.slice(1)}${step > 0 ? ": more usage at the same time, asks first" : ""}"`) + `>${sym}</button>`;
-  return `<div class="lhead"><span class="wtitle">${name}</span><span class="wctl" title="${workers(n)}: ${busy} busy, `
-    + `${Math.max(n - busy, 0)} free. Each worker is one Claude session on the ${whose}, side by side; each one uses usage at the same time">`
-    + `<span class="wring">${workerUi.ring(n, busy)}<b>${n}</b></span><span class="wlab">worker${n === 1 ? "" : "s"}<small>${busy} busy</small></span>`
-    + `<span class="warrows">${arrow(1, "▲", n >= most, `${most} at most`, "one more worker")}${arrow(-1, "▼", n <= 1, "1 at least", "one worker less")}</span></span></div>`
-    + (empty ? '<div class="when lnone">Nothing queued</div>' : "");
-}
-async function setAtOnce(button) {                      // ▲ or ▼ on a queue's head: saved at once, ▲ asks first
+const atOnceHtml = (queue, name, empty) =>              // a queue's head: its title, the − 1 + stepper, "worker · N busy" (ui/workers/)
+  workerUi.head({queue, name, n: workersPending[queue] || atOnceOf(queue), busy: busyOf(queue), most: atOnceMost(), empty});
+async function setAtOnce(button) {                      // − or + on a queue's head: saved at once, + asks first
   const queue = button.dataset.workers, before = atOnceOf(queue), n = before + Number(button.dataset.step);
   if (button.getAttribute("aria-disabled") === "true" || workersPending[queue] || n < 1 || n > atOnceMost()) return;
   const send = async extra => {                         // counted as a control: a status read already out does not undo it
@@ -1706,17 +1659,17 @@ function openRelease(list) {                            // Recent's and Activity
   list.querySelectorAll("[data-release]").forEach(a => a.onclick = e => { e.preventDefault(); showWhatsNew({at: a.dataset.release}); });
 }
 
-function pagerHtml(view, attr) {                       // Previous 1 … 4 5 6 … 16 Next; attr names each button's page
+function pagerHtml(view, attr, arrows) {               // Previous 1 … 4 5 6 … 16 Next (arrows: ‹ ›); attr names each button's page
   const numbers = pageNumbers(view.page, view.pages).map(n => n === null ? '<span class="gap" aria-hidden="true">…</span>'
     : `<button ${attr}="${n}" aria-label="Page ${n} of ${view.pages}"${n === view.page ? ' aria-current="page"' : ""}>${n}</button>`).join("");
-  return `<button ${attr}="prev" ${view.page === 1 ? "disabled" : ""}>Previous</button><span class="nums">${numbers}</span>`
-    + `<button ${attr}="next" ${view.page === view.pages ? "disabled" : ""}>Next</button>`;
+  const end = (key, word, sign, off) => `<button class="pv" ${attr}="${key}"${arrows ? ` aria-label="${word} page" title="${word} page"` : ""} ${off ? "disabled" : ""}>${arrows ? sign : word}</button>`;
+  return end("prev", "Previous", "‹", view.page === 1) + `<span class="nums">${numbers}</span>` + end("next", "Next", "›", view.page === view.pages);
 }
 function renderPager(view) {
   const nav = $("pager");
   nav.hidden = view.pages <= 1;
   if (nav.hidden) { nav.innerHTML = ""; return; }
-  nav.innerHTML = pagerHtml(view, "data-page");
+  nav.innerHTML = pagerHtml(view, "data-page", true);   // Recent's: ‹ 1 2 › on its heading
   nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () => {
     const key = b.dataset.page;
     recentPage = key === "prev" ? view.page - 1 : key === "next" ? view.page + 1 : Number(key);
@@ -2206,7 +2159,7 @@ document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
 if (!PANEL) headerFit.mount(document.querySelector("header"), {busy: () => $("ring").classList.contains("checking")});   // ui/headerfit/
 
-// ---------- the interval: the control bar's picker and its menu (ui/pickmenu); a pick does what a preset does ----------
+// ---------- the interval: the header's picker and its menu (ui/pickmenu); a pick does what a preset does ----------
 function openEveryMenu(noFocus) {                       // noFocus: the tour shows it
   const menu = $("everyMenu");
   menu.hidden = false; $("everyBtn").setAttribute("aria-expanded", "true");
@@ -2423,10 +2376,10 @@ whileShown(() => {                                    // keep the ages and the c
   renderChip();
   renderCover(); stageLine.tick(document, state.watcher, {when, countdown});   // a stage line's next check
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
-  document.querySelectorAll(".why [data-age]").forEach(el => {
-    const s = secondsSince(el.dataset.age); el.textContent = "· " + span(s); el.classList.toggle("old", s > limits().ageOld);
+  document.querySelectorAll(".ptime .age[data-age]").forEach(el => {   // a row's time; a review's: since its last step, never old
+    const s = secondsSince(el.dataset.age); el.textContent = s === null ? "" : span(s); if (!el.classList.contains("lock")) el.classList.toggle("old", s > limits().ageOld);
   });
-  document.querySelectorAll(".lockbox .age[data-age], .pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
+  document.querySelectorAll(".pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
   document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
   document.querySelectorAll("[data-minequiet]").forEach(el => {
     const text = mineQuietText(el.dataset.minequiet);
@@ -2676,7 +2629,7 @@ if (PANEL) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !panelHidden) window.panelShown(true); });
 }
 repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server refused (or did not take) goes back
-  act(`repo-auto-review-${on ? "on" : "off"}`, control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }));
+  act(`repo-auto-review-${on ? "on" : "off"}`, control, {repo}).then(body => { if (!body || !body.ok) store.redraw("repos"); }), $("reposCount"));
 wake();
 load();
 
@@ -2723,8 +2676,8 @@ const FIELDS = [
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
   ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the same way until you stop pushing. 0: never wait.", "reviews"],
   ["auto_review.max_wait", "Goes first after waiting", "time", "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting. Those that waited go oldest first; the others smallest first. Its wait counts only while it could start (not outside the working hours, not while it waits for its author). Off: always smallest first.", "reviews"],
-  ["auto_review.at_once.prs", "PR review workers", "number", "More workers, more reviews done in the same time: this many of other people's PRs are reviewed side by side, 1 to 8. Each worker uses usage at the same time; the Mac runs one Claude session per worker. Each runs in a folder of its own (a repo with its own local folder takes one at a time there). A change applies at the next start; a review that runs is never stopped. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with ▲ ▼ on the Review queue's head.", "reviews"],
-  ["auto_review.at_once.mine", "My PRs workers", "number", "More workers, more private reviews of your own PRs done in the same time, 1 to 8, in a queue of their own: they never wait for other people's PRs, nor the other way round. Each worker uses usage at the same time; the Mac runs one Claude session per worker. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with ▲ ▼ on the Review queue's head.", "reviews"],
+  ["auto_review.at_once.prs", "PR review workers", "number", "More workers, more reviews done in the same time: this many of other people's PRs are reviewed side by side, 1 to 8. Each worker uses usage at the same time; the Mac runs one Claude session per worker. Each runs in a folder of its own (a repo with its own local folder takes one at a time there). A change applies at the next start; a review that runs is never stopped. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with − and + on the Review queue's head.", "reviews"],
+  ["auto_review.at_once.mine", "My PRs workers", "number", "More workers, more private reviews of your own PRs done in the same time, 1 to 8, in a queue of their own: they never wait for other people's PRs, nor the other way round. Each worker uses usage at the same time; the Mac runs one Claude session per worker. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with − and + on the Review queue's head.", "reviews"],
   ["auto_review.when_busy", "When every worker is busy", "select", "Go first, Review now, a drag to the top or Resume while every worker of that queue is busy: Ask each time (the default) shows the three answers, or one kept with Do this every time: Pause the review that started by itself last (it goes on next, in its own session, its work kept), Add another worker (past 4 it still asks, with what each review takes), or Wait at the front.", "reviews"],
   ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one per worker, as set above, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
   ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
@@ -3793,16 +3746,16 @@ $("checkUpd").onclick = checkForUpdates;
 // The page dims and one element stays lit, with a small card next to it. The essentials first, then an optional
 // More part; a step whose element is not shown (no update) is skipped; one with nothing of its own shows an example.
 const TOUR = [[
-  {at: "#chip", title: "The watcher's pulse.", text: "The header: the title, this status and its buttons. Green means it checked GitHub a moment ago; the cards below are what that check read, redrawn when the next one ends. The ring counts down to it. Shut down: a red dot says since when. No network: \"Paused · can't reach GitHub\"; it goes on by itself."},
-  {at: "#everyBtn", title: "How often it checks.", text: "In the control bar, after Check now. Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. Its menu sets the working hours too; outside them it says the slower interval, in a night tint."},
+  {at: "#chip", title: "The watcher's pulse.", text: "The header, one row: the title, this status, Check now and the interval, then its buttons and Power. Green means it checked GitHub a moment ago; the cards below are what that check read, redrawn when the next one ends. The ring counts down to it. Shut down: a red dot says since when. No network: \"Paused · can't reach GitHub\"; it goes on by itself."},
+  {at: "#everyBtn", title: "How often it checks.", text: "In the header, after Check now. Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. Its menu sets the working hours too; outside them it says the slower interval, in a night tint."},
   {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away and brings fresh cards: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks, and the cards are as of the last one: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
   {at: "#autoSw", title: "Automatic review.", text: "On the Repos heading, in the side column: Auto review for all repos. Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch under it; off for all, theirs are greyed. Off, PRs are reviewed only when you ask: Review now still runs one. Both are the lowest rules in Settings: any rule you write wins over them. Turning it on, a repo's or My PRs' Auto review checks at once: each card's stage line shows what comes next. The ? after a switch's name says what it does on and off, and its default."},
-  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the control bar, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on, and Check now and the picker wait greyed. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
+  {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the header, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on, and Check now and the picker wait greyed. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top. Quiet, folded: the approved and the drafts. Last, in violet, the PRs merged in the last day, in their own list."},
-  {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. Its buttons are in one bar under its title and fact lines: Review now or Approve at the right, and ⋯ for the rare ones. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. A failing check gets a short pass that reads its log and puts what failed, why and a suggested fix in the PR's triage note, one fold per check. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front and asks whether to pause a review that started by itself, add a worker, or wait; a paused review's card says Paused · goes on next, with Go first and Stop. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. While its review waits or runs, and after one here while automatic review handles it, a card shows the review's stages on one line under its title: Next check (on your PRs the next check queues), Queue (where it waits), Get code (fetching its head, then starting the reviewer), Review (reading the code · step 3 of 6, its ring cut in the review's steps, the done ones filled) and Result (1 finding, Nothing found, or red when the pass stopped before its end); done ones green, the current one a blue ring that breathes. The result stays until the next pass. On the Mac, ⋯ in the bar has Open terminal, which shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
+  {at: "#prs .card", title: "A PR.", text: "One row: its title, which opens it on GitHub, with its repo, number and author under it; then a mark and why it is here (an amber dot needs you, a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits); then when it last moved. Under why, plain words name each failing check, Stale main, a change request, conflicts. Its buttons are blue links under the row: Review now or Approve first, and ⋯ at the right for the rare ones. A red check blocks the merge (GitHub requires it), an amber one does not; a check's name opens what GitHub's Details opens. A failing check gets a short pass that reads its log and puts what failed, why and a suggested fix in the PR's triage note, one fold per check. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front and asks whether to pause a review that started by itself, add a worker, or wait; a paused review's card says Paused · goes on next, with Go first and Stop. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. While its review waits or runs, and after one here while automatic review handles it, a card shows the review's stages on one line under its title: Next check (on your PRs the next check queues), Queue (where it waits), Get code (fetching its head, then starting the reviewer), Review (reading the code · step 3 of 6, its ring cut in the review's steps, the done ones filled) and Result (1 finding, Nothing found, or red when the pass stopped before its end); done ones green, the current one a blue ring that breathes. The result stays until the next pass. While the review runs, Reviewing now writes its step large (Looking for problems in 12 files) over one bar of the stages, the Review part cut in its six steps, the current one lit blue, and what it waits for under it. On the Mac, ⋯ in the bar has Open terminal, which shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
     example: {say: "your turn is empty right now.", in: "#prs .band.me", draw: tourSampleCard}},
-  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. Under the title, the flow says what happens to them, left to right, each step a switch: Review, Fix, Push, Merge. With automatic review on and Review on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Go first on a queued one while every My PRs worker is busy asks how, as on others' PRs; a private review you paused says Paused · goes on next, with Go first and Stop. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. An open card's buttons are in one bar under its title and fact lines: Auto-fix and Auto-push at the left; Review now, Copy all as prompt and ⋯ (its review session's Open or Reopen terminal, Export, End session) at the right. Under each open finding and failing check, its owner: who is on it and since when (Sent to API-12 at 14:52, API-12 is on it · 3 min, Waits for a session); no answer in 10 min gets one reminder, in 20 the line turns red, Stuck 22 min, and you get one notification. Under that, one row: Send to my session on the left, its mark and Copy as prompt on the right. With Fix on, each card with open findings has its own Auto-fix switch, in its bar. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says API-12 · claimed #199 at 14:52 (the session ran pr-watch-ctl.sh claim) or picked by PR Watch, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Change session, on every telling line, lists all your running sessions, the ticket's first, and picks the one every PR of the ticket tells; when that one ends the card asks which is next. A session that answers not mine shows its words in amber, and the card asks where its items go. With none on the ticket the card says No session has claimed #199, with Give #199 to it and Start a new one; after 10 min Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, tells the session to push the settled fixes folded into the PR's one commit, not as a second one (all agreed · your session pushes it), then shows pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Push, after Fix in the flow and on by default (greyed while Fix is off), turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. Merge, the flow's last step, off by default, merges a PR of yours into main once it is approved, current with main, every check green and nothing open on its card: the card says merges when approved and green, or what it waits for (waits for an approval, waits: behind main, waits for checks); a PR into another branch is never merged (not merged: its base is feature/x). What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. A failing check of a PR gets its own line, test failed · required · 19:42, its name opening the run: red when GitHub requires it, and the card goes red; amber when not. A short pass investigates it, again at each new failure: under the check's line its verdict (the PR, main's, a flaky test, or infra), what failed, why and the fix folded, with Copy as prompt. A required check is yours to fix, whoever broke it: in this PR or its own small PR, never only a re-run. One judged flaky PR Watch runs again once; else it goes to the PR's session. A teammate's open comment on your PR is a finding too, under From reviewers: from lena, its line opening the thread on GitHub, its last 3 comments, Copy as prompt, and a status menu that marks it here only; answered by you, it says answered, waits for lena, muted and not counted; resolved on GitHub, it says resolved, muted too, within 10 minutes. A change request turns the card amber, Changes requested by sam, until sam approves. With the PR's Auto-fix on, each new comment goes to the ticket's session, once one is there, which says under it what it did: fixed, staged (pushed with the findings' fixes), your call (amber: needs your call) or not changed, each with why. A reply it drafted waits under the comment with Post (for a fix, once it is pushed) until a reply of yours is on GitHub: one click posts it there in your name, once; with Auto-push on, the session posts a fix's itself after its push (· replied). After the push the session follows its own rules: it replies, resolves the threads that are fixed, and keeps open, with a reply saying why, the ones it disagrees with. PR Watch never resolves a thread. A PR of yours with more than one commit says 2 commits: fold them into one. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, at the right of the title, by itself in every repo; your PRs built on a rebased one follow it. Your PRs merged in the last day wait at the end in their own Merged list, the same one-line list as on All, with its own Clear all. Under a card's first line, its private review's stages: Next check (in 3 min · or Check now), Queue, Get code, Review, Result (with the open comments too: 4 from reviewers); a folded card shows them until the result."},
-  {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (▲ ▼: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order. Pause on a running row frees its worker for the next PR; the paused one goes on next in its own session, its work kept (Resume, Stop). Sending a PR to the front while every worker is busy asks how: pause the review that started by itself, add a worker, or wait at the front. A queued PR's card says the same on its stage line: Queue with its place, then Get code once a worker takes it.",
+  {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your own open PRs, each with a private review: nothing of it goes to GitHub. A colour and a word say each card's state; what needs you comes first. Under the title, the flow says what happens to them, left to right, each step a switch: Review, Fix, Push, Merge. With automatic review on and Review on, they are reviewed in their own queue once you stop pushing; Review now does not wait, also with it off, Go first moves one ahead. The first review goes through the ticket criterion by criterion: critical findings come first, the criteria fold under them (AC 6 of 7 met). After it, a push gets a recheck of what changed (recheck since …); Review now, or a PR that changed a lot, gets a full review again. Go first on a queued one while every My PRs worker is busy asks how, as on others' PRs; a private review you paused says Paused · goes on next, with Go first and Stop. Nothing goes to your Claude session by itself: Send to my session on a finding tells the PR's ticket's session, one for every PR of the ticket (the first that works on it: on a branch of it, or with its key in its name), which answers with one pr-watch command; the finding's thread under it shows their replies as written, a long one folded, a diff as one line that opens to it. An open card's buttons are on one line under its title and fact lines: Auto-fix and Auto-push first, then Review now and Copy all as prompt, and ⋯ (its review session's Open or Reopen terminal, Export, End session) at the right end. Under each open finding and failing check, its owner: who is on it and since when (Sent to API-12 at 14:52, API-12 is on it · 3 min, Waits for a session); no answer in 10 min gets one reminder, in 20 the line turns red, Stuck 22 min, and you get one notification. Under that, one row: Send to my session on the left, its mark and Copy as prompt on the right. With Fix on, each card with open findings has its own Auto-fix switch, in its bar. Read a PR's findings, mark what you do not want, then turn its Auto-fix on: the open ones go to the ticket's session now, then each new one, and the card says API-12 · claimed #199 at 14:52 (the session ran pr-watch-ctl.sh claim) or picked by PR Watch, the session's last request in its hover. Another session on the ticket gets nothing, said in amber; Change session, on every telling line, lists all your running sessions, the ticket's first, and picks the one every PR of the ticket tells; when that one ends the card asks which is next. A session that answers not mine shows its words in amber, and the card asks where its items go. With none on the ticket the card says No session has claimed #199, with Give #199 to it and Start a new one; after 10 min Auto-fix starts one itself, in a worktree of the PR's branch of its own, never your checkout: Auto-fix: started ABC-123's session · fixing f1, f2, with Open terminal to watch it; one it cannot start says why in amber and needs your call. It becomes the ticket's session; one you open on the ticket first is used instead. It and the review settle each finding together, the better fix wins: under each finding, debating, agreed (built, staged and checked by the review), not a problem, left as is, or your call after 3 rounds with both positions, picked in its box. Auto-push, beside a PR's Auto-fix and on with it, tells the session to push the settled fixes folded into the PR's one commit, not as a second one (all agreed · your session pushes it), then shows pushed 4a1b2c3 · fixes f1, f3, or why not; off, they stay staged: all agreed · ready to push. Push, after Fix in the flow and on by default (greyed while Fix is off), turned off hides every card's Auto-push and keeps the fixes staged; on again, each is as you left it. Merge, the flow's last step, off by default, merges a PR of yours into main once it is approved, current with main, every check green and nothing open on its card: the card says merges when approved and green, or what it waits for (waits for an approval, waits: behind main, waits for checks); a PR into another branch is never merged (not merged: its base is feature/x). What waits for your decision ends the card's first line in amber, needs your call, puts the card first, and shows as Needs you · 2 at the top of the page (a click opens the first) and in the menu bar's count, with one notification each. A review with nothing left to answer ends its session by itself. A failing check of a PR gets its own line, test failed · required · 19:42, its name opening the run: red when GitHub requires it, and the card goes red; amber when not. A short pass investigates it, again at each new failure: under the check's line its verdict (the PR, main's, a flaky test, or infra), what failed, why and the fix folded, with Copy as prompt. A required check is yours to fix, whoever broke it: in this PR or its own small PR, never only a re-run. One judged flaky PR Watch runs again once; else it goes to the PR's session. A teammate's open comment on your PR is a finding too, under From reviewers: from lena, its line opening the thread on GitHub, its last 3 comments, Copy as prompt, and a status menu that marks it here only; answered by you, it says answered, waits for lena, muted and not counted; resolved on GitHub, it says resolved, muted too, within 10 minutes. A change request turns the card amber, Changes requested by sam, until sam approves. With the PR's Auto-fix on, each new comment goes to the ticket's session, once one is there, which says under it what it did: fixed, staged (pushed with the findings' fixes), your call (amber: needs your call) or not changed, each with why. A reply it drafted waits under the comment with Post (for a fix, once it is pushed) until a reply of yours is on GitHub: one click posts it there in your name, once; with Auto-push on, the session posts a fix's itself after its push (· replied). After the push the session follows its own rules: it replies, resolves the threads that are fixed, and keeps open, with a reply saying why, the ones it disagrees with. PR Watch never resolves a thread. A PR of yours with more than one commit says 2 commits: fold them into one. Red: behind main or a base no open PR has, or a conflict; grey Base moved: the PR it builds on moved; Rebase now pushes, asking first; Auto-rebase, at the right of the title, by itself in every repo; your PRs built on a rebased one follow it. Your PRs merged in the last day wait at the end in their own Merged list, the same one-line list as on All, with its own Clear all. Under a card's first line, its private review's stages: Next check (in 3 min · or Check now), Queue, Get code, Review, Result (with the open comments too: 4 from reviewers); a folded card shows them until the result."},
+  {at: "#lineBox", title: "The review queue.", text: "PR reviews and My PRs, each with its workers (− and +: more done, more usage), what runs, what is queued and why; a free worker starts the next at once. Drag a row's handle (or Move up / down) for your own order. Pause on a running row frees its worker for the next PR; the paused one goes on next in its own session, its work kept (Resume, Stop). Sending a PR to the front while every worker is busy asks how: pause the review that started by itself, add a worker, or wait at the front. A queued PR's card says the same on its stage line: Queue with its place, then Get code once a worker takes it.",
     example: {say: "nothing is queued right now.", in: "#lineList .lgroup", empty: () => !lineEntries().length,
       draw: () => queueRow.row({pr: Object.assign(tourPr(), {stub: true, lock: {step: 2, of: 6},
         background: {phase: "reviewing", startedAt: new Date(Date.now() - 180e3).toISOString()}}), running: true})}},
@@ -3829,8 +3782,8 @@ const TOUR = [[
   {at: "#prs .roundnext", title: "Next: one PR at a time.", text: "Ready for your approval first, then Your turn, each oldest first. The first of them has Next, and so has a card a notification opened. Next lights the next card and scrolls to it. Its bar has Approve or Review now, Skip and Open on GitHub, and where you are: 2 of 5 · then Your turn. Skip leaves the PR as it is. A PR that leaves the list on the way is passed over; a new one joins the end. After the last: Nothing left, with how many you approved, reviewed and skipped, and Back to the list.", example: {say: "nothing waits for you right now.", in: "#prs .band.me", draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}},
   {at: ["#prs .mineflow", '[data-tab=":mine"]'], title: "What happens to your PRs.", text: "On My PRs, under the title, left to right: Review (each push gets a private review), Fix (your session fixes the findings), Push (it pushes once all is settled; greyed while Fix is off) and Merge (off by default: a PR into main that is approved, green and has nothing open is merged at a check; never one into another branch). The line between two that are on glows green. Each name says what it does when you point at it."},
   {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "At the end of All, and of My PRs for yours: the PRs merged in the last day (Merged PRs stay for, in Settings, General), one line each, newest first, in violet: the repo, the title (it opens the PR on GitHub), its number, who merged it (you, for you) and when. What merged before today folds under 2 more from yesterday. Point at a line: × takes it off this page and, on the Mac, Delete branch deletes its branch on GitHub, after it asks. Clear all takes the whole list off this page, only that list (My PRs' or All's); nothing changes on GitHub, and only a new merge shows here again. Delete merged branches…, on the Mac, asks first: it lists each branch it deletes and each it keeps and why (an open PR is on it), then deletes them.", example: {say: "nothing merged lately.", in: "#prs", draw: mergedList.sample}},
-  {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
-  {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first.",
+  {at: "#repoList", title: "Repos.", text: "Each repo you watch (its heading counts them), its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
+  {at: "#timeline", title: "Recent.", text: "What happened lately on your PRs, newest first; ‹ and › on its heading page through it.",
     example: {say: "nothing happened lately.", in: "#timeline", empty: () => !$("timeline").querySelector(".item:not(.tourex) .what"),
       draw: () => timelineItem({kind: "push", text: "payments #123 · new push", at: new Date(Date.now() - 300e3).toISOString(),
         author: {login: "alex-kim", name: "Alex Kim"}})}},
@@ -3895,7 +3848,7 @@ const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the
 function tourSampleCard() {                             // a Your turn card, with both of a card's buttons in its bar
   const card = fromHtml(cardOf(tourPr())), drawn = card.querySelector(".cardbar");
   const bar = fromHtml(cardBar.html("payments#123", {main: approveButton.html(Object.assign(tourPr(), {turn: "ready"}), locks) + '<button class="linkbtn revnow">Review now</button>'}));
-  if (drawn) drawn.replaceWith(bar); else card.querySelector(".why").after(bar);
+  if (drawn) drawn.replaceWith(bar); else card.append(bar);
   return card;
 }
 function fromHtml(html) { const box = document.createElement("div"); box.innerHTML = html.trim(); return box.firstElementChild; }
@@ -3917,7 +3870,7 @@ function tourExample() {                                // the stop's example wh
   }
   sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
   const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";
-  const at = sample.querySelector(".top > .tag"); at ? at.after(tag) : (sample.querySelector(".what") || sample).append(" ", tag);
+  const at = sample.querySelector(".top > .tag, .byline > .repo"); at ? at.after(tag) : (sample.querySelector(".what") || sample).append(" ", tag);
   const into = document.querySelector(step.example.in), empty = into.querySelector(":scope > .clear, :scope > .item");
   empty ? empty.before(sample) : into.append(sample);
 }

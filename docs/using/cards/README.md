@@ -1,7 +1,7 @@
 # Cards
 
-Each open PR is a card, in a band that says who has the next move. Read it to know what to do next on that PR,
-without opening GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
+Each open PR is a row in a band that says who has the next move; each band is one surface. Read it to know what
+to do next without opening GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![The PR column with background reviews on: Your turn with Go first and Queued, a review running, the author's turn with its pills](cards.png)
 
@@ -11,12 +11,14 @@ From the top. Each band lists its PRs newest first, the repos mixed, on **All** 
 last moved is on top (a push, a comment or review, a resolve, a title or description edit, a check that turned red,
 its opening).
 
-- **Your turn**: the PRs that wait for you. One colour per card; the line under the title says why, and how long ago
-  the PR last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
+- **Your turn**: the PRs that wait for you. An amber dot before why it is here; at the right, how long ago the PR
+  last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
   not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
-- **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. A PR whose
+- **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. What it does
+  now is written large (*"Looking for problems in 12 files"*) over one bar of the five stages, the Review part cut in
+  its six steps, the current one lit blue; what it waits for is on the last line. A PR whose
   branch, title and description name no ticket says **no ticket**: its review skips the Ticket step. Under that line
   a pass run on this Mac lists the six steps, live, as its status on GitHub does: each one ✓ done, working (a
   spinner), · waiting or – skipped (with why: *"no ticket named in the branch, title or description"*), what it does
@@ -49,10 +51,12 @@ review does not handle shows none: its reason says why.
 
 ## A card
 
-- The repo, then the title: a click opens the PR on GitHub. Its number, its author.
-- The sentence that says why it is here ("James Okafor replied · 48 min"), or "as of 14:01" when GitHub could not be
-  read.
-- The pills, then the review's state ("review: auto", "review: next in the background").
+- The title: a click opens the PR on GitHub. Under it the repo, its number, its author, then the review's state
+  ("review: auto", "review: next in the background").
+- A mark and the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not be
+  read. An amber dot needs you, a blue one is being reviewed, a red diamond waits for the author to fix, a hollow
+  ring waits.
+- Under that sentence, its facts in plain words (below). At the right, how long ago it last moved ("48 min").
 
 ## A merged PR
 
@@ -87,9 +91,9 @@ The list's heading:
 The check reads them: one GitHub search per check for the watched repos' PRs merged in that window, none when it is
 Off.
 
-## Its pills
+## Its facts
 
-Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for it.
+Each fact is a few plain words under the row's sentence. One with ↗ opens what GitHub opens for it.
 
 - **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Red: GitHub requires it, so it blocks the
   merge, and the card says *"Author must fix: test red"*. Amber: not required; the PR stays where it was. A click
@@ -108,8 +112,9 @@ Each pill is one fact about the PR. A pill with ↗ opens what GitHub opens for 
 
 ## Its buttons
 
-A card's buttons are in one bar under its title and fact lines, above its folds. Its main button sits at the right:
-**Review now**, **Queued**, **Go first**, **Approve** or **Stop**. The rare ones are in **⋯** beside it: **Open
+A card's buttons are blue links on one line under its row, above its folds, with no box around them. Its main
+button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. The rare ones are in **⋯** at
+the line's right end: **Open
 terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats over the card and opens upward near
 the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
 under the switches.

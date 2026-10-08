@@ -164,7 +164,7 @@ a.item:hover { background: var(--grey-bg); }
 .tour .hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px var(--focus), 0 0 0 200vmax var(--scrim);
   transition: left .2s, top .2s, width .2s, height .2s; pointer-events: none; }
 .tour .tcard { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--panel); color: var(--text);
-  border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow), 0 10px 30px rgba(0,0,0,.25); padding: 14px 16px 12px; }
+  border: 1px solid var(--line); border-radius: var(--r-surface); padding: 14px var(--pad) 12px; }   /* flat: look A */
 .tour .tcard p { margin: 4px 0 12px; line-height: 1.45; } #tourWords { overflow-y: auto; overscroll-behavior: contain; }   /* cut on a short side */
 .tour .count { color: var(--muted); font-size: 12px; }
 .tour .tcard .ex { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
@@ -364,31 +364,23 @@ a.item:hover { background: var(--grey-bg); }
 .coffee:hover { background: var(--amber-bg); filter: brightness(1.05); }
 .coffee[hidden] { display: none; }
 .coffee svg { width: 16px; height: 16px; flex: none; }
-.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: 14px;
-  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 250px; padding: 6px; border-radius: var(--r-surface);
+  background: var(--panel); border: 1px solid var(--line); }   /* flat: look A, its edge only */
 .menu[hidden] { display: none; }
 .menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 8px;
   border-radius: 9px; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: var(--grey-bg); }
-.pager { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-.pager[hidden] { display: none; }
-.pager .nums { display: flex; gap: 2px; margin: 0 auto; }
-.pager button { border: 0; background: none; padding: 3px 7px; min-width: 26px; border-radius: 8px; font-size: 12.5px;
-  font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pager button:hover:not(:disabled) { background: var(--grey-bg); color: var(--text); }
-.pager button[aria-current="page"] { background: var(--hl-bg); color: var(--hl); }
-.pager .gap { color: var(--muted); padding: 0 2px; font-size: 12.5px; }
 /* Errors: the button's badge counts the open ones, in the colour of the worst; the panel lists one row per error */
 .linkbtn .badge { margin-left: 5px; vertical-align: 1px; }
 .badge.warn { background: var(--amber-bg); color: var(--amber); } .badge.quiet { background: var(--grey-bg); color: var(--grey); }
 .pill.crit { background: var(--red); color: var(--on-red); }
 .errhead, .prehead { display: flex; align-items: flex-start; gap: 12px; } .errhead > div, .prehead > div { flex: 1; min-width: 0; }
 .errlinks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
-.errbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.errbar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--hair); }
 .errbar label:not(.switch) { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .errbar select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--text); }
-.eitem { padding: 12px 0; } .eitem + .eitem { border-top: 1px solid var(--line); }
+.eitem { padding: 12px 0; } .eitem + .eitem { border-top: 1px solid var(--hair); }
 .eitem .etop { display: flex; align-items: baseline; gap: 8px; }
 .eitem .emsg { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .eitem.acked .emsg { color: var(--muted); font-weight: 500; }
@@ -402,7 +394,7 @@ a.item:hover { background: var(--grey-bg); }
 .eitem summary { font-weight: 600; width: fit-content; }
 .eitem pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
-.eresolved { border-top: 1px solid var(--line); margin-top: 4px; }
+.eresolved { border-top: 1px solid var(--hair); margin-top: 4px; }
 .eresolved > summary { padding: 12px 0; color: var(--muted); font-weight: 600; width: fit-content; }
 .eresolved:not([open]) > summary { padding-bottom: 4px; }
 .eresolved > .eitem:first-of-type { padding-top: 0; }
@@ -551,7 +543,7 @@ body.panel.perr .perrview { display: block; }
   background: none; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 16px; cursor: help; }
 .qhelp .qtip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
   width: 230px; padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12px;
-  font-weight: 450; line-height: 1.4; text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 5; }
+  font-weight: 450; line-height: 1.4; text-align: left; z-index: 5; }
 .qhelp:hover .qtip, .qhelp:focus-visible .qtip, .qhelp.show .qtip { display: block; }
 }
 /*{{UI_CSS}}*/
@@ -682,7 +674,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   released: ["green", "unlock"], failed: ["red", "error"],
   recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
-  whenAgo, selectOptions, pagerHtml, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
+  whenAgo, selectOptions, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
@@ -1610,24 +1602,8 @@ function openRelease(list) {                            // Recent's and Activity
   list.querySelectorAll("[data-release]").forEach(a => a.onclick = e => { e.preventDefault(); showWhatsNew({at: a.dataset.release}); });
 }
 
-function pagerHtml(view, attr, arrows) {               // Previous 1 … 4 5 6 … 16 Next (arrows: ‹ ›); attr names each button's page
-  const numbers = pageNumbers(view.page, view.pages).map(n => n === null ? '<span class="gap" aria-hidden="true">…</span>'
-    : `<button ${attr}="${n}" aria-label="Page ${n} of ${view.pages}"${n === view.page ? ' aria-current="page"' : ""}>${n}</button>`).join("");
-  const end = (key, word, sign, off) => `<button class="pv" ${attr}="${key}"${arrows ? ` aria-label="${word} page" title="${word} page"` : ""} ${off ? "disabled" : ""}>${arrows ? sign : word}</button>`;
-  return end("prev", "Previous", "‹", view.page === 1) + `<span class="nums">${numbers}</span>` + end("next", "Next", "›", view.page === view.pages);
-}
-function renderPager(view) {
-  const nav = $("pager");
-  nav.hidden = view.pages <= 1;
-  if (nav.hidden) { nav.innerHTML = ""; return; }
-  nav.innerHTML = pagerHtml(view, "data-page", true);   // Recent's: ‹ 1 2 › on its heading
-  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () => {
-    const key = b.dataset.page;
-    recentPage = key === "prev" ? view.page - 1 : key === "next" ? view.page + 1 : Number(key);
-    renderTimeline();
-    const twin = nav.querySelector(`[data-page="${key}"]`);   // keep the keyboard where it was
-    (twin && !twin.disabled ? twin : nav.querySelector('[aria-current="page"]')).focus();
-  });
+function renderPager(view) {                           // Recent's: ‹ 1 2 › on its heading (ui/pager/)
+  pager.into($("pager"), {page: view.page, pages: view.pages, onPage: n => { recentPage = n; renderTimeline(); }});
 }
 
 function render() {
@@ -3740,8 +3716,8 @@ const TOUR = [[
         author: {login: "alex-kim", name: "Alex Kim"}})}},
   {at: "#logsBtn", title: "Logs.", text: "At the top of the side column. One sheet with three tabs, each newest on top. Events: what the watcher saw on GitHub, by day; new lines come in on top. Activity: what pr-watch did under your name. Errors: every error as it happened."},
   {at: "#errorsBtn", title: "Errors.", text: "Every problem pr-watch ran into, once each, with what to do about it. Each time one happened is in the Logs sheet, under Errors."},
-  {at: "#activityBtn", title: "Activity.", text: "The Logs sheet at its Activity tab: everything pr-watch did under your name, review passes, updates, settings changes. On top, the numbers of the week per kind of session and model."},
-  {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used. A rogue one is red: End it closes it."},
+  {at: "#activityBtn", title: "Activity.", text: "The Logs sheet at its Activity tab: everything pr-watch did under your name, review passes, updates, settings changes; ‹ and › page through it. On top, the numbers of the week per kind of session and model."},
+  {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started, live or ended, with its job, its model, why it ended and what it used, live first; ‹ and › page through it. A rogue one is red: End it closes it."},
   {at: "#updBtn", or: "#checkUpd", title: "Updates.", text: "A new release shows an Update button up here; Check for updates looks now. It installs by itself when auto-update is on; one that changes the review machinery waits while a review runs and installs the moment it ends; Update asks first: finish on the old files, or stop. The app then restarts by itself within seconds: the page says so first, and what came after."},
   {at: "#versionBtn", title: "What's new.", text: "The version you run. A click shows what it changed, and Earlier releases the ones before; after an update it opens by itself with every release since you last looked. An update's row in Recent opens its release."},
   {at: "#themeBtn", title: "Themes.", text: "One row per theme family, with the modes it has: Light, Dark, Auto. Auto follows your Mac. Your pick is kept: the app, the panel and the phone show it, also after a restart."},

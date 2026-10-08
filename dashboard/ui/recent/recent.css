@@ -1,17 +1,6 @@
-/* Recent, in the side column (its lines: the page's timelineItem): rows on its section's surface split by a faint
-   line (ui/hairline/), each icon plain in its colour, no tinted box, and its pages on its heading (look A, mockups/redesign-rows, extra.css: .ev, .et). Flat
-   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Recent, in the side column (its lines: the page's timelineItem, drawn as every log row: ui/logrow/): rows on its
+   section's surface at its inner edge, split by a faint line (ui/hairline/), and its pages on its heading (ui/pager/).
+   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  #timeline .item { position: relative; gap: 12px; padding: 9px var(--pad); border-top: 0; }
-  #timeline .icon { width: 16px; height: 16px; margin-top: 1px; border-radius: 0; background: none; color: var(--faint); }
-  #timeline .icon svg { width: 16px; height: 16px; }
-  #timeline .icon.me { color: var(--amber); } #timeline .icon.green { color: var(--green); } #timeline .icon.red { color: var(--red); }
-  #timeline .item .what { font-size: 13px; font-weight: 550; color: var(--text); }
-  #timeline .item .when { margin-top: 2px; font-size: 12px; }
-  /* its pages on its heading, ‹ 1 2 ›: the page shown on a sunken well (look A, .pager) */
-  .sechead .pager { padding: 0; border: 0; }
-  .sechead .pager .nums { gap: 4px; margin: 0; }
-  .sechead .pager button { padding: 0; min-width: 22px; height: 22px; border-radius: 6px; font-weight: 400; }
-  .sechead .pager button[aria-current="page"] { background: var(--well); color: var(--title); font-weight: 650; }
-  .sechead .pager .pv { font-size: 16px; } .sechead .pager .pv:disabled { color: var(--faint); }
+  #timeline .item { position: relative; padding: 9px var(--pad); border-top: 0; }
 }

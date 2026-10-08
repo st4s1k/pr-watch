@@ -47,10 +47,7 @@ const sessionSheet = (() => {
           <div class="sfacts" title=${row.detail || ""}>${facts(row, when)}</div></div>
         ${actions(row, local, onEndIt)}
       </div>`)}
-      ${pages > 1 && html`<nav class="pager" aria-label="Sessions pages">
-        <button disabled=${page <= 1} onClick=${() => onPage(page - 1)}>Previous</button>
-        <span>${page} of ${pages}</span>
-        <button disabled=${page >= pages} onClick=${() => onPage(page + 1)}>Next</button></nav>`}`;
+      ${pages > 1 && html`<${pager.Pager} page=${page} pages=${pages} label="Sessions pages" attr="data-ses-page" onPage=${onPage}/>`}`;
   }
 
   const draw = (el, props) => render(html`<${Sessions} ...${props}/>`, el);

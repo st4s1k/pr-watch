@@ -1,8 +1,9 @@
-/* What's new: release notes and Earlier releases (ui/whatsnew/whatsnew.js), also the update dialog's. Flat selectors:
-   the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* What's new: release notes and Earlier releases (ui/whatsnew/whatsnew.js), also the update dialog's. A release's
+   version is a heading in the title font, releases split by the faint line (look A, mockups/redesign-rows). Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--line); }
-  .entry .etitle { font-weight: 650; font-size: 14.5px; }
+  .entry { padding: 12px 0; } .entry + .entry { border-top: 1px solid var(--hair); }
+  .entry .etitle { font-family: var(--font-title); font-weight: 650; font-size: 15.5px; letter-spacing: -.01em; color: var(--title); }
   .entry .emeta { color: var(--muted); font-size: 12px; margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
   .entry ul { margin: 0; padding-left: 0; list-style: none; }
   .entry .ptitle { font-weight: 600; margin: 8px 0 2px; }

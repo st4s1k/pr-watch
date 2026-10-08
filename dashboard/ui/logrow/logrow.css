@@ -1,0 +1,14 @@
+/* A log row (.item in a .logrows list): Recent's lines, Activity's and each Logs tab's look the same (look A,
+   mockups/redesign-rows, extra.css: .ev, .et). The icon plain in its colour, no tinted box; what happened at 550, when
+   under it; rows split by the faint line. Recent's inner edge and its line: ui/recent/. Flat selectors: the app's
+   lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .logrows .item { gap: 12px; }
+  .logrows .item + .item { border-top-color: var(--hair); }
+  .logrows .icon { width: 16px; height: 16px; margin-top: 1px; border-radius: 0; background: none; color: var(--faint); }
+  .logrows .icon svg { width: 16px; height: 16px; }
+  .logrows .icon.me, .logrows .icon.amber { color: var(--amber); } .logrows .icon.green { color: var(--green); }
+  .logrows .icon.red { color: var(--red); } .logrows .icon.blue { color: var(--blue); }
+  .logrows .item .what { font-size: 13px; font-weight: 550; color: var(--text); }
+  .logrows .item .when { margin-top: 2px; font-size: 12px; }
+}

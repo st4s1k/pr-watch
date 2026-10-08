@@ -32,7 +32,7 @@ const logFollow = (() => {
     let turn = 0, loading = false, loaded = false, polling = false, olderBusy = false, fresh = 0;   // fresh: rows on top, unseen
     spec.pane.innerHTML = `<div class="errbar lbar"><span class="lfilters">${spec.bar}</span></div>
       <div class="lwrap"><button class="linkbtn lnew" id="${id("New")}" title="Up to the newest" hidden></button>
-        <div class="llist" id="${id("List")}" role="log" aria-live="off" tabindex="-1"></div></div>
+        <div class="llist logrows" id="${id("List")}" role="log" aria-live="off" tabindex="-1"></div></div>
       <div class="lfoot"><span id="${id("Foot")}"></span><span class="spacer"></span>
         <button class="linkbtn" id="${id("Reveal")}" title="The file itself, in Finder: to copy it or open it in another app">Show the file in Finder</button></div>`;
 

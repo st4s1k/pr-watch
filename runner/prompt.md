@@ -54,7 +54,8 @@ and never start anything with run_in_background.
    "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
    Run `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-dev --changelog <file> --remove "<item title>." --in-progress
-   "<one line: the next item>"`. It refuses a section with an untagged line or a sentence over 25 words (the
+   "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
+   the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
    skill's check.py), and names the lines. Fix the file and run it again. Add a DECISIONS.md rule if one was
    settled. Commit everything as ONE commit (message plain, no attribution) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations.

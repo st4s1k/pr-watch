@@ -23,9 +23,10 @@ Usage:
   of its queue came free after its pause (startsoon.freed(): a pass ends, its time limit, a Stop), or you pressed
   Resume. Never in the worker its own pause freed; a PR you sent to the front after its pause goes first (yields()). Paused by hand with nothing waiting, its worker stays free: it
   goes on at Resume or after the next review of its queue ends. Paused time does not count toward its time limit.
-Only a press pauses; an event never does. Its state is the pass's record in background/sessions.json: "pausing"
-({at, by, for}), "paused" (since), "pausedBy", "madeWayFor" (what took its worker), "resume" (Resume pressed),
-"pausedFor" (seconds paused in all), "statusLine" (its status file's line 2 before the pause).
+Only a press pauses, or the network drop (bin/netpasses.py); an event never does. Its state is the pass's record in
+background/sessions.json: "pausing" ({at, by, for}), "paused" (since), "pausedBy", "madeWayFor" (what took its
+worker), "resume" (Resume pressed), "pausedFor" (seconds paused in all, but what was not counted anyway: the Mac
+asleep, the network pause), "uncountedAt", "statusLine" (its status file's line 2 before the pause).
 """
 import os
 import re
@@ -41,6 +42,7 @@ import prwatch  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 import shortpass  # noqa: E402
 import startsoon  # noqa: E402
+from netpause import api as netpause  # noqa: E402
 
 STEPS = ("start-pass", "end-pass", "release", "self-start", "self-end")   # pr-watch's own steps: never cut short
 STEP_LINE = r"watch-prs\.py['\"]?\s+(?:" + "|".join(STEPS) + r")\s+\S+\s+\d+\s+"   # "watch-prs.py end-pass api 215 <session>"
@@ -76,18 +78,21 @@ def key_of(record):
     return f"{record.get('repo')}#{record.get('pr')}"
 
 
-def after(record, minutes):
-    """`minutes` after the pass's start, the time it spent paused (pausedFor) not counted."""
-    return prwatch.parse_stamp(record["startedAt"]) + timedelta(minutes=minutes, seconds=int(record.get("pausedFor") or 0))
+def after(record, minutes, config):
+    """`minutes` after the pass's start, the time it spent paused (pausedFor) not counted, nor the time the Mac slept or
+    PR Watch waited for the network (netpause.uncounted)."""
+    uncounted = netpause.uncounted(record, config["state_dir"])
+    return prwatch.parse_stamp(record["startedAt"]) + timedelta(
+        minutes=minutes, seconds=int(record.get("pausedFor") or 0) + int(uncounted))
 
 
-def ends_at(record):
+def ends_at(record, config):
     """When a pass meets its time limit (after() its limit); None while paused: its limit does not count then."""
-    return None if paused(record) else after(record, int(record["limit"]))
+    return None if paused(record) else after(record, int(record["limit"]), config)
 
 
-def ends_stamp(record):
-    end = ends_at(record)
+def ends_stamp(record, config):
+    end = ends_at(record, config)
     return end.strftime(prwatch.STAMP) if end else None
 
 
@@ -149,11 +154,19 @@ def land(config, name, record, now):
     background = bg()
     record.pop("pausing")
     made_way = asked.get("for") or next_up(config, queue_of(record), name)
-    record.update(paused=background.stamp(now), pausedBy=asked.get("by"), **({"madeWayFor": made_way} if made_way else {}))
-    status_line(config, name, record, FOR_ANOTHER if asked.get("for") else BY_HAND)
+    set_paused(config, name, record, now, asked.get("by"), FOR_ANOTHER if asked.get("for") else BY_HAND,
+               **({"madeWayFor": made_way} if made_way else {}))
     first = f"; {asked['for'].replace('#', ' #')} goes first" if asked.get("for") else ""
     return [(f"{record['repo']} PR {record['pr']}: {background.noun(record)}{PAUSED}{asked.get('by')} "
              f"(tmux {name}){first}", None)]
+
+
+def set_paused(config, name, record, now, by, why, **more):
+    """The pass paused at `now`, by `by`: its worker is free, line 2 of its status file says `why`. uncountedAt: the
+    time not counted toward its limit so far (go_on_next() leaves out of its pause what was not counted anyway)."""
+    record.update(paused=bg().stamp(now), pausedBy=by, uncountedAt=netpause.uncounted(record, config["state_dir"]),
+                  **more)
+    status_line(config, name, record, why)
 
 
 def landed(said):
@@ -164,10 +177,15 @@ def landed(said):
 def turn(config, name, record, now):
     """background.settle_one()'s step for a pass that runs: a pause that waited for its step lands; a paused pass
     keeps its lock (its status file touched). Returns what to log for a paused pass, None for one that runs (its
-    time limit and the rest as usual)."""
-    said = land(config, name, record, now) if held(record) and not paused(record) else []
+    time limit and the rest as usual). One neither paused nor pausing: the network pause's step (bin/netpasses.py)."""
+    if not held(record):
+        import netpasses                                  # here: it imports this module
+        return netpasses.turn(config, name, record, now)
+    said = land(config, name, record, now) if not paused(record) else []
     if not paused(record):
         return None
+    import netpasses                                      # here: it imports this module
+    netpasses.wake(config, record, now)                   # one the network drop paused: on again after its end
     try:
         os.utime(status_path(config, name))
     except OSError:                                    # no status file yet: no lock, nothing to keep
@@ -266,9 +284,10 @@ def go_on_next(config, full, now):
                 break
         else:
             return []
-        spent = (now - prwatch.parse_stamp(record["paused"])).total_seconds()
-        record["pausedFor"] = int(record.get("pausedFor") or 0) + max(0, int(spent))
-        for key in ("paused", "pausedBy", "madeWayFor", "resume"):
+        spent = (now - prwatch.parse_stamp(record["paused"])).total_seconds() \
+            - (netpause.uncounted(record, config["state_dir"]) - float(record.get("uncountedAt") or 0))   # asleep
+        record["pausedFor"] = int(record.get("pausedFor") or 0) + max(0, int(spent))   # or no network: not twice
+        for key in ("paused", "pausedBy", "madeWayFor", "resume", "uncountedAt"):
             record.pop(key, None)
         status_line(config, name, record, None)
         background.save_sessions(config, sessions)

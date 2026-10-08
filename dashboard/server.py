@@ -277,7 +277,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import switches  # noqa: E402
 import threadcarry  # noqa: E402
-from merged import api as merged_api  # noqa: E402
+import merged.api as merged_api, netpause.api as netpause_api  # noqa: E402,E401
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
 import pages  # noqa: E402
@@ -481,6 +481,8 @@ def health_of(w, health, now=None, fetch=None, looks=False, hosts=None):
         return {"level": "red", "kind": "plain", "text": "Not installed", "detail": "Run the setup to install the watcher."}
     if not w.get("running"):
         return {"level": "red", "kind": "plain", "text": "Stopped", "detail": "The watcher is not loaded. Press Power on."}
+    if health.get("paused"):                              # no network: a pause, never an error (bin/netpause/)
+        return netpause_api.chip(health["paused"], now)
     repos = health.get("repos") or {}
     failing = {name: entry for name, entry in repos.items() if not entry.get("ok")}
     for entry in failing.values():
@@ -851,7 +853,7 @@ def status():
              "every": len(broken) == len(repos) > 1,     # one line then, not every repo's name
              "hosts": sorted({repo.get("host") for repo in broken} - {None}), "since": failing_since(broken)}
     data.update({"title": config["title"], "watcher": w,
-                 "health": health_of(w, prwatch.read_health(config), fetch=fetch,
+                 "health": health_of(w, dict(prwatch.read_health(config), paused=netpause_api.current(WATCH_DIR)), fetch=fetch,
                                      looks=int(config.get("update_check_interval") or 0) > 0, hosts=hosts),
                  "timeline": timeline[:80], "now": stamp(), "update": update_info(), "configured": config_exists(),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
@@ -899,7 +901,7 @@ def menu_summary():
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
     since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
-    return {"configured": config_exists(), "off": bool(w["off"]), "paused": False,   # an app from before needs it
+    return {"configured": config_exists(), "off": bool(w["off"]), "paused": netpause_api.on(WATCH_DIR),   # no network
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
             "interval": w["interval"], "presets": [{"seconds": s, "text": intervals.text(s)} for s in intervals.PRESETS],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",
@@ -2527,8 +2529,7 @@ class Handler(BaseHTTPRequestHandler):
                    traceback.format_exc())
             self.send(500, {"ok": False, "message": f"The session did not reopen: {prwatch.one_line(failure, 200)}"})
             return
-        note = background.note_of(record, head_now(repo, number),
-                                  pushes_since(repo, number, record.get("startedAt")))
+        note = background.note_of(record, head_now(repo, number), pushes_since(repo, number, record.get("startedAt")))
         try:
             term = terminal.open_terminal(session["name"], request.get("cols"), request.get("rows"))
         except terminal.TooMany as failure:
@@ -2919,8 +2920,7 @@ class Handler(BaseHTTPRequestHandler):
         if not ok:                                        # Shut down and Power on are launchctl; the others write files
             what = action.replace("-", " ").capitalize() + (f" ({repo})" if action in REPO_ACTIONS else "")
             report("background job" if action in ("shutdown", "power-on") else "dashboard", "error",
-                   f"{what}: {message}",
-                   result.stdout + result.stderr)
+                   f"{what}: {message}", result.stdout + result.stderr)
         if ok and action == "shutdown":
             done = after_shutdown(request)
             if done:

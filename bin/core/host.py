@@ -11,6 +11,8 @@ POINTS = {                                             # each hook point: when i
     "settings": "a feature's block of config.json: hook() -> {key: its defaults}; the config is filled in with them",
     "errors": "a failure reported, or one working again: hook(\"report\" | \"recovered\", *args, **fields), with "
               "prwatch.report's or prwatch.recovered's arguments -> the record written, or None",
+    "errors.held": "a failure about to be reported, before the errors point: hook(*args, **fields), with "
+                   "prwatch.report's arguments -> True keeps it out (a failure the network pause stands for)",
 }
 
 
@@ -58,7 +60,9 @@ class Host:
 
     def report(self, *args, **fields):
         """A failure, to the errors point (prwatch.report's arguments): the record written, or None when nothing
-        took it (the errors feature not registered)."""
+        took it (the errors feature not registered) or a hook of errors.held kept it out."""
+        if any(self.fire("errors.held", *args, **fields)):
+            return None
         return next((record for record in self.fire("errors", "report", *args, **fields) if record is not None), None)
 
     def recovered(self, *args, **fields):

@@ -132,6 +132,22 @@ def recovered(host, source, message, state_dir=None, at=None, repo=None, prefix=
         pass
 
 
+def recovered_if(host, state_dir, wanted, at=None):
+    """Every open record that wanted(record) picks works again, as recovered() marks one: picked by what it says, not
+    by its key (the network pause closes the failures the drop left). Never raises."""
+    moment = at or host.clock().strftime(STAMP)
+
+    def mark(kept):
+        for record in kept:
+            if not record.get("recoveredAt") and wanted(record):
+                record["recoveredAt"] = moment
+    try:
+        if any(not record.get("recoveredAt") and wanted(record) for record in records.read_errors(state_dir)):
+            records.change_errors(state_dir, mark)
+    except Exception:                                   # reporting never breaks the caller
+        pass
+
+
 def announce_recovered(host, state_dir=None, at=None):
     """Announces "works again" for each announced error that stayed fixed STAYS_FIXED since recovered() said so.
     The watcher's check (the host's check point) and the dashboard's health check every 5 min call it. Never

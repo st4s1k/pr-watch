@@ -136,7 +136,7 @@ class GitHubAnswers(unittest.TestCase):
             "gh: Validation Failed (HTTP 422)": ("refused", "error"),
             "gh: Server Error (HTTP 500)": ("error", "error"),
             "gh: Bad Gateway (HTTP 502)": ("down", "warning"),
-            "dial tcp: lookup api.github.com: no such host": ("offline", "warning"),
+            "dial tcp: lookup api.github.com: no such host": ("offline", "info"),   # the network pause's record
             "something else": ("error", "error"),
         }
         for text, (kind, severity) in answers.items():

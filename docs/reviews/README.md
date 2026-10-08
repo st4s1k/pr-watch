@@ -178,6 +178,11 @@ that PR, with the claim and release steps and the session's id.
 
 - A pass still running after `session_minutes` (30) is stopped, and put back in the queue once, behind the PRs that wait.
   Stopped there a second time, it only notifies, and **Review now** on its card starts another.
+- Only awake time counts. The time the Mac sleeps does not count toward the limit, nor the time PR Watch is paused
+  because it can't reach GitHub or Claude.
+- A pass the network cut off is paused, as **Pause** pauses one: its window stays open, and on someone else's PR its
+  "reviewing" lock stays and says **paused: no network**, so nothing merges half-reviewed. Once GitHub and Claude
+  answer again, PR Watch types `continue` into its session and it goes on, before any new pass starts.
 - After its pass, a session stays open `stay_open_minutes` (30) for your questions, then closes.
 - A private review of your own PR with nothing left to answer ends its session by itself: one that found nothing, or
   whose findings are all fixed or marked (done, not relevant, fixed locally), closes within a minute of its end, and

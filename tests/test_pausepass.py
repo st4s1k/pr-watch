@@ -239,8 +239,9 @@ class Victim(unittest.TestCase):
 
     def test_its_time_limit_counts_only_its_running_time(self):
         record = {"startedAt": "2026-10-07T10:00:00Z", "limit": 30, "pausedFor": 600}
-        self.assertEqual(pausepass.ends_stamp(record), "2026-10-07T10:40:00Z")
-        self.assertIsNone(pausepass.ends_at(dict(record, paused="2026-10-07T10:05:00Z")))
+        config = {"state_dir": ""}                       # a pass from before the awake clock: nothing else left out
+        self.assertEqual(pausepass.ends_stamp(record, config), "2026-10-07T10:40:00Z")
+        self.assertIsNone(pausepass.ends_at(dict(record, paused="2026-10-07T10:05:00Z"), config))
 
 
 if __name__ == "__main__":

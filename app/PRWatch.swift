@@ -954,7 +954,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let calls = summary?.needsYou ?? 0
         let count = turn + calls                       // the icon's number: your turn, and what needs your call
         let off = summary?.off == true
-        let grey = summary == nil || off || summary?.manual == true
+        let grey = summary == nil || off || summary?.manual == true || summary?.paused == true
         let badge: MenuBadge? = off ? .off : nil
         let icon = menuBarIcon(badge: badge, dot: summary?.critical == true, grey: grey)
         status.button?.image = icon
@@ -979,7 +979,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         } else {
             line = failure != nil ? "Dashboard did not start" : dashboard == nil ? "Starting…" : "Dashboard not answering"
         }
-        let state = off ? "shut down" : nil
+        let state = off ? "shut down" : summary?.paused == true ? "paused: can't reach GitHub or Claude" : nil
         let said = state.map { $0 + (summary?.since.map { " since \($0)" } ?? "") } ?? line
         status.button?.toolTip = "\(bundleName): \(said)" + (summary?.manual == true && state == nil ? " · Manual" : "")
             + (summary?.critical == true ? " · a critical error: see Errors" : "")

@@ -108,7 +108,7 @@ from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWIT
                         SWITCH_WORDS, pr_settings, rule_author, rule_repo)
 import runlocks, switches  # noqa: E402,E401
 import automerge.api as automerge_api, errors.api as errors_api  # noqa: E402,E401
-import merged.api as merged_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
+import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
 
@@ -671,8 +671,9 @@ def tick_due():
     if not every:
         return True
     state = config["state_dir"]
-    if os.path.exists(os.path.join(state, CHECK_NOW_FILE)):
-        return True
+    pressed = os.path.exists(os.path.join(state, CHECK_NOW_FILE))
+    if pressed or netpause_api.on(state):               # paused: only its health check, every 30 s, or Check now
+        return pressed or netpause_api.due(state, now)
     if after_hours(config, now):                        # the slow check, and the update step alone between two
         return not after_hours_idle(config, now) or not recent(state, ALONE_FILE, UPDATE_TICK, now)
     import startsoon                                    # light: it loads background only to start
@@ -1111,7 +1112,7 @@ def unreachable_text(host, since=None):
     return f"Can't reach {host} from this Mac" + (f" since {since}" if since else "") + " · check the VPN or the network"
 
 
-NETWORK = "network"                                    # the Errors panel's source of a host this Mac cannot reach
+NETWORK = netpause_api.NETWORK                        # the Errors panel's source of a host this Mac cannot reach
 
 
 def network_failure(failure, host, place, detail=None, state_dir=None, at=None):
@@ -1160,8 +1161,8 @@ def failure_advice(text, host="github.com", repo_url=None):
     if kind == "refused":
         return ("error", "GitHub would not take this change (the PR may have moved on); the next check looks "
                          "again.", repo_url)
-    if kind == "offline":
-        return "warning", "Check the VPN or the network; it is tried again at the next check.", None
+    if kind == "offline":                               # the network pause's one record: never a notification
+        return "info", netpause_api.HINT, None
     if kind == "down":
         return ("warning", "Nothing to do: it is tried again at the next check.",
                 "https://www.githubstatus.com" if host == "github.com" else None)
@@ -1571,8 +1572,7 @@ def describe(text, source="event"):
         return {"short": f"{tag}: {rest}", "kind": "resolved", "name": name, "number": number}
     if " moved to " in rest and "after the approval" in rest:   # old lines only: main moving is no event now
         branch = rest.split(" moved to ")[0]
-        return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name,
-                "number": number}
+        return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name, "number": number}
     return {"short": f"{tag}: {rest}", "kind": "other", "name": name, "number": number}
 
 
@@ -2102,7 +2102,7 @@ def notify_by_rule(config, text, url=None, group=None, subtitle=None, critical=F
 github.KEPT = kept_answers
 HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify=notify_by_rule, github=github,
             log=log_action)                            # clock and config through this module: a test's patch reaches them
-FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api)   # the plugins, each registered once (a feature off: left out)
+FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api)   # the plugins, each once (off: left out)
 for feature in FEATURES:
     feature.register(HOST)
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point

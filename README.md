@@ -14,6 +14,8 @@
   status on GitHub does; your own PRs' private reviews too. A card shows its review's stages on one line: Next
   check, Queue, Get code, Review (its ring cut in the review's steps), Result. Turning Auto review on checks at once.
 - **Keeps itself current**: a new version shows up with its changelog; one click installs it, or it installs itself.
+- **Waits out a lost network**: no VPN or no Wi-Fi is one line, "Paused · can't reach GitHub since 12:36", not a
+  pile of errors. It goes on by itself once GitHub and Claude answer, and a review cut off goes on where it stopped.
 - **Looks the way you like**: nine themes in six families, GitHub's own colours among them; Auto follows macOS.
 
 ## Install

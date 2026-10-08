@@ -7,7 +7,7 @@
     "app/PRWatch.swift": 1110,
     "bin/background.py": 2373,
     "bin/conflicts.py": 421,
-    "bin/pr-watchd.py": 724,
+    "bin/pr-watchd.py": 670,
     "bin/prwatch.py": 2236,
     "bin/refs.py": 467,
     "bin/review-status.py": 506,

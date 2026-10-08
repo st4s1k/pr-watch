@@ -159,6 +159,7 @@ import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
 import localreview  # noqa: E402
 import minereview  # noqa: E402
+from netpause import api as netpause  # noqa: E402
 import passcard  # noqa: E402
 import passfound  # noqa: E402
 import passloop  # noqa: E402
@@ -443,8 +444,7 @@ def queue(config, repo, number, lines, why, retried=False, asked=False, event=No
                           "since": since if since and not retried else at},
                          **({"retried": True} if retried else {}), **({"asked": True} if asked else {}),
                          **({"front": True} if front else {}), **({fullreview.KEY: True} if full else {}),
-                         **({"placed": rank} if rank is not None else {}),
-                         **({"private": True} if private else {}),
+                         **({"placed": rank} if rank is not None else {}), **({"private": True} if private else {}),
                          **({selfdescribe.KEY: True} if text_only and all(e.get(selfdescribe.KEY) for e in old) else {}),
                          **({shortpass.kind(short_pass): shortpass.data(short_pass)} if shortpass.data(short_pass) else {}),
                          **({"head": head} if head else {}), **({"text": text} if head and text else {}))
@@ -800,7 +800,8 @@ def start(config, repo, entry, where, now, session=None):
                 **({fullreview.KEY: True} if fullreview.pressed(entry) else {}),   # a full review: its retry too
                 **({"private": True} if private else {}),                # My PRs: no claim, no lock
                 **({selfdescribe.KEY: True} if private and kind == "description" else {}),   # self-start reads it
-                **shortpass.slot(entry))                               # a short pass: no claim, no lock
+                **shortpass.slot(entry),                               # a short pass: no claim, no lock
+                **netpause.counted_from(config["state_dir"]))           # its time limit: awake, unpaused time only
 
 
 def prompt_of(config, repo, number, session, own, here, flag=""):
@@ -999,6 +1000,8 @@ def tick(config, needs, now=None, fresh=None, skip=()):
     if fresh is not None and (sessions or reopened or active(config)[0]):
         import rogue                                      # here, not at the top: it imports this module
         rogue.check(config, now)                          # a check's: sessions.log kept true, rogue sessions said
+    if netpause.on(config["state_dir"]):                  # no network: nothing starts until the pause ends
+        return said
     with locked(home(config, "start")):                   # one start at a time: a cycle's, or Review now's
         startsoon.stepped(config)                         # a worker freed before this is this step's to fill
         return said + start_next(prwatch.reread(config), needs, now, skip)   # switches as they are now, not at the start
@@ -1367,7 +1370,7 @@ def settle_one(config, sessions, name, now):
     paused = pausepass.turn(config, name, record, now)   # a pause that lands; paused: no time limit, no question
     if paused is not None:
         return paused
-    if now >= pausepass.ends_at(record):                  # its time paused does not count
+    if now >= pausepass.ends_at(record, config):          # its time paused, or asleep, does not count
         kill(name)
         running = readsnow.of_pass(config, record)   # before its claim goes
         note = end_pass(config, record, "stopped")
@@ -1402,7 +1405,7 @@ def settle_one(config, sessions, name, now):
         record["head"] = load(held[0], {})["head"]
     if record.get("begun") or held:                       # a private pass holds no claim
         record.pop("asking", None)
-    elif not record.get("asking") and now >= pausepass.after(record, ASK_MINUTES):   # its time paused does not count
+    elif not record.get("asking") and now >= pausepass.after(record, ASK_MINUTES, config):   # nor paused, asleep
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
         return [(f"{tag}: {what} may be waiting for your answer; {'not begun' if private else 'no claim'} "
                  f"{ASK_MINUTES} min after its start (tmux {name})", f"{short}: the review may be waiting for your answer")]
@@ -2225,16 +2228,14 @@ def listing(config):
             done = record.get("passEndedAt")
             sessions[f"{record['repo']}#{record['pr']}"] = {
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
-                "endsAt": None if done else pausepass.ends_stamp(record), **pausepass.listed(record),
+                "endsAt": None if done else pausepass.ends_stamp(record, config), **pausepass.listed(record),
                 "closesAt": stamp(prwatch.parse_stamp(done) + timedelta(minutes=int(record["stay"]))) if done else None,
                 "asking": None if done else record.get("asking"), "attach": attach_command(name),
                 "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviewmodels.word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
-                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status")))
-                   else {}),
+                **({"reviewed": finished} if done and (finished := passcard.reviewed(home(config, name, "status"))) else {}),
                 **({"begun": record["begun"]} if record.get("begun") and not done else {}),
-                **({"private": True} if record.get("private") else {}),
-                **shortpass.taken(record)}
+                **({"private": True} if record.get("private") else {}), **shortpass.taken(record)}
         except (KeyError, TypeError, ValueError):         # a record written by hand: the watcher's next turn drops it
             continue
     waiting, apart, places = {}, {kind: {} for kind in shortpass.KINDS}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
@@ -2269,8 +2270,7 @@ def listing(config):
             **({"asked": True} if entry.get("asked") else {}), **({"front": True} if entry.get("front") else {}),
             **({"place": places[queue_of(entry)]} if ready else {}),
             **({"placed": True} if placed(entry) else {}), **({"order": index} if ordered else {}),
-            **({"private": True} if entry.get("private") else {}),
-            **({"waitingSince": stamp(late)} if late else {}),
+            **({"private": True} if entry.get("private") else {}), **({"waitingSince": stamp(late)} if late else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
             **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),

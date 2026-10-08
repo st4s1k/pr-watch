@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Jira skill's new script leaves no cache folder in the app
+- **Fixed** Nothing changes for you, only how a skill script loads. `test_nothing_it_runs_writes_into_the_app`
+  failed since v1.107.1, which added the Jira skill's `jira-create.py`. That script loads `jira-comment.py` beside
+  it, so Python saved a `__pycache__` folder inside the app. It now turns that off first, as every other script does.
+
 ## v1.122.6 · 2026-10-08
 
 ### The Logs page of the docs links back to the README again in its first lines

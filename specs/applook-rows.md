@@ -50,8 +50,13 @@ progress bars' moving stripes and glow, icons as tinted rings.
 ## Tokens and themes
 
 Only the nine theme tokens (bg, panel, line, text, muted, green, blue, amber, red) differ per theme; every other
-shade is a `color-mix()` of them, as in the picture's extra.css, so every theme gets the look. The switch's literal
-colours are the one exception, as accepted. Every theme is shot and checked for contrast (`shoot.py --scan`).
+shade is a `color-mix()` of them, as in the picture's extra.css, so every theme gets the look. The switch is drawn
+from the theme's tokens too (on: a gradient from the theme's green lightened to its green, with a soft glow of it; off:
+muted mixed into the panel), so a light theme gets a light off-track. The maintainer, 2026-10-08: "there are also
+other themes"; the look in Light, Ocean Breeze, Spring, Dark, Cosmic and Steampunk:
+`~/Workspace/pr-watch-tools/mockups/applook-themes/sheet/sheet.png` (one folder per theme beside it). Steampunk's
+"blue" is its brass, so its review step glows brass. The GitHub themes, when built, take the look the same way.
+Every theme is shot and checked for contrast (`shoot.py --scan`).
 
 ## Unchanged
 

@@ -46,7 +46,7 @@ function legendRow(data: BoardData, w: number): Seg[] {
     } else if (legend.length === i * 3) legend.push(T(`+${more} more`, { d: true }), T('   '))
   })
   const plan = [T(data.planning.done ? '✓ ' : '○ ', data.planning.done ? { c: 'green' } : { d: true }), T('planning', { d: true })]
-  const steps = [T(`${data.bar.done} of ${data.bar.total} steps`, { d: true })]
+  const steps = data.bar.total ? [T(`${data.bar.done} of ${data.bar.total} steps`, { d: true })] : []
   return widthOf(legend) + widthOf(plan) + 1 + widthOf(steps) <= w ? spread([...legend, ...plan], steps, w)
     : widthOf(legend) + widthOf(plan) <= w ? [...legend, ...plan] : legend
 }

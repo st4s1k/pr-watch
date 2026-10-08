@@ -1,6 +1,7 @@
 // The reader on the fixture's story: which story, its subtasks' steps and states, the PRs and CI, the bar, the stack;
 // and how a story is found (read.py's tests until 0.20.0)
 import { expect, test } from 'claude-code/testing'
+import { build } from '../hooks/reader/build.ts'
 import { prInfo, NO_REVIEW } from '../hooks/reader/ci.ts'
 import { probe } from '../hooks/reader/locate.ts'
 import DATA from './fixture/data.js'
@@ -152,7 +153,19 @@ test('nested folders are found; before WORK.md the board shows planning', async 
   const fresh = NEW_TICKET.with({}, { [STORY + '/WORK.md']: null, [STORY + '/BRIEFING.md']: null })
   const b = await board({ key: 'ABC-100', facts: fresh })
   expect([b.planning.done, b.planning.steps.map((s) => s.state), b.story.title, b.next]).toEqual([false, ['done', 'todo', 'todo', 'todo', 'todo', 'todo'],
-    'InvoiceIssued Reports the Revision It Reflects', 'Brief the ticket'])
+    'InvoiceIssued Reports the Revision It Reflects', 'Check the architecture'])                    // the brief is only for a ticket not obvious
   expect(b.subtasks.map((s) => s.title)).toEqual(['Schema dry-run and optional revision in InvoiceIssued', 'Publish revision from invoices.revision',
     'Tests: revision reporting and non-ordering'])
+})
+
+test('a planning step a session was seen doing is done before WORK.md says so; a brief not written is then skipped', async () => {
+  const fresh = NEW_TICKET.with({}, { [STORY + '/WORK.md']: null, [STORY + '/BRIEFING.md']: null })
+  const seen = (planned: Record<string, string[]>) => build(fresh, { cwd: CWD, key: 'ABC-100', tickets: TICKETS, state: '', jiraSeen: null, planned })
+  const b = await seen({ 'ABC-100': ['Architecture'], 'ABC-110': ['Brief'] })
+  if (!b.ok) throw new Error(b.why)
+  expect([b.planning.steps.map((s) => [s.name, s.state, s.fact]).slice(1, 4), b.next]).toEqual([[['Brief', 'done', 'skipped'],
+    ['Architecture', 'done', 'checked'], ['Survey', 'todo', '']], 'Survey the repo'])
+  const briefing = await seen({ 'ABC-100': ['Brief'] })                 // the briefing skill loaded, BRIEFING.md not written yet
+  if (!briefing.ok) throw new Error(briefing.why)
+  expect([briefing.planning.steps[1]!.fact, briefing.next]).toEqual(['briefing', 'Check the architecture'])
 })

@@ -14,11 +14,15 @@ import { basename, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS,
 
 // What the board asks for: the session's folder, a picked key (or ''), the tickets folder, pr-watch's state folder,
 // Jira's "seen" (null: Jira is read apart), and the clock as HH:MM (now when left out)
-export type Ask = { cwd: string; key: string; tickets: string; state: string; jiraSeen: Record<string, string> | null; now?: string }
+export type Ask = {
+  cwd: string; key: string; tickets: string; state: string; jiraSeen: Record<string, string> | null; now?: string
+  planned?: Record<string, string[]>          // story key → planning steps a session was seen doing (planning.ts)
+}
 
 const two = (n: number) => String(n).padStart(2, '0')
-// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done
-const NEXT_STEP: Record<string, string> = { Read: 'Read the ticket with the jira-ticket skill', Brief: 'Brief the ticket',
+// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done, the brief left out (it
+// is only for a ticket that is not obvious)
+const NEXT_STEP: Record<string, string> = { Read: 'Read the ticket with the jira-ticket skill',
   Architecture: 'Check the architecture', Survey: 'Survey the repo', Order: 'Order the subtasks', 'WORK.md': 'Write WORK.md' }
 
 export async function build(facts: Facts, ask: Ask): Promise<Data> {
@@ -78,7 +82,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     })
   }
   const subs = await pool(jobs, 3, (j) => subtask(facts, j, work, folder, head))
-  const plan = await planning(facts, folder, storyKey, workText, work, subs.some((s) => s.steps[0]!.state === 'done'))
+  const plan = await planning(facts, folder, storyKey, workText, work, subs.some((s) => s.steps[0]!.state === 'done'), ask.planned?.[storyKey])
   const total = subs.length * STEPS.length
   const done = subs.reduce((n, s) => n + s.done, 0)
   const legend = ([['needs you', 'red'], ['running', 'blue'], ['waiting', 'amber'], ['blocked', 'amber'], ['approved', 'green'], ['merged', 'green'],
@@ -92,7 +96,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   })
   const cur = subs.find((s) => s.current) || subs.find((s) => s.active)
   let next = ''
-  if (!plan.done) next = NEXT_STEP[plan.steps.find((s) => s.state !== 'done')!.name] || ''
+  if (!plan.done) next = NEXT_STEP[plan.steps.find((s) => s.state !== 'done' && s.name !== 'Brief')?.name || ''] || ''
   else if (cur) {
     next = cur.next && cur.next + (cur.next.includes(cur.key) ? '' : ' (' + cur.key + ')')
     if (!cur.next) {

@@ -5,6 +5,7 @@ import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerFacts } from './facts.ts'
 import { registerJira } from './jira.ts'
 import { registerMerges } from './merges.ts'
+import { registerPlanning } from './planning.ts'
 import { registerRename, sessionName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
 import { registerStart } from './start.ts'
@@ -31,7 +32,7 @@ async function read($: EngineInterface, fresh: boolean) {
   if (theme) look.theme = String(theme.value)
   try {
     const data = await build(makeFacts(wire.io!, fresh), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
-      jiraSeen: null })
+      jiraSeen: null, planned: board.planned })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
     board.data = data
     board.problem = ''
@@ -180,6 +181,7 @@ export const register: Register = (on) => {
   registerTalk(on)
   registerJira(on)
   registerRename(on)
+  registerPlanning(on)
   registerMerges(on)
   registerStart(on)
   registerScroll(on)
@@ -194,6 +196,7 @@ export const register: Register = (on) => {
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
+    wire.refresh = () => { if (board.known) refresh($) }
     wire.pick = (key) => pick($, key)
     wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own

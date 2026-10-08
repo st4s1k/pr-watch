@@ -1032,6 +1032,16 @@ shipped is in `CHANGELOG.md`.
   verdicts. The card drops "the choice is yours". Why: the maintainer (2026-10-08), on #89 red on attempts 1, 2 and
   3 while the pass said "Flaky, not this PR: re-run the job": "you say not this PR, check the ticket workflow about
   how we treat failing tests that are not ours".
+  **A timing test that climbs is "slower since <commit>", never flaky; main's runs show every attempt.** A timing
+  test (a measured number against a limit) gets its number read in main's earlier runs' logs (`checks-log`; a green
+  run's is its whole log); when it climbs run after run, the verdict is "slower since <commit>" with the numbers
+  ("850 → 5090 ms"), never "flaky, re-run". Flaky only when one commit went red, then green. The pass never suggests
+  moving a failing test out of the required job. Every run it is shown (main's runs, `checks-runs`, `checks-summary`)
+  lists every attempt's result ("attempt 1 failure, attempt 2 failure, attempt 3 queued"), never only the newest;
+  `checks-log <run> --attempt <n>` reads an earlier attempt's log. A verdict that says "never flaky" is not re-run.
+  Why: on #74 (2026-10-08) a pass called a p99 of 5.09 s against 2 s flaky, said main's run was "still queued" after
+  two failed attempts, and suggested taking the timing tests out of the required job, while the number had climbed
+  since a merged PR; the maintainer: "yes" to "slower since <commit> (850 → 5090 ms)".
 - **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
   whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
   request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last

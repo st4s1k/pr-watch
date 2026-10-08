@@ -323,17 +323,22 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
 - `watch-prs.py checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
   check, read in code (`bin/checkread.py`): its attempts on this commit and the workflow's other runs there (red, then
   green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last runs of
-  the same workflow (the same failure there: not the PR) and its artifacts. The session reads the failing test and the
+  the same workflow (the same failure there: not the PR) and its artifacts. Each run's line has every attempt (*"attempt
+  1 failure, attempt 2 failure, attempt 3 queued"*), never only the newest. The session reads the failing test and the
   code it runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder, without `-C`;
   git's options that write a file or run a command, and gh's `--web`, stay refused. `checks-log <run>` prints the short
-  view of another run's log (with `--whole`: the run's whole failed log, saved in a file of the pass's own folder to
-  Read and Grep, and its path), `checks-runs <workflow>` a workflow's last 15 runs on every branch (does it fail on
-  other PRs too, does it ever pass), `checks-summary <run>` a run's jobs, failed steps and annotations, and
+  view of another run's log (with `--attempt <n>`: an attempt before its newest; with `--whole`: the run's whole failed
+  log, saved in a file of the pass's own folder to Read and Grep, and its path; a green run's whole log, as it has no
+  failed log), `checks-runs <workflow>` a workflow's last 15 runs on every branch (does it fail on other PRs too, does
+  it ever pass), `checks-summary <run>` a run's jobs, failed steps and annotations, and
   `checks-artifact` downloads an artifact into its own folder (a scan's findings may be only there).
   `gh run view <run> --log-failed` is on its list only as written (nothing after it, no `>`), and so is
   `gh pr view <n> --repo <host/owner/repo> --json baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup`
   (the PR's branches, merge state and checks).
-- It writes per check a verdict (the PR, flaky or infra, and what to do) and what failed, why and a suggested fix.
+- It writes per check a verdict (the PR, slower since a commit, flaky or infra, and what to do) and what failed, why
+  and a suggested fix. A timing test (a measured number against a limit) gets its number read in main's earlier
+  runs' logs; when it climbs run after run, the verdict is *"slower since 4055370 (850 → 5090 ms)"*, never flaky or
+  re-run. It never suggests moving a failing test out of the required job.
   `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
   inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no
   triage note yet, one comment of its own, which the next triage note takes in. It prints the section as posted, so

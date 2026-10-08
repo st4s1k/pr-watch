@@ -392,6 +392,7 @@ class Reads(unittest.TestCase):
             "repos/acme/api/actions/workflows/7/runs?branch=main&per_page=10": {"workflow_runs": [
                 {"id": 370194, "created_at": "2026-08-05T10:00:00Z", "head_sha": "8662ef5aa", "conclusion": "success",
                  "run_attempt": 2}]},
+            "repos/acme/api/actions/runs/370194/attempts/1": {"id": 370194, "run_attempt": 1, "conclusion": "failure"},
             "repos/acme/api/actions/runs/402246/artifacts?per_page=100": {"artifacts": [{"name": "trivy-report",
                                                                                         "size_in_bytes": 2048}]},
         }
@@ -410,8 +411,74 @@ class Reads(unittest.TestCase):
         self.assertNotIn("not the PR", yours, "your PR: never not the PR")
         self.assertIn("[ERROR] ContainerLaunch Container startup failed", said)
         self.assertNotIn("Run tests\t", said, "gh's job and step columns left out")
-        self.assertIn("run 370194 · 2026-08-05 · 8662ef5 · success (attempt 2)", said)
+        self.assertIn("run 370194 · 2026-08-05 · 8662ef5 · attempt 1 failure, attempt 2 success", said)
         self.assertIn("trivy-report (2048 bytes)", said)
+
+    def test_main_s_run_shows_every_attempt_not_only_its_newest(self):
+        """Item: "A failing check's pass says "slower since <commit>" …, and main's runs show every attempt". A pass
+        on #74 said main's run on its base "is still queued": GitHub lists a run by its newest attempt, and its
+        attempts 1 and 2 had failed. Each attempt's result is on the run's line; a run of one attempt reads no
+        attempt."""
+        answers = {
+            "repos/acme/api/actions/workflows/7/runs?branch=main&per_page=10": {"workflow_runs": [
+                {"id": 405537, "created_at": "2026-10-08T09:00:00Z", "head_sha": "4055370aa", "conclusion": None,
+                 "status": "queued", "run_attempt": 3},
+                {"id": 405400, "created_at": "2026-10-07T09:00:00Z", "head_sha": "4054000bb", "conclusion": "success",
+                 "status": "completed", "run_attempt": 1}]},
+            "repos/acme/api/actions/runs/405537/attempts/1": {"id": 405537, "run_attempt": 1, "status": "completed",
+                                                              "conclusion": "failure"},
+            "repos/acme/api/actions/runs/405537/attempts/2": {"id": 405537, "run_attempt": 2, "status": "completed",
+                                                              "conclusion": "failure"},
+        }
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+            said = checkread.main_runs(API, 7, "main")
+        self.assertEqual(said, ["  run 405537 · 2026-10-08 · 4055370 · attempt 1 failure, attempt 2 failure, "
+                                "attempt 3 queued",
+                                "  run 405400 · 2026-10-07 · 4054000 · success"])
+        self.assertEqual([call.args[-1] for call in gh.call_args_list if "/attempts/" in call.args[-1]],
+                         ["repos/acme/api/actions/runs/405537/attempts/1",
+                          "repos/acme/api/actions/runs/405537/attempts/2"], "the newest attempt is the run's own")
+
+    def test_checks_log_of_a_green_run_gives_its_whole_log_where_a_timing_test_s_number_is(self):
+        """A timing test's verdict compares its number on main's runs ("slower since <commit>", 850 → 5090 ms), and a
+        green run has no failed log: checks-log gives its whole log, saved or short, and says so."""
+        whole = "test\tRun tests\t2026-10-07T08:00:01.0Z checkout_p99_ms=850\n" \
+                "test\tRun tests\t2026-10-07T08:00:02.0Z BUILD SUCCESS"
+        logs = {"--log-failed": "", "--log": whole}
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own, True)
+        with mock.patch.object(prwatch, "gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]) as gh:
+            said = checkread.READS["checks-log"](API, ["405400", "--whole"], own)
+        path = os.path.join(own, "logs", "run-405400.log")
+        self.assertEqual(said, f"run 405400 has no failed log: its whole log (2 lines) is in {path}: Read and Grep it "
+                               "there.")
+        with open(path, encoding="utf-8") as saved:
+            self.assertIn("checkout_p99_ms=850", saved.read())
+        self.assertEqual([call.args[-1] for call in gh.call_args_list], ["--log-failed", "--log"],
+                         "its failed log first: a red run's stays its failed log")
+        with mock.patch.object(prwatch, "gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]):
+            short = checkread.READS["checks-log"](API, ["405400"], own)
+        self.assertTrue(short.startswith("--- run 405400 has no failed log: its whole log, short\n"), short)
+        self.assertIn("checkout_p99_ms=850", short)
+
+    def test_checks_log_reads_an_attempt_before_the_newest(self):
+        """main's run 405537 failed on attempts 1 and 2 and waits for a third: gh has no log of the queued newest
+        attempt, so checks-log <run> --attempt <n> reads an earlier one's, saved apart from the run's own."""
+        log = "test\tRun tests\t2026-10-08T08:00:01.0Z checkout_p99_ms=3766\n" \
+              "test\tRun tests\t2026-10-08T08:00:02.0Z [ERROR] p99 3766 ms over 2000"
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own, True)
+        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+            said = checkread.READS["checks-log"](API, ["405537", "--attempt", "2", "--whole"], own)
+        path = os.path.join(own, "logs", "run-405537-attempt-2.log")
+        self.assertEqual(said, f"run 405537 attempt 2's whole failed log (2 lines) is in {path}: Read and Grep it "
+                               "there.")
+        self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405537", "-R", "acme/api", "--attempt",
+                                             "2", "--log-failed"))
+        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+            short = checkread.READS["checks-log"](API, ["405537", "--attempt", "1"], own)
+        self.assertIn("checkout_p99_ms=3766", short)
+        self.assertIn("--attempt", gh.call_args.args)
 
     def test_only_the_same_job_of_a_run_for_the_same_event_counts_as_the_same_commit(self):
         answers = {
@@ -457,13 +524,14 @@ class Reads(unittest.TestCase):
             {"id": 405077, "created_at": "2026-10-07T09:00:00Z", "head_branch": "main", "event": "push",
              "head_sha": "8662ef5aa", "conclusion": "failure"},
             {"id": 405001, "created_at": "2026-10-06T09:00:00Z", "head_branch": "feature/x", "event": "pull_request",
-             "head_sha": "1234567bb", "conclusion": "success", "run_attempt": 2}]}}
+             "head_sha": "1234567bb", "conclusion": "success", "run_attempt": 2}]},
+                   "repos/acme/api/actions/runs/405001/attempts/1": {"id": 405001, "conclusion": "failure"}}
         with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])):
             said = checkread.READS["checks-runs"](API, ["code-quality.yml"], "/s/own")
         self.assertEqual(said.splitlines(), [
             "code-quality.yml: its last 2 runs on every branch, newest first",
             "  run 405077 · 2026-10-07 · main · push · 8662ef5 · failure",
-            "  run 405001 · 2026-10-06 · feature/x · pull_request · 1234567 · success (attempt 2)"])
+            "  run 405001 · 2026-10-06 · feature/x · pull_request · 1234567 · attempt 1 failure, attempt 2 success"])
 
     def test_checks_summary_shows_a_run_s_jobs_and_a_red_job_s_failed_steps_and_annotations(self):
         """Errors, 2026-10-07: a pass was refused `gh run view 405077 --repo …`, main's last run of the workflow, to
@@ -607,7 +675,11 @@ class Session(unittest.TestCase):
         fits = lambda *more: shortcommands.COMMANDS["checks-log"][2](["api", "74", "s1", *more])   # noqa: E731
         self.assertTrue(fits("405552", "--whole"))
         self.assertTrue(fits("405552"))
-        for wrong in (("405552", "--all"), ("405552", "--whole", "x"), ("--whole",), ("405552", ">")):
+        self.assertTrue(fits("405552", "--attempt", "2"))
+        self.assertTrue(fits("405552", "--attempt", "2", "--whole"))
+        for wrong in (("405552", "--all"), ("405552", "--whole", "x"), ("--whole",), ("405552", ">"),
+                      ("405552", "--attempt"), ("405552", "--attempt", "0"), ("405552", "--whole", "--attempt", "2"),
+                      ("405552", "--attempt", "x"), ("405552", "--attempt", "2", "x")):
             self.assertFalse(fits(*wrong), wrong)
 
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
@@ -636,7 +708,7 @@ class Session(unittest.TestCase):
         config = {"state_dir": "/s"}
         text = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
         self.assertIn("/h/watch-prs.py checks-start api 12 s1", text)
-        self.assertIn("its attempts (red, then green on the same commit: a flaky check", text)
+        self.assertIn("its attempts (a flaky check only when this same commit went red, then green", text)
         self.assertIn("in the PR's triage note", text)
         mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
         self.assertIn("nothing goes to GitHub", mine)
@@ -657,6 +729,26 @@ class Session(unittest.TestCase):
         others = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
         self.assertNotIn("theirs to fix", others, "another's PR keeps today's verdicts")
         self.assertIn("(the same failure there: not this PR)", others)
+
+    def test_its_prompt_says_slower_since_a_commit_for_a_timing_test_that_climbs(self):
+        """Item: "A failing check's pass says "slower since <commit>" when a timing test climbs …". On #74 a pass
+        called a p99 of 5.09 s against 2 s flaky and said to re-run, while the number had climbed on main run after
+        run (850 ms before a merged PR, 3766 and 3098 on main, 5090 on #74). The maintainer confirmed: "slower since
+        <commit> (850 → 5090 ms)", flaky only red then green on one commit, never move a test out of the required
+        job."""
+        for private in (False, True):
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+                                    "/h")
+            for said in ("a timing test (a measured number against a limit",
+                         "the same number in main's earlier runs' logs (checks-log <run> --whole, then Grep its name; "
+                         "a green run's is its whole log)",
+                         'the verdict is "slower since <commit>", the first commit it climbed at, with the numbers '
+                         "(850 → 5090 ms): a re-run stays red",
+                         "only when this same commit went red, then green",
+                         "each run's line has every attempt, the newest last",
+                         "Never suggest moving a failing test out of the required job.",
+                         "slower since <commit>, flaky or infra"):
+                self.assertIn(said, text, private)
 
 
 class Launch(Base):

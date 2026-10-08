@@ -21,6 +21,11 @@ shows it before an update and in "What's new". The sections from before the firs
   reopens those windows.
 - **Fixed** The Sessions sheet no longer shows a window that waits to answer as a rogue session.
 
+### writing-std no longer names a skill that is gone
+- **Changed** The writing-std skill's example of a Slack post used `/open-channel`, a skill pr-watch no longer
+  ships. It now uses a made-up name, `/my-skill`.
+
+
 ## v1.117.2 · 2026-10-08
 
 ### "What the review did" drops the rows that say only "ran a command"

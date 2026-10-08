@@ -12,7 +12,7 @@ const live = (n: number): Session[] => Array.from({ length: n }, (_, i) => ({ na
 const endedConvo = (n: number): Convos => Object.fromEntries(Array.from({ length: n }, (_, i) => ['gone-' + i,
   { name: 'gone-' + i, msgs: [{ dir: 'in' as const, at: '10:0' + i, text: 'hello ' + i }] }]))
 const rowsOf = (data: BoardData, talk: object) => {
-  const nodes = board(data, 95, [], '', { talk })
+  const nodes = board(data, 95, [], '', { talk, fold: { sessions: true } })
   return allRows(nodes.filter((n) => n.k === 'card' && n.key === 'sessions'))
 }
 const header = (rows: ReturnType<typeof rowsOf>) => said(rows.find((r) => r.key === 'sess-h'))
@@ -20,7 +20,7 @@ const header = (rows: ReturnType<typeof rowsOf>) => said(rows.find((r) => r.key 
 test('six sessions at a time, ▲ ▼ and where it is in the title; the ended ones fold into one row', () => {
   const data = { ...BOARD, sessions: live(14) }
   const first = rowsOf(data, {})
-  expect(header(first)).toMatch(/^Sessions +1–6 of 14 +on this Mac  ▲ ▼$/)
+  expect(header(first)).toMatch(/^▾ Sessions +1–6 of 14 +on this Mac  ▲ ▼$/)
   expect(first.filter((r) => /^sess-s-/.test(r.key)).map((r) => r.key)).toEqual(['sess-s-0', 'sess-s-1', 'sess-s-2', 'sess-s-3', 'sess-s-4', 'sess-s-5'])
   expect(header(rowsOf(data, { top: 99 }))).toMatch(/9–14 of 14/)                    // past the end: the last page
   const folded = rowsOf(data, { convo: endedConvo(3) })
@@ -29,7 +29,7 @@ test('six sessions at a time, ▲ ▼ and where it is in the title; the ended on
   const open = rowsOf(data, { convo: endedConvo(3), showEnded: true, top: 14 })
   expect([header(open).match(/\d+–\d+ of \d+/)?.[0], said(open.at(-1))]).toEqual(['12–17 of 17', ' ▾ 3 ended'])
   expect(open.some((r) => r.key === 'sess-gone-2')).toBe(true)
-  expect(header(rowsOf({ ...BOARD, sessions: live(SHOWN) }, {}))).toMatch(/^Sessions +on this Mac$/)   // fits: no arrows
+  expect(header(rowsOf({ ...BOARD, sessions: live(SHOWN) }, {}))).toMatch(/^▾ Sessions +on this Mac$/)   // fits: no arrows
 })
 
 test('the wheel over the selected card moves it a session a step, slowly; at its ends it keeps it; elsewhere the pane scrolls', () => {
@@ -64,10 +64,11 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
   const title = async () => (await ui.find({ key: 'sess-h' }))?.text || ''
   const edge = async () => (await ui.find({ key: 'sessions' }))?.props.borderColor
   await settle(clock, () => true)
-  expect(await title()).toMatch(/1–6 of 13/)
+  expect(await title()).toMatch(/13 on this Mac · \d+ busy$/)                         // no conversation: one line
   expect(await edge()).toBeUndefined()
   await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: 'hit-sessions' })
   expect(await edge()).toBe('permission')
+  expect(await title()).toMatch(/1–6 of 13/)                                         // selected: open
   await ui.key({ key: 'down', in: 'hit-sessions' })
   expect(await title()).toMatch(/2–7 of/)
   await ui.press({ key: 'sess-down' })
@@ -87,4 +88,30 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
     expect([elsewhere, await edge()]).toEqual([elsewhere, undefined])
   }
   expect(await ui.find({ key: 'refresh' })).toBeDefined()                            // the buttons are still drawn, over the layers
+})
+
+test('with no conversation going the card is one line: how many sessions, how many busy; a conversation opens it by itself', () => {
+  const data = { ...BOARD, sessions: live(14).map((s, i) => (i < 2 ? { ...s, status: 'busy' } : s)) }
+  const shut = allRows(board(data, 95, [], '', { talk: {} }).filter((n) => n.k === 'card' && n.key === 'sessions'))
+  expect(shut.length).toBe(1)
+  expect(said(shut[0])).toMatch(/^▸ Sessions +14 on this Mac · 2 busy$/)
+  const talking = allRows(board(data, 95, [], '', { talk: { convo: endedConvo(1) } }).filter((n) => n.k === 'card' && n.key === 'sessions'))
+  expect(said(talking[0])).toMatch(/^▾ Sessions /)
+  expect(allRows(board(data, 95, [], '', { talk: { convo: endedConvo(1) }, fold: { sessions: false } })).filter((r) => r.key.startsWith('sess-')).length).toBe(1)
+})
+
+test('the heading opens and shuts the card; the board keeps the choice through a refresh', async ($, on) => {
+  const { clock } = stubs(on)
+  const ui = await opened($)
+  const head = async () => (await ui.find({ key: 'fold-sessions' }))?.props.label
+  expect(await head()).toBe('▸ Sessions')
+  expect(await ui.find({ key: 'message-s-platform' })).toBeUndefined()
+  await ui.press({ key: 'fold-sessions' })
+  expect(await head()).toBe('▾ Sessions')
+  expect(await ui.find({ key: 'message-s-platform' })).toBeDefined()
+  await ui.press({ key: 'refresh' })
+  await clock.advance(2000)
+  expect(await head()).toBe('▾ Sessions')
+  await ui.press({ key: 'fold-sessions' })
+  expect(await head()).toBe('▸ Sessions')
 })

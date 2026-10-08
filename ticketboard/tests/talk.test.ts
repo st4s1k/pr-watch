@@ -27,6 +27,7 @@ test('message: a box of lines sent as the person\'s own words; replies, notices 
   const saved = new Map<string, unknown>()
   const { calls } = stubs(on, { store: saved })
   const ui = await opened($)
+  await ui.press({ key: 'fold-sessions' })                                 // no conversation yet: the card is one line
   await ui.press({ key: 'message-s-platform' })
   await ui.input({ key: 'msg-s-platform', text: 'please add revision to the schema' })
   await ui.input({ key: 'msg-s-platform', text: 'optional integer, minimum 0' })
@@ -52,6 +53,7 @@ test('close tells the other side, puts the conversation away, and a new message 
   const saved = new Map<string, unknown>()
   const { calls } = stubs(on, { store: saved })
   const ui = await opened($)
+  await ui.press({ key: 'fold-sessions' })                                 // no conversation yet: the card is one line
   await ui.press({ key: 'message-s-platform' })
   await ui.input({ key: 'msg-s-platform', text: 'first request' })
   await ui.input({ key: 'msg-s-platform', text: '' })
@@ -69,6 +71,7 @@ test('close tells the other side, puts the conversation away, and a new message 
 test('a send that fails says why and keeps the box and its lines', async ($, on) => {
   const { calls } = stubs(on, { sendFails: 'tools is gone' })
   const ui = await opened($)
+  await ui.press({ key: 'fold-sessions' })                                 // no conversation yet: the card is one line
   await ui.press({ key: 'message-s-tools' })
   await ui.input({ key: 'msg-s-tools', text: 'hello' })
   await ui.press({ key: 'send-s-tools' })

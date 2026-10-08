@@ -277,3 +277,18 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `config.sh` (open-channel's gave the same values), so deleting the open-channel skill breaks nothing here.
   ticket-workflow: the `CHANNEL-*.md` row left "What the ticket board reads", and steps 6 and 11 no longer offer a
   channel file.
+- **0.28.0 the board is calmer** (the maintainer: "I want this prettier, more modern, better UI/UX", shown a preview
+  page drawn by the board's own layout code, then "keep all four"): four changes.
+  1. Next comes first: its card sits right under the story, no longer fifth.
+  2. Quiet cards shut to one line: Jira with nothing new ("nothing new · 4 open · 1 blocked") and Sessions with no
+     conversation ("14 on this Mac · 2 busy"). A press on the heading (`▸`/`▾`) opens or shuts the card; the choice
+     is kept until the module reloads (`board.fold`), and a card with news or a conversation opens by itself until
+     then. A click in the shut Sessions card selects it, which opens it while it is selected. Mark read leaves Jira
+     open when the person opened it, else it shuts with nothing new.
+  3. The Jira card: a title after each key; the story's open links grouped under Jira's word, said once, blockers
+     first; every closed ticket, subtask or link, folded into the last line ("8 closed  ABC-101 …"); "Tickets" is
+     a sub-heading only when news sits above it. On API-3334's shape: 14 rows to 9 open, 3 shut.
+  4. One colour per meaning on every card: Jira's statuses now take the board's colours (red blocked, blue in
+     progress, review, testing or QA, amber pending or on hold, dim closed, to do plain; `statusTone`).
+  The view-only presses (view, closed stories, a subtask's steps, fold) moved out of register.tsx into `viewPress`
+  in state.ts, which keeps register.tsx under 300 lines. No ticket-workflow change: the board reads nothing new.

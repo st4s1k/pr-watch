@@ -146,7 +146,10 @@ that PR, with the claim and release steps and the session's id.
 - The newer session wins: the session's hook refuses any change (Edit, Write, a gh call that posts, a git command that
   writes, `rm`, pr-watch's write steps) from a reopened session while a newer pass of the PR runs, is queued or ran
   since, with "A newer review of this PR (…) is running since …: close this terminal and reopen it". Reading stays
-  allowed.
+  allowed. One file stays its own: the findings file of a push `threadread.py start` handed it, while it reads that
+  push. A queued review waits for that reading. `threadread.py start` hands no push whose file the hook would refuse.
+  A new window that answers your session, opened when the review's own session could not come back, is newer than
+  every review that started before it.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
   `<state_dir>/exports/`, in code: no session, no tokens.
 - `tmux -L pr-watch attach -t pr-watch-web-77` in a terminal opens it too (**Open terminal**'s hover has the command);

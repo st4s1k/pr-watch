@@ -10,7 +10,9 @@ runs as before.
 
     threadread.py start <repo> <pr>         the PR's head, the earlier findings, what to read and the file to write;
                                             exit 3 when it is not run in a review's window, a private review of the
-                                            PR runs, or its head is reviewed already
+                                            PR runs, its head is reviewed already, or the hook would refuse that file
+                                            (bin/newerreview.py: a reopened window with a newer review running or
+                                            run since)
     threadread.py end <repo> <pr> [--none]  that file read into the record (exit 1 and why when it does not read: fix
                                             it and run it again; 3 when the review moved meanwhile); --none: nothing
                                             recorded
@@ -22,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background  # noqa: E402
+import newerreview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 import selfreview  # noqa: E402
@@ -53,9 +56,12 @@ def start(config, repo, number):
         return 3
     code = selfstart.start_info(config, repo, number, who=readsnow.THREAD, more={
         "tmux": tmux, "session": session, "at": background.stamp(prwatch.clock())})
-    if code == 0 and runs(config, repo, number):          # one started while gh answered: it reads the PR
-        selfreview.drop(started, selfreview.draft_path(config, repo["name"], number, readsnow.THREAD))
-        print("refused: " + RUNS.format(name=name))
+    draft = selfreview.draft_path(config, repo["name"], number, readsnow.THREAD)
+    refused = code == 0 and (RUNS.format(name=name) if runs(config, repo, number)   # one started while gh answered
+                             else newerreview.refusal(config, session, tmux, draft))  # the hook would refuse its file
+    if refused:
+        selfreview.drop(started, draft)
+        print("refused: " + refused)
         return 3
     if code == 0:
         begun = readsnow.load(started, {})

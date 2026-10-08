@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A reopened review window saves the push it was told to read
+- **Fixed** The review answering your session can now save what it read in your push. Before, a reopened review window
+  was handed a push to read. Then its findings file was refused, because a review of that same push waited in the
+  queue. Now that file goes through while the window reads. Its record takes the queued review of that push off the
+  queue. A newer push stays queued and runs after it.
+- **Changed** `threadread.py start` no longer hands out a push whose findings file would be refused. It says why
+  instead, for example "A newer review of this PR ran at 13:50". Every other change from a reopened window stays
+  refused while a newer review runs, waits or ran since.
+- **Fixed** A new window that answers your session is no longer taken for an older one. It opens when the review's own
+  session cannot come back, so the reviews before it are older than it.
+
 ## v1.122.28 · 2026-10-09
 
 ### The review answers about a teammate's comment your session fixed

@@ -44,6 +44,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
    page whose text colour is a `color-mix()` scans and gets its contrast.
 
+5. **An item built in parts says which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+   "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
+   1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
+   board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
+   parts", "Part 1 built 2026-10-08", "Next, part 2: the main page's rows, Reviewing now, the header row and the side
+   column". Where: devboard/hooks/reader/flight.ts (the card's `item`, and the next build's), reading the item's text
+   from the same WORK.md as reader/shipping.ts sizeKind(). Expected: the title before its colon, then the part and
+   what it does: "One look across the app, part 2 of 5: the main page's rows, Reviewing now, the header row and the
+   side column", cut at the card's width as today; a shipped part (Check, Push, Release) says its own number, as its
+   commit subject does ("part 1: …"); an item with no parts unchanged. Tests: this item's text while part 2 builds;
+   part 1 at Release; an item with no parts.
+   Confirmed: "yes queue it"
+
 
 ## Done
 

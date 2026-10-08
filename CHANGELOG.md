@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the menu-bar icon after the pause came back
+- **Fixed** Nothing changes for you, only a test.
+  `test_the_menu_bar_icon_says_shut_down_in_its_corner_and_greys_in_manual` failed since `v1.115.0`.
+  That release greys the icon while GitHub or Claude can't be reached, and its tooltip says so.
+  The test still said the word "paused" must not appear in the app.
+  It now checks the new grey and tooltip, and that no Pause button or pause badge comes back.
+
 ## v1.122.21 · 2026-10-09
 
 ### The review can answer your session about a finding a newer pass recorded as fixed

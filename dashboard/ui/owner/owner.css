@@ -7,7 +7,7 @@
   .ownerline.red { color: var(--red); font-weight: 600; }
   .owneracts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; font-size: 12.5px; }
   .owneracts .olink { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 600;
-    text-decoration: none; cursor: pointer; }
+    text-decoration: none; }
   .owneracts .olink:hover, .owneracts .olink:focus-visible { text-decoration: underline; }
 }
 /* The plain select of the card's moves and of Change session (ui/telling/). Unlayered: over the page's own

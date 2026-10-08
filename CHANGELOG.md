@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Buttons show the arrow again, not the hand
+- **Fixed** Buttons show the arrow again, not the hand, as in a Mac app. This is in the merged list's "more" fold,
+  the theme menu, Settings' Theme and the rules. It is also in the owner's actions on a card.
+- **Fixed** `test_native.Served.test_the_hand_is_for_links_only` failed since v1.108.0. Four items from v1.108.0 to
+  v1.117.0 set `cursor: pointer` in six parts of the page. The decision "PR Watch feels like a Mac app" gives the
+  hand to links only, so the test stays.
+
 ## v1.122.10 · 2026-10-08
 
 ### The test of the app's plugged-in features knows Merge's settings

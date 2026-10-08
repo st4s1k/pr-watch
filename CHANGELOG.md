@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.0 · 2026-10-08
 
 ### PR Watch reads main's own CI in each repo
 - **Added** Nothing changes on the page yet. At each check, PR Watch now reads main's own CI in each repo: green,

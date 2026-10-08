@@ -38,7 +38,9 @@ def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
                  "pr_watch": False, "headless": False, "messaging": messaging, "since": since}, **more)
 
 
-class TicketSession(unittest.TestCase):
+class Fixture:
+    """The story ABC-120 with two subtasks in the tickets folder, PRs 199 and 200 on them, two sessions of yours and a
+    fake send; tests/test_storynames.py builds on it too."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -98,6 +100,9 @@ class TicketSession(unittest.TestCase):
         except OSError:
             return ""
 
+
+class TicketSession(Fixture, unittest.TestCase):
+
     # ---------- the ticket ----------
 
     def test_a_subtasks_story_comes_from_the_tickets_folder_and_is_kept(self):
@@ -156,9 +161,9 @@ class TicketSession(unittest.TestCase):
         self.assertEqual((self.card(200)["name"], self.card(200)["ticket"]), ("API-12", "ABC-120"))
 
     def test_a_second_session_on_the_ticket_gets_nothing_and_its_warning_line(self):
+        self.run_once(199)                                # API-12 is the ticket's before the others come
         self.found.append(session("ABC-120 docs", "/work/api-main", since="2026-10-07T07:30:00Z"))
         self.found.append(session("API-9", "/work/api-3"))   # another ticket: not on this one
-        self.run_once(199)
         card = self.card(199)
         self.assertEqual([one["name"] for one in card["also"]], ["API-7", "ABC-120 docs"],
                          "on a branch of the ticket, or with its key in its name; the newest discussion first")

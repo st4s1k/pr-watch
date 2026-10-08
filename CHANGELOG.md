@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR's findings never go to a session named for another story
+- **Fixed** A PR's findings no longer go to a session named for another story, even one on the PR's branch.
+  Before, the first session on the branch got them, though its name was another story's label.
+- **Changed** A session named for the PR's story now goes first: its key, the PR's key, or its label. The label is
+  the name after the key in the ticket folder's `WORK.md` title, as `UPL-018` in `# ABC-120 — UPL-018: Retry`.
+  A session already chosen keeps the ticket, unless it is named for another story. A session that claimed the PR,
+  or one you gave it, always stays.
+- **Changed** The session Auto-fix starts is now named with the story's label, as `UPL-018 · Auto-fix`. A story
+  with no label keeps its key in the name, as before.
+
 ## v1.120.5 · 2026-10-08
 
 ### A private review may list its own record folder

@@ -172,6 +172,20 @@ class DevStart(unittest.TestCase):
         self.assertEqual(sent, ["API-12"])
         self.assertEqual(self.tell()["state"], "telling")
 
+    def test_one_named_for_another_story_is_not_on_it_and_the_one_started_is_named_with_the_storys_label(self):
+        """Seen 2026-10-07: a PR's findings went to the session named for another story's label, on its branch."""
+        tickets = os.path.join(self.config["tickets_dir"], "api", "ABC-100")
+        os.makedirs(os.path.join(tickets, "ABC-300"))
+        for key, title in (("ABC-120", "UPL-018: Retry the upload"), ("ABC-300", "UPL-013: Cache the prices")):
+            with open(os.path.join(tickets, key, "WORK.md"), "w") as out:
+                out.write(f"# {key} — {title}\n")
+        self.found = [session("UPL-013", "/work/api")]               # on the PR's branch, named for another story
+        self.assertEqual(self.due(), ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
+        hands = FakeHands()
+        self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (True, "started ABC-120's session"))
+        self.assertEqual(hands.launched[0]["name"], "UPL-018 · Auto-fix", "the words keep the key Jira knows")
+        self.assertIn("for ABC-120", hands.launched[0]["text"])
+
     def test_with_auto_fix_off_or_nothing_open_nothing_starts(self):
         autofix.put(self.config, "api", 199, False, "test")
         self.assertEqual((self.due(), self.started), ([], []))

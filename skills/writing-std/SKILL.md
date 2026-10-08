@@ -250,6 +250,11 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack messages and
   said "in english with me"; then on the draft, "translated too literally we say легах and stuff, using domain words
   literally to avoid confusion".
+- **Casual Slack still capitalises names and puts literals in inline code.** Lowercase is for ordinary words only:
+  a person's name keeps its capital ("Alex", not "alex"). Event names (`OrderPlaced`), message kinds (`tombstone`),
+  fields and status values go in backticks, the same as in Jira. **Why:** 2026-10-08, the maintainer reformatted a
+  thread reply before posting it: "<name> is a name, so capital letter", and wrapped every event name and `tombstone`
+  in inline code.
 - **A title says what changes, in the words a reader would use.** Write "Release notes follow the writing-std
   rules", not "Release notes are written to the writing-std skill". This holds for queue item titles, commit
   subjects, headings and status lines. Writers' phrases ("written to a standard") and a system's own words need a

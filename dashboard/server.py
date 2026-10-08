@@ -195,8 +195,8 @@ keeps it up while someone looks at it.
                            session goes on). /api/terminal/export {"repo", "pr", "session"}: that session's log as
                            Markdown in <state_dir>/exports/ (bin/sessionlog.py), shown in Finder. Only on the Mac
                            itself, and every one only from the page's own Origin.
-    GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), which the page loads
-                           when a terminal opens
+    GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), when a terminal opens;
+                           GET /fonts/<file>: the page's fonts, the one address without the token (fontfiles.py)
     GET  /api/phone        Settings' "Open on your phone" (bin/phone.py): {on, status (off, listening, no-network,
                            other-network, port-taken), url, network, lines [{text, level}], qr (an SVG of the url,
                            or "")}
@@ -293,7 +293,7 @@ import newcode  # noqa: E402
 import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
-import refs, rulescheck  # noqa: E402,E401,F401   (rulescheck: its route, on import)
+import fontfiles, refs, rulescheck  # noqa: E402,E401,F401   (fontfiles, rulescheck: their routes, on import)
 import reviewpress  # noqa: E402
 import runlocks  # noqa: E402
 import configundo  # noqa: E402
@@ -2438,7 +2438,7 @@ class Handler(BaseHTTPRequestHandler):
                 where = "#logs/events" if parsed.path == "/logs" else ""   # the Logs window of before: the sheet
                 self.send(302, b"", "text/plain", {"Location": f"/?t={TOKEN}{where}"})
                 return False
-        if given != TOKEN:
+        if given != TOKEN and not fontfiles.public(self.command, parsed.path):   # a font: public, no token
             self.send(403, {"error": "forbidden"})
             return False
         listened()
@@ -2451,7 +2451,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                         "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; "
                          "connect-src 'self'; img-src data:; frame-ancestors 'none'")
         for key, value in (headers or {}).items():
             self.send_header(key, value)

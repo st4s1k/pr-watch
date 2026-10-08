@@ -135,6 +135,22 @@ class Dashboard(unittest.TestCase):
             code, answer = self.api.call(path, body, token=False)
             self.assertEqual((code, answer), (403, {"error": "forbidden"}), path)
 
+    def test_the_font_files_need_no_token_and_nothing_else_does(self):
+        """The page's @font-face cannot add the token: the four font files (public, under open licences) answer
+        without it, as font/woff2, under a policy that lets the page use them. Any other address, under /fonts/ too,
+        and a POST to a font still need the token."""
+        for name in ("ubuntu-sans-latin-variable.woff2", "ubuntu-sans-cyrillic-variable.woff2",
+                     "noto-sans-latin-variable.woff2", "noto-sans-cyrillic-variable.woff2"):
+            with self.subTest(font=name), urllib.request.urlopen(f"{self.api.base}/fonts/{name}", timeout=30) as answer:
+                self.assertEqual((answer.status, answer.headers["Content-Type"]), (200, "font/woff2"))
+                self.assertIn("font-src 'self'", answer.headers["Content-Security-Policy"])
+                self.assertEqual(answer.read()[:4], b"wOF2")
+        for path, body in (("/fonts/other.woff2", None), ("/fonts/", None), ("/fonts/../config.json", None),
+                           ("/api/status", None), ("/fonts/noto-sans-latin-variable.woff2", b"{}")):
+            with self.subTest(path=path, post=body is not None), self.assertRaises(urllib.error.HTTPError) as refused:
+                urllib.request.urlopen(urllib.request.Request(f"{self.api.base}{path}", data=body), timeout=30)
+            self.assertEqual(refused.exception.code, 403)
+
     def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
         """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does. It counts
         the open errors before and after: the class's other checks share the sandbox."""

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### New fonts, smaller switches, plain tabs and flat cards
+- **Changed** Titles use Ubuntu Sans and all other text uses Noto Sans. Both come with the app, so they work
+  offline and show Cyrillic names too. The menu-bar panel keeps the Mac's font and its own switches.
+- **Changed** Every switch is smaller. It is green with a soft glow when on, and grey when off.
+- **Changed** Section headings are no longer in capitals, and their count is grey. "Your turn" is no longer orange
+  and "Ready for your approval" no longer green. The tabs are plain words, a green line marks the open one, and
+  their counts are amber.
+- **Changed** Cards, panels and buttons lie flat, with no shadow under them. Every theme gets this look from its own
+  colours. The PRs as rows, My PRs and Settings follow in later releases.
+
 ## v1.122.3 · 2026-10-08
 
 ### A failing-check pass may list a workflow's runs, see a run's summary and read git log in its folder

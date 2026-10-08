@@ -1847,6 +1847,15 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "it should have a solid foundation of a well written code base, robust, modular, easy to
   read", "I wish we used a framework, it would allow us to use components"; the framework debate scored Preact+htm
   790, modules + lit-html 783, Lit 766, Vue 591, React 590 (Vue out on the page's policy, React on Node and a build).
+- **The page's fonts are shipped and served without the token; nothing else is.** Ubuntu Sans for titles, Noto Sans
+  for the rest (the maintainer, 2026-10-08: "go with Ubuntu Sans", "noto it is"), in `dashboard/fonts/` with their
+  licences, Latin and Cyrillic. `GET /fonts/<file>` (`dashboard/fontfiles.py`) answers the four files without the
+  token, after the host and phone checks; the page's policy allows `font-src 'self'`. Each file is named at 400,
+  500, 600 and 700 (`dashboard/fonts.css`), as in the accepted picture (`mockups/fontpairs/b6-noto`): a weight
+  between two takes the heavier one (550 shows as 600). The menu-bar panel keeps the system font.
+  Why: the app works offline, so the fonts cannot come from the web; an `@font-face` cannot add the token; the files
+  are public and say nothing about the Mac. One face per file with a weight range drew every 550 and 650 lighter
+  than the picture the maintainer chose.
 - **CSS: plain modern CSS, no Sass.** `@layer base, components, themes` (the pages' own CSS in base
   until it moves, each component's in components, the tokens in themes); a component uses the tokens only, never a
   colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
@@ -1910,6 +1919,9 @@ shipped is in `CHANGELOG.md`.
   findings by itself": the switch sits on the My PRs title and must flip at once.
   And by about 0.8 KB for a My PRs card behind another PR's branch (`ui/rebase/`: its base by name on the first line,
   cut to fit, and "1 commit of feature/x (#72) is not in this branch"): the words of every card behind its base.
+  And by about 7 KB for one look across the app's first part (`fonts.css`, the switch, tab and heading rules, the
+  look's shades in `ui/tokens.css`): every page paints in it from the start. The font files are not in it: each
+  loads on its own, only when the page shows a character of its range.
   And by about 0.04 KB for "no ticket" on a My PRs card whose PR names no ticket: a word of that card, always served
   until it moves out (its own item).
   And by about 0.4 KB for a review's join that was never sent (`ui/channel/`: "the review was not told to join: Open

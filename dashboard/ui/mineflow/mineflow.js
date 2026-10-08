@@ -17,7 +17,7 @@ const mineFlow = (() => {
   function Flow({steps}) {                              // [{action, name, words, label, help, ids, on, locked, needs}]
     return html`<div class="mineflow" role="group" aria-label="What happens to your PRs">${steps.map((s, at) => html`
       ${at > 0 && html`<span class=${"flowlink" + (lit(steps[at - 1]) && lit(s) ? " on" : "")} aria-hidden="true"></span>`}
-      <label class=${"switch slim flowstep" + (lit(s) ? " on" : "") + (s.locked ? " locked" : "")} id=${s.ids && s.ids[0]}
+      <label class=${"switch flowstep" + (lit(s) ? " on" : "") + (s.locked ? " locked" : "")} id=${s.ids && s.ids[0]}
         title=${s.locked ? `Turn ${nameOf(s.needs)} on first` : undefined}>
         <input type="checkbox" id=${s.ids && s.ids[1]} data-switch=${s.action} aria-label=${s.label} checked=${s.on}
           disabled=${s.locked}/><span class="track"></span>

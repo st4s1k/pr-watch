@@ -103,6 +103,13 @@ def label(thread):
     return f"c{((thread.get('comments') or [{}])[0]).get('id')}"
 
 
+def labels(record):
+    """The labels of one PR's threads as read (its record), as the commands list them: "c14628, c15001 (resolved)";
+    "" for none."""
+    return ", ".join(label(thread) + ("" if unresolved(thread) else " (resolved)")
+                     for thread in (record or {}).get("threads") or [])
+
+
 def newest(thread):
     """The id of the thread's newest teammate's comment (not yours), 0 for none: a word holds while none is newer."""
     return max((int(one.get("id") or 0) for one in thread.get("comments") or [] if not one.get("mine")), default=0)

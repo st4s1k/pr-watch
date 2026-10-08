@@ -49,6 +49,7 @@ resolves a thread; your session follows its own rules.
 | `POST` | Post's address, `POST /api/teamcomments/post` `{"repo", "pr", "id"}`: the draft posted once (post.py) |
 | `found`, `marked`, `words` | the read, your marks and your session's words, read once for every card |
 | `label`, `place`, `named` | a thread's short name (`c812`), its place (`src/db.py:42`), the thread a label names |
+| `labels` | a PR's labels as the commands list them (`c812, c901 (resolved)`): the comment and reply commands |
 | `unresolved` | GitHub has the thread open |
 | `STATES`, `FIXED`, `CALL`, `UNCHANGED`, `say(state_dir, key, thread id, state, why, reply, at, head)` | your session's words; its word kept, with the PR's head (said.py) |
 | `flow(state_dir, repo, number, head, since)` | `{"calls", "waiting", "fixed", "unread"}`: what Auto-push waits for (settled.py) |

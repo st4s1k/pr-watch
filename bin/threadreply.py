@@ -2,7 +2,7 @@
 """The one command both sides of a finding's thread answer with (bin/thread/): the Claude session on your PR's branch,
 and the session of its private review.
 
-    threadreply.py <repo> <pr> <finding id>[,<id>…]|all "<text>" [--diff <file>]
+    threadreply.py <repo> <pr> <id>[,<id>…]|all "<text>" [--diff <file>]
     pr-watch-ctl.sh reply …                       the same, as the messages pr-watch sends to your session say it
 
 A diff goes as a file (--diff -: from stdin, as in `git diff --staged | … --diff -`), never in the text: it is kept
@@ -12,10 +12,13 @@ that opens to it.
 Run in a window pr-watch started (PR_WATCH_BACKGROUND: its review sessions), it is the review's answer and goes to
 your session; anywhere else it is your session's and goes to the review, named on the card by the session that ran
 it (bin/caller.py), never by the one PR Watch told, and the review's answer goes back to that session
-(bin/threadsender.py). Either way it is kept under each finding it names, shown on the PR's My PRs card, and given at
-once (bin/threadcarry.py, in a process of its own), not at the timer's next turn. Its ids: findings of the PR's
-private review, also one a pass has since recorded fixed (its answer about it still goes); "all": every open one. Exit
-1 and why when the PR or an id is not known, or the diff does not read or is empty.
+(bin/threadsender.py). Either way it is kept under each id it names, shown under each finding on the PR's My PRs
+card, and given at once (bin/threadcarry.py, in a process of its own), not at the timer's next turn. Its ids: findings
+of the PR's private review, also one a pass has since recorded fixed (its answer about it still goes); "all": every
+open one. The review may also name a teammate's comment pr-watch asked it to read (c<id>, fixed locally by your
+session: bin/teamcarry.py), its answer carried and not drawn on the card; your session's word on a comment goes with
+the comment command (bin/commentreport.py). Exit 1 and why when the PR or an id is not known, or the diff does not read
+or is empty.
 """
 import os
 import sys
@@ -30,6 +33,7 @@ import presence  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
+from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 GOES = {thread.REVIEW: "sent to {other}: pr-watch brings it to the Claude session on the PR's branch",
@@ -41,14 +45,52 @@ def ids_in(review, part):
     return [str(item.get("id")) for item in (review or {}).get(part) or [] if isinstance(item, dict)]
 
 
-def ids_of(review, said):
-    """The finding ids `said` names ("f1,f3", or "all": the open ones), or None with an unknown one. A fixed one is
-    known: a pass may record it fixed before the review answers your session's message about it."""
-    known = ids_in(review, "findings") + ids_in(review, "fixed")
+def split_ids(said):
+    """The ids of "f1, f3" as said."""
+    return [one for one in (part.strip() for part in said.split(",")) if one]
+
+
+def kept_as(review, one, record):
+    """The id `one` is kept under: a finding's own (a fixed one too: a pass may record it fixed before the review
+    answers your session's message about it), or the label of the teammate's comment thread it names ("c" and the id
+    of any comment in it; record: the PR's comments as read, teamcomments.found(), None: none taken); None when not
+    known."""
+    if one in ids_in(review, "findings") + ids_in(review, "fixed"):
+        return one
+    found = teamcomments.named(record, one) if one.startswith("c") else None
+    return teamcomments.label(found) if found else None
+
+
+def ids_of(review, said, record):
+    """The ids `said` names ("f1,f3", "c14628", or "all": the open findings), each as kept_as() keeps it, or None with
+    an unknown one."""
     if said == "all":
         return [str(item.get("id")) for item in findingwords.open_findings(review)] or None
-    named = [one.strip() for one in said.split(",") if one.strip()]
-    return named if named and all(one in known for one in named) else None
+    named = [kept_as(review, one, record) for one in split_ids(said)]
+    return list(dict.fromkeys(named)) if named and all(named) else None
+
+
+def nameable(record, sender):
+    """The PR's comments as read (record) that the sender may name: the review's, about a comment pr-watch asked it to
+    read; None from your side, whose word on a comment goes with the comment command."""
+    return record if sender == thread.REVIEW else None
+
+
+def refusal(repo_name, number, review, said, record, sender):
+    """Why `said` is refused: the ids not known, then the known ones; a teammate's comment named from your side points
+    to the comment command instead. record: the PR's comments as read."""
+    taken = nameable(record, sender)
+    unknown = [one for one in split_ids(said) if not kept_as(review, one, taken)] or [said]
+    comments = [one for one in unknown if sender == thread.YOU and kept_as({}, one, record)]
+    if comments:
+        return (f"{repo_name} #{number}: nothing sent: {', '.join(comments)} names a teammate's comment; say your "
+                f"word on it with {devtell.comment_command(repo_name, number)} <c-id> fixed|\"your call\"|"
+                f"\"not changed\" \"<why>\"")
+    known, fixed = ", ".join(ids_in(review, "findings")), ", ".join(ids_in(review, "fixed"))
+    labels = teamcomments.labels(taken)
+    return (f"{repo_name} #{number}: no finding{' or comment' if labels else ''} {', '.join(unknown)}; its findings: "
+            f"{known or 'none'}" + (f"; fixed: {fixed}" if fixed else "")
+            + (f"; teammates' comments: {labels}" if labels else ""))
 
 
 def split_diff(args):
@@ -83,13 +125,12 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     pr-watch tells about the PR is named for it. The review's answer keeps the session of the reply it answers
     (thread.asker()): it goes back there."""
     review = selfreview.read(config, repo_name, number)
-    ids = ids_of(review, said)
+    record = teamcomments.found(config["state_dir"]).get(thread.key_of(repo_name, number))
+    ids = ids_of(review, said, nameable(record, sender))
     if not review:
         return 1, f"{repo_name} #{number}: no private review of it is recorded"
     if ids is None:
-        known, fixed = ", ".join(ids_in(review, "findings")), ", ".join(ids_in(review, "fixed"))
-        return 1, (f"{repo_name} #{number}: no finding {said}; its findings: {known or 'none'}"
-                   + (f"; fixed: {fixed}" if fixed else ""))
+        return 1, refusal(repo_name, number, review, said, record, sender)
     if not text.strip():
         return 1, "say something: the text is empty"
     if diff is not None and not diff.strip():

@@ -57,9 +57,8 @@ def report(config, repo_name, number, name, state, why, reply="", now=None):
     record = teamcomments.found(state_dir).get(key)
     found = teamcomments.named(record, name)
     if not found:
-        known = ", ".join(teamcomments.label(one) + ("" if teamcomments.unresolved(one) else " (resolved)")
-                          for one in (record or {}).get("threads") or [])
-        return 1, f"{repo_name} #{number}: no teammate's comment {name}; its comments: {known or 'none'}"
+        return 1, f"{repo_name} #{number}: no teammate's comment {name}; its comments: " \
+            f"{teamcomments.labels(record) or 'none'}"
     label, review, who = teamcomments.label(found), selfreview.read(config, repo_name, number), \
         devtell.who(config, repo_name, number)
     teamcomments.say(state_dir, key, found["id"], state, " ".join(why.split()), reply.strip(),

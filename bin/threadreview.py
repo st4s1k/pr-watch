@@ -40,10 +40,12 @@ RULES = ("You are the review of {repo} #{pr}: answer questions about your findin
          "push) and each one still open open --why, raise a new finding only on a line that work changed ({local} add "
          "{repo} {pr} <file> <line> \"<problem>\" \"<fix>\"), and once nothing is left open say \"ready to push\" "
          "with the reply: a push of exactly that change needs no new review (one with a finding you did not mark since "
-         "the read is reviewed again). A mark set by hand on the card is final: the commands refuse it. A "
-         "push it announces: {reads} start {repo} {pr} (what to read, and the findings file to write as a private "
-         "review does), then {reads} end {repo} {pr}: your reading is that head's review, its result goes to that "
-         "session, and the private review queued for that head leaves the queue.")
+         "the read is reviewed again). A teammate's comment fixed locally (c<n>, not one of your findings): read it "
+         "the same way and answer with its c<n> as the <id> (\"ready to push\" once nothing is left open); it takes "
+         "no mark. A mark set by hand on the card is final: the commands refuse it. A push it announces: {reads} "
+         "start {repo} {pr} (what to read, and the findings file to write as a private review does), then {reads} "
+         "end {repo} {pr}: your reading is that head's review, its result goes to that session, and the private "
+         "review queued for that head leaves the queue.")
 BRINGS = ("pr-watch brings {count} from {who}, the Claude session on the branch of {repo} #{pr}:\n\n{messages}\n\n"
           "{rules}")
 NOT_SENT = "typed into its window but not sent: Open terminal and press Enter"   # the card's words, as NOBODY's

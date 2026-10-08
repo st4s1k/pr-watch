@@ -44,7 +44,8 @@
 #                   reply <repo> <pr> <id>[,<id>...]|all "<text>" [--diff <file>|-]   what a Claude session says
 #                                        about findings of a private review (bin/threadreply.py): your session's goes
 #                                        to the review, the review's to your session; shown under each finding on its
-#                                        My PRs card, a diff (a file, "-": stdin) as one line that opens to it
+#                                        My PRs card, a diff (a file, "-": stdin) as one line that opens to it; the
+#                                        review may also answer about a teammate's comment it read (c<id>)
 #                   comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]   your
 #                                        session's word on a teammate's comment (bin/commentreport.py), shown under it
 #                                        on its My PRs card, with the reply it drafted for your Post there

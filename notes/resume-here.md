@@ -371,3 +371,5 @@ wrong). #86's local branch is one rebase behind (harmless; the classifier blocke
 
 Follow-ups on ship (memory): comments-rule-on-ship (drop ticket-workflow's "reply and resolve anyway" exception),
 writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.108.0 is out), skill-taken-on-ship.
+
+- 03:55: font settled, Ubuntu Sans (spec 26e0aac, file and licence in specs/fonts/). Open questions listed to the maintainer: tests by builders, the 5-hour-window wording, the menu-bar panel look, Quit asks, the empty Why, layouts.

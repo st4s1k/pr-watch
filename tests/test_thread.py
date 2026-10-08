@@ -110,6 +110,41 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.reply("all", "noted")[0], 1, "all: the open ones only, and none is open")
         self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 2, "nothing kept for those")
 
+    def test_the_review_answers_about_a_teammates_comment_fixed_locally_by_its_id(self):
+        """Errors record 4c59192c842e (2026-10-07): the review was asked to read a teammate's comment your session
+        fixed locally (c14628, not one of its findings), its findings were none, and the reply command refused every
+        id, so its "ready to push" never reached your session."""
+        self.review.update(findings=[])
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+        os.makedirs(os.path.join(self.config["state_dir"], "team-comments"))
+        with open(os.path.join(self.config["state_dir"], "team-comments", "read.json"), "w") as out:
+            comments = [{"id": 14628, "by": "lena"}, {"id": 14700, "by": "lena"}]   # the thread's first, a reply
+            json.dump({"api#199": {"threads": [{"id": "T1", "path": "src/kafka.py", "line": 299, "by": "lena",
+                                                "comments": comments}]}}, out)
+        self.assertEqual(self.reply("c14628", "Read it: fixed locally, ready to push.", thread.REVIEW)[0], 0)
+        self.assertEqual(self.reply("c14700", "The reply in its thread is fixed too.", thread.REVIEW)[0], 0)
+        log = thread.of(self.config["state_dir"], "api", 199)["log"]
+        self.assertEqual([(one["from"], one["to"], one["ids"]) for one in log],
+                         [("review", "you", ["c14628"]), ("review", "you", ["c14628"])], "kept by the thread's label")
+        self.assertEqual(self.reply("c999", "why?", thread.REVIEW),
+                         (1, "api #199: no finding or comment c999; its findings: none; teammates' comments: c14628"))
+        self.assertEqual(self.reply("c14628,f9", "why?", thread.REVIEW),
+                         (1, "api #199: no finding or comment f9; its findings: none; teammates' comments: c14628"),
+                         "one unknown id refuses it all, and only it is named")
+        self.assertEqual(self.reply("14628", "why?", thread.REVIEW)[0], 1, "a comment is named with its c")
+        pointer = (f"api #199: nothing sent: c14628 names a teammate's comment; say your word on it with "
+                   f"{devtell.comment_command('api', 199)} <c-id> fixed|\"your call\"|\"not changed\" \"<why>\"")
+        self.assertEqual(self.reply("c14628", "fixed locally"), (1, pointer),
+                         "your session's word on a comment goes with the comment command, never as a reply")
+        self.assertEqual(self.reply("f9", "why?"), (1, "api #199: no finding f9; its findings: none"),
+                         "your side is not offered the comments")
+        self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 2, "nothing kept for those")
+        code, said, spawned = self.main("api", "199", "c14628", "ready to push", window="pr-watch-api-199")
+        self.assertEqual((code, spawned), (0, [mock.call("api", 199)]), said)
+        self.assertEqual(self.main("api", "199", "c1", "why?", window="pr-watch-api-199")[0], 1)
+        self.assertEqual(self.main("api", "199", "c14628", "fixed")[0], 1, "anywhere else: your side's, refused")
+
     def test_the_command_run_in_a_review_window_is_the_reviews_answer_and_starts_its_run(self):
         code, said, spawned = self.main("api", "199", "f1", "it loops forever", window="pr-watch-api-199")
         self.assertEqual((code, spawned), (0, [mock.call("api", 199)]))
@@ -266,6 +301,8 @@ class Threads(unittest.TestCase):
         self.assertIn("Nobody reads this window: never ask in it", text)
         self.assertIn("the reply and the marks below are yours to run, now, in this turn", text)
         self.assertIn("say \"ready to push\" with the reply", text)
+        self.assertIn("A teammate's comment fixed locally (c<n>, not one of your findings): read it the same way and "
+                      "answer with its c<n> as the <id>", text)
         self.assertIn("that session does not read this window, so never ask in it for a go-ahead", selfreview.PROMPT)
 
     def test_a_note_waits_for_nothing_and_a_pass_that_runs_takes_it_later(self):

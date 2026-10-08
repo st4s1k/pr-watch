@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review answers about a teammate's comment your session fixed
+
+- **Fixed** The review's answer about a teammate's comment now reaches your session, "ready to push" included.
+  Your session fixes the comment locally and the review reads that work. The review now answers with the comment's id,
+  such as `c14628`. Before, `pr-watch-ctl.sh reply` refused every id when the review had no findings of its own.
+- **Changed** A reply from your session that names a comment's id now says to use `pr-watch-ctl.sh comment`
+  instead. Your session's word on a comment goes only there.
+
 ## v1.122.27 · 2026-10-09
 
 ### A private review may list a repo's CI runs

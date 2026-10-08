@@ -126,7 +126,8 @@ def start_lines(ticket, record, fetch=True, again=False):
     """What self-start prints after its ticket line: with a ticket and no table of it yet, or again (a full review:
     the table made again, table()), how to read it and its parent (not with fetch false: a pass on the title and
     description alone, or the answering review's reading of a push, reads no ticket); with its table, the rows, for
-    a recheck to keep up to date. ticket: ticketkey.in_pr()'s (key, where), or None."""
+    a recheck to keep up to date, each whole (a row written again from a cut one stays cut). ticket:
+    ticketkey.in_pr()'s (key, where), or None."""
     record = record or {}
     if not ticket:
         return []
@@ -134,7 +135,7 @@ def start_lines(ticket, record, fetch=True, again=False):
     if rows:
         return ([f"acceptance criteria, at {str(record.get('head'))[:7]} (ac, verdict, what it asks): write again in "
                  "\"acs\" only the rows the change touches; the others stay as they are"]
-                + [f"  AC {item['ac']} {item['verdict']} {prwatch.one_line(item.get('says') or '', 160)}".rstrip()
+                + [f"  AC {item['ac']} {item['verdict']} {prwatch.one_line(item.get('says') or '', None)}".rstrip()
                    for item in rows])
     if not fetch:
         return []

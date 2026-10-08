@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Self-start prints each earlier finding whole
+
+- **Fixed** A review of your own PR now reads each earlier finding whole. `self-start` cut each one at 160
+  characters with no mark, so a session read half a finding and took it for all of it.
+- **Fixed** The acceptance criteria rows it prints are whole too. A recheck that wrote a row again from the cut text
+  saved it cut.
+
 ## v1.120.0 · 2026-10-08
 
 ### Next takes you through the PRs that wait for you, one at a time

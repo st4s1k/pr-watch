@@ -127,6 +127,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
 
 
 def finding_line(item):
-    """An earlier finding as self-start prints it: id, where, mark, problem."""
+    """An earlier finding as self-start prints it: id, where, mark, problem. The problem is whole, on one line: a cut
+    one reads as the whole finding."""
     place = f"the PR {item['where']}" if item.get("where") else f"{item.get('file')}:{item.get('line') or ''}"
-    return f"  {item.get('id')} {place} {item.get('mark') or 'open'} {prwatch.one_line(item.get('problem') or '', 160)}"
+    problem = prwatch.one_line(item.get("problem") or "", None)
+    return f"  {item.get('id')} {place} {item.get('mark') or 'open'} {problem}"

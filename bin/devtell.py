@@ -8,10 +8,11 @@ built here from fixed templates; the messenger sends it (bin/messenger.py: one s
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
 {"<repo>#<PR>": {stopped: the one you stopped telling, owed: a line owed to it ("stop"), findings: the ids a Send press
-owes it, told: {session, name, at, what, status, notice, log}, refused: {session: {name, at, why, ids, word}}: the
-sessions that said "not mine" or let the PR go (bin/answers.py, bin/claims.py): nothing more goes to them}}. A message
-sent that its session's log did not take within DELIVERY s is "not delivered" (settle()). Every message says how to
-claim the PR and how to answer: ack, not-mine or a reply.
+owes it, told: {session, name, pid: the process it went to, at, what, status, notice, log, ids, pressed: it carried a
+Send press}, refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
+(bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
+within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
+not-mine or a reply.
 """
 import json
 import os
@@ -25,6 +26,7 @@ sys.path.insert(0, HERE)
 import autofix  # noqa: E402
 import devsession  # noqa: E402
 import findingwords  # noqa: E402
+import messenger  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
@@ -100,6 +102,13 @@ def heard(config, repo_name, number, session, now):
     if not of(config, repo_name, number).get("told"):
         change(config, repo_name, number, {"told": {"session": session, "at": now.strftime(prwatch.STAMP),
                                                     "what": "at its prompt", "status": "prompt"}})
+
+
+def named(config, repo_name, number, session, name):
+    """The session told about the PR runs under `name` now (a rename): the lines under its findings say it."""
+    told = of(config, repo_name, number).get("told") or {}
+    if told.get("session") == session and told.get("name") != name:
+        change(config, repo_name, number, {"told": dict(told, name=name)})
 
 
 def drop(config, keys):
@@ -234,21 +243,22 @@ def size(session):
         return None
 
 
-def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=()):
+def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=(), pressed=False):
     """What was told, on the card: the findings it carried (`ids`) wait for an answer, and its folder, a clone of the
-    PR's repo, is where the review may read your fixes."""
+    PR's repo, is where the review may read your fixes. pressed: it carried a Send press (owed again if it missed)."""
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
-                                                "at": now.strftime(prwatch.STAMP), "what": what, "status": status,
-                                                "notice": notice or None, "log": log, "ids": list(ids) or None}})
+                                                "pid": target.get("pid"), "at": now.strftime(prwatch.STAMP),
+                                                "what": what, "status": status, "notice": notice or None, "log": log,
+                                                "ids": list(ids) or None, "pressed": pressed or None}})
     if status in TOOK:
         thread.told(config["state_dir"], repo_name, number, ids, now)
         if target.get("cwd") and target.get("repo", repo_name) == repo_name:   # a ticket's PRs span repos
             thread.seen_in(config["state_dir"], repo_name, number, target["cwd"])
 
 
-def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=()):
+def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=(), pressed=False):
     """What was told (remember()), in actions.log and Errors (report_told())."""
-    remember(config, repo_name, number, target, now, what, status, notice, log, ids)
+    remember(config, repo_name, number, target, now, what, status, notice, log, ids, pressed)
     report_told(config, repo_name, number, target["name"], what, status, notice)
 
 
@@ -264,7 +274,7 @@ def report_told(config, repo_name, number, name, what, status, notice, failed=FA
                        "there", fix_hint="Approve it in that session: Claude Code holds a message between sessions in "
                        "different permission modes. The next message still goes.", state_dir=config["state_dir"],
                        repo=repo_name, group=group)
-    elif status == "failed":
+    elif status in messenger.MISSED:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: pr-watch could not tell {name}: {notice}",
                        fix_hint=failed, state_dir=config["state_dir"], repo=repo_name, group=group)
 
@@ -347,7 +357,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
     target, told = sessions[0], tell.get("told") or {}
     shown.update(name=target["name"] or UNNAMED, session=target["session"], busy=target["busy"],
                  since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
-                 told={key: told.get(key) for key in ("at", "what", "status", "notice")}
+                 told={key: told.get(key) for key in ("at", "what", "status", "notice", "name")}
                  if told.get("session") == target["session"] else None, claimed=claimed,
                  tmux=target.get("tmux") or "", refused=refused(tell, target["session"]), others=list(others))
     if shown["refused"]:

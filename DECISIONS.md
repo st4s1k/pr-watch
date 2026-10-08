@@ -520,7 +520,8 @@ shipped is in `CHANGELOG.md`.
   the review, typed into its window (its pass's, open for questions, else its session reopened with its memory, the
   message its first, else a new session with its record: bin/threadreview.py; while a pass of the PR runs it waits for
   that pass; nobody, or typed and not sent: the card says why), the review's to your session through Claude Code's
-  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again). The
+  messaging, also with the PR's Auto-fix off (your session asked; one whose send failed waits for Tell again, or goes
+  by itself once its session runs in a new window or you pick another session on the card). The
   review's answer goes to the session that sent the reply it answers (its process's Claude Code session), not to the
   one told, while that one runs and takes messages; else, or when its send fails, to the one told. The card names
   that session under its reply. Under each finding one line per reply,
@@ -638,7 +639,10 @@ shipped is in `CHANGELOG.md`.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
-  the socket itself. A session with no process left is not sent to: "the session is gone". Every message says how
+  the socket itself. Of two processes of one id (a resumed session, its old window still open), the one updated last
+  is the session: its name is the one kept and shown, its socket the one told (the maintainer's #74, 2026-10-08: the
+  old window's name hid the renamed session, and nothing reached it). A session with no process left is not sent to:
+  "the session is gone", and the card says "<name> no longer runs, so it was not told". Every message says how
   to claim and how to answer: `pr-watch-ctl.sh ack <repo> <pr>` (taking it), `not-mine <repo> <pr> "<why>"` or a
   reply (bin/answers.py); only the session told, or the ticket's own, may answer. An item open now (a finding not
   marked, a check still failing), told and not answered any of those ways: one reminder at 10 min; at 20 min it

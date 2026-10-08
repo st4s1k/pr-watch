@@ -1179,6 +1179,23 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("[tl.querySelector('.tellwho').textContent, tl.querySelectorAll('select').length]"),
                          ["No session has claimed #74", 0], "its moves sit under the first finding (ui/owner/)")
 
+    def test_a_message_that_did_not_reach_its_session_says_so_in_plain_words(self):
+        """#74's card (2026-10-08) printed Claude Code's refusal word for word, the session id and a folder path in it.
+        A message that did not reach its session says "<the name it was told under> no longer runs, so it was not
+        told"; the reason goes to its hover, and Change session offers Tell it again or another session."""
+        page = self.page("/gallery?only=telling", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.tl = document.createElement('div'); tl.className = 'tellline'; document.body.append(tl);
+          tellingUi.draw(tl, {when: () => '00:22', local: true, onTell: () => {}, tell: {state: 'telling', number: 74,
+            branch: 'feature/ABC-123', ticket: 'ABC-123', name: 'API-12-web', session: 's1', busy: false, asked: '',
+            told: {at: 'x', what: 'f1', status: 'not reached', name: 'API-12', notice: 'the session is gone'},
+            claimed: {by: 'session', at: 'x'}, also: []}}); 0""")
+        self.assertEqual(page.js("tl.querySelector('.tellwho > span').textContent"),
+                         "API-12-web · claimed #74 at 00:22 · API-12 no longer runs, so it was not told")
+        self.assertEqual(page.js("tl.querySelector('.tellwho .m').title"), "the session is gone")
+        self.assertIn("do:again", page.js("[...tl.querySelectorAll('select[data-tell-do=change] option')]"
+                                          ".map(o => o.value)"))
+        self.assertEqual(page.errors(), [])
+
     def test_change_session_shows_on_every_telling_line_and_lists_all_your_sessions(self):
         """The maintainer (2026-10-08), on a card whose ⋯ had only Open terminal and End session, its PR tied to a
         session that was not on it: "there's no tell another session". Change session is on every line, also with

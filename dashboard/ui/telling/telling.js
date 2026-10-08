@@ -16,7 +16,9 @@
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
-    failed: t => ` · not sent: ${t.told.notice}`};      // what came of the last message
+    failed: t => ` · not sent: ${t.told.notice}`,       // what came of the last message
+    "not reached": t => ` · ${t.told.name || t.name} no longer runs, so it was not told`};
+  const why = t => t.told && t.told.status === "not reached" && t.told.notice || "";   // its reason, in the hover
   const told = (t, when) => `told ${when(t.told.at)}` + (STATUS[t.told.status] || (() => ""))(t);
   const status = t => t.told ? (STATUS[t.told.status] || (() => ""))(t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
@@ -40,7 +42,8 @@ const tellingUi = (() => {
     "not mine": how,
   };
   const again = t => t.state === "stopped"           // or what its last message came to: Tell again sends it
-    || ["telling", "started", "off"].includes(t.state) && t.told && /failed|not delivered/.test(t.told.status);
+    || ["telling", "started", "off"].includes(t.state) && t.told
+      && /failed|not delivered|not reached/.test(t.told.status);
   const telling = t => t.state === "telling" || t.state === "started" && !!t.session;   // Stop telling stops it
   const names = list => list.length < 2 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const tooLine = t => `${names(t.also.map(one => one.name))} ${t.also.length === 1 ? "is" : "are"} on ${
@@ -67,8 +70,9 @@ const tellingUi = (() => {
     const others = !!(t.also && t.also.length);
     const row = t.state === "none" ? html`<div class="tellwho"><span><b>No session has claimed #${t.number}</b></span></div>`
       : META[t.state] && html`<div class=${"tellwho " + t.state.replace(" ", "-")}><span><b class="tname" title=${hover(t)}>${t.name}</b> <span
-        class="m">· ${META[t.state](t, when)}</span></span>${change(t, local, onTell)}</div>`;
-    return html`${row || html`<div class=${"tellwords " + t.state}>${LINE[t.state](t, when)}${local && t.state === "started"
+        class="m" title=${why(t)}>· ${META[t.state](t, when)}</span></span>${change(t, local, onTell)}</div>`;
+    return html`${row || html`<div class=${"tellwords " + t.state} title=${why(t)}>${LINE[t.state](t, when)}${
+      local && t.state === "started"
       && button("term", "Its window here: watch it work and answer its questions; Close leaves it running", onTerm,
         "Open terminal")}${local && t.state === "started" && telling(t) && !again(t)
       && button("stop", "pr-watch tells this session nothing more about this PR, and says so to it", () => onTell("stop", t),
@@ -120,6 +124,8 @@ const tellingUi = (() => {
     "auto-fix off, told by Send": line("off", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "delivered"}}),
     "held for approval": line("telling", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "held"}}),
     "not delivered": line("telling", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "not delivered"}}),
+    "not reached: closed": line("telling", {name: "API-12-web", claimed, told: {at: "2026-10-06T22:32:00Z",
+      what: "f1", status: "not reached", name: "API-12", notice: "the session is gone: no process of it runs"}}),
     "auto-fix off, its answer not sent": line("off", {told: {at: "2026-10-06T22:32:00Z", what: "it loops", status: "failed",
       notice: "the messenger did not start"}}),
     "stopped": line("stopped"),

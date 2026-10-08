@@ -17,7 +17,8 @@ proposes until then: the card says "picked by PR Watch". A pick never replaces a
 session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it again.
 
 Kept in <state_dir>/ticketsessions.json: {ticket: {"session", "name", "pid", "at", "why", "claimed": "session" (it ran
-claim) or "card" (you gave it), "ended": when it was seen gone}}.
+claim) or "card" (you gave it), "ended": when it was seen gone}}; name and pid follow the session's newest process (a
+rename, a resume: follow()).
 
 Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
 changed which got the findings: "this is error prone", then "one dev session per ticket".
@@ -136,6 +137,19 @@ def ended(config, key, kept, now):
     return kept
 
 
+def follow(config, key, kept, row):
+    """The ticket's record takes the name and process its session runs under now (a rename, a resume): the card and
+    what PR Watch says name it as Claude Code's list does. Returns the record."""
+    name = row.get("name") or "an unnamed session"
+    if (kept.get("name"), kept.get("pid")) == (name, row.get("pid")):
+        return kept
+    if kept.get("name") != name:
+        prwatch.log_action(config["state_dir"], f"{key}: its dev session {kept.get('name')} is named {name} now")
+    kept = dict(kept, name=name, pid=row.get("pid"))
+    change(config, key, kept)
+    return kept
+
+
 def same_process(kept, running):
     """The running session in the kept one's process under a new id (/clear starts one), or None."""
     return next((one for one in running.values() if kept.get("pid") and one.get("pid") == kept["pid"]), None)
@@ -175,7 +189,10 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
         kept = read(config)[ticket["key"]]
     if kept and kept.get("session") in running:
         if kept.get("ended"):                             # it came back: the ticket's again
-            change(config, ticket["key"], {key: value for key, value in kept.items() if key != "ended"})
+            kept = {key: value for key, value in kept.items() if key != "ended"}
+            change(config, ticket["key"], kept)
+        kept = follow(config, ticket["key"], kept, running[kept["session"]])
+        devtell.named(config, repo_name, number, kept["session"], kept["name"])
         own = placed(running[kept["session"]], look)
         claimed = {"by": kept["claimed"], "at": kept["at"]} if kept.get("claimed") else None
         return dict(shown, sessions=[own] + [one for one in there if one["session"] != own["session"]],
@@ -196,11 +213,16 @@ def told(shown):
     return [] if shown["ended"] else shown["sessions"]
 
 
-def keeps(config, repo_name, number, session):
-    """True when `session` is the PR's ticket's own and not seen gone (the turn has nothing to choose)."""
+def current(config, repo_name, number):
+    """The PR's ticket's record while its session is not seen gone, else None."""
     ticket = of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))
     kept = (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
-    return bool(session) and kept.get("session") == session and not kept.get("ended")
+    return kept if kept.get("session") and not kept.get("ended") else None
+
+
+def keeps(config, repo_name, number, session):
+    """True when `session` is the PR's ticket's own and not seen gone (the turn has nothing to choose)."""
+    return bool(session) and (current(config, repo_name, number) or {}).get("session") == session
 
 
 def hears(config, repo_name, number, review, session, now=None):

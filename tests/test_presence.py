@@ -65,6 +65,20 @@ class Sessions(unittest.TestCase):
         self.session(self.sleeper.pid, "API-12", "busy", procStart="Mon Jan  1 00:00:07 2024")
         self.assertNotIn("API-12", self.by_name())
 
+    def test_two_processes_of_one_session_are_one_row_the_one_updated_last(self):
+        """A resumed session runs in a new process while its old window still runs: two files, one session id. Seen
+        2026-10-08: the old one still named "API-12" was read last and hid the session renamed in the new one, so
+        nothing reached it. The row is the one updated last, whichever file is read last."""
+        old, new = sorted((self.sleeper.pid, os.getpid()), key=str, reverse=True)      # the old one is read last
+        self.session(old, "A", "idle", session="id-1", startedAt=3000, updatedAt=4000)
+        self.session(new, "B", "busy", session="id-1", startedAt=1000, updatedAt=9000)
+        self.assertEqual([(one["name"], one["pid"]) for one in presence.sessions()], [("B", new)],
+                         "updated last, though started first")
+        self.assertEqual(presence.newest("id-1", presence.sessions())["pid"], new)
+        self.session(old, "A", "idle", session="id-1", startedAt=1000)
+        self.session(new, "B", "busy", session="id-1", startedAt=3000)
+        self.assertEqual([one["name"] for one in presence.sessions()], ["B"], "no updatedAt: the one started last")
+
     def test_no_session_list_is_none_and_a_broken_file_is_skipped(self):
         with open(os.path.join(self.list, "1.json"), "w") as out:
             out.write("{not json")

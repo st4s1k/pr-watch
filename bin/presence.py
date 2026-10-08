@@ -3,8 +3,10 @@
 ~/.claude/sessions/<pid>.json (its name, folder, session id, busy or idle, its tmux pane), which every Claude Code
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
 ended. No such folder (another Claude Code version): sessions() is None and nobody shows a presence.
-newest(): the newest running process of a session id (one id may run in two processes: a resumed session), the one a
-message goes to by its socket; of_pid(): the session a process runs (bin/caller.py: who runs a command).
+One id may run in two processes (a resumed session, its old window still open): sessions() keeps only the one updated
+last (fresher()), so its name is the one a rename gave it and its socket is where a message goes (newest()). Before,
+the file read last won: an old window still named "API-12" hid the session renamed "API-12-web" in a newer one, and
+nothing reached it (2026-10-08). of_pid(): the session a process runs (bin/caller.py: who runs a command).
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log
 Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
@@ -85,12 +87,28 @@ def since(millis):
         return None
 
 
+def fresher(row):
+    """A row's order among the processes of one session id: updated last (its file's updatedAt), else started last."""
+    return row.get("updated") or 0, row.get("started") or 0, row["pid"]
+
+
+def one_each(rows):
+    """The rows with one per session id, the fresher(); a row with no id stays as it is."""
+    kept = {}
+    for row in rows:
+        key = row["session"] or ("pid", row["pid"])
+        if key not in kept or fresher(row) > fresher(kept[key]):
+            kept[key] = row
+    return list(kept.values())
+
+
 def sessions(folder=None):
-    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, socket, started, since}] of the sessions
-    that run now (busy: anything but idle; tmux: its tmux session's name; pr_watch: one pr-watch started; headless: a
-    `claude -p` run, the queue runner's builds and pr-watch's own messenger; messaging: it takes Claude Code's session
-    messages, at `socket`; started: when its process started, ms since 1970; since: when it last went busy or idle),
-    or None with no list on this Mac."""
+    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, socket, started, updated, since}] of the
+    sessions that run now, one row per session id (one_each()) (busy: anything but idle; tmux: its tmux session's name;
+    pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and pr-watch's own
+    messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its process started,
+    updated: when its file last changed, both ms since 1970; since: when it last went busy or idle), or None with no
+    list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
@@ -108,9 +126,9 @@ def sessions(folder=None):
                       "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle", "tmux": tmux,
                       "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
                       "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
-                      "started": data.get("startedAt") or 0,
+                      "started": data.get("startedAt") or 0, "updated": data.get("updatedAt") or 0,
                       "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
-    return found
+    return one_each(found)
 
 
 def files_of(session, folder=None):
@@ -125,10 +143,10 @@ def files_of(session, folder=None):
 
 
 def newest(session, found):
-    """The row of `found` (sessions()) for the newest process of this session id, or None: a message goes to its
-    socket, never to a name another session may also have."""
+    """The row of `found` (sessions()) for the newest process of this session id (fresher()), or None: a message goes
+    to its socket, never to a name another session may also have."""
     rows = [one for one in found or [] if session and one.get("session") == session]
-    return max(rows, key=lambda one: (one.get("started") or 0, one["pid"])) if rows else None
+    return max(rows, key=fresher) if rows else None
 
 
 def of_pid(pid, folder=None):

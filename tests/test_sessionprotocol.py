@@ -153,7 +153,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(messenger.socket_of({"session": "id-API-12"}, rows), "/tmp/cc-socks/2.sock",
                          "the newest process of that id, never another session with the same name")
         self.assertEqual(messenger.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
-                                        found=rows), ("failed", messenger.GONE))
+                                        found=rows), ("not reached", messenger.GONE))
         self.assertNotIn("ListAgents", messenger.TOOLS)
 
     def test_every_message_says_how_to_claim_and_how_to_answer(self):

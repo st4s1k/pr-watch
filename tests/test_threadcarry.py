@@ -473,6 +473,98 @@ class Carry(unittest.TestCase):
         self.run_once(T0 + timedelta(minutes=3))
         self.assertIn("review (f1): it matters: the upload retries forever", self.sent[3][1], "then the answer")
 
+    # ---------- a renamed session ----------
+
+    def test_a_renamed_session_gets_the_message_under_its_new_name_and_keeps_the_ticket(self):
+        """#74 (2026-10-08): its session, renamed "API-12-web", was never told to push its fixes: PR Watch kept the old
+        name. A rename keeps the session id: the message goes to it, and the new name is kept, also under the
+        findings."""
+        self.run_once()                                   # told the open findings, as API-12
+        self.found = [dict(session("API-12"), name="API-12-web")]
+        threadcarry.ticket_sessions(self.config, "api", 199, self.found, self.look)   # a card drawn
+        kept = ticketsession.read(self.config)["api#199"]
+        self.assertEqual((kept["session"], kept["name"]), ("id-API-12", "API-12-web"), "its new name is kept")
+        self.assertEqual(devtell.who(self.config, "api", 199), "API-12-web", "the lines under its findings say it")
+        self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent[1][0], "API-12-web")
+        self.assertIn("it matters", self.sent[1][1])
+
+    def test_a_message_that_did_not_reach_its_session_shows_and_goes_again_once_another_process_of_it_runs(self):
+        """A message that did not reach its session is never dropped: the card says so, and it goes again at the
+        next look once another process of the session runs (a resumed session); the process it missed gets no new
+        try each turn."""
+        self.answer = ("not reached", messenger.GONE)
+        self.run_once()
+        card = devtell.card(self.config, "api", 199, BRANCH, self.found)
+        self.assertEqual((card["told"]["status"], card["told"]["name"], card["told"]["notice"]),
+                         ("not reached", "API-12", messenger.GONE))
+        self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "the process it missed: no new try each turn")
+        self.answer = ("sent", "")
+        self.found = [dict(session("API-12"), pid=4242, name="API-12-web")]   # resumed in a new process, renamed
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)], "another process of it: a run")
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(self.sent[1][0], "API-12-web")
+        self.assertIn("2 open findings", self.sent[1][1], "what did not reach it, the open findings first")
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent")
+
+    def test_tell_again_goes_to_the_sessions_newest_process_under_its_new_name(self):
+        """#74's "Tell API-12 again" went to the old name and failed the same way: the old window, still named
+        API-12, was taken for the session. It goes to the process updated last, under the name it has there."""
+        self.answer = ("not reached", messenger.GONE)
+        self.run_once()
+        stale = dict(session("API-12"), pid=1111, started=5, updated=2)              # the old window, still open
+        self.found = [dict(session("API-12"), name="API-12-web", started=1, updated=9), stale]
+        self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "renamed in the process it missed: it waits")
+        self.answer = ("sent", "")
+        devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12-web")
+        self.run_once(T0 + timedelta(minutes=2))
+        told = devtell.of(self.config, "api", 199)["told"]
+        self.assertEqual((self.sent[1][0], told["session"], told["pid"], told["status"]),
+                         ("API-12-web", "id-API-12", session("API-12")["pid"], "sent"))
+
+    def test_after_change_session_what_did_not_go_goes_to_the_session_picked(self):
+        """The card says the message did not go: the session you pick there gets what waited, at the next look."""
+        autofix.put(self.config, "api", 199, False, "test")   # off: only the review's answers go
+        self.say(thread.REVIEW, ["f1"], "it matters: the upload retries forever")
+        self.answer = ("failed", "the messenger did not start")
+        self.run_once()
+        self.found = [session("API-12"), session("API-7", "/work/api-2")]
+        self.assertTrue(ticketsession.switch(self.config, "api", 199, "id-API-7", "API-7", found=self.found, now=T0)[0])
+        self.answer = ("sent", "")
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)], "the session picked takes it")
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent[1][0], "API-7")
+        self.assertIn("review (f1): it matters: the upload retries forever", self.sent[1][1], "nothing lost")
+
+    def test_with_auto_fix_off_a_send_press_that_did_not_reach_its_session_goes_again(self):
+        autofix.put(self.config, "api", 199, False, "test")
+        devtell.owe(self.config, "api", 199, ["f1"])           # Send on f1
+        self.answer = ("not reached", messenger.GONE)
+        self.run_once()
+        self.answer = ("sent", "")
+        self.found = [dict(session("API-12"), pid=4242)]       # resumed in a new window
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)])
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 2)
+        self.assertIn("The retry never stops.", self.sent[1][1], "f1 again")
+
+    def test_what_auto_fix_sent_and_did_not_reach_its_session_does_not_go_once_auto_fix_is_off(self):
+        self.answer = ("not reached", messenger.GONE)
+        self.run_once()                                   # the open findings, by Auto-fix
+        autofix.put(self.config, "api", 199, False, "test")
+        self.answer = ("sent", "")
+        self.found = [dict(session("API-12"), pid=4242)]       # resumed in a new window
+        self.due(T0 + timedelta(minutes=1))
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.sent), 1, "off: nothing is sent by itself")
+
     def test_a_message_not_delivered_brings_send_back_for_its_findings(self):
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
         os.makedirs(logs)

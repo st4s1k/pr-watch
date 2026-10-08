@@ -219,10 +219,10 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   post about a skill came back with "need a more compact description".
 
 - **A Slack post about something the maintainer built follows their own format.** Normal capitals and sentences, no
-  bold, the name in inline code with a dash after it ("Built a small skill, `/open-channel` - coding sessions …"),
+  bold, the name in inline code with a dash after it ("Built a small skill, `/my-skill` - coding sessions …"),
   inline code for every command and literal value. The full lifecycle gets one sentence each: start, use, and end.
   **Why:** 2026-10-01, the maintainer reformatted a skill's post that way themselves ("this is how I format it") and
-  pointed out "there's nothing in slack message about closing the channel".
+  pointed out that the post said nothing about how its work ends.
 
 - **Write a story label exactly as Jira shows it.** `ABC-013`, not the spoken `ABC-13`: someone who searches the
   short form finds nothing. Same for every label and key in a PR, Jira or Slack text. **Why:** 2026-10-02, in a PR

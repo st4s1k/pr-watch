@@ -751,7 +751,8 @@ shipped is in `CHANGELOG.md`.
   pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their turn"). Up to 8: the
   maintainer: "also why is max workers 4?" (no reason was written down: 4 was a cautious cap), then "want that" to 8,
   with what each extra one costs above 4, and "question should sound like 'Add an extra worker'" (look
-  `specs/workers8-accepted.png`, "lgtm").
+  `specs/workers8-accepted.png`, "lgtm"). The cost is memory only, no share of the plan's 5-hour window: the
+  maintainer, 2026-10-08: "we never exhaust the 5h window, I don't see a point in monitoring it".
 - **A queued review starts at once while its queue has a free worker.** The check queues each repo's events right
   after it read that repo and runs the start step there (`bin/startsoon.py`: the same start step, start.lock and
   checks as Review now: the switches, the working hours, the limits, the wait for an author, a head already

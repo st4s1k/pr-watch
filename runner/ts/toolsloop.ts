@@ -16,7 +16,8 @@ export type ToolsWorld = LandWorld & PassWorld & {
   workBusy(): boolean                               // work.md edited in the live folder, or a merge under way there
   sortWork(): string[]                              // runner/groom.py sort on work.md's Queue: each move
   restoreWork(): void                               // work.md back as committed
-  firstItem(): string                               // the first item of work.md's Queue on the tools' main, '' when none
+  firstItem(): { title: string; text: string }      // the first item of work.md's Queue on the tools' main: its title
+                                                    // and its whole text (tools-work.py first, text); both '' when none
   unreadLine(): string                              // the first line of that Queue it cannot read as an item, ''
                                                     // when none
   branchExists(branch: string): boolean
@@ -102,7 +103,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       continue
     }
     groomTools(w)
-    const item = w.firstItem()
+    const { title: item, text } = w.firstItem()
     heard = unreadSaid(w, heard)
     if (!item) {
       idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
@@ -110,7 +111,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       continue
     }
     w.setIdle(false)
-    if (built.stuck(item)) {
+    if (built.stuck(text)) {                        // by its text: an item built in parts moves (pass.ts's tries)
       w.say(`no progress on "${item}" twice: stopping`)
       return 'stopping'
     }

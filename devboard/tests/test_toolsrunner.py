@@ -507,6 +507,13 @@ class Work(unittest.TestCase):
         self.assertEqual(self.said("first", text), "Second.\n")
         self.assertEqual(self.said("unread", text), "1. **No end x\n")
 
+    def test_text_is_the_first_readable_items_whole_text_on_one_line_and_nothing_when_empty(self):
+        text = ("## Queue (in order)\n\n1. **No end x\n2. **Parts.** *(S · bug)* Built in two\n   parts. Part 1 built.\n\n"
+                "3. **Next.** y\n")
+        self.assertEqual(self.said("text", text), "2. **Parts.** *(S · bug)* Built in two parts. Part 1 built.\n")
+        self.assertEqual(self.said("text", "## Queue (in order)\n\n## Done\n"), "\n")
+        self.assertEqual(self.said("text", "# Work\n"), "\n")
+
     def test_unread_names_a_line_outside_any_item_and_nothing_when_each_line_is_read(self):
         glued = "## Queue (in order)\n\n1. **One.** *(S · bug)* x\n   more\n**Glued.** *(S · bug)* y\n"
         self.assertEqual(self.said("unread", glued), "**Glued.** *(S · bug)* y\n")

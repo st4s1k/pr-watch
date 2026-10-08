@@ -43,7 +43,8 @@
 # (runner/ts/session.ts, waits.ts), the start, stop and restart (runner/ts/control.ts, restart.ts), and the watchdog
 # (runner/ts/watchdog.ts).
 # It stops when the queue
-# is empty, when STOP exists, when an item does not move twice, or after two parked items in a row. A session stopped
+# is empty, when STOP exists, when an item does not move twice (its text and its Next line the same: a part built
+# changes one of them), or after two parked items in a row. A session stopped
 # by the account's usage limit is tried again once the limit resets, never parked. The watchdog (tmux pr-watch-watchdog,
 # runner/ts/watchdog.ts) gives any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h),
 # then starts it again.

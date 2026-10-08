@@ -2,9 +2,9 @@
 // and removals put in WORK.md in one commit on top of the item's base, the runner's list put in its order with them
 // (runner/groom.py: "Pinned: first" on top, then the queue rule; each move in queue.log); the inbox files it took,
 // moved to done only once that commit is on main (buildloop.ts pushes it alone before the build: 2026-10-07, a build
-// cut by the usage limit took five changes with it); the first item of that list as of the commit; and Stop's save of
-// a base that is one WORK.md-only commit on main. Pure: the runner's world comes in as an InboxWorld and a SaveWorld,
-// the real ones from cli.mjs (buildworld.mjs).
+// cut by the usage limit took five changes with it); the first item of that list as of the commit, its title and what
+// its builds are counted by; and Stop's save of a base that is one WORK.md-only commit on main. Pure: the runner's
+// world comes in as an InboxWorld and a SaveWorld, the real ones from cli.mjs (buildworld.mjs).
 import { section } from '../../devboard/hooks/reader/queue.ts'
 
 export type InboxWorld = {
@@ -64,15 +64,36 @@ export function nowNamed(name: string, names: string[]): string {
     : names.filter((n) => n.endsWith('.item') && rest(n) === rest(name)).sort()[0] ?? ''
 }
 
-// The first item of WORK.md's "## <list> (in order)": its bold title, one that runs onto its next line read whole (a
-// * inside it too); with no closing ** in the item, its first line as it is; '' when the list is empty or not there
-export function firstItem(text: string, list: string): string {
+// The first item of WORK.md's "## <list> (in order)" as it is written, up to a blank line or the next item; '' when
+// the list is empty or not there
+function firstBlock(text: string, list: string): string {
   const body = section(`\n${text}`, `${list} (in order)`)   // its head may be the file's first line
   const at = body.search(/^1\. \*\*/m)
-  if (at < 0) return ''
-  const item = body.slice(at).split(/\n(?=\s*\n|\d+\. )/)[0]!   // up to a blank line or the next item
+  return at < 0 ? '' : body.slice(at).split(/\n(?=\s*\n|\d+\. )/)[0]!
+}
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
+
+// That item's bold title, one that runs onto its next line read whole (a * inside it too); with no closing ** in the
+// item, its first line as it is; '' when there is none
+export function firstItem(text: string, list: string): string {
+  const item = firstBlock(text, list)
   const title = /^1\. \*\*([\s\S]+?)\*\*/.exec(item)
-  return title ? title[1]!.split(/\s+/).filter(Boolean).join(' ') : item.split('\n')[0]!
+  return title ? words(title[1]!) : item.split('\n')[0]!
+}
+
+// Each runner's own line of "## In progress", by its list (runner/nextline.py)
+const NEXT: Record<string, string> = { Queue: 'Next:', Bugs: 'Next bug:' }
+
+// What the runner counts that item's builds by (pass.ts's tries): its whole text, title and body, its words on one
+// line, then the runner's own line of "## In progress". A part built writes "Part N built" in the item and names the
+// next part on that line (the one-look item's parts 1 and 2 wrote the first, parts 3 and 4 only the second); '' when
+// there is no item
+export function itemState(text: string, list: string): string {
+  const item = words(firstBlock(text, list))
+  const own = NEXT[list] ?? 'Next:'
+  const next = section(`\n${text}`, 'In progress').split('\n').find((l) => l === own || l.startsWith(`${own} `))
+  return item ? `${item}\n${next ?? ''}` : ''
 }
 
 // Stop's end must not lose the inbox items applied in a killed build's base: that base pushed when it is one

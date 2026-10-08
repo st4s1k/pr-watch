@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The stage ring's blue dot sits in the ring's centre in the app
+- **Fixed** In the app, the blue dot now sits in the centre of a card's stage ring. Before, the ring sat
+  about half a pixel to the right of its dot. The ring, the dot and the dot's glow are now drawn as one
+  picture, so they cannot drift apart. The glow looks as before.
+- **Changed** Two tests replace the old one, which compared boxes. One checks that the ring, the dot and its
+  glow are one picture. The other measures the drawn pixels at twice the size, with the ring at a whole, a half
+  and a quarter pixel. Both run in Chrome, because the tests cannot run the app's own engine.
+
 ## v1.122.17 · 2026-10-09
 
 ### The theme menu and Settings' Mode look as their accepted pictures

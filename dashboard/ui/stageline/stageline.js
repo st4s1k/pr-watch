@@ -71,24 +71,26 @@ const stageLine = (() => {
   }
 
   const on = deg => [Math.cos, Math.sin].map(f => (12 + 9 * f(deg * Math.PI / 180)).toFixed(2)).join(" ");   // a point of the ring
-  // the blue dot, 6 px across in the 22 px ring: an SVG the ring's size laid on it, so WebKit puts both on the same
-  // pixels (a box over the ring fell half a pixel aside); its own SVG, as WebKit draws no glow on a circle inside one
-  const DOT = `<svg class="stldot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.27"/></svg>`;
-  function ring(parts) {                                // the current point: one arc per part (done, now, skip, "" waiting); one: whole
+  // the blue dot (6 px in the 22 px ring) and its glow, a filter as the CSS 0 0 6px was (6.55 of the 24 units), in the
+  // ring's own SVG: WebKit drew a dot of its own half a pixel aside. An id per card: url() finds a filter by id
+  const glow = id => `<filter id="${id}" x="-12" y="-12" width="48" height="48" filterUnits="userSpaceOnUse"`
+    + ` color-interpolation-filters="sRGB"><feDropShadow class="stlglow" dx="0" dy="0" stdDeviation="6.55"/></filter>`;
+  const glowId = (pr, props) => `stlglow-${props.mine ? "mine" : "prs"}-${pr.repo}-${pr.number}`.replace(/[^\w-]/g, "-");
+  function ring(parts, id) {                            // the current point: one arc per part (done, now, skip, "" waiting); one: whole
     const each = 360 / parts.length, arc = (kind, i) => `<path class="${kind || "wait"}" d="M${on(i * each - 90 + GAP)}`
       + ` A9 9 0 0 1 ${on((i + 1) * each - 90 - GAP)}"/>`;
-    return `<svg viewBox="0 0 24 24" aria-hidden="true">${parts.length > 1 ? parts.map(arc).join("")
-      : `<circle class="${parts[0] || "wait"}" cx="12" cy="12" r="9"/>`}</svg>${DOT}`;
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${glow(id)}${parts.length > 1 ? parts.map(arc).join("")
+      : `<circle class="${parts[0] || "wait"}" cx="12" cy="12" r="9"/>`}<circle class="stldot" cx="12" cy="12" r="3.27" filter="url(#${id})"/></svg>`;
   }
 
-  const point = s => s.state === "done" ? "✓" : s.state === "now" ? ring(s.parts) : s.state === "res" ? s.mark || MARK[s.tone] : "";
-  const item = s => `<li class="${s.state === "res" ? `res ${s.tone}` : s.state}"><span class="p${s.parts ? " stlring" : ""}">${point(s)}</span>`
+  const point = (s, id) => s.state === "done" ? "✓" : s.state === "now" ? ring(s.parts, id) : s.state === "res" ? s.mark || MARK[s.tone] : "";
+  const item = id => s => `<li class="${s.state === "res" ? `res ${s.tone}` : s.state}"><span class="p${s.parts ? " stlring" : ""}">${point(s, id)}</span>`
     + `<b>${esc(s.name)}</b><small${s.state === "now" && s.name === NAMES[0] ? " data-stage-next" : ""}>${esc(s.words)}</small></li>`;
 
   function html(pr, props) {                            // "" for no line
     const list = stages(pr, props);
     if (!list) return "";
-    return `<ol class="api" aria-label="Review stages">${list.map(item).join("")}</ol>`;
+    return `<ol class="api" aria-label="Review stages">${list.map(item(glowId(pr, props))).join("")}</ol>`;
   }
 
   function tick(root, watcher, page) {                  // each second: the next check's countdown
@@ -100,7 +102,7 @@ const stageLine = (() => {
   const watcher = {running: true, interval: 300, lastEnd: ago(2)}, mine = {watcher, mine: true, page};
   const ran = {phase: "reviewing", startedAt: ago(6), queuedAt: ago(9)}, past = {at: ago(0), startedAt: ago(6), queuedAt: ago(9), reviewed: {}};
   const draw = (el, props) => { el.innerHTML = html(props.pr, props.props); };
-  return Object.assign(part("stageline", {draw, frame: "stageline-frame", states: {
+  const states = {
     "next check": {pr: Object.assign({nextCheckQueues: true}, pr), props: mine},
     "queued": {pr: Object.assign({queued: {at: ago(9), place: 2}}, pr), props: Object.assign({queueWords: "2nd · 2 workers, both busy"}, mine)},
     "getting its code": {pr: Object.assign({queued: {at: ago(9), preparing: {what: "fetch", at: ago(6)}}}, pr), props: mine},
@@ -112,5 +114,7 @@ const stageLine = (() => {
     "comments from reviewers": {pr: Object.assign({past, review: {findings: [{id: "f1", mark: "done"}]}, fromReviewers: {changesRequested: [],
       threads: [{id: "PRRT_1", by: "lena", comments: []}, {id: "PRRT_2", by: "sam", comments: []}]}}, pr), props: mine},
     "stopped": {pr: Object.assign({background: Object.assign({}, ran, {phase: "open", endedAt: ago(1)})}, pr), props: mine},
-  }}), {stages, html, tick, nextIn});
+  };
+  Object.values(states).forEach((state, i) => { state.pr.number = i + 1; });   // each its own glow id
+  return Object.assign(part("stageline", {draw, frame: "stageline-frame", states}), {stages, html, tick, nextIn});
 })();

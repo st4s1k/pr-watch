@@ -20,7 +20,6 @@ import sys
 import tempfile
 import time
 import unittest
-import zlib
 from datetime import datetime, timedelta, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +27,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import browser  # noqa: E402
+import pngread  # noqa: E402
 import prwatch  # noqa: E402
 from sandbox import Sandbox, local_zone, set_clock  # noqa: E402
 
@@ -139,13 +139,7 @@ def pixel(page, x, y):
     """The colour on screen at one point of the window, as "#rrggbb": a one-pixel screenshot, read from its PNG."""
     png = base64.b64decode(page.call("Page.captureScreenshot", {"format": "png", "clip": {
         "x": x, "y": y, "width": 1, "height": 1, "scale": 1}})["data"])
-    data, at = b"", 8
-    while at < len(png):                                  # the chunks: length, type, data, checksum
-        size, kind = struct.unpack(">I4s", png[at:at + 8])
-        if kind == b"IDAT":
-            data += png[at + 8:at + 8 + size]
-        at += 12 + size
-    return "#" + zlib.decompress(data)[1:4].hex()        # the filter byte, then the pixel: no filter changes a lone one
+    return "#%02x%02x%02x" % pngread.pixels(png)[0][0]
 
 
 # every theme with colours of its own (an Auto shows its family's Light or Dark), in the pickers' order

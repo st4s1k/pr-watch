@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.119.0 · 2026-10-08
 
 ### Each rule answers one question, and the switches are the lowest rule of their kind
 - **Changed** Each rule in Settings › Repos & rules now answers one question: how are these PRs reviewed? It has four

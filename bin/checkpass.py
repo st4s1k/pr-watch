@@ -196,13 +196,18 @@ its artifacts. Read the failing test and the code it runs with Read, Grep and Gl
 (log, show, diff, blame) here: git runs in this folder, no git -C. The same short view of another run's failed log \
 (one of main's): {watch} checks-log {repo} {pr} {session} <run>. A run's whole failed log, saved in a file of your \
 own folder to Read and Grep: {watch} checks-log {repo} {pr} {session} <run> --whole (it prints the file's path; \
-not gh run view). A workflow's last runs on every branch (does it fail on other PRs too, does it ever pass): {watch} \
-checks-runs {repo} {pr} {session} <its file's name, as checks-start prints it>. A run's jobs, failed steps and \
-annotations: {watch} checks-summary {repo} {pr} {session} <run>. An artifact's files (a scan's report): {watch} \
-checks-artifact {repo} {pr} {session} <run> <name>. The PR's base and head branches, merge state and checks: gh pr \
+not gh run view). An attempt before a run's newest: --attempt <n> after <run>. A workflow's last runs on every \
+branch (does it fail on other PRs too, does it ever pass): {watch} checks-runs {repo} {pr} {session} <its file's \
+name, as checks-start prints it>. A run's jobs, failed steps and annotations: {watch} checks-summary {repo} {pr} \
+{session} <run>. An artifact's files (a scan's report): {watch} checks-artifact {repo} {pr} {session} <run> \
+<name>. The PR's base and head branches, merge state and checks: gh pr \
 view {pr} --repo {host}/{full} --json {fields} as written. No other gh command is on your list.
 2. Per check, in this order: its attempts ({flaky}); the failing test and the code it runs against what the PR \
-changes; main's runs ({main}); infra when the runner, the network or a service failed.
+changes; main's runs ({main}; each run's line has every attempt, the newest last); a timing test (a measured number \
+against a limit, as a p99 of 5090 ms against 2000): the same number in main's earlier runs' logs (checks-log <run> \
+--whole, then Grep its name; a green run's is its whole log), and when it climbs across runs the verdict is "slower \
+since <commit>", the first commit it climbed at, with the numbers (850 → 5090 ms): a re-run stays red; infra when \
+the runner, the network or a service failed. Never suggest moving a failing test out of the required job.
 3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
 "Verdict: {verdict}", then three or four bullets: "- What failed: \
 ..." (the test, the assertion, the first error line), "- Why ...", "- Suggestion: ..." with a small code snippet when \
@@ -215,17 +220,18 @@ The pass has {limit} minutes. When it is done, say so in one line and wait; this
 
 WORDS = {   # the prompt's words by whose PR it is: another's (private False), your person's own (True)
     False: {"whose": "No lock, no review, no approval: a section of the PR's triage note.",
-            "flaky": "red, then green on the same commit: a flaky check, the PR innocent, no code change",
+            "flaky": "a flaky check only when this same commit went red, then green; the PR innocent then, no code "
+                     "change",
             "main": "the same failure there: not this PR",
-            "verdict": "<the PR, flaky or infra, and what to do, in one sentence>",
+            "verdict": "<the PR, slower since <commit>, flaky or infra, and what to do, in one sentence>",
             "where": "it puts them in the PR's triage note, or one comment while it has none, and prints them as "
                      "posted; do not read the PR's comments with gh, they are not on your list"},
     True: {"whose": "This PR is your person's own: nothing goes to GitHub. A red required check is theirs to fix, "
                     "whoever broke it: never only re-run and wait.",
            "flaky": "a flaky test only when this same commit went red, then green; still theirs to fix",
            "main": "the same failure there: main's, still theirs to fix, in its own small PR",
-           "verdict": "<the PR, main's, flaky or infra, and the fix: in this PR, or in its own small PR to rebase this "
-                      "one on; one sentence, never \"not this PR\" or \"re-run\" alone>",
+           "verdict": "<the PR, main's, slower since <commit>, flaky or infra, and the fix: in this PR, or in its own "
+                      "small PR to rebase this one on; one sentence, never \"not this PR\" or \"re-run\" alone>",
            "where": "it keeps them on the My PRs card"},
 }
 

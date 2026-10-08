@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing check's pass says "slower since" a commit when a timing test climbs, and shows every attempt of main's runs
+- **Fixed** A failing-check pass no longer calls a timing test flaky when its number climbs run after run. It
+  reads the same number in main's earlier runs. Then its verdict says "slower since" the commit where the number
+  started to climb, with the numbers, for example `850 → 5090 ms`.
+- **Fixed** The pass now shows every attempt of each of main's runs, for example "attempt 1 failure, attempt 2
+  failure, attempt 3 queued". Before, it showed only the newest attempt, so a run that failed twice read "queued".
+- **Changed** The pass calls a check flaky only when the same commit went red, then green. It never suggests that
+  you move a failing test out of the required job.
+- **Changed** `checks-log <run>` gives the whole log of a run that failed nothing, so the pass can read a timing
+  test's number on a green run. `checks-log <run> --attempt <n>` reads an attempt before the newest.
+- **Fixed** A verdict that says "never flaky" no longer makes PR Watch run the check again.
+
 ## v1.122.19 · 2026-10-09
 
 ### My PRs say what each PR waits for, and Settings looks like the page

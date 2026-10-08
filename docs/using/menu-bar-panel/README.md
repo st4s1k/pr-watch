@@ -77,4 +77,4 @@ A right click (or Control-click) on the icon opens the plain menu: **Open Dashbo
 launch), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 Closing the window keeps the app in the menu bar. Quitting it stops everything; opening it again powers the watcher
-on (see [The header → Quit the app](../header/README.md#the-controls-row)).
+on (see [The header → Quit the app](../header/README.md#the-control-bar)).

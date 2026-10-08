@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The panel's doc links to "Quit the app" again
+- **Fixed** Nothing changes for you, only a link in the docs.
+  `test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists` failed since v1.108.0 with
+  `'the-controls-row' not found`. That release renamed the header doc's heading "The controls row" to "The control
+  bar". The menu bar panel's doc still linked to the old heading, so its "Quit the app" link landed nowhere. It now
+  points at `#the-control-bar`, the heading above "Quit the app". The doc, not the test, was wrong: the test's
+  assertion stays. A check of all 33 docs pages found no other broken link.
+
 ## v1.122.8 · 2026-10-08
 
 ### The picker's menu is back in the components gallery

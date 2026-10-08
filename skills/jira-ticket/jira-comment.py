@@ -6,6 +6,8 @@ usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--repl
 Supported: `#### heading`, paragraphs (lines inside one keep their line breaks), `- ` bullets, `1. ` numbered
 items, | tables | with a |---| line under the header, ```lang fenced code blocks, **bold**, `inline code`,
 [text](url) and bare URLs. The token is read from ~/.config/jira/credentials, never from the command line.
+--reply-to <comment id> posts a threaded reply: `parentId` = the thread's first comment (the target's own parentId when
+the target is itself a reply).
 """
 import base64
 import json
@@ -123,17 +125,13 @@ def to_adf(text):
     return {'type': 'doc', 'version': 1, 'content': blocks}
 
 
-def reply_header(site, key, comment_id, headers):
-    """Jira has no comment threads: a reply opens with a mention of the author and a link to their comment."""
+def thread_root(site, key, comment_id, headers):
+    """Jira threads comments one level deep: a reply carries `parentId`, the id of the thread's first comment. Replying
+    to a reply goes into the same thread, so the root is the target's own parentId when it has one."""
     req = urllib.request.Request(f'{site}/rest/api/3/issue/{key}/comment/{comment_id}', headers=headers)
     with urllib.request.urlopen(req) as res:
-        author = json.load(res)['author']
-    link = f'{site}/browse/{key}?focusedCommentId={comment_id}'
-    return {'type': 'paragraph', 'content': [
-        {'type': 'mention', 'attrs': {'id': author['accountId'], 'text': '@' + author['displayName']}},
-        text_node(' replying to ', ()),
-        text_node('your comment', ({'type': 'link', 'attrs': {'href': link}},)),
-    ]}
+        target = json.load(res)
+    return int(target.get('parentId') or target['id'])
 
 
 def main():
@@ -150,19 +148,21 @@ def main():
     cred_lines = pathlib.Path.home().joinpath('.config/jira/credentials').read_text().splitlines()
     cred = dict(l.split('=', 1) for l in cred_lines if '=' in l and not l.startswith('#'))
     auth = base64.b64encode(f"{cred['JIRA_EMAIL'].strip()}:{cred['JIRA_TOKEN'].strip()}".encode()).decode()
+    payload = {'body': adf}
     if reply_to:
-        adf['content'].insert(0, reply_header(site, key, reply_to, {'Authorization': f'Basic {auth}',
-                                                                     'Accept': 'application/json'}))
+        payload['parentId'] = thread_root(site, key, reply_to, {'Authorization': f'Basic {auth}',
+                                                                'Accept': 'application/json'})
     if '--dry-run' in sys.argv:
-        print(json.dumps(adf, indent=1))
+        print(json.dumps(payload, indent=1))
         return
     url = f'{site}/rest/api/3/issue/{key}/comment' + (f'/{update}' if update else '')
-    req = urllib.request.Request(url, data=json.dumps({'body': adf}).encode(), method='PUT' if update else 'POST',
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method='PUT' if update else 'POST',
                                  headers={'Authorization': f'Basic {auth}', 'Content-Type': 'application/json',
                                           'Accept': 'application/json'})
     with urllib.request.urlopen(req) as res:
         out = json.load(res)
-        print(res.status, out.get('id'), f'{site}/browse/{key}?focusedCommentId={out.get("id")}')
+        thread = f' in thread {out["parentId"]}' if out.get('parentId') else ''
+        print(res.status, out.get('id'), f'{site}/browse/{key}?focusedCommentId={out.get("id")}{thread}')
 
 
 if __name__ == '__main__':

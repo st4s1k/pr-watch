@@ -304,3 +304,6 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   a brief not written shows "skipped" once a later step is done. Survey still waits for WORK.md (no skill marks it),
   so after the architecture Next says "Survey the repo". Also: no "0 of 0 steps" before there are subtasks, and a shut
   Jira card says no "0 open". ticket-workflow's table row for planning steps 1-6 names the skills.
+- **0.28.2 Refresh in the Stories view is seen** (the maintainer: "is this refresh a button? no reaction from it"): it
+  read again, but the Stories view drew nothing while it read and nothing changed after. Now a press shows at once,
+  and the Stories card's corner says "refreshing" with a spinner until the read ends, as the story card's does.

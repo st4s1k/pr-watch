@@ -32,7 +32,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   const w = innerWidth(cols)
   if (view.opening) return openingNodes(view.opening, w)
   if (view.starting && (!data || !data.ok)) return startingNodes(view.starting, w)
-  if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed))
+  if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking))
   if (!data || !data.ok) {
     const nodes: BoardNode[] = [card('why', wrap(problem || (data && data.why) || 'Reading…', w).map((t, i) => ({ key: 'why' + (i || ''), segs: [T(t, { d: true })] })))]
     if (data && (data.stories || []).length) nodes.push({ k: 'row', key: 'buttons', segs: [T(' '.repeat(1 + CARD_PAD)), STORIES_BTN] })

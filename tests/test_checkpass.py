@@ -29,10 +29,12 @@ URL = "https://github.com/acme/api/actions/runs/402246/job/9001"
 NOTE = "**Triage — head `1990000`.** Nothing outstanding.\n"
 FILE = "## test\nVerdict: infra, not this PR; a re-run should clear it.\n\n- What failed: the Kafka container crashed.\n"
 BOTH = FILE + "\n## lint\nVerdict: the PR: `Optional<Order>` is unwrapped twice.\n\n- Suggestion: unwrap it once.\n"
+YOURS = "## test\nVerdict: main's: fix the Kafka container's wait in its own small PR, then rebase this one on it.\n\n" \
+        "- What failed: the Kafka container crashed.\n"   # your PR's red required check: its fix named
 
 
-def check(name="test", required=True, url=URL):
-    return {"name": name, "required": required, "url": url, "at": "2026-10-07T08:00:00Z"}
+def check(name="test", required=True, url=URL, at="2026-10-07T08:00:00Z"):
+    return {"name": name, "required": required, "url": url, "at": at}
 
 
 def cards(head=HEAD, failing=(), mine=False, author="mia", draft=False):
@@ -139,6 +141,28 @@ class Look(Base):
         self.look(cards(failing=[check()], mine=True, author="me", draft=True))
         self.assertEqual(self.queued[0][5], True)
 
+    def test_your_pr_s_third_red_attempt_on_the_same_head_queues_a_new_pass_another_s_does_not(self):
+        """Item: "A red required check on your PR is yours to fix". The maintainer (2026-10-08), on a PR whose run
+        went red on attempts 1, 2 and 3, the third on another test, while one pass had read the first: "you say not
+        this PR, check the ticket workflow about how we treat failing tests that are not ours"."""
+        first, third = check(at="2026-10-08T08:00:00Z"), check(at="2026-10-08T08:40:00Z")
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[first], mine=True, author="me"))
+        self.look(cards(failing=[first], mine=True, author="me"))
+        self.assertEqual(len(self.queued), 1, "the same failure: one pass")
+        self.look(cards(failing=[third], mine=True, author="me"))
+        self.assertEqual(len(self.queued), 2, "a new failing attempt on the same head: a new pass")
+        self.assertEqual(self.queued[-1][4], {"head": HEAD[:7], "names": ["test"]})
+        self.assertEqual((self.record()["queued"], self.record()["tried"]), (["test"], {"test": third["at"]}))
+        self.look(cards(failing=[third], mine=True, author="me"))
+        self.assertEqual(len(self.queued), 2, "and only once")
+
+    def test_another_s_new_failing_attempt_on_the_same_head_queues_no_new_pass(self):
+        self.look(cards())
+        self.look(cards(failing=[check(at="2026-10-08T08:00:00Z")]))
+        self.look(cards(failing=[check(at="2026-10-08T08:40:00Z")]))
+        self.assertEqual(len(self.queued), 1, "another's PR: one pass per head, as today")
+
     def test_a_check_that_turns_green_leaves_the_section_and_its_comment_goes_when_none_is_left(self):
         self.look(cards())
         self.look(cards(failing=[check()]))
@@ -218,7 +242,7 @@ class Start(Base):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
 
-        def text(repo, one, branch):
+        def text(repo, one, branch, mine=False):
             if one["name"] == "lint":
                 raise RuntimeError("gh: the log is not there yet")
             return [f"=== {one['name']} read"]
@@ -231,7 +255,8 @@ class Start(Base):
         self.assertEqual(code, 0)
         self.assertIn("=== lint: could not read it: gh: the log is not there yet.", out.getvalue())
         self.assertIn("=== test read", out.getvalue())
-        self.assertEqual(self.record()["reading"], {"head": HEAD[:7], "names": ["lint", "test"]})
+        self.assertEqual(self.record()["reading"], {"head": HEAD[:7], "names": ["lint", "test"],
+                                                    "failed": {"lint": check()["at"], "test": check()["at"]}})
 
 
 class EndPass(Base):
@@ -259,13 +284,32 @@ class Yours(Base):
     def test_a_private_one_writes_to_the_card_only(self):
         self.look(cards(mine=True, author="me"))
         self.look(cards(failing=[check()], mine=True, author="me"))
-        code, message = checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=True)
+        code, message = checkpass.end(self.config, API, 12, self.read_by_a_pass(text=YOURS), private=True)
         self.assertEqual((code, message), (0, "kept on the My PRs card; nothing went to GitHub"))
         self.assertEqual(self.github.calls, [])
         card = checkpass.card(self.config, "api", {"number": 12, "head": HEAD, "ci": {"failing": [check()]}})
-        self.assertEqual(card["failing"][0]["found"]["verdict"], "infra, not this PR; a re-run should clear it.")
+        self.assertEqual(card["failing"][0]["found"]["verdict"],
+                         "main's: fix the Kafka container's wait in its own small PR, then rebase this one on it.")
         moved = checkpass.card(self.config, "api", {"number": 12, "head": NEXT, "ci": {"failing": [check()]}})
         self.assertNotIn("found", moved["failing"][0], "a push: the reading was of the old head")
+
+    def test_no_verdict_of_your_red_required_check_says_re_run_without_a_fix(self):
+        """Item: "A red required check on your PR is yours to fix": checks-end refuses a verdict that says only
+        "not this PR" or "re-run", names the check and keeps nothing; one not required may say so."""
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[check(), check("lint", False)], mine=True, author="me"))
+        lint = "\n## lint\nVerdict: not this PR; re-run it.\n\n- What failed: the labeler's token.\n"
+        code, message = checkpass.end(self.config, API, 12, self.read_by_a_pass(("test", "lint"), text=FILE + lint),
+                                      private=True)
+        self.assertEqual(code, 1)
+        self.assertIn("the verdict of test says only re-run or not this PR", message)
+        self.assertIn("in its own small PR to rebase this one on", message)
+        self.assertNotIn("found", self.record(), "nothing kept")
+        code, _ = checkpass.end(self.config, API, 12, self.read_by_a_pass(("test", "lint"), text=YOURS + lint),
+                                private=True)
+        self.assertEqual(code, 0, "lint is not required: it may")
+        self.assertEqual(checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)[0], 0,
+                         "another's PR keeps today's verdicts")
 
 
 class Due(Base):
@@ -279,6 +323,31 @@ class Due(Base):
         self.assertIsNone(checkpass.still_due(self.config, API, dict(entry, checks={"head": "0000000"})))
         checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
         self.assertIsNone(checkpass.still_due(self.config, API, entry), "read already")
+
+    def test_your_pr_s_new_failure_on_the_same_head_is_read_again(self):
+        """Item: "A red required check on your PR is yours to fix": once a pass read attempt 1, attempt 3's failure is
+        unread: its pass starts and checks-start gives it, with the failure it reads."""
+        first, third = check(at="2026-10-08T08:00:00Z"), check(at="2026-10-08T08:40:00Z")
+        self.look(cards(mine=True, author="me"))
+        self.look(cards(failing=[first], mine=True, author="me"))
+        own = self.read_by_a_pass(text=YOURS)          # its file; checks-start gives the reading
+        self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
+        given = mock.Mock(return_value=["=== test read"])
+        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+                mock.patch.object(checkread, "check_text", given), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(checkpass.start_info(self.config, API, 12, own, own), 0)
+        self.assertEqual(given.call_args.kwargs, {"mine": True}, "checks-start reads it as yours")
+        self.assertEqual(self.record()["reading"]["failed"], {"test": first["at"]})
+        with open(os.path.join(own, failingchecks.FILE_NAME), "w") as out:   # checks-start removed the old one
+            out.write(YOURS)
+        self.assertEqual(checkpass.end(self.config, API, 12, own, private=True)[0], 0)
+        self.assertEqual(self.record()["found"]["test"]["failed"], first["at"])
+        entry = {"pr": 12, "checks": {"head": HEAD[:7], "names": ["test"]}, "private": True}
+        self.assertIsNone(checkpass.still_due(self.config, API, entry), "attempt 1 read")
+        self.look(cards(failing=[third], mine=True, author="me"))
+        self.assertEqual(checkpass.still_due(self.config, API, entry), "", "attempt 3: unread")
+        self.assertEqual(checkpass.unread(self.record()), [third])
+        self.assertEqual(checkpass.unread(dict(self.record(), mine=False)), [], "another's: read at this head")
 
 
 class Reads(unittest.TestCase):
@@ -310,6 +379,11 @@ class Reads(unittest.TestCase):
             said = "\n".join(checkread.check_text(API, check(), "main"))
         self.assertIn("attempts on this commit: 1 success, 2 failure", said)
         self.assertIn("a flaky check, not the PR. Say so; no code change.", said)
+        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
+                mock.patch.object(prwatch, "gh_text", return_value=log):
+            yours = "\n".join(checkread.check_text(API, check(), "main", mine=True))
+        self.assertIn("a flaky test, still yours to fix: name the fix", yours)
+        self.assertNotIn("not the PR", yours, "your PR: never not the PR")
         self.assertIn("[ERROR] ContainerLaunch Container startup failed", said)
         self.assertNotIn("Run tests\t", said, "gh's job and step columns left out")
         self.assertIn("run 370194 · 2026-08-05 · 8662ef5 · success (attempt 2)", said)
@@ -357,6 +431,23 @@ class Session(unittest.TestCase):
         self.assertIn("in the PR's triage note", text)
         mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
         self.assertIn("nothing goes to GitHub", mine)
+
+    def test_your_pr_s_prompt_says_a_red_required_check_is_yours_to_fix(self):
+        """Item: "A red required check on your PR is yours to fix": the ticket-workflow skill's rule. Its verdict
+        names the fix, in this PR or its own small PR to rebase on; flaky only red, then green on one commit."""
+        config = {"state_dir": "/s"}
+        mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
+        for said in ("A red required check is theirs to fix, whoever broke it: never only re-run and wait.",
+                     "a flaky test only when this same commit went red, then green; still theirs to fix",
+                     "main's, still theirs to fix, in its own small PR",
+                     "the fix: in this PR, or in its own small PR to rebase this one on",
+                     'never "not this PR" or "re-run" alone'):
+            self.assertIn(said, mine)
+        self.assertNotIn("not this PR)", mine)
+        self.assertNotIn("the PR innocent", mine)
+        others = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        self.assertNotIn("theirs to fix", others, "another's PR keeps today's verdicts")
+        self.assertIn("(the same failure there: not this PR)", others)
 
 
 class Kinds(unittest.TestCase):

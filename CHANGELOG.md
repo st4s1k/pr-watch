@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch reaches your session after you rename it
+- **Fixed** A session you rename or resume keeps getting PR Watch's messages, under its new name. Before, its old
+  window, still open under the old name, took its place, so nothing reached it.
+- **Fixed** When no window of the session runs, the card says "API-12 no longer runs, so it was not told". Before, it
+  printed Claude Code's refusal word for word, with the session id and a folder in it.
+- **Fixed** A message that did not reach your session is sent again by itself. That happens once the session runs in a
+  new window, or once you pick another session on the card. Before, it waited for **Tell again**.
+- **Fixed** **Tell again** goes to the session's newest window, under its current name.
+- **Changed** `ticketsessions.json` keeps the session's current name, and the lines under the findings show it.
+
 ## v1.118.0 · 2026-10-08
 
 ### A notification opens its PR's card in the app, not GitHub

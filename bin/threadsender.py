@@ -45,7 +45,7 @@ def give(config, repo_name, number, groups, text_of, taken, send=None):
     for row, answers in groups:
         status, notice = (send or messenger.send)(config, row, text_of(answers))
         devtell.report_told(config, repo_name, number, row["name"], WHAT, status, notice, FAILED[bool(taken)], "answer")
-        if status == "failed":
+        if status in messenger.MISSED:
             failed += answers
         else:
             thread.went(config["state_dir"], repo_name, number, answers)

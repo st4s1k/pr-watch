@@ -42,11 +42,12 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     private review of the PR never deletes its draft, nor it theirs; its record has "readIn" (who read
                     it)
 An earlier finding the pass does not name again (neither "earlier" of a finding nor in "fixed") counts as fixed: the
-review did not find it at this head. A finding that is still there keeps its id and your mark (fixed locally: open
-again). With the PR's Auto-fix on, a pass's result goes to the session on its branch (bin/threadcarry.py). With
-automatic review on, every PR of yours (a draft too) is reviewed here, and again after each push or edit of its title
-or description (bin/selfnews.py): decided as an event (the working hours, the size and daily limits, its repo's Auto
-review), counted then.
+review did not find it at this head. One marked not relevant or left as is was left on purpose (self-start tells the
+pass never to raise it again): it stays, with its mark, until a pass names it in "fixed". A finding that is still
+there keeps its id and your mark (fixed locally: open again). With the PR's Auto-fix on, a pass's result goes to the
+session on its branch (bin/threadcarry.py). With automatic review on, every PR of yours (a draft too) is reviewed here,
+and again after each push or edit of its title or description (bin/selfnews.py): decided as an event (the working
+hours, the size and daily limits, its repo's Auto review), counted then.
 """
 import hashlib
 import json
@@ -69,6 +70,7 @@ FOLDER = "self-review"
 LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
 LEFT = settle.LEFT                                     # a fallback taken: settled, never fixed (bin/settle/)
 MARKS = ("", "done", "not relevant", LOCALLY, LEFT)
+ON_PURPOSE = ("not relevant", LEFT)                    # left on purpose: not named again is not fixed (merge())
 WHERE = ("description", "title")                       # a finding not in a file: about the PR's own text
 PROMPT = """{task} pr-watch started this session in the background (tmux session {name}); its session id is {session}.
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
@@ -248,9 +250,13 @@ def merge(repo, number, old, draft, now, text_only=False):
                          **settle.fix_fields(item), "since": since, "mark": "" if mark == LOCALLY else mark, **kept_too,
                          **selfcriteria.finding_fields(item, before if since == "earlier" else None),
                          "link": line_link(repo, head, path, line) if path else prwatch.pr_url(repo, number)})
+    fixed_ids = draft.get("fixed") if isinstance(draft.get("fixed"), list) else []
+    gone = [item for key, item in earlier.items() if key not in kept]
+    on_purpose = [item for item in gone if item.get("mark") in ON_PURPOSE and item.get("id") not in fixed_ids]
+    findings += [dict(item, since="earlier") for item in on_purpose]   # still settled, mark and all
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "problem", "link")
               if key not in ("link", "where") or item.get(key)}
-             for key, item in earlier.items() if key not in kept]
+             for item in gone if item not in on_purpose]
     acs = selfcriteria.table(old, draft, text, lambda row: located(repo, head, row), text_only, selfrecheck.full(draft))
     selfcriteria.mark_critical(acs, as_is + findings)
     selfcriteria.check(acs, as_is + findings)                # each criterion's gap a finding about its code

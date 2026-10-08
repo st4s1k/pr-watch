@@ -38,6 +38,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   hang.ts) takes the newest step in the running session's `<answer>.live` as the lane's last sign of life. A session
   is stuck only when its steps stop too. Test: a build 18 min old with a step 1 min ago is not stuck; one whose last
   step is 18 min old is.
+- **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
+  titles start alike for 40 letters ("merged.test_merged.Merged.test_a_branch_another…" and "…test_a_branch_deleted…").
+  groom.py drop names its remove file from the title's first 40 letters, so the second drop wrote over the first, and
+  that item would have stayed in the list. The groom saw six files for seven drops and wrote the lost one by hand.
+  Expected: a drop never writes over a pending remove file; a taken name gets a number. Test: two drops whose titles
+  share their first 40 letters leave two files, each with its own title.
 
 - **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
   board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing

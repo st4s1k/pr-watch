@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.120.3 · 2026-10-08
 
 ### Your merged PRs use the same one-line list as others' on All
 - **Changed** Your PRs merged in the last day now sit at the end of My PRs in the same list as others' on All.

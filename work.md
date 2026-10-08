@@ -10,25 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The watchdog counts a build's own steps as signs of life.** *(S · bug)* On 2026-10-08 at 15:55 the watchdog
-   called the bug runner's build stuck: "18 min (usually 6 min), no new line since 15:37". The build was healthy. Its
-   .live file had a new step every minute, and it was reviewing its diff. queue.log gets no line while a build works, so
-   the quiet time counted from its start. After the doctor, the same check would have restarted the lane and thrown the
-   build away. The doctor had to wait for the build to end before it answered. Expected: the stuck check (trouble.ts,
-   hang.ts) takes the newest step in the running session's `<answer>.live` as the lane's last sign of life. A session
-   is stuck only when its steps stop too. Test: a build 18 min old with a step 1 min ago is not stuck; one whose last
-   step is 18 min old is. It happened again at 16:35 the same day: the bug runner's build, its review agent at work.
-   A second doctor had to wait it out too, and a doctor try was spent each time.
-   It happened a third time at 17:04: the bug runner's build at 21 min, its review agent at work. All three of
-   the bug runner's doctors in 12 h went on this false alarm, so a real fault there gets no doctor until 03:55.
-2. **The tools runner reads a queue item written as a bullet.** *(S · bug)* On 2026-10-08 from 10:59, sessions queued
+1. **The tools runner reads a queue item written as a bullet.** *(S · bug)* On 2026-10-08 from 10:59, sessions queued
    six tools items as "- **…**" bullets. tools-work.py first reads only numbered items ("1. **…**", queuefile's
    ITEM), so it found none. The tools runner said "the tools' queue is empty" at 05:55 and built nothing for six hours
    while the items waited. A doctor numbered them by hand at 17:10. Expected: the runner's groom numbers a Queue item
    written as a bullet, so it is read, and the doctor's task names the numbered form. An item the runner still cannot
    read is said in queue.log, never "empty". Test: a Queue of two bullet items: after the groom both are numbered and
    first gives the first one's title.
-3. **The watchdog does not count the Mac's sleep as stuck time.** *(S · bug)* On 2026-10-08 the lid was shut from
+2. **The watchdog does not count the Mac's sleep as stuck time.** *(S · bug)* On 2026-10-08 the lid was shut from
    04:34 to 10:56. The Mac woke for under a minute about every 16 min. At 07:27 the watchdog called the tests job's suite
    stuck: "52 min (usually 15 min)". The suite had run only a few minutes awake. It started a doctor session for nothing.
    It did so again at 11:00, 3 min after the lid opened: that suite started at 10:13 and the Mac slept 10:14–10:56.
@@ -37,24 +26,24 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (trouble.ts, hang.ts) takes the Mac's sleep out of a stage's run time and quiet time, for every lane. A stage is
    stuck only after 3 times its usual time awake. Test: a suite 52 min old with 48 min of sleep is not stuck; the same
    suite with no sleep is.
-4. **The tests job's 8 bug items a run count only new ones.** *(S · bug)* queueBugs (runner/ts/bugitems.ts) stops at
+3. **The tests job's 8 bug items a run count only new ones.** *(S · bug)* queueBugs (runner/ts/bugitems.ts) stops at
    the 8th failed test, and a test already queued takes one of the 8. The list comes in the same order each run, so
    the first 8 failures stay in front until they are fixed, and the ones after them are never queued. Example: the
    check for personal or company words failed in every suite from v1.112.0 to v1.115.0 and was never queued (a doctor
    queued it by hand on 2026-10-08). Expected: a test already queued is said and takes no place; the run stops after
    8 new items. Test: 12 failures, the first 6 already queued: the other 6 are queued.
-5. **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* The bug runner's prompt tells it to run
+4. **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* The bug runner's prompt tells it to run
    `ship.py --remove "<title>."`, but ship.py reads only the Queue. On 2026-10-08 the bug runner ran it for a Bugs item
    and had to drop it with `runner/queue-remove.py` instead. Expected: `--remove` uses queuefile.remove, so it finds the
    item in the Bugs or the Queue and renumbers that list; the look check stays. Test: a title in the Bugs is dropped and
    the Bugs renumbered; a title in neither list fails with nothing written.
-6. **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
+5. **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
    titles start alike for 40 letters ("merged.test_merged.Merged.test_a_branch_another…" and "…test_a_branch_deleted…").
    groom.py drop names its remove file from the title's first 40 letters, so the second drop wrote over the first, and
    that item would have stayed in the list. The groom saw six files for seven drops and wrote the lost one by hand.
    Expected: a drop never writes over a pending remove file; a taken name gets a number. Test: two drops whose titles
    share their first 40 letters leave two files, each with its own title.
-7. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
+6. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
    board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
    was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
    the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with
@@ -404,3 +393,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   checked again, as now. The restart decision now counts a moved file under both its names too. Tests: a work.md-only
   commit on main merges after one check; a runner/ change and a code file moved into notes/ check again. Live at the
   runners' restart.
+- **The watchdog counts a build's own steps as signs of life.** *(S · bug)* 38c9f15: The stuck check, for the watchdog
+  and the In flight card alike, now takes the newest step in a running Claude session's own steps file as a sign of
+  life, just like a new line in queue.log. A build, fix, rebase or triage session is stuck only when its steps stop too.
+  A build that reviews its diff for 20 min, with a step every minute, no longer gets a doctor or an amber "stuck". A
+  parse check, a push or a release still counts only its lane's lines. When a doctor ends a hung process and the session
+  goes on, a later hang of the same build gets a doctor again, not nothing. The doctor's task now says "no new line or
+  step from it since". The watchdog starts again on its new files by itself; the board reloads by itself.

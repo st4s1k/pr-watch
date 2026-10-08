@@ -82,7 +82,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
   const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), GH_CACHE_S, () => {
     return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
-  const config = async (key: string) => (await ran([join(await home(), '.claude/skills/open-channel/config.sh'), key], undefined, 20000))?.trim() || ''
+  const config = async (key: string) => (await ran([join(await home(), '.claude/skills/jira-ticket/config.sh'), key], undefined, 20000))?.trim() || ''
   const root = async (cwd: string) => (await ran(['git', 'rev-parse', '--show-toplevel'], cwd))?.trim() || null
   const head = async (repo: string) => (await ran(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo))?.trim() || ''
   const ownPid = async () => {
@@ -227,24 +227,6 @@ export function makeFacts(io: Io, fresh = false): Facts {
     sessionsDir: async () => join(await home(), '.claude/sessions'),
     ownPid,
     alive: async (pid) => (await ran(['/bin/kill', '-0', String(pid)])) !== null,
-    // The channel files this session watches now: a process under this session's Claude process (a Monitor's shell)
-    // whose command names the file. Another session's watch on the same file runs under another process.
-    async watched(paths) {
-      if (!paths.length) return new Set()
-      const out = (await ran(['ps', '-ax', '-o', 'pid=,ppid=,command='])) || ''
-      const kids = new Map<number, number[]>()
-      const cmd = new Map<number, string>()
-      for (const line of out.split('\n')) {
-        const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
-        if (!m) continue
-        kids.set(Number(m[2]), [...(kids.get(Number(m[2])) || []), Number(m[1])])
-        cmd.set(Number(m[1]), m[3]!)
-      }
-      const mine = new Set<number>()
-      const todo = [await ownPid()]
-      while (todo.length) for (const k of kids.get(todo.pop()!) || []) if (!mine.has(k)) mine.add(k), todo.push(k)
-      return new Set(paths.filter((p) => [...mine].some((k) => (cmd.get(k) || '').includes(p))))
-    },
     nowMs: () => io.now(),
     config,
     jiraSite: async () => (await jiraLogin())[0],

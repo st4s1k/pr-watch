@@ -98,7 +98,7 @@ test('blocked only when the blocker section names it', async () => {
   expect([s.group, s.state]).toEqual(['blocked', 'blocked · ABC-103 needs the 0.1.60 release'])
 })
 
-test('acceptance grouped; the bar, legend, next, waits and status line; the channel, buttons and PRs', async () => {
+test('acceptance grouped; the bar, legend, next, waits and status line; the buttons and PRs', async () => {
   const b = await board()
   expect([b.acceptance.met, b.acceptance.total]).toEqual([0, 6])
   expect(b.acceptance.groups.map((g) => [g.mark, g.acs, g.what, g.need])).toEqual([['◐', 'AC 2–6', 'tests drafted in ABC-103', ''],
@@ -107,9 +107,7 @@ test('acceptance grouped; the bar, legend, next, waits and status line; the chan
   expect(b.legend.map((l) => [l.label, l.count])).toEqual([['running', 1], ['waiting', 1], ['approved', 1]])
   expect([b.next, b.waits, b.status]).toEqual(['Wait for CI on PR #152, then for its review (ABC-102)', 'ABC-103 waits for #353 to merge, then the 0.1.60 release',
     'ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353'])
-  const c = b.channels[0]!
-  expect([c.name, c.sides, c.last, c.unanswered]).toEqual(['abc-101-schema', 'invoices ⇄ platform', '12:21', []])
-  expect([b.buttons.work.endsWith('ABC-100/WORK.md'), b.buttons.channel.endsWith('CHANNEL-INVOICES-PLATFORM.md')]).toEqual([true, true])
+  expect(b.buttons.work.endsWith('ABC-100/WORK.md')).toBe(true)
   expect(sub(b, 'ABC-102').prs.map((p) => [p.number, p.state, p.follow, p.title])).toEqual([[152, 'OPEN', false, 'Publish revision from invoices.revision']])
   expect(sub(b, 'ABC-103').prs).toEqual([])
 })
@@ -151,7 +149,7 @@ test('nested folders are found; before WORK.md the board shows planning', async 
     .map(([p, t]) => [p.replace(STORY, TICKETS + '/acme-invoices/ABC-90/ABC-100'), t]))
   const moved = FAKE.with({}, { ...Object.fromEntries(Object.keys(FAKE.fs).filter((p) => p.startsWith(STORY + '/')).map((p) => [p, null])), ...nested })
   expect((await board({ key: 'ABC-102', facts: moved })).story.key).toBe('ABC-100')
-  const fresh = NEW_TICKET.with({}, { [STORY + '/WORK.md']: null, [STORY + '/BRIEFING.md']: null, [STORY + '/CHANNEL-INVOICES-PLATFORM.md']: null })
+  const fresh = NEW_TICKET.with({}, { [STORY + '/WORK.md']: null, [STORY + '/BRIEFING.md']: null })
   const b = await board({ key: 'ABC-100', facts: fresh })
   expect([b.planning.done, b.planning.steps.map((s) => s.state), b.story.title, b.next]).toEqual([false, ['done', 'todo', 'todo', 'todo', 'todo', 'todo'],
     'InvoiceIssued Reports the Revision It Reflects', 'Brief the ticket'])

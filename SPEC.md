@@ -21,7 +21,7 @@ Earlier tries and why they were dropped: `ticketboard.html` (boxes everywhere: "
 - A click on a row opens its steps under its own row, one per line: mark, step name in a fixed column, one fact
   (branch and base, todo count, tests, CI, PR, merge), then `next`.
 - ACCEPTANCE grouped by state ("◐ AC 2–6 tests drafted in API-4273", "○ AC 1 … needs 0.1.60"), never one symbol per AC.
-- NEXT and WAITS, one line each. Buttons: WORK.md, PR, Channels (open the file or URL).
+- NEXT and WAITS, one line each. Buttons: WORK.md, PR (open the file or URL).
 - Fix from the mockup: a subtask with an open PR has Hand over ✓ (the mockup showed ○ next to "PR #152 opened").
 - Colours from Claude Code's theme (green done, blue now, amber waiting or blocked, dim the rest); nothing moves
   unless something runs.
@@ -34,7 +34,7 @@ mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder o
 and Jira cache in the temp folder).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
-  export `<KEY>.xml` under the tickets folder (`~/.claude/skills/open-channel/config.sh tickets_dir`), the story folder
+  export `<KEY>.xml` under the tickets folder (`~/.claude/skills/jira-ticket/config.sh tickets_dir`), the story folder
   and its `WORK.md`.
 - **The contract:** WORK.md's shape belongs to the ticket-workflow skill; its section "What the ticket board reads"
   lists every element the reader parses. Change the skill and the board together (the maintainer, 2026-10-06:
@@ -52,7 +52,6 @@ and Jira cache in the temp folder).
   facts: the branch exists locally or on origin; todo items checked; a PR open means Hand over ✓; merged means Merged
   ✓; CI from `gh pr checks`.
 - Active subtasks: the checked-out branch and the ones named in `## In progress` (several at once).
-- Channels in the story folder: name, sides, last message time, anything unanswered.
 - `gh` calls cached 30 s, at most one read at a time. Pane open: GitHub asked every 30 s with a countdown on the
   second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks at once.
 

@@ -69,13 +69,12 @@ test('the Desktop app draws the same board', async ($, on) => {
   await has(ui, '61%')
 })
 
-test('the buttons open WORK.md and the channel; there is no story-wide PR button', async ($, on) => {
+test('the button opens WORK.md; there is no story-wide PR button', async ($, on) => {
   const { calls } = stubs(on)
   const ui = await opened($)
-  for (const key of ['work', 'chan-abc-101-schema-open']) await ui.press({ key })
-  expect(opens(calls).length).toBe(2)
+  await ui.press({ key: 'work' })
+  expect(opens(calls).length).toBe(1)
   expect(opens(calls)[0]).toMatch(/ABC-100\/WORK\.md$/)
-  expect(opens(calls)[1]).toMatch(/CHANNEL-INVOICES-PLATFORM\.md$/)
   expect(await ui.find({ key: 'pr' })).toBeUndefined()
 })
 

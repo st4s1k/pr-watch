@@ -1,9 +1,8 @@
 // The whole board for one story: the story, planning, a row per subtask and repo, the bar,
-// the legend, acceptance, the branches, next and waits, the PRs that need you, channels, sessions, stories, Slack; and
+// the legend, acceptance, the branches, next and waits, the PRs that need you, sessions, stories, Slack; and
 // the Jira card alone, for the board's own Jira timer.
 import type { BoardData, Data, Jira, Tone } from '../model.ts'
 import { acceptance, acceptanceFromTable, planning } from './acceptance.ts'
-import { channelsIn, joinedChannels, registries, type Ref } from './chans.ts'
 import { severity } from './ci.ts'
 import type { Facts } from './facts.ts'
 import { jiraCard, xmlUpdated } from './jira.ts'
@@ -13,9 +12,9 @@ import { stack } from './stack.ts'
 import { subtask, type Job, type ReadSubtask } from './subtask.ts'
 import { basename, join, keysIn, plain, pool, repoAlias, repoPart, short, STEPS, whereRepos, escapeRe } from './words.ts'
 
-// What the board asks for: the session's folder, a picked key (or ''), the tickets folder, pr-watch's state folder, the
-// channels this session joined, Jira's "seen" (null: Jira is read apart), and the clock as HH:MM (now when left out)
-export type Ask = { cwd: string; key: string; tickets: string; state: string; joined: Ref[]; jiraSeen: Record<string, string> | null; now?: string }
+// What the board asks for: the session's folder, a picked key (or ''), the tickets folder, pr-watch's state folder,
+// Jira's "seen" (null: Jira is read apart), and the clock as HH:MM (now when left out)
+export type Ask = { cwd: string; key: string; tickets: string; state: string; jiraSeen: Record<string, string> | null; now?: string }
 
 const two = (n: number) => String(n).padStart(2, '0')
 // What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done
@@ -33,8 +32,6 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     return { ok: false, why: at.why, service: at.service, repo, stories, no_story: loose, me }    // me: the board keeps the pick under it
   }
   const { root, service, head, folder, work, workText, storyKey, sx, rows, subsKeys } = at
-  const chans = await channelsIn(facts, folder)
-  const people: Record<string, string> = Object.assign({}, ...chans.map((c) => c.people))
   const byKey = new Map(rows.map((r) => [r['subtask'], r]))
   const currentKey = keysIn(head)[0] || ''
   const inProgress = new Set(Object.keys(work?.progress || {}))
@@ -55,7 +52,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
       if (['', mine, service].includes(other)) other = ''
       let repo: string | null = root
       if (other) {
-        repo = people[other] || await siblingRepo(facts, root, other)
+        repo = await siblingRepo(facts, root, other)
         if (repo && !(await facts.exists(repo))) repo = null
         if (i && !repo) continue
       }
@@ -106,13 +103,8 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   // Every open PR of the story that needs you (required CI failed, changes asked, comments), and the approved ones
   const open = subs.flatMap((s) => s.prs.filter((p) => p.state === 'OPEN').map((p) => ({ ...p, key: s.key })))
   const pick = (p: (typeof open)[number]) => ({ number: p.number, url: p.url, status: p.status, key: p.key })
-  const joinedAll = await joinedChannels(facts, ask.joined, registries(ask.tickets, ask.state), root)
   const storyRepos = new Set([service, ...subs.flatMap((s) => (s.repo ? [basename(s.repo)] : []))])
   const [sessions, me] = await listSessions(facts, ask.state, storyRepos)
-  const newest = chans.reduce<(typeof chans)[number] | null>((a, c) => {
-    const t = (x: (typeof chans)[number]) => (x.last?.day || '') + (x.last?.time || '')
-    return !a || t(c) > t(a) ? c : a
-  }, null)
   const [stories, noStory] = await storyList(facts, at.tickets, service, head, storyKey, await facts.local(root), sessions)
   const now = new Date(await facts.nowMs())
   const data: BoardData = {
@@ -127,13 +119,10 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
     stack: await stack(facts, subs), next, waits: subs.filter((s) => s.waits).map((s) => s.key + ' waits for ' + s.waits).join('; '),
     attention: open.filter((p) => p.tone === 'red').sort((a, b) => severity(a.status) - severity(b.status) || a.number - b.number).map(pick),
     approved: open.filter((p) => p.status === 'approved').map(pick),
-    channels: chans.map((c) => ({ name: c.name, sides: c.sides, file: c.file, last: c.last?.time || '', unanswered: c.unanswered })),
-    // Only channels still joined: one this session left, or that was closed, is counted, not listed
-    joined: joinedAll.filter((c) => c.state === 'open'), joined_ended: joinedAll.filter((c) => c.state !== 'open').length,
     sessions, me, stories, no_story: noStory,
     jira: ask.jiraSeen === null ? null : await jiraCard(facts, storyKey, subsKeys, ask.jiraSeen, xmlUpdated(await facts.read(join(folder, storyKey + '.xml')))),
     slack: await slackLinks(facts, folder),
-    buttons: { work: work ? at.workPath : '', channel: newest ? newest.file : '' },
+    buttons: { work: work ? at.workPath : '' },
     status: [storyKey, `${done}/${total}`, ...subs.filter((s) => s.group !== 'merged' && s.group !== 'to do')
       .map((s) => short(s.key) + (s.id !== s.key ? ' ' + s.part : '') + ' ' + s.brief)].join(' · '),
   }

@@ -1,4 +1,4 @@
-// The engine as the mod's reader meets it, answered from a FakeFacts: git, gh, find, ps and the rest through
+// The engine as the mod's reader meets it, answered from a FakeFacts: git, gh, find and the rest through
 // process.run, the files through fs, Jira over http.fetch, the variables through env.get. So a mounted pane shows the
 // board the reader reads from the fixture, through the mod's own Io (hooks/facts.ts) and Facts (reader/real.ts).
 // `world.fake` may be swapped mid-test (a story's files gone); what the mod writes (the gh cache) is kept in `written`.
@@ -12,7 +12,6 @@ export const CREDENTIALS = HOME + '/.config/jira/credentials'
 export type World = {
   fake: FakeFacts
   state?: string                                    // pr-watch's state folder, as config.sh says it
-  watching?: string[]                               // channel files a process of this session watches
   written: Map<string, { text: string; mtimeMs: number }>
 }
 
@@ -64,7 +63,6 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
     }
     if (cmd === '/bin/sh') return ran(String(await f().ownPid()) + '\n')
     if (cmd === '/bin/kill') return ran('', (await f().alive(Number(argv[2]))) ? 0 : 1)
-    if (cmd === 'ps') return ran((world.watching || []).map((p, i) => `  ${900 + i} ${f().f.own_pid} /bin/sh -c tail -f '${p}'`).join('\n'))
     if (cmd!.endsWith('config.sh')) {
       const value = { tickets_dir: TICKETS, state_dir: world.state || '' }[argv[1] || ''] || ''
       return value ? ran(value + '\n') : ran('', 1)

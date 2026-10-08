@@ -91,6 +91,25 @@ class Threads(unittest.TestCase):
                          (1, "api #7: no private review of it is recorded"))
         self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 1, "nothing kept for those")
 
+    def test_the_review_answers_about_a_finding_a_pass_has_since_recorded_fixed(self):
+        """A review session's report (2026-10-08): a pass at the same head moved f1 and f2 into "fixed" before the
+        review answered your session's message about f2, and the answer was refused ("no finding f2; its findings:
+        none"), so your session never got it."""
+        self.review.update(findings=[], fixed=[
+            {"id": "f1", "where": "description", "problem": "The description names no ticket."},
+            {"id": "f2", "where": "description", "problem": "The description says nothing of the retry."}])
+        with open(selfreview.record_path(self.config, "api", 199), "w") as out:
+            json.dump(self.review, out)
+        self.assertEqual(self.reply("f2", "Already fixed before your read landed."), (0, threadreply.GOES[thread.YOU]))
+        self.assertEqual(self.reply("f2", "Read it: fixed in the description.", thread.REVIEW)[0], 0)
+        log = thread.of(self.config["state_dir"], "api", 199)["log"]
+        self.assertEqual([(one["from"], one["to"], one["ids"]) for one in log],
+                         [("you", "review", ["f2"]), ("review", "you", ["f2"])])
+        self.assertEqual(self.reply("f9", "why?", thread.REVIEW),
+                         (1, "api #199: no finding f9; its findings: none; fixed: f1, f2"))
+        self.assertEqual(self.reply("all", "noted")[0], 1, "all: the open ones only, and none is open")
+        self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 2, "nothing kept for those")
+
     def test_the_command_run_in_a_review_window_is_the_reviews_answer_and_starts_its_run(self):
         code, said, spawned = self.main("api", "199", "f1", "it loops forever", window="pr-watch-api-199")
         self.assertEqual((code, spawned), (0, [mock.call("api", 199)]))

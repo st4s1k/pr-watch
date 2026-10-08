@@ -14,8 +14,8 @@ your session; anywhere else it is your session's and goes to the review, named o
 it (bin/caller.py), never by the one PR Watch told, and the review's answer goes back to that session
 (bin/threadsender.py). Either way it is kept under each finding it names, shown on the PR's My PRs card, and given at
 once (bin/threadcarry.py, in a process of its own), not at the timer's next turn. Its ids: findings of the PR's
-private review; "all": every open one. Exit 1 and why when the PR or an id is not known, or the diff does not read or
-is empty.
+private review, also one a pass has since recorded fixed (its answer about it still goes); "all": every open one. Exit
+1 and why when the PR or an id is not known, or the diff does not read or is empty.
 """
 import os
 import sys
@@ -36,9 +36,15 @@ GOES = {thread.REVIEW: "sent to {other}: pr-watch brings it to the Claude sessio
         thread.YOU: "sent to the review: pr-watch types it into its window, and brings its answer here"}
 
 
+def ids_in(review, part):
+    """The ids of a private review's "findings" or of its "fixed" (the earlier ones a pass recorded fixed)."""
+    return [str(item.get("id")) for item in (review or {}).get(part) or [] if isinstance(item, dict)]
+
+
 def ids_of(review, said):
-    """The finding ids `said` names ("f1,f3", or "all": the open ones), or None with an unknown one."""
-    known = [str(item.get("id")) for item in (review or {}).get("findings") or [] if isinstance(item, dict)]
+    """The finding ids `said` names ("f1,f3", or "all": the open ones), or None with an unknown one. A fixed one is
+    known: a pass may record it fixed before the review answers your session's message about it."""
+    known = ids_in(review, "findings") + ids_in(review, "fixed")
     if said == "all":
         return [str(item.get("id")) for item in findingwords.open_findings(review)] or None
     named = [one.strip() for one in said.split(",") if one.strip()]
@@ -81,8 +87,9 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     if not review:
         return 1, f"{repo_name} #{number}: no private review of it is recorded"
     if ids is None:
-        known = ", ".join(str(item.get("id")) for item in review.get("findings") or [] if isinstance(item, dict))
-        return 1, f"{repo_name} #{number}: no finding {said}; its findings: {known or 'none'}"
+        known, fixed = ", ".join(ids_in(review, "findings")), ", ".join(ids_in(review, "fixed"))
+        return 1, (f"{repo_name} #{number}: no finding {said}; its findings: {known or 'none'}"
+                   + (f"; fixed: {fixed}" if fixed else ""))
     if not text.strip():
         return 1, "say something: the text is empty"
     if diff is not None and not diff.strip():

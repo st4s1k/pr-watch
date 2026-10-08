@@ -1602,6 +1602,9 @@ class FailureLog(unittest.TestCase):
         wd.STATE, wd.dry_run = temp_folder(self), False
         wd.CONFIG = {"repos": [{"name": name, "host": "github.com"} for name in {key.split()[0] for key in self.STEPS}]}
         self.state = wd.STATE
+        host_log = mock.patch("core.clock.now", lambda: wd.now())   # the host's log (the pause's line) too
+        host_log.start()
+        self.addCleanup(host_log.stop)
         start = datetime(2026, 9, 25, 14, 0, tzinfo=timezone.utc)
         previous = {}
         for minute in range(0, minutes, every):
@@ -1630,6 +1633,8 @@ class FailureLog(unittest.TestCase):
         lines = self.run_cycles(120, lambda m: {"api watch": down, "api block": down} if m < 90 else {})
         self.assertEqual(lines, [
             f"2026-09-25T14:00:00Z api watch failed: {down}",
+            "2026-09-25T14:00:00Z paused: can't reach GitHub; checks, reviews, rebases and the update check wait "
+            "until the health check is green",              # the first failure that can't reach GitHub pauses, once
             f"2026-09-25T14:00:00Z api block failed: {down}",
             f"2026-09-25T14:30:00Z api watch still failing since 14:00 UTC: {down}",
             f"2026-09-25T14:30:00Z api block still failing since 14:00 UTC: {down}",

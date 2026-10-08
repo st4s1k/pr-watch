@@ -29,6 +29,13 @@ test('new items, a removal and the moves the order made: one commit, its message
   assert.deepEqual(w.said, ['  groomed: 4 → 1 A small behaviour.'])
 })
 
+test('an item written as a bullet and numbered: said, and counted apart from the moves', () => {
+  const w = inbox({ out: '', moved: ['numbered (it was a bullet): A bullet.', '2 → 1 A bullet.'] })
+  applyInbox(w, 'base')
+  assert.deepEqual(w.commits, ['WORK.md: groomed: 1 moved by the queue rule; numbered: 1 written as a bullet'])
+  assert.deepEqual(w.said, ['  groomed: numbered (it was a bullet): A bullet.', '  groomed: 2 → 1 A bullet.'])
+})
+
 test('a file not applied is said, and the rest goes on', () => {
   const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\t02-kept.item\n' })
   assert.deepEqual(applyInbox(w, 'base').files, ['02-kept.item'])

@@ -56,9 +56,11 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   "itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in " +
   `${t}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run ` +
   `${t}/runner/queue-add.py --force doctor-<name> ${t}/sessions/doctor-<name>.item); a fault in the tools (the ` +
-  `runners, the watchdog, the dev board) as a tools item in ${t}/work.md's "## Queue (in order)", placed by its ` +
-  'rule and committed alone in the tools\' git ("work.md: queued <title>"). Never edit the tools\' scripts ' +
-  'yourself, never push to main any other way, never force-push, never touch the installed app, its LaunchAgent, ' +
+  `runners, the watchdog, the dev board) as a tools item in ${t}/work.md's "## Queue (in order)", numbered like ` +
+  'the others ("N. **<title>** *(S · bug)* what went wrong", its next lines indented by 3; never a "- **" ' +
+  'bullet), placed by its rule and committed alone in the tools\' git ("work.md: queued <title>"). Never edit the ' +
+  "tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, " +
+  'its LaunchAgent, ' +
   "real GitHub (beyond main through the runner) or ../pr-watch-dev; do not start a runner or a loop (the watchdog " +
   'does). Never end your reply while something of yours runs. End with exactly one last line: READY <full sha of a ' +
   'built item, rebased onto main, to ship first> doctor · <what you did>, or READY - doctor · <what you did>, or ' +

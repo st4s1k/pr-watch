@@ -10,8 +10,10 @@ XL), then kind (bug, behaviour, feature, docs, polish), move-outs after every vi
 the ones of its own size and kind.
 
   groom.py sort <file> <list>...            sorts those lists of <file> in place: PR Watch's WORK.md (queue, bugs) at
-                                            every apply of a runner's inbox, the tools' work.md (queue) too. Prints
-                                            each move: "<from> → <to> <title>"
+                                            every apply of a runner's inbox, the tools' work.md (queue) too. An item
+                                            written as a bullet ("- **title** ...") is numbered first. Prints each
+                                            move, "<from> → <to> <title>", and each item numbered, "numbered (it was a
+                                            bullet): <title>"
   groom.py begin                            the daily groom session starts: state/groom.json afresh
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
                                             and waiting (PR Watch's WORK.md) through the runners' inboxes, a
@@ -113,28 +115,30 @@ def groomed(items):
         before = [r for r in runs if r[-1] < i]
         runs.append(max(before, key=len) + [i] if before else [i])
     kept = set(max(reversed(runs), key=len)) if runs else set()   # of equal ones: the later items stay
-    return [items[i] for i in new], [(queuefile.title(items[i]), i + 1, k + 1) for k, i in enumerate(new)
+    name = lambda b: queuefile.readable(b) or b[0].strip()   # one whose title never closes: its first line
+    return [items[i] for i in new], [(name(items[i]), i + 1, k + 1) for k, i in enumerate(new)
                                      if i not in kept and i != k]
 
 
 def sort(path, lanes):
-    """Each list in the rule's order; [(from, to, title)] of what moved."""
-    text, moved = open(path).read(), []
+    """Each list numbered and in the rule's order; what it did, a line each: each item numbered, each move."""
+    text, said = open(path).read(), []
     for lane in lanes:
         if queuefile.MARK[lane] not in text:
             continue
+        text, loose = queuefile.numbered(text, lane)
+        said += [f"numbered (it was a bullet): {t}" for t in loose]
         head, intro, items, tail = queuefile.read(text, lane)
-        trail = []                                      # the blank lines that end the list stay at its end
-        while items and len(items[-1]) > 1 and not items[-1][-1].strip():
-            trail.insert(0, items[-1].pop())
+        trail = queuefile.closing(items)                # the blank lines that end the list stay at its end
         items, moves = groomed(items)
         if items:
             items[-1] += trail
         text = queuefile.write(head, intro, items, tail, lane)
-        moved += [(a, b, t) for t, a, b in moves]
-    if moved:
+        said += [f"{a} → {b} {t}" for t, a, b in moves]
+    if said:                                            # nothing said: the file as it was (the runner commits what
+                                                        # it says)
         open(path, "w").write(text)
-    return moved
+    return said
 
 
 def load():
@@ -164,7 +168,8 @@ def find(lane, start):
     text, at = text_of(lane), "queue" if lane == "tools" else lane
     if queuefile.MARK[at] not in text:
         return None
-    return next((queuefile.title(b) for b in queuefile.read(text, at)[2] if queuefile.title(b).startswith(start.rstrip("."))), None)
+    titles = map(queuefile.readable, queuefile.read(text, at)[2])
+    return next((t for t in titles if t and t.startswith(start.rstrip("."))), None)
 
 
 def edited(path):
@@ -184,7 +189,8 @@ def drop(lane, start, why):
     if lane == "tools":                                 # the tools' queue: straight from work.md
         text = open(WORK_MD).read()
         head, intro, items, tail = queuefile.read(text, "queue")
-        items = [b for b in items if queuefile.title(b) != title]
+        found = next(b for b in items if queuefile.readable(b) == title)
+        intro, items = queuefile.without(intro, items, found)
         open(WORK_MD, "w").write(queuefile.write(head, intro, items, tail, "queue"))
     else:                                               # PR Watch's: the runner applies it at its next look
         os.makedirs(INBOX[lane], exist_ok=True)
@@ -209,8 +215,8 @@ def summary():
 
 def main(args):
     if args[:1] == ["sort"] and len(args) >= 3 and all(a in ("queue", "bugs") for a in args[2:]):
-        for a, b, title in sort(args[1], args[2:]):
-            print(f"{a} → {b} {title}")
+        for line in sort(args[1], args[2:]):
+            print(line)
     elif args == ["begin"]:
         save({"at": datetime.datetime.now().isoformat(timespec="seconds"), "dropped": [], "asks": []})
     elif args[:1] == ["drop"] and len(args) == 4 and args[1] in LISTS:

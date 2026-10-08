@@ -12,6 +12,7 @@ export function toolsKit() {
     t: T, wt: WT, stop: STOP,
     steps: [], said: [], flights: [], tasks: [], slept: 0,
     items: [],                                       // the first item at each look; none left: STOP comes
+    unread: [],                                      // the line it cannot read at each look; none left: none
     sessions: [],                                    // each session's end ({ result, limited, offline, stop })
     checks: [],                                      // each check: true passed; none left: passed
     passed: true,                                    // the last check's
@@ -74,6 +75,7 @@ export function toolsKit() {
       if (item === undefined) w.stopping = true
       return item ?? ''
     },
+    unreadLine: () => w.unread.shift() ?? '',
     branchExists: (branch) => w.branches.includes(branch),
     freshTree: (branch) => (step(`fresh tree ${branch}`), w.fresh),
     dropTree: (branch) => step(`drop tree${branch ? ` ${branch}` : ''}`),

@@ -30,6 +30,12 @@ export function toolsWorld(f) {
     git(t, 'worktree', 'prune')
     if (branch) git(t, 'branch', '-q', '-D', branch)
   }
+  const onMain = (how) => {                         // tools-work.py <how> on main's work.md, never an edit in progress
+    const work = git(t, 'show', 'main:work.md').stdout ?? ''
+    const said = spawnSync('/usr/bin/python3', [join(t, 'runner', 'tools-work.py'), how, '-'],
+      { input: work, encoding: 'utf8', stdio: ['pipe', 'pipe', 1] })
+    return (said.stdout ?? '').trim()
+  }
   return {
     ...pass,
     t,
@@ -53,12 +59,8 @@ export function toolsWorld(f) {
     },
     commitWork: (message) => logged(t, 'commit', '-q', '-m', message, '--', 'work.md'),
     toolsWork: ([how, ...args]) => runner('tools-work.py', how, work, ...args).ok,
-    firstItem: () => {                              // main's work.md, never an edit in progress
-      const work = git(t, 'show', 'main:work.md').stdout ?? ''
-      const first = spawnSync('/usr/bin/python3', [join(t, 'runner', 'tools-work.py'), 'first', '-'],
-        { input: work, encoding: 'utf8', stdio: ['pipe', 'pipe', 1] })
-      return (first.stdout ?? '').trim()
-    },
+    firstItem: () => onMain('first'),
+    unreadLine: () => onMain('unread'),
     // the item's worktree and branch
     branchExists: (branch) => gitOk(t, 'rev-parse', '-q', '--verify', `refs/heads/${branch}`),
     freshTree: (branch) => {

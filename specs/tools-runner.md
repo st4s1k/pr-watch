@@ -16,7 +16,8 @@ Claude Code reloads it by itself when its files change, so board items need no /
   updated to 1.6.0", and the fold's line says it until the read after the next.
 - Sessions card: "tools build · pid …", "tools fix · pid …"; End says the item is parked, its branch kept.
 - queue.log: its lines start "[tools] ": started, start, the build session (what it ran on and cost), check passed or
-  failed, rebased on main, merged <sha>, parked, restart, stopped.
+  failed, rebased on main, merged <sha>, parked, restart, stopped; a Queue line it cannot read as an item ("the tools'
+  queue has a line it cannot read as an item …", then "holds no item it can read"), never "empty" while one is there.
 - work.md: the item under Done with its commit and a paragraph; a parked one under "Waiting for the maintainer" with
   why, its branch and its own text.
 
@@ -26,8 +27,11 @@ tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-que
 node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolsland.ts`), one item at a time:
 
 1. Waits as the others do: STOP-tools, Pause, the health check, the usage gate. work.md put in the queue rule's order
-   (groom.py; the feature runner no longer does it). An empty queue waits, never stops.
-2. The first item of work.md's Queue on the tools' main. A fresh worktree of main at
+   (groom.py; the feature runner no longer does it); an item written as a bullet ("- **title** …") is numbered first
+   (2026-10-08: six items written so waited six hours). An empty queue waits, never stops.
+2. The first item of work.md's Queue on the tools' main (one whose bold title never closes is passed over), and the
+   first line there it cannot read as an item, said once in queue.log. Done or parked, an item leaves the lines of
+   another glued under it in the Queue. A fresh worktree of main at
    ~/Workspace/pr-watch-tools.wt/runner on branch tools/<slug>, the board's types copied in (git ignores them; tsc
    needs them).
 3. One build session there (`runner/prompt-tools.md`, the lane's model, effort and workflows, a cut-off session

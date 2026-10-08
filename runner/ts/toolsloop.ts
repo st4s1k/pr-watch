@@ -18,6 +18,8 @@ export type ToolsWorld = LandWorld & PassWorld & {
   sortWork(): string[]                              // runner/groom.py sort on work.md's Queue: each move
   restoreWork(): void                               // work.md back as committed
   firstItem(): string                               // the first item of work.md's Queue on the tools' main, '' when none
+  unreadLine(): string                              // the first line of that Queue it cannot read as an item, ''
+                                                    // when none
   branchExists(branch: string): boolean
   freshTree(branch: string): boolean                // a new worktree of the tools' main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
@@ -53,6 +55,18 @@ export function groomTools(w: ToolsWorld) {
   if (!w.commitWork('work.md: groomed by the runner (the queue rule)')) w.restoreWork()
 }
 
+// A line of work.md's Queue the runner cannot read as an item, said once while it stays (never "empty" while one is
+// there; 2026-10-08: six items written as bullets waited six hours). <heard>: the one said last. The idle words are
+// said again when it changes. Returns the one there now.
+export function unreadSaid(w: ToolsWorld, heard: string) {
+  const line = w.unreadLine()
+  if (line === heard) return line
+  if (line) w.say("the tools' queue has a line it cannot read as an item (one begins \"1. **<title>**\"): " +
+    line.slice(0, 90))
+  w.setIdle(false)
+  return line
+}
+
 // One item, from a fresh worktree to merged or parked
 export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
   const branch = freeBranch(w, item)
@@ -79,6 +93,7 @@ export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
 // The loop until STOP-tools, or an item that does not move
 export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const built = tries()
+  let heard = ''
   w.say("started: work.md's queue, one item at a time")
   for (;;) {
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
@@ -89,8 +104,10 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     }
     groomTools(w)
     const item = w.firstItem()
+    heard = unreadSaid(w, heard)
     if (!item) {
-      idleWait(w, "the tools' queue is empty: waiting for an item")
+      idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
+        "the tools' queue is empty: waiting for an item")
       continue
     }
     w.setIdle(false)

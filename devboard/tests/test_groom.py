@@ -107,13 +107,40 @@ class Sort(unittest.TestCase):
             path = os.path.join(d, "WORK.md")
             open(path, "w").write(WORK)
             moved = G.sort(path, ["queue", "bugs"])
-            self.assertEqual(moved, [(3, 1, "A small behaviour."), (2, 1, "A small bug.")])
+            self.assertEqual(moved, ["3 → 1 A small behaviour.", "2 → 1 A small bug."])
             text = open(path).read()
             self.assertIn("1. **A small behaviour.** *(S · behaviour)* Text.\n2. **A polish.**", text)
             self.assertIn("1. **A small bug.** *(S · bug)* Text.\n2. **A big bug.**", text)
             self.assertIn("- **A question.** Should it?\n  More words.\n", text)
             self.assertEqual(G.sort(path, ["queue", "bugs"]), [])
             self.assertEqual(open(path).read(), text)
+
+    def test_an_item_written_as_a_bullet_is_numbered_said_and_sorted_and_a_second_sort_changes_nothing(self):
+        work = ("## Waiting for the maintainer\n\n- **A question.** Should it?\n  More words.\n\n## Queue (in order)\n\n"
+                "1. **A feature.** *(M · feature)* Text.\n- **A bullet that runs\n  on.** *(S · bug)* Text.\n  More.\n"
+                "* **A star.** *(L · bug)* Text.\n- **No end. Text.\n\n## Done\n")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "work.md")
+            open(path, "w").write(work)
+            said = G.sort(path, ["queue"])
+            self.assertEqual(said, ["numbered (it was a bullet): A bullet that runs on.",
+                                    "numbered (it was a bullet): A star.", "1 → 2 A feature."])
+            text = open(path).read()
+            self.assertIn("## Queue (in order)\n\n1. **A bullet that runs\n   on.** *(S · bug)* Text.\n   More.\n"
+                          "2. **A feature.** *(M · feature)* Text.\n3. **A star.** *(L · bug)* Text.\n- **No end. Text.\n", text)
+            self.assertIn("- **A question.** Should it?\n  More words.\n", text)   # the waiting list's own; no end: left
+            self.assertEqual(G.sort(path, ["queue"]), [])
+            self.assertEqual(open(path).read(), text)
+
+    def test_an_item_whose_title_never_closes_moves_with_no_crash_and_a_bullet_after_it_is_still_numbered(self):
+        work = ("## Queue (in order)\n\n1. **B.** *(M · bug)* x\n2. **C.** *(M · bug)* x\n3. **No end *(S · bug)* x\n"
+                "- **D.** *(S · bug)* x\n")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "work.md")
+            open(path, "w").write(work)
+            said = G.sort(path, ["queue"])
+            self.assertIn("numbered (it was a bullet): D.", said)
+            self.assertIn("1. **No end *(S · bug)* x\n2. **D.**", open(path).read())
 
     def test_a_bug_whose_long_title_puts_its_tag_on_the_second_line_goes_to_the_bugs(self):
         text = "**A bug with a title so long that it wraps onto the next line of its item.**\n*(S · bug)* Text.\n"

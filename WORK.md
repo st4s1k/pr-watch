@@ -168,6 +168,38 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 36. **post-replies can post a reply twice: it trusts the last read, not GitHub, for a reply of yours already there.** After Auto-push's push, pr-watch told your session to post its drafted replies though the session had already replied on GitHub, and post-replies would have posted them again because it checks only the last check's read. *(S · bug)* Errors record 5ea7a4e805ed (2026-10-08 16:30:05Z, warning, reported by API-4424-trading, https://github.….com/…-…/…-trading/pull/192): "trading PR 192: Asked to run post-replies for c14681 after the replies were already on GitHub (r14682 under c14681, r14683 under c14680); running it would have posted them twice. post-replies should check GitHub for an existing reply first." Nothing was posted twice: the session did not run it. actions.log: 16:26:34Z the push offer ("… Any PR comment follows your own rules"); 16:29:25Z "your session pushed 7bf0499 as Auto-push told it: fixes c14681; it is told to post its replies to c14681"; 16:29:45Z the message "Now post the replies you drafted …" sent. The session replied by its own rules (words.THREADS: "After the push, reply to each comment that has no reply of yours on GitHub yet") between its push and pr-watch's message, so the cached read still showed the threads unanswered. Where: bin/teamcomments/post.py post() (refuses only on thread.get("answered") from the last read), bin/postreplies.py run() (teamcomments.replies() from said.json), bin/pushseen.py seen() (asks for post-replies without a fresh read). Fix: before the write, post() reads the thread fresh from GitHub (one GraphQL read of its comments) and posts nothing when a reply of yours is newer than the teammate's last comment, marking it answered and saying "a reply of yours is there already"; pushseen's message names only the threads still without a reply of yours at that read. Test: post-replies on a thread whose cached read says unanswered but GitHub has your reply posts nothing and says so; a thread with no reply still posts once; Post on the card takes the same check.
 
+37. **A PR found at a repo's first look says its review starts at the next push, not "review: auto".** *(S · bug)* The
+    maintainer (2026-10-08), after adding a repo whose two open PRs a rule gives Comments only: "with ... disabled
+    autoreview, why it is not starting, if higher overrides?". The rules were right (a new push gets an automatic
+    Comments only review); the first look at a newly watched repo reviews nothing by itself (events.log: "review:
+    notify only (first look)"), but the card said "review: auto". Build: a PR whose last event is the first look, with
+    no push since, says "review: from the next push (repo just added)" where it said "review: auto", and its Review now
+    stays as it is. Once a push or a new event comes, the card says what the rules say, as today. Tests: a first-look
+    PR's card line; after a push the line follows the rules; Review now on a first-look PR still starts a pass.
+    Confirmed: "ok" (2026-10-08, to: "the card says 'review: from the next push (repo just added) · Review now starts it'").
+
+38. **localreview.py read skips a folder whose branch holds your session's fix but has another branch checked out, and reads a stale folder as "no change".** When your session commits its fix on the PR's branch in your clone and that clone then moves to another branch, the review reads PR Watch's own dev worktree, still at the head reviewed, says "no change" and must trust your session's word. *(S · bug)* Errors record 474174b61011 (2026-10-08 16:50, warning, reported by the review session pr-watch-trading-193, https://github.….com/…-…/…-trading/pull/193): "localreview.py read trading 193 reads .dev/trading-193 and says 'no change', but the branch session committed its fix dc87fa8 on feature/API-4673 in ~/Workspace/…-trading (now checked out on feature/API-4672). The review could not read the local fix and had to trust the diff". What happened: talk.json trading#193 "folders" is [your clone ~/Workspace/…-trading, <state_dir>/checkouts/.dev/trading-193]; the clone's refs/heads/feature/API-4673 is dc87fa8 (an amend of 617e8bb on 5abb8b5) but its worktree is on feature/API-4672, so checkout() in bin/localreview.py dropped it ("is on feature/API-4672, not on the PR's …"); .dev/trading-193 is on feature/API-4673 at 617e8bb, clean, so read() printed "no change against the head reviewed"; actions.log 16:49:56 "I mark it once I can read dc87fa8; it is not in .dev/trading-193". Where: checkout() and read() in bin/localreview.py (folders() order, the branch check via devsession.branch_of()). Fix: in each known folder, a local branch of the PR's name whose tip is not the head reviewed is the work: read it with `git diff <head> refs/heads/<branch>` (committed work only) when that branch is not checked out there, and prefer a folder whose branch moved over one still at the head; when no folder has the work, say which folders were looked at and where each branch sits, never a bare "no change". Test: a clone with the branch amended but another branch checked out, plus a clean worktree at the head: read returns the amended diff and its patch id; only the clean worktree: "no change" names it.
+
+39. **Settings' Groups show each group's whole name, not its first 70 px.** *(S · bug)* The maintainer (2026-10-08),
+    a screenshot of Settings › Repos & rules › Groups: "…-dotnet" and "…-java" show as "…-d" and
+    "…-ja". The name is an input with `width: 70px; min-width: 70px; field-sizing: content`
+    (dashboard/ui/rulegroups/rulegroups.css): an explicit width wins over field-sizing in every engine, and the app's
+    WebKit view may not support field-sizing at all. Build: the names take one column as wide as the longest name
+    (at least 70 px, at most about a third of the row; past that, an ellipsis and the whole name on hover), set from
+    the names themselves (no field-sizing), and it follows a rename as you type; the member line and the opened member
+    list start at that column. Tests: a 14-letter name shows whole; the longest name sets the column for all; a long
+    rename widens it; a name past the limit ends in an ellipsis with the whole name on hover.
+
+40. **A rule's word pickers open their list as wide as the widest name in it.** *(S · bug)* The maintainer (2026-10-08),
+    on Settings › Repos & rules: "also dropdowns for the rules cut off names, should be to the width of the widest
+    name". A rule reads as a sentence whose words are pickers (dashboard/ui/wordpick/): a typed word (a login or a
+    group, "PRs by ___") is an input as wide as the word it shows ("anyone"), with a datalist taken on focus, and the
+    app's WebKit sizes that list to the input, so longer logins and group names are cut. Build: while a picker is open
+    or being typed in, its box, and so its list, is as wide as its widest choice (measured in the page's font, capped
+    at the row's width); closed, the sentence shows the word as today. The same for the select pickers (repo, level,
+    approval) wherever their menu comes out narrower than a choice. Tests: a picker with a 22-letter login opens a list
+    that shows it whole; closed, the word keeps its width; a phone-width row caps the list at the row.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

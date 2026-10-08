@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The old `push-fixes` command is gone
+- **Changed** `pr-watch-ctl.sh push-fixes` is gone. It has done nothing since v1.109.0, because your session pushes
+  the settled fixes its own way. Now the command prints the usage and exits with code 2, as any unknown command does.
+
 ## v1.110.0 · 2026-10-08
 
 ### Merge merges only a PR that is current with main, and another service's wait is a heads-up

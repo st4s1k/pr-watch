@@ -166,7 +166,7 @@ class Sessions(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertTrue(self.runs(self.REPORT, rules))
                 self.assertTrue(self.runs(f'"{APP}/pr-watch-ctl.sh" report "x"', rules), "double quotes too")
-                for other in ("shutdown", "errors-ack --all", "auto-fix-on", "push-fixes api 74"):
+                for other in ("shutdown", "errors-ack --all", "auto-fix-on", "post-replies api 74"):
                     self.assertFalse(self.runs(f"{ctl} {other}", rules), other)
 
     def test_a_report_needs_no_why_in_its_description(self):

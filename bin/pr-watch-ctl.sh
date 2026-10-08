@@ -45,8 +45,6 @@
 #                                        about findings of a private review (bin/threadreply.py): your session's goes
 #                                        to the review, the review's to your session; shown under each finding on its
 #                                        My PRs card, a diff (a file, "-": stdin) as one line that opens to it
-#                   push-fixes <repo> <pr>               the old command (bin/pushfixes.py): it writes nothing now;
-#                                        your session pushes the settled fixes its own way, pr-watch checks the push
 #                   comment <repo> <pr> <c-id> fixed|"your call"|"not changed" "<why>" [--reply "<text>"]   your
 #                                        session's word on a teammate's comment (bin/commentreport.py), shown under it
 #                                        on its My PRs card, with the reply it drafted for your Post there
@@ -219,7 +217,6 @@ case "$1" in
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
-  push-fixes)  shift; "$PY" -B "$HERE/pushfixes.py" "$@" ;;
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
@@ -239,7 +236,6 @@ case "$1" in
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
                echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|-]   about a private review's findings"
-               echo "       $me push-fixes <repo> <pr>    the old command: push the settled fixes your own way"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"]   about a teammate's comment"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                exit 2 ;;

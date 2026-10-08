@@ -661,9 +661,8 @@ shipped is in `CHANGELOG.md`.
   head reviewed is not the read one: the card says why under the findings ("not pushed: changes the review did not
   read are in src/db.py …"), a call; cleared, your session is told. A commit of your session's after it was told holds
   nothing. Done, once the watcher or the card's read sees the push of a work your session was told to push: "pushed
-  4a1b2c3 · fixes f1, f3" (bin/pushseen.py). Off: staged, "all agreed · ready to push", as before. The old
-  `pr-watch-ctl.sh push-fixes` writes nothing for one release (it says to push your own way, exit 0), then goes. A
-  call is anything that waits for your decision (a finding gone to you, a push held by what only you can clear;
+  4a1b2c3 · fixes f1, f3" (bin/pushseen.py). Off: staged, "all agreed · ready to push", as before. A call is
+  anything that waits for your decision (a finding gone to you, a push held by what only you can clear;
   bin/needsyou.py): the card's first line ends with an amber "needs your call" (· 2 for more), the card opens and
   comes first in My PRs, the page's header shows "Needs you · 2" (a click opens the first), the menu-bar panel the
   same, the icon's count adds them (with "1 needs your call" in its menu), and each new one notifies once (the

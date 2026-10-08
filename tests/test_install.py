@@ -384,6 +384,16 @@ class Installer(unittest.TestCase):
             status = box.run(["bin/pr-watch-ctl.sh", "status"]).stdout
             self.assertNotIn("guard", status.lower())
 
+    def test_ctl_has_no_push_fixes_left(self):
+        """The old command wrote nothing for one release, then went: an unknown command now."""
+        with Sandbox() as box:
+            result = box.run(["bin/pr-watch-ctl.sh", "push-fixes", "api", "199"])
+            self.assertEqual(result.returncode, 2, "not a command any more")
+            self.assertIn("post-replies", result.stdout, "the usage")
+            self.assertNotIn("push-fixes", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(box.state, "fixpush.json")))
+            self.assertEqual(box.mutations(), [])
+
     def test_the_fake_launchctl_refuses_a_job_that_would_run_the_real_gh(self):
         with Sandbox() as box:
             box.run(["./install.sh", "--no-app", "--no-wait"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})

@@ -10,8 +10,7 @@ from fixpush import record, words  # noqa: E402
 
 read, of, change, offered, on, stamp, drop = (record.read, record.of, record.change, record.offered, record.on,
                                            record.stamp, record.drop)
-offer, replies, gone, pushed, held, READY = (words.offer, words.replies, words.gone, words.pushed, words.held,
-                                             words.READY)
+offer, replies, pushed, held, READY = words.offer, words.replies, words.pushed, words.held, words.READY
 SAID = "config changed: auto_push of {repo} #{pr}: {old} → {new} ({by})"   # settings.log: the Activity panel's
 ENABLE_OFF = "Push is off, in My PRs' flow under its title"   # why a PR's Auto-push does not turn while it is off
 

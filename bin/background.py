@@ -173,6 +173,7 @@ import prwatch  # noqa: E402
 import queueplace  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
+import refusals  # noqa: E402
 import reviewmodels  # noqa: E402
 import reviewowes  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
@@ -180,14 +181,13 @@ import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
-import sessionfile  # noqa: E402
 import sessionhistory  # noqa: E402
 import sessionmemory  # noqa: E402
 import shortpass  # noqa: E402
 import startsoon  # noqa: E402
 import switchoff  # noqa: E402
 
-SOURCE = "background reviews"                          # in the Errors panel
+SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = "pr-watch-"
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
 NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
@@ -233,8 +233,6 @@ POSTED_NOTHING = "Nothing was posted on GitHub."
 COPIES = ".passes"                                         # checkouts/.passes/: each pass's own folder (own_copy())
 PRIVATE = ".private"                                       # where a version before COPIES put the private reviews' ones
 SCREEN_LINES = 40                                          # what a session that died keeps of its screen
-REFUSED_HINT = ("The session went on without it, or found another way. pr-watch's list of what a background review "
-                "may run lacks this step: Copy details and send it to whoever keeps your pr-watch.")
 MISSING = {                                            # why active() is off -> the fix, while the sessions are wanted
     "tmux is not installed": "Install it: ⚙ Settings → Re-run setup → Check, Fix next to tmux (brew install tmux). Or "
                              "turn off Review in the background in ⚙ Settings: a session you open follows the events.",
@@ -1406,25 +1404,9 @@ def settle_one(config, sessions, name, now):
 
 
 def refused(config, record):
-    """The steps Claude Code refused in this session (its don't-ask mode), each in errors.log once: a warning with the
-    command, so a gap in allowed_tools() is seen. Read from the session's own log at the end of its pass and when its
-    window closes, never while it runs; record["refused"] keeps what was said."""
-    path = presence.transcript(record["session"])
-    said = record.get("refused") or []
-    steps = sessionfile.refused_steps(path) if path else []
-    new = [what for what in steps if what not in said]
-    if path and not steps:                             # a pass in this repo with no refusal: the old ones close
-        prwatch.recovered(SOURCE, f"Background review of {record['repo']} #", state_dir=config["state_dir"],
-                          prefix=True, repo=record["repo"])
-    if not new:
-        return
-    record["refused"] = said + new
-    repo = repo_of(config, record)
-    for what in new:
-        prwatch.report(SOURCE, "warning", f"Background review of {record['repo']} #{record['pr']}: a step was refused: "
-                       f"{prwatch.one_line(what, 120)}", detail=what, fix_hint=REFUSED_HINT,
-                       link=prwatch.pr_url(repo, int(record["pr"])) if repo else None, state_dir=config["state_dir"],
-                       repo=record["repo"])
+    """The steps Claude Code refused in this session, each in errors.log once, named by its pass's kind
+    (bin/refusals.py)."""
+    refusals.told(config, record, noun(record), repo_of(config, record))
 
 
 def failed(config, record, severity, message, detail, hint):

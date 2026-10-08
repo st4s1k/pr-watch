@@ -9,10 +9,11 @@ the queue and workers of its kind, after the full reviews there: bin/shortpass.p
 review, the working hours, its repo's Auto review, the size limit and the daily limit (counted). The setting
 investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
-The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, Read, Grep and Glob, in pr-watch's
-own clone at the PR's head, never your folder): `watch-prs.py checks-start` prints per check what bin/checkread.py
-reads; the session writes per check a verdict line and the details into one file; `checks-end` keeps them and
-prints the section as it now reads on GitHub (posted_text()): the session has no gh read of the PR to check it.
+The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
+`gh pr view` (PR_READ), Read, Grep and Glob, in pr-watch's own clone at the PR's head, never your folder):
+`watch-prs.py checks-start` prints per check what bin/checkread.py reads; the session writes per check a verdict line
+and the details into one file; `checks-end` keeps them and prints the section as it now reads on GitHub
+(posted_text()): the session has no gh read of the PR's comments to check it.
 On GitHub (others' PRs): one fold per failing check (bin/failingchecks/words.py), as a "Failing checks" section of
 the PR's triage note, edited in place (an edit notifies nobody); with no triage note yet, a comment of its own, taken
 into the next triage note (end-pass: into_note(), noted()). A check that turns green leaves the section, and the
@@ -191,7 +192,8 @@ check, its attempts on this commit, its failed log's error lines and end, main's
 its artifacts. Read the failing test and the code it runs with Read, Grep and Glob. The same short view of \
 another run's failed log (one of main's): {watch} checks-log {repo} {pr} {session} <run>; a whole failed log: gh run \
 view <run> --log-failed as written. An artifact's files (a scan's report): {watch} checks-artifact {repo} {pr} \
-{session} <run> <name>.
+{session} <run> <name>. The PR's base and head branches, merge state and checks: gh pr view {pr} --repo \
+{host}/{full} --json {fields} as written.
 2. Per check, in this order: its attempts ({flaky}); the failing test and the code it runs against what the PR \
 changes; main's runs ({main}); infra when the runner, the network or a service failed.
 3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
@@ -210,7 +212,7 @@ WORDS = {   # the prompt's words by whose PR it is: another's (private False), y
             "main": "the same failure there: not this PR",
             "verdict": "<the PR, flaky or infra, and what to do, in one sentence>",
             "where": "it puts them in the PR's triage note, or one comment while it has none, and prints them as "
-                     "posted; do not read the PR with gh, it is not on your list"},
+                     "posted; do not read the PR's comments with gh, they are not on your list"},
     True: {"whose": "This PR is your person's own: nothing goes to GitHub. A red required check is theirs to fix, "
                     "whoever broke it: never only re-run and wait.",
            "flaky": "a flaky test only when this same commit went red, then green; still theirs to fix",
@@ -223,19 +225,21 @@ WORDS = {   # the prompt's words by whose PR it is: another's (private False), y
 
 def prompt(config, repo, number, session, name, own, private, limit, stay, here):
     watch = shlex.quote(os.path.join(here, "watch-prs.py"))
-    return PROMPT.format(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), name=name, session=session,
-                         watch=watch, repo=repo["name"], file=shlex.quote(os.path.join(own, failingchecks.FILE_NAME)),
-                         limit=limit, stay=stay, **WORDS[bool(private)])
+    return PROMPT.format(pr=number, full=repo["repo"], host=repo["host"], url=prwatch.pr_url(repo, number), name=name,
+                         session=session, watch=watch, repo=repo["name"],
+                         file=shlex.quote(os.path.join(own, failingchecks.FILE_NAME)), fields=PR_READ, limit=limit,
+                         stay=stay, **WORDS[bool(private)])
 
 
 COMMANDS = ("checks-start", "checks-log", "checks-artifact", "checks-end")
+PR_READ = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup"   # its gh pr view, as written
 
 
 def allowed_tools(own, spelled, here):
-    """The session's whole list: its commands (in `here`), a failed log as gh prints it, reading, and writing only in
-    its own folder."""
+    """The session's whole list: its commands (in `here`), a failed log as gh prints it, the PR's base, head and checks
+    as gh prints them (its prompt keeps it off the comments), reading, and writing only in its own folder."""
     watch = os.path.join(here, "watch-prs.py")
-    return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)"]
+    return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)", f"Bash(gh pr view * --json {PR_READ})"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS]
             + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
 

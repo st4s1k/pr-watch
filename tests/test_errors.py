@@ -706,23 +706,69 @@ class StaleRecords(unittest.TestCase):
         return sorted(record["message"].split(": a step")[0] for record in prwatch.read_errors(self.state)
                       if not record.get("recoveredAt"))
 
-    def test_a_refused_step_closes_after_a_clean_pass_in_its_repo_or_an_update(self):
+    def session(self, name, command, denied=False):
+        """A background session's log with one Bash call, refused (don't-ask mode) or run; the folder Claude Code
+        keeps its logs in."""
+        base = tempfile.mkdtemp(dir=UNIT_HOME)
+        os.makedirs(os.path.join(base, "projects", "code"))
+        with open(os.path.join(base, "projects", "code", f"{name}.jsonl"), "w") as log:
+            log.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                                           "input": {"command": command}}]}}) + "\n")
+            if denied:
+                refusal = "Permission to use Bash has been denied because Claude Code is running in don't ask mode."
+                log.write(json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": "t1",
+                                                               "content": refusal}]}}) + "\n")
+        return base
+
+    def told(self, record, base):
         import background
-        import update
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": base}):
+            background.refused(self.config, record)
+
+    def test_a_refused_step_closes_after_a_clean_pass_in_its_repo_or_an_update(self):
+        import refusals
         self.refusal("api", 215, "rm /state/status")
         self.refusal("api", 209, "Write /etc/hosts")
         self.refusal("web", 77, "rm /state/status")
-        base = tempfile.mkdtemp(dir=UNIT_HOME)
-        os.makedirs(os.path.join(base, "projects", "code"))
-        with open(os.path.join(base, "projects", "code", "s-1.jsonl"), "w") as log:
-            log.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
-                                                           "input": {"command": "gh pr view 214"}}]}}) + "\n")
-        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": base}):
-            background.refused(self.config, {"session": "s-1", "repo": "api", "pr": "214"})
+        self.told({"session": "s-1", "repo": "api", "pr": "214"}, self.session("s-1", "gh pr view 214"))
         self.assertEqual(self.open(), ["Background review of web #77"], "api's pass had no refusal")
-        update.steps_may_work(self.config)
+        refusals.may_work(self.state)
         self.assertEqual(self.open(), [], "an update may have allowed the step")
         self.assertEqual(prwatch.errors_summary(self.state), {"open": 0, "worst": None})
+
+    def test_a_step_a_failing_check_pass_was_refused_is_filed_as_its_own_and_closes_with_its_kind(self):
+        """Errors, 2026-10-07: a failing-check pass's refused `gh pr view` was filed as "Background review of …", with
+        a hint about the review's list. It is the checks pass's, its hint names that pass's list; a clean review in
+        the repo leaves it open, a clean checks pass or an update closes it."""
+        import refusals
+        self.config["repos"][0].update(repo="acme/api", host="github.com")
+
+        def checks(session, pr=74):
+            return {"session": session, "repo": "api", "pr": str(pr), "checks": {"head": "1990000"}}
+        first, read = checks("s-2"), "gh pr view 74 --repo acme/api --json baseRefName,headRefName"
+        self.told(first, self.session("s-2", read, denied=True))
+        record = next(record for record in prwatch.read_errors(self.state) if not record.get("recoveredAt"))
+        self.assertEqual((record["message"], record["link"]),
+                         (f"Failing-check pass of api #74: a step was refused: {read}",
+                          "https://github.com/acme/api/pull/74"))
+        self.assertIn("pr-watch's list of what a failing-check pass may run lacks this step", record["fixHint"])
+        self.assertNotIn("background review", record["fixHint"])
+        self.refusal("api", 215, "rm /state/status")
+        self.told({"session": "s-3", "repo": "api", "pr": "216"}, self.session("s-3", "gh pr view 216"))
+        self.assertEqual(self.open(), ["Failing-check pass of api #74"], "a clean review closes only the reviews'")
+        self.told(checks("s-4", 75), self.session("s-4", "gh pr view 75 --repo acme/api --json baseRefName"))
+        self.assertEqual(self.open(), [], "a clean checks pass in its repo closes the checks pass's")
+        self.told(first, self.session("s-2", read, denied=True))
+        self.assertEqual(self.open(), [], "said once per session")
+        self.told(checks("s-5"), self.session("s-5", read, denied=True))
+        self.assertEqual(self.open(), ["Failing-check pass of api #74"], "another pass refused it again")
+        self.told({"session": "s-6", "repo": "api", "pr": "80", "private": True},
+                  self.session("s-6", "rm /state/status", denied=True))
+        mine = next(record for record in prwatch.read_errors(self.state) if "#80" in record["message"])
+        self.assertEqual(mine["message"], "Private review of api #80: a step was refused: rm /state/status")
+        self.assertIn("what a private review may run", mine["fixHint"])
+        refusals.may_work(self.state)
+        self.assertEqual(self.open(), [], "an update may have put them on the lists")
 
 
 if __name__ == "__main__":

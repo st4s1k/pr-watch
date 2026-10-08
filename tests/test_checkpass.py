@@ -446,7 +446,27 @@ class Session(unittest.TestCase):
         refused = 'gh pr view 84 --repo acme/api --json comments --jq ".comments[-1].body"'
         self.assertFalse(any(fnmatch.fnmatchcase(refused, tool[5:-1]) for tool in tools if tool.startswith("Bash(")))
         text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
-        self.assertIn("and prints them as posted; do not read the PR with gh, it is not on your list", text)
+        self.assertIn("and prints them as posted; do not read the PR's comments with gh, they are not on your list",
+                      text)
+
+    def test_its_list_reads_the_pr_s_base_head_and_checks_as_its_prompt_writes_it(self):
+        """Errors, 2026-10-07: a failing-check pass on a red stale-main check was refused `gh pr view 74 --repo …
+        --json baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup`, to see which base branch the
+        check looked up. That exact read is on its list and in its prompt; the PR's comments stay off."""
+        tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
+                 if tool.startswith("Bash(")]
+        fields = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup"
+        for read in (f"gh pr view 74 --repo github.com/acme/api --json {fields}",
+                     f"gh pr view 74 --repo acme/api --json {fields}", f"gh pr view 74 -R acme/api --json {fields}"):
+            self.assertTrue(any(fnmatch.fnmatchcase(read, tool) for tool in tools), read)
+        for other in ("gh pr view 74 --repo acme/api --json comments", "gh pr view 74 --repo acme/api",
+                      f"gh pr view 74 --repo acme/api --json {fields} --web"):
+            self.assertFalse(any(fnmatch.fnmatchcase(other, tool) for tool in tools), other)
+        for private in (False, True):
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+                                    "/h")
+            self.assertIn(f"gh pr view 74 --repo github.com/acme/api --json {fields} as written", text,
+                          "its host too: on GitHub Enterprise gh would ask github.com")
 
     def test_its_prompt_reads_attempts_first_and_says_where_the_findings_go(self):
         config = {"state_dir": "/s"}

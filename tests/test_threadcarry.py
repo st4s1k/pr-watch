@@ -311,6 +311,29 @@ class Carry(unittest.TestCase):
         self.assertIn("2 open findings", self.sent[2][1])
         self.assertEqual(devtell.press(self.config, "api", 199, "go", "x"), (False, "which session?"))
 
+    def test_after_stop_telling_a_result_an_answer_and_findings_owed_send_nothing(self):
+        """The maintainer (2026-10-08): after Stop telling, the PR's findings and the review's answer still reached
+        the session. Nothing goes to it until you pick it again, also with Auto-fix off."""
+        self.run_once()                                   # API-12 told the findings
+        devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+        self.run_once(T0 + timedelta(minutes=1))          # the stop, said once
+        self.reply_from("API-12", "f1", "why does it never stop?", T0 + timedelta(minutes=1))
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=2), type_into=lambda *args: paneinput.SENT)
+        self.review_answers("f1", "it retries on every error", T0 + timedelta(minutes=3))
+        threadcarry.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=3))
+        devtell.owe(self.config, "api", 199, ["f1", "f2"])   # what a Send press or Auto-fix turned on owes
+        self.run_once(T0 + timedelta(minutes=4))
+        self.assertEqual(len(self.sent), 2, "stopped: no result, no answer, no findings")
+        self.assertNotIn("findings", devtell.of(self.config, "api", 199), "what was owed meanwhile is dropped")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped")
+        autofix.put(self.config, "api", 199, False, "test")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, self.found)["state"], "stopped",
+                         "Auto-fix off: still stopped, so its line offers Tell it again")
+        self.assertEqual(devtell.press(self.config, "api", 199, "again", "id-API-12", "API-12"),
+                         (True, "Telling API-12 again: Auto-fix is off for this PR, so Send to my session tells it"),
+                         "with Auto-fix off no findings go by themselves")
+
     # ---------- delivery ----------
 
     def test_a_held_message_is_said_and_one_info_record_and_the_next_still_goes(self):
@@ -676,6 +699,17 @@ class Carry(unittest.TestCase):
             self.assertEqual(threadhint.line(self.config, "id-API-9", "/work/api", T0), "", "once per review")
             self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "prompt", "the first told: by its hook")
             self.assertEqual(ticketsession.read(self.config)["api#199"]["session"], "id-API-9", "and the PR's own")
+
+    def test_the_hook_is_silent_for_a_session_you_stopped_telling_whose_stop_line_did_not_go(self):
+        with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
+                mock.patch.object(devsession, "branch_of", return_value=BRANCH), \
+                mock.patch.object(presence, "messaging", return_value=True):
+            self.run_once()
+            devtell.press(self.config, "api", 199, "stop", "id-API-12", "API-12")
+            self.answer = ("failed", "the messenger did not start")
+            self.run_once(T0 + timedelta(minutes=1))     # the stop's line did not go: told_it() is False
+            self.assertEqual(threadhint.line(self.config, "id-API-12", "/work/api", T0 + timedelta(minutes=2)), "",
+                             "stopped: not at its prompt either")
 
     # ---------- the messenger ----------
 

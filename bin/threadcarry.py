@@ -88,8 +88,8 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         return listed["found"]
 
     def takes(repo_name, number):                         # a message for your side would go now
-        return bool(tellable(devtell.of(config, repo_name, number),
-                             ticket_sessions(config, repo_name, number, sessions(), look)))
+        there = ticket_sessions(config, repo_name, number, sessions(), look)   # first: a stop may follow a new id
+        return bool(tellable(devtell.of(config, repo_name, number), there))
     try:
         devtell.settle(config, now)
         said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
@@ -137,14 +137,15 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     side: they are given only then). In order: the findings a press owes (Send, or the PR's Auto-fix turned on), the
     line owed to one you stopped telling, then with the PR's Auto-fix on the open findings for a session told the first
     time, else the new messages for your side (with Auto-fix off only the review's answers and a debate's end or your
-    pick: thread.ASKED); the messages wait for the next run behind the first three. A finding gone to you is never
-    told as work to do (bin/settle/). sessions: ticket_sessions()'s, the ticket's own first. Writes and sends
-    nothing."""
+    pick: thread.ASKED); the messages wait for the next run behind the first three. Besides the stop's own line, none
+    of it goes to a session you stopped telling or that said the PR is not its (tellable()): the findings owed
+    meanwhile are dropped. A finding gone to you is never told as work to do (bin/settle/). sessions:
+    ticket_sessions()'s, the ticket's own first. Writes and sends nothing."""
     (auto, push), told = switches(config, repo_name, number), (tell.get("told") or {}).get("session")
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
-    target = reachable(sessions)
-    if tell.get("findings") and target and not devtell.refused(tell, target["session"]):
+    target = tellable(tell, sessions)
+    if tell.get("findings") and target:
         ids = list(tell["findings"])
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push), "findings", \
             ids, False
@@ -152,7 +153,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
         gone = next((one for one in sessions if one["session"] == tell.get("stopped") and one["messaging"]), None)
         return (gone, "stopped telling", devtell.stopped(repo_name, number, branch), "owed", [], False) if gone \
             else None
-    if not tellable(tell, sessions):
+    if not target:
         return None
     ids = [str(item.get("id")) for item in findingwords.open_findings(review)]
     if auto and told != target["session"] and ids:
@@ -185,10 +186,10 @@ def reachable(sessions):
 
 
 def tellable(tell, sessions):
-    """reachable(), unless it is the one you stopped telling or one that said the PR is not its: what pr-watch says by
-    itself goes to it."""
+    """reachable(), unless it is the one you stopped telling or one that said the PR is not its: what pr-watch says,
+    by itself or for a Send, goes to it."""
     target = reachable(sessions)
-    return target if target and tell.get("stopped") != target["session"] \
+    return target if target and not devtell.stopped_for(tell, target["session"]) \
         and not devtell.refused(tell, target["session"]) else None
 
 

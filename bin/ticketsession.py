@@ -186,6 +186,7 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     if again:
         claim(config, ticket["key"], again, f"{kept['name']} under a new id in the same process", now,
               by=kept.get("claimed"))                     # its claim goes with it
+        devtell.moved(config, kept["session"], again["session"])   # and a stop you set on it
         kept = read(config)[ticket["key"]]
     if kept and kept.get("session") in running:
         if kept.get("ended"):                             # it came back: the ticket's again

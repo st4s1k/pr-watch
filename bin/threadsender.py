@@ -26,11 +26,10 @@ def split(to_you, found, tell, target):
     session list (presence.sessions()); tell: the PR's telling (devtell.of()); target: the row the rest goes to
     (threadcarry.tellable()), None when none."""
     rows = {one["session"]: one for one in devsession.yours(found) if one["messaging"]}
-    skip = {(target or {}).get("session"), tell.get("stopped")}
     groups, rest = {}, []
     for message in to_you:
         row = rows.get(message["for"]) if message.get("for") else None
-        if row and row["session"] not in skip:
+        if row and row["session"] != (target or {}).get("session") and not devtell.stopped_for(tell, row["session"]):
             groups.setdefault(row["session"], (row, []))[1].append(message)
         else:
             rest.append(message)

@@ -10,8 +10,9 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ended, releaseIn, stopIn, stuckIn } from '../trouble.ts'
-import { LANES, laneLines } from '../watchlanes.ts'
+import { ended, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
+import { LANES, laneLines } from '../../../devboard/hooks/reader/watchlanes.ts'
+import { releaseIn } from '../trouble.ts'
 import { ago, NOW, proc } from './watchkit.mjs'
 
 const lane = (key) => LANES.find((l) => l.key === key)

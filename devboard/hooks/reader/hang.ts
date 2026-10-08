@@ -1,7 +1,7 @@
 // A stage or a session is stuck (the maintainer, 2026-10-08: "yes" to a step far past its usual time showing as
 // stuck): it runs past three times its usual time, at least 10 min, and its lane wrote no line for that long either,
 // nor its Claude session a line in its <answer>.live. The Mac's sleep is no run time (reader/sleep.ts).
-// One rule for the watchdog (runner/ts/trouble.ts), which acts on it, and the In flight cards, which show it amber.
+// One rule for the watchdog (lanehang.ts), which acts on it, and the In flight cards, which show it amber.
 // What each stage usually takes comes from the last ships and builds in queue.log. Pure, no $.
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { buildMinutes, medians, PUSHED } from './shipping.ts'

@@ -100,8 +100,14 @@ export type Bugs = {
   usual_build?: number | null
 }
 
-// The watchdog: whether it runs, the doctors it used in 12 h, what it said last, and since you last looked
-export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string; since?: string[] }
+// A lane that used all its doctors in 12 h (reader/doctors.ts): its key (runner, bugs, tools, tests, errors, health),
+// its name, how many, when one is free again ("17:09": its oldest try in the 12 h plus 12 h), and whether that lane is
+// down: stopped or stuck
+export type DoctorLane = { lane: string; name: string; used: number; free: string; down: boolean }
+
+// The watchdog: whether it runs, the doctors it used in 12 h (the lane with most), what it said last, since you last
+// looked, and each lane that used them all
+export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string; since?: string[]; full?: DoctorLane[] }
 
 export type Usage = {
   window: number

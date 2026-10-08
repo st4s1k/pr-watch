@@ -1,0 +1,122 @@
+// What runs in a lane now and whether it is stuck (reader/hang.ts's rule: past three times its usual time, at least
+// 10 min, no new line from the lane, no new step from the session, the Mac's sleep not counted), and how a runner
+// ended: one rule for the watchdog (runner/ts/watchdog.ts), which sends a doctor, and the board (doctors.ts), which
+// says a lane out of doctors is down. Pure: what is seen comes in as a Look.
+import { stamp } from './clock.ts'
+import { lastAt, newest, sessionMinutes, shipStage, stepsBy, stuck, usuals, waits } from './hang.ts'
+import type { Steps } from './hang.ts'
+import { splitLines } from './io.ts'
+import type { Note } from './sleep.ts'
+import { labels, sessionsIn, shipRun, type Proc } from './procs.ts'
+import { parse, suiteMinutes } from './testsjob.ts'
+import { LANES, type Lane } from './watchlanes.ts'
+
+export type Look = {
+  lines: string[]                                   // the lane's own lines (watchlanes.ts)
+  log: string[]                                     // queue.log, all of it
+  now: Date
+  table: Proc[]                                     // every process (ps)
+  tree: Set<string>                                 // the lane's: its tmux session's and all under them
+  held: boolean                                     // no Claude session starts: a Pause, the health check red
+  theirLock: boolean                                // the other runner holds the ship lock: its turn to push and release
+  lock: string                                      // what holds the ship lock (pid · command), '' when nothing does
+  steps: Steps                                      // each of its sessions' newest step, by its label (<answer>.live)
+  asleep: Note[]                                    // the Mac's sleep, noted at each look, the newest now (sleep.ts)
+}
+
+// What is seen of every lane at one look: queue.log and each lane's lines (watchlanes.ts), the processes, whether the
+// sessions are held, the ship lock's pid and what holds it, the Mac's sleep
+export type Seen = { log: string[]; own: Record<string, string[]>; table: Proc[]; held: boolean; now: Date; pid: string
+  lock: string; asleep: Note[] }
+
+// What is seen of one lane: its lines, its processes (<treeOf>: a lane's tmux session's and all under them), its
+// sessions' newest steps (<stepsOf>: a session's <answer>.live), and whether the other runner holds the ship lock (its
+// turn; a holder that is no runner's, a cut or a push by hand, may be stuck itself)
+export function lookOf(l: Lane, s: Seen, treeOf: (o: Lane) => Set<string>, stepsOf: (answer: string) => string): Look {
+  const tree = treeOf(l)
+  const theirs = (o: Lane) => o.runner && o.key !== 'tools' && o.key !== l.key && treeOf(o).has(s.pid)
+  const sessions = sessionsIn(s.table, tree).map((x) => ({ label: x.label, steps: splitLines(stepsOf(x.answer)) }))
+  const steps = stepsBy(sessions, s.now)            // a session that works is no hang, though its lane is quiet
+  return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps,
+    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep }
+}
+
+// A stage or session stuck: since when, what it usually takes, the commit its ship ships, what tells this one from
+// the next (the ship's process, a health check's, the time of its line: never a time from ps, a second off at each
+// look) and, for a Claude session, its newest step
+export type Stuck = { stage: string; since: Date; usual: number; sha: string; id: string; step?: Date | null }
+
+// A line's words, after its time
+export const said = (line: string) => line.slice(17)
+
+const STOP = /^(?! ).*(stopping|stopped \(STOP|the queue is empty|no progress on)/   // the maintainer's too
+const MAINTAINERS = /stopped \(STOP|the queue is empty/   // the maintainer's stop, or the end: no trouble
+
+// The newest stop in <lines> from line <from> on (from 0): its number and line; null when none, or the maintainer's
+export function stopIn(lines: string[], from: number): { n: number; line: string } | null {
+  for (let i = lines.length - 1; i >= from; i--) {
+    if (!STOP.test(said(lines[i]!))) continue
+    return MAINTAINERS.test(said(lines[i]!)) ? null : { n: i, line: lines[i]! }
+  }
+  return null
+}
+
+// The runner said why it ended: its newest line of its own is a stop (the steps under it, indented, are no word of
+// its: a doctor's push or park after the maintainer's stop)
+export function ended(lines: string[]) {
+  const top = [...lines].reverse().find((l) => !said(l).startsWith(' '))
+  return !!top && STOP.test(said(top))
+}
+
+// A session opened by its last <open> line and not ended by its "<label> session: " line: since when
+function openSince(lines: string[], open: RegExp, label: string) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (said(lines[i]!).startsWith(`  ${label} session: `)) return null
+    if (open.test(said(lines[i]!))) return stamp(lines[i]!)
+  }
+  return null
+}
+
+// One that runs since a line's time; a session's with its newest step
+const fromLine = (stage: string, since: Date, usual: number, step: Date | null = null): Stuck =>
+  ({ stage, since, usual, sha: '', id: String(since.getTime()), step })
+
+// A ship's stage that runs, unless it waits on purpose (a session while held, the other runner's turn at the lock)
+function shipping(lane: Lane, k: Look): Stuck[] {
+  const ship = lane.key === 'tools' ? null : shipRun(k.table, k.tree)
+  const r = ship && shipStage(k.lines, new Date(k.now.getTime() - ship.secs * 1000), usuals(k.lines))
+  if (!ship || !r || waits(r, k.held, k.theirLock)) return []
+  return [{ stage: r.stage, since: r.since, usual: r.usual, sha: ship.sha, id: `${ship.pid} ${ship.sha}` +
+    (r.first ? '' : ` ${r.since.getTime()}`), step: r.session ? k.steps.get(r.session) ?? null : null }]
+}
+
+// What runs in the lane now, each since when, with its usual minutes: a ship's stage and a build side by side
+function running(lane: Lane, k: Look): Stuck[] {
+  if (lane.key === 'health') {                      // health.py, every 30 s: its process, never the file (others
+    const check = k.table.find((p) => k.tree.has(p.pid) && /runner\/health\.py/.test(p.command))   // write it too)
+    return check ? [{ stage: 'health check', usual: 0.5, sha: '', id: check.pid,
+      since: new Date(k.now.getTime() - check.secs * 1000) }] : []
+  }
+  if (lane.key === 'tests') {
+    const run = parse(k.log).runs.at(-1)
+    return run?.open && run.start ? [fromLine('suite', run.start, suiteMinutes(k.log) || 45)] : []
+  }
+  if (lane.key === 'errors') {
+    const since = k.held ? null : openSince(k.lines, /^\d+ new: /, 'triage')
+    return since ? [fromLine('triage', since, sessionMinutes(k.lines, 'triage', 10), k.steps.get('triage'))] : []
+  }
+  const named = labels(k.table)                     // the build session runs: live.py beside claude says build
+  const building = k.table.some((p) => k.tree.has(p.pid) && named.get(p.ppid) === 'build')
+  const since = building && !k.held ? openSince(k.lines, /^start: /, 'build') : null
+  const build = since ? [fromLine('Build', since, usuals(k.lines).Build, k.steps.get('build'))] : []
+  return [...shipping(lane, k), ...build]
+}
+
+// Its newest sign of life: its lane's newest line, or its session's newest step
+export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step)
+
+// The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only
+// waited for the Mac to wake
+export const stuckIn = (lane: Lane, k: Look): Stuck | null =>
+  running(lane, k).find((r) => stuck(k.now, r.since, lifeOf(r, k), r.usual, k.asleep)) ?? null
+

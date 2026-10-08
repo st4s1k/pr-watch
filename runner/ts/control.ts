@@ -3,6 +3,7 @@
 // stopped after their items; Pause and Resume; the status in a few lines. Pure: the runner's world comes in as a
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+import { BUGS, ERRORS, HEALTH, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 
 export type TmuxWorld = {
   has(name: string): boolean                        // that tmux session runs
@@ -31,12 +32,7 @@ export type ControlWorld = TmuxWorld & {
 }
 
 export const WATCHDOG = 'pr-watch-watchdog'
-export const HEALTH = 'pr-watch-health'
-export const ERRORS = 'pr-watch-errors'
-export const TESTS = 'pr-watch-tests'
-export const QUEUE = 'pr-watch-queue'
-export const BUGS = 'pr-watch-bugs'
-export const TOOLS = 'pr-watch-tools-runner'
+export { BUGS, ERRORS, HEALTH, QUEUE, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
 export const STOP = 'pr-watch-stop'
 

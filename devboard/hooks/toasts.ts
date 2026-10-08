@@ -35,7 +35,10 @@ export function toasts(d: BoardData): Toast[] {
   for (const n of d.not_applied || []) {
     out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: (n.lane === 'bugs' ? 'Bugs inbox: ' : 'Inbox: ') + cut(n.text, 110) })
   }
-  for (const x of d.stuck || []) if (!/^(stopped|bugs-stopped|failed):/.test(x.key)) out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
+  for (const x of d.stuck || []) {                  // a lane out of doctors only when it is down: amber is no alarm
+    if (/^(stopped|bugs-stopped|failed):/.test(x.key) || (x.key.startsWith('doctors:') && x.tone !== 'error')) continue
+    out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
+  }
   // A build at twice its usual cost, once per item (the maintainer: "yes" to a toast for it, after one cost 29.9 M
   // against a usual 5.4 M and nobody saw it until it was done)
   const runners = [['', d.flight, d.usual_build], ['Bug runner: ', d.bugs && d.bugs.flight, d.bugs && d.bugs.usual_build]] as const

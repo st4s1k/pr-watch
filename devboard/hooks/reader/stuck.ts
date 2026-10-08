@@ -1,7 +1,7 @@
-// What waits on nobody in the development flow (Stuck: a runner stopped, a failed test, the watchdog out of doctors
-// or off), and what each item cost (its build and fix sessions, by commit subject) with the usual build.
+// What waits on nobody in the development flow (Stuck: a runner stopped, a failed test, a lane out of the watchdog's
+// doctors, the watchdog off), and what each item cost (its build and fix sessions, by commit subject) with the usual build.
 import type { BoardData, StuckRow } from '../model.ts'
-import { median, round, ymd } from './clock.ts'
+import { median, round } from './clock.ts'
 import type { Io } from './io.ts'
 
 const COST = /(build|fix) session: READY ([0-9a-f]{7,40}) .*?· ([\d.]+) M units since \S+ \((\d+) replies\)/
@@ -53,7 +53,7 @@ export async function costs(io: Io, log: string[], repo: string): Promise<Costs>
 const row = (key: string, tone: StuckRow['tone'], what: string, since = ''): StuckRow => ({ key, tone, what, since, minutes: null })
 
 // The rows, red first, then amber, oldest first
-export function stuck(d: BoardData, now: Date): StuckRow[] {
+export function stuck(d: BoardData): StuckRow[] {
   const rows: StuckRow[] = []
   const r = d.runner
   if (!r.running && r.stopped) {
@@ -72,9 +72,11 @@ export function stuck(d: BoardData, now: Date): StuckRow[] {
     rows.push(row('bugs-off', 'warning', n + ' bug' + (n !== 1 ? 's' : '') + ' wait: the bug runner is not running'))
   }
   const w = d.watchdog
-  if (w.doctors >= w.doctors_max) {
-    rows.push(row('doctors:' + ymd(now).replaceAll('-', ''), 'error', `the watchdog used ${w.doctors} of ${w.doctors_max} doctor sessions in 12 h`))
-  } else if (!w.running && r.running && !d.stop) {   // Stop ends the watchdog first: no alarm
+  for (const l of w.full ?? []) {                    // a lane out of doctors: red only while it is stopped or stuck
+    rows.push(row(`doctors:${l.lane}:${l.free}`, l.down ? 'error' : 'warning',
+      `${l.name}: ${l.used} of ${w.doctors_max} doctors used, next free at ${l.free}`))
+  }
+  if (!w.running && r.running && !d.stop) {          // Stop ends the watchdog first: no alarm
     rows.push(row('watchdog-off', 'warning', 'the watchdog is not running'))
   }
   const seen = new Set<string>()

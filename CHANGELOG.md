@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finding you marked Not relevant stays settled when a review leaves it out
+
+- **Fixed** A finding on your own PR that you marked Not relevant or Left as is now stays on the card with its mark.
+  Before, a new review that did not name it again counted it as fixed. It then dropped off the list the next review
+  reads, and that review raised it again as new.
+- **Fixed** The count after a review no longer says "1 fixed" for such a finding. A review that finds it gone names
+  it in `"fixed"`, and only then does it count.
+
 ## v1.120.1 · 2026-10-08
 
 ### Self-start prints each earlier finding whole

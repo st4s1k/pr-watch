@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Logs page of the docs links back to the README again in its first lines
+- **Fixed** Nothing changes for you, only a docs page. `test_each_page_says_what_it_covers_and_links_back_to_the_readme`
+  failed since v1.106.0. That release made the intro of `docs/using/logs/README.md` longer, so its link to the README
+  moved to line 5. The test looks at the first 4 lines. The intro is now shorter and the link is on line 4 again.
+
 ## v1.122.5 · 2026-10-08
 
 ### Fixed a failing test of a teammate's comment after your reply is posted

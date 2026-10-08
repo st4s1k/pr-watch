@@ -32,6 +32,10 @@ changes the look matches its accepted mockup").
    four steps in one row; one step per row where they do not fit).
 10. **Settings, dialogs and the other panels** (Logs, Activity, Sessions, Errors, What's new, the tour) take the same
    surfaces, headings, switches and spacing.
+11. **No dark strip for a card's actions.** Review now, its level ("comments only"), Approve, ··· and the rest are
+   plain blue links on the row's own surface, as in the card-structure picture's last line; no darker rounded box or
+   well around them, on any band (Your turn, Author's turn, Quiet, My PRs). The maintainer (2026-10-08), on Your
+   turn's cards: "hope this stupid dark card/line will go away with future UI improvements in the queue".
 
 ## Fonts: Ubuntu Sans titles, Noto Sans text
 

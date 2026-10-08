@@ -85,6 +85,14 @@ test('the errors loop at 3 of 3: down while its triage is stuck, not while the s
   expect(await downs(board([errors], { pause }), { runs: panes('pr-watch-errors') }, triage)).toEqual([['errors', false]])
 })
 
+test('a runner at 3 of 3 paused by you (its own Pause or the top line\'s) is not down: no doctor comes until Resume', async () => {
+  const you = { by: 'you', since: '10:59', waiting_for: [] }
+  expect(await downs(board([RUNNER]), { runs: panes() })).toEqual([['runner', true]])
+  expect(await downs(board([RUNNER], { lane_pauses: { queue: '10:59' } }), { runs: panes() })).toEqual([['runner', false]])
+  expect(await downs(board([RUNNER], { pause: you }), { runs: panes() })).toEqual([['runner', false]])
+  expect(await downs(board([RUNNER], { lane_pauses: { bugs: '10:59' } }), { runs: panes() })).toEqual([['runner', true]])
+})
+
 test('a runner gone while a step by hand runs is not down; a loop gone then is', async () => {
   const push: Proc = { pid: '777', ppid: '1', secs: 60, command: '/bin/bash /x/run-queue.sh push abc1234' }
   expect(await downs(board([RUNNER, TESTS]), { runs: panes() }, [], [push])).toEqual([['runner', false], ['tests', true]])

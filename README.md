@@ -39,7 +39,7 @@ Layout:
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
-  (Pause or Resume, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
+  (Pause or Resume for every runner, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
@@ -72,6 +72,8 @@ Layout:
   the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
+  Pause on each In flight card, the Dev tools fold's too (that runner only: Resume while you paused it, the card saying
+  "Paused by you since 21:04"),
   Watch on each In flight card (a card of its own: its runner's Claude session, what it runs on, the last 12 steps, read
   only; live.py keeps each session's steps in <answer>.live; wide, under the two top columns across the full width,
   both open side by side; narrow, under its In flight card), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
@@ -221,7 +223,7 @@ so on"; specs/session-settings.md): each session the runner starts (build, fix, 
 and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it
 starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
 allows one workflow, for its review step only. What it runs on is in `sessions/<answer>.how` (Watch's header; its lane
-on a second line) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
+on a second line, the runner whose own Pause holds it on a third) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
 Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
 board's "default (Opus 5.5)" and "default (xhigh)".
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
@@ -334,6 +336,13 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
   or while `state/PAUSED` exists (the dev board's Pause, `run-queue.sh pause`; `resume` ends it), no Claude session starts; a
   session the network or a Pause cut off goes on in the same session (`claude --resume`, its id from `runner/live.py`)
   once it is green. Suites, parse checks and git steps go on; Pause lets a running suite finish and starts no new one.
+- Each runner pauses on its own (2026-10-09, the maintainer: "I wish I could choose which runners to leave going
+  overnight", "pause not stop"): an In flight card's Pause (`run-queue.sh pause queue|bugs|tools`, `resume <runner>`)
+  writes `state/PAUSED-<runner>`; only that runner's Claude session ends (its pid's `.how` names its runner), it starts
+  no new session or item, and at Resume its session goes on in the same session. The others go on; a push or release
+  under way finishes first, a rebase session in it too (it holds the ship lock the other runner pushes with). The top line's Resume leaves a runner paused on its own as it is; Start clears every
+  Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
+  watchdog's doctors wait for a runner's own Pause.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`).
 - Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped);

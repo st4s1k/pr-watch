@@ -26,7 +26,8 @@ Claude Code reloads it by itself when its files change, so board items need no /
 tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; since 2026-10-07 run by
 node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolsland.ts`), one item at a time:
 
-1. Waits as the others do: STOP-tools, Pause, the health check, the usage gate. work.md put in the queue rule's order
+1. Waits as the others do: STOP-tools, Pause (the top line's, or its own: `state/PAUSED-tools`), the health check, the
+   usage gate. work.md put in the queue rule's order
    (groom.py; the feature runner no longer does it); an item written as a bullet ("- **title** …") is numbered first
    (2026-10-08: six items written so waited six hours). An empty queue waits, never stops.
 2. The first item of work.md's Queue on the tools' main (one whose bold title never closes is passed over), and the

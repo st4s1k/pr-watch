@@ -1,0 +1,97 @@
+// The board's switches, each a run of run-queue.sh. Pause and Resume (pause | resume [lane]): the top line's for every
+// runner; each In flight card's for its own runner only (the maintainer, 2026-10-09: "I wish I could choose which
+// runners to leave going overnight", "pause not stop"). A Pause ends the Claude sessions now, kept, and starts none
+// until Resume; at Resume each goes on in the same session once the health check is green. Stop and Start on the top
+// line (stop-all now|after, and start; runner/ts/stop.ts). The maintainer, 2026-10-07: "a [ Stop ] button, which
+// would also be a graceful shutdown of all devboard operations and sessions, different from pause ... Stop/Start would
+// be a bit more agressive, terminal, still graceful", then "ok" to Stop asking "Stop now" · "After the current items"
+// · "Cancel". A press of any lets a selected list go (register.tsx); this hook then asks and runs it. The board shows
+// it at once; the next read shows what happens.
+import type { EngineInterface, On } from 'claude-code'
+import type { BoardData, Stop } from './model.ts'
+import { PAUSE_LANES, type PauseLane } from './reader/watchlanes.ts'
+import { board, PANE, paths, statusText } from './state.ts'
+
+export const NOW = 'Stop now'
+export const AFTER = 'After the current items'
+const CANCEL = 'Cancel'
+export const STOP_QUESTION = 'Stop everything the development flow runs? Stop now: every runner session ends, but a push or ' +
+  'release under way finishes first. After the current items: everything that runs finishes its item first. ' +
+  'Your own sessions stay.'
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+// run-queue.sh with `args`: '' when it went, else why not
+async function runQueue($: EngineInterface, args: string[]) {
+  try {
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, ...args], { cwd: board.tools, timeoutMs: 20000 })
+    return r.exitCode === 0 ? '' : r.stderr.trim() || 'exit ' + r.exitCode
+  } catch (err) {
+    return message(err)
+  }
+}
+
+function show($: EngineInterface, data: BoardData | null) {
+  if (data) board.data = data
+  $.ui.status(statusText())
+  $.ui.invalidate('ui.render')
+}
+
+// That runner paused by you on its own (its In flight card's Pause), else every runner by the top line's
+export const pausedByYou = (d: BoardData | null, lane: PauseLane | '') => (lane ? !!d?.lane_pauses?.[lane] : d?.pause?.by === 'you')
+
+// The board as a Pause or Resume leaves it, before the next read: paused since <since>, or not ('')
+export function afterPause(d: BoardData, lane: PauseLane | '', since: string): BoardData {
+  if (!lane) return { ...d, pause: since ? { by: 'you', since, waiting_for: [] } : null }
+  const { [lane]: _, ...others } = d.lane_pauses || {}
+  return { ...d, lane_pauses: since ? { ...others, [lane]: since } : others }
+}
+
+async function pauseOrResume($: EngineInterface, lane: PauseLane | '') {
+  const verb = pausedByYou(board.data, lane) ? 'resume' : 'pause'
+  const failed = await runQueue($, [verb, ...(lane ? [lane] : [])])
+  if (failed) return $.ui.toast('Could not ' + verb + ': ' + failed)
+  const since = verb === 'pause' ? new Date(await $.clock.now()).toTimeString().slice(0, 5) : ''
+  show($, board.data && afterPause(board.data, lane, since))
+}
+
+async function stop($: EngineInterface) {
+  let answer
+  try {
+    answer = await $.ui.ask(STOP_QUESTION, { options: [NOW, AFTER, CANCEL], header: 'Stop' })
+  } catch (err) {
+    return                                     // dismissed
+  }
+  const how = answer === NOW ? 'now' : answer === AFTER ? 'after' : ''
+  if (!how) return
+  const failed = await runQueue($, ['stop-all', how])
+  if (failed) return $.ui.toast('Could not stop: ' + failed)
+  const stopped: Stop = { how, since: new Date(await $.clock.now()).toTimeString().slice(0, 5), waits: '', ended: '' }
+  show($, board.data && { ...board.data, stop: stopped })
+}
+
+async function start($: EngineInterface) {
+  const failed = await runQueue($, ['start'])
+  if (failed) return $.ui.toast('Could not start: ' + failed)
+  show($, board.data && { ...board.data, stop: null })
+}
+
+export function registerSwitches(on: On) {
+  for (const lane of ['', ...PAUSE_LANES] as const) {   // the top line's 'pause', each card's 'pause-<lane>'
+    on('ui.press', { plugin: 'devboard', element: lane ? 'pause-' + lane : 'pause' }, async ($, e, next) => {
+      const done = await next(e)
+      if (e.requestId === PANE) await pauseOrResume($, lane)
+      return done
+    })
+  }
+  on('ui.press', { plugin: 'devboard', element: 'stop' }, async ($, e, next) => {
+    const done = await next(e)
+    if (e.requestId === PANE) await stop($)
+    return done
+  })
+  on('ui.press', { plugin: 'devboard', element: 'start' }, async ($, e, next) => {
+    const done = await next(e)
+    if (e.requestId === PANE) await start($)
+    return done
+  })
+}

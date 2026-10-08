@@ -126,6 +126,10 @@ export type Usage = {
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }
+
+// Each runner paused by you on its own (its In flight card's Pause): since when ("21:04"), by its name (queue, bugs,
+// tools: reader/watchlanes.ts's PAUSE_LANES); a runner not in it is not
+export type LanePauses = { queue?: string; bugs?: string; tools?: string }
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }
@@ -233,6 +237,7 @@ export type BoardData = {
   not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null
   pause?: Pause | null
+  lane_pauses?: LanePauses
   stop?: Stop | null
   bugs?: Bugs | null
   queue?: Queue

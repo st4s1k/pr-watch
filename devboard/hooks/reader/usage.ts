@@ -1,11 +1,12 @@
-// Usage against the gate, and the runners' pause. The usage numbers are usage/usage.py's second line (the 5 h window,
+// Usage against the gate, and the runners' pauses. The usage numbers are usage/usage.py's second line (the 5 h window,
 // the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage between:
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). The gate is state/gate.json.
-import type { Pause, Usage } from '../model.ts'
+import type { LanePauses, Pause, Usage } from '../model.ts'
 import { hm, iso } from './clock.ts'
 import { asRecord, readJson, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
+import { PAUSE_LANES, pauseFile } from './watchlanes.ts'
 
 const KEEP_MS = 60000
 
@@ -20,6 +21,16 @@ export async function held(io: Io, f: Files): Promise<Pause | null> {
   const paused = await io.read(f.paused)
   if (paused !== null) return { by: 'you', since: paused.trim().slice(11, 16) || hm(io.now), waiting_for: red }
   return red.length ? { by: 'network', since: str(h.red_since).slice(11, 16), waiting_for: red } : null
+}
+
+// Each runner paused by you on its own (state/PAUSED-<lane>, its In flight card's Pause): since when
+export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
+  const paused: LanePauses = {}
+  for (const lane of PAUSE_LANES) {
+    const since = await io.read(f.at(pauseFile(lane)))
+    if (since !== null) paused[lane] = since.trim().slice(11, 16) || hm(io.now)
+  }
+  return paused
 }
 
 // usage.py's line: the one kept when younger than a minute, else a new one

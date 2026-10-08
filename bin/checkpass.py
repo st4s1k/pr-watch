@@ -11,7 +11,8 @@ investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, Read, Grep and Glob, in pr-watch's
 own clone at the PR's head, never your folder): `watch-prs.py checks-start` prints per check what bin/checkread.py
-reads; the session writes per check a verdict line and the details into one file; `checks-end` keeps them.
+reads; the session writes per check a verdict line and the details into one file; `checks-end` keeps them and
+prints the section as it now reads on GitHub (posted_text()): the session has no gh read of the PR to check it.
 On GitHub (others' PRs): one fold per failing check (bin/failingchecks/words.py), as a "Failing checks" section of
 the PR's triage note, edited in place (an edit notifies nobody); with no triage note yet, a comment of its own, taken
 into the next triage note (end-pass: into_note(), noted()). A check that turns green leaves the section, and the
@@ -207,7 +208,8 @@ WORDS = {   # the prompt's words by whose PR it is: another's (private False), y
             "flaky": "red, then green on the same commit: a flaky check, the PR innocent, no code change",
             "main": "the same failure there: not this PR",
             "verdict": "<the PR, flaky or infra, and what to do, in one sentence>",
-            "where": "it puts them in the PR's triage note, or one comment while it has none"},
+            "where": "it puts them in the PR's triage note, or one comment while it has none, and prints them as "
+                     "posted; do not read the PR with gh, it is not on your list"},
     True: {"whose": "This PR is your person's own: nothing goes to GitHub. A red required check is theirs to fix, "
                     "whoever broke it: never only re-run and wait.",
            "flaky": "a flaky test only when this same commit went red, then green; still theirs to fix",
@@ -315,7 +317,13 @@ def end(config, repo, number, own, private, none=False):
     said = publish(config, repo, number, kept)
     for line in said:
         prwatch.log_action(config["state_dir"], line)
-    return 0, "; ".join(said)
+    return 0, "; ".join(said) + posted_text(config, repo["name"], number)
+
+
+def posted_text(config, repo_name, number):
+    """checks-end's last lines: the PR's section as publish() left it on GitHub; the session has no gh read of it."""
+    block = (failingchecks.of(config["state_dir"], repo_name, number).get("posted") or {}).get("block")
+    return f"\nOn GitHub it now reads:\n{block}" if block else ""
 
 
 def card(config, repo_name, pr):

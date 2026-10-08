@@ -2,8 +2,8 @@
 an end makes the session's pass over, as release does.
 
     conflict-start, conflict-end [--none]    a conflict pass (bin/conflicts.py)
-    checks-start, checks-log <run>, checks-artifact <run> <name>, checks-end [--none]
-                                             a failing-check pass (bin/checkpass.py, bin/checkread.py)
+    checks-start, checks-log <run>, checks-runs <workflow>, checks-summary <run>, checks-artifact <run> <name>,
+    checks-end [--none]                      a failing-check pass (bin/checkpass.py, bin/checkread.py)
 """
 import os
 import re
@@ -16,12 +16,15 @@ import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 
 ARTIFACT = re.compile(r"[\w][\w .-]*")                 # an artifact's name: a folder of the session's own
+WORKFLOW = re.compile(r"[\w][\w.-]*")                  # a workflow's file name (code-quality.yml) or its id
 END = lambda args: len(args) == 3 or (len(args) == 4 and args[3] == "--none")
 COMMANDS = {                                           # each command: its kind, what follows <session>, its check
     "conflict-start": ("conflict", "", lambda args: len(args) == 3),
     "conflict-end": ("conflict", " [--none]", END),
     "checks-start": ("checks", "", lambda args: len(args) == 3),
     "checks-log": ("checks", " <run>", lambda args: len(args) == 4 and args[3].isdigit()),
+    "checks-runs": ("checks", " <workflow>", lambda args: len(args) == 4 and bool(WORKFLOW.fullmatch(args[3]))),
+    "checks-summary": ("checks", " <run>", lambda args: len(args) == 4 and args[3].isdigit()),
     "checks-artifact": ("checks", " <run> <name>",
                         lambda args: len(args) == 5 and args[3].isdigit() and bool(ARTIFACT.fullmatch(args[4]))),
     "checks-end": ("checks", " [--none]", END),
@@ -67,11 +70,8 @@ def checks(config, action, args, repo, number, session, own):
         if action == "checks-start":
             os.makedirs(own, exist_ok=True)
             return checkpass.start_info(config, repo, number, own, folder(config, repo, number, session)), ""
-        if action == "checks-log":
-            return 0, checkread.failed_log(repo, int(args[3]))
-        if action == "checks-artifact":
-            return 0, "\n".join(checkread.download(repo, int(args[3]), args[4], os.path.join(own, "artifacts", args[4]))
-                                ) or "the artifact has no files"
+        if action in checkread.READS:
+            return 0, checkread.READS[action](repo, args[3:], own)
         private = bool(failingchecks.of(config["state_dir"], repo["name"], number).get("mine"))   # yours: the card
         return checkpass.end(config, repo, number, own, private, none=len(args) == 4)
     except Exception as failure:                          # gh: not read, or not posted

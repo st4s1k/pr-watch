@@ -4,7 +4,9 @@ its job's attempts and the workflow's other runs on the same commit (red, then g
 check; another's PR innocent, your PR's still yours to fix: FLAKY), its failed log (its error lines and its end),
 main's recent runs of the same workflow (the same failure there: not the PR's own doing) and the run's artifacts (a
 scan's findings may be only in its report). A check that is not an Actions job (a commit status from another CI) has
-only its page. Nothing is written on GitHub."""
+only its page. On the session's asking (READS): a workflow's last runs on every branch (`checks-runs`: does it fail
+on other PRs too, does it ever pass) and a run's summary (`checks-summary`: its jobs, failed steps and annotations).
+Nothing is written on GitHub."""
 import os
 import re
 import sys
@@ -20,7 +22,7 @@ ERRORS = re.compile(r"error|fail|exception|assert|fatal|panic|segfault|timed? ?o
 PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t")              # gh run view --log: "<job>\t<step>\t" before each line
 STAMPED = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 ERROR_LINES, LAST_LINES, LINE_CHARS = 40, 80, 300
-MAIN_RUNS = 10
+MAIN_RUNS, RUNS, ANNOTATIONS = 10, 15, 20
 FLAKY = {False: "Green as well as red on this same commit: a flaky check, not the PR. Say so; no code change.",
          True: "Green as well as red on this same commit: a flaky test, still yours to fix: name the fix (a wait, a "
                "timeout, the test's own data), in this PR or in its own small PR to rebase this one on."}   # by mine
@@ -83,14 +85,56 @@ def failed_log(repo, run, job=None):
                                    *(["--job", str(job)] if job else []), "--log-failed", timeout=120))
 
 
+def run_line(one, *fields):
+    """A run in one line: its id, day, its `fields` (head_branch, event), commit and result, its attempt after the
+    first."""
+    said = [f"run {one.get('id')}", str(one.get("created_at") or "")[:10], *(str(one.get(field)) for field in fields),
+            str(one.get("head_sha") or "")[:7], str(one.get("conclusion") or one.get("status"))]
+    return "  " + " · ".join(said) + (f" (attempt {one['run_attempt']})" if (one.get("run_attempt") or 1) > 1 else "")
+
+
 def main_runs(repo, workflow, branch):
     """main's last MAIN_RUNS runs of the workflow, one line each, newest first."""
     runs = api(repo, f"actions/workflows/{workflow}/runs?branch={branch}&per_page={MAIN_RUNS}").get(
         "workflow_runs") or []
-    return [f"  run {one['id']} · {str(one.get('created_at') or '')[:10]} · {str(one.get('head_sha') or '')[:7]} · "
-            f"{one.get('conclusion') or one.get('status')}" + (f" (attempt {one['run_attempt']})"
-                                                               if (one.get("run_attempt") or 1) > 1 else "")
-            for one in runs]
+    return [run_line(one) for one in runs]
+
+
+def workflow_file(run_info):
+    """What checks-runs takes for the run's workflow: its file's name (code-quality.yml) when it is the repo's own, else
+    its id (a dynamic run's path, CodeQL's, or another repo's required workflow, `…/x.yml@refs/heads/main`)."""
+    path = str(run_info.get("path") or "")
+    own = path.startswith(".github/workflows/") and "@" not in path
+    return os.path.basename(path) if own else str(run_info.get("workflow_id") or "")
+
+
+def workflow_runs(repo, workflow):
+    """checks-runs: the workflow's (its file's name or its id) last RUNS runs on every branch, newest first."""
+    runs = api(repo, f"actions/workflows/{workflow}/runs?per_page={RUNS}").get("workflow_runs") or []
+    return "\n".join([f"{workflow}: its last {len(runs)} runs on every branch, newest first"]
+                     + [run_line(one, "head_branch", "event") for one in runs])
+
+
+def annotations(repo, job):
+    """A job's annotations (a lint's file, line and message), ANNOTATIONS at most, each cut to LINE_CHARS."""
+    found = api(repo, f"check-runs/{job}/annotations?per_page={ANNOTATIONS}")   # a list
+    return [f"    {one.get('annotation_level')} · {one.get('path')}:{one.get('start_line')} · "
+            f"{prwatch.one_line(one.get('message'), LINE_CHARS)}" for one in (found if isinstance(found, list) else [])]
+
+
+def summary(repo, run):
+    """checks-summary: a run as gh run view shows it: its workflow, branch, event, commit and result, then each job's
+    result; a job that is not green also its steps that are not and its annotations."""
+    info = api(repo, f"actions/runs/{run}")
+    said = [f"workflow {info.get('name')} ({workflow_file(info)})", run_line(info, "head_branch", "event").strip()]
+    for job in api(repo, f"actions/runs/{run}/jobs?per_page=100").get("jobs") or []:
+        result = job.get("conclusion") or job.get("status")
+        said.append(f"job {job.get('name')} · {result}")
+        if result not in GREEN:
+            said += [f"  step {step.get('number')} {step.get('name')} · {step.get('conclusion') or step.get('status')}"
+                     for step in job.get("steps") or [] if (step.get("conclusion") or step.get("status")) not in GREEN]
+            said += annotations(repo, job.get("id"))
+    return "\n".join(said)
 
 
 def artifacts(repo, run):
@@ -109,8 +153,9 @@ def check_text(repo, check, branch, mine=False):
         return said + ["Not a GitHub Actions job: only its page (the link) says more.", ""]
     run_info = api(repo, f"actions/runs/{run}")
     tried, others = attempts(repo, run, name), same_commit(repo, run_info, name)
-    said.append(f"workflow {run_info.get('name')} · run {run} · event {run_info.get('event')} · attempts on this "
-                "commit: " + (", ".join(f"{a} {c}" for a, c in tried) or "1")
+    said.append(f"workflow {run_info.get('name')} ({workflow_file(run_info)}) · run {run} · event "
+                f"{run_info.get('event')} · attempts on this commit: "
+                + (", ".join(f"{a} {c}" for a, c in tried) or "1")
                 + (" · its other runs on this commit: " + ", ".join(f"{r} {c}" for r, c in others) if others else ""))
     if flaky(tried, others):
         said.append(FLAKY[mine])
@@ -129,3 +174,12 @@ def download(repo, run, name, into):
     prwatch.gh_text(repo["host"], "run", "download", str(run), "-R", repo["repo"], "-n", name, "-D", into, timeout=300)
     return [f"{os.path.join(folder, file)} ({os.path.getsize(os.path.join(folder, file))} bytes)"
             for folder, _, names in os.walk(into) for file in sorted(names)]
+
+
+READS = {   # the session's reads after checks-start, by command: what each prints from its arguments after <session>
+    "checks-log": lambda repo, args, own: failed_log(repo, int(args[0])),
+    "checks-runs": lambda repo, args, own: workflow_runs(repo, args[0]),
+    "checks-summary": lambda repo, args, own: summary(repo, int(args[0])),
+    "checks-artifact": lambda repo, args, own: "\n".join(download(repo, int(args[0]), args[1], os.path.join(
+        own, "artifacts", args[1]))) or "the artifact has no files",
+}

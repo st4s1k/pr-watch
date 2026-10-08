@@ -58,6 +58,7 @@ import shlex
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 import passloop  # noqa: E402
@@ -114,11 +115,6 @@ KINDS = {                                              # what a pass reads: the 
     "description": selfdescribe.KIND,                  # an edit of the title or description alone: bin/selfdescribe.py
     "recheck": selfrecheck.KIND,                       # after the first review: bin/selfrecheck.py
 }
-# git grep is not one of them: its -O<pager> runs a command, also bundled (-nO<pager>), which no denied rule can catch
-GIT_READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "ls-tree", "cat-file",
-             "range-diff")
-# git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
-GIT_DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
 
 
 def text_hash(pr):
@@ -360,7 +356,7 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh pr {what} *)" for what in ("view", "diff", "checks", "list")] + ["Bash(gh run view *)"]
-            + [rule for what in GIT_READS for rule in (f"Bash(git {what})", f"Bash(git {what} *)")]
+            + gitreads.allowed()
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))
                for what in ("self-start", "self-end")]
@@ -396,5 +392,5 @@ def launch_flags(config, repo_name, spelled):
 def denied_tools(spelled):
     """What a private pass may never run, also after an allowed start: git's options that run a command or write a
     file, and the ticket's fetch into a file (a second argument)."""
-    return ([f"Bash(git * {option}*)" for option in GIT_DENIED]
+    return (gitreads.denied()
             + [f"Bash({start} * *)" for start in selfcriteria.fetch_starts(spelled)])

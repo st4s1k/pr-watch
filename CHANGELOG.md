@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass may list a workflow's runs, see a run's summary and read git log in its folder
+- **Fixed** A failing-check pass now reads what it was refused, so Errors no longer lists those four reads.
+  On 2026-10-07 a pass was refused a workflow's runs, a run's summary and `git log`, and went on without them.
+- **Changed** The pass has two new commands. `watch-prs.py checks-runs <repo> <pr> <session> <workflow>` prints
+  the workflow's last 15 runs on every branch. `watch-prs.py checks-summary <repo> <pr> <session> <run>` prints a
+  run's jobs, its failed steps and their annotations.
+- **Changed** The pass may run git's reading commands, such as `git log` and `git show`, in its own folder. Its
+  prompt says to write them without `-C`. gh's `--web` stays refused, because it opens a browser.
+- **Changed** `checks-start` now names each check's workflow file, such as `code-quality.yml`. The pass gives that
+  name to `checks-runs`.
+- **Changed** A private review and a failing-check pass now refuse git's `--output` and the other refused options
+  also when they are quoted.
+
 ## v1.122.2 · 2026-10-08
 
 ### A failing-check pass may read its PR's branches and checks, and Errors names the pass

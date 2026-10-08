@@ -10,7 +10,8 @@ A kind's module gives NOUN (how the logs name its pass), GONE (why one in line d
 another after one died), SETTING (its switch, bin/shortevent.py), its look for bin/shortlooks.py (look(), READS: what
 of the check's reads it takes, FAILED: its error record's words, SOURCE), still_due(config, repo, entry) -> None
 when no longer due, prompt(config, repo, number, session, name, own, private, limit, stay, here) and
-allowed_tools(own, spelled, here); its commands are bin/shortcommands.py's."""
+allowed_tools(own, spelled, here), and, when some of what that list allows must stay refused, denied_tools(spelled)
+(launch_flags()); its commands are bin/shortcommands.py's."""
 import importlib
 
 KINDS = {"conflict": "conflicts", "checks": "checkpass"}   # the entry's key: its module
@@ -55,6 +56,12 @@ def data(short):
 def queued(listing, key):
     """A card's short passes in line: {its CARD key: the entry, or None} from background.listing() for the PR `key`."""
     return {CARD[one]: (listing.get(LISTED[one]) or {}).get(key) for one in KINDS}
+
+
+def launch_flags(found, spelled):
+    """Claude Code's flags of a short pass of the kind module `found` after its allowed list: its denied_tools()."""
+    denied = getattr(found, "denied_tools", None)
+    return ["--disallowedTools", *denied(spelled)] if denied else []
 
 
 def nouns():

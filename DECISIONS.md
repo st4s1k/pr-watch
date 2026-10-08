@@ -1454,9 +1454,12 @@ shipped is in `CHANGELOG.md`.
 - **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
   "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
   settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the table never
-  shows their descriptions. A refused call is not counted; a table with no why has no Why column.
+  shows their descriptions. A refused call is not counted; a table with no why has no Why column. A command with no
+  description and no known pattern (it said only "ran a command") is no row and not counted; pr-watch's own scripts
+  keep a row in fixed words.
   Why: the maintainer: "there's no why here"; the rule stood deep in the skill and a session wrote none in 30
-  descriptions.
+  descriptions. The rows left out (2026-10-08): "no command given, no reason given, then what's the informational
+  value?", then "yes" to dropping them.
 - **A review pass does pr-watch's bookkeeping in two commands: `watch-prs.py start-pass` and `end-pass`.** The start
   claims, locks and starts the status loop; the end takes the lock off (kept shown), posts the verdict and the triage
   note, marks and releases, the release also when a step fails. The single steps stay for a pass by hand.

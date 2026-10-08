@@ -757,17 +757,18 @@ runs.
 - **Always:** a table of the six review steps — Lock, Ticket, Code, Find, Comments, Verdict — each
   `done, N actions` / `working, N actions so far` / `waiting`, the current row in bold. N is the tool calls
   the session made in that step ("actions"; "step" means only the six), read from its own log, so a solo
-  review shows movement too. Why: the maintainer: "what do steps mean? is it unknown how many steps are there?"
+  review shows movement too; a refused call and a command with no description and no known pattern (nothing to
+  say) are not counted. Why: the maintainer: "what do steps mean? is it unknown how many steps are there?"
 - **Under it, folded: "What the review did (N actions)"**, one fold per step (the running one open, orange; the
   others folded, green), each a table `What it did | Why | ×`: the session's own description of each command
   (and of each helper agent), files read by their repo-relative path, searches by their pattern, what it posted
-  in fixed words, and pr-watch's own bookkeeping as one row per step. Its × column adds up to the step's count.
-  Never a finding's text, never this Mac's paths or user name. Why: "for the author to understand what is being
-  checked", folded so it is not noisy.
+  and what pr-watch's own scripts did in fixed words, and pr-watch's own bookkeeping as one row per step. Its ×
+  column adds up to the step's count. Never a finding's text, never this Mac's paths or user name. Why: "for the
+  author to understand what is being checked", folded so it is not noisy.
 - **Every description is "<what it does> — to <why>"** (the rule is at the top, with the commands). The Why
   column is the why; a table with none (an older pass, a step of only bookkeeping) has no Why column.
 - **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; an action count is how
-  many tool calls happened so far. There is no "N / total": an agent's total is not known in advance,
+  many tool calls with a row happened so far. There is no "N / total": an agent's total is not known in advance,
   and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").
 - **While a workflow runs:** "<step>, in detail", each phase a table — Check · What it does · State.
   A finished phase is folded into `<details>` and lists every agent (why: "I like the spoilers,

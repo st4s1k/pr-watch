@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "What the review did" drops the rows that say only "ran a command"
+- **Changed** You no longer see rows that say only "ran a command" under "What the review did", on the lock or on
+  the reviewing card. Such a row named no command and no reason, so it told you nothing.
+- **Changed** A command with no description is left out of a step's count too, as a refused command already was.
+  So the × column still adds up to the step's count.
+- **Changed** pr-watch's own scripts now show in fixed words instead of "ran a command". A reference repo read says
+  "read the reference repos" when the review gave it no description. A reply says "reply on a finding's thread".
+  The rest join the pr-watch bookkeeping row.
+
 ## v1.117.1 · 2026-10-08
 
 ### The review's answer goes to the session that sent the reply

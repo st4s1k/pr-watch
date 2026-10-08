@@ -429,6 +429,27 @@ class Reads(unittest.TestCase):
         self.assertNotIn("repos/acme/api/actions/runs/1/jobs?per_page=100", [call.args[-1] for call in gh.call_args_list],
                          "a push run tests the branch alone: not read")
 
+    def test_checks_log_whole_saves_the_whole_failed_log_in_its_folder_and_says_where(self):
+        """Errors 02ca1e071d3e (2026-10-08): a pass was refused `gh run view 405552 --log-failed --repo … > <its
+        scratchpad>/pr-405552.log`, to Grep the whole log for the test order and the timings. checks-log <run> --whole
+        saves it in the pass's own folder as gh prints it and says where; without --whole: the short view, no file."""
+        log = "test\tRun tests\t2026-10-08T08:00:01.0Z Tests run: 412, Failures: 1\n" \
+              "test\tRun tests\t2026-10-08T08:00:09.0Z [ERROR] OrderNfrTest.p95 took 2.4 s"
+        own = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, own, True)
+        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+            said = checkread.READS["checks-log"](API, ["405552", "--whole"], own)
+        path = os.path.join(own, "logs", "run-405552.log")
+        self.assertEqual(said, f"run 405552's whole failed log (2 lines) is in {path}: Read and Grep it there.")
+        with open(path, encoding="utf-8") as saved:
+            self.assertEqual(saved.read(), log + "\n", "the whole log as gh prints it: its time stamps too")
+        self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405552", "-R", "acme/api", "--log-failed"))
+        with mock.patch.object(prwatch, "gh_text", return_value=log):
+            short = checkread.READS["checks-log"](API, ["405553"], own)
+        self.assertIn("--- its error lines (2 of 2)", short)
+        self.assertNotIn("2026-10-08T08:00:09", short, "the short view drops the time stamps")
+        self.assertEqual(os.listdir(os.path.join(own, "logs")), ["run-405552.log"], "the short view writes no file")
+
     def test_checks_runs_lists_a_workflow_s_last_runs_on_every_branch(self):
         """Errors, 2026-10-07: a pass was refused `gh run list --repo … --workflow code-quality.yml --limit 15`, to see
         if the check fails on other PRs too and if it ever passes. checks-runs prints that, branch and event too."""
@@ -490,6 +511,15 @@ class Reads(unittest.TestCase):
         self.assertIn("Not a GitHub Actions job", said[1])
 
 
+def allowed(command):
+    """True when the failing-check pass's list lets `command` through and its launch does not refuse it."""
+    tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
+             if tool.startswith("Bash(")]
+    denied = [rule[5:-1] for rule in checkpass.denied_tools(background.spelled)]
+    return any(fnmatch.fnmatchcase(command, tool) for tool in tools) \
+        and not any(fnmatch.fnmatchcase(command, rule) for rule in denied)
+
+
 class Session(unittest.TestCase):
 
     def test_its_list_has_its_commands_the_log_as_written_reading_and_writing_only_in_its_folder(self):
@@ -536,11 +566,6 @@ class Session(unittest.TestCase):
         for pr-size-labeler.yml (a workflow's runs), and `git -C <its folder> log --oneline -8 origin/main -- <the
         workflows>`. The list stays tight (DECISIONS "A background session's allowed list stays tight"): the gh reads
         are pr-watch commands, git's reads run in its folder without -C, as its prompt says."""
-        tools = [tool[5:-1] for tool in checkpass.allowed_tools("/s/own", background.spelled, "/h")
-                 if tool.startswith("Bash(")]
-        denied = [rule[5:-1] for rule in checkpass.denied_tools(background.spelled)]
-        allowed = lambda command: any(fnmatch.fnmatchcase(command, tool) for tool in tools) \
-            and not any(fnmatch.fnmatchcase(command, rule) for rule in denied)
         for read in ("/h/watch-prs.py checks-summary api 86 s1 405077",
                      "/h/watch-prs.py checks-runs api 86 s1 code-quality.yml",
                      "/h/watch-prs.py checks-runs api 86 s1 pr-size-labeler.yml",
@@ -562,6 +587,28 @@ class Session(unittest.TestCase):
             for said in ("git runs in this folder, no git -C", "/h/watch-prs.py checks-runs api 86 s1 <its file's name",
                          "/h/watch-prs.py checks-summary api 86 s1 <run>", "No other gh command is on your list."):
                 self.assertIn(said, text)
+
+    def test_a_whole_failed_log_comes_in_a_file_by_the_one_spelling_its_prompt_names(self):
+        """Errors 02ca1e071d3e (2026-10-08): a pass was refused `gh run view 405552 --log-failed --repo … > …/pr-405552
+        .log`: its rule matches only with --log-failed at the end, and its prompt said "as written" but not "no > and
+        no --repo". The list stays tight (DECISIONS "A background session's allowed list stays tight"): the prompt
+        names checks-log <run> --whole, on its list; the refused spellings stay refused."""
+        self.assertTrue(allowed("/h/watch-prs.py checks-log api 74 s1 405552 --whole"))
+        for refused in ("gh run view 405552 --log-failed --repo acme/api > /s/own/pr-405552.log",
+                        "gh run view 405552 --log-failed --repo acme/api"):
+            self.assertFalse(allowed(refused), refused)
+        for private in (False, True):
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+                                    "/h")
+            self.assertIn("A run's whole failed log, saved in a file of your own folder to Read and Grep: "
+                          "/h/watch-prs.py checks-log api 74 s1 <run> --whole (it prints the file's path; not gh run "
+                          "view).", text)
+            self.assertNotIn("--log-failed", text, "one spelling for a whole log")
+        fits = lambda *more: shortcommands.COMMANDS["checks-log"][2](["api", "74", "s1", *more])   # noqa: E731
+        self.assertTrue(fits("405552", "--whole"))
+        self.assertTrue(fits("405552"))
+        for wrong in (("405552", "--all"), ("405552", "--whole", "x"), ("--whole",), ("405552", ">")):
+            self.assertFalse(fits(*wrong), wrong)
 
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
         """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web;

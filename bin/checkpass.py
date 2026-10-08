@@ -10,11 +10,12 @@ review, the working hours, its repo's Auto review, the size limit and the daily 
 investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
-`gh pr view` (PR_READ), Read, Grep and Glob, git's reads in its folder (bin/gitreads.py), in pr-watch's own clone at
-the PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints
-per check what bin/checkread.py reads, and checks-log, checks-runs and checks-summary read more on its asking; the
-session writes per check a verdict line and the details into one file; `checks-end` keeps them and prints the
-section as it now reads on GitHub (posted_text()): the session has no gh read of the PR's comments to check it.
+`gh pr view` (PR_READ), Read, Grep and Glob, git's reads in its folder (bin/gitreads.py), in pr-watch's own clone at the
+PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints per
+check what bin/checkread.py reads, and checks-log (--whole: into a file of its own folder), checks-runs and
+checks-summary read more on its asking; the session writes per check a verdict line and the details into one file;
+`checks-end` keeps them and prints the section as it now reads on GitHub (posted_text()): the session has no gh read of
+the PR's comments to check it.
 On GitHub (others' PRs): one fold per failing check (bin/failingchecks/words.py), as a "Failing checks" section of
 the PR's triage note, edited in place (an edit notifies nobody); with no triage note yet, a comment of its own, taken
 into the next triage note (end-pass: into_note(), noted()). A check that turns green leaves the section, and the
@@ -193,8 +194,9 @@ It runs in don't-ask mode: each Bash call is one plain command with its values w
 check, its attempts on this commit, its failed log's error lines and end, main's last runs of the same workflow and \
 its artifacts. Read the failing test and the code it runs with Read, Grep and Glob, and git's reading commands \
 (log, show, diff, blame) here: git runs in this folder, no git -C. The same short view of another run's failed log \
-(one of main's): {watch} checks-log {repo} {pr} {session} <run>; a whole failed log: gh run view <run> --log-failed \
-as written. A workflow's last runs on every branch (does it fail on other PRs too, does it ever pass): {watch} \
+(one of main's): {watch} checks-log {repo} {pr} {session} <run>. A run's whole failed log, saved in a file of your \
+own folder to Read and Grep: {watch} checks-log {repo} {pr} {session} <run> --whole (it prints the file's path; \
+not gh run view). A workflow's last runs on every branch (does it fail on other PRs too, does it ever pass): {watch} \
 checks-runs {repo} {pr} {session} <its file's name, as checks-start prints it>. A run's jobs, failed steps and \
 annotations: {watch} checks-summary {repo} {pr} {session} <run>. An artifact's files (a scan's report): {watch} \
 checks-artifact {repo} {pr} {session} <run> <name>. The PR's base and head branches, merge state and checks: gh pr \
@@ -241,9 +243,9 @@ PR_READ = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup
 
 
 def allowed_tools(own, spelled, here):
-    """The session's whole list: its commands (in `here`), a failed log as gh prints it, the PR's base, head and checks
-    as gh prints them (its prompt keeps it off the comments), reading, git's reads in its folder, and writing only in
-    its own folder."""
+    """The session's whole list: its commands (in `here`), a failed log as gh prints it (only as written: its prompt
+    names checks-log --whole for a whole log), the PR's base, head and checks as gh prints them (its prompt keeps it
+    off the comments), reading, git's reads in its folder, and writing only in its own folder."""
     watch = os.path.join(here, "watch-prs.py")
     return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)", f"Bash(gh pr view * --json {PR_READ})"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS] + gitreads.allowed()

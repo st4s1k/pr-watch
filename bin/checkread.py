@@ -5,7 +5,8 @@ check; another's PR innocent, your PR's still yours to fix: FLAKY), its failed l
 main's recent runs of the same workflow (the same failure there: not the PR's own doing) and the run's artifacts (a
 scan's findings may be only in its report). A check that is not an Actions job (a commit status from another CI) has
 only its page. On the session's asking (READS): a workflow's last runs on every branch (`checks-runs`: does it fail
-on other PRs too, does it ever pass) and a run's summary (`checks-summary`: its jobs, failed steps and annotations).
+on other PRs too, does it ever pass), a run's summary (`checks-summary`: its jobs, failed steps and annotations) and a
+run's failed log (`checks-log`: short, or with --whole the whole log in a file of the session's own folder).
 Nothing is written on GitHub."""
 import os
 import re
@@ -80,9 +81,32 @@ def trimmed(text):
             + f"\n--- its last {min(len(lines), LAST_LINES)} of {len(lines)} lines\n" + "\n".join(lines[-LAST_LINES:]))
 
 
+def log_text(repo, run, job=None):
+    """A run's (or one job's) failed log as gh prints it."""
+    return prwatch.gh_text(repo["host"], "run", "view", str(run), "-R", repo["repo"],
+                           *(["--job", str(job)] if job else []), "--log-failed", timeout=120)
+
+
 def failed_log(repo, run, job=None):
-    return trimmed(prwatch.gh_text(repo["host"], "run", "view", str(run), "-R", repo["repo"],
-                                   *(["--job", str(job)] if job else []), "--log-failed", timeout=120))
+    return trimmed(log_text(repo, run, job))
+
+
+def whole_log(repo, run, own):
+    """checks-log <run> --whole: the run's whole failed log, as gh prints it (its job, step and time columns too),
+    saved in the session's own folder, where Read and Grep work on it (a session that saved it with > or asked gh
+    with --repo was refused); says where it is."""
+    text = log_text(repo, run)
+    path = os.path.join(own, "logs", f"run-{run}.log")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as out:
+        out.write(text + "\n")
+    return f"run {run}'s whole failed log ({len(text.splitlines())} lines) is in {path}: Read and Grep it there."
+
+
+def log_read(repo, args, own):
+    """checks-log <run>: a run's failed log, short (trimmed()); with --whole after it (shortcommands checks it), the
+    whole log in a file."""
+    return whole_log(repo, int(args[0]), own) if len(args) == 2 else failed_log(repo, int(args[0]))
 
 
 def run_line(one, *fields):
@@ -177,7 +201,7 @@ def download(repo, run, name, into):
 
 
 READS = {   # the session's reads after checks-start, by command: what each prints from its arguments after <session>
-    "checks-log": lambda repo, args, own: failed_log(repo, int(args[0])),
+    "checks-log": log_read,
     "checks-runs": lambda repo, args, own: workflow_runs(repo, args[0]),
     "checks-summary": lambda repo, args, own: summary(repo, int(args[0])),
     "checks-artifact": lambda repo, args, own: "\n".join(download(repo, int(args[0]), args[1], os.path.join(

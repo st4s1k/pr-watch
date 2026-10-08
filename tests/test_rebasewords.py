@@ -54,12 +54,25 @@ class Comment(unittest.TestCase):
                          "The changes are the same; only the base moved.\n"
                          "`mvn -q verify` passed after the rebase.")
 
-    def test_a_pr_built_on_another_says_that_one_was_rebased(self):
-        """Item: "A rebase by pr-watch moves the PRs of yours built on the rebased one"."""
-        self.assertEqual(rebasewords.body(dict(RESULT, base="feature/x", after=rebasewords.after_rebase(149, "main"),
-                                               check=None), ""),
-                         "Rebased on feature/x 1a2b3c4 after #149 was rebased on main: new head 9f8e7d6 (was "
-                         "1234567).\nThe changes are the same; only the base moved.")
+    def test_a_pr_built_on_another_says_that_one_was_rebased_and_what_it_is_on_now(self):
+        """Item: "When a lower PR of yours merges, PR Watch moves the PR above it onto main and its note says
+        "merged"": ticket-workflow's push note."""
+        moved = dict(RESULT, base="feature/x", after=None, check=None,
+                     parent={"kind": "moved", "number": 73, "base": "main", "on": "20b8045aaa"})
+        self.assertEqual(rebasewords.body(moved, ""),
+                         "Rebased on #73 `1a2b3c4`, which is now on main `20b8045`.\nThis PR's diff is unchanged.")
+        self.assertEqual(rebasewords.body(dict(moved, parent=dict(moved["parent"], on=None)), "").splitlines()[0],
+                         "Rebased on #73 `1a2b3c4`, which is now on main.", "its sha not on record: only the branch")
+
+    def test_a_pr_whose_base_pr_merged_says_merged_not_rebased(self):
+        merged = dict(RESULT, main="20b8045aaa", after=None, parent={"kind": "merged", "number": 152})
+        self.assertEqual(rebasewords.body(merged, "mvn -q verify"),
+                         "#152 merged; rebased on main `20b8045`.\nThis PR's diff is unchanged.\n"
+                         "`mvn -q verify` passed after the rebase.")
+        self.assertEqual(rebasewords.body(dict(merged, patches=False, changedFiles=["a.py"], check=None), ""),
+                         "#152 merged; rebased on main `20b8045`.\n"
+                         "The rebase changed the patches in `a.py`: worth a second look.")
+        self.assertNotIn("#152 was rebased", rebasewords.body(merged, ""))
 
     def test_no_footer_no_settings_and_no_tool_names(self):
         for result in (RESULT, dict(RESULT, patches=False, changedFiles=["a.py"], check=None, after=None),

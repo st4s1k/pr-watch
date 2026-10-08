@@ -39,8 +39,9 @@ html_url; comments paged by per_page and page; one review by its id, with its no
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the heads'
 statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below), and any mutation
-recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's isResolved) also applied; pr list; pr view; pr merge
-(merge(): a PR's "merge_refused" refuses it); release
+recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's
+isResolved) also applied; pr list (--state, --head); pr view; pr merge (merge(): a PR's "merge_refused" refuses it);
+pr edit --base (edit()); release
 create (recorded with the folder it ran in and its notes), release upload (recorded with each file's name and
 SHA-256), release edit (recorded), release download -p <name> -D <folder>; api repos/<owner>/<name>/releases
 (and /releases/latest: the first published full release there, else a 404); every api GET with -i: the head too,
@@ -596,14 +597,34 @@ def pr():
     if sub == "list":
         state = option("--state", "open")
         found = [pr_object(data, full, p["number"]) for p in data.get("prs", [])]
-        found = [p for p in found if state == "all" or p["state"].lower() == state]
+        found = [p for p in found if (state == "all" or p["state"].lower() == state)
+                 and option("--head") in (None, p.get("headRefName"))]
         found.sort(key=lambda p: -p["number"])
         return emit([pick(p) for p in found[:int(option("--limit", "30"))]], expr)   # gh's own default: 30
     if sub == "view":
         return emit(pick(pr_object(data, full, int(ARGS[2]))), expr)
     if sub == "merge":
         return merge(full, int(ARGS[2]))
+    if sub == "edit" and option("--base"):
+        return edit(full, int(ARGS[2]))
     die(f"fake gh: unsupported pr call: {' '.join(ARGS)}", kind="pr")
+
+
+def edit(full, number):
+    """pr edit <n> -R <repo> --base <branch>: recorded in mutations.log with the base; the PR's "edit_refused" (its
+    stderr) refuses it, else its baseRefName is that branch."""
+    log("mutations.log", {"at": now(), "host": HOST, "method": "EDIT", "path": f"pr edit {number}",
+                          "base": option("--base"), "args": ARGS})
+    with Locked():
+        data = load(repo_path(full))
+        pr = next((p for p in data.get("prs", []) if p["number"] == number), None)
+        if pr is None:
+            die(f"GraphQL: Could not resolve to a PullRequest with the number of {number}.")
+        if pr.get("edit_refused"):
+            die(pr["edit_refused"])
+        pr["baseRefName"] = option("--base")
+        save(repo_path(full), data)
+    print(f"https://{HOST}/{full}/pull/{number}")
 
 
 def merge(full, number):

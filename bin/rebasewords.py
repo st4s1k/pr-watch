@@ -17,10 +17,39 @@ def code(text):
     return f"{fence}{text}{fence}" if fence == "`" else f"{fence} {text} {fence}"
 
 
+def main_moved(result):
+    """Rebased on main: what it is on, the PR whose merge moved main when its subject says so, the heads."""
+    after = f" after {result['after']}" if result.get("after") else ""
+    return (f"Rebased on {result['base']} {result['main'][:7]}{after}: new head {result['newHead'][:7]} "
+            f"(was {result['head'][:7]}).")
+
+
+def parent_merged(result):
+    """The PR it was built on merged: it moved onto main ("merged", never "rebased", for that PR)."""
+    return f"#{result['parent']['number']} merged; rebased on {result['base']} {code(result['main'][:7])}."
+
+
+def parent_moved(result):
+    """The PR it is built on was rebased: it moved onto that one's new head, which sits on `on` of its base."""
+    parent = result["parent"]
+    now_on = parent["base"] + (f" {code(parent['on'][:7])}" if parent.get("on") else "")
+    return f"Rebased on #{parent['number']} {code(result['main'][:7])}, which is now on {now_on}."
+
+
+SAME_DIFF = "This PR's diff is unchanged."             # the words ticket-workflow's push note uses
+NOTES = {None: (main_moved, "The changes are the same; only the base moved."),   # why it moved: (first line, unchanged)
+         "merged": (parent_merged, SAME_DIFF), "moved": (parent_moved, SAME_DIFF)}
+
+
+def note(result):
+    """(its first line, the words for unchanged patches) by why the PR moved: result["parent"]["kind"], or None."""
+    return NOTES[(result.get("parent") or {}).get("kind")]
+
+
 def changes(result):
     """In plain words, whether the PR's own changes moved with the rebase."""
     if result["patches"]:
-        return "The changes are the same; only the base moved."
+        return note(result)[1]
     if result["patches"] is None:
         return "The changes could not be compared with the ones before the rebase: worth a second look."
     files = result.get("changedFiles") or []
@@ -31,18 +60,10 @@ def changes(result):
     return f"The rebase changed the patches in {named}{more}: worth a second look."
 
 
-def after_rebase(number, base):
-    """Why a PR built on another of yours moved: that one was rebased."""
-    return f"#{number} was rebased on {base}"
-
-
 def body(result, check):
-    """The PR comment after a push: only what the PR's readers need (what it is on and why, the heads, whether the
-    changes moved, the check when one ran); nothing about pr-watch or its settings."""
-    lines = [f"Rebased on {result['base']} {result['main'][:7]}"
-             + (f" after {result['after']}" if result.get("after") else "")
-             + f": new head {result['newHead'][:7]} (was {result['head'][:7]}).",
-             changes(result)]
+    """The PR comment after a push: only what the PR's readers need (what it is on and why, the heads on main,
+    whether the changes moved, the check when one ran); nothing about pr-watch or its settings."""
+    lines = [note(result)[0](result), changes(result)]
     if check and result.get("check"):
         lines.append(f"{code(check)} {result['check']} after the rebase.")
     return "\n".join(lines)

@@ -5,11 +5,12 @@ each open PR of yours whose base is that PR's branch and which still holds O (no
 `git rebase --onto N O` (its own commits only) by rebase.rebase_one: the same skips (your unpushed or uncommitted work
 in its checkout, someone else's commits, conflicts, a failed check, a push meanwhile: red on its card, one warning in
 Errors), the push with --force-with-lease=<branch>:<the head it read>, its private review carried over when its patches
-are unchanged, and one PR comment ("Rebased on feature/x 472b1ff after #149 was rebased on main"); then the PRs built
-on that one, base PRs first. Only pr-watch's own pushes count (kept with the base PR's result, bin/rebaseresults.py):
-a PR whose base someone else rebased is left alone, and one left behind earlier (its private review ran then, or a
-version before this one) is moved at a later check, onto the base PR's last push by pr-watch from the newest head of
-it the PR holds. One try per (that push, its head), as Auto-rebase's; a PR with nothing to do is kept as "current".
+are unchanged, and one PR comment ("Rebased on #149 `472b1ff`, which is now on main `20b8045`. This PR's diff is
+unchanged."); then the PRs built on that one, base PRs first. Only pr-watch's own pushes count (kept with the base
+PR's result, bin/rebaseresults.py): a PR whose base someone else rebased is left alone, and one left behind earlier
+(its private review ran then, or a version before this one) is moved at a later check, onto the base PR's last push
+by pr-watch from the newest head of it the PR holds. One try per (that push, its head), as Auto-rebase's; a PR with
+nothing to do is kept as "current".
 """
 import os
 import sys
@@ -19,7 +20,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import rebaseresults  # noqa: E402
-import rebasewords  # noqa: E402
 
 
 def yours(repo):
@@ -61,15 +61,17 @@ def base_first(mine):
 
 def push_under(mine, pr, results):
     """pr-watch's last push of the PR this one is built on: {"number", "pushes" (its pushes, oldest first), "head"
-    (the head it pushed over), "newHead", "base" (what it was on), "current" (its head as `mine` read it)}, or None.
-    From the records alone, no git."""
+    (the head it pushed over), "newHead", "base" (what it was on), "on" (the sha of that base it was put on, while
+    its last result is that push, else None), "current" (its head as `mine` read it)}, or None. From the records
+    alone, no git."""
     under = base_pr(mine, pr)
-    pushes = rebaseresults.pushes(results.get(int(under["number"]))) if under else []
+    last = results.get(int(under["number"])) if under else None
+    pushes = rebaseresults.pushes(last)
     if not pushes:
         return None
     old, new, base = pushes[-1]
     return {"number": int(under["number"]), "pushes": pushes, "head": old, "newHead": new, "base": base,
-            "current": under["head"]}
+            "on": last.get("main") if last.get("newHead") == new else None, "current": under["head"]}
 
 
 def tried(last, push, head):
@@ -162,6 +164,7 @@ def move(config, repo, where, pr, push, upstream):
     """Rebases one PR left behind by `push` from `upstream` onto the push's new head, pushes it and keeps its result:
     (number, result, its actions.log line)."""
     number = int(pr["number"])
+    parent = {"kind": "moved", "number": push["number"], "base": push["base"], "on": push["on"]}
     result = rebase.rebase_one(config, repo, where, dict(pr, number=number), pr["base"], push["newHead"],
-                               upstream=upstream, after=rebasewords.after_rebase(push["number"], push["base"]))
+                               upstream=upstream, parent=parent)
     return number, result, rebase.record(config, repo, number, pr["head"], result)

@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### When your lower PR merges, the PR above it moves onto main and its note says "merged"
+
+- **Fixed** When your PR that another one of yours is built on merges, Auto-rebase now moves the upper PR onto main.
+  It first runs `gh pr edit <n> --base main`, then moves only that PR's own commits. Before, GitHub Enterprise
+  deleted the merged branch and left the upper PR on it. That PR kept the deleted base, showed `DIRTY` and got no
+  CI.
+- **Changed** The note on that PR says "merged", not "rebased": "#152 merged; rebased on main `20b8045`. This PR's
+  diff is unchanged." A PR already on main only gets the new base.
+- **Changed** A PR that follows the PR it is built on now says "Rebased on #73 `6a8e0a4`, which is now on main
+  `20b8045`. This PR's diff is unchanged."
+- **Changed** A PR on someone else's open PR keeps its base. So does a PR whose base branch is not deleted after
+  the merge, such as `develop`.
+
 ## v1.122.13 · 2026-10-08
 
 ### PRs as rows, a bigger Reviewing now and the header on one row

@@ -329,6 +329,11 @@ after the full reviews there, once per (head, check) (`bin/checkpass.py`):
   triage note yet, one comment of its own, which the next triage note takes in. A check that is not required says
   it does not block the merge. Your own PR: under the check's line on its My PRs card, with Copy as prompt; nothing
   on GitHub.
+- Your own PR's red required check is yours to fix, whoever broke it (the ticket-workflow skill's rule). Its verdict
+  names the fix: in this PR, or in its own small PR to rebase this one on. A test already red on main or a flaky
+  test still gets a fix; flaky only when the same commit went red, then green. `checks-end` refuses a verdict that
+  says only "not this PR" or "re-run", and says why. A new failure of it on the same head, another attempt or run,
+  gets a new pass. Others' PRs keep one pass per (head, check) and today's verdicts.
 - A check that turns green leaves the section; the section goes, and the comment is deleted, when none is left. A
   push starts over at the new head. No lock, approval or change request. The first look at a repo only notes what
   fails.

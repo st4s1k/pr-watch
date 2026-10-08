@@ -1,12 +1,17 @@
 """The file a failing-check pass writes in its own folder (FILE_NAME), read: one "## <check name>" per check the
 pass was given, its first line "Verdict: <one sentence>" (the fold's summary: the PR, flaky or infra, and what to
-do), then the details (what failed, why, the suggested fix)."""
+do), then the details (what failed, why, the suggested fix). Your PR's red required check: its verdict names the
+fix, never only a re-run (dodges())."""
 import os
 import re
 
 FILE_NAME = "checks.md"
 HEADING = re.compile(r"^## +(.+?)\s*$", re.M)
 VERDICT = re.compile(r"^\s*verdict\s*:\s*(.+)$", re.I)
+DODGE = re.compile(r"\bre-?run|\bretr(?:y|ies)\b|\b(?:not (?:caused by )?|unrelated to )(?:this|the) PR\b",
+                   re.I)                               # only waits: re-run, retry, not this PR
+FIX = re.compile(r"\bfix(?:es|ed|ing)?\b", re.I)     # names a fix
+NO_FIX = re.compile(r"\bno (?:code )?(?:fix|change)|\bnothing to fix\b", re.I)   # says there is none
 
 
 def parse(text, names):
@@ -26,6 +31,16 @@ def parse(text, names):
         if not found[name]["details"]:
             return {}, f"the section of {name} has nothing under its verdict"
     return {name: found[name] for name in names}, None
+
+
+def dodges(found, names):
+    """The first of `names` (your PR's red required checks) whose verdict in `found` says only re-run or not this PR,
+    with no fix named; None when each one names its fix. Why: the maintainer (2026-10-08), on a PR red three times
+    while the pass said "Flaky, not this PR: re-run the job": "check the ticket workflow about how we treat failing
+    tests that are not ours"."""
+    said = lambda name: (found.get(name) or {}).get("verdict") or ""   # noqa: E731
+    return next((name for name in names if DODGE.search(said(name)) and not FIX.search(NO_FIX.sub("", said(name)))),
+                None)
 
 
 def read(own, names):

@@ -1,9 +1,10 @@
 """What a failing-check pass reads about each failing check, read in code so the session does not spend its turns on
 it (bin/checkpass.py; `watch-prs.py checks-start`, `checks-log`, `checks-artifact`). Per check, from GitHub Actions:
 its job's attempts and the workflow's other runs on the same commit (red, then green on the same commit: a flaky
-check, the PR innocent), its failed log (its error lines and its end), main's recent runs of the same workflow (the
-same failure there: not the PR) and the run's artifacts (a scan's findings may be only in its report). A check that
-is not an Actions job (a commit status from another CI) has only its page. Nothing is written on GitHub."""
+check; another's PR innocent, your PR's still yours to fix: FLAKY), its failed log (its error lines and its end),
+main's recent runs of the same workflow (the same failure there: not the PR's own doing) and the run's artifacts (a
+scan's findings may be only in its report). A check that is not an Actions job (a commit status from another CI) has
+only its page. Nothing is written on GitHub."""
 import os
 import re
 import sys
@@ -20,6 +21,9 @@ PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t")              # gh run view --log: "<jo
 STAMPED = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 ERROR_LINES, LAST_LINES, LINE_CHARS = 40, 80, 300
 MAIN_RUNS = 10
+FLAKY = {False: "Green as well as red on this same commit: a flaky check, not the PR. Say so; no code change.",
+         True: "Green as well as red on this same commit: a flaky test, still yours to fix: name the fix (a wait, a "
+               "timeout, the test's own data), in this PR or in its own small PR to rebase this one on."}   # by mine
 
 
 def ids(url):
@@ -95,8 +99,8 @@ def artifacts(repo, run):
             for one in found]
 
 
-def check_text(repo, check, branch):
-    """What checks-start prints about one failing check."""
+def check_text(repo, check, branch, mine=False):
+    """What checks-start prints about one failing check (mine: of your PR, whose red check is yours to fix)."""
     name, url = check["name"], check.get("url")
     said = [f"=== {name} ({'required' if check.get('required') else failingchecks.NOT_REQUIRED})"
             + (f" · {url}" if url else "")]
@@ -109,7 +113,7 @@ def check_text(repo, check, branch):
                 "commit: " + (", ".join(f"{a} {c}" for a, c in tried) or "1")
                 + (" · its other runs on this commit: " + ", ".join(f"{r} {c}" for r, c in others) if others else ""))
     if flaky(tried, others):
-        said.append("Green as well as red on this same commit: a flaky check, not the PR. Say so; no code change.")
+        said.append(FLAKY[mine])
     said.append(failed_log(repo, run, job))
     lines = main_runs(repo, run_info.get("workflow_id"), branch) if run_info.get("workflow_id") else []
     said += [f"--- main's last runs of {run_info.get('name')} (a log: checks-log with its run)"] + (lines or ["  none"])

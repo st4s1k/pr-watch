@@ -10,18 +10,13 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* The bug runner's prompt tells it to run
-   `ship.py --remove "<title>."`, but ship.py reads only the Queue. On 2026-10-08 the bug runner ran it for a Bugs item
-   and had to drop it with `runner/queue-remove.py` instead. Expected: `--remove` uses queuefile.remove, so it finds the
-   item in the Bugs or the Queue and renumbers that list; the look check stays. Test: a title in the Bugs is dropped and
-   the Bugs renumbered; a title in neither list fails with nothing written.
-2. **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
+1. **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
    titles start alike for 40 letters ("merged.test_merged.Merged.test_a_branch_another…" and "…test_a_branch_deleted…").
    groom.py drop names its remove file from the title's first 40 letters, so the second drop wrote over the first, and
    that item would have stayed in the list. The groom saw six files for seven drops and wrote the lost one by hand.
    Expected: a drop never writes over a pending remove file; a taken name gets a number. Test: two drops whose titles
    share their first 40 letters leave two files, each with its own title.
-3. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
+2. **The board's doctor alarm names the lane and when a doctor is free again.** *(S · behaviour)* On 2026-10-08 the
    board's STUCK card said "1 thing waits on nobody: the watchdog used 3 of 3 doctor sessions in 12 h", in red. Nothing
    was stuck: the tests job had used its 3 (05:09, 07:27, 11:00; two were the Mac asleep) and had moved on to v1.116.1;
    the line did not say which lane or until when (devboard/hooks/reader/progress.ts doctors() keeps only the lane with
@@ -398,3 +393,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   instead of the first 8 forever. An item the queue refuses takes no place either, but after 8 refusals the run stops,
   so a broken queue cannot be tried hundreds of times. The log line at the limit now says "more than 8 new failures".
   Live at the runners' restart.
+- **ship.py --remove finds a bug item in the Bugs list too.** *(S · bug)* 33f1534: ship.py --remove now drops the item
+  from the Bugs, the Queue or Waiting for the maintainer, and renumbers that list, through the same code as
+  queue-remove.py (runner/queuefile.py). It matches the whole title, so a longer title that starts the same stays. A
+  title in no list is refused and nothing is written, the release notes included. The look check works for a Bugs item
+  too. The bug runner no longer needs queue-remove.py by hand. Live at once: build sessions call ship.py fresh each
+  time.

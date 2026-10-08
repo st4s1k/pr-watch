@@ -22,6 +22,9 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      merged [GraphQL PullRequest nodes of its merged PRs: number, title, url,
                                      mergedAt, author, mergedBy, headRefName, headRefOid, isCrossRepository, headRef]
                                      (the search for merged PRs: merged_search(); else none)
+                                     check_runs {"<branch>": [check runs as REST lists them on the
+                                     branch's newest commit: name, status, conclusion, details_url, head_sha,
+                                     started_at, completed_at]} (commits/<branch>/check-runs; else none)
     fixtures/releases/<owner>__<name>.json   the releases of a repo, as GitHub lists them, with each asset's
                                      local file in "path" (release download copies it; its browser_download_url
                                      is that file's file:// address)
@@ -144,7 +147,7 @@ def need_login():
 
 
 def jq(value, expr):
-    """The --jq forms the code uses: .a.b, {k: .a.b, ...} and [.a[]?.b] (each item's b)."""
+    """The --jq forms the code uses: .a.b, {k: .a.b, ...}, [.a[]?.b] (each item's b) and [.a[] | {k: .b, ...}]."""
     def path(obj, dotted):
         each = re.fullmatch(r"\[(\.[\w.]*)\[\]\??(\.[\w.]*)\]", dotted.strip())
         if each:
@@ -152,13 +155,19 @@ def jq(value, expr):
         for part in [p for p in dotted.strip().lstrip(".").split(".") if p]:
             obj = obj.get(part) if isinstance(obj, dict) else None
         return obj
-    expr = expr.strip()
-    if expr.startswith("{"):
+
+    def picked(obj, pairs):
         out = {}
-        for pair in expr.strip("{} ").split(","):
+        for pair in pairs.strip("{} ").split(","):
             key, _, dotted = pair.partition(":")
-            out[key.strip()] = path(value, dotted)
-        return json.dumps(out)
+            out[key.strip()] = path(obj, dotted)
+        return out
+    expr = expr.strip()
+    mapped = re.fullmatch(r"\[(\.[\w.]*)\[\]\s*\|\s*(\{.*\})\s*\]", expr)
+    if mapped:
+        return json.dumps([picked(item, mapped.group(2)) for item in path(value, mapped.group(1)) or []])
+    if expr.startswith("{"):
+        return json.dumps(picked(value, expr))
     found = path(value, expr)
     return found if isinstance(found, str) else json.dumps(found)
 
@@ -316,6 +325,10 @@ def api():
         return emit({"status": given.get("status", "diverged" if behind else "ahead"), "behind_by": behind,
                      "ahead_by": 1, "merge_base_commit": {"sha": base}, "files": given.get("files", []),
                      "commits": given.get("commits", [])}, expr)
+    runs = re.match(r"^/commits/(.+)/check-runs$", rest)
+    if runs:                                           # "check_runs": {"<branch>": [REST check runs]}, else none
+        found = data.get("check_runs", {}).get(runs.group(1), [])
+        return emit({"total_count": len(found), "check_runs": found}, expr)
     commits = re.match(r"^/pulls/(\d+)/commits$", rest)
     if commits:                                        # "pr_commits": {"<pr>": [{"author": {"login"}, "commit": ...}]}
         return emit(data.get("pr_commits", {}).get(commits.group(1), []), expr)

@@ -1,12 +1,15 @@
 """A build that changes the look shows it next to its mockup. The maintainer, 2026-10-08: "the styles don't match ...
 are you using a different style for the mockup? I like the mockup style it's cleaner, more modern". ship.py asks
 refusal() with the item's text: an item that names a mockup or an accepted picture (mockups/<name>,
-specs/<name>-accepted.png) needs a new or changed tests/looks/*.png in its build, made by pictures/side-by-side.py."""
+specs/<name>-accepted.png) needs a new or changed tests/looks/*.png in its build, made by pictures/side-by-side.py.
+An item that says "Nothing visible yet" ships without one: it names a mockup only as the look a later part takes
+(2026-10-08, the pulse page's log)."""
 import os
 import re
 import subprocess
 
 MOCKUP = re.compile(r"mockups/[\w.-]+|[~\w./-]*-accepted[\w-]*(?:\.\w+)+")   # a mockup's folder, an accepted picture
+SHOWS_NOTHING = re.compile(r"\bnothing\s+visible(?:\s+yet\b|\s*\.)", re.I)      # no built part to shoot yet
 LOOKS = "tests/looks/"                                                 # not shipped in the app, not a docs picture
 PNG = b"\x89PNG\r\n\x1a\n"
 RULES = """ship.py: this item names a mockup ({named}). Its commit needs the built part next to that mockup in one
@@ -38,9 +41,10 @@ def is_png(path):
 
 
 def refusal(wt, item):
-    """What ship.py says when the item names a mockup and the build has no side-by-side picture, else None."""
+    """What ship.py says when the item names a mockup, shows a part and the build has no side-by-side picture, else
+    None."""
     named = sorted(set(MOCKUP.findall(item)))
-    if not named:
+    if not named or SHOWS_NOTHING.search(item):         # no mockup, or nothing built to put next to it
         return None
     pictures = [name for name in changed(wt)
                 if name.startswith(LOOKS) and name.endswith(".png") and is_png(os.path.join(wt, name))]

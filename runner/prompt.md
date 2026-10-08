@@ -38,7 +38,7 @@ and never start anything with run_in_background.
    `~/Workspace/pr-watch-tools/pictures/side-by-side.py <built.png> <mockup.png> --out
    ../pr-watch-dev/tests/looks/<item>.png`. Look at it and fix every difference: size, colour, weight, spacing, glow,
    words that wrap. Shoot again until the two match. That picture goes in the commit; ship.py refuses the item
-   without one.
+   without one. An item that says "Nothing visible yet" has no part to shoot: it needs no picture.
 4. Review: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool. For a look item, give it
    the built shot, the mockup's picture and the side-by-side picture; any difference it can see fails the review.

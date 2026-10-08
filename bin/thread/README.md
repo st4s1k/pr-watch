@@ -18,7 +18,8 @@ nothing to watch.
 | Name | What it does |
 |---|---|
 | `say`, `threads`, `asks`, `waiting` | a message kept; each finding's replies; a message that waits for an answer; the findings whose last word is your session's question |
-| `due`, `given`, `claim`, `release` | what goes to each side and how far it went; one run at a time |
+| `asker` | the session that sent the reply the review's answer is about: the answer goes back to it (`bin/threadsender.py`) |
+| `due`, `given`, `claim`, `release`, `went` | what goes to each side and how far it went; one run at a time; an answer gone to the session that asked, not given again |
 | `told`, `unanswered` | the findings told to your session, and the ones it has not answered yet |
 | `answer`, `answers_of`, `owed`, `check_id` | your session's ack or not-mine per item; the items told it has not answered any way |
 | `nobody`, `seen_in`, `drop` | why nobody took your session's messages; the folders your session sits in; a merged PR's threads gone |

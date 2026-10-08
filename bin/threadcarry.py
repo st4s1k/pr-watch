@@ -5,7 +5,8 @@ result and a mark you set on the card go to the PR's ticket's Claude session thr
 (bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/autofix.py): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
 session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the
-same for all its PRs (bin/ticketsession.py).
+same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes back to the session that sent it
+(bin/threadsender.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
@@ -45,6 +46,7 @@ import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
 import teamcarry  # noqa: E402
 import threadreview  # noqa: E402
+import threadsender  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from netpause import api as netpause  # noqa: E402
@@ -66,9 +68,10 @@ def claimable(entry, now):
 
 def due(config, now, start=None, found=None, look=None, start_dev=None):
     """The turn: each PR with something to carry gets one run, claimed once: in a process of its own (start(repo, pr),
-    else spawn()) when it has something slow to do (a message for the review, or one for a session on the ticket),
-    else here (what nobody takes is passed). The ticket's sessions are looked for (git) only while the one told no
-    longer runs or is no longer the ticket's own. A message sent long enough ago is delivered or not (devtell.settle()).
+    else spawn()) when it has something slow to do (a message for the review, one for a session on the ticket, or the
+    review's answer going back to the session that sent the reply: bin/threadsender.py), else here (what nobody takes
+    is passed). The ticket's sessions are looked for (git) only while the one told no longer runs or is no longer the
+    ticket's own. A message sent long enough ago is delivered or not (devtell.settle()).
     First, Auto-fix's starts of a session for a ticket nobody is on (bin/devstart.py; start_dev(repo, pr), else its
     spawn()). Returns what to log; a failure is one warning, never the turn's. Paused for the network (bin/netpause/):
     nothing, no message sent, no session started, until the pause ends."""
@@ -106,8 +109,9 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
             if not owed and (not auto or told in {one["session"] for one in sessions() or []}
                              and ticketsession.keeps(config, repo_name, number, told)):
                 continue
-            planned = plan(config, repo_name, number, tell, to_you,
-                           ticket_sessions(config, repo_name, number, sessions(), look))
+            there = ticket_sessions(config, repo_name, number, sessions(), look)
+            planned = plan(config, repo_name, number, tell, to_you, there) \
+                or threadsender.split(to_you, sessions(), tell, tellable(tell, there))[0]   # answers going back
             if not (owed or planned) or not thread.claim(config["state_dir"], repo_name, number, now):
                 continue
             if planned or to_review:
@@ -130,8 +134,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     pick: thread.ASKED); the messages wait for the next run behind the first three. A finding gone to you is never
     told as work to do (bin/settle/). sessions: ticket_sessions()'s, the ticket's own first. Writes and sends
     nothing."""
-    auto, told = autofix.active(config, repo_name, number), (tell.get("told") or {}).get("session")
-    push = auto and pushfixes.active(config, repo_name, number)   # your session pushes the settled fixes
+    (auto, push), told = switches(config, repo_name, number), (tell.get("told") or {}).get("session")
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
     target = reachable(sessions)
@@ -156,6 +159,19 @@ def plan(config, repo_name, number, tell, to_you, sessions):
             devtell.carried(repo_name, number, branch, items, auto, push), None, ids, True) if items else None
 
 
+def switches(config, repo_name, number):
+    """(the PR's Auto-fix on, your session pushes the settled fixes itself: its Auto-push on too)."""
+    auto = autofix.active(config, repo_name, number)
+    return auto, auto and pushfixes.active(config, repo_name, number)
+
+
+def carried_text(config, repo_name, number):
+    """text(messages): the threads' messages for your side as one message (devtell.carried()), in the words of the
+    PR's switches."""
+    (auto, push), branch = switches(config, repo_name, number), selfreview.read(config, repo_name, number).get("branch")
+    return lambda messages: devtell.carried(repo_name, number, branch or "", messages, auto, push)
+
+
 def reachable(sessions):
     """The ticket's own session when Claude Code's messaging reaches it, else None (the hook's way, at its next
     prompt). sessions: ticket_sessions()'s."""
@@ -175,11 +191,18 @@ def held(tell):
     return (tell.get("told") or {}).get("status") == "failed"
 
 
-def your_side(config, repo_name, number, to_you, now, sessions, send=None):
-    """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed. Returns (what to
-    log, True when its messages are passed: given, or nobody to take them; False when they wait: behind another
-    message, or its send failed)."""
+def your_side(config, repo_name, number, to_you, now, sessions, send=None, found=()):
+    """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed. First, the review's
+    answers to a reply of another session than the one told go back to it (bin/threadsender.py; found: Claude Code's
+    session list); one whose send failed goes with the rest. Returns (what to log, True when its messages are passed:
+    given, or nobody to take them; False when they wait: behind another message, or its send failed)."""
     tell = devtell.of(config, repo_name, number)
+    target = tellable(tell, sessions)
+    groups, rest = threadsender.split(to_you, found, tell, target)
+    if groups:
+        failed = threadsender.give(config, repo_name, number, groups, carried_text(config, repo_name, number), target,
+                                   send)
+        to_you = [one for one in to_you if one in rest or one in failed]
     planned = plan(config, repo_name, number, tell, to_you, sessions)
     settles = {planned[3]} if planned else {"findings", "owed"}
     if "findings" in settles and tell.get("findings"):
@@ -225,8 +248,9 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
                 prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: your session's message did not reach the "
                                f"review: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                                state_dir=state_dir, repo=repo_name)
-        there = ticket_sessions(config, repo_name, number, presence.sessions() if found is None else found, look)
-        lines, passed = your_side(config, repo_name, number, to_you, now, there, send)
+        found = presence.sessions() if found is None else found
+        there = ticket_sessions(config, repo_name, number, found, look)
+        lines, passed = your_side(config, repo_name, number, to_you, now, there, send, found)
         if passed and not stuck:
             thread.given(state_dir, repo_name, number, thread.YOU, end)
         return said + lines

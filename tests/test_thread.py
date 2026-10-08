@@ -52,8 +52,8 @@ class Threads(unittest.TestCase):
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump(self.review, out)
 
-    def reply(self, ids, text, sender=thread.YOU, at=T0, diff=None):
-        return threadreply.reply(self.config, "api", 199, ids, text, sender, at, diff)
+    def reply(self, ids, text, sender=thread.YOU, at=T0, diff=None, session=None):
+        return threadreply.reply(self.config, "api", 199, ids, text, sender, at, diff, session)
 
     def main(self, *args, window=""):
         """The command as a session runs it: (its exit code, what it printed, the carries it started)."""
@@ -107,6 +107,30 @@ class Threads(unittest.TestCase):
         devtell.change(self.config, "api", 199, {"told": {"session": "id-API-12", "name": "API-12", "status": "sent"}})
         self.reply("f1", "why?")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199))["f1"][0]["who"], "API-12")
+
+    def test_your_sides_reply_names_the_session_it_runs_in_and_the_answer_goes_back_to_it(self):
+        """2026-10-08: the card named the session told, not the one that sent the reply."""
+        devtell.change(self.config, "api", 199, {"told": {"session": "id-API-12", "name": "API-12", "status": "sent"}})
+        ran_in = mock.patch.object(threadreply.caller, "who")
+        with ran_in as who:
+            who.return_value = {"session": "id-API-7", "name": "API-7"}
+            self.main("api", "199", "f1", "why?")
+            who.return_value = {"session": "id-API-3", "name": ""}
+            self.main("api", "199", "f1", "and this?")
+            who.return_value = None
+            self.main("api", "199", "f1", "fine")
+            thread.release(self.config["state_dir"], "api", 199)
+            who.reset_mock()
+            self.main("api", "199", "f1", "it loops", window="pr-watch-api-199")
+            who.assert_not_called()                       # the review's window: the review's answer
+        log = thread.of(self.config["state_dir"], "api", 199)["log"]
+        self.assertEqual([(one["who"], one.get("session"), one.get("for")) for one in log],
+                         [("API-7", "id-API-7", None), ("an unnamed session", "id-API-3", None),
+                          ("API-12", None, None), ("review", None, None)],
+                         "no sender known: as before, and so its answer goes as before")
+        self.reply("f1", "why?", session={"session": "id-API-7", "name": "API-7"})
+        self.reply("f1", "it loops", thread.REVIEW)
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"][-1]["for"], "id-API-7")
 
     def test_the_command_is_pr_watchs_ctl_and_the_review_is_told_it_too(self):
         with open(os.path.join(REPO, "bin", "pr-watch-ctl.sh")) as source:

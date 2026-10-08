@@ -13,8 +13,10 @@ ids: the findings it is about; kind: REPLY (said with the reply command: shown u
 private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the person, or the person's pick:
 bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on: bin/teamcarry.py), CHECK (a
 failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py); who: the name the card
-shows for its sender, the session that ran the command (bin/caller.py). What your session answered per item beside
-its replies: answers.py."""
+shows for its sender, the session that ran the command (bin/caller.py). A reply of your side keeps "session", the id
+of that session when known; the review's answer to it keeps that id as "for" (asker()), and "went" once it went to
+that session (bin/threadsender.py): due() passes it. What your session answered per item beside its replies:
+answers.py."""
 import json
 import os
 import re
@@ -83,15 +85,27 @@ def stamp(moment):
 
 # ---------- what is said ----------
 
-def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None, diff=""):
-    """One message at the end of the PR's threads, with the diff it came with (kept apart from its text); returns
-    it."""
+def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None, diff="", session="",
+        goes_to=""):
+    """One message at the end of the PR's threads, with the diff it came with (kept apart from its text), the session
+    that sent it and the one its answer goes to, when known; returns it."""
     message = {"at": stamp(at), "from": sender, "to": to, "ids": [str(one) for one in ids], "text": str(text).strip(),
                "kind": kind, "who": who or sender}
     if str(diff or "").strip():
         message["diff"] = str(diff).strip("\n")
+    message.update({key: value for key, value in (("session", session), ("for", goes_to)) if value})
     change(state_dir, repo_name, number, lambda entry: entry.setdefault("log", []).append(message))
     return message
+
+
+def asker(entry, ids):
+    """The session id kept on your side's last reply that names one of `ids`: the review's answer goes back to it.
+    None when that reply came from a session not known, or there is none."""
+    last = None
+    for message in entry.get("log") or []:
+        if message.get("kind") == REPLY and message.get("from") == YOU and set(message.get("ids") or []) & set(ids):
+            last = message
+    return (last or {}).get("session") or None
 
 
 def asks(text):
@@ -126,10 +140,21 @@ def waiting(entry):
 # ---------- what goes to each side ----------
 
 def due(entry, side):
-    """(the messages to `side` not given to it yet, where they end): the run gives them, then given() moves past."""
+    """(the messages to `side` not given to it yet, where they end): the run gives them, then given() moves past. One
+    that went to the session it answers (went()) is not given again."""
     log = entry.get("log") or []
     start = (entry.get("given") or {}).get(side, 0)
-    return [message for message in log[start:] if message.get("to") == side], len(log)
+    return [message for message in log[start:] if message.get("to") == side and not message.get("went")], len(log)
+
+
+def went(state_dir, repo_name, number, messages):
+    """These messages (due()'s) went to the session whose reply they answer: due() passes them from now on."""
+    def mark(entry):
+        for message in entry.get("log") or []:
+            if message in messages:
+                message["went"] = True
+    if messages:
+        change(state_dir, repo_name, number, mark)
 
 
 def given(state_dir, repo_name, number, side, upto):

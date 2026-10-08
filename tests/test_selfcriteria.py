@@ -1,7 +1,8 @@
 """The first private review goes through the ticket criterion by criterion, critical first (bin/selfcriteria.py): the
 prompt asks for the table and the severities, self-start says how to fetch the ticket (or prints the earlier table),
 the record keeps the table and each finding's severity, a criterion partly met or missed is a critical finding, and the
-pass may print the ticket but never write it into a file. The maintainer: "I would hope all the critical issues related
+pass may print the ticket but never write it into a file; a wait for another service is a heads-up in the skill, never
+"Do not merge". The maintainer: "I would hope all the critical issues related
 to the ticket would be caught in the first review run". No sandbox: plain functions, a temporary folder."""
 import fnmatch
 import os
@@ -200,6 +201,20 @@ class Tools(unittest.TestCase):
                 self.assertTrue(refused(f"{start} ABC-7 /tmp/ticket.xml"), "a second argument writes a file")
         for command in ("~/.claude/skills/jira-ticket/jira-sync.sh ABC-7", "~/.claude/skills/jira-ticket/jira-comment.py x ABC-7 f"):
             self.assertFalse(allowed(command), command)
+
+
+class Skill(unittest.TestCase):
+
+    def test_waiting_for_another_service_is_a_heads_up_and_do_not_merge_only_for_what_the_merge_breaks(self):
+        """The maintainer: "not a hard blocker, just an inter service communication hiccup"."""
+        with open(os.path.join(REPO, "skills", "pr-review", "SKILL.md")) as source:
+            skill = " ".join(source.read().split())
+        private = skill[skill.index("## Private mode"):skill.index("## The review advises")]
+        self.assertIn('**Another service is a heads-up, never "Do not merge".**', private)
+        self.assertIn("say it once as a heads-up in the summary", private)
+        self.assertIn('Never as a finding (an open finding holds Merge), never as "Do not merge" or "merge after": the '
+                      "merge breaks nothing here", private)
+        self.assertIn('"Do not merge" stays for what the merge itself breaks: the build, data, a contract.', private)
 
 
 if __name__ == "__main__":

@@ -107,6 +107,13 @@ user is leaving themselves comments".
   tests or the merge risk. Style, formatting, naming and wording are not findings at all ("What to raise", §4).
   Why: the maintainer, "I would hope all the critical issues related to the ticket would be caught in the first
   review run": a criterion's gap on a PR of theirs came on the 4th pass.
+- **Another service is a heads-up, never "Do not merge".** When the PR works only once another service ships its
+  part (it sends a field, it reads the message), say it once as a heads-up in the summary: which service must ship
+  what. Never as a finding (an open finding holds Merge), never as "Do not merge" or "merge after": the merge breaks
+  nothing here, and where a merge to main deploys by itself, holding it holds the deploy for nothing. "Do not
+  merge" stays for what the merge itself breaks: the build, data, a contract.
+  Why: the maintainer, 2026-10-03, after a private review turned "deploy after the other service sends `result`"
+  into "Do not merge before": "not a hard blocker, just an inter service communication hiccup".
 - **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
 
 ```json

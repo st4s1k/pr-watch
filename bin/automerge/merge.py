@@ -5,7 +5,8 @@ A PR of yours into the repo's main branch with nothing to wait for (rules.py) is
 GitHub's own auto-merge: the repo's branch rules still decide. A merge GitHub refuses is kept with its answer (the
 card says it) and tried again at the next check, once; a new head starts again. A failure that is not GitHub's
 answer (the network, GitHub down, the rate limit, the login) counts no try: it goes up as the step's error and the
-next check tries again. A merge is one line in actions.log (Activity: "merged #73 · squash") and one notification."""
+next check tries again. A merge is one line in actions.log (Activity: "merged #73 · squash") and one notification.
+One merge per repo at a check: main moved, so the others wait for the next check, which compares them with it."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -79,4 +80,5 @@ def run(host, config, repo, prs, main):
         host.log(state_dir, lines[-1])
         host.notify(config, f"{repo['name']}: merged #{pr['number']} · {how}", url=pr.get("url"),
                     group=f"pr-watch-merge {key}", subtitle=pr.get("title"))
+        break                                          # main moved: the others are compared with it at the next check
     return lines

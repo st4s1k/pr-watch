@@ -377,11 +377,17 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
 
 - **Only into main.** A PR into another branch is never merged; its card says *"not merged: its base is
   feature/x"*.
+- **Only when current with main.** Where the repo has a Stale main check, that check says it. Where it has none, a PR
+  behind main waits (*"waits: behind main"*) until its branch is updated, then for green checks on the new head. A
+  PR that removes a method can break main with no conflict, when a PR merged before it still calls that method. So
+  one PR merges per repo at a check; the others wait for the next one.
 - **What the card says**, while Merge is on: a green *"merges when approved and green"* when nothing waits, or the
   first thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open
   findings"*, *"waits for your call"*, *"waits for 1 open comment"*, *"waits: changes requested"*, *"waits for an
-  approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits: a check
-  failed"*, *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for GitHub to check it merges"*.
+  approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits: behind
+  main"*, *"waits: a check failed"*, *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
+  compare with main"* (no Stale main check, and PR Watch could not compare it with main yet), *"waits for GitHub
+  to check it merges"*.
 - **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next
   check"*), and is tried again at the next check, once; then it waits for a push.
 - **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.

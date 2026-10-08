@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Merge merges only a PR that is current with main, and another service's wait is a heads-up
+- **Changed** Merge now merges a PR of yours only when it is current with main. In a repo without a Stale main
+  check, a PR behind main waits, and its card says `waits: behind main`. After you update the branch, it waits for
+  green checks on the new head. A PR that removes a method can break main with no conflict, because an earlier
+  merge may still call it.
+- **Added** While PR Watch cannot yet compare a PR with main, its card says `waits for a compare with main`, and
+  Merge waits too.
+- **Changed** Merge now merges one PR per repo at a check. The others wait for the next check, which compares them
+  with the new main.
+- **Changed** The private review of your PR no longer says `Do not merge` when the PR needs another service to ship
+  first. It says this once, as a heads-up in its summary. `Do not merge` stays for what the merge itself breaks, such
+  as the build, data or a contract.
+
 ## v1.109.0 · 2026-10-08
 
 ### Auto-push: your session pushes the settled fixes its own way

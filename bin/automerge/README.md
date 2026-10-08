@@ -7,6 +7,13 @@ no private review running or queued), is merged with `gh pr merge --<method> --m
 The method is Settings → My PRs (`auto_merge.method`: squash by default, merge or rebase). Never `--admin`, never
 GitHub's own auto-merge: the repo's branch rules still decide. A PR into another branch is never merged.
 
+Only a head that is current with main merges. Where the repo has a Stale main check, that check says it. Where it has
+none, the check's compare with main does: a PR behind main waits ("waits: behind main"), and one not compared yet
+waits too ("waits for a compare with main"). After the branch is updated, its new head waits for its own green
+checks. A PR that removes a method can break main with no conflict, when a PR merged before it still calls that
+method. So one PR merges per repo at a check: main moved, and the others wait for the next check, which compares them
+with it.
+
 A merge GitHub refuses is kept with its answer, shown on the card in amber, and tried again at the next check, once;
 a new head starts again. A failure that is not GitHub's answer (the network, GitHub down, the rate limit, the login)
 counts no try: it goes up as the step's error and the next check tries again. A merge is one line in actions.log

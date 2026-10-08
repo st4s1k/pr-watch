@@ -1,7 +1,7 @@
 """Merge in the watcher's check (bin/minesteps.py, bin/automerge/): a PR of yours into main, approved and green, is
 merged by the check with gh pr merge and the method set, once; one into another branch, or waiting for an approval,
-is left alone; a merge GitHub refuses is kept with its answer and tried again at the next check, once. Against the
-fake gh."""
+is left alone, as is one behind main in a repo without a Stale main check; a merge GitHub refuses is kept with its
+answer and tried again at the next check, once. Against the fake gh."""
 import json
 import os
 import shutil
@@ -68,6 +68,13 @@ class MergeStep(unittest.TestCase):
                 self.cycle()
                 self.assertEqual(self.merges(), [])
 
+    def test_a_pr_behind_main_in_a_repo_without_stale_main_is_never_merged(self):
+        """api has no Stale main check: the check's compare says #199 lacks 2 of main's commits. A PR that removes a
+        method breaks main with no conflict when one merged before it still calls that method."""
+        self.box.repo("acme/api", lambda d: d.update(behind={HEAD: 2}))
+        self.cycle()
+        self.assertEqual((self.merges(), self.tries()), ([], {}))
+
     def test_a_pr_with_a_red_check_is_never_merged(self):
         """Its own sandbox: the checks of your PRs are read again only when the PR moves."""
         self.box.repo("acme/api", lambda d: d["runs"].update({HEAD: [dict(GREEN[0], conclusion="failure")]}))
@@ -125,6 +132,14 @@ class Facts(unittest.TestCase):
     def test_an_edit_of_the_title_or_description_keeps_them(self):
         edited = self.record("", textSeen="another hash", text="the hash it read")
         self.assertEqual(self.facts(edited)["findings"], 1)
+
+    def test_how_many_of_main_s_commits_its_head_lacks_from_the_compare_kept_with_the_card(self):
+        def behind(**card):
+            return self.of(dict({"number": 199, "head": HEAD}, **card), None, [], None, False, False)["behind"]
+        self.assertEqual(behind(compared={"tip": "a" * 40, "behind": 2, "base": "b" * 40}), 2)
+        self.assertEqual(behind(compared={"tip": "a" * 40, "behind": 0, "base": "a" * 40}), 0)
+        self.assertIsNone(behind(compared=None), "the check could not compare it: not known")
+        self.assertIsNone(behind(), "a card from before the compare was kept")
 
     def test_a_review_of_an_earlier_head_with_some_left_open_is_stale(self):
         self.assertEqual(self.facts(self.record("", head="0" * 40)), {"findings": 0, "local": 0, "stale": True})

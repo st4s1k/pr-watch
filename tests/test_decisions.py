@@ -639,6 +639,37 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertEqual(self.tables(body)["2. Ticket"], [("read the diff", "to see what changed", 1)])
         self.assertIn("<b>2. Ticket</b> · $\\color{green}{\\textsf{done, 1 action}}$", body)
 
+    def test_a_command_nothing_describes_is_no_row_and_not_counted(self):
+        """A command with no description and no known pattern said only "ran a command". The maintainer: "no command
+        given, no reason given, then what's the informational value?" It is left out, as a refused call; every row
+        with words stays."""
+        calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}),
+                 ("Bash", {"command": "ls src"}),
+                 ("Bash", {"command": "cat a", "description": "Read the handler — to see the codes"})]
+        session, status = self.pass_log(calls, {2: 1})
+        body = status_body(status, session, final=True)
+        self.assertEqual(self.tables(body)["2. Ticket"], [("read the handler", "to see the codes", 1)])
+        self.assertIn("<b>2. Ticket</b> · $\\color{green}{\\textsf{done, 1 action}}$", body)
+        self.assertNotIn("ran a command", body)
+
+    def test_a_step_of_only_commands_nothing_describes_shows_as_an_empty_step(self):
+        """Its rows gone, a step reads as one with no calls at all: no table, "done, 0 actions". Beside bookkeeping,
+        only the bookkeeping row is left, with no Why column."""
+        start = ("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"})
+        bare = [("Bash", {"command": "ls src"}), ("Bash", {"command": "wc -l a b"})]
+        status_file = ("Bash", {"command": "rm /x/status"})
+        handler = ("Bash", {"command": "cat a", "description": "Read the handler — to see the codes"})
+        session, status = self.pass_log([start, *bare, status_file, *bare, handler], {2: 1, 3: 4, 4: 6})
+        body = status_body(status, session, final=True)
+        tables = self.tables(body)
+        self.assertEqual(tables["2. Ticket"], [("pr-watch bookkeeping (status)", None, 1)], "no Why column")
+        self.assertNotIn("3. Code", tables, "no rows: no table")
+        self.assertEqual(tables["4. Find"], [("read the handler", "to see the codes", 1)])
+        session, status = self.pass_log([start, status_file, handler], {2: 1, 3: 2, 4: 2})
+        empty = status_body(status, session, final=True)
+        self.assertIn("done, 0 actions", empty)
+        self.assertEqual(body.split("\n", 1)[1], empty.split("\n", 1)[1], "as a step the review never called in")
+
     def test_without_saved_step_starts_no_counts_are_made_up(self):
         """The loop never saved where each step began (or saved it for another log): the steps say "done", with no
         count, and no list; the session's own --final in the log is no earlier pass."""

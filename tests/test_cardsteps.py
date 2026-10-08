@@ -53,17 +53,58 @@ class Steps(unittest.TestCase):
 
     def test_the_rows_are_the_locks_and_add_up_to_each_steps_count(self):
         code = [("read", "read `a.py`", "to see it"), ("read", "read `a.py`", "to see it"),
-                (reviewactions.BOOK, "lock", reviewactions.BOOK_WHY), ("check", "ran a command", "")]
+                (reviewactions.BOOK, "lock", reviewactions.BOOK_WHY), ("check", "read the CI checks", "")]
         steps = {1: [(reviewactions.BOOK, "start of pass", reviewactions.BOOK_WHY)], 3: code}
         self.assertEqual(reviewactions.card_did(steps), [
             ["Lock", "pr-watch bookkeeping (start of pass)", reviewactions.BOOK_WHY, 1],
-            ["Code", "read `a.py`", "to see it", 2], ["Code", "ran a command", "", 1],
+            ["Code", "read `a.py`", "to see it", 2], ["Code", "read the CI checks", "", 1],
             ["Code", "pr-watch bookkeeping (lock)", reviewactions.BOOK_WHY, 1]])
         self.assertEqual(reviewactions.counts(steps), {1: 1, 3: 4})
         many = [("read", f"read {number}", "") for number in range(5)]
         self.assertEqual(reviewactions.action_rows(many, 3), [("read 0", "", 1), ("read 1", "", 1),
                                                                ("and 3 more", "…", 3)])
         self.assertEqual(reviewactions.actions_table(code, 15).splitlines()[0], "| What it did | Why | × |")
+
+    def test_a_command_nothing_describes_is_no_row_on_the_card_and_not_counted(self):
+        """The card's rows are the lock's: a command with no description and no known pattern (it said only "ran a
+        command") is left out, as a refused call; a step left with none counts 0."""
+        calls = [("Bash", {"command": "'/x/bin/watch-prs.py' start-pass api 7 s1"}, "", "t0"),
+                 ("Bash", {"command": "ls src"}, "", "t1"),
+                 ("Bash", {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"}, "",
+                  "t2"),
+                 ("Bash", {"command": "wc -l a b"}, "", "t3")]
+        steps = reviewactions.per_step(calls, {2: 1, 3: 3})
+        self.assertEqual(reviewactions.card_did(steps), [
+            ["Lock", "pr-watch bookkeeping (start of pass)", reviewactions.BOOK_WHY, 1],
+            ["Ticket", "read the diff", "to see what changed", 1]])
+        self.assertEqual(reviewactions.counts(steps), {1: 1, 2: 1, 3: 0})
+        self.assertIsNone(reviewactions.action("Bash", {"command": "ls src"}, set()))
+
+    def test_pr_watchs_own_scripts_keep_a_row_in_fixed_words(self):
+        """pr-watch's own scripts run with no description (background.py OWN_STEPS): each has fixed words, so leaving
+        out what has nothing to say never drops a reference read or a reply."""
+        app = "'/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/"
+        book = lambda what: (reviewactions.BOOK, what, reviewactions.BOOK_WHY)
+        read, reply = ("read", "read the reference repos", ""), ("post", "reply on a finding's thread", "")
+        for command, row in ((f"{app}refs.py' grep -n -e retry-policy architecture", read),
+                             (f"{app}refs.py' sync", read),
+                             (f"{app}threadreply.py' api 7 f1 'fixed in 3a4b'", reply),
+                             (f"{app}pr-watch-ctl.sh' reply api 7 f1 'fixed'", reply),
+                             (f"{app}selfmark.py' api 7 f1 done 'fixed'", book("findings")),
+                             (f"{app}settlefinding.py' api 7 f1 agreed 'a null check'", book("findings")),
+                             (f"{app}threadread.py' api 7", book("findings")),
+                             (f"{app}localreview.py' read api 7", book("findings")),
+                             (f"{app}pr-watch-ctl.sh' report 'the push failed'", book("session"))):
+            with self.subTest(command=command):
+                self.assertEqual(reviewactions.action("Bash", {"command": command}, set()), row)
+        said = {"command": f"{app}refs.py' grep -n -e retry-policy architecture",
+                "description": "Search the platform repo for the retry policy — to check the retry limit"}
+        self.assertEqual(reviewactions.action("Bash", said, set()),
+                         ("check", "search the platform repo for the retry policy", "to check the retry limit"),
+                         "a reference read the session described keeps its words")
+        for command in ("cat refs.py", "cat src/prefs.py", "pr-watch-ctl.sh  reply"):
+            with self.subTest(command=command):
+                self.assertNotIn(reviewactions.action("Bash", {"command": command}, set()), (read, book("session")))
 
 
 class Card(unittest.TestCase):

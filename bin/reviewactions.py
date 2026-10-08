@@ -145,13 +145,18 @@ def posted(command):
 def action(name, given, roots):
     """(kind, what it did, why) for one tool call; the why is "" when nothing says it. Kinds: read, search, check,
     post, helper, ticket, and BOOK for pr-watch's own bookkeeping (setup lookups, claim, lock, status, review notes,
-    end of pass)."""
-    kind, what, *why = act(name, given, roots)
+    end of pass). None for a call with nothing to say: no row."""
+    found = act(name, given, roots)
+    if found is None:
+        return None
+    kind, what, *why = found
     return kind, what, BOOK_WHY if kind == BOOK else (why[0] if why else "")
 
 
 def act(name, given, roots):
-    """(kind, what it did) or (kind, what it did, why) for one tool call."""
+    """(kind, what it did) or (kind, what it did, why) for one tool call; None for a command with no description and
+    no known pattern: nothing to say. pr-watch's own scripts (background.py OWN_STEPS) need no description: fixed
+    words."""
     if name in ("Read", "NotebookRead"):
         path = str(given.get("file_path") or given.get("notebook_path") or "")
         key = TICKET_FILE.search(path)
@@ -193,11 +198,15 @@ def act(name, given, roots):
                           (r"watch-prs\.py['\"]?\s+(?:hide|tidy)\b|/dismissals|minimizeComment|REQUEST_CHANGES",
                            "lock"),
                           (r"review-status\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
-                          (r"config\.sh|gh\s+repo\s+view|gh\s+auth\b", "setup")):
+                          (r"config\.sh|gh\s+repo\s+view|gh\s+auth\b", "setup"),
+                          (r"\b(?:selfmark|settlefinding|threadread|localreview)\.py['\"]?\s", "findings"),
+                          (r"pr-watch-ctl\.sh['\"]?\s+(?!reply\b)\S", "session")):
         if re.search(pattern, command):
             return BOOK, what
     if re.search(r"watch-prs\.py['\"]?\s+threads\b", command):
         return "check", "read the review threads"
+    if re.search(r"\bthreadreply\.py['\"]?\s|pr-watch-ctl\.sh['\"]?\s+reply\b", command):
+        return "post", "reply on a finding's thread"
     if re.search(r"watch-prs\.py['\"]?\s+resolve\b", command) or prwatch.gh_writes(command):
         return "post", posted(command) or "post on the PR"
     if said and FINDING_CHECK.search(said):
@@ -208,7 +217,9 @@ def act(name, given, roots):
         return "check", "read the diff"
     if "gh pr checks" in command:
         return "check", "read the CI checks"
-    return "check", "ran a command"
+    if re.search(r"\brefs\.py['\"]?\s+(?:sync|status|ls|show|grep|permalink)\b", command):
+        return "read", "read the reference repos"
+    return None
 
 
 def pass_start(calls, before):
@@ -231,8 +242,8 @@ def pass_start(calls, before):
 
 def per_step(calls, starts, refused=()):
     """{step: [(kind, what it did, why)]}: each call in the step it happened in, but the `refused` ones (they never
-    ran). Step 1 begins where the pass did (the loop starts after the lock, so it never saw step 1 begin); a call in a
-    step the status never named counts in the step before it."""
+    ran) and those with nothing to say (action() is None). Step 1 begins where the pass did (the loop starts after the
+    lock, so it never saw step 1 begin); a call in a step the status never named counts in the step before it."""
     begins = dict(starts)
     begins[1] = pass_start(calls, min(begins.values(), default=len(calls)))
     order = sorted(begins)
@@ -242,7 +253,9 @@ def per_step(calls, starts, refused=()):
         if index < begins[1] or key in refused:
             continue
         step = max(number for number in order if index >= begins[number] or number == 1)
-        steps[step].append(action(name, given, roots))
+        done = action(name, given, roots)
+        if done:
+            steps[step].append(done)
     if not steps[1]:
         del steps[1]                        # no claim or lock in the log before the loop: step 1 is not known
     return steps

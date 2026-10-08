@@ -83,6 +83,10 @@ check's end kept): the page knows a check runs and what it met.
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (core.github.OUT_OF_REACH). The next check tries again.
+No network is a pause (bin/netpause/): the first failure that cannot reach GitHub (or Claude) pauses PR Watch. The
+check stops there: the other repos, the steps after the reads, the update step and the background starts wait. While
+paused, a start runs only the health check (bin/healthcheck.py), every 30 s; green ends the pause, and a check starts
+at once. health.json "paused": {since, waitingFor} while paused, else null.
 A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: one actions.log line and one
 errors.log record (failed(), failure_line(), log_recoveries()); none after an update swapped the code (codeswap).
 Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
@@ -90,7 +94,6 @@ Each change on GitHub is one line in actions.log ("api PR 77: released from the 
 import json
 import os
 import re
-import subprocess
 import sys
 import traceback
 from datetime import datetime, timezone
@@ -106,10 +109,12 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 import background  # noqa: E402
 import cardread  # noqa: E402
 import codeswap  # noqa: E402
+import healthcheck  # noqa: E402
 import mineevent  # noqa: E402
+from netpause import api as netpause  # noqa: E402
 import runlocks  # noqa: E402
 import startsoon  # noqa: E402
-import update  # noqa: E402
+import updatestep  # noqa: E402
 
 dry_run = os.environ.get("DRY_RUN") == "1"
 CONFIG = {}
@@ -127,7 +132,7 @@ LOGINS = {}                                            # host -> (login or None,
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
-PROBE_SECONDS = float(os.environ.get("PR_WATCH_PROBE_TIMEOUT") or 10)   # the first call to each host in a check
+PROBE_SECONDS = healthcheck.PROBE_SECONDS                # the first call to each host in a check
 REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one
                                                        # fails alone, the others are still checked
 
@@ -425,8 +430,13 @@ def write_health(started, running=False):
     finished = now()
     for name, entry in HEALTH["repos"].items():        # each repo's last good check: the Errors panel's Health
         entry["lastGoodAt"] = finished if entry.get("ok") else (HEALTH["previous"].get(name) or {}).get("lastGoodAt")
-    data = {"startedAt": started, "finishedAt": finished, "repos": HEALTH["repos"], "logins": HEALTH["logins"],
-            "failing": HEALTH["failing"], "lastGoodAt": finished if good else previous.get("lastGoodAt"),
+    paused = netpause.current(STATE)                   # the repos it did not read keep the last check's entries
+    unread = {repo["name"] for repo in CONFIG["repos"]} - set(HEALTH["repos"]) if paused else set()
+    kept = {key: entry for key, entry in HEALTH["was_failing"].items() if key.split(" ", 1)[0] in unread}
+    data = {"startedAt": started, "finishedAt": finished, "logins": HEALTH["logins"], "paused": paused,
+            "repos": dict({name: entry for name, entry in (previous.get("repos") or {}).items() if name in unread},
+                          **HEALTH["repos"]),
+            "failing": dict(kept, **HEALTH["failing"]), "lastGoodAt": finished if good else previous.get("lastGoodAt"),
             "badSince": None if good else (previous.get("badSince") or started), "unreachable": unreachable}
     if dry_run:
         print("HEALTH " + json.dumps({k: data[k] for k in ("lastGoodAt", "badSince")}) + " "
@@ -463,6 +473,8 @@ def main():
     if not dry_run:                                    # launchd runs this: the watcher is loaded again
         prwatch.recovered("background job", "The watcher is not loaded", state_dir=STATE, prefix=True)
         prwatch.scripts_back(STATE)                    # and its scripts are there (again)
+    if not dry_run and healthcheck.still_paused(CONFIG):   # no network: the health check every 30 s, nothing else
+        return
     asked = not dry_run and check_now()                # a dry run is by hand: it leaves Check now's flag alone
     if not (prwatch.check_interval_now(CONFIG) or asked or dry_run) or slow_idle(asked):
         # A start in Manual that Check now did not ask for, or one outside the working hours between two slow
@@ -545,6 +557,8 @@ def check_prs():
     probe_hosts()
     write_health(started, running=True)
     for repo in CONFIG["repos"]:                       # one failing repo must not stop the others
+        if netpause.on(STATE):                         # no network: the other repos wait for the pause's end
+            break
         HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
                                          "failures": 0}
         try:
@@ -570,8 +584,9 @@ def check_prs():
             failed(repo, "login", failure)
         write_health(started, running=True)
     if not dry_run:                                    # whole, once every repo was read: the page draws them
-        cardread.save(CONFIG, CARDS, {name: entry.get("error") for name, entry in HEALTH["repos"].items()})
-    if not dry_run and not off_meanwhile():
+        unread = dict.fromkeys((repo["name"] for repo in CONFIG["repos"]), "paused: no network")   # after a pause
+        cardread.save(CONFIG, CARDS, dict(unread, **{name: entry.get("error") for name, entry in HEALTH["repos"].items()}))
+    if not dry_run and not off_meanwhile() and not netpause.on(STATE):
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_short_looks()
@@ -631,7 +646,7 @@ def run_background(current):
 def run_short_looks():
     """The short passes' looks (bin/shortlooks.py), after the check's reads and before the review starts: the conflict
     check and the failing checks. Not shut down."""
-    if dry_run or off_meanwhile():
+    if dry_run or off_meanwhile() or netpause.on(STATE):   # no network: they wait for the pause's end
         return
     import shortlooks                                  # loaded only by this step
     prs = {repo["name"]: CONFLICTS.get(repo["name"], (repo, []))[1] for repo in CONFIG["repos"]}
@@ -641,83 +656,14 @@ def run_short_looks():
 
 def run_mine_steps():
     """Step 5: your own PRs' automatic steps, Auto-rebase then Merge (bin/minesteps.py). Never stops the cycle."""
-    if not dry_run:
+    if not dry_run and not netpause.on(STATE):         # no network: they wait for the pause's end
         import minesteps                               # loaded only by this step
         minesteps.run(CONFIG, REBASE, RAN_OK, FULL_LIST, off_meanwhile, codeswap.end_if_swapped)
 
 
 def check_for_update():
-    """Step 3: a look for a new release when one is due (the full look every update_check_interval, a failed one
-    again after 30 min; between two, the quick look every few minutes, which runs the full look at once when the
-    release list changed), then the announcement of a new release, also of one the dashboard found when it started.
-    Never raises. Shut down meanwhile: none (off: no updates)."""
-    if prwatch.off_state(CONFIG) and not dry_run:
-        return
-    try:
-        quick = prwatch.release_look_due(CONFIG)
-        if quick and not dry_run:
-            mark(prwatch.LOOK_FILE, prwatch.clock().strftime(prwatch.STAMP))
-        info = update.check(CONFIG, write=not dry_run) if update.due(CONFIG) else \
-            quick and update.quick_check(CONFIG, write=not dry_run)
-        if info:
-            if dry_run:
-                print(f"UPDATE checked: {info.get('version')}, newest release {info.get('newVersion')}, behind "
-                      f"{info.get('behind')}, ahead {info.get('ahead')}, error {info.get('error')}")
-        else:
-            info = update.read_state(CONFIG)
-            if dry_run:
-                print("UPDATE not due (update_check_interval "
-                      f"{CONFIG.get('update_check_interval')} s, last check {info.get('checkedAt')})")
-            if not waiting(info):
-                return
-            info = update.status(CONFIG)               # the local part now: a pull by hand since then ends it
-        if not waiting(info):
-            return
-        release = info["newVersion"]
-        if CONFIG.get("auto_update"):                  # update.py auto sends the one notification, or says on the
-            run_auto_update()                          # Update button why not now (tried again at the next look)
-            return
-        if info.get("notified") != release and not prwatch.after_hours(CONFIG):   # else when the hours start
-            line = f"pr-watch update available: {release}"
-            if dry_run:
-                print(f"EVENT {line}")
-            else:
-                append("events.log", line)
-                update.remember(CONFIG, notified=release)
-            notify(f"Update available: {release}", group="pr-watch-update",
-                   subtitle="Open the dashboard to read what changed")
-    except Exception as failure:                       # an update problem must never break the PR checks
-        codeswap.end_if_swapped()
-        if dry_run:
-            print(f"UPDATE failed: {failure}")
-        else:
-            prwatch.report("updates", "error", f"Update check failed: {failure}", detail=traceback.format_exc(),
-                           fix_hint="It is tried again at the next update check.", state_dir=STATE)
-
-
-def waiting(info):
-    """True when a look found a release newer than this copy that is not done with yet: with auto_update, not
-    tried by the automatic update (one that waits is tried at each look); without, not notified."""
-    release = info.get("newVersion")
-    return bool(info.get("behind") and release) and \
-        info.get("autoTried" if CONFIG.get("auto_update") else "notified") != release
-
-
-def run_auto_update():
-    """update.py auto in its own session: reloading this LaunchAgent (a changed plist) stops this process,
-    not the update. It says how it went itself (a notification, update.json, errors.log)."""
-    if dry_run:
-        print("UPDATE auto: would run update.py auto (same safe path as the Update button)")
-        return
-    err = ""
-    try:
-        child = subprocess.Popen([sys.executable, os.path.join(HERE, "update.py"), "auto"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, text=True, start_new_session=True)
-        out, err = child.communicate(timeout=300)
-        json.loads(out.strip().splitlines()[-1])        # its answer; none when it broke
-    except Exception as failure:                       # never break the PR checks
-        prwatch.report("updates", "error", f"Automatic update failed: {failure}", detail=err or traceback.format_exc(),
-                       fix_hint="Use Update on the dashboard: it says what stands in the way.", state_dir=STATE)
+    """Step 3 (bin/updatestep.py). Never raises; none while shut down or paused for the network."""
+    updatestep.run(CONFIG, notify, append, mark, dry_run)
 
 
 if __name__ == "__main__":

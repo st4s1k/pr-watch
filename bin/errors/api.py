@@ -19,6 +19,7 @@ HISTORY_FILE, HISTORY_FIELDS, history_path = history.HISTORY_FILE, history.FIELD
 SCRIPTS_GONE = model.SCRIPTS_GONE                     # the LaunchAgent's guard writes this record itself
 # the model: on the host it was registered with
 acknowledge, announce_recovered, scripts_back = model.acknowledge, model.announce_recovered, model.scripts_back
+recovered_if = model.recovered_if                     # open records picked by what they say
 
 
 def register(host):

@@ -24,7 +24,7 @@ def bare(**services):
 class Host(unittest.TestCase):
 
     def test_the_hook_points_are_the_written_ones(self):
-        self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "pr.changed", "routes", "settings"])
+        self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "errors.held", "pr.changed", "routes", "settings"])
         with self.assertRaisesRegex(KeyError, "no hook point 'cards'"):
             bare().on("cards", print)
         with self.assertRaisesRegex(KeyError, "the points are check, pr.changed"):

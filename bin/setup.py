@@ -52,7 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import background, busyfront  # noqa: E402,E401
-from automerge import api as automerge  # noqa: E402
+import automerge.api as automerge, netpause.api as netpause  # noqa: E402,E401
 import claudelogin  # noqa: E402
 import prwatch  # noqa: E402
 from listrules import HOST_OK, NAME_OK, REPO_OK, ROW_RULES, one_of, repo_problem, review_rules  # noqa: E402,F401
@@ -699,10 +699,9 @@ def watcher_line(config, now):
     the working hours (unchecked_for); a check that runs now (it holds .pr-watchd.lock) is no stop, however long a slow
     GitHub makes it. A config.json it cannot read stops each check at its start: the Config line reports that. In
     the desktop app the LaunchAgent runs the app's own scripts; one that runs another copy (the checkout next to the
-    app, or the app next to this checkout) checks with that copy's settings: amber, and the dashboard's banner has
-    Run it from here, which moves it. Not loaded: Power on loads it. In Manual it starts every 5 min for the update step alone,
-    which checks nothing (its mark, .pr-watchd.update-step, is only for the update step): only a Check now that
-    started no check makes it late (manual_line)."""
+    app, or the app next to this checkout) checks with that copy's settings: amber, with Run it from here on the
+    banner. Not loaded: Power on loads it. Paused for the network: amber, said, no error. In Manual it starts every 5
+    min for the update step alone: only a Check now that started no check makes it late (manual_line)."""
     every = prwatch.interval_of(config)
     slow = every and prwatch.after_hours(config, now)      # outside the working hours: the slow check, or none
     every = prwatch.check_every(config, now) if slow else every
@@ -725,6 +724,8 @@ def watcher_line(config, now):
         return health_line("watcher", "Watcher", "red", "not loaded: nothing is checked",
                            "Press Power on. If it stays so: ⚙ Settings → Re-run setup → Install.",
                            ("critical", "Watcher: not loaded"))
+    if paused := netpause.current(config["state_dir"]):   # no network (bin/netpause/): a pause, said, never an error
+        return health_line("watcher", "Watcher", "amber", netpause.text(paused, now), netpause.HINT)
     if slow and not every:
         start = prwatch.working_hours(config, now.astimezone())["from"]
         return health_line("watcher", "Watcher", "green", f"after hours: no check until {start} · {since}")
@@ -850,7 +851,7 @@ def repo_lines(config, now):
             continue
         severity, hint, _ = prwatch.failure_advice(entry.get("error") or "", repo["host"])
         since = f" since {prwatch.when(entry['since'], now)}" if entry.get("since") else ""
-        lines.append(health_line(part, repo["name"], "amber" if severity == "warning" else "red",
+        lines.append(health_line(part, repo["name"], "amber" if severity in ("warning", "info") else "red",
                                  f"{entry.get('step') or 'check'} failing{since} ({good}): {entry.get('error')}", hint))
     return lines
 
@@ -1429,8 +1430,7 @@ def jira_test(site, email, token):
     """(ok, message): asks Jira who the token belongs to."""
     if not site.startswith("https://"):
         return False, "the site starts with https://"
-    request = urllib.request.Request(site.rstrip("/") + "/rest/api/3/myself", headers={
-        "Accept": "application/json",
+    request = urllib.request.Request(site.rstrip("/") + "/rest/api/3/myself", headers={"Accept": "application/json",
         "Authorization": "Basic " + b64encode(f"{email}:{token}".encode()).decode()})
     try:
         with urllib.request.urlopen(request, timeout=20) as answer:

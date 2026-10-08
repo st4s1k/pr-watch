@@ -1605,13 +1605,13 @@ class FailureLog(unittest.TestCase):
             f"2026-09-25T15:00:00Z api block still failing since 14:00 UTC: {down}",
             "2026-09-25T15:30:00Z api block recovered (failing since 14:00 UTC)",
             "2026-09-25T15:30:00Z api watch recovered (failing since 14:00 UTC)"])
-        [record] = prwatch.read_errors(self.state)      # the Mac cannot reach the host: one record for its steps
+        [record] = prwatch.read_errors(self.state)      # the Mac cannot reach the host: the pause's one record
         self.assertEqual(record["message"], "Can't reach github.com from this Mac · check the VPN or the network (api)")
         self.assertEqual((record["source"], record["severity"], record["count"], record["firstSeen"], record["lastSeen"],
                           record["recoveredAt"], record["link"]),
-                         ("network", "warning", 180, "2026-09-25T14:00:00Z", "2026-09-25T15:29:00Z", "2026-09-25T15:30:00Z",
-                          None))
-        self.assertEqual(record["detail"], f"acme/api on github.com, step block:\n{down}")
+                         ("network", "info", 1, "2026-09-25T14:00:00Z", "2026-09-25T14:00:00Z", "2026-09-25T15:30:00Z",
+                          None), "one per pause: the failures after the first are the pause, not more records")
+        self.assertEqual(record["detail"], f"acme/api on github.com, step watch:\n{down}")
 
     def sent(self):
         with open(NOTIFIED) as log:
@@ -1716,8 +1716,8 @@ class FailureLog(unittest.TestCase):
             unsure + "To get started with GitHub CLI, please run:  gh auth login")}
         self.assertEqual([(severity, link) for severity, _, link in advice.values()],
                          [("critical", None), ("critical", None), ("error", "https://github.com/acme/api"),
-                          ("warning", None), ("error", "https://github.com/acme/api"),   # the network: no status page
-                          ("warning", None), ("warning", "https://www.githubstatus.com"),
+                          ("info", None), ("error", "https://github.com/acme/api"),   # the network: a pause, no status page
+                          ("info", None), ("warning", "https://www.githubstatus.com"),
                           ("critical", None)])
         self.assertTrue(all(hint for _, hint, _ in advice.values()))
         self.assertEqual([hint.split(" to ")[0] for severity, hint, _ in advice.values() if severity == "critical"],

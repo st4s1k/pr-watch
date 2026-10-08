@@ -144,6 +144,19 @@ shipped is in `CHANGELOG.md`.
   again. A check that runs long says "Checking… slow".
   Why: the maintainer: "what is happening to the watcher, why is it stopped?"; with the VPN off every call waited
   ~2 min, one check took 20+ min, and the chip said Stopped while the watcher ran.
+- **No network is a pause, not errors.** The first failure of a check that can't reach GitHub (a timeout, DNS, a
+  refused or reset connection, an HTML page where JSON was due), or Claude's servers not answering a failed login
+  check, pauses PR Watch. Checks, reviews, rebases, Auto-fix sends and the update check wait. The update check's
+  failure alone pauses nothing: the releases' host need not be a repo's. One line says it: "Paused · can't reach
+  GitHub since 12:36". It is one info record per place, never a notification; no other failure that means the network
+  is written while paused. The health check asks every 30 s. Green (GitHub, and Claude's servers while it waits for
+  them) ends the pause, closes those records and starts a check at once. A review the drop cut off is paused as Pause
+  pauses one and goes on first, in its own session; its lock on others' PRs says "paused: no network". Time the Mac
+  sleeps or PR Watch is paused does not count toward a review's time limit. There is no Pause button: Manual stays
+  the only off switch. This extends the two rules above: their record is now the pause's one record.
+  Why: the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
+  "resumed automatically if healthcheck is green", "operations that don't require claude let them finish", "what if
+  mac goes to sleep". errors.log after a few VPN drops held 1666 "Can't reach" hits and one record per repo and path.
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the

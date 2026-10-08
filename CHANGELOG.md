@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch pauses by itself while it can't reach GitHub or Claude, and goes on when they answer
+- **Added** No network, or the VPN off, is now one line: "Paused · can't reach GitHub since 12:36". The chip,
+  the panel and Health say it, and the menu-bar icon dims. Checks, reviews, rebases, Auto-fix sends and the update
+  check wait. You get one info record in Errors and no notification.
+- **Added** PR Watch asks every 30 s whether GitHub and Claude answer, or at once on Check now. When they answer, it
+  checks at once and the queue goes on. The records the drop left close by themselves.
+- **Added** A review the drop cut off keeps its window. Its lock on someone else's PR says "paused: no network",
+  so nothing merges half-reviewed. When the network is back, PR Watch types `continue` and it goes on.
+- **Changed** A review's time limit counts only awake time, so the time the Mac sleeps or waits for the network no
+  longer stops a review. Real errors with the network up show as before, and Manual stays the only off switch.
+
 ## v1.114.0 · 2026-10-08
 
 ### An update stops warning about skill edits the release already has

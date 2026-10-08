@@ -198,7 +198,8 @@ class Watcher(unittest.TestCase):
             self.assertEqual(state["lastGoodAt"], good)
             self.assertEqual({name: entry["waiting"] for name, entry in state["repos"].items()}, waiting)
             self.assertIsNotNone(state["badSince"])
-            self.assertEqual({e["kind"] for e in state["repos"].values()}, {"offline"})
+            self.assertEqual(state["repos"]["api"]["kind"], "offline", "the first repo met it: PR Watch paused there")
+            self.assertEqual(state["paused"]["waitingFor"], ["GitHub"])
             for line in box.state_file("actions.log").splitlines():   # gh's hint lines stay on the same line
                 self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ")
 
@@ -221,14 +222,14 @@ class Watcher(unittest.TestCase):
             self.assertLess(time.monotonic() - began, 4, "one short wait, not one per call")
             self.assertEqual([call["args"][:2] for call in box.calls()[before:]], [["api", "user"]])
             state = health(box)
-            self.assertEqual(sorted(state["repos"]), sorted(names))
-            self.assertEqual({(entry["kind"], entry["error"]) for entry in state["repos"].values()},
-                             {("offline", "gh api user: timed out after 1 s")})
+            self.assertEqual(sorted(state["repos"]), sorted(names), "the repos it did not read keep their last check")
+            self.assertEqual((state["repos"]["api"]["kind"], state["repos"]["api"]["error"]),
+                             ("offline", "gh api user: timed out after 1 s"))
+            self.assertTrue(all(state["repos"][name]["ok"] for name in names[1:]), "not read: PR Watch paused at api")
             self.assertEqual(state["unreachable"], {"github.com": "gh api user: timed out after 1 s"})
             self.assertFalse(state.get("checking"), "the check ended")
-            self.assertLessEqual({f"{name} {step}" for name in names for step in ("watch", "login")}, set(state["failing"]))
-            self.assertEqual({record["error"] for record in state["failing"].values()},
-                             {"gh api user: timed out after 1 s"}, "every step of every repo says so")
+            self.assertEqual(sorted(state["failing"]), ["api login", "api watch"])
+            self.assertEqual(state["paused"]["waitingFor"], ["GitHub"])
             box.hosts(lambda h: h["github.com"].pop("hang"))
             box.run(CYCLE)
             state = health(box)
@@ -245,7 +246,8 @@ class Watcher(unittest.TestCase):
             box.run(CYCLE, env={"PR_WATCH_BACKOFF": "0"})
             calls = [" ".join(call["args"]) for call in box.calls()[before:]]
             self.assertFalse([call for call in calls if "acme/web" in call], calls)
-            self.assertEqual({entry["kind"] for entry in health(box)["repos"].values()}, {"offline"})
+            self.assertEqual(health(box)["repos"]["api"]["kind"], "offline")
+            self.assertTrue(health(box)["paused"], "web waits for the pause's end")
             self.assertIn("i/o timeout", health(box)["unreachable"]["github.com"])
 
     def test_a_host_lost_in_a_read_the_repo_step_survives_is_given_up_on_too(self):
@@ -267,7 +269,8 @@ class Watcher(unittest.TestCase):
             self.assertFalse([call for call in calls if "acme/api" in call], calls)
             self.assertEqual({key for key in health(box)["failing"] if key.startswith("web ")}, {"web cards"},
                              "its look works; its cards wait for the host, read again at the next check")
-            self.assertEqual((health(box)["repos"]["api"]["ok"], health(box)["repos"]["api"]["kind"]), (False, "offline"))
+            self.assertNotIn("api", health(box)["repos"], "not read: PR Watch paused at web's cards")
+            self.assertTrue(health(box)["paused"])
 
     def test_a_check_writes_the_cards_the_page_draws_each_repo_read_right_after_its_look(self):
         """One reader of GitHub (the maintainer: "isn't check reading github pr states?"): the check reads what every
@@ -341,25 +344,46 @@ class Watcher(unittest.TestCase):
                 box.run(CYCLE)
             lines = [line.split(" ", 1)[1] for line in box.state_file("actions.log").splitlines()
                      if " failed: " in line or " still failing " in line]
-            self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines),
-                             ["api login", "api watch", "web login", "web watch"], lines)
-            self.assertEqual(sorted(health(box)["failing"]), ["api login", "api watch", "web login", "web watch"])
-            down = errors(box)                          # one record for the host, naming the repos
+            self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines), ["api login", "api watch"],
+                             "the first repo met it; PR Watch paused there, the next checks only ask if it answers")
+            self.assertEqual(sorted(health(box)["failing"]), ["api login", "api watch"])
+            down = errors(box)                          # the pause's one record for the host, info: no notification
             self.assertEqual([(r["source"], r["severity"], r["count"], r["link"], r["recoveredAt"]) for r in down.values()],
-                             [("network", "warning", 12, None, None)])
-            self.assertEqual(list(down), ["Can't reach github.com from this Mac · check the VPN or the network (api, web)"])
+                             [("network", "info", 1, None, None)])
+            self.assertEqual(list(down), ["Can't reach github.com from this Mac · check the VPN or the network (api)"])
             box.hosts(lambda h: h["github.com"].update(state="ok"))
             box.run(CYCLE)
             box.run(CYCLE)
             back = [line.split(" ", 1)[1] for line in box.state_file("actions.log").splitlines() if " recovered " in line]
-            self.assertEqual(sorted(line.split(" recovered ")[0] for line in back),
-                             ["api login", "api watch", "web login", "web watch"], back)
+            self.assertEqual(sorted(line.split(" recovered ")[0] for line in back), ["api login", "api watch"], back)
             self.assertEqual(health(box)["failing"], {})
-            self.assertTrue(all(r["recoveredAt"] and r["count"] == 12 for r in errors(box).values()), errors(box))
+            self.assertTrue(all(r["recoveredAt"] and r["count"] == 1 for r in errors(box).values()), errors(box))
             self.assertEqual(box.run(CYCLE, env={"DRY_RUN": "1"}).returncode, 0)
             box.hosts(lambda h: h["github.com"].update(state="down"))
             box.run(CYCLE, env={"DRY_RUN": "1"})
-            self.assertEqual({r["count"] for r in errors(box).values()}, {12}, "a dry run writes nothing")
+            self.assertEqual({r["count"] for r in errors(box).values()}, {1}, "a dry run writes nothing")
+
+    def test_no_network_pauses_and_green_goes_on_with_a_check_at_once(self):
+        """The maintainer: "if connection disappears assume it's paused", "resumed automatically if healthcheck is
+        green". Paused, a start only asks whether GitHub answers (PR_WATCH_PAUSE_SECONDS=0 here: every start)."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            box.hosts(lambda h: h["github.com"].update(state="down"))
+            box.run(CYCLE)
+            self.assertEqual(health(box)["paused"]["waitingFor"], ["GitHub"])
+            before = len(box.calls())
+            box.run(CYCLE)
+            self.assertEqual({tuple(call["args"][:2]) for call in box.calls()[before:]}, {("api", "user")},
+                             "the health check alone: no repo read")
+            network = lambda: [r for r in errors(box).values() if r["source"] == "network"]   # noqa: E731
+            self.assertEqual([(r["severity"], r["count"]) for r in network()], [("info", 1)], "one record, no more")
+            box.hosts(lambda h: h["github.com"].update(state="ok"))
+            box.run(CYCLE)
+            state = health(box)
+            self.assertIsNone(state["paused"])
+            self.assertTrue(all(entry["ok"] for entry in state["repos"].values()), state)
+            self.assertTrue(all(r["recoveredAt"] for r in network()), network())
+            self.assertIn("went on: GitHub answered again", box.state_file("actions.log"))
 
     def test_the_watcher_not_loaded_closes_once_it_runs_again(self):
         """Item: the critical "The watcher is not loaded: launchctl bootstrap failed" stayed open after the watcher ran

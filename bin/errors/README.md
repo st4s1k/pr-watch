@@ -23,8 +23,8 @@ Errors panel. The first feature built as a plugin (ARCHITECTURE.md): the pattern
 `api.py` also gives what other parts read: `read_errors`, `errors_summary`, `error_text`, `resolved`,
 `errors_path`, `history_path`, `HISTORY_FILE`, `HISTORY_FIELDS`, `error_key`, `redact`, `notices` (the dashboard's
 toasts), `notice_text`; and on the host it was registered with: `acknowledge`, `announce_recovered` (the dashboard's
-health check), `scripts_back` (the watcher's start). prwatch.py binds those to its host, so `prwatch.report(...)` and
-the rest work as before.
+health check), `scripts_back` (the watcher's start), `recovered_if` (the network pause: the records the drop
+left). prwatch.py binds those to its host, so `prwatch.report(...)` and the rest work as before.
 
 ## The files it owns
 

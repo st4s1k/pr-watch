@@ -661,15 +661,17 @@ class SpottyNetwork(unittest.TestCase):
                                                  state_dir=self.state))
         offline, down = prwatch.read_errors(self.state)
         self.assertEqual((offline["source"], offline["severity"], offline["count"], offline["message"]),
-                         ("network", "warning", 7, "Can't reach github.example.com from this Mac · check the VPN or the "
-                                               "network (api, web, docs, infra, app, update check)"))
-        self.assertEqual(offline["fixHint"], "Check the VPN or the network; it is tried again at the next check.")
+                         ("network", "info", 1, "Can't reach github.example.com from this Mac · check the VPN or the "
+                                            "network (api)"), "the first pauses PR Watch: the others are the pause")
+        self.assertEqual(offline["fixHint"], "Check the VPN or the network. PR Watch waits meanwhile and goes on by itself "
+                                             "once it answers.")
         self.assertEqual(down["message"], "GitHub down on github.example.com (api)", "a 5xx is GitHub's side")
         self.assertEqual(prwatch.errors_summary(self.state), {"open": 2, "worst": "warning"})
         prwatch.network_recovered("github.example.com", state_dir=self.state, at=at(20))
         self.assertTrue(all(record["recoveredAt"] == at(20) for record in prwatch.read_errors(self.state)))
         self.assertEqual(prwatch.errors_summary(self.state), {"open": 0, "worst": None},
                          "the badge counts open ones: a record that works again is resolved")
+        prwatch.netpause_api.end(prwatch.HOST, self.state, at=at(199))   # the health check came back green
         prwatch.network_failure(self.TIMEOUT, "github.example.com", "web", state_dir=self.state, at=at(200))
         self.assertTrue(prwatch.read_errors(self.state)[-1]["message"].endswith("(web)"),
                         "a new stretch names only the repos that meet it now")

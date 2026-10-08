@@ -122,7 +122,8 @@ export PYTHONPYCACHEPREFIX="$RUN_TMP/bytecode"     # every module compiled once,
 tests_tmp="$RUN_TMP/tests"; mkdir "$tests_tmp"
 counts="$RUN_TMP/counts"; mkdir "$counts"          # each test process's installs, dashboard and Chrome starts
 installs="$RUN_TMP/installs"; mkdir "$installs"    # one install.sh per starting state, copied (tests/installs.py)
-TMPDIR="$tests_tmp" PR_WATCH_TEST_COUNTS="$counts" PR_WATCH_TEST_INSTALLS="$installs" \
+# Claude's servers answer in every test, never the real ones (bin/healthcheck.py asks them while a login check fails)
+TMPDIR="$tests_tmp" PR_WATCH_TEST_COUNTS="$counts" PR_WATCH_TEST_INSTALLS="$installs" PR_WATCH_CLAUDE_URL=file:///dev/null \
   "$PY" tests/parallel.py "$@" 2>&1 | tee "$report"
 status=${PIPESTATUS[0]}
 summary=$(grep -E "^(Ran|OK|FAILED)" "$report" | tail -n 2 | tr '\n' ' ')   # the last two: all jobs added up

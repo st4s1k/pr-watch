@@ -24,8 +24,9 @@ def failure_kind(text):
     """"auth" (gh not logged in), "rate" (the login's GitHub rate limit is used up: 403 or 429), "forbidden" (any
     other 403: no access, or SSO not authorised for the token), "repo" (the repo is not there, or this login cannot
     see it), "refused" (422: GitHub would not take the change), "down" (GitHub answers 502/503/504: its side),
-    "offline" (this Mac cannot reach the host: a timeout, a refused or reset connection, a DNS failure; the VPN or
-    the network) or "error" (anything else), from an error text. The command in front of it ("gh api
+    "offline" (this Mac cannot reach the host: a timeout, a refused or reset connection, a DNS failure, an HTML page
+    where JSON was due, a VPN's or a captive portal's; the VPN or the network) or "error" (anything else), from an
+    error text. The command in front of it ("gh api
     repos/acme/saml-gw: ") is left out: a repo's name is no answer."""
     low = GH_COMMAND.sub("", one_line(text)).lower()
     if RATE_LIMIT.search(low):
@@ -44,7 +45,7 @@ def failure_kind(text):
         return "down"
     if any(word in low for word in ("could not resolve host", "connection", "connecting", "timeout", "timed out",
                                     "network", "no such host", "unreachable", "dial tcp", "tls handshake", "eof",
-                                    "deadline exceeded")):
+                                    "deadline exceeded", "invalid character '<'")):
         return "offline"
     return "error"
 

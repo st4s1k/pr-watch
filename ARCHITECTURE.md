@@ -33,7 +33,7 @@ import that goes up, into a feature's insides, or round in a circle.
 
 | Module | Job | Its stand-in for tests |
 |---|---|---|
-| `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it | `fakes.Clock` |
+| `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it; the awake clock (`PR_WATCH_AWAKE`) | `fakes.Clock` |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`) | the kit's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`), retries, a host out of reach, what a failure means | `fakes.GitHub` |
@@ -57,6 +57,7 @@ written contract (`core/host.py`, `POINTS`):
 | `routes` | the dashboard starts | nothing | `{(method, path): handler(request, state folder) -> (status, answer)}` |
 | `settings` | the config is read | nothing | `{key: defaults}`: the config is filled in with them |
 | `errors` | a failure is reported, or works again | `"report"` or `"recovered"`, then `prwatch.report`'s arguments | the record, or None |
+| `errors.held` | a failure is about to be reported, before `errors` | `prwatch.report`'s arguments | True keeps it out (the network pause) |
 
 `pr.changed` and `card.parts` have no hook yet: the cards' and the watcher's move-outs fire them. `check` gets the
 PRs read too once the watcher's check moves (today each repo is read by `watch-prs.py`, a process of its own).
@@ -114,7 +115,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`) is used through
 its api alone.
 
 Next, one move-out per feature (largest first): reviews, my-prs, rebase, cards, settings, updates, health;

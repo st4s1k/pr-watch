@@ -195,6 +195,8 @@ class Sandbox:
             "PR_WATCH_PRESETS": os.path.join(self.home, "presets.json"),   # no team presets unless a test puts some
             "PR_WATCH_TAILSCALE": os.path.join(self.home, "no-such-command"),   # the old phone cleanup: never the Mac's
             "PR_WATCH_NETWORK": os.path.join(self.home, "network.json"),   # never the Mac's own network (network())
+            "PR_WATCH_CLAUDE_URL": "file:///dev/null",  # Claude's servers answer, never the real ones (bin/healthcheck.py)
+            "PR_WATCH_PAUSE_SECONDS": "0",              # paused for the network: each cycle asks the health check
             "PR_WATCH_PHONE_EVERY": "0.5",
             "PYTHONDONTWRITEBYTECODE": "1",             # no late ~/Library/Caches/com.apple.python write
             **bytecode.environment(),                        # the run's compiled modules (tests/bytecode.py)

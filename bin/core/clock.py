@@ -1,8 +1,10 @@
 """The clock: the one place PR Watch reads the time, and says a time and a span as every page does.
 
 PR_WATCH_NOW (an ISO stamp, or a file holding one) fixes it: the tests' clock. A running process sees the time move
-when the test rewrites that file. A feature's tests use the fake beside it (core/fakes.py: Clock)."""
+when the test rewrites that file. A feature's tests use the fake beside it (core/fakes.py: Clock). awake() is the
+Mac's other clock, the one that stands still while it sleeps (PR_WATCH_AWAKE: the tests')."""
 import os
+import time
 from datetime import datetime, timezone
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -14,6 +16,15 @@ def now():
     return datetime.now(timezone.utc).strftime(STAMP)
 
 
+def fixed(name):
+    """The tests' value of the variable `name`: its text, or the text of the file it names; None when unset."""
+    value = os.environ.get(name)
+    if value and os.path.isfile(value):
+        with open(value) as source:
+            value = source.read().strip()
+    return value or None
+
+
 def parse_stamp(text):
     return datetime.strptime(text, STAMP).replace(tzinfo=timezone.utc)
 
@@ -21,11 +32,25 @@ def parse_stamp(text):
 def clock():
     """Now, or the tests' clock PR_WATCH_NOW: an ISO stamp, or a file holding one (a running process then
     sees the time move when the test rewrites the file)."""
-    fixed = os.environ.get("PR_WATCH_NOW")
-    if fixed and os.path.isfile(fixed):
-        with open(fixed) as source:
-            fixed = source.read().strip()
-    return parse_stamp(fixed) if fixed else datetime.now(timezone.utc)
+    stamp = fixed("PR_WATCH_NOW")
+    return parse_stamp(stamp) if stamp else datetime.now(timezone.utc)
+
+
+def awake():
+    """Seconds the Mac was awake since it started: CLOCK_UPTIME_RAW, which stands still while it sleeps. The tests'
+    PR_WATCH_AWAKE (seconds, or a file holding them); with only their clock PR_WATCH_NOW, that clock's seconds: their
+    Mac never sleeps unless a test says so."""
+    seconds = fixed("PR_WATCH_AWAKE")
+    if seconds:
+        return float(seconds)
+    if fixed("PR_WATCH_NOW"):
+        return clock().timestamp()
+    return time.clock_gettime(getattr(time, "CLOCK_UPTIME_RAW", time.CLOCK_MONOTONIC))
+
+
+def slept():
+    """The wall clock's seconds less awake(): it grows only while the Mac sleeps (or when its clock is set)."""
+    return clock().timestamp() - awake()
 
 
 def when(stamp, now=None):

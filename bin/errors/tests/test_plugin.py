@@ -27,7 +27,8 @@ class Plugin(unittest.TestCase):
     def test_it_hooks_errors_check_routes_and_settings(self):
         kit = self.kit()
         self.assertEqual({point: len(hooks) for point, hooks in kit.hooks.items()},
-                         {"check": 1, "pr.changed": 0, "card.parts": 0, "routes": 1, "settings": 1, "errors": 2})
+                         {"check": 1, "pr.changed": 0, "card.parts": 0, "routes": 1, "settings": 1, "errors": 2,
+                          "errors.held": 0})
         self.assertEqual(sorted(kit.routes()), [("GET", "/api/errors"), ("POST", "/api/errors/acknowledge")])
         self.assertEqual(kit.settings(), {"errors": {"still_failing_minutes": 30}})
 

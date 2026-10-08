@@ -9,6 +9,7 @@ struct Summary: Decodable {
     let off: Bool?                         // Shut down on the dashboard
     let running: [String]?                 // the review passes this Mac runs ("api #209"): Quit names them first
     let manual: Bool?                      // Manual: only Check now checks (the icon greys)
+    let paused: Bool?                      // paused, no network: GitHub or Claude out of reach (the icon greys)
     let critical: Bool?                    // an open critical error (a red dot on the icon)
     let since: String?                     // shut down since ("21:50"), for the icon's tooltip
     let checking: Bool

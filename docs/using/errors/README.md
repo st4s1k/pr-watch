@@ -32,6 +32,10 @@ start, was stopped at its time limit, or whose session died; a step a background
 Code or the review skill missing while background reviews are on; a problem a session or you reported. All in `<state_dir>/errors.log`, once per
 distinct error; the same error again only counts up. Tokens and passwords are blanked out first.
 
+No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
+info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that
+means the network is written. The record closes once the health check is green, with any others the drop left.
+
 ## Notifications
 
 An Error or a Critical one is also a macOS notification:
@@ -50,7 +54,8 @@ dashboard runs it every 5 minutes. Pressed, it reads **Checking…** while it ru
 the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit
 for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
-- **Watcher**: loaded, and its last check recent enough (or Manual, or shut down, which it says).
+- **Watcher**: loaded, and its last check recent enough (or Manual, or shut down, or **Paused · can't reach GitHub
+  since 12:36**, which it says).
 - **Each repo**: its last good check; amber once older than three intervals.
 - **gh on each host**: logged in as you; amber **cannot reach github.com** while the network is out.
 - **Background reviews**, while on: whether one can start, and which one runs.

@@ -44,6 +44,7 @@ import teamcarry  # noqa: E402
 import threadreview  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from netpause import api as netpause  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -66,7 +67,10 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
     else here (what nobody takes is passed). The ticket's sessions are looked for (git) only while the one told no
     longer runs or is no longer the ticket's own. A message sent long enough ago is delivered or not (devtell.settle()).
     First, Auto-fix's starts of a session for a ticket nobody is on (bin/devstart.py; start_dev(repo, pr), else its
-    spawn()). Returns what to log; a failure is one warning, never the turn's."""
+    spawn()). Returns what to log; a failure is one warning, never the turn's. Paused for the network (bin/netpause/):
+    nothing, no message sent, no session started, until the pause ends."""
+    if netpause.on(config["state_dir"]):
+        return []
     said, listed = [], {}
 
     def sessions():                                       # Claude Code's list, read once per turn and only if needed;

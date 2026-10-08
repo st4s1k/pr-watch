@@ -14,12 +14,19 @@ import os
 import shutil
 import sys
 import tempfile
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from core import fakes, host  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"
+
+
+def clocks(now, awake):
+    """The tests' wall clock at `now` (a stamp) and the Mac's awake clock at `awake` seconds (core/clock.py), for a
+    `with`: a Mac that slept is a wall clock that moved more than the awake one."""
+    return mock.patch.dict(os.environ, {"PR_WATCH_NOW": now, "PR_WATCH_AWAKE": str(awake)})
 
 
 class Kit(host.Host):

@@ -13,6 +13,7 @@ from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import healthcheck  # noqa: E402
 import prwatch  # noqa: E402
 
 SECONDS = float(os.environ.get("PR_WATCH_LOGIN_SECONDS") or 30)   # the longest the check may take
@@ -59,13 +60,16 @@ def answer(text):
 
 def ready(config, claude, now):
     """check() for a background start at `now`: (True, "") without running it while a good answer is less than KEPT
-    old; a new good answer is kept from `now`."""
+    old; a new good answer is kept from `now`. A no, or no answer, while Claude's servers do not answer either is the
+    network: PR Watch pauses (bin/healthcheck.py), and `why` says so."""
     path = os.path.join(config["state_dir"], "background", "claude-login.json")
     if kept(path, now):
         return True, ""
     logged_in, why = check(claude)
     if logged_in:
         prwatch.write_json(path, {"at": now.strftime(prwatch.STAMP)})
+    elif healthcheck.claude_gone(config, why):
+        why = healthcheck.CLAUDE_UNREACHABLE
     return logged_in, why
 
 

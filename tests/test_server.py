@@ -933,7 +933,7 @@ class Changes(unittest.TestCase):
     def test_chip_after_one_failed_cycle_and_recent_stays_clean(self):
         self.box.install()
         self.box.repo("acme/api", lambda r: r.update(error="gh: Server Error (HTTP 500)"))
-        self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))   # down
+        self.box.repo("acme/web", lambda r: r.update(error="gh: Bad Gateway (HTTP 502)"))   # down (no network: a pause)
         self.box.run(["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")])
         d = self.api.status()
         self.assertEqual(d["health"]["level"], "amber", d["health"])
@@ -969,8 +969,8 @@ class Changes(unittest.TestCase):
         self.assertEqual((d["github"]["kind"], d["github"]["every"]), ("offline", False))
         [record] = [r for message, r in errors(self.box).items() if message.startswith("Can't reach github.com")]
         self.assertEqual((record["source"], record["severity"], record["link"], record["message"]),
-                         ("network", "warning", None, "Can't reach github.com from this Mac · check the VPN or the network (web)"))
-        self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "warning"}, "the Errors button's badge")
+                         ("network", "info", None, "Can't reach github.com from this Mac · check the VPN or the network (web)"))
+        self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "info"}, "the Errors button's badge")
         self.box.repo("acme/web", lambda r: r.pop("error"))
         self.box.run(cycle)
         self.assertFalse(next(r for r in self.api.status()["repos"] if r["name"] == "web").get("stale"))

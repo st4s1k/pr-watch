@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the setup's Extras words
+- **Fixed** Nothing changes for you, only a test. `test_the_setup_extras_are_three_switches_that_say_what_each_gives`
+  failed since `v1.98.0`. That release added "when it is the ticket's session" to the words under Show waiting PRs,
+  and the test kept the old words. It now checks the new ones.
+
 ## v1.116.0 · 2026-10-08
 
 ### Rules in four groups, the switches as built-in rules, checked as you edit, with an effective settings grid

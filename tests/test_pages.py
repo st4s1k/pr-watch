@@ -5900,7 +5900,8 @@ class Pages(unittest.TestCase):
                     "an update merges them with the new release."],
             ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
             ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, "
-                    "and on your PR's branch, with that PR's own Auto-fix on, its open findings. Nothing is written in the repo."],
+                    "and on your PR's branch, with that PR's own Auto-fix on, its open findings when it is the ticket's session. "
+                    "Nothing is written in the repo."],
             ["detail", "Adds one hook to ~/.claude/settings.json, at a session's start and at each prompt; it finds the repo "
                        "by its GitHub address and the PR by the branch."],
             ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],

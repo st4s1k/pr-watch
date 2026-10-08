@@ -166,6 +166,22 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 
 36. **A background review may not read a public spec page with WebFetch, so it cannot quote the rule it cites.** The review's list has no WebFetch, so a review that wanted the OpenAPI page's exact words was refused and posted its finding from memory, asking the author to confirm. *(S · bug)* Errors record a4d83c6e8301 (2026-10-08 14:37:43, warning, background reviews): "Background review of auth #225: a step was refused: WebFetch" (https://github.….com/…-…/…-auth/pull/225). The session was the review of auth #225 (session 40a92243-ccbb-4722-a97b-c9dd913aaee1, transcript ~/.claude/projects/-Users-…-Workspace-tickets--pr-watch-checkouts--passes-auth-225/40a92243-ccbb-4722-a97b-c9dd913aaee1.jsonl). At 14:35:22 it called WebFetch on https://swagger.io/docs/specification/v3_0/describing-parameters/ ("Quote exactly what this page says about header parameters named Accept, Content-Type or Authorization in OpenAPI 3.0, and what to use instead"); Claude Code answered "Permission to use WebFetch has been denied because Claude Code is running in don't ask mode". It said "Can't fetch the web from here, so I'll rest the finding on the OpenAPI spec text and ask the author to confirm in Swagger UI", and posted one comment (use a bearer security scheme instead of an Authorization header parameter). The record's detail is only the tool name, not the URL, so Errors cannot show what was looked up. Where: allowed_tools() in bin/background.py (Skill, Read, Grep, Glob, gh, git, its scripts; no WebFetch) and the review PROMPT there (says nothing about the web); refused_steps() in bin/sessionfile.py, which names a non-Bash step by its file_path or path only, so a WebFetch is the bare tool name. Fix, per DECISIONS "A background session's allowed list stays tight": either the exact spellings for the few public spec sites a review cites (WebFetch(domain:swagger.io), WebFetch(domain:spec.openapis.org)), or the prompt says plainly the web is off and a spec rule is cited by its section, so the session does not try; and refused_steps() names a WebFetch by its url and a WebSearch by its query. Test: allowed_tools() covers a WebFetch of the swagger.io page above and refuses another domain, or the prompt names the rule; a refused WebFetch's record detail carries its URL; no Errors record for it.
 
+37. **A My PRs card says which check still runs and since when.** *(S · bug)* The maintainer (2026-10-08): "the PR I
+    have is not showing the CI status, all looks green and auto merge is on, but not merged". … #89: its
+    required `test` ran 17:24–17:39 and the card showed nothing; only Merge's muted "waits for checks" hinted at it.
+    The card's ci keeps only a count of running checks ({"running": 1}). Build: keep each running check's name, its
+    start (startedAt) and whether it is required. While a required check runs on a PR of yours, the card's state
+    words say "Waits for test" (two or more: "Waits for 2 checks", the names under it), the second line "running
+    since 17:24", plus "· then Merge merges it" with Merge on and nothing else open, else "· approved" when approved;
+    a blue mark (something moves, nobody acts). Opened: the sentence "Merge merges it when test passes" and one line
+    per running check: its name, "running since 17:24", "required", "<n> other checks passed", and Details on GitHub
+    (the check's page). Merge's line names it: "waits for test (running since 17:24)". A check that is not required
+    and still runs changes nothing (Merge does not wait for it). A failed check shows as today. Today's card gets the
+    same words (the line under its title and the merge line) until look A ships; look A's rows follow the mockup.
+    Docs and the tour say it. Tests: one required check running gives the words and the merge line; two name both; a
+    running check that is not required changes nothing; Merge on and off; a failed one shows as today.
+    Confirmed: "yes" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/ci-running/ci-running.png).
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

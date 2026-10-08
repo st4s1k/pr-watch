@@ -25,6 +25,8 @@ export function toolsKit() {
     merges: [],                                      // each merge ({ ok, said }); none left: it went
     merged: false,
     changed: ['devboard/x.ts'],                      // the files the merge changed
+    since: ['runner/x.ts'],                          // the files changed in the worktree since its check passed; null:
+                                                     // git failed
     editLooks: 0,                                    // looks while someone edits work.md in the live folder
     written: false, writes: true, found: true, committed: true, busy: false, sorted: [],
     restartMarks: false, stopping: false, idling: false,
@@ -105,6 +107,7 @@ export function toolsKit() {
       return merge
     },
     changedBetween: () => w.changed,
+    changedSince: () => w.since,
     firstAfter: () => 'first00000',
     subject: () => 'The item',
     body: () => 'What it did,\nin *plain* words.\n\nCo-Authored-By: Someone <s@example.com>\n',

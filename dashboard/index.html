@@ -69,8 +69,6 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .band.ready > h2, .card.ready .why { color: var(--green); }
 .card .approve { font-weight: 650; color: var(--green); }
 .card.stale, body.stale .card, body.stale .row, body.stale .timeline, body.stale .repos, body.stale .rline { filter: grayscale(1); opacity: .6; }
-.card.flash { animation: flash 1.6s ease-out 2; }
-@keyframes flash { 30% { box-shadow: 0 0 0 4px var(--blue); } }
 .card .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px;
   background: var(--grey-bg); color: var(--muted); }
@@ -776,7 +774,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
   whenAgo, selectOptions, pagerHtml, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
-let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, flashWanted = null, firstLocal = null;
+let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
 const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
@@ -791,19 +789,20 @@ function parseHash() {                                  // #api, #api/209 (a car
   if (h === "my-prs") return {name: MINE_TAB, pr: null, terminal: false};
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
     const [, repo, pr] = h.split("/");
-    return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false};
+    return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false, made: readNo};
   }
   const [name, pr, what] = h.split("/");
-  return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal"};
+  return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal", made: readNo};   // made: the reads before
 }
 (() => {
   const want = parseHash();
-  if (want) { tab = want.name; flashWanted = want.pr ? want : null; return; }
+  if (want) { tab = want.name; cardWanted = want.pr ? want : null; return; }
   try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
 })();
 if (PANEL) tab = "all";
 function chooseTab(name) {
   tab = name; recentPage = 1;
+  if (cardWanted && cardWanted.name !== name) cardWanted = null;   // a card asked for on another tab: you went elsewhere
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
   history.replaceState(null, "", name === "all" ? location.pathname + location.search
     : name === MINE_TAB ? "#my-prs" : "#" + encodeURIComponent(name));
@@ -820,7 +819,7 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   if (location.hash === "#uninstall") { openUninstall(); return; }
   if (location.hash === "#tour") { openTourFromHash(); return; }
   const want = parseHash();
-  tab = want ? want.name : "all"; recentPage = 1; flashWanted = want && want.pr ? want : null; render();
+  tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && want.pr ? want : null; render(); if (cardWanted) readSoon();
 });
 
 function fileNames(text) {                              // "…resolved your comment on src/a/b/Request.java": the file's name
@@ -1312,22 +1311,11 @@ function renderPrs() {
   const d = document.querySelector("details.quiet:not(.skipped)"), sk = document.querySelector("details.skipped");
   if (d) d.ontoggle = () => { quietOpen = d.open; }; if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
   bindButtons(document); cardBar.bind(document); mergedList.bind(document);   // the fold of the older merged ones stays as you left it
-  flashCard();
+  lightCard();
 }
-function flashCard() {                                  // #api/209, #my-prs/api/199: open that card and make it flash
-  if (flashWanted) {
-    const want = flashWanted, el = $(want.mine ? `mine-${want.repo}-${want.pr}` : `pr-${want.repo || want.name}-${want.pr}`);
-    if (el) {
-      flashWanted = null;
-      const parent = el.closest("details"); if (parent) parent.open = true;
-      el.scrollIntoView({block: "center"}); el.classList.add("flash");
-      setTimeout(() => el.classList.remove("flash"), 3400);
-      const term = want.terminal && el.querySelector("[data-term]");   // the panel's Terminal: open it here, once (a
-      if (want.terminal) history.replaceState(null, "", location.pathname + location.search   // reload does not open it again)
-        + "#" + encodeURIComponent(want.name) + "/" + want.pr);
-      if (term) openTerminal(term);
-    }
-  }
+function lightCard() {                                  // #api/209, #my-prs/api/199: that card opened and lit (ui/cardfocus/)
+  cardWanted = cardFocus.show(cardWanted, state, {mineTab: MINE_TAB, openTerminal, drawnRead});
+  if (cardWanted && cardWanted.name !== tab) chooseTab(cardWanted.name);   // a PR of yours: on My PRs
 }
 
 // ---------- My PRs: a private review of your own PRs; nothing of it goes to GitHub ----------
@@ -1372,7 +1360,7 @@ function mineOpen(pr, s) {                              // what needs you is ope
   return mineFold[key] ? mineFold[key].open : reviewMineSaid[key] ? true : !!s.needs || needsYouUi.count(pr) > 0;   // a refused Review now opens it
 }
 function renderMine() {
-  const prs = state.myPrs || [], want = flashWanted && flashWanted.mine ? `${flashWanted.repo}#${flashWanted.pr}` : "";
+  const prs = state.myPrs || [], want = cardWanted && cardWanted.mine ? `${cardWanted.repo}#${cardWanted.pr}` : "";
   const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => needsYouUi.order(a.pr, b.pr) || a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // your calls first, newest first within
   if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
     if (hit) mineFold[want] = {kind: foldKind(hit.s), open: true}; }
@@ -1401,7 +1389,7 @@ function renderMine() {
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); mergedUi.bind(document); teamUi.bind(document);   // Show all, a diff's Show; Merged; From reviewers
-  flashCard();
+  lightCard();
 }
 function mineCard(pr, s = mineState(pr)) {
   const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued;
@@ -1605,7 +1593,7 @@ function renderLine() {
     if (e.target.closest(".grip, .lmove, .lpause")) return;   // the drag handle, Move up / down, Pause: not its card
     const pr = entries[Number(row.dataset.line)].pr;   // its card: on this tab when it shows there, else on its own
     const target = pr.mine ? MINE_TAB : tab === "all" || tab === pr.repo ? tab : pr.repo;
-    flashWanted = {name: target, repo: pr.repo, pr: pr.number, mine: !!pr.mine};
+    cardWanted = {name: target, repo: pr.repo, pr: pr.number, mine: !!pr.mine};
     if (target !== tab) chooseTab(target); else renderPrs();
   });
 }
@@ -3839,7 +3827,7 @@ const TOUR = [[
   {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change, with how many; leaving Settings with changes asks Save, Discard or Keep editing. Check GitHub access reads each watched repo and your login from GitHub, and saves nothing. Undo last save lists only what it would change back, and asks first. The tour saved nothing."},
   {settings: "foot", at: "#cfgFoot", title: "Tour, setup, Uninstall.", text: "At the foot of the sections: this tour, the guided setup again, and under a line, on the Mac, Uninstall. It says what it stops and removes, and asks first."},
 ], [
-  {at: "#bellBtn", title: "Notifications.", text: "The bell in the header: a macOS notification for each new PR event. A click turns them off (the bell gets a slash) or on again. A critical error notifies even with them off."},
+  {at: "#bellBtn", title: "Notifications.", text: "The bell in the header: a macOS notification for each new PR event. A click on one opens its card here, lit; a PR no longer open says so, with its GitHub link. A click on the bell turns them off (the bell gets a slash) or on again. A critical error notifies even with them off."},
   {at: "#everyMenu .pm-hours", menu: true, title: "Working hours.", text: "At the top of the picker's menu. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "The main column: the tab bar over the PR bands. All shows every repo you watch; a repo's tab shows only its PRs."},
   {at: ["#prs .mineflow", '[data-tab=":mine"]'], title: "What happens to your PRs.", text: "On My PRs, under the title, left to right: Review (each push gets a private review), Fix (your session fixes the findings), Push (it pushes once all is settled; greyed while Fix is off) and Merge (off by default: a PR into main that is approved, green and has nothing open is merged at a check; never one into another branch). The line between two that are on glows green. Each name says what it does when you point at it."},

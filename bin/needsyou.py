@@ -24,7 +24,7 @@ import cardread  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-from core import files  # noqa: E402
+from core import files, pagelink  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -81,7 +81,8 @@ def announce(config, repo_name, number):
         for call in calls:
             if call["key"] not in shown:
                 prwatch.notify_by_rule(config, f"{repo_name} #{number} needs your call: {call['text']}",
-                                       group=f"pr-watch-needs-you {key} {call['key']}")
+                                       group=f"pr-watch-needs-you {key} {call['key']}",
+                                       card=pagelink.card(repo_name, number, mine=True))   # its card on My PRs
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: what needs your call was not notified: "
                        f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),

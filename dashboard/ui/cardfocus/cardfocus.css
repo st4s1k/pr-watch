@@ -1,0 +1,5 @@
+/* The card a link names, lit a moment (ui/cardfocus/): flat, a blue edge and a faint blue wash, as the picked mockup */
+@layer components {
+  .card.lit, .row.lit, .mrow.lit { background: color-mix(in srgb, var(--blue) 6%, var(--panel));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 72%, transparent); }
+}

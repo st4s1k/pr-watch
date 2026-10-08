@@ -10,7 +10,7 @@ One merge per repo at a check: main moved, so the others wait for the next check
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, github  # noqa: E402
+from core import clock, github, pagelink  # noqa: E402
 from automerge import record, rules  # noqa: E402
 
 DEFAULTS = {"on": False, "method": "squash"}           # config.json's auto_merge: the switch, off by default
@@ -79,6 +79,7 @@ def run(host, config, repo, prs, main):
         lines.append(f"{repo['name']} PR {pr['number']}: merged #{pr['number']} · {how}")
         host.log(state_dir, lines[-1])
         host.notify(config, f"{repo['name']}: merged #{pr['number']} · {how}", url=pr.get("url"),
-                    group=f"pr-watch-merge {key}", subtitle=pr.get("title"))
+                    group=f"pr-watch-merge {key}", subtitle=pr.get("title"),
+                    card=pagelink.card(repo["name"], pr["number"], mine=True))   # its Merged card on My PRs
         break                                          # main moved: the others are compared with it at the next check
     return lines

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a teammate's comment after your reply is posted
+- **Fixed** Nothing changes for you, only a test.
+  `test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_result` failed since
+  `v1.107.0`. Once your reply is posted and nothing else is open, the card turns green and folds. The test read the
+  folded card and found no comment rows. It now checks that the card folds, then opens it and reads the "replied" line.
+
 ## v1.122.4 · 2026-10-08
 
 ### New fonts, smaller switches, plain tabs and flat cards

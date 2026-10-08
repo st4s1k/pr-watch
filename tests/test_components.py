@@ -779,8 +779,9 @@ class Components(unittest.TestCase):
     def test_a_teammates_comment_shows_your_sessions_word_its_reply_with_post_and_counts_in_the_result(self):
         """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply
         to post." Under the comment your session's word as a finding's settle line ("fixed, staged · why" green,
-        "your call · why" amber), the reply it drafted with Post, which sends exactly that comment's draft once; the
-        stage line's Result names the open comments ("4 from reviewers", amber), never "Nothing open" while one is."""
+        "your call · why" amber), the reply it drafted with Post, which sends exactly that comment's draft once; once
+        posted and nothing else open, the card is green and folds like any settled one, and opened it says "replied";
+        the stage line's Result names the open comments ("4 from reviewers", amber), never "Nothing open" while one is."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         said = lambda n, by: {"id": n, "by": by, "at": "2026-10-07T14:05:00Z", "text": f"Comment {n}.",  # noqa: E731
@@ -819,7 +820,12 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js("posted"), [["/api/teamcomments/post", {"repo": repo, "pr": number, "id": "T1"}]])
         self.assertTrue(page.js("document.querySelector('.minecard [data-teampost]').disabled"), "one click, one post")
         posted = dict(pushed, answered=True, said=dict(pushed["said"], posted="2026-10-07T15:20:00Z"))
-        self.assertEqual(page.js(f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}})}), {rows}"),
+        replied = f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}})})"
+        card = "(c => [c.className.replace('card minecard ', ''), c.querySelector('.state').textContent])(document.querySelector('.minecard'))"
+        self.assertEqual(page.js(f"{replied}, {card}"), ["s-green", "Nothing open"], "nothing left open: the card turns green and folds")
+        opened = ("mineFold[state.myPrs[0].repo + '#' + state.myPrs[0].number] = {kind: foldKind(mineState(state.myPrs[0])),"
+                  " open: true}, renderPrs()")   # you open it
+        self.assertEqual(page.js(f"{replied}, {opened}, {rows}"),
                          [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · replied · inside the transaction now", "Moved it.\nSee the diff.", None]],
                          "posted: no Post again, and the line says it is replied")
         helpers = "{page: {when, span, countdown}}"

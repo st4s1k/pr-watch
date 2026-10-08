@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch reads main's own CI in each repo
+- **Added** Nothing changes on the page yet. At each check, PR Watch now reads main's own CI in each repo: green,
+  red or running. When main is red, it keeps which check failed, its page, and since when main is red.
+- **Added** `pulse.log` now gets a line when main goes red, with the failing check, and one when it is green again.
+  A run again does not count as green.
+- **Changed** Each check makes one more GitHub read per repo. An unchanged main does not count against your GitHub
+  limit. When the read fails, main keeps its last state and says what failed.
+
 ## v1.121.0 · 2026-10-08
 
 ### PR Watch keeps a log of what moved

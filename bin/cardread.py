@@ -20,10 +20,13 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
 import behind  # noqa: E402
+import checkstate  # noqa: E402
+import mainci  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 import pulse.api as pulse_api  # noqa: E402
+from core import clock  # noqa: E402
 
 FILE = "dashboard-cards.json"
 LIST_FIELDS = ("number,title,author,url,additions,deletions,headRefOid,isDraft,mergeable,reviewDecision,baseRefName,"
@@ -121,15 +124,6 @@ def contexts(pr):
     return (rollup.get("contexts") or {}).get("nodes") or []
 
 
-def check_state(item):
-    """red, running or green, for a check run (status, conclusion) or a commit status (state)."""
-    if "context" in item:                                 # a commit status: SUCCESS, PENDING, EXPECTED, FAILURE, ERROR
-        return {"SUCCESS": "green", "PENDING": "running", "EXPECTED": "running"}.get(item.get("state"), "red")
-    if item.get("status") != "COMPLETED":
-        return "running"
-    return "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
-
-
 def ci_of(contexts):
     """The checks of a PR head (contexts() of its part of checks_of): "failing", one entry per failing check {name, required, url
     (its Details on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it),
@@ -145,7 +139,7 @@ def ci_of(contexts):
         if (workflow, name) in newest and newest[(workflow, name)][0] > started:
             continue
         newest[(workflow, name)] = (started, {
-            "name": name, "state": check_state(item), "required": bool(item.get("isRequired")),
+            "name": name, "state": checkstate.of(item), "required": bool(item.get("isRequired")),
             "url": item.get("detailsUrl") or item.get("targetUrl"),
             "at": item.get("completedAt") or item.get("startedAt") or item.get("createdAt")})
     checks = [check for _, check in newest.values()]
@@ -243,7 +237,7 @@ def looked(began, lines):
 def read_repo(repo, pool, why, before, state_dir, by_look=None):
     """One repo's cards; its GitHub calls go to the shared pool, side by side, so a read takes about its longest
     chain of calls: the PR list while the default branch is read, then each PR's reviews and checks while main's head
-    is (a pool task never waits for another). why: the look's reasons (reasons()); by_look: when the look began and
+    and its own CI are (mainci.py; a pool task never waits for another). why: the look's reasons (reasons()); by_look: when the look began and
     the reviews it read (looked()), not asked again; before: the repo's cards as the last check wrote them (a lock's
     text seen to change). readFrom: when the read began, the look's start when it takes the look's reviews (a pass of
     this Mac that ended since wins over these cards)."""
@@ -252,6 +246,7 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
     listing = pool.submit(prwatch.open_prs, host, repo["repo"], LIST_FIELDS, repo["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")
+    main_ci = pool.submit(mainci.read, repo, branch, (before or {}).get("mainCi"), stamp(), gh)
     listed = sorted(listing.result()[0], key=lambda p: p["number"])
     others = [pr for pr in listed if pr["author"]["login"] != repo["me"]]
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
@@ -308,8 +303,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
         except Exception:
             pr["verdicts"] = {}
     return {"name": repo["name"], "repo": repo["repo"], "host": host, "url": f"https://{host}/{repo['repo']}/pulls",
-            "branch": branch, "main": main[:7], "prs": prs, "mine": mine, "error": None, "stale": False,
-            "readFrom": read_from, "fetchedAt": stamp()}
+            "branch": branch, "main": main[:7], "mainCi": main_ci.result(), "prs": prs, "mine": mine, "error": None,
+            "stale": False, "readFrom": read_from, "fetchedAt": stamp()}
 
 
 def empty(repo):
@@ -321,9 +316,8 @@ def empty(repo):
 def kept(old, repo, text, now):
     """A repo whose read failed: its last good cards, greyed "as of" their read, else none; failedAt: when its reads
     began to fail."""
-    failed_at = (old or {}).get("failedAt") if (old or {}).get("error") else now
     facts = {"error": text, "errorKind": prwatch.failure_kind(text), "stale": True, "host": repo["host"],
-             "failedAt": failed_at or now}
+             "failedAt": clock.failing_since(old, now)}
     if old and old.get("fetchedAt"):
         return dict(old, asOf=old["fetchedAt"], **facts)
     return dict(empty(repo), asOf=None, **facts)

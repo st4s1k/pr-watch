@@ -1,6 +1,7 @@
 """The pulse feature: a log of what moved, written at each check of the watcher to <state_dir>/pulse.log (new PRs,
-pushes, reviews, approvals, merges, closed PRs, checks gone red or green again; yours too), kept 14 days, for the pulse
-page (README.md beside it: what it takes, what it gives, the files it owns). Nothing on the page shows it yet.
+pushes, reviews, approvals, merges, closed PRs, checks gone red or green again; yours too; main's own CI gone red or
+green again), kept 14 days, for the pulse page (README.md beside it: what it takes, what it gives, the files it
+owns). Nothing on the page shows it yet.
 register(host) plugs it in; the cards' read keeps verdicts() with each PR; the page will read summary()."""
 import sys
 

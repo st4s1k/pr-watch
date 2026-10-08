@@ -1183,9 +1183,10 @@ class GitHubRead(unittest.TestCase):
         self.assertEqual([p["waitingForReview"] for p in data["prs"]], ["pushed a -> b", None], "the look's reasons")
         self.assertIn("statusCheckRollup", calls[[a[0] for a in calls].index("pr")][-1], "read with the list: no call more")
         self.assertEqual(data["prs"][0]["staleMain"]["state"], "red")
-        self.assertEqual(len(calls), 3 + 2 + 1, "branch, main, the list; each PR's reviews; their checks in one query")
-        # its longest chain: the branch (the list meanwhile), then main (the PRs' reviews and checks meanwhile): 0.8 s.
-        # One call after another: 2.4 s
+        self.assertEqual(len(calls), 3 + 1 + 2 + 1,
+                         "branch, main, the list; main's CI; each PR's reviews; their checks in one query")
+        # its longest chain: the branch (the list meanwhile), then main and its CI (the PRs' reviews and checks
+        # meanwhile): 0.8 s. One call after another: 2.8 s
         self.assertLess(took, 1.4, f"the read took {took:.1f} s")
 
     def test_the_reviews_the_look_read_are_not_read_again_and_the_read_counts_from_the_look(self):

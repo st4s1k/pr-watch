@@ -5,16 +5,14 @@
 (<name> = the folder's name), the PNG at 144 dpi so Preview shows it at real size. In body.html, %SPIN%, %ROBOT%,
 %CHECK% and %POWER% become the page's icons, %CARET% a › that turns when its card has class "open".
 Options: --repo DIR (default ~/Workspace/pr-watch; its dashboard/ is read), --theme springnight, --width 2280,
---height 1100 (CSS px; the shot is 2x), --no-open. Headless Chrome with its own profile, mock keychain, basic
-password store; killed as soon as the PNG is written (it does not always exit by itself)."""
+--height 1100 (CSS px; the shot is 2x), --no-open. Shot by headless Chrome (chrome.py)."""
 import argparse
 import os
 import re
 import subprocess
-import tempfile
-import time
 
-CHROME = os.environ.get("CHROME") or os.path.expanduser("~/.cache/chrome-headless-shell/current")   # no updater
+import chrome
+
 CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg>'
 POWER = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'
          '<path d="M8 1.8v6"/><path d="M4.6 4a5.2 5.2 0 1 0 6.8 0"/></svg>')
@@ -58,23 +56,7 @@ def main():
     css = extra if a.plain else f"{common}\n{style}\n{SHEET}\n{extra}"
     open(html_path, "w").write(f'<!doctype html><html data-theme="{a.theme}"><head><meta charset="utf-8"><title>{name}</title>'
                                f"<style>{css}</style></head><body>{body}</body></html>")
-    if os.path.exists(png):
-        os.remove(png)
-    profile = tempfile.mkdtemp(prefix="mock-chrome-")
-    chrome = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--use-mock-keychain", "--password-store=basic",
-                               f"--user-data-dir={profile}", "--hide-scrollbars", "--force-device-scale-factor=2",
-                               f"--window-size={a.width},{a.height}", f"--screenshot={png}", "file://" + html_path],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(60):
-        if os.path.exists(png) and os.path.getsize(png) > 0:
-            break
-        time.sleep(0.5)
-    time.sleep(1)
-    chrome.kill()
-    subprocess.run(["pkill", "-f", f"user-data-dir={profile}"])
-    if not os.path.exists(png):
-        raise SystemExit("no screenshot written")
-    subprocess.run(["sips", "-s", "dpiWidth", "144", "-s", "dpiHeight", "144", png], stdout=subprocess.DEVNULL)
+    chrome.shoot(html_path, png, a.width, a.height)
     print(png)
     if not a.no_open:
         subprocess.run(["open", png])

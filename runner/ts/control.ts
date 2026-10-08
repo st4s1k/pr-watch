@@ -3,7 +3,8 @@
 // stopped after their items; Pause and Resume; the status in a few lines. Pure: the runner's world comes in as a
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS, ERRORS, HEALTH, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS as BUG_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 
 export type TmuxWorld = {
   has(name: string): boolean                        // that tmux session runs
@@ -22,7 +23,8 @@ export type ControlWorld = TmuxWorld & {
   write(name: string, text: string): void
   append(name: string, line: string): void          // a line added to state/<name>
   named(start: string): string[]                    // the files in state/ whose names begin so, in name order
-  pids(): string[]                                  // the pids the runners' sessions wrote (sessions/*.pid)
+  pids(lane?: string): string[]                     // the pids the runners' sessions wrote (sessions/*.pid); with
+  // <lane> (queue, bugs, tools), only that runner's: the sessions its own Pause holds
   end(pid: string): void                            // that process ended (kill)
   tail(n: number): string[]                         // queue.log's last <n> lines
   say(line: string): void                           // a queue.log line
@@ -123,18 +125,40 @@ export function turnOff(w: ControlWorld, command: string) {
   w.print(`${off.what} is off (start turns it on)`)
 }
 
-// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on
-export function pause(w: ControlWorld) {
-  w.write('PAUSED', isoSeconds(w.now()) + '\n')
-  for (const pid of w.pids()) w.end(pid)
-  w.say('paused by you: the Claude sessions stop now and go on at Resume')
-  w.print('paused')
+// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, tools:
+// an In flight card's Pause; the maintainer, 2026-10-09: "pause not stop, is it possible to pause and resume their
+// work, so that they don't start over again?"): that runner's only, the others go on; its line in its own lines.
+// 2 for a lane that is none
+export function pause(w: ControlWorld, lane = '') {
+  if (!known(w, lane)) return 2
+  w.write(lane ? pauseFile(lane) : 'PAUSED', isoSeconds(w.now()) + '\n')
+  for (const pid of w.pids(lane)) w.end(pid)
+  w.say(lane ? `${tagOf(lane)}paused by you: ${runnerOf(lane)}'s Claude session stops now and goes on at Resume`
+    : 'paused by you: the Claude sessions stop now and go on at Resume')
+  w.print(lane ? `${runnerOf(lane)} paused` : 'paused')
+  return 0
 }
 
-export function resume(w: ControlWorld) {
-  w.remove('PAUSED')
-  w.say('resume pressed')
-  w.print('resumed (each runner goes on once the health check is green)')
+// Resume, of that runner or of the header's Pause; a runner paused on its own stays so until its own Resume
+export function resume(w: ControlWorld, lane = '') {
+  if (!known(w, lane)) return 2
+  w.remove(lane ? pauseFile(lane) : 'PAUSED')
+  w.say(lane ? `${tagOf(lane)}resume pressed for ${runnerOf(lane)}` : 'resume pressed')
+  const still = PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
+  const top = lane && w.there('PAUSED') ? "; the top line's Pause still holds every runner" : ''
+  w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
+    `green${top}${still.length ? `; still paused on its own: ${still.join(', ')}` : ''})`)
+  return 0
+}
+
+const runnerOf = (lane: string) => LANES.find((l) => l.pause === lane)?.name ?? lane   // "the bug runner"
+const tagOf = (lane: string) => (lane === 'bugs' ? BUG_TAG : lane === 'tools' ? TOOLS_TAG : '')   // its queue.log lines'
+
+// No lane, or one of the three; else said
+function known(w: ControlWorld, lane: string) {
+  if (!lane || (PAUSE_LANES as readonly string[]).includes(lane)) return true
+  w.print(`no runner ${lane}: queue, bugs or tools`)
+  return false
 }
 
 // run-queue.sh status: what runs, the tests job's state, the log's last lines

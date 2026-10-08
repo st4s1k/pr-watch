@@ -115,9 +115,9 @@ test('the end pushes the queue a killed build took, keeps each build folder work
   assert.equal(merged.cleared, 0)                   // merged: it waits for the restart, not built again
 })
 
-test('Start lets an end that runs finish first, then the stop, the STOP files and a Pause go', () => {
+test('Start lets an end that runs finish first, then the stop, the STOP files and every Pause go', () => {
   const w = stopWorld({ files: { STOPPED: '2026-10-07T18:02:00 now\nending\n', STOP: '', 'STOP-bugs': '', 'STOP-tools': '',
-    PAUSED: '' } })
+    PAUSED: '', 'PAUSED-bugs': '', 'PAUSED-tools': '' } })
   w.sleep = (s) => {
     w.slept.push(s)
     if (w.slept.length === 2) w.append('STOPPED', 'ended 2026-10-07T18:03:00')

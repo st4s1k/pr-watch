@@ -52,6 +52,10 @@ export const alive = (pid) => {
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
+// The folders of a part that is no runner (the watchdog and its doctors, the tests job, the errors loop): no runner's
+// own Pause holds it, the top line's still does
+export const noRunner = (f) => ({ ...f, pauses: '' })
+
 const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
 
 // Seconds this Mac has slept since it started: Python's clock that counts sleep minus the one that does not (node's own
@@ -150,8 +154,9 @@ const items = (folder) => {                          // the inbox's item files, 
 
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..), its state/ and
 // queue.log, ~/Workspace's pr-watch folders, and what the lane (LANE: '' the feature runner, bugs, tools) has of its
-// own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item) and
-// the start of its queue.log lines; HELD: the lock its caller holds
+// own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item), the
+// start of its queue.log lines and the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; ''
+// for a part no runner's Pause holds); HELD: the lock its caller holds
 const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
   const s = join(T, 'state')
@@ -161,7 +166,8 @@ export function folders(env = process.env) {
   return { t: T, s, log: join(s, 'queue.log'), w, repo: join(w, 'pr-watch'), test: join(w, 'pr-watch-test'),
     dev: join(w, bugs ? 'pr-watch-bugs' : 'pr-watch-dev'), fix: join(w, bugs ? 'pr-watch-bugfix' : 'pr-watch-fix'),
     shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
-      ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '' }
+      ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '',
+    pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue' }
 }
 
 // What the runner takes from its environment (its lane, the lock its caller holds, a built commit to ship first), and

@@ -14,6 +14,7 @@
 // the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 // tmux sessions). Pure: the runner's world comes in as a StopWorld, the real one from commands.mjs (stopworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+import { PAUSE_LANES, pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, STOP, TESTS, TOOLS, WATCHDOG,
   type ControlWorld } from './control.ts'
 import { nameOf } from './names.ts'
@@ -134,8 +135,9 @@ export function endAll(w: StopWorld) {
   w.say('everything ended (stopped by you); Start (run-queue.sh start) starts it all again')
 }
 
-// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED, the STOP files and a Pause go;
-// run-queue.sh start starts the rest, and each interrupted item is built again from scratch
+// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED, the STOP files and every Pause
+// go (the header's and each runner's own); run-queue.sh start starts the rest, and each interrupted item is built
+// again from scratch
 export function startAgain(w: StopWorld) {
   for (let n = 0; n < ENDING; n++) {
     const stopped = w.read('STOPPED')
@@ -143,6 +145,6 @@ export function startAgain(w: StopWorld) {
     w.sleep(1)
   }
   w.kill(STOP)
-  for (const name of ['STOPPED', ...RUNNERS.map((r) => r.stop), 'PAUSED']) w.remove(name)
+  for (const name of ['STOPPED', ...RUNNERS.map((r) => r.stop), 'PAUSED', ...PAUSE_LANES.map(pauseFile)]) w.remove(name)
   w.say('Start pressed: everything starts again')
 }

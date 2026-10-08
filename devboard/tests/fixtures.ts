@@ -179,12 +179,17 @@ export const STOPPING_AFTER: BoardData = { ...SHIPPING, bugs: BUGS_OFF, runner: 
 export const STOPPED_BY_YOU: BoardData = { ...STOPPED, stuck: [], failing: [], bugs: BUGS_OFF, runner: { ...STOPPED.runner, stopped: null },
   stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }
 
+// Runners paused by you on their own (each In flight card's Pause, state/PAUSED-<lane>): the bug runner and the tools
+// runner mid-item, the feature runner on; the tools runner paused with nothing in flight
+export const OWN_PAUSES: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER, lane_pauses: { bugs: '21:04', tools: '21:05' } }
+export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD, flight: null }, lane_pauses: { queue: '20:30', tools: '21:05' } }
+
 // Every state the board draws, for the checks that run over all of them
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null },
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
   { ...RUNNING, tools: TOOLS_BUILDING }, { ...SHIPPING, tools: TOOLS_HELD }, { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER },
-  { ...STOPPED, tools: TOOLS_STOPPED },
+  { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } }]
 

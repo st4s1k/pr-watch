@@ -1,12 +1,13 @@
 // The bug runner's In flight (tmux pr-watch-bugs): its state in words, then its item as In flight shows one, a stage
-// a line; Watch opens its session's own card. Its edge pulses green while the bug runner works (working.ts)
+// a line; Watch opens its session's own card; Pause pauses the bug runner only. Its edge pulses green while the bug
+// runner works (working.ts)
 import type { BoardData, Tone } from '../model.ts'
 import { pad, type Seg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { NOT_READ, startWith } from '../ui/segs.ts'
-import { After, Journey, meta, StageLine, Unstuck } from './Flight.tsx'
+import { After, Journey, meta, OwnPause, pauseButton, StageLine, Unstuck } from './Flight.tsx'
 import { bugEdge } from '../working.ts'
 
 const BUG_STATE: Record<string, [string, Tone?]> = {
@@ -20,13 +21,14 @@ export const bugState = (state: string) => {
   return { word, tone }
 }
 
-type BugFlightProps = { data: BoardData; width: number; watching: boolean; onWatch: () => void }
+type BugFlightProps = { data: BoardData; width: number; watching: boolean; onWatch: () => void; onPause: () => void }
 
-export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps) {
+export function BugFlight({ data: d, width, watching, onWatch, onPause }: BugFlightProps) {
   const iw = inside(width)
   const b = d.bugs
   const title = (extra: Seg[], buttons = true) => <Line key="bf-h" width={iw} segs={[{ t: 'BUGS IN FLIGHT', d: true, b: true }, ...extra]}
-    buttons={buttons ? [{ key: 'watch-bugs', label: watching ? 'Hide' : 'Watch', onPress: onWatch }] : undefined} />
+    buttons={buttons ? [pauseButton(d, 'bugs', onPause), { key: 'watch-bugs', label: watching ? 'Hide' : 'Watch', onPress: onWatch }]
+      : undefined} />
   if (!b) {
     return (
       <BoardCard key="bug-flight" width={width}>
@@ -44,6 +46,7 @@ export function BugFlight({ data: d, width, watching, onWatch }: BugFlightProps)
   return (
     <BoardCard key="bug-flight" width={width} edge={bugEdge(d)}>
       {title([{ t: '  ' + word + (stopped && s.time ? ' at ' + s.time : ''), c: tone || 'inactive' }])}
+      <OwnPause key="bf-paused" d={d} lane="bugs" width={iw} />
       {stopped && s.why ? say('bf-why', 'why', [{ t: s.why, c: 'error' }]) : null}
       {stopped && s.item ? say('bf-on', 'on', [{ t: s.item }]) : null}
       {stopped && s.said ? say('bf-said', 'said', [{ t: s.said, d: true }]) : null}

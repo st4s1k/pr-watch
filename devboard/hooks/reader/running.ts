@@ -5,6 +5,7 @@ import type { BoardData, Bugs, Building, Flight, GatePause, Pause, Stage, Stoppe
 import { stopWords } from './stop.ts'
 import { words as jobWords } from './testsjob.ts'
 import { cut, fit, LINE, short } from './text.ts'
+import { LANES } from './watchlanes.ts'
 
 type Row = { label: string; lines: string[] }
 const LABEL = 8                                     // the label column
@@ -113,6 +114,10 @@ function pause(p: Pause): string[] {
   ...(p.waiting_for.length ? ['not answering: ' + p.waiting_for.join(', ')] : [])]
 }
 
+// Each runner paused by you on its own: "the bug runner by you since 21:04: it goes on at Resume"
+const ownPauses = (d: BoardData) => LANES.filter((l) => l.pause && d.lane_pauses?.[l.pause])
+  .map((l) => l.name + ' by you since ' + d.lane_pauses![l.pause!] + ': it goes on at Resume')
+
 // A row: its label in the label column, its other lines under its first, each cut to the line
 const row = (r: Row) => r.lines.map((l, i) => cut('  ' + (i ? '' : r.label).padEnd(LABEL) + l, LINE))
 
@@ -120,7 +125,7 @@ const row = (r: Row) => r.lines.map((l, i) => cut('  ' + (i ? '' : r.label).padE
 export function running(d: BoardData): string[] {
   const rows: Row[] = [
     { label: 'Stop', lines: d.stop ? stopWords(d.stop) : [] },
-    { label: 'Paused', lines: d.pause ? pause(d.pause) : [] },
+    { label: 'Paused', lines: [...(d.pause ? pause(d.pause) : []), ...ownPauses(d)] },
     { label: 'Build', lines: build(d) },
     { label: 'Tests', lines: jobWords(d.tests_job) },
     { label: 'Tools', lines: d.tools ? tools(d.tools, !!d.stop) : [] },

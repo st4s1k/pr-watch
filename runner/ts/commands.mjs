@@ -64,8 +64,8 @@ export const COMMANDS = {
   'stop-wait': by(() => stopWait(stopWorld(f))),
   restart: by(() => restart(control())),
   'restart-wait': by(() => restartWait(control())),
-  pause: by(() => pause(control())),
-  resume: by(() => resume(control())),
+  pause: { args: '[queue|bugs|tools]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
+  resume: { args: '[queue|bugs|tools]', run: ([lane = '']) => resume(control(), lane) },
   health: by(health),
   status: by(() => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the

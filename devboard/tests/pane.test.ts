@@ -1,11 +1,11 @@
-// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, Stop,
-// Start, End), its close by its own ✕, and a read that fails.
+// The pane as a surface draws it: where it runs, its reads and motion, its buttons that act (Pause, Resume, each In
+// flight card's own, Stop, Start, End), its close by its own ✕, and a read that fails.
 import { expect, test } from 'claude-code/testing'
 import { PALETTES, paletteFor } from '../hooks/palette.ts'
 import { usageCells } from '../hooks/usagebar.ts'
 import { board, closes, view } from '../hooks/state.ts'
-import { STOP_QUESTION } from '../hooks/stopstart.ts'
-import { BUGS_BUILDING, BY_YOU, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, queueBuilding } from './fixtures.ts'
+import { STOP_QUESTION } from '../hooks/switches.ts'
+import { BUGS_BUILDING, BY_YOU, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, queueBuilding } from './fixtures.ts'
 import { CLOSER, closeBoard, colours, has, HOME, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 
 test('it starts only in an interactive session in pr-watch or pr-watch-tools', async ($, on) => {
@@ -156,6 +156,28 @@ test('Resume runs run-queue.sh resume', async ($, on) => {
 })
 
 const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
+
+test("a card's own Pause runs run-queue.sh pause <its runner> and the card says it at once", async ($, on) => {
+  const { calls } = stubs(on, [{ ...SHIPPING, bugs: BUGS_BUILDING }])
+  const ui = await opened($)
+  await ui.press({ key: 'pause-bugs' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause', 'bugs']])
+  await has(ui, /^ Paused by you since \d\d:\d\d$/)                     // on the bug runner's card
+  expect((await ui.find({ type: 'Button', key: 'pause' }))?.props.label).toBe('Pause')   // the others go on
+})
+
+test("a card's Resume runs run-queue.sh resume <its runner>; another card's Pause pauses its own", async ($, on) => {
+  const { calls } = stubs(on, [OWN_PAUSES])
+  const ui = await opened($)
+  await ui.press({ key: 'tools-fold-b' })                        // the Dev tools fold open: its In flight's Resume
+  await ui.press({ key: 'pause-tools' })
+  await ui.press({ key: 'pause-queue' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'resume', 'tools'],
+    ['/bin/bash', TOOLS + '/run-queue.sh', 'pause', 'queue']])
+  const label = async (key: string) => (await ui.find({ type: 'Button', key }))?.props.label
+  expect([await label('pause-queue'), await label('pause-bugs'), await label('pause-tools'), await label('pause')])
+    .toEqual(['Resume', 'Resume', 'Pause', 'Pause'])               // shown at once; the top line's for every runner
+})
 
 test('Stop asks how; Stop now runs run-queue.sh stop-all now and the amber banner shows at once', async ($, on) => {
   const { calls } = stubs(on, [SHIPPING], { ask: 'Stop now' })

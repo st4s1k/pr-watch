@@ -1,15 +1,19 @@
 // One Claude session (runner/ts/session.ts) on a made-up world: the lane's settings to claude's arguments and its
 // .how, the screen rule and guard for every session, the workflows note for a build only, its result and its queue.log
-// line, a session the network or a Pause cut off going on in the same session (at most 6 times), one that cannot, the
-// usage limit (and the line that says when it resets) and the network read from the end of its answer and its
-// stderr, the end its caller reads with the wait for that limit, and
-// charter.md opening every prompt. The bash side: devboard/tests/test_session.py and test_settings.py. Run by node's
+// line, a session the network or a Pause cut off going on in the same session (at most 6 times; a runner's own Pause
+// cuts only its own), one that cannot, the usage limit (and the line that says when it resets) and the network read
+// from the end of its answer and its stderr, the end its caller reads with the wait for that limit, and charter.md
+// opening every prompt. The bash side: devboard/tests/test_session.py and test_settings.py. Run by node's
 // own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
+import { waitsWorld } from '../waitsworld.mjs'
 import { claudeArgs, cutOffPrompt, endLines, limited, limitLine, offline, resultOf, session, settingsOf, sinceOf,
   WORKFLOWS_NOTE } from '../session.ts'
 
@@ -19,11 +23,11 @@ const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as c
 
 // A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
 // Pause and the health check at each look
-function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', paused = () => false,
-  charter = '' } = {}) {
+function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', pauses = 'queue',
+  paused = () => false, charter = '' } = {}) {
   const files = new Map()
   const w = {
-    charter, lane, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
+    charter, lane, pauses, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
     settings: () => settingsOf(said),
     answerFile: (label) => ANSWER.replace('build', label),
@@ -50,23 +54,23 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
 }
 
 test("a session runs on its lane's settings and says its result, its cost and what it ran on", async () => {
-  const w = world({ lane: 'tools' })
+  const w = world({ lane: 'tools', pauses: 'tools' })
   const end = await session(w, 'Do the task.', 'build')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
     '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--settings', GUARD])
-  assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\n')
+  assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
   assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
     limitWait: NO_RESET })
 })
 
-test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how', async () => {
+test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
   const w = world({ said: 'default default off' })
   await session(w, 'Do it.', 'fix')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
     '--verbose', '--settings', GUARD])
-  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\n')
+  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\nqueue\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
   assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
 })
@@ -116,6 +120,33 @@ test('cut off by a Pause: it waits for Resume, then goes on at once, told the ma
   assert.deepEqual(w.slept, [30])                                   // ready's look, no minute after a Pause
   assert.equal(end.result, 'WAITING for the maintainer')
 })
+
+test("pause bugs cuts only the bug runner's session, the build runner's goes on; resume bugs goes on in the same session id",
+  async () => {
+    const s = mkdtempSync(join(tmpdir(), 'lanepause.'))
+    const own = waitsWorld({ s, pauses: 'bugs' }).paused   // the files the runners read: state/PAUSED-<lane>
+    const build = waitsWorld({ s, pauses: 'queue' }).paused
+    const w = world({ lane: 'bugs', pauses: 'bugs', paused: own, runs: [{ answer: '', sid: 's9' }, { answer: 'READY abc1234 bug\n' }] })
+    const run = w.claude
+    let buildHeld = null
+    w.claude = (answer, label, args) => {
+      if (!w.calls.length) {                        // pause bugs while its session runs
+        writeFileSync(join(s, 'PAUSED-bugs'), '2026-10-09T21:04:00\n')
+        buildHeld = build()
+      }
+      return run(answer, label, args)
+    }
+    w.sleep = (secs) => {                           // resume bugs at ready's first look
+      w.slept.push(secs)
+      rmSync(join(s, 'PAUSED-bugs'))
+    }
+    const end = await session(w, 'Do it.', 'build')
+    rmSync(s, { recursive: true })
+    assert.equal(buildHeld, false)
+    assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(true), '--resume', 's9'])
+    assert.equal(w.said[0], '  build session cut off (paused by you): it goes on in the same session when it is green')
+    assert.equal(end.result, 'READY abc1234 bug')
+  })
 
 test('at most 6 times on; no session id, or not cut off by the network or a Pause: it ends with no result', async () => {
   const cut = { answer: 'Error: overloaded\n', sid: 's1' }

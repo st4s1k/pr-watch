@@ -2,7 +2,7 @@
 else nvm's newest by number); run-queue.sh hands its arguments to node and stays its parent (the board finds
 run-queue.sh <command> in ps); no arguments print what it does; no node said in queue.log, nothing run; a wrong call
 says how; a part that fails or does not load said in queue.log in one line, never a traceback; the part tests-state
-writes the tests job's file as the Python before it wrote it. The part itself: runner/ts/tests/testsjob.test.mjs.
+writes the tests job's file as the Python before it wrote it; pause bugs ends only the bug runner's session. The part itself: runner/ts/tests/testsjob.test.mjs.
 Everything in a temp HOME (test_toolsrunner.Home); never the live state/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -86,6 +86,31 @@ class RunnerTs(Home):
         self.assertRegex(self.log(), r"^\d{4}-\d\d-\d\d \d\d:\d\d no node that runs TypeScript \(22\.18 or newer\): pause did not "
                                      r"run\n$")
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", "PAUSED")))
+
+    def test_pause_bugs_ends_only_the_bug_runners_session_and_resume_bugs_takes_its_pause_away(self):
+        sessions = os.path.join(self.t, "sessions")
+        os.makedirs(sessions, exist_ok=True)
+        runs = {}
+        for name, lane in (("1-build", "queue"), ("2-build", "bugs")):                # each runner's session, a sleep
+            runs[lane] = subprocess.Popen(["/bin/sleep", "60"])
+            write(os.path.join(sessions, name + ".txt.pid"), f"{runs[lane].pid}\n")
+            write(os.path.join(sessions, name + ".txt.how"), f"opus · max · workflows off\nrunner\n{lane}\n")
+        paused = os.path.join(self.t, "state", "PAUSED-bugs")
+        try:
+            self.assertTrue(self.ok(self.run_queue("pause", "bugs")).stdout.endswith("\nthe bug runner paused\n"))
+            self.assertEqual(runs["bugs"].wait(timeout=10), -signal.SIGTERM)
+            self.assertIsNone(runs["queue"].poll())                                  # the build runner's goes on
+            self.assertRegex(read(paused), STAMP[:-1] + r"\n$")
+            self.assertFalse(os.path.exists(os.path.join(self.t, "state", "PAUSED")))
+            self.assertIn("[bugs] paused by you: the bug runner's Claude session stops now", self.log())
+            self.ok(self.run_queue("resume", "bugs"))
+            self.assertFalse(os.path.exists(paused))
+            r = self.run_queue("pause", "tests")
+            self.assertEqual((r.returncode, r.stdout), (2, "no runner tests: queue, bugs or tools\n"))   # nothing paused
+        finally:
+            for run in runs.values():
+                run.kill()
+                run.wait()
 
     def test_a_part_that_fails_is_said_in_one_line_never_a_traceback(self):
         job = os.path.join(self.t, "state", "tests-job.json")

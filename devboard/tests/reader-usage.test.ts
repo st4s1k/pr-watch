@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import { round } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { read } from '../hooks/reader/progress.ts'
-import { held, usage } from '../hooks/reader/usage.ts'
+import { held, lanePauses, usage } from '../hooks/reader/usage.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)
@@ -49,6 +49,12 @@ test('the pause: by you, by the health check while it is red, and nothing from a
   expect(await held(red, filesOf(red))).toEqual({ by: 'network', since: '11:50', waiting_for: ['GitHub'] })
   const stale = fakeIo({ now: NOW, files: { [STATE + '/health.json']: health('2026-10-07T11:50:00') } })
   expect(await held(stale, filesOf(stale))).toBeNull()
+})
+
+test('each runner paused on its own: state/PAUSED-<lane> and since when; one not there is not paused', async () => {
+  const io = fakeIo({ now: NOW, files: { [STATE + '/PAUSED-bugs']: '2026-10-07T11:04:00\n', [STATE + '/PAUSED-tools']: '' } })
+  expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tools: '12:00' })   // no time in it: now
+  expect(await lanePauses(fakeIo({ now: NOW }), filesOf(fakeIo({ now: NOW })))).toEqual({})
 })
 
 test("the board fetches pr-watch's main at most once a minute; /progress each time", async () => {

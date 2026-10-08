@@ -35,8 +35,8 @@ export async function doctors(io: Io, f: Files): Promise<{ most: number; full: D
 
 // Each lane that used all its doctors is down as the watchdog would see it (runner/ts/watchdog.ts): gone (its tmux
 // session ended, not turned off by you; for a runner, not on your STOP or an empty queue, no step by hand running)
-// or stuck (lanehang.ts's rule). Neither in a planned restart, nor while stopped by you (the board's Stop). <asleep>:
-// the Mac's sleep, no run time
+// or stuck (lanehang.ts's rule). Neither in a planned restart, nor while stopped by you (the board's Stop), nor a
+// runner paused by you (the top line's Pause or its own). <asleep>: the Mac's sleep, no run time
 export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: string[], asleep: Note[]) {
   const full = d.watchdog.full ?? []
   if (d.stop || !full.length) return
@@ -48,6 +48,7 @@ export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: s
   for (const x of full) {
     const l = LANES.find((o) => o.key === x.lane)
     if (!l || (await planned(io, l.tmux))) continue
+    if (l.pause && (d.pause?.by === 'you' || d.lane_pauses?.[l.pause])) continue   // paused by you: no doctor comes
     const tree = trees.get(l.key)!
     if (!tree.size) {
       const own = seen.own[l.key] ?? []

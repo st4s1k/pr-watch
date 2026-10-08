@@ -20,6 +20,7 @@ export type Settings = { model: string; effort: string; flows: string }   // as 
 export type SessionWorld = WaitsWorld & {
   charter: string                                   // runner/charter.md: who does what, the maintainer's intent
   lane: string                                      // '' the feature runner, bugs or tools
+  pauses: string                                    // the runner whose own Pause holds it (queue, bugs, tools; '' none)
   held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
   guard: string                                     // claude's --settings: screen.ts's guardSettings
   now(): Date
@@ -107,8 +108,9 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
   for (let cuts = 0; ; cuts++) {
     ready(w, '', w.held)
     answer = w.answerFile(label)
-    w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n`)   // the dev board's Watch names it; with the lane, its
-    w.started(answer)                               // "default (Opus 5.5)" finds what live.py saw (<answer>.model)
+    w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n`)   // the dev board's Watch names it; with
+    w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
+    // (<answer>.model); a runner's own Pause finds its sessions by the third line
     await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard))
     result = resultOf(w.read(answer))
     if (result) break

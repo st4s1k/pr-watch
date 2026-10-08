@@ -6,7 +6,7 @@
 // maintainer, 2026-10-08: "I want to be out of the loop if possible ... fixing is your responsibility, or rather
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
-// Stop nothing starts again.
+// Stop nothing starts again; a runner paused by you gets no doctor until Resume.
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -15,7 +15,7 @@ import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/
 import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
-import { HAND, laneLines, LANES, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { HAND, laneLines, LANES, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
@@ -146,6 +146,9 @@ function seeNow(w: WatchWorld) {
     lock: pid ? `${pid} · ${holder}` : '', asleep: noteSleep(w) }
 }
 
+// A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>)
+const pausedByYou = (w: WatchWorld, l: Lane) => !!l.pause && (w.there('PAUSED') || w.there(pauseFile(l.pause)))
+
 // What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
 const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>
   lookOf(l, s, (o) => under(s.table, w.panes(o.tmux)), (answer) => w.steps(answer))
@@ -163,6 +166,7 @@ export async function lookOnce(w: WatchWorld): Promise<boolean> {
   for (const l of LANES) {
     if (w.stopped()) return false
     if (w.there(`.restart-${l.tmux}`)) continue     // a planned restart (run-queue.sh restart) starts it itself
+    if (pausedByYou(w, l)) continue                 // its session waits for your Resume: no doctor until then
     const k = lookAt(w, l, seen)
     const running = w.has(l.tmux)
     if (!running && l.runner && w.running(HAND)) continue   // a push, a ship, a fix or a park by hand: after it

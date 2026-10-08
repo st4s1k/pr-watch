@@ -29,6 +29,13 @@ test('a stopped runner says on what and why', async ($, on) => {
   expect(String(text)).toMatch(/\n          its session's last words: You've hit your weekly limit\n/)
 })
 
+test('a runner paused on its own is said under Paused, each with since when', async ($, on) => {
+  stubs(on, [{ ...RUNNING, lane_pauses: { bugs: '21:04', tools: '21:05' } }])
+  await start($)
+  const { text } = await $.command.run({ command: 'progress', args: '' } as never)
+  expect(String(text)).toMatch(/\n  Paused  the bug runner by you since 21:04: it goes on at Resume\n {10}the tools runner by you since 21:05: /)
+})
+
 test('a read that fails says why in one line', async ($, on) => {
   stubs(on, [RUNNING], { fail: 'gone' })
   await start($)

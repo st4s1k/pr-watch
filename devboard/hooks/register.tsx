@@ -19,7 +19,7 @@ import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
 import { registerSessionName } from './sessionname.ts'
-import { registerStopStart } from './stopstart.ts'
+import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
 import { boardRead, progressText } from './boardread.ts'
 import { memo, type Io } from './reader/io.ts'
@@ -97,22 +97,6 @@ async function read($: EngineInterface) {
 function refresh($: EngineInterface) {
   if (!inflight) inflight = read($).finally(() => { inflight = null })
   return inflight
-}
-
-// Pause and Resume (run-queue.sh pause | resume): Pause stops the runners' Claude sessions now, kept, and starts none
-// until Resume; Resume lets them go on once the health check is green. The board shows it at once, the next read after
-async function pauseOrResume($: EngineInterface) {
-  const verb = board.data?.pause?.by === 'you' ? 'resume' : 'pause'
-  try {
-    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, verb], { cwd: board.tools, timeoutMs: 20000 })
-    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
-    const since = new Date(await $.clock.now()).toTimeString().slice(0, 5)
-    if (board.data) board.data = { ...board.data, pause: verb === 'pause' ? { by: 'you', since, waiting_for: [] } : null }
-    $.ui.invalidate('ui.render')
-  } catch (err) {
-    $.ui.toast('Could not ' + verb + ': ' + message(err))
-  }
-  await refresh($)
 }
 
 // End asks first, then reads again: only a pid that is still one of the runner's sessions is ended
@@ -194,12 +178,9 @@ async function dismiss($: EngineInterface, key: string) {
 // What the board's buttons do. A button lets a selected list go, but ▲ ▼ select their own list and move it
 function actions($: EngineInterface): BoardActions {
   return {
-    pause: () => {
-      if (letGo()) $.ui.invalidate('ui.render')
-      return pauseOrResume($)
-    },
-    stop: () => { if (letGo()) $.ui.invalidate('ui.render') },    // stopstart.ts asks how, then stops
-    start: () => { if (letGo()) $.ui.invalidate('ui.render') },   // stopstart.ts starts
+    pause: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts pauses or resumes
+    stop: () => { if (letGo()) $.ui.invalidate('ui.render') },    // switches.ts asks how, then stops
+    start: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts starts
     toggle: (fold) => {
       letGo()
       toggle(fold)
@@ -275,7 +256,7 @@ export function register(on: On) {
   registerSettings(on)
   registerVersion(on)
   registerSessionName(on)
-  registerStopStart(on)
+  registerSwitches(on)
   registerMotion(on)
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {

@@ -1,11 +1,11 @@
 // The board's layout and its top parts: wide and narrow, every line fitting, the banners, Stuck, the paused states,
-// Sessions and Log, Watch.
+// each In flight card's own Pause, Sessions and Log, Watch.
 import { expect, test } from 'claude-code/testing'
 import { WIDE } from '../hooks/components/Board.tsx'
 import type { Node } from '../hooks/layout.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BY_YOU, EVERY, GATED, NO_NET, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER, STOPPING_NOW, STUCK,
-  WATCHED } from './fixtures.ts'
+import { BUGS_BUILDING, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
+  STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
 import { blocks, board, edgeOf, find, fits, has, isCard, keyOf, labels, must, opened, said, stubs } from './kit.tsx'
 
 // A row's or a column's blocks: their keys, widths, and whether they grow
@@ -154,14 +154,30 @@ test('Show opens the sessions in two groups with End on the runner\'s own, none 
 })
 
 test('Watch: a card of its own, its runner\'s session and last steps, read only; Hide folds it', () => {
-  expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Watch'])
+  expect(labels(board(WATCHED, 80), 'f-h')).toEqual(['Pause', 'Watch'])
   const open = board(WATCHED, 80, { watch: true, watchBugs: true })
-  expect(labels(open, 'f-h')).toEqual(['Hide'])
+  expect(labels(open, 'f-h')).toEqual(['Pause', 'Hide'])
   expect(said(must(open, 'w--h'))).toBe('WATCH · RUNNER  build session · 12 min · 1.40 M units')
   expect(said(must(open, 'w--1'))).toBe('20:54 edit   tests/fakes/gh.py')
   expect(said(must(open, 'w-bugs-h'))).toBe('WATCH · BUG RUNNER  no Claude session runs for it now')
   expect(find(board(WATCHED, 80), 'w--h')).toBeUndefined()
   for (const cols of [80, 140]) fits(board(WATCHED, cols, { watch: true, watchBugs: true }), cols)
+})
+
+test("each In flight card has its own Pause beside Watch: Resume while you paused that runner, since when on the card", () => {
+  const on = board({ ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }, 80, { tools: true })
+  expect([labels(on, 'f-h'), labels(on, 'bf-h'), labels(on, 'tf-h')]).toEqual([['Pause', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  expect([find(on, 'f-paused'), find(on, 'bf-paused'), find(on, 'tf-paused')]).toEqual([undefined, undefined, undefined])
+  const paused = board(OWN_PAUSES, 80, { tools: true })
+  expect([labels(paused, 'f-h'), labels(paused, 'bf-h'), labels(paused, 'tf-h')]).toEqual([['Pause', 'Watch'], ['Resume', 'Watch'], ['Resume']])
+  expect(said(must(paused, 'bf-paused'))).toBe(' ‖  Paused by you since 21:04 · goes on where it stopped at Resume')
+  expect(said(must(paused, 'tf-paused'))).toBe(' ‖  Paused by you since 21:05 · goes on where it stopped at Resume')
+  expect(labels(paused, 'head')).toEqual(['Pause', 'Stop'])     // the top line's Pause still pauses every runner
+  const idle = board(TOOLS_PAUSED_IDLE, 80, { tools: true })   // nothing in flight: its one line says it, its Resume stays
+  expect([labels(idle, 'f-h'), labels(idle, 'tools-flight')]).toEqual([['Resume', 'Watch'], ['Resume']])
+  expect(said(must(idle, 'f-paused'))).toMatch(/^ ‖  Paused by you since 20:30 · /)
+  expect(said(must(idle, 'tools-flight'))).toBe('IN FLIGHT  paused by you since 21:05')
+  for (const cols of [60, 80, 140]) for (const d of [OWN_PAUSES, TOOLS_PAUSED_IDLE]) fits(board(d, cols, { tools: true }), cols)
 })
 
 test('wide: Watch under the two top columns across the full width; both open, side by side', () => {

@@ -1,16 +1,21 @@
 // The switches (runner/ts/control.ts) and the restart (restart.ts) on a made-up world: start starts each loop that does
 // not run, in order, the runners with their STOP files gone; a feature runner that runs is said; stop, stop-bugs and
-// stop-tools; the loops turned off; Pause ends the runners' sessions; status; the restart marks only the runners that
-// run and waits in its own tmux session, the watchdog again at once; restart-wait starts each again once it ended,
-// never twice, then the watchdog, unless turned off; stop-tests marks the tests job off for the watchdog, start turns
-// it on; unwatch forgets what the watchdog saw.
+// stop-tools; the loops turned off; Pause ends the runners' sessions, a runner's own Pause only its own; status; the
+// restart marks only the runners that run and waits in its own tmux session, the watchdog again at once; restart-wait
+// starts each again once it ended, never twice, then the watchdog, unless turned off; stop-tests marks the tests job
+// off for the watchdog, start turns it on; unwatch forgets what the watchdog saw.
 // The bash side: devboard/tests/test_restart.py and test_stop.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { pause, resume, startAll, status, stopAfter, turnOff } from '../control.ts'
+import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
+import { folders } from '../world.mjs'
 import { controlWorld, marks } from './controlkit.mjs'
 
 const NICE = 'nice -n 10 caffeinate -i'
@@ -58,6 +63,48 @@ test('Pause writes when, ends each runner session by its pid and says so; Resume
   resume(w)
   assert.equal(w.there('PAUSED'), false)
   assert.deepEqual(w.printed, ['paused', 'resumed (each runner goes on once the health check is green)'])
+})
+
+test('pause bugs ends only the bug runner\'s session, in its own lines; resume bugs leaves the others paused', () => {
+  const w = controlWorld({ files: { 'PAUSED-tools': '' } })
+  w.pidsOf = ['701', '702', '703']
+  w.laneOf = { 701: 'queue', 702: 'bugs', 703: '' }   // 703: a doctor's, no runner's
+  assert.equal(pause(w, 'bugs'), 0)
+  assert.deepEqual([w.ended, marks(w)], [['702'], ['PAUSED-bugs', 'PAUSED-tools']])
+  assert.equal(w.read('PAUSED-bugs'), '2026-10-07T18:02:00\n')
+  assert.deepEqual(w.said, ["[bugs] paused by you: the bug runner's Claude session stops now and goes on at Resume"])
+  assert.equal(resume(w, 'bugs'), 0)
+  assert.deepEqual(marks(w), ['PAUSED-tools'])
+  assert.deepEqual(w.printed, ['the bug runner paused',
+    'the bug runner resumed (it goes on once the health check is green; still paused on its own: the tools runner)'])
+  pause(w)                                          // the header's Pause: every session; its Resume leaves tools paused
+  assert.deepEqual(w.ended, ['702', '701', '702', '703'])
+  pause(w, 'bugs')
+  resume(w, 'bugs')                                 // the top line's Pause still there: said
+  assert.equal(w.printed.at(-1), "the bug runner resumed (it goes on once the health check is green; the top line's Pause " +
+    'still holds every runner; still paused on its own: the tools runner)')
+  resume(w)
+  assert.deepEqual(marks(w), ['PAUSED-tools'])
+  assert.equal(w.said.at(-1), 'resume pressed')
+  assert.equal(pause(w, 'tests'), 2)                // no such runner: said, nothing paused
+  assert.deepEqual([w.printed.at(-1), marks(w)], ['no runner tests: queue, bugs or tools', ['PAUSED-tools']])
+})
+
+test("a runner's own Pause finds its sessions by their .how; each runner's lane names its Pause", () => {
+  const t = mkdtempSync(join(tmpdir(), 'lanepids.'))
+  mkdirSync(join(t, 'sessions'))
+  const session = (name, pid, how) => {
+    writeFileSync(join(t, 'sessions', `${name}.txt.pid`), `${pid}\n`)
+    writeFileSync(join(t, 'sessions', `${name}.txt.how`), how)
+  }
+  session('1-build', 701, 'opus · max · workflows off\nrunner\nqueue\n')
+  session('2-build', 702, 'opus · max · workflows off\nbugs\nbugs\n')
+  session('3-doctor', 703, 'opus · max · workflows off\nrunner\n\n')   // the watchdog's: no runner's Pause holds it
+  const w = realControl({ t, s: join(t, 'state'), log: join(t, 'state', 'queue.log') })
+  const got = [w.pids('bugs'), w.pids('queue'), w.pids('tools'), w.pids()]
+  rmSync(t, { recursive: true })
+  assert.deepEqual(got, [['702'], ['701'], [], ['701', '702', '703']])
+  assert.deepEqual(['', 'bugs', 'tools'].map((LANE) => folders({ LANE, HOME: '/h' }).pauses), ['queue', 'bugs', 'tools'])
 })
 
 test('status: what runs, the tests job on one line, the log', () => {

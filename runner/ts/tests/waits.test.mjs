@@ -1,13 +1,22 @@
 // The waits before a Claude session (runner/ts/waits.ts) and the lock (runner/ts/hold.ts) on a made-up world: Pause,
 // Stop now and a red health check each hold a session back, said once each and "resumed" after; a held lock goes on
 // while stopping now; a loop's STOP ends the wait; a nap 30 s at a time, ended early by its file; a lock taken, waited
-// for, taken from a holder that is gone, and never while stopping now. The bash side: devboard/tests/test_session.py.
+// for, taken from a holder that is gone, and never while stopping now; a runner's own Pause holds only that runner,
+// never a loop nor a session that holds the ship lock. The bash side: devboard/tests/test_session.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { errorsWorld } from '../errorsworld.mjs'
 import { hold } from '../hold.ts'
+import { sessionWorld } from '../sessionworld.mjs'
+import { testsWorld } from '../testsworld.mjs'
 import { nap, ready, stopsNow } from '../waits.ts'
+import { passWorld } from '../waitsworld.mjs'
+import { folders } from '../world.mjs'
 
 // A made-up world that changes as it sleeps: <looks>, one a sleep, each what is true at that look ({ paused, stopped,
 // red, came }); the last stays
@@ -53,6 +62,35 @@ test("Stop now is read from STOPPED's first line only", () => {
   assert.equal(stopsNow('now'), false)                              // no time first
   assert.equal(stopsNow(''), false)
 })
+
+test("a runner's own Pause holds that runner only: its next item waits, the other runners' and the loops' do not", () => {
+  const s = mkdtempSync(join(tmpdir(), 'ownpause.'))
+  const at = (LANE) => ({ ...folders({ LANE, HOME: '/h' }), s })   // the real worlds, on state/ in a temp folder
+  const runners = () => [passWorld(at(''), '').paused(), passWorld(at('bugs'), '.bugs-idle').paused(),
+    passWorld(at('tools'), '.tools-idle').paused()]
+  const loops = () => [errorsWorld(at('')).paused(), testsWorld(at('')).paused()]   // the errors loop, the tests job
+  const seen = []
+  for (const name of ['PAUSED-bugs', 'PAUSED-queue', 'PAUSED']) {
+    writeFileSync(join(s, name), '')
+    seen.push([...runners(), ...loops()])
+  }
+  rmSync(s, { recursive: true })
+  assert.deepEqual(seen, [[false, true, false, false, false], [true, true, false, false, false], [true, true, true, true, true]])
+})
+
+test("a session that holds the ship lock finishes first: a runner's own Pause neither ends nor holds it, the top line's does",
+  () => {
+    const s = mkdtempSync(join(tmpdir(), 'lockpause.'))
+    writeFileSync(join(s, 'PAUSED-bugs'), '')
+    const bugs = { ...folders({ LANE: 'bugs', HOME: '/h' }), s }
+    const free = sessionWorld(bugs, s, '')
+    const locked = sessionWorld({ ...bugs, held: join(s, '.ship.lock') }, s, '')   // a rebase in its push
+    const seen = [free.pauses, free.paused(), locked.pauses, locked.paused()]
+    writeFileSync(join(s, 'PAUSED'), '')
+    seen.push(locked.paused())
+    rmSync(s, { recursive: true })
+    assert.deepEqual(seen, ['bugs', true, '', false, true])   // '': its pid is no bug runner's to end
+  })
 
 test("a loop's STOP there already: no wait", () => {
   const w = world({ paused: true, came: true })

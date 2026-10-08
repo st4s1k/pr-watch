@@ -11,7 +11,7 @@ import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
-import { macSlept, readText } from './world.mjs'
+import { macSlept, noRunner, readText } from './world.mjs'
 
 const out = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? ''
 
@@ -38,7 +38,8 @@ function codeStamp(t) {
 }
 
 // The WatchWorld of runner/ts/watchdog.ts
-export function watchWorld(f) {
+export function watchWorld(given) {
+  const f = noRunner(given)
   const loop = loopWorld(f)
   const waits = waitsWorld(f)
   return {

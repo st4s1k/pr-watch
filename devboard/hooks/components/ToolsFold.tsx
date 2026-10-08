@@ -15,12 +15,12 @@ import { Tools } from './Tools.tsx'
 import { ToolsFlight } from './ToolsFlight.tsx'
 
 type ToolsFoldProps = { data: BoardData; width: number; wide: boolean; open: boolean; onFold: () => void; list: Omit<ListProps, 'width'>
-  updated?: string }
+  updated?: string; onPause: () => void }
 
 // What the tools item in flight is doing, in a word
 export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live', done: 'live' }
 
-export function ToolsFold({ data: d, width, wide, open, onFold, list, updated }: ToolsFoldProps) {
+export function ToolsFold({ data: d, width, wide, open, onFold, list, updated, onPause }: ToolsFoldProps) {
   const f = d.tools?.flight
   const waiting = LISTS.tools.items(d).filter((i) => !i.building).length
   const parked = d.tools?.waiting?.length || 0
@@ -36,10 +36,10 @@ export function ToolsFold({ data: d, width, wide, open, onFold, list, updated }:
       <Card key="tools-card" width={width}>
         {head}
         {!open ? null : wide ? <Beside key="row-tools" gap={1}>
-          <Stack key="tools-left" width={half}><ToolsFlight data={d} width={half} /></Stack>
+          <Stack key="tools-left" width={half}><ToolsFlight data={d} width={half} onPause={onPause} /></Stack>
           <Stack key="tools-right" width={iw - 1 - half}><Tools data={d} width={iw - 1 - half} {...list} /></Stack>
         </Beside>
-          : [<ToolsFlight data={d} width={iw} />, <Tools data={d} width={iw} {...list} />]}
+          : [<ToolsFlight data={d} width={iw} onPause={onPause} />, <Tools data={d} width={iw} {...list} />]}
       </Card>
     </Stack>
   )

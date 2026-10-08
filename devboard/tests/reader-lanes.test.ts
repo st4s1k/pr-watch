@@ -115,18 +115,31 @@ test('the bug runner waits, builds, stops or is off', async () => {
   expect(q.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
 })
 
-test('one whole read of another log and WORK.md: the bug runner builds, its item first in its list', async () => {
+// One whole read of another log and WORK.md, the bug runner building since 01:40 yesterday; <files>: more files
+async function wholeRead(files: Record<string, string> = {}) {
   const log = '/check/queue.log'
   const ps = ['    1     0   01:00:00 /sbin/launchd', ' 8001     1      15:00 /bin/bash /x/run-queue.sh loop',
     ' 9001     1      15:00 /bin/bash /x/run-queue.sh loop',
     ' 9002  9001      02:00 claude -p You are a fresh pr-watch build session'].join('\n') + '\n'
-  const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', [WORK_MD]: WORK },
-    runs: (argv) => (argv[0] === '/bin/ps' ? ps : argv[0] === 'tmux' && argv.includes('pr-watch-bugs') ? '9001\n' : undefined) })
-  const { data } = await read(io, { json: true, peek: true, given: { log, work: WORK_MD } })
+  const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', [WORK_MD]: WORK,
+    ...files }, runs: (argv) => (argv[0] === '/bin/ps' ? ps : argv[0] === 'tmux' && argv.includes('pr-watch-bugs') ? '9001\n' : undefined) })
+  return (await read(io, { json: true, peek: true, given: { log, work: WORK_MD } })).data
+}
+
+test('one whole read of another log and WORK.md: the bug runner builds, its item first in its list', async () => {
+  const data = await wholeRead()
   expect([data.runner.running, data.bugs?.runner.state, data.bugs?.building?.item]).toEqual([true, 'building', 'Another bug.'])
   expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
   expect(data.queue?.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
+})
+
+test("the board reads the watchdog's notes of the Mac's sleep: a build that slept all but a few minutes is not stuck", async () => {
+  const build = async (files: Record<string, string>) => (await wholeRead(files)).bugs?.flight?.stages[0]
+  expect(await build({})).toMatchObject({ name: 'Build', stuck: true })
+  const from = new Date(2026, 9, 6, 1, 41).getTime() / 1000
+  const asleep = `${from} 0\n${NOW.getTime() / 1000} ${NOW.getTime() / 1000 - from - 300}\n`   // awake 5 min of it
+  expect((await build({ [STATE + '/.mac-sleep']: asleep }))?.stuck).toBeUndefined()
 })
 
 test("a fix in one runner never takes the other's build", async () => {

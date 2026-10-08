@@ -1,7 +1,7 @@
 // The watchdog's world (runner/ts/watchdog.ts), read and written for real: the switches' world (controlworld.mjs),
 // state/STOPPED, queue.log's lines, the clock, a nap that Stop ends, the doctor session in ../pr-watch, the processes
-// (ps) and the tmux panes, the waits (Pause, the health check), its own code's stamp and its restart in its own tmux
-// pane.
+// (ps) and the tmux panes, the waits (Pause, the health check), the Mac's sleep, its own code's stamp and its restart
+// in its own tmux pane.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
-import { readText } from './world.mjs'
+import { macSlept, readText } from './world.mjs'
 
 const out = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? ''
 
@@ -52,6 +52,7 @@ export function watchWorld(f) {
     panes: (name) => out('tmux', ['list-panes', '-t', name, '-F', '#{pane_pid}']).split(/\s+/).filter(Boolean),
     held: () => waits.paused() || !!waits.red(),
     steps: (answer) => readText(answer + '.live'),
+    asleep: macSlept,
     code: () => codeStamp(f.t),
     again: () => {                                  // its pane's process ended and the watchdog started in it afresh
       spawnSync('tmux', ['respawn-pane', '-k', '-t', WATCHDOG, watchdogCommand(f.t)], { stdio: 'ignore' })

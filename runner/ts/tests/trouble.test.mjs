@@ -3,7 +3,8 @@
 // three times its usual time (at least 10 min) with its lane quiet, known by its process, a Release within its usual
 // time not, a push that waits for GitHub or for the other runner's turn at the ship lock not, a fix session not while
 // held, a build (beside a ship that waits), a suite, a triage and a health check that hangs; nothing while the lane
-// writes lines, the session's steps go on (a build 18 min old with a step 1 min ago) or the Claude sessions are held.
+// writes lines, the session's steps go on (a build 18 min old with a step 1 min ago) or the Claude sessions are held,
+// nor a suite that slept most of its time (52 min old, 48 of them asleep).
 // The watchdog acting on it: watchdog.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -16,10 +17,10 @@ import { ago, NOW, proc } from './watchkit.mjs'
 const lane = (key) => LANES.find((l) => l.key === key)
 
 // What the watchdog sees of <key>'s lane: <log>, the processes (all of them the lane's), held or not, the other
-// runner's turn at the ship lock or not, its sessions' newest steps by label
-function look(key, log, { procs = [], held = false, theirLock = false, steps = new Map() } = {}) {
+// runner's turn at the ship lock or not, its sessions' newest steps by label, the Mac's sleep (sleep.ts's notes)
+function look(key, log, { procs = [], held = false, theirLock = false, steps = new Map(), asleep = [] } = {}) {
   return { lines: laneLines(log)[key], log, now: new Date(NOW * 1000), table: procs, tree: new Set(procs.map((p) => p.pid)),
-    held, theirLock, lock: '', steps }
+    held, theirLock, lock: '', steps, asleep }
 }
 
 const stepAgo = (minutes) => new Date((NOW - minutes * 60) * 1000)   // a session's newest step, <minutes> ago
@@ -113,6 +114,16 @@ test('the tests job, the errors triage and the health check stuck', () => {
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11) }))?.stage, 'health check')
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(1) })), null)
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11).slice(0, 1) })), null)   // between two checks
+})
+
+test('a suite 52 min old (usually 15) with 48 min of sleep is not stuck; the same suite with no sleep is', () => {
+  const suite = [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(385, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+    ago(384, 'tests v1.79.0: passed'), ago(52, 'tests v1.80.0: the full suite, beside the builds')]
+  const slept = [{ at: NOW - 53 * 60, slept: 600 }, { at: NOW - 49 * 60, slept: 600 }, { at: NOW, slept: 600 + 48 * 60 }]
+  assert.equal(stuckIn(lane('tests'), look('tests', suite, { asleep: slept })), null)
+  assert.equal(stuckIn(lane('tests'), look('tests', suite))?.stage, 'suite')
+  const before = [{ at: NOW - 400 * 60, slept: 600 }, { at: NOW - 53 * 60, slept: 600 + 300 * 60 }, { at: NOW, slept: 600 + 300 * 60 }]
+  assert.equal(stuckIn(lane('tests'), look('tests', suite, { asleep: before }))?.stage, 'suite')   // it slept before the suite
 })
 
 test("a build 18 min old (usually 6) with a step 1 min ago is not stuck; its last step 18 min old, it is", () => {

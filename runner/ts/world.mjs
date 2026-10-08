@@ -52,6 +52,17 @@ export const alive = (pid) => {
 
 export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 
+const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
+
+// Seconds this Mac has slept since it started: Python's clock that counts sleep minus the one that does not (node's own
+// clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. The tests job and the
+// watchdog read it
+export const macSlept = () => {
+  const ran = spawnSync('/usr/bin/python3', ['-c', SLEPT], { encoding: 'utf8' })
+  const slept = Number(ran.stdout)
+  return ran.status === 0 && ran.stdout.trim() && Number.isFinite(slept) ? Math.max(0, slept) : null
+}
+
 const runPython = (args, err) => {
   const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })
   return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }

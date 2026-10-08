@@ -244,12 +244,12 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   this [Slack thread](url)", not "(Slack thread, his message)". One link per thread or post it relies on. **Why:**
   2026-10-06, comments on a story for two PRs: "link slack there in the comments".
 - **Write the draft in the colleague's language, and talk to the maintainer in English.** A colleague who wrote in
-  Russian gets the reply in Russian. Domain words stay literal, never translated: leg, order, result, market, event,
-  billing, feed, and status values like `SETTLED`. Spoken team forms with the language's endings are fine
-  ("на легах", "ордер"), dictionary translations are not ("ноги", "рынок", "событие"). Everything said to the
-  maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack messages and
-  said "in english with me"; then on the draft, "translated too literally we say легах and stuff, using domain words
-  literally to avoid confusion".
+  Russian gets the reply in Russian. Domain words stay as the team says them, never translated: build, release,
+  deploy, merge, ticket, and status values like `MERGED`. Spoken team forms with the language's endings are fine
+  ("на релизе", "задеплоить"), dictionary translations are not ("выпуск", "развёртывание", "слияние"). Everything
+  said to the maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack
+  messages and said "in english with me"; then on the draft, "translated too literally we say легах and stuff, using
+  domain words literally to avoid confusion".
 - **Slack puts literals in inline code and capitalises names.** Event names (`OrderPlaced`), message kinds
   (`tombstone`), fields and status values go in backticks, the same as in Jira. A person's name keeps its capital
   ("Alex", not "alex"); for capitals in general see "Slack is plain sentences, not fake-casual" below.

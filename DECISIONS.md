@@ -311,3 +311,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   real pane. The box of a loose row (`LayeredLine`, ui/HitLayer.tsx) had no width, so its hit layer and the buttons
   lifted over it had no room. It now takes the card's width, as devboard's `block()` does. A test pins the width;
   the tests press by key, so only a real click proves it.
+- **0.28.4 Refresh in the Stories view takes clicks, and spins where it is pressed** (the maintainer: "refresh still
+  doesn't highlight and click and no spinner"). 0.28.3's width was not the cause. Found by driving a second Claude Code
+  in tmux with real mouse events: the engine draws a Client whose top is scrolled out of the pane at its whole height
+  from the window's top, so a tall card scrolled down reaches that many rows past its bottom. The Stories card's hit
+  layer took Refresh's hover and click; the ticket view's cards rarely scroll that far. Each card's hit layer now
+  starts under its scrolled-away rows (`hiddenRows`, lines.ts; the pane redraws on every scroll). And a spinner after
+  the buttons while a read runs (`buttonRow`, rows/text.ts): with Refresh in view, the card's "refreshing" is not.

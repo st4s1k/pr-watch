@@ -7,10 +7,13 @@ import { drawing } from './context.ts'
 import { Line } from './Line.tsx'
 import { Segment } from './Segment.tsx'
 
-export function HitLayer({ key }: { key: string }) {
+// `hidden` rows of it are scrolled away above the pane's window, and the layer starts under them: the engine shows a
+// Client cut at the window's top with its whole height, so it reaches that many rows past its card and takes their
+// clicks (the Stories card scrolled took Refresh's under it, 0.28.4)
+export function HitLayer({ key, hidden = 0 }: { key: string; hidden?: number }) {
   const { Box, Client } = drawing().el
   return (
-    <Box key={'hl-' + key} position="absolute" top={0} left={0} right={0} bottom={0}>
+    <Box key={'hl-' + key} position="absolute" top={hidden} left={0} right={0} bottom={0}>
       <Client key={'hit-' + key} module="../hit.tsx" width="100%" height="100%" />
     </Box>
   )

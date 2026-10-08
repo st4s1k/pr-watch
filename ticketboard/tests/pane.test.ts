@@ -208,13 +208,24 @@ test('Refresh in the stories view reads again and says so while it reads', async
   await has(ui, /acme-invoices · branches and story folders/)
   const reading = board({ ...BOARD, stories: [] } as never, 95, [], '', { view: 'stories', checking: true })
   expect(said(allRows(reading)[0])).toMatch(/^Stories +refreshing$/)          // while it reads
+  expect(allRows(reading).at(-1)!.segs.some((s) => 'paint' in s)).toBe(true)    // and a spinner after Refresh
 })
 
-test('the buttons under the cards are as wide as a card, so their clicks land', async ($, on) => {
+test('the buttons under the cards are as wide as a card', async ($, on) => {
   stubs(on)
   const ui = await opened($)
   for (const view of [undefined, 'view-stories']) {
     if (view) await ui.press({ key: view })
-    expect((await ui.find({ key: 'w-buttons' }))?.props?.width).toBe(cardWidth(95))   // no width: a dead Refresh (0.28.2)
+    expect((await ui.find({ key: 'w-buttons' }))?.props?.width).toBe(cardWidth(95))
   }
+})
+
+test('a card scrolled partly away keeps its hit layer to the rows that show, so the buttons under it take clicks', async ($, on) => {
+  stubs(on)
+  const ui = await opened($)
+  await ui.press({ key: 'view-stories' })
+  expect((await ui.find({ key: 'hl-stories' }))?.props?.top).toBe(0)
+  await ui.unmount()
+  const scrolled = await mount($, 95, 'terminal', 5)
+  expect((await scrolled.find({ key: 'hl-stories' }))?.props?.top).toBe(4)   // its first 4 rows above the window (0.28.4)
 })

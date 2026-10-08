@@ -10,7 +10,7 @@ import { stackCard } from './rows/stack.ts'
 import { openingNodes, startingNodes, STORIES_BTN, storyNodes } from './rows/stories.ts'
 import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
-import { card, CARD_PAD, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
+import { buttonRow, card, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
 
 export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
@@ -35,7 +35,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   if (view.view === 'stories' && data && data.service) return storyNodes({ ...data, stories: data.stories || [] }, w, Boolean(view.showClosed), Boolean(view.checking))
   if (!data || !data.ok) {
     const nodes: BoardNode[] = [card('why', wrap(problem || (data && data.why) || 'Reading…', w).map((t, i) => ({ key: 'why' + (i || ''), segs: [T(t, { d: true })] })))]
-    if (data && (data.stories || []).length) nodes.push({ k: 'row', key: 'buttons', segs: [T(' '.repeat(1 + CARD_PAD)), STORIES_BTN] })
+    if (data && (data.stories || []).length) nodes.push(buttonRow([STORIES_BTN]))
     return nodes
   }
   const nodes: BoardNode[] = [storyCard(data, w, problem, view)]
@@ -57,9 +57,7 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   if (data.buttons.work) buttons.push({ btn: { key: 'work', label: 'Open WORK.md', press: 'open:work', plain: true, hotkey: 'w' } })
   if ((data.stories || []).length) buttons.push(STORIES_BTN)
   buttons.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
-  const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]
-  buttons.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
-  nodes.push({ k: 'row', key: 'buttons', segs })
+  nodes.push(buttonRow(buttons, view.checking))
   return nodes
 }
 
@@ -68,14 +66,18 @@ export const allRows = (nodes: BoardNode[]): Row[] => nodes.flatMap((n) => (n.k 
 // Where a card is in the pane's body: its first row and its height, from the top of the drawing; null when it is not
 // drawn. The wheel over it, and not elsewhere, moves it once it is selected (scroll.ts)
 export function cardBox(nodes: BoardNode[], cols: number, key: string): { top: number; left: number; width: number; height: number } | null {
-  let top = EDGE_Y
-  for (const n of nodes) {
-    const h = n.k === 'card' ? n.rows.length + 2 : 1
-    if (n.k === 'card' && n.key === key) return { top, left: EDGE_X, width: cardWidth(cols), height: h }
-    top += h + 1
-  }
-  return null
+  const i = nodes.findIndex((n) => n.k === 'card' && n.key === key)
+  return i < 0 ? null : { top: tops(nodes)[i]!, left: EDGE_X, width: cardWidth(cols), height: rowsOf(nodes[i]!) }
 }
+
+const rowsOf = (n: BoardNode) => (n.k === 'card' ? n.rows.length + 2 : 1)
+// Where each node starts in the pane's body: the top margin, then each node and the gap after it
+export function tops(nodes: BoardNode[]): number[] {
+  let top = EDGE_Y
+  return nodes.map((n) => { const at = top; top += rowsOf(n) + 1; return at })
+}
+// How many of a node's rows are scrolled away above the pane's window, `offset` its first row
+export const hiddenRows = (nodes: BoardNode[], i: number, offset: number) => Math.min(rowsOf(nodes[i]!), Math.max(0, offset - tops(nodes)[i]!))
 
 export const height = (nodes: BoardNode[]) => 2 * EDGE_Y + nodes.reduce((h, n) => h + (n.k === 'card' ? n.rows.length + 2 : 1), 0) +
   Math.max(0, nodes.length - 1)

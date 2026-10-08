@@ -5,7 +5,7 @@
 // pick. Each row: key and title, the branch mark and the other sessions on it, the Jira status. Closed ones fold into
 // one row; branches with no story folder, one line; last, a box for a ticket key to start. Pure.
 import type { Data, StoryRow } from '../model.ts'
-import { blank, card, CARD_PAD, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
+import { blank, buttonRow, card, fit, label, pad, spin, spread, T, wrap, type BoardNode, type Row, type Seg } from './text.ts'
 
 export const STORIES_BTN: Seg = { btn: { key: 'view-stories', label: 'Show stories', press: 'view:stories', plain: true, hotkey: 's' } }
 
@@ -70,7 +70,5 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
   const btns: Seg[] = data.ok ? [{ btn: { key: 'view-board', label: 'Show board', press: 'view:board', plain: true, hotkey: 'b' } }] : []
   if (data.ok && data.pinned) btns.push({ btn: { key: 'follow-branch', label: 'Follow branch', press: 'follow-branch', plain: true, hotkey: 'c' } })
   btns.push({ btn: { key: 'refresh', label: 'Refresh', press: 'refresh', plain: true, hotkey: 'r' } })
-  const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]
-  btns.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
-  return [card('stories', rows), { k: 'row', key: 'buttons', segs }]
+  return [card('stories', rows), buttonRow(btns, checking)]
 }

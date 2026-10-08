@@ -43,8 +43,10 @@ and never start anything with run_in_background.
    the house rules. Fix what it finds that is real (at most two rounds). No Workflow tool. For a look item, give it
    the built shot, the mockup's picture and the side-by-side picture; any difference it can see fails the review.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
-   (first list if it is everyday, else More), one it removes loses its stop, one it renames or changes gets new
-   words; the tour's page test passes. Then README. Then write the CHANGELOG section to a file: a "### <title>"
+   (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it
+   removes loses its stop, one it renames or changes gets new words; the tour's page test passes. A stop is a
+   tooltip, not a manual: a title of up to 4 words and one line of up to 15, written to the writing-std skill
+   (screen text). The maintainer, 2026-10-09: "those are explanation tooltips not manuals". Then README. Then write the CHANGELOG section to a file: a "### <title>"
    line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
    wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
    Write the section to the writing-std skill of the build you ship (`../pr-watch-dev/skills/writing-std/SKILL.md`).

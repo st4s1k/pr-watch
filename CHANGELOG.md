@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.117.0 · 2026-10-08
 
 ### Sessions follow one protocol: a session claims its PR, every message gets an answer, every open item has an owner
 - **Added** Your session claims its PR with `pr-watch-ctl.sh claim <repo> <pr>`, and PR Watch tells only that session.

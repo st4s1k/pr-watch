@@ -1,45 +1,12 @@
-// The reader around the story: the channels this session joined, the other sessions, the Jira card, Slack links,
-// the stories of the local branches (read.py's tests until 0.20.0)
+// The reader around the story: the other sessions, the Jira card, Slack links, the stories of the local branches (read.py's tests until 0.20.0)
 import { expect, test } from 'claude-code/testing'
-import { joinedChannels } from '../hooks/reader/chans.ts'
 import { adfFirstLine, chains, wording } from '../hooks/reader/jira.ts'
 import { jiraOnly } from '../hooks/reader/build.ts'
 import { listSessions, slackLinks, storyList } from '../hooks/reader/sessions.ts'
 import { readTickets } from '../hooks/reader/tickets.ts'
 import type { JiraEvent } from '../hooks/reader/facts.ts'
 import DATA from './fixture/data.js'
-import { board, CHANNEL, CWD, FAKE, facts, read, STORY, TICKETS, WORK } from './readkit.ts'
-
-// A channel file of two sides, a (this repo) and b, with these messages
-const chat = (lines: string[], path = '/chats/CHANNEL-A-B.md') => FAKE.with({}, { [path]: '# Chat log `a-b`: a ⇄ b · ABC-1 · test\n\n> - **a**: `/work/acme-invoices`\n' +
-  '> - **b**: `/work/other`\n\n' + lines.join('\n\n') + '\n' })
-
-test('joined: the story\'s channel by file, as this repo\'s side; a name is found in the registry', async () => {
-  const j = (await board({ joined: [{ file: CHANNEL }] })).joined
-  expect(j.map((c) => [c.name, c.sides, c.me, c.last, c.new, c.state])).toEqual([['abc-101-schema', 'invoices ⇄ platform', 'invoices', '12:21', [], 'open']])
-  const reg = FAKE.with({}, { '/state/channels/REGISTRY.md': '| name | file |\n|---|---|\n| abc-101-schema | ' + CHANNEL + ' |\n' })
-  const named = (await board({ facts: reg, state: '/state', joined: [{ name: 'abc-101-schema' }, { name: 'not-there' }] })).joined
-  expect(named.map((c) => c.file)).toEqual([CHANNEL])
-})
-
-test('joined: the new messages since this side last wrote; an alias says which side', async () => {
-  const f = chat(['### [2026-10-05 10:00] b → a: first', '### [2026-10-05 10:05] a → b: answer', '### [2026-10-05 10:10] b → a: second',
-    '### [2026-10-05 10:11] b → all: third', '### [2026-10-05 10:12] b → a: ack'])
-  const c = (await board({ facts: f, joined: [{ file: '/chats/CHANNEL-A-B.md' }] })).joined[0]!
-  expect([c.me, c.new.map((n) => [n.from, n.time, n.what]), c.state]).toEqual(['a', [['b', '10:10', 'second'], ['b', '10:11', 'third']], 'open'])
-  expect((await board({ facts: f, joined: [{ file: '/chats/CHANNEL-A-B.md', alias: 'b' }] })).joined[0]!.me).toBe('b')
-})
-
-test('joined: watching is this session\'s live watch; left, closed and gone', async () => {
-  expect((await board({ joined: [{ file: CHANNEL }] })).joined[0]!.watching).toBe(false)
-  expect((await board({ joined: [{ file: CHANNEL }], facts: facts({ watching: ['CHANNEL-INVOICES-PLATFORM.md'] }) })).joined[0]!.watching).toBe(true)
-  const f = chat(['### [2026-10-05 10:00] a → all: leave'], '/chats/CHANNEL-LEFT.md')
-    .with({}, { '/chats/CHANNEL-CLOSED.md': '# Chat log `c`: a ⇄ b\n\n> - **a**: `/work/acme-invoices`\n\n### [2026-10-05 10:00] b → all: close\n' })
-  const refs = [{ file: '/chats/CHANNEL-LEFT.md' }, { file: '/chats/CHANNEL-CLOSED.md' }, { file: '/nowhere/CHANNEL-X.md' }]
-  expect((await joinedChannels(f, refs, [], CWD)).map((c) => c.state)).toEqual(['left', 'closed', 'gone'])
-  const b = await board({ facts: f, joined: [...refs, { file: CHANNEL }] })
-  expect([b.joined.map((c) => c.name), b.joined_ended]).toEqual([['abc-101-schema'], 3])
-})
+import { board, CWD, FAKE, facts, read, STORY, TICKETS, WORK } from './readkit.ts'
 
 test('sessions: live interactive ones, this story\'s repos first; a resumed session\'s old file is not another; PR Watch\'s left out', async () => {
   const b = await board()

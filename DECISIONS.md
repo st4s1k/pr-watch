@@ -265,3 +265,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   number for its key or a subtask's, a listed story's number, else the key; the open call that follows names it no
   more. No skill change: Claude cannot run `/rename`. A start in plain words ("let's work on KEY") still names the
   session after the turn.
+- **0.27.0 channels are gone** (pr-watch-dev, 2026-10-08: "PR Watch is done with channels; you may retire the Channels
+  card and auto-rejoin", "PR Watch has used no channels since v1.91.0 (2026-10-07). Findings and replies go straight
+  to the session on the PR's branch"; the maintainer, 2026-10-06: "open-channel will be retired after PR-watch
+  finishes removing the open-channel dependency and cleaning up it's usage, it will message you"). Removed: the
+  Channels card, auto-rejoin and its toggle, join detection (`joins.ts`, `channels.ts`), the reader's channel files,
+  joined channels and the check for this session's watch process (`reader/chans.ts`, `watched`), the channel button.
+  The Sessions card and session messaging stay. A Where cell's repo is now found among the folders beside the repo
+  only, no longer through a channel file's participants; the fixture lists acme-platform beside acme-invoices, as a
+  real workspace does, so its session names end "-invoices". The pr-watch config is read through jira-ticket's
+  `config.sh` (open-channel's gave the same values), so deleting the open-channel skill breaks nothing here.
+  ticket-workflow: the `CHANNEL-*.md` row left "What the ticket board reads", and steps 6 and 11 no longer offer a
+  channel file.

@@ -1,5 +1,9 @@
 {
   "repo": "acme-invoices",
+  "siblings": [
+    "acme-invoices",
+    "acme-platform"
+  ],
   "head": "feature/ABC-102",
   "local": [
     "feature/ABC-102",

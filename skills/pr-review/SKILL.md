@@ -658,13 +658,12 @@ per comment, under ~100 words, this shape:
 3. `Expected:` one line.
 4. A **small snippet** with the fix — the few lines that change, never a whole method.
 5. **Links inside the sentences** — each claim links its source right where it is made, never a list at the end.
-6. **The way out, as the last line, only where the review approves by itself** (start-pass's `verdict:` line says
-   `--verdict approve`), in italics: `_Wrong or disagree? Resolve this thread and the review won't hold back its approval for it._`
-   No such line on Comments only, or while Approve by itself is off: there the review never approves, so the line
-   would promise nothing.
+6. **The way out, as the last line: start-pass's `comment footer:` line, copied as it is.** PR Watch decides it, not
+   you: the line is there only where this pass may approve (Full review, Approve by itself on, a PR into the default
+   branch); `comment footer: none` means no last line. Never write it from memory or change its words.
    Why: the author must be able to overrule a comment without a round trip; a resolved thread is their answer. The
-   maintainer (2026-10-08): "this message is irrelevant for PRs that are not auto approved", then "it should say that
-   it won't hold the approve".
+   maintainer (2026-10-08): "this message is irrelevant for PRs that are not auto approved", "it should say that it
+   won't hold the approve", then "only when the app can approve, then post it".
 
 > The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/ReminderService.java#L88-L94).
 > If this read fails, `send` never runs and the reminder stays QUEUED, which

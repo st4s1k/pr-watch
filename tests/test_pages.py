@@ -482,6 +482,35 @@ class Pages(unittest.TestCase):
         self.assertIsNone(page.js("$('controls').querySelector('#notifySw')"), "no Notifications switch in the control bar")
         self.assertEqual(page.errors(), [])
 
+    def test_one_look_fonts_slim_switches_underlined_tabs_and_flat_cards_but_the_panel_as_accepted(self):
+        """One look across the app (look A, the maintainer 2026-10-08), its first part: the section headings in sentence
+        case and Ubuntu Sans, their count muted and regular; the rest in Noto Sans, both loaded from PR Watch itself
+        (no token: an @font-face cannot add it); every switch the slim one, 28 x 16, glowing when on; the chosen tab
+        plain words underlined; no card casts a shadow ("3d is too oldschool"). The menu-bar panel keeps the system
+        font and its own 24 x 14 switch: it is frozen."""
+        page = self.page()
+        self.assertEqual(page.js("Promise.all(['15px \"Ubuntu Sans\"', '14px \"Noto Sans\"'].map(f => document.fonts.load(f)))"
+                                 ".then(sets => sets.map(set => set.length))"), [1, 1], "each font's Latin file loads")
+        look = page.js("(() => { const s = (q, pseudo) => getComputedStyle(document.querySelector(q), pseudo);"
+                       " const size = q => (r => [Math.round(r.width), Math.round(r.height)])(document.querySelector(q).getBoundingClientRect());"
+                       " return [s('body').fontFamily.split(',')[0], s('#prs .band > h2').fontFamily.split(',')[0],"
+                       " s('#prs .band > h2').textTransform, s('#prs .band > h2 .n').fontWeight, size('#autoSw .track'),"
+                       " size('#repoList .switch .track'), s('.switch input:checked + .track').boxShadow.includes('10px'),"
+                       " s('.tab.on').backgroundColor, s('.tab.on', '::after').height]; })()")
+        self.assertEqual(look, ['"Noto Sans"', '"Ubuntu Sans"', "none", "400", [28, 16], [28, 16], True, "rgba(0, 0, 0, 0)", "2px"])
+        lifted = ("[...document.querySelectorAll('.card')].filter(c => getComputedStyle(c).boxShadow.split(/,(?![^(]*\\))/)"
+                  ".some(x => !x.includes('inset') && /[1-9]\\d*(\\.\\d+)?px/.test(x))).length")
+        self.assertEqual(page.js(lifted), 0, "no card casts a shadow")
+        self.assertEqual(page.errors(), [])
+        panel = self.panel()
+        size = "(r => [Math.round(r.width), Math.round(r.height)])({}.getBoundingClientRect())"
+        self.assertEqual(panel.js("[getComputedStyle(document.body).fontFamily.split(',')[0], " + size.format("$('notifySw').querySelector('.track')") + "]"),
+                         ["-apple-system", [24, 14]])
+        panel.click("#everyBtn")
+        panel.wait("!$('everyMenu').hidden && !!$('pmHoursOn')")
+        self.assertEqual(panel.js(size.format("$('pmHoursOn').nextElementSibling")), [24, 14], "the picker's hours switch: 30 x 18 at .8")
+        self.assertEqual(panel.errors(), [])
+
     def test_automatic_review_sits_on_the_repos_heading_and_greys_the_repos_switches_while_off(self):
         """The maintainer: "move auto review to the repos title aligned with other autoreview buttons", "individual
         repo auto review toggles disable and gray out when global auto review off". The switch on the Repos heading
@@ -5064,7 +5093,9 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
                         "the band adds no sideways scroll")
         page.click('#themeMenu [data-theme-pick="light"]')
-        self.assertEqual(page.js("getComputedStyle(document.getElementById('title')).color"), "rgb(22, 24, 29)")
+        title = ("(probe => { probe.style.color = 'var(--title)'; document.body.append(probe); const want = getComputedStyle(probe).color;"
+                 " probe.remove(); return [getComputedStyle($('title')).color === want, want]; })(document.createElement('i'))")
+        self.assertEqual(page.js(title)[0], True, "the title in Light's own title colour, no longer the band's white")
         for theme in ("auto",) + tuple(t for t in THEMES if t != "ocean"):   # no band in the other themes
             page.js(f"applyTheme('{theme}')")
             with self.subTest(theme=theme):
@@ -5080,8 +5111,9 @@ class Pages(unittest.TestCase):
     def whites(self, page):
         """What is brighter than Steampunk's text (#e6ecef, its lightest colour) on the page: the text colour or
         the fill of every visible element (a switch's own input is see-through: skipped), and the knob of every
-        switch. Returns "<element> <what> <colour>" lines."""
-        return page.js("(limit => { const lum = c => { const p = (c.match(/[\\d.]+/g) || []).map(Number);"
+        switch, a color-mix() too ("color(srgb 0.9 0.9 0.9)", its channels 0 to 1). Returns "<element> <what> <colour>" lines."""
+        return page.js("(limit => { const lum = c => { const p = (c.match(/[\\d.]+/g) || []).map(Number)"
+                       ".map((v, i) => c.startsWith('color(srgb') && i < 3 ? v * 255 : v);"
                        " if (p.length < 3 || p[3] === 0) return 0;"
                        " const ch = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;"
                        " return 0.2126 * ch(p[0]) + 0.7152 * ch(p[1]) + 0.0722 * ch(p[2]); }; const out = [];"

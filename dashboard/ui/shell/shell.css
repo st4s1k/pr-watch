@@ -13,29 +13,40 @@
   .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-areas: "tabs links" "prs side";
     gap: var(--space-m) 20px; position: relative; }
   .grid > .tabrow { grid-area: tabs; min-width: 0; }
-  .grid > .links { grid-area: links; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-m); padding: 0 var(--space-xs); }
+  .grid > .links { grid-area: links; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: var(--space-xs) var(--space-m); min-height: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .grid > .prsbox { grid-area: prs; } .grid > .side { grid-area: side; }
   .grid > .cover { grid-row: 2; grid-column: 1 / -1; }
   @media (max-width: 820px) {
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "links" "prs" "side"; }
     .grid > .cover { grid-row: 3 / -1; }
   }
-  .links .linkbtn { white-space: nowrap; }
-  /* the tab bar fills the main column; the tabs keep their own width, no lines between them */
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; padding: var(--space-xs); background: var(--panel);
-    border-radius: 12px; box-shadow: var(--shadow); }
-  .tab { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9px; flex: none;
-    font-weight: 600; color: var(--muted); border: 0; background: none; }
-  .tab:hover { background: var(--grey-bg); color: var(--text); }
-  .tab.on { background: var(--primary-bg); color: var(--on-primary); }
-  .tab.on .badge { box-shadow: 0 0 0 1.5px var(--on-primary); }
+  .links .linkbtn { white-space: nowrap; padding: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .links .linkbtn:hover { color: var(--text); text-decoration: none; }
+  /* the tab bar (look A, mockups/redesign-rows): plain words over one line, the chosen one underlined in green; a
+     count after the name, amber on its own tint (an error's stays red). A light theme mixes its amber 30% toward the
+     text, so the count reads (4.5:1, also on Ocean's and Spring's painted page); an engine without light-dark() does
+     that in every theme */
+  .tabs { display: flex; gap: 6px 24px; flex-wrap: wrap; align-items: flex-end; min-width: 0; min-height: 34px;
+    border-bottom: 1px solid var(--line); }
+  .tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 0 10px; border: 0; border-radius: 0;
+    flex: none; background: none; font-size: 14px; font-weight: 550; color: var(--muted); }
+  .tab:hover { background: none; color: var(--text); }
+  .tab.on { color: var(--title); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+    background: var(--green); }
+  .tab .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+    color: color-mix(in srgb, var(--amber) 70%, var(--text));
+    color: light-dark(color-mix(in srgb, var(--amber) 70%, var(--text)), var(--amber));
+    background: color-mix(in srgb, var(--amber) 18%, transparent); }
+  .tab .badge.err { color: var(--on-red); background: var(--red); }
   .prsbox { min-width: 0; }
   .side > section { margin-bottom: 20px; }
 
   /* the Repos heading: Automatic review for all repos at its right, in the column of each repo's own switch (the
      repo rows' right padding) and in its words and size */
   .reposhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); padding-right: var(--space-m); }
-  .reposhead .switch { text-transform: none; letter-spacing: 0; font-weight: 550; }
+  .reposhead .switch { font-family: var(--font-text); letter-spacing: 0; font-weight: 400; }
 
   /* the control bar: Check now | the picker … | Power at the far right, thin delimiters after Check now and before
      Power. Shut down: Check now and the picker stay in place, greyed and disabled */

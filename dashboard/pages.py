@@ -1,5 +1,5 @@
 """The pages the dashboard serves, put together. Each HTML file gets the tokens (ui/tokens.css), the shared style and
-script (common.css; theme.js, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
+script (fonts.css, common.css; theme.js, common.js; then native.css, native.js: the Mac app's feel), and, where it asks for them, the start
 guard (startguard.js, its own script before every other: a page that cannot start says so) and the
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only). Then the saved theme, so the page paints in it, the words of each switch's "?"
@@ -51,7 +51,7 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css"
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css")
-COMMON_CSS = ("common.css", "native.css")              # every page: the shared look, then the Mac app's feel
+COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 
 

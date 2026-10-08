@@ -6,7 +6,8 @@
    tokens; the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --sw-<theme> is its swatch in the theme pickers (ui/thememenu/), the same in every theme.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page); --merged is
-   GitHub's merged purple (a merged PR, ui/mergedlist/).
+   GitHub's merged purple (a merged PR, ui/mergedlist/). The fonts, the shades of the look and the switch's parts are
+   the same in every theme: mixed from its colours.
    The layers, in the order they win: base (the pages' own CSS, common.css), components (ui/<part>/<part>.css),
    themes (these tokens). */
 @layer base, components, themes;
@@ -16,6 +17,22 @@
   --space-xs: 4px; --space-s: 8px; --space-m: 14px;
   --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
   --text-s: 12.5px;
+  /* one look across the app (mockups/redesign-rows, the maintainer 2026-10-08): titles in Ubuntu Sans, the rest in
+     Noto Sans (dashboard/fonts.css), the system font when a file does not load */
+  --font-title: "Ubuntu Sans", -apple-system, system-ui, sans-serif;
+  --font-text: "Noto Sans", -apple-system, system-ui, sans-serif;
+  /* its shades: mixed from each theme's own colours, so every theme gets the look without new values */
+  --title: color-mix(in srgb, var(--text) 92%, white);
+  /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
+     lists it with another shadow stays valid */
+  --shadow: 0 0 transparent;
+  /* the slim switch: on, the theme's green lightened to its green with a soft glow; off, muted in the panel */
+  --track-off: color-mix(in srgb, var(--muted) 35%, var(--panel));
+  --track-ring: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+  --track-on: linear-gradient(135deg, color-mix(in srgb, var(--green) 78%, white), var(--green));
+  --track-glow: 0 0 10px color-mix(in srgb, var(--green) 35%, transparent);
+  --knob: white;
+  --knob-lift: 0 1px 2px rgba(0,0,0,.3);                          /* the menu-bar panel's knob (common.css) */
   --sw-light: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%);
   --sw-dark: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%);
   --sw-githublight: linear-gradient(135deg, #ffffff 0 52%, #1a7f37 52% 60%, #0969da 60% 100%);
@@ -27,6 +44,8 @@
   --sw-spring: linear-gradient(135deg, #ffffff 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
   --sw-springnight: linear-gradient(135deg, #23292d 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
 }
+/* Steampunk has no white (its text is the lightest colour): its knob and titles are its text colour */
+:root[data-theme="steampunk"] { --knob: var(--text); --title: var(--text); }
 /* theme: light */
 :root {
   color-scheme: light;
@@ -34,7 +53,7 @@
   --blue: #2563eb; --blue-bg: #edf2ff; --amber: #b45309; --amber-bg: #fff4e0;
   --green: #15803d; --green-bg: #ebf8f0; --red: #c2261d; --red-bg: #fde8e7;
   --me: #c2410c; --me-bg: #fff0e6; --focus: #2563eb; --hl: #1d4ed8; --hl-bg: #e8efff; --merged: #8250df;
-  --grey: #646b78; --grey-bg: #eef0f3; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  --grey: #646b78; --grey-bg: #eef0f3;
   --primary-bg: #2563eb; --primary-ink: #2563eb; --on-primary: #ffffff;
   --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(8,10,14,.45);
 }
@@ -46,7 +65,7 @@
     --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
     --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
     --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540; --merged: #a371f7;
-    --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --grey: #9aa3b2; --grey-bg: #222630;
     --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
     --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
   }
@@ -58,7 +77,7 @@
   --blue: #7aa2ff; --blue-bg: #1b2540; --amber: #f5b454; --amber-bg: #33260f;
   --green: #5fd38a; --green-bg: #12301f; --red: #ff7b72; --red-bg: #3a1716;
   --me: #ff8a4c; --me-bg: #3a2113; --focus: #7aa2ff; --hl: #7aa2ff; --hl-bg: #1b2540; --merged: #a371f7;
-  --grey: #9aa3b2; --grey-bg: #222630; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --grey: #9aa3b2; --grey-bg: #222630;
   --primary-bg: #7aa2ff; --primary-ink: #7aa2ff; --on-primary: #0b1020;
   --on-green: #06170d; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(0,0,0,.55);
 }
@@ -70,7 +89,6 @@
   --green: #1a7f37; --green-bg: #dafbe1; --red: #d1242f; --red-bg: #ffebe9;
   --me: #bc4c00; --me-bg: #fff1e5; --focus: #0969da; --hl: #0969da; --hl-bg: #ddf4ff; --merged: #8250df;
   --grey: #59636e; --grey-bg: #eff2f5;
-  --shadow: 0 0 0 1px #d1d9e0, 0 1px 0 rgba(31,35,40,.04);
   --primary-bg: #1a7f37; --primary-ink: #1a7f37; --on-primary: #ffffff;
   --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(31,35,40,.45);
 }
@@ -82,7 +100,6 @@
   --green: #3fb950; --green-bg: #12261e; --red: #f85149; --red-bg: #25171c;
   --me: #db6d28; --me-bg: #2a1b12; --focus: #1f6feb; --hl: #4493f8; --hl-bg: #121d2f; --merged: #ab7df8;
   --grey: #9198a1; --grey-bg: #212830;
-  --shadow: 0 0 0 1px #30363d, 0 8px 24px rgba(1,4,9,.4);
   --primary-bg: #217f33; --primary-ink: #217f33; --on-primary: #ffffff;
   --on-green: #0d1117; --on-red: #0d1117; --on-me: #0d1117; --scrim: rgba(1,4,9,.62);
 }
@@ -94,7 +111,6 @@
   --green: #047857; --green-bg: #e3f6ee; --red: #b42318; --red-bg: #fdecea;
   --me: #ad3d0d; --me-bg: #ffede3; --focus: #1d63ed; --hl: #0f766e; --hl-bg: #ddf4f2; --merged: #8250df;
   --grey: #4a6379; --grey-bg: #eaf2f8;
-  --shadow: 0 0 0 1px #d3e6f2, 0 1px 2px rgba(11,37,64,.05), 0 6px 18px rgba(0,98,160,.07);
   --primary-bg: linear-gradient(135deg, #0077b8, #1d63ed); --primary-ink: #0077b8; --on-primary: #ffffff;
   --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(11,37,64,.42);
 }
@@ -106,7 +122,6 @@
   --green: #86d8b9; --green-bg: #183437; --red: #efa0ae; --red-bg: #3d2236;
   --me: #d9a6dc; --me-bg: #362447; --focus: #95cfe6; --hl: #a3def0; --hl-bg: #1b3447; --merged: #c4a7f5;
   --grey: #adb0d0; --grey-bg: #282b50;
-  --shadow: 0 0 0 1px rgba(169,176,238,.11), 0 10px 30px rgba(3,4,14,.5);
   --primary-bg: linear-gradient(135deg, #5b63c9, #715cb4); --primary-ink: #5b63c9; --on-primary: #ffffff;
   --on-green: #07151a; --on-red: #1d0612; --on-me: #1d0620; --scrim: rgba(6,3,20,.62);
 }
@@ -118,7 +133,6 @@
   --green: #8fb59a; --green-bg: #26312b; --red: #e59a86; --red-bg: #3a2622;
   --me: #e0955f; --me-bg: #3d2a20; --focus: #d89841; --hl: #d89841; --hl-bg: #3a3222; --merged: #c39bf0;
   --grey: #b0bec5; --grey-bg: #343c40;
-  --shadow: 0 0 0 1px #3b4449, 0 8px 24px rgba(0,0,0,.45);
   --primary-bg: linear-gradient(135deg, #d89841, #c9853a); --primary-ink: #c9853a; --on-primary: #15191b;
   --on-green: #15191b; --on-red: #15191b; --on-me: #15191b; --scrim: rgba(12,15,17,.66);
 }
@@ -130,7 +144,6 @@
   --green: #2f7a17; --green-bg: #e8f5e0; --red: #b42318; --red-bg: #fdecea;
   --me: #ad3d0d; --me-bg: #ffede3; --focus: #3f8a1f; --hl: #2f7a17; --hl-bg: #e3f3d8; --merged: #8250df;
   --grey: #505e5b; --grey-bg: #e9f0ef;
-  --shadow: 0 0 0 1px #d9e9e9, 0 1px 2px rgba(25,30,30,.05), 0 6px 18px rgba(25,30,30,.06);
   --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #5fa134; --on-primary: #0d1a08;
   --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(25,30,30,.45);
 }
@@ -142,7 +155,6 @@
   --green: #86d66a; --green-bg: #1d3320; --red: #ff8a80; --red-bg: #3b1c1b;
   --me: #ff9a5c; --me-bg: #3a2517; --focus: #80ea6e; --hl: #8fdc6f; --hl-bg: #1f3521; --merged: #b58cf7;
   --grey: #a8b3b6; --grey-bg: #2b3237;
-  --shadow: 0 0 0 1px #2b3237, 0 8px 24px rgba(0,0,0,.4);
   --primary-bg: linear-gradient(135deg, #6db33f, #5fa134); --primary-ink: #6db33f; --on-primary: #0d1a08;
   --on-green: #0d1a08; --on-red: #1f0605; --on-me: #1f0d03; --scrim: rgba(8,10,12,.62);
 }

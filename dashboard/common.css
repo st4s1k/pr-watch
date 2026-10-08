@@ -64,11 +64,10 @@
 :root[data-theme="steampunk"] header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0;
   height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, #b26e41 18%, #d89841 50%,
     #b26e41 82%, transparent); }
-/* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour, filled buttons
+/* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour (tokens.css), filled buttons
    darken under the mouse, so nothing on them gets lighter, and the native checkboxes (Chrome's blue on dark) are
    drawn in the theme's colours. Their color is never seen, but Chrome's default for it is white, and the no-white
    test reads it */
-:root[data-theme="steampunk"] .track::after { background: var(--text); }
 :root[data-theme="steampunk"] button.primary:hover { filter: brightness(.94); }
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
   appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px;
@@ -101,13 +100,13 @@
 :root[data-theme="githublight"] button.primary:hover { filter: brightness(.94); }
 :root[data-theme="githubdark"] button.primary:hover { filter: brightness(.94); }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-text);
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }   /* numbers line up */
 .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
 /* the same room in every theme (Ocean paints its band into it), so a theme change never moves the page:
    -20px takes the header up over .wrap's top padding */
 header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: -20px; padding: 18px 0 16px; }
-h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+h1 { font-family: var(--font-title); font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -.01em; color: var(--title); }
 .meta { color: var(--muted); font-size: 13px; }
 .sha { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; padding: 2px 6px;
   border-radius: 6px; background: var(--grey-bg); color: var(--text); }
@@ -129,28 +128,36 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 /* a sheet's or a dialog's title takes the focus when it opens (screen readers start there) but draws no ring: only
    what the keyboard can act on does. The maintainer: "what's up with that green outline on the title?" */
 :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
+/* every switch is the slim one (28 x 16; the maintainer, 2026-10-08, of look A): on, the theme's green with a soft
+   glow; off, muted in the panel (tokens.css). Only the menu-bar panel keeps its own (index.html, frozen) */
 .switch { display: flex; align-items: center; gap: 8px; user-select: none; font-weight: 550; position: relative; }
-.switch input { position: absolute; opacity: 0; width: 38px; height: 22px; margin: 0; left: 0; }
-.track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);
+.switch input { position: absolute; opacity: 0; width: 28px; height: 16px; margin: 0; left: 0; }
+.track { width: 28px; height: 16px; border-radius: 8px; background: var(--track-off); box-shadow: var(--track-ring);
   position: relative; transition: background .2s; flex: none; }
-.track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
-.switch input:checked + .track { background: var(--green); border-color: var(--green); }
-.switch input:checked + .track::after { transform: translateX(16px); }
+.track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--knob); transition: transform .15s; }
+.switch input:checked + .track { background: var(--track-on); box-shadow: var(--track-glow); }
+.switch input:checked + .track::after { transform: translateX(12px); }
 .switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 2px; }
 .switch.busy { opacity: .5; pointer-events: none; }
 .switch.dim { opacity: .45; }
-.switch.dim input:checked + .track { background: var(--grey); border-color: var(--grey); }
+.switch.dim input:checked + .track { background: var(--grey); box-shadow: var(--track-ring); }
 .switch.small { font-size: 12.5px; color: var(--muted); gap: 6px; }
-.switch.small input { width: 30px; height: 18px; }
-.switch.small .track { width: 30px; height: 18px; }
-.switch.small .track::after { width: 12px; height: 12px; }
-.switch.small input:checked + .track::after { transform: translateX(12px); }
-.switch.slim input, .switch.slim .track { width: 28px; height: 16px; }   /* My PRs' flow (ui/mineflow/) */
-.switch.slim .track::after { width: 10px; height: 10px; }
-.switch.slim input:checked + .track::after { transform: translateX(12px); }
+/* the menu-bar panel keeps the switch it was accepted with (2026-10-01); its own sizes are in index.html, pickmenu.css */
+body.panel .switch input { width: 38px; height: 22px; }
+body.panel .track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);
+  box-shadow: none; transition: background .2s; }
+body.panel .track::after { width: 16px; height: 16px; box-shadow: var(--knob-lift); transition: transform .2s; }
+body.panel .switch input:checked + .track { background: var(--green); border-color: var(--green); box-shadow: none; }
+body.panel .switch input:checked + .track::after { transform: translateX(16px); }
+body.panel .switch.dim input:checked + .track { background: var(--grey); border-color: var(--grey); }
+body.panel .switch.small input, body.panel .switch.small .track { width: 30px; height: 18px; }   /* the picker's hours */
+body.panel .switch.small .track::after { width: 12px; height: 12px; }
+body.panel .switch.small input:checked + .track::after { transform: translateX(12px); }
 .hint { color: var(--muted); font-size: 12.5px; font-weight: 450; }
-h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
+/* a section's heading: sentence case in the title font, its count after it in a muted regular weight */
+h2 { font-family: var(--font-title); font-size: 15.5px; letter-spacing: -.01em; color: var(--title); margin: 0 0 10px;
+  font-weight: 650; } h2 .n { color: var(--muted); font-weight: 400; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; text-decoration: none;
   padding: 3px 9px; border-radius: 999px; background: var(--grey-bg); color: var(--grey); white-space: nowrap; }
 a.pill:hover { filter: brightness(.96); text-decoration: underline; }

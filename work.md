@@ -37,7 +37,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   build away. The doctor had to wait for the build to end before it answered. Expected: the stuck check (trouble.ts,
   hang.ts) takes the newest step in the running session's `<answer>.live` as the lane's last sign of life. A session
   is stuck only when its steps stop too. Test: a build 18 min old with a step 1 min ago is not stuck; one whose last
-  step is 18 min old is.
+  step is 18 min old is. It happened again at 16:35 the same day: the bug runner's build, its review agent at work.
+  A second doctor had to wait it out too, and a doctor try was spent each time.
 - **The groom's drops never share a file name.** *(S · bug)* On 2026-10-08 the groom dropped two Bugs items whose
   titles start alike for 40 letters ("merged.test_merged.Merged.test_a_branch_another…" and "…test_a_branch_deleted…").
   groom.py drop names its remove file from the title's first 40 letters, so the second drop wrote over the first, and

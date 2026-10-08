@@ -33,6 +33,18 @@ changes the look matches its accepted mockup").
 10. **Settings, dialogs and the other panels** (Logs, Activity, Sessions, Errors, What's new, the tour) take the same
    surfaces, headings, switches and spacing.
 
+## Font: Ubuntu Sans
+
+The maintainer (2026-10-08), after comparing eleven fonts on look A (`mockups/fontpairs/`, sheets `sheet`, `sheet2`,
+`sheet3`): "go with Ubuntu Sans". One family for titles and text, its weights 400, 500, 600 and 700 (one variable
+font). The app works offline, so it ships the font: `specs/fonts/ubuntu-sans-latin-variable.woff2` (31 KB, the Latin
+subset, from Google Fonts) goes to `dashboard/fonts/`, with `specs/fonts/LICENCE.txt` (the Ubuntu Font Licence 1.0,
+which allows bundling; keep the licence beside the file and never rename or modify the font). One `@font-face`
+(`font-weight: 400 700`), and the font stack `"Ubuntu Sans", -apple-system, system-ui, sans-serif`, so a missing file
+falls back to today's font. Numbers stay tabular where they line up (`font-variant-numeric: tabular-nums`). The
+picture's sizes and weights stay; check the titles at 600 against `mockups/fontpairs/11-ubuntu-sans/11-ubuntu-sans.png`.
+The menu-bar panel keeps the system font (it is native and frozen).
+
 ## Flat, not 3D
 
 The maintainer, the same day, on mockup B (lifted cards, light and shadow): "3d is too oldschool". Surfaces are

@@ -15,14 +15,18 @@ has a Queue the same.
     ensure_bugs(text)      the text with an empty Bugs list before the Queue when it has none
     unreadable(item_text)  why an inbox item cannot be queued (its bold title not first), or None
     unconfirmed(text)      a visible or behavioural item with no Confirmed: line (queue-add refuses it)
-    insert(text, position, item_text) / remove(text, starts)   the text with one item put in, or some dropped;
-                           each raises NotApplied with why (queue-insert.py, queue-remove.py, inbox-apply.py)
+    insert(text, position, item_text) / remove(text, starts, exact)   the text with one item put in, or some
+                           dropped; each raises NotApplied with why (queue-insert.py, queue-remove.py, inbox-apply.py,
+                           ship.py: exact, the whole title)
+    find(text, start, exact)   the text of the item remove(text, [start], exact) drops, "" when none (ship.py's look
+                           check)
 
 The order of a list is runner/groom.py's (the queue rule, Pinned items), for the runner and queue-add.py alike.
 """
 import re
 
 MARK = {"queue": "## Queue (in order)\n", "bugs": "## Bugs (in order)\n", "waiting": "## Waiting for the maintainer\n"}
+DROPS = ("bugs", "queue", "waiting")                 # the lists remove() and find() look in
 BUGS_INTRO = ("\nWorked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and "
               "the maintainer's bug\nreports. Order: size ascending; a new item goes after the ones of its size.\n")
 ITEM = re.compile(r"\d+\. \*\*")
@@ -210,19 +214,36 @@ def insert(text, position, item_text):
     return write(head, intro, items, tail), lane, items
 
 
-def remove(text, starts):
-    """The text without the items whose bold title starts so, from the Bugs, the Queue or Waiting for the maintainer;
-    each start must match one item."""
+def hits(block, start, exact=False):
+    """True for an item whose bold title starts so, or is exactly that when exact."""
+    return readable(block) == start if exact else readable(block).startswith(start)
+
+
+def remove(text, starts, exact=False):
+    """The text without the items whose bold title starts so (is exactly that when exact), from the Bugs, the Queue or
+    Waiting for the maintainer; each start must match one item."""
     found = dict.fromkeys(starts, 0)
-    for lane in ("bugs", "queue", "waiting"):
+    for lane in DROPS:
         if MARK[lane] not in text:
             continue
         head, intro, items, tail = read(text, lane)
         for s in starts:
-            found[s] += sum(1 for b in items if readable(b).startswith(s))
-        keep = [b for b in items if not any(readable(b).startswith(s) for s in starts)]
+            found[s] += sum(1 for b in items if hits(b, s, exact))
+        keep = [b for b in items if not any(hits(b, s, exact) for s in starts)]
         text = write(head, intro, keep, tail, lane)
-    off = [f"not found: {s}" if n == 0 else f"{n} items start so: {s}" for s, n in found.items() if n != 1]
+    many = "items have that title" if exact else "items start so"
+    off = [f"not found: {s}" if n == 0 else f"{n} {many}: {s}" for s, n in found.items() if n != 1]
     if off:
         raise NotApplied("; ".join(off))
     return text
+
+
+def find(text, start, exact=False):
+    """The item whose bold title starts so (is exactly that when exact), from the Bugs, the Queue or Waiting for the
+    maintainer, its lines as one text; "" when none is there."""
+    for lane in DROPS:
+        if MARK[lane] in text:
+            block = next((b for b in read(text, lane)[2] if hits(b, start, exact)), None)
+            if block:
+                return "\n".join(block)
+    return ""

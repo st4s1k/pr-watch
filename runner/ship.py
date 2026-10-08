@@ -3,48 +3,17 @@
 --changelog  inserts FILE's section at the top of CHANGELOG.md (after the intro); refuses, writing nothing, when the
              section or CHANGELOG.md's release sections have a line that is not a tagged bullet (ReleaseNotes test),
              or the section has a sentence over 25 words (writingcheck.py)
---remove     drops the queue item whose bold title is exactly that, and renumbers the queue; refuses, writing nothing,
-             when the item names a mockup and the build has no side-by-side picture in tests/looks/ (lookcheck.py)
+--remove     drops the item whose bold title is exactly that, from the Bugs, the Queue or Waiting for the maintainer,
+             and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
+             here); refuses, writing nothing, when no item has that title, or when the item names a mockup and the
+             build has no side-by-side picture in tests/looks/ (lookcheck.py)
 --in-progress replaces the body of "## In progress" with TEXT"""
 import re
 import sys
 
 import lookcheck
+import queuefile
 import writingcheck
-
-
-def queue_items(work):
-    start = work.index('## Queue (in order)')
-    end = work.index('## Later (parked, not in the queue)')
-    sec = work[start:end]
-    first = re.search(r'^\d+\. ', sec, re.M).start()
-    head, body = sec[:first], sec[first:].rstrip('\n')
-    items, cur, col = [], None, 3
-    for line in body.split('\n'):
-        m = re.match(r'^(\d+)\. (.*)$', line)
-        if m:
-            col = len(m.group(1)) + 2
-            cur = [m.group(2)]
-            items.append(cur)
-        else:
-            lead = len(line) - len(line.lstrip(' '))
-            cur.append(line[min(col, lead):])
-    return start, end, head, items
-
-
-def item_text(work, title):
-    """The queue item whose bold title is exactly that, its lines as one text ('' when it is not there)."""
-    items = queue_items(work)[3]
-    return next(('\n'.join(i) for i in items if i[0].startswith(f'**{title}**')), '')
-
-
-def render(items):
-    out = []
-    for n, blk in enumerate(items, 1):
-        ind = ' ' * (len(str(n)) + 2)
-        out.append(f'{n}. {blk[0]}')
-        out += [ind + l if l else l for l in blk[1:]]
-    return '\n'.join(out) + '\n\n'
 
 
 TAGGED = re.compile(r'[-*] \*\*(Added|Changed|Fixed)\*\* ')
@@ -77,8 +46,13 @@ def main():
     wt, args = sys.argv[1], sys.argv[2:]
     opts = dict(zip(args[::2], args[1::2]))
     refused = []
+    work = open(f'{wt}/WORK.md').read() if '--remove' in opts or '--in-progress' in opts else None
     if '--remove' in opts:                              # a look item without its side-by-side picture
-        refused.append(lookcheck.refusal(wt, item_text(open(f'{wt}/WORK.md').read(), opts['--remove'])))
+        refused.append(lookcheck.refusal(wt, queuefile.find(work, opts['--remove'], exact=True)))
+        try:
+            work = queuefile.remove(work, [opts['--remove']], exact=True)
+        except queuefile.NotApplied as e:               # no item, or more than one, has that title
+            refused.append(f'ship.py --remove: {e} (in WORK.md\'s Bugs, Queue and Waiting); nothing was written')
     if '--changelog' in opts:
         section = open(opts['--changelog']).read().strip()
         bad = untagged(section)
@@ -104,18 +78,11 @@ def main():
         if bad:
             sys.exit(FORMAT + '\n  '.join(bad) + '\n(already in CHANGELOG.md: fix them there; nothing was written)')
         open(path, 'w').write(text)
-    if '--remove' in opts or '--in-progress' in opts:
-        path = f'{wt}/WORK.md'
-        work = open(path).read()
-        if '--remove' in opts:
-            start, end, head, items = queue_items(work)
-            keep = [i for i in items if not i[0].startswith(f"**{opts['--remove']}**")]
-            assert len(keep) == len(items) - 1, f"item not found: {opts['--remove']}"
-            work = work[:start] + head + render(keep) + work[end:]
+    if work is not None:
         if '--in-progress' in opts:
             work = re.sub(r'(## In progress\n\n).*?(\n\*\*Live install state|\n## )',
                           lambda m: m.group(1) + opts['--in-progress'].strip() + '\n' + m.group(2), work, count=1, flags=re.S)
-        open(path, 'w').write(work)
+        open(f'{wt}/WORK.md', 'w').write(work)
 
 
 main()

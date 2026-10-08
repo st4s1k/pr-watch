@@ -321,6 +321,7 @@ word of its own again, and gives one that stopped with a reason a doctor (at mos
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`).
 - Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped);
-  the first two share `runner/queuefile.py`'s insert and remove with the runner's apply.
+  the first two share `runner/queuefile.py`'s insert and remove with the runner's apply, and `ship.py --remove` its
+  remove (the item from the Bugs, the Queue or Waiting for the maintainer).
 - `usage/usage.py`: live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage/usage-anchor.json`), else from the calibration.

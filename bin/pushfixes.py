@@ -1,4 +1,3 @@
-#!/usr/bin/python3
 """Auto-push (bin/fixpush/): once every finding of your PR's private review is settled (fixed and checked by the
 review on the staged change, or agreed not a problem) and every teammate's open comment too (your session said it
 fixed, the review read since, or not changed: bin/pushready.py), with Enable Auto-push and the PR's Auto-fix and
@@ -8,12 +7,7 @@ Its own rules make the commit, the push and any PR comment: the message names ea
 commit message and no git command. pr-watch never commits or pushes; it checks the push (bin/pushseen.py). Your
 session is not told, and the card says why (it needs your call), while your checkout is not on the PR's branch or its
 change over the head reviewed is not the one the review read; once it is clear, the hold goes and your session is
-told. Once told, the checkout is your session's: nothing holds it any more.
-
-    pushfixes.py <repo> <pr>
-    pr-watch-ctl.sh push-fixes <repo> <pr>        the old command, for a session told before: it writes nothing,
-                                                  says to push your own way, exit 0
-"""
+told. Once told, the checkout is your session's: nothing holds it any more."""
 import os
 import sys
 import traceback
@@ -94,7 +88,7 @@ def ready(config, repo_name, number, record, now):
 
 def checked(config, repo_name, number, record, now):
     """The ids your session may be told to push, after a look at your checkout: one in the way holds them (hold());
-    once it is clear, the hold goes, with the offer it may carry (a hold the old command wrote after it was told), so
+    once it is clear, the hold goes, with the offer it may carry (a hold the old push-fixes wrote before v1.109.0), so
     your session is told. [] while not everything is settled, or held."""
     if not active(config, repo_name, number):
         return []
@@ -195,14 +189,3 @@ def check_tree(record):
         raise Held(f"{folder} is not on the PR's branch {branch} any more")
     if patch_of(folder, head) != local["patch"]:
         raise in_the_way(folder, head, local)
-
-
-def main():
-    args = sys.argv[1:]
-    if len(args) != 2 or not args[1].isdigit():
-        sys.exit(__doc__)
-    print(fixpush.gone(args[0], int(args[1])))
-
-
-if __name__ == "__main__":
-    main()

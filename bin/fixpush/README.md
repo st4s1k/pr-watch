@@ -29,7 +29,7 @@ when it is on again.
 | `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Enable Auto-push (on unless turned off), and why a PR's switch does not turn while it is off |
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `offered` | your session is told the push of one work read once (two turns at once tell it once) |
-| `offer`, `replies`, `gone`, `READY` | the words to your session (push; post the replies), what the old `push-fixes` says, the card's first line while your session pushes |
+| `offer`, `replies`, `READY` | the words to your session (push; post the replies), the card's line while it pushes |
 | `pushed`, `held`, `shown` | the card's line: the push seen at the PR's head, or why your session was not told |
 
 ## The file it owns
@@ -44,4 +44,4 @@ written only for a push your session was told to make. A PR's entry goes when it
 |---|---|
 | `api.py` | the names others may use, the switch, the card's line |
 | `record.py` | fixpush.json: the switch, the offer, the push seen and why your session was not told |
-| `words.py` | what it says: the offer, the replies, the old command's line, the card's lines |
+| `words.py` | what it says: the offer, the replies, the card's lines |

@@ -250,7 +250,6 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the findings: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
   session posts its replies to the comments it fixed. Off: the fixes stay staged for your push.
-  `pr-watch-ctl.sh push-fixes`, the old command, writes nothing now; it goes in a later release.
 - **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and your session is not told to push. On again, each card's Auto-push is as you

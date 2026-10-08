@@ -268,7 +268,7 @@ class ThePush(Base):
         self.assertEqual(self.notified(), [])
 
     def test_a_hold_the_old_command_wrote_clears_and_your_session_is_told_the_new_way(self):
-        """Before this release push-fixes held the push after your session was told ("offered" kept, "tree")."""
+        """Before v1.109.0 the old push-fixes held the push after your session was told ("offered" kept, "tree")."""
         self.settle_all()
         record = self.record()
         fixpush.change(self.config["state_dir"], "api", 199, {"offered": record["local"]["patch"], "held": {
@@ -348,17 +348,13 @@ class ThePush(Base):
         self.config.pop("auto_push")
         self.assertIs(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"], True, "on by default")
 
-    def test_push_fixes_writes_nothing_and_says_to_push_your_own_way(self):
-        """A session told before this release may still run it: no commit, no push, exit 0."""
-        self.settle_all()
-        kept = fixpush.read(self.config["state_dir"])
-        done = subprocess.run([sys.executable, "-B", os.path.join(REPO, "bin", "pushfixes.py"), "api", "199"],
-                              capture_output=True, text=True)
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, fixpush.gone("api", 199)))
-        self.assertIn("the way you push in this repo", done.stdout)
-        self.assertEqual((git(self.clone, "rev-parse", "HEAD"), self.on_github()), (self.head, self.head))
-        self.assertEqual(git(self.clone, "diff", "--cached", "--name-only"), "src/retry.py", "still staged")
-        self.assertEqual(fixpush.read(self.config["state_dir"]), kept)
+    def test_the_old_push_fixes_command_is_gone(self):
+        """It wrote nothing for one release (v1.109.0), then went: pushfixes.py is a module only, with no words left
+        for it."""
+        self.assertFalse(hasattr(pushfixes, "main"))
+        self.assertFalse(hasattr(fixpush, "gone"))
+        with open(os.path.join(REPO, "bin", "pushfixes.py")) as source:
+            self.assertNotIn("__main__", source.read())
 
 
 class Comments(Base):

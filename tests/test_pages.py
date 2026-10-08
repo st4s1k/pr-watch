@@ -1696,6 +1696,8 @@ class Pages(unittest.TestCase):
                 self.assertGreaterEqual(box[0], 0)
                 self.assertLessEqual(box[1], width)
                 self.assertLessEqual(box[2], width - 16, "inside the screen, a margin each side")
+                self.assertLessEqual(page.js("Math.max(...[...$('everyMenu').querySelectorAll('*')].map(e => e.getBoundingClientRect().right))"),
+                                     box[1], "nothing past the menu's edge: at 320 the working hours' times go under its words")
                 self.assertEqual(page.js("document.documentElement.scrollWidth"), width, "nothing scrolls sideways")
             page.key("Escape", 27)
         # near an edge the menu moves to stay on screen: the picker put at the left, then at the right of a 320 px screen

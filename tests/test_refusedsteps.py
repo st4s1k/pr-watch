@@ -16,7 +16,9 @@ import fnmatch
 import os
 import shlex
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -85,11 +87,31 @@ class PrivateReview(unittest.TestCase):
     def test_a_private_start_stays_well_under_what_tmux_takes(self):
         """tmux refuses a command over about 16 KB (tmux 3.7c): the session would never start. The prompt and the
         lists are most of it; the rest (names, environment, the hook) is under 2 KB."""
+        with mock.patch("os.makedirs"):                  # only its words: no folder made under STATE
+            flags = selfreview.launch_flags(self.config, "api", background.spelled)
         for kind in selfreview.KINDS:
             with self.subTest(kind=kind):
                 prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP, kind)
-                words = [prompt, *self.rules, *self.denied]
+                words = [prompt, *self.rules, *flags]
                 self.assertLess(sum(len(word) + 3 for word in words), 12_000)
+
+
+class RecordFolder(unittest.TestCase):
+    """Seen 2026-10-07: a private recheck's `ls <state_dir>/self-review/<repo>` was refused, though it may read and
+    write there. Tried in don't-ask mode with Claude Code 2.1.294: outside the session's folders even an exact
+    Bash(ls <folder>) rule is refused. With the folder added (--add-dir), ls and ls -la run, and touch or a Write
+    there is still refused without its rule."""
+
+    def test_a_private_pass_gets_its_record_folder_as_one_of_its_folders_made_first(self):
+        with tempfile.TemporaryDirectory() as state:
+            config, folder = {"state_dir": state}, os.path.join(state, "self-review", "api")
+            flags = selfreview.launch_flags(config, "api", background.spelled)
+            self.assertEqual(flags[:2], ["--add-dir", folder])
+            self.assertTrue(os.path.isdir(folder), "made before the launch: a repo's first private pass")
+            self.assertEqual(flags[2:], ["--disallowedTools", *selfreview.denied_tools(background.spelled)])
+            self.assertIn(f"Edit(/{folder}/**)", selfreview.allowed_tools(config, "api", background.spelled, APP, 199),
+                          "writing there stays the list's")
+            self.assertEqual(selfreview.launch_flags(config, "api", background.spelled), flags, "a folder already there")
 
 
 class FullReview(unittest.TestCase):

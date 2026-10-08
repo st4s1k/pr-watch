@@ -2,7 +2,8 @@
 status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
 own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr
 view/diff/checks/list, gh run view), git's reading commands in its folder, the reference repos through refs.py, reading
-files, and writing only its findings into <state_dir>/self-review/<repo>/.
+files, listing its record folder (launch_flags()), and writing only its findings into
+<state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
     <pr>.start.json the head `watch-prs.py self-start` printed and the PR's title and description it read
@@ -380,6 +381,16 @@ def thread_tools(spelled):
     return [f"Bash({start} *)" for script in ("threadreply.py", "selfmark.py", "settlefinding.py", "localreview.py",
                                               "threadread.py")
             for start in spelled(os.path.join(here, script))]
+
+
+def launch_flags(config, repo_name, spelled):
+    """Claude Code's flags of a private pass after its allowed list. Its record folder is added to the session's own
+    folders (made first if new), so an ls there runs. Outside them Claude Code asks before even a read-only command,
+    and don't-ask mode refuses it whatever the list says: an ls of the record folder was refused (2026-10-07).
+    Writing there still needs the list's Edit rule. Then what it may never run (denied_tools())."""
+    record_folder = folder(config, repo_name)
+    os.makedirs(record_folder, exist_ok=True)
+    return ["--add-dir", record_folder, "--disallowedTools", *denied_tools(spelled)]
 
 
 def denied_tools(spelled):

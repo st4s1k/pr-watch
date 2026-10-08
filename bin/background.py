@@ -790,7 +790,7 @@ def start(config, repo, entry, where, now, session=None):
                 claude, prompt, "--session-id", session,
                 "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
                 "--permission-mode", "dontAsk", "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
-                *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private and not pass_kind else []),
+                *(selfreview.launch_flags(config, repo["name"], spelled) if private and not pass_kind else []),
                 ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
@@ -1682,7 +1682,7 @@ def reopen(config, repo_name, number, now=None, first=None):
                     "-e", NO_BYTECODE, claude, *([first] if first else []), "--resume", record["session"],
                     "--permission-mode", "dontAsk",
                     "--settings", hook_settings(here), *flags, "--allowedTools", *tools,
-                    *(["--disallowedTools", *selfreview.denied_tools(spelled)] if private else []))
+                    *(selfreview.launch_flags(config, repo["name"], spelled) if private else []))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

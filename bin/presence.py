@@ -3,6 +3,8 @@
 ~/.claude/sessions/<pid>.json (its name, folder, session id, busy or idle, its tmux pane), which every Claude Code
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
 ended. No such folder (another Claude Code version): sessions() is None and nobody shows a presence.
+newest(): the newest running process of a session id (one id may run in two processes: a resumed session), the one a
+message goes to by its socket; of_pid(): the session a process runs (bin/caller.py: who runs a command).
 
 The one place that reads that list: a test points FOLDER (under its own HOME) at its own files. transcript(): the log
 Claude Code keeps of a session; claude_dir(): the folder it keeps them in.
@@ -84,10 +86,11 @@ def since(millis):
 
 
 def sessions(folder=None):
-    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, since}] of the sessions that run now
-    (busy: anything but idle; tmux: its tmux session's name; pr_watch: one pr-watch started; headless: a `claude -p`
-    run, the queue runner's builds and pr-watch's own messenger; messaging: it takes Claude Code's session messages;
-    since: when it last went busy or idle), or None with no list on this Mac."""
+    """[{pid, session, name, cwd, busy, tmux, pr_watch, headless, messaging, socket, started, since}] of the sessions
+    that run now (busy: anything but idle; tmux: its tmux session's name; pr_watch: one pr-watch started; headless: a
+    `claude -p` run, the queue runner's builds and pr-watch's own messenger; messaging: it takes Claude Code's session
+    messages, at `socket`; started: when its process started, ms since 1970; since: when it last went busy or idle),
+    or None with no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
@@ -104,7 +107,8 @@ def sessions(folder=None):
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),
                       "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle", "tmux": tmux,
                       "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
-                      "messaging": takes_messages(data),
+                      "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
+                      "started": data.get("startedAt") or 0,
                       "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
     return found
 
@@ -118,6 +122,19 @@ def files_of(session, folder=None):
         return []
     return [data for data in (read(os.path.join(path, name)) for name in entries)
             if data and data.get("sessionId") == session]
+
+
+def newest(session, found):
+    """The row of `found` (sessions()) for the newest process of this session id, or None: a message goes to its
+    socket, never to a name another session may also have."""
+    rows = [one for one in found or [] if session and one.get("session") == session]
+    return max(rows, key=lambda one: (one.get("started") or 0, one["pid"])) if rows else None
+
+
+def of_pid(pid, folder=None):
+    """The session id the process `pid` runs, from its own file (no ps call), or None."""
+    data = read(os.path.join(os.path.expanduser(folder or FOLDER), f"{int(pid)}.json"))
+    return data.get("sessionId") if data else None
 
 
 def messaging(session, folder=None):

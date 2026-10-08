@@ -105,7 +105,8 @@ class Carry(unittest.TestCase):
         there = ticketsession.on_ticket(self.config, own, "api", BRANCH, found, self.look)
         self.assertEqual([one["name"] for one in there], ["API-7", "API-12"], "the most recent discussion first")
         self.assertEqual(ticketsession.chosen(self.config, "api", 199, self.review, None, self.look),
-                         {"ticket": None, "sessions": [], "ended": None}, "no list on this Mac: nobody chosen")
+                         {"ticket": None, "sessions": [], "ended": None, "claimed": None, "near": []},
+                         "no list on this Mac: nobody chosen")
 
     def test_the_latest_request_is_the_first_line_of_the_last_prompt_typed(self):
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
@@ -121,7 +122,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.asked("id-none"), "")
 
     def test_the_latest_request_is_read_again_only_when_the_log_changed(self):
-        """Tell another session… lists every session of yours on every card: an unchanged log is read once."""
+        """Change session lists every session of yours on every card: an unchanged log is read once."""
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
         os.makedirs(logs)
         path = os.path.join(logs, "id-API-12.jsonl")
@@ -247,7 +248,7 @@ class Carry(unittest.TestCase):
         self.run_once()
         self.assertEqual(self.sent, [])
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, []),
-                         {"state": "none", "branch": BRANCH, "ticket": None, "waits": 0, "others": []})
+                         {"state": "none", "number": 199, "branch": BRANCH, "ticket": None, "waits": 0, "others": []})
 
     def test_with_none_on_the_branch_the_sessions_in_the_repo_on_another_branch_are_named_with_theirs(self):
         """The maintainer, on "No Claude session on <branch>" beside sessions busy in the repo's folder: "why is nothing
@@ -255,18 +256,22 @@ class Carry(unittest.TestCase):
         found = [session("main", "/work/api-main"), session("web", "/work/web"), session("", "/work/api-main"),
                  session("review", "/work/api-main", pr_watch=True), session("runner", "/work/api-main", headless=True)]
         others = devsession.elsewhere(self.config, "api", BRANCH, found, self.look)
-        self.assertEqual(others, [{"name": "main", "branch": "main"}, {"name": "an unnamed session", "branch": "main"}])
+        self.assertEqual(others, [{"session": "id-main", "name": "main", "branch": "main"},
+                                  {"session": "id-", "name": "an unnamed session", "branch": "main"}],
+                         "each with its session id: the card's select gives the PR to one")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
-                         {"state": "none", "branch": BRANCH, "ticket": None, "waits": 2, "others": others})
+                         {"state": "none", "number": 199, "branch": BRANCH, "ticket": None, "waits": 2,
+                          "others": others})
         self.assertEqual(devsession.elsewhere(self.config, "api", BRANCH, [session("API-12")], self.look), [],
                          "one on the PR's branch is not elsewhere")
         self.assertEqual(devsession.elsewhere(self.config, "api", "", [session("API-12")], self.look), [],
                          "no branch known: nobody is on another one")
-        self.assertNotIn("others", devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2),
-                         "a session on the branch is told: nobody else is named")
+        self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [session("API-12")], others, 2)["others"], others,
+                         "a session on the branch is told: the others are what Change session offers")
         autofix.put(self.config, "api", 199, False, "test")
         self.assertEqual(devtell.card(self.config, "api", 199, BRANCH, [], others, 2),
-                         {"state": "off", "branch": BRANCH, "ticket": None}, "Auto-fix off: no note, so nobody named")
+                         {"state": "off", "number": 199, "branch": BRANCH, "ticket": None},
+                         "Auto-fix off: no note, so nobody named")
 
     def test_a_claude_code_without_messaging_gets_no_send_the_hooks_way(self):
         self.found = [session("API-12", messaging=False)]
@@ -527,6 +532,7 @@ class Carry(unittest.TestCase):
     # ---------- the messenger ----------
 
     def test_the_send_is_one_claude_run_in_the_state_folder_with_only_the_messaging_tools(self):
+        running = [session("API-12", socket="/tmp/cc-socks/1.sock", started=1)]
         calls = os.path.join(self.tmp, "calls")
         fake = os.path.join(self.tmp, "claude-fake")
         with open(fake, "w") as out:
@@ -534,18 +540,21 @@ class Carry(unittest.TestCase):
                       "echo 'Sending it now.'\necho 'HELD: the message waits for an approval in API-12'\n")
         os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
         with mock.patch.dict(os.environ, {"PR_WATCH_CLAUDE": fake}):
-            status = messenger.send(self.config, session("API-12"), "the message")
+            status = messenger.send(self.config, session("API-12"), "the message", found=running)
         self.assertEqual(status, ("held", "the message waits for an approval in API-12"))
         with open(calls) as source:
             lines = source.read().split("\n")
         self.assertEqual(os.path.realpath(lines[0]), os.path.realpath(self.config["state_dir"]))
         self.assertEqual(lines[1], "-p")
         flags = lines[lines.index("--tools"):]
-        self.assertEqual(flags[:10], ["--tools", "SendMessage,ListAgents,ToolSearch", "--allowedTools", "SendMessage",
-                                      "ListAgents", "ToolSearch", "--permission-mode", "dontAsk", "--strict-mcp-config",
-                                      "--safe-mode"], "those tools and nothing else: no MCP server, no CLAUDE.md")
+        self.assertEqual(flags[:8], ["--tools", "SendMessage,ToolSearch", "--allowedTools", "SendMessage", "ToolSearch",
+                                     "--permission-mode", "dontAsk", "--strict-mcp-config"],
+                         "those tools and nothing else: no MCP server, no CLAUDE.md")
+        self.assertEqual(flags[8], "--safe-mode")
         prompt = "\n".join(lines[2:lines.index("--tools")])
-        self.assertIn('SendMessage to the Claude session named "API-12" (session id id-API-12, folder /work/api)', prompt)
+        self.assertIn('SendMessage to "uds:/tmp/cc-socks/1.sock" (the Claude session API-12, session id id-API-12, '
+                      'folder /work/api)', prompt)
+        self.assertIn("never a name", prompt)
         self.assertIn("-----\nthe message\n-----", prompt)
         self.assertEqual(messenger.verdict(mock.Mock(stdout="SENT\n", stderr="", returncode=0)), ("sent", ""))
         self.assertEqual(messenger.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))

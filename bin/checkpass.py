@@ -24,6 +24,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import checkread  # noqa: E402
+import checktell  # noqa: E402
 import prwatch  # noqa: E402
 import rebase  # noqa: E402
 import shortevent  # noqa: E402
@@ -278,7 +279,11 @@ def end(config, repo, number, own, private, none=False):
         kept.get("found") or {}, **{name: dict(one, head=reading["head"], at=stamp) for name, one in found.items()})})
     if private:
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: failing checks read, kept on its card")
-        return 0, "kept on the My PRs card; nothing went to GitHub"
+        said, reran = checktell.found(config, repo, number, reading["head"], found)   # flaky: re-run; else: told
+        for line in said:
+            prwatch.log_action(config["state_dir"], line)
+        return 0, "kept on the My PRs card; PR Watch re-ran the flaky check's failed jobs" if reran \
+            else "kept on the My PRs card; nothing went to GitHub"
     problem = prwatch.login_problem(repo["host"], repo["me"])
     if problem:
         return 1, problem
@@ -290,15 +295,18 @@ def end(config, repo, number, own, private, none=False):
 
 def card(config, repo_name, pr):
     """Your PR's card's "ci" (bin/minechecks.py), each failing check with what a pass found ("found": {verdict,
-    details, at}) when one read it at this head."""
+    details, at}) when one read it at this head, and PR Watch's re-run of it when judged flaky ("rerun": {at, ok,
+    why}: bin/checktell.py)."""
     kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")
     if not kept or not isinstance(ci, dict) or kept.get("head") != str(pr.get("head") or "")[:7]:
         return ci
     read = {name for name, *_ in failingchecks.shown(kept)}
     found = kept.get("found") or {}
-    said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "at")}
-    return dict(ci, failing=[dict(check, found=said(check["name"])) if check.get("name") in read else check
-                             for check in ci.get("failing") or []])
+    said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "at")}   # noqa: E731
+    again = lambda name: {key: value for key, value in (checktell.rerun_of(kept, name, kept["head"]) or {}).items()
+                          if key in ("at", "ok", "why")} or None   # noqa: E731
+    return dict(ci, failing=[dict(check, found=said(check["name"]), rerun=again(check["name"]))
+                             if check.get("name") in read else check for check in ci.get("failing") or []])
 
 
 if __name__ == "__main__":

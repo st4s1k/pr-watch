@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Sessions follow one protocol: a session claims its PR, every message gets an answer, every open item has an owner
+- **Added** Your session claims its PR with `pr-watch-ctl.sh claim <repo> <pr>`, and PR Watch tells only that session.
+  It answers each message with `ack`, `not-mine "<why>"` or a reply. The card names the session that really sent
+  each reply.
+- **Added** Every open finding and failing check says who is on it and since when, such as "API-12 is on it · 3 min".
+  No answer in 10 minutes gets one reminder. At 20 minutes the item turns red and you get one notification.
+- **Changed** Change session, a select on every telling line of the card, replaces Tell another session…. It still
+  lists all your running sessions, the ticket's first. With nobody on the PR, the card offers Give #199 to it and
+  Start a new one. Auto-fix now waits 10 minutes for a claim before it starts a session.
+- **Changed** A failing check of your PR now goes to its session. One judged flaky is run again once per head with
+  `gh run rerun <run> --failed`. Messages go to the session's own address, never to a name.
+
 ## v1.116.2 · 2026-10-08
 
 ### "Tell another session…" is on every telling line and lists all your sessions

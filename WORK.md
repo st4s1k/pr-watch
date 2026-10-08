@@ -242,42 +242,7 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **Review and dev sessions follow one protocol: a session claims its PR, every message gets an answer or turns red, and every open item has an owner.**
-   *(L · behaviour)* The maintainer (2026-10-08), on … #90 and #89: "I see yellow and red, and I don't see
-   anybody fixing it", "I don't see a robust communication protocol between review and dev sessions", then "ok" to
-   the mockup `~/Workspace/pr-watch-tools/mockups/session-protocol/session-protocol.png` (4 states). Seen that day:
-   #90's findings went to API-013-…, which said in its own window "API-018 already has #90's review
-   findings ... I won't send that request" and PR Watch kept showing them told; API-018 never got anything (asked by a
-   stale name); a reply to f1 was shown as API-013's though another session in the same folder sent it; #89's failing
-   check was judged flaky and nobody re-ran it. Build to the mockup:
-   - Claim: `pr-watch-ctl.sh claim <repo> <pr>` (and `unclaim`) ties the PR (and its ticket) to the session that runs
-   it, found by its process (~/.claude/sessions/<pid>.json of an ancestor, the newest file of that session id).
-   PR Watch's own pick (today's "first on it") only proposes: the card says "picked by PR Watch". Every message
-   says how to claim and how to answer.
-   - Address by session, not name: the messenger sends to the session's socket (SendMessage to
-   `uds:/tmp/cc-socks/<pid>.sock`, the newest process of the claimed session id), never by a name ListAgents may
-   not show; a session gone: the card says so (state 4).
-   - Answer or escalate: each message asks for `ack` ("taking it"), `not-mine "<why>"` or a reply (one ctl command
-   each). No answer in 10 min: one nudge; in 20 min: each item it covers turns red "Stuck N min: X has not answered ·
-   nudged hh:mm" with Open its window and Send to another session, and one notification. The same clock on the
-   review's side (an answer it owes your session).
-   - Not mine: the session's words on the items (amber), a select of the ticket's sessions and "Send ... there"; that
-   session gets nothing more about them.
-   - Nobody claimed: "No session has claimed #N", a select and "Give #N to it", "Start a new one"; with Auto-fix on
-   and no claim in 10 min PR Watch starts one (bin/devstart.py, as today).
-   - Every open item has an owner line: findings and failing checks alike ("API-018 is on it · 3 min", "Fixed,
-   staged · the review agreed 14:55"). A failing check of your PR goes to the claimed session too; one judged flaky
-   is re-run once per head by PR Watch (`gh run rerun <run> --failed`), "Judged flaky · PR Watch ran it again 14:50".
-   - A reply shows its real sender (the session that ran the command), never the told session's name.
-   Changes settled rules (DECISIONS.md, rewrite each with these words): "One dev session per ticket ... chosen once",
-   "Send to my session on a My PRs finding ... waits for its answer", "A failing check gets a short pass" (Your PRs:
-   now told to the session, flaky re-run once). Spec: write `~/Workspace/pr-watch-tools/specs/session-protocol.md`
-   from this item and the mockup first. Tests: a claim ties by session id and wins over PR Watch's pick; a message to
-   a claimed session goes to its newest process's socket; no answer: nudge at 10 min, red and one notification at 20;
-   not-mine shows its words and stops telling that session; no claim: the card's state 4, Auto-fix starts one at
-   10 min; a flaky verdict re-runs the failed jobs once per head; a reply names the session that ran it.
-   Confirmed: "ok" (2026-10-08, to: mockups/session-protocol, 4 states, 10 min nudge and 20 min red).
-2. **One look across the app: each section one surface, PRs as rows, slim switches.** *(L · polish)* The maintainer
+1. **One look across the app: each section one surface, PRs as rows, slim switches.** *(L · polish)* The maintainer
    (2026-10-08): "my PRs header should be a whole app style consistency redesign", then of two mockups "I'd go with A".
    Every page and panel takes the look of `~/Workspace/pr-watch-tools/mockups/redesign-rows/redesign-rows.png`: a
    section is one surface with its sentence-case heading inside; PRs are rows (title, a state mark with its words,
@@ -287,7 +252,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    stays as accepted. Flat, no 3D (the maintainer: "3d is too oldschool"): no shadows, lifted cards or top lights. Replaces "PR Watch takes the dev board's look" (its flat parts kept, see the spec) and the held "My PRs' header looks like its mockup". Spec:
    `~/Workspace/pr-watch-tools/specs/applook-rows.md`.
    Confirmed: "I'd go with A" (2026-10-08, to mockups/redesign-rows).
-3. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
+2. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Health (the health check, bin/claudelogin.py, presence.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -297,7 +262,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-4. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+3. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -307,7 +272,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-5. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+4. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -317,7 +282,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-6. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+5. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -327,7 +292,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-7. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+6. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -337,7 +302,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-8. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+7. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -347,7 +312,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-9. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+8. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -357,17 +322,17 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-10. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-    development speed, remove coupling, independent components can be tested and developed independently and in
-    parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
-    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-    docs and suite stay green; the item says how long its tests take.
-    Confirmed: "yes to all" (2026-10-06).
+9. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+   development speed, remove coupling, independent components can be tested and developed independently and in
+   parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
+   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+   docs and suite stay green; the item says how long its tests take.
+   Confirmed: "yes to all" (2026-10-06).
 
-11. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+10. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -377,7 +342,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-12. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+11. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

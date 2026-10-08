@@ -1,6 +1,6 @@
 // ---------- My PRs: a private review's findings on its card, per file, critical first ----------
-// Each: its text and code first, then one row: who was told and when (or Send to my session) on the left, muted; its
-// mark and Copy as prompt on the right. Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
+// Each: its text, its owner under it (ui/owner/: who is on it and since when), its code, then one row: Send to my
+// session on the left while nobody has it; its mark and Copy as prompt on the right. Under each where its debate stands (pr.settle: "debating · round 2", "agreed: … · fixed, checked by the review",
 // "your call" with both positions, picked in its box), then its thread (threadUi); under them the ticket's criteria
 // (criteriaUi), then what the head fixed; a long fix folds (foldUi). The page's esc, when, ICON, threadUi, LOCAL_PAGE
 // and fixedShown.
@@ -45,7 +45,7 @@ const findingsUi = (() => {
       const items = all.filter(f => placeOf(f) === file);
       html += fileHead(file, items[0])
         + items.map(f => `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
-          <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${f.fix
+          <div class="ftext">${f.line ? `<a class="fline" href="${esc(f.link)}" target="_blank" rel="noopener" title="This line on GitHub, at the head reviewed">L${f.line}</a>` : ""}${critical(f) ? '<span class="fcrit">critical</span>' : ""}${r.previousHead && f.since === "new" ? '<span class="fnew">new</span>' : ""}<span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}${f.fix
             ? foldUi.box("pre", "", esc(f.fix), `${key} ${r.head} ${f.id}`) : ""}${f.fallback
             ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}
           <div class="fside" id="fside-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">${(settleOf(pr, f) || {}).kind === "call" ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE)}

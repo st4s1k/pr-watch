@@ -11,8 +11,10 @@ A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when t
 (the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
 ids: the findings it is about; kind: REPLY (said with the reply command: shown under each finding it names), RESULT (a
 private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the person, or the person's pick:
-bin/settle/) or COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on: bin/teamcarry.py); who: the
-name the card shows for its sender."""
+bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on: bin/teamcarry.py), CHECK (a
+failing check of your PR) or NUDGE (an item that waits for an answer: bin/answerclock.py); who: the name the card
+shows for its sender, the session that ran the command (bin/caller.py). What your session answered per item beside
+its replies: answers.py."""
 import json
 import os
 import re
@@ -28,7 +30,9 @@ YOU, REVIEW, PR_WATCH = "you", "review", "pr-watch"    # who says it
 REPLY, RESULT, MARK, SETTLE = "reply", "result", "mark", "settle"   # the kinds: only a reply shows under a finding
 COMMENT = "comment"                                    # a teammate's comment on GitHub, for your session
 PUSH = "push"                                          # Auto-push's: push the settled fixes, then post the replies
-ASKED = (REPLY, SETTLE)                                # what goes to your session also with its Auto-fix off
+NUDGE = "nudge"                                        # an item told and not answered for 10 min (bin/answerclock.py)
+CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
+ASKED = (REPLY, SETTLE, NUDGE)                         # what goes to your session also with its Auto-fix off
 FOLDERS = 5                                            # the folders kept where your session sits, newest first
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again

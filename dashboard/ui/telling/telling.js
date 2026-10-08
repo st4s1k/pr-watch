@@ -1,34 +1,43 @@
-// ---------- Telling: which Claude session pr-watch tells about a PR, one line on its My PRs card ----------
-// "Telling API-12 · ABC-123 · told 00:22 · Stop telling" (bin/devtell.py): the PR's ticket's own session, the same
-// for every PR of it (bin/ticketsession.py); its latest request in its name's hover. Another session on the ticket gets
-// "API-7 is on this ticket too: it gets nothing", never a choice on the card: changing it is "Tell another session…",
-// on every line, a menu of all your running sessions, the ticket's first (the maintainer, on two round buttons that
-// changed who got the findings with one click: "this is error prone"). When the ticket's own ends, the line says so
-// and asks which one is next. Shown while the PR's Auto-fix is on or something was told (dashboard/threadcard.py); the card leaves an empty
-// .tellline with data-tell (slot()). With none on the ticket the line is not drawn: note() says next to Auto-fix what
-// waits for one, and who is in the repo on another branch. With the PR's Auto-fix on, PR Watch starts one
-// (bin/devstart.py): the line says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal (its window
-// here), or in amber why it could not (also a "needs your call" on the card). The page's act, esc and openTerminal.
+// ---------- Telling: which Claude session pr-watch tells about a PR, one row on its My PRs card ----------
+// "API-12 · claimed #199 at 14:52" with Change session at its right (bin/devtell.py): the PR's ticket's own
+// session, the same for every PR of it (bin/ticketsession.py), its latest request in its name's hover. "claimed" when
+// the session ran pr-watch-ctl.sh claim, "given" when you gave it on a card, "picked by PR Watch" when PR Watch only
+// proposes it. Another session on the ticket gets "API-7 is on this ticket too: it gets nothing"; changing it is
+// Change session, on every line, a select of all your running sessions, the ticket's first, then the repo's, then the
+// rest, with Stop telling or Tell again at its end (the maintainer, on two round buttons that changed who got the
+// findings with one click: "this is error prone"; then "there's no tell another session"). A session that said not
+// mine keeps its name here in amber; with none on the ticket, "No session has claimed #90", and the moves sit under
+// the first item (ui/owner/). When the ticket's own ends, the line says so and asks which one is next. Shown while the
+// PR's Auto-fix is on or something was told (dashboard/threadcard.py); the card leaves an empty .tellline with
+// data-tell (slot()). With the PR's Auto-fix on, PR Watch starts one after 10 min with no claim (bin/devstart.py): the
+// line says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal (its window here), or in amber why
+// it could not (also a "needs your call" on the card). Values of the who row from the accepted mockup
+// (mockups/session-protocol). The page's act, esc and openTerminal; ownerUi's candidates.
 const tellingUi = (() => {
   const {html, render} = htmPreact;
   const STATUS = {held: t => ` · waiting for your approval in ${t.name}`, "not delivered": () => " · not delivered",
     failed: t => ` · not sent: ${t.told.notice}`};      // what came of the last message
   const told = (t, when) => `told ${when(t.told.at)}` + (STATUS[t.told.status] || (() => ""))(t);
+  const status = t => t.told ? (STATUS[t.told.status] || (() => ""))(t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
-  const who = one => html`<span class="tname" title=${hover(one)}>${one.name}</span>`;
   const about = t => t.ticket || "this PR";
-  const choices = t => [...t.also || [], ...t.rest || []];   // the menu's: the ticket's other sessions, then the rest
-  const LINE = {                                       // who pr-watch tells, in words
-    off: (t, when) => html`Auto-fix off for this PR: nothing is sent by itself${t.told ? html` · ${who(t)}, by Send: ${told(t, when)}` : ""}`,
-    telling: (t, when) => html`Telling ${who(t)}${t.ticket ? ` · ${t.ticket}` : ""}${t.told ? " · " + told(t, when) : ""}`,
-    stopped: t => html`Not telling ${who(t)}: stopped on this card`,
-    "no messaging": t => html`${who(t)} on ${t.branch} has no session messaging (an older Claude Code): it is told at its next prompt`,
-    ended: t => `${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ` + (choices(t).length
+  const LINE = {                                       // the states with no who row, in words
+    off: (t, when) => html`Auto-fix off for this PR: nothing is sent by itself${t.told ? html` · <span class="tname" title=${hover(t)}>${t.name}</span>, by Send: ${told(t, when)}` : ""}`,
+    ended: t => `${t.ended.name}, the session on ${about(t)}, ended: nothing is told until ` + (ownerUi.candidates(t).length
       ? "you pick the next one" : `you open one on ${about(t)} and pick it here`),
     starting: t => `Auto-fix: starting ${about(t)}'s session in its own worktree of ${t.branch}…`,
     started: (t, when) => `Auto-fix: started ${about(t)}'s session${t.ids && t.ids.length ? ` · fixing ${t.ids.join(", ")}`
       : ""}${t.told ? " · " + told(t, when) : ""}`,
     "start failed": t => `Auto-fix could not start ${about(t)}'s session: ${t.why}`,
+  };
+  const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
+    card: (t, when) => `given #${t.number} at ${when(t.claimed.at)}`};
+  const how = (t, when) => t.claimed && CLAIMED[t.claimed.by] ? CLAIMED[t.claimed.by](t, when) : "picked by PR Watch";
+  const META = {                                       // after the name in the who row; not mine: its items say it, in amber
+    telling: (t, when) => how(t, when) + status(t),
+    stopped: () => "not told: stopped on this card",
+    "no messaging": t => `no session messaging (an older Claude Code): told at its next prompt on ${t.branch}`,
+    "not mine": how,
   };
   const again = t => t.state === "stopped"           // or what its last message came to: Tell again sends it
     || ["telling", "started", "off"].includes(t.state) && t.told && /failed|not delivered/.test(t.told.status);
@@ -36,59 +45,53 @@ const tellingUi = (() => {
   const names = list => list.length < 2 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
   const tooLine = t => `${names(t.also.map(one => one.name))} ${t.also.length === 1 ? "is" : "are"} on ${
     t.ticket ? "this ticket" : "this PR"} too: ${t.also.length === 1 ? "it gets" : "they get"} nothing`;
-  const opened = new Set();                            // the menus open, by PR: a page redraw keeps them open
   const button = (what, title, onClick, text) => html`<span class="dot" aria-hidden="true">·</span><button class="linkbtn"
     data-tell-do=${what} title=${title} onClick=${onClick}>${text}</button>`;
 
-  const menu = (t, group, since, onTell, redraw) => {   // "Tell another session…": every running session of yours
-    const open = opened.has(group), toggle = () => { open ? opened.delete(group) : opened.add(group); redraw(); };
-    const pick = one => { opened.delete(group); redraw(); onTell("switch", one); };
-    const rows = choices(t);
-    return html`${button("menu", `Pick the session every PR of ${about(t)} tells from now on`, toggle, "Tell another session…")}
-      ${open && html`<div class="tmenu" role="menu" aria-label="Your running Claude sessions"
-        onKeyDown=${e => { if (e.key === "Escape") toggle(); }}>${rows.map(one => html`<button role="menuitem" class="tmenurow"
-        key=${one.session} data-session=${one.session} title=${hover(one)} onClick=${() => pick(one)}><b>${one.name}</b><span
-        class="tmenustate">${one.busy ? "busy" : "idle"}${one.since ? " " + since(one.since) : ""}</span></button>`)}${!rows.length
-        && html`<span class="tmenunone">No other Claude session of yours runs</span>`}</div>`}`;
-  };
-
-  function Telling({tell: t, group, when, since = () => "", local, onTell = () => {}, onTerm = () => {}, redraw = () => {}}) {
-    const others = !!(t.also && t.also.length);
-    return html`<div class=${"tellwords " + t.state}>${LINE[t.state](t, when)}${local && t.state === "started"
-      && button("term", "Its window here: watch it work and answer its questions; Close leaves it running", onTerm,
-        "Open terminal")}${local && telling(t) && !again(t)
-      && button("stop", "pr-watch tells this session nothing more about this PR, and says so to it", () => onTell("stop", t),
-        "Stop telling")}${local && again(t) && button("again", "pr-watch tells this session the open findings again, then each new message",
-        () => onTell("again", t), `Tell ${t.name} again`)}${local && menu(t, group, since, onTell, redraw)}</div>
-      ${others && t.state !== "ended" && html`<div class="tellalso">${tooLine(t)}</div>`}`;
+  function change(t, local, onTell, own = true) {       // Change session: another session, or Stop telling / Tell again
+    if (!local) return "";                               // own: those two too (the who row's; a line in words has buttons)
+    const list = ownerUi.candidates(t), stop = own && telling(t) && !again(t), more = own && again(t);   // all yours
+    const picked = e => {
+      const value = e.target.value;
+      e.target.value = "";
+      if (value === "do:stop" || value === "do:again") onTell(value.slice(3), t);
+      else if (value) onTell("switch", list.find(one => one.session === value));
+    };
+    return html`<select class="plainselect" data-tell-do="change" aria-label=${`The session every PR of ${about(t)} tells`} onChange=${picked}>
+      <option value="">Change session</option>${list.map(one => html`<option value=${one.session} title=${hover(one)}>${one.name}</option>`)}${
+      !list.length && html`<option value="" disabled>No other Claude session of yours runs</option>`}${
+      stop && html`<option value="do:stop">Stop telling</option>`}${more && html`<option value="do:again">Tell it again</option>`}</select>`;
   }
 
-  const draw = (el, {menuOpen, ...props}) => {          // menuOpen: the gallery's state with the menu open
-    if (menuOpen) opened.add(props.group);
-    render(html`<${Telling} ...${props} redraw=${() => draw(el, props)}/>`, el);
-  };
-  const slot = pr => {                                  // the card's empty line for mount(): none while nobody is on the ticket
+  function Telling({tell: t, when, local, onTell = () => {}, onTerm = () => {}}) {
+    const others = !!(t.also && t.also.length);
+    const row = t.state === "none" ? html`<div class="tellwho"><span><b>No session has claimed #${t.number}</b></span></div>`
+      : META[t.state] && html`<div class=${"tellwho " + t.state.replace(" ", "-")}><span><b class="tname" title=${hover(t)}>${t.name}</b> <span
+        class="m">· ${META[t.state](t, when)}</span></span>${change(t, local, onTell)}</div>`;
+    return html`${row || html`<div class=${"tellwords " + t.state}>${LINE[t.state](t, when)}${local && t.state === "started"
+      && button("term", "Its window here: watch it work and answer its questions; Close leaves it running", onTerm,
+        "Open terminal")}${local && t.state === "started" && telling(t) && !again(t)
+      && button("stop", "pr-watch tells this session nothing more about this PR, and says so to it", () => onTell("stop", t),
+        "Stop telling")}${local && again(t) && t.state !== "telling" && button("again", "pr-watch tells this session the open findings again, then each new message",
+        () => onTell("again", t), `Tell ${t.name} again`)}${change(t, local, onTell, false)}</div>`}
+      ${others && !["ended", "none"].includes(t.state) && html`<div class="tellalso">${tooLine(t)}</div>`}`;
+  }
+
+  const draw = (el, props) => render(html`<${Telling} ...${props}/>`, el);
+  const slot = pr => {                                  // the card's empty line for mount()
     const t = (pr.thread || {}).tell;
-    return t && t.state !== "none" ? `<div class="tellline" data-tell="${esc(pr.repo)}#${pr.number}"></div>` : "";
+    return t ? `<div class="tellline" data-tell="${esc(pr.repo)}#${pr.number}"></div>` : "";
   };
-  const onBranches = others => {                       // "API-7, API-9 on main; API-3 on develop"
-    const by = new Map();
-    others.forEach(one => by.set(one.branch, [...(by.get(one.branch) || []), one.name]));
-    return [...by].map(([branch, names]) => `${names.join(", ")} on ${branch}`).join("; ");
-  };
-  const waits = (t, repo) => `${t.waits === 1 ? "The finding waits" : `The ${t.waits} findings wait`} for a session on ${
-    t.ticket ? `${t.ticket} (its key in the session's branch or name)` : t.branch}; the first one you open there gets it.`
-    + (t.others && t.others.length ? ` Other sessions in ${repo}: ${onBranches(t.others)}.` : "");
-  const note = pr => {                                  // under the findings, in place of what starts the next review
+  const note = pr => {                                  // under the findings while nobody has claimed the PR
     const t = (pr.thread || {}).tell;
-    return t && t.state === "none" && t.waits ? `<span class="waitnote">${esc(waits(t, pr.repo))}</span>` : "";
+    return t && t.state === "none" && t.waits ? `<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh claim ${
+      esc(pr.repo)} ${pr.number}</code>. With Auto-fix on and no claim in 10 min, PR Watch starts one.</span>` : "";
   };
-  const since = at => span(secondsSince(at));          // the page's: "25 min"
   const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name});
   function mount(root, prs, {when, local}) {            // each card's line, after the cards are drawn
     root.querySelectorAll(".tellline[data-tell]").forEach(el => {
       const pr = prs.find(p => `${p.repo}#${p.number}` === el.dataset.tell);
-      if (pr && pr.thread && pr.thread.tell) draw(el, {tell: pr.thread.tell, group: "tell-" + el.dataset.tell, when, since, local,
+      if (pr && pr.thread && pr.thread.tell) draw(el, {tell: pr.thread.tell, when, local,
         onTell: (what, one) => tell(pr, what, one),
         onTerm: () => openTerminal({dataset: {term: el.dataset.tell, dev: "1"}, textContent: "Open terminal"})});
     });
@@ -96,23 +99,24 @@ const tellingUi = (() => {
 
   const at = () => "22:32", none = () => {};
   const other = {session: "s2", name: "API-7", busy: false, since: "2026-10-06T22:05:00Z", asked: "amend the upload limit"};
-  const line = (state, more = {}) => ({when: at, local: true, onTell: none, group: "tell-api#199", since: () => "25 min",
-    tell: Object.assign({state, branch: "feature/ABC-123-retry", ticket: "ABC-123", name: "API-12", session: "s1", busy: true,
-      asked: "fix the retry loop and rerun the tests", told: null, also: []}, more)});
+  const line = (state, more = {}) => ({when: at, local: true, onTell: none,
+    tell: Object.assign({state, number: 199, branch: "feature/ABC-123-retry", ticket: "ABC-123", name: "API-12", session: "s1",
+      busy: true, asked: "fix the retry loop and rerun the tests", told: null, also: [], claimed: null}, more)});
   const delivered = {at: "2026-10-06T22:32:00Z", what: "f1, f2", status: "delivered"};
+  const claimed = {by: "session", at: "2026-10-06T22:30:00Z"};
   return Object.assign(part("telling", {draw, frame: "panel tellline", states: {
-    "telling the ticket's session": line("telling", {told: delivered}),
-    "another on the ticket": line("telling", {told: delivered, also: [other]}),
-    "tell another session…, open": Object.assign(line("telling", {told: delivered, also: [other,
-      {session: "s3", name: "API-9", busy: true, since: null, asked: "write the release notes"}]}),
-      {group: "tell-api#200", menuOpen: true}),
-    "tell another session…, open, none other on the ticket": Object.assign(line("telling", {told: delivered, rest: [
+    "claimed by its session": line("telling", {told: delivered, claimed, name: "API-12-web"}),
+    "picked by PR Watch": line("telling", {told: delivered}),
+    "given on a card": line("telling", {told: delivered, claimed: {by: "card", at: "2026-10-06T22:30:00Z"}}),
+    "another on the ticket": line("telling", {told: delivered, also: [other], claimed}),
+    "change session lists all your sessions": line("telling", {told: delivered, claimed, rest: [
       {session: "s4", name: "WEB-3", busy: false, since: "2026-10-06T21:50:00Z", asked: "tidy the login page"}]}),
-      {group: "tell-api#201", menuOpen: true}),
+    "said not mine": line("not mine", {refused: {name: "API-12", at: "2026-10-06T22:39:00Z", why: "#199 is API-7's PR"},
+      others: [other]}),
+    "nobody claimed it": line("none", {name: null, session: null, asked: null, waits: 2}),
     "no ticket: one session per PR": line("telling", {ticket: null, told: delivered}),
     "the ticket's session ended": line("ended", {ended: {name: "API-12", at: "2026-10-06T22:40:00Z"}, also: [other]}),
-    "ended, none to pick, open": Object.assign(line("ended", {ended: {name: "API-12", at: "2026-10-06T22:40:00Z"}}),
-      {group: "tell-api#202", menuOpen: true}),
+    "ended, none to pick": line("ended", {ended: {name: "API-12", at: "2026-10-06T22:40:00Z"}}),
     "auto-fix off, told by Send": line("off", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "delivered"}}),
     "held for approval": line("telling", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "held"}}),
     "not delivered": line("telling", {told: {at: "2026-10-06T22:32:00Z", what: "f1", status: "not delivered"}}),

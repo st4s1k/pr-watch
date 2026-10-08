@@ -197,20 +197,41 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   of the repo on the PR's branch, on another branch of the ticket, or with its key in its name; never one pr-watch
   started) becomes its session, and keeps it also on another branch or after `/clear`. With the PR's Auto-fix on, it
   is told the open findings with no press, then each new review's result, a mark you set on the card, and each
-  answer of the review, through Claude Code's own session messaging. One line on the card, under the review's steps,
-  says *"Telling API-12 · ABC-123 · told 22:32 · Stop telling"*, the session's latest request in its name's hover
-  (**Tell API-12 again** sends the open findings once more). Another session on the ticket gets nothing, and the card
-  says so in amber: *"API-7 is on this ticket too: it gets nothing"*. **Tell another session…**, on every telling
-  line, opens a menu of all your running Claude sessions: the ticket's other sessions first, then the rest, the most
-  recent first (never one PR Watch started), so a session on another branch or in another folder can be picked too;
-  with none it says *"No other Claude session of yours runs"*. The one you pick is told by every PR of the ticket from
-  now on; nothing else on the card changes it. When the ticket's session ends, PR Watch says so once (in actions.log) and the card asks which one is next;
-  nothing is told meanwhile, and one that comes back is the ticket's again. None: no line; next to the PR's
-  Auto-fix, *"The finding waits for a session on ABC-123 (its key in the session's branch or name); the first one you
-  open there gets it."* (with no ticket, the PR's branch; *"The 2 findings wait"* when several are open; one gone to
-  you waits for nobody), then your sessions open in the repo on another branch, each with its branch: *"Other
-  sessions in api: API-7 on main."* With the PR's Auto-fix off the telling line shows only once something was sent,
-  and there is no note.
+  answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
+  name. One row on the card, under the review's steps, says *"API-12 · picked by PR Watch"*, the session's latest
+  request in its name's hover. Another session on the ticket gets nothing, and the card says so in amber: *"API-7 is
+  on this ticket too: it gets nothing"*. **Change session**, a select at the row's right and on every telling line,
+  lists all your running Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
+  the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
+  can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
+  PR of the ticket from now on (*"given #199 at 14:52"*), and its end has **Stop telling API-12** (or **Tell API-12
+  again**). When the ticket's session
+  ends, PR Watch says so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and
+  one that comes back is the ticket's again.
+- **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
+  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the row says *"API-12 · claimed #199 at
+  14:52"*, PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
+  command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
+- **Every message gets an answer, or turns red.** A session answers with one command: `pr-watch-ctl.sh ack api 199`
+  (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the
+  session told, or the ticket's own, may answer. No answer in 10 min: one reminder. In 20 min: the item says
+  *"Stuck 22 min: API-12 has not answered · nudged at 15:02"* in red, the card turns red (*"2 findings · stuck 22
+  min"*), with **Send to another session** (and **Open its window** for a session PR Watch started), and you get one
+  notification, by your notification settings. Each item gets these once; a finding marked or a check turned green
+  owes nothing. The same clock runs for the review: your session's question it has not answered.
+- **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
+  PR""*. Under the first one, a select and **Send f1, f5 there**; nothing more goes to the session that said no, and
+  PR Watch never picks it for the PR again.
+- **Nobody claimed it.** The row says *"No session has claimed #199"*, each open finding *"Waits for a session"*,
+  and under the first one a select, **Give #199 to it** and **Start a new one**. The note under the findings gives
+  the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself. With the PR's
+  Auto-fix off the row shows only once something was sent, and there is no note.
+- **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
+  *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
+  once its short pass read it, goes to the session as a message (Auto-fix on); one judged flaky PR Watch runs again
+  once per head instead (`gh run rerun <run> --failed`): *"Judged flaky · PR Watch ran it again at 14:50 ·
+  running"*; one that fails again goes to the session.
+- A reply on the card names the session that ran the reply command, never the one PR Watch told.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
   session did not take within 2 min says *"not delivered"*, with **Tell API-12 again**; **Copy as prompt** stays.

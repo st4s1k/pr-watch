@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on (bin/autofix.py), open
-findings (none gone to you) and no Claude session on its ticket (bin/ticketsession.py), PR Watch starts one: Claude
+findings (none gone to you) and no Claude session on its ticket (bin/ticketsession.py) for 10 min (bin/claimwait.py:
+a session may claim it first, "Start a new one" on the card ends the wait), PR Watch starts one: Claude
 Code in a worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone,
 never your checkout), in a window of its own on PR Watch's tmux server, the open findings in its first prompt
 (bin/devtell.py's words). It is yours from then on, as one you open: it debates the findings with the review, fixes
@@ -42,6 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autofix  # noqa: E402
+import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -155,8 +157,12 @@ def starts(config, now, found, look, start):
             continue
         label = label_of(ticket, repo_name, number)
         chosen = ticketsession.chosen(config, repo_name, number, review, listed, look, now)
-        claimed = claim(config, ticket["key"], key, label, now) if wants(config, repo_name, number, review, chosen) \
-            else forgive(config, ticket["key"], key)
+        wanted = wants(config, repo_name, number, review, chosen)
+        if not wanted:
+            claimwait.clear(config, ticket["key"])
+        elif not claimwait.ready(config, ticket["key"], now):   # a session may claim it first (bin/claimwait.py)
+            continue
+        claimed = claim(config, ticket["key"], key, label, now) if wanted else forgive(config, ticket["key"], key)
         if claimed == "full":
             failed(config, ticket["key"], key, label, f"{AT_ONCE} sessions Auto-fix started run already: end one, or "
                    f"open one yourself on {label}", now, repo_name, number)

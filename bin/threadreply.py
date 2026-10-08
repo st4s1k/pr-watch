@@ -10,7 +10,8 @@ beside the text, given to the other side with it, and its card shows it as one l
 that opens to it.
 
 Run in a window pr-watch started (PR_WATCH_BACKGROUND: its review sessions), it is the review's answer and goes to
-your session; anywhere else it is your session's and goes to the review. Either way it is kept under each finding it
+your session; anywhere else it is your session's and goes to the review, named on the card by the session that ran
+it (bin/caller.py), never by the one PR Watch told. Either way it is kept under each finding it
 names, shown on the PR's My PRs card, and given at once (bin/threadcarry.py, in a process of its own), not at the
 timer's next turn. Its ids: findings of the PR's private review; "all": every open one. Exit 1 and why when the PR
 or an id is not known, or the diff does not read or is empty.
@@ -21,6 +22,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import caller  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import prwatch  # noqa: E402
@@ -60,8 +62,9 @@ def read_diff(path):
         return None
 
 
-def reply(config, repo_name, number, said, text, sender, now=None, diff=None):
-    """Keeps the message, with its diff (None: none came), and starts its run: (exit code, what to print)."""
+def reply(config, repo_name, number, said, text, sender, now=None, diff=None, name=None):
+    """Keeps the message, with its diff (None: none came), and starts its run: (exit code, what to print). name: the
+    session that ran the command (caller.who()), None from a terminal: then the session told."""
     review = selfreview.read(config, repo_name, number)
     ids = ids_of(review, said)
     if not review:
@@ -74,7 +77,7 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None):
     if diff is not None and not diff.strip():
         return 1, "the diff is empty: stage the change first, or leave --diff out"
     to = thread.YOU if sender == thread.REVIEW else thread.REVIEW
-    who = "review" if sender == thread.REVIEW else devtell.who(config, repo_name, number)
+    who = "review" if sender == thread.REVIEW else name or devtell.who(config, repo_name, number)
     thread.say(config["state_dir"], repo_name, number, sender, to, ids, text, now or prwatch.clock(), who=who,
                diff=diff or "")
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids)}: "
@@ -93,7 +96,8 @@ def main():
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
     sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU
-    code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff)
+    name = None if sender == thread.REVIEW else (caller.who() or {}).get("name")
+    code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, name=name)
     print(said)
     if code == 0 and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):
         threadcarry.spawn(repo["name"], int(args[1]))     # given now; one run already on it: the next turn gives it

@@ -50,6 +50,11 @@
 #                                        on its My PRs card, with the reply it drafted for your Post there
 #                   post-replies <repo> <pr>             after the push Auto-push asked for, your session posts the
 #                                        replies it drafted to the comments that push fixed (bin/postreplies.py)
+#                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket)
+#                                        or lets it go (bin/claims.py): PR Watch tells the session that claimed it
+#                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
+#                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
+#                                        nothing more about the PR goes to it
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -219,6 +224,8 @@ case "$1" in
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
+  claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
+  ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -238,5 +245,7 @@ case "$1" in
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|-]   about a private review's findings"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"]   about a teammate's comment"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
+               echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
+               echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                exit 2 ;;
 esac

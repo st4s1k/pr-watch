@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""A session claims the PR it works on, or lets it go:
+
+    pr-watch-ctl.sh claim <repo> <pr>       the PR's ticket is this session's: PR Watch tells it, and only it
+    pr-watch-ctl.sh unclaim <repo> <pr>     this session lets it go: PR Watch never picks it for the PR again
+
+The session is the one that runs the command, found by its process (bin/caller.py), never by its folder, branch or
+name. A claim beats PR Watch's own pick ("picked by PR Watch" on the card) and another session's claim
+(bin/ticketsession.py); the next message goes to it. Run from a terminal (no session): exit 1 and why.
+
+Why: the maintainer (2026-10-08): "I don't see a robust communication protocol between review and dev sessions";
+that day #90's findings went to a session that said in its own window it was not its PR, and PR Watch kept showing
+them told.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import caller  # noqa: E402
+import devtell  # noqa: E402
+import prwatch  # noqa: E402
+import threadcarry  # noqa: E402
+import ticketsession  # noqa: E402
+
+NO_SESSION = "run it from the Claude session that works on the PR: no Claude session runs this command"
+
+
+def claim(config, repo_name, number, who, now=None):
+    """(exit code, what to print)."""
+    if not who:
+        return 1, NO_SESSION
+    ok, said = ticketsession.take(config, repo_name, number, who, now)
+    return (0 if ok else 1), said
+
+
+def unclaim(config, repo_name, number, who, now=None):
+    """(exit code, what to print): the claim goes, and PR Watch never picks this session for the PR again."""
+    if not who:
+        return 1, NO_SESSION
+    ok, said = ticketsession.release(config, repo_name, number, who["session"], now)
+    if ok:
+        devtell.refuse(config, repo_name, number, who, now or prwatch.clock(), "", [], "unclaimed")
+    return (0 if ok else 1), said
+
+
+COMMANDS = {"claim": claim, "unclaim": unclaim}
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) != 3 or args[0] not in COMMANDS or not args[2].isdigit():
+        sys.exit(__doc__)
+    config = prwatch.load()
+    repo = prwatch.find_repo(config, args[1])
+    code, said = COMMANDS[args[0]](config, repo["name"], int(args[2]), caller.who())
+    print(said)
+    if code == 0:
+        threadcarry.spawn(repo["name"], int(args[2]))   # what waits for the PR's session goes now
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

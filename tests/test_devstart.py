@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import autofix  # noqa: E402
 import background  # noqa: E402
+import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
@@ -83,7 +84,8 @@ class DevStart(unittest.TestCase):
                                      else None),
                                     (background, "dead", lambda name, server=None: None),
                                     (background, "alive", lambda name: name in self.alive),
-                                    (background, "kill", lambda name: self.alive.discard(name))):
+                                    (background, "kill", lambda name: self.alive.discard(name)),
+                                    (claimwait, "WAIT", timedelta(0))):   # the 10 min wait: its own tests
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)

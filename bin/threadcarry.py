@@ -30,7 +30,10 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import answerclock  # noqa: E402
 import autofix  # noqa: E402
+import checktell  # noqa: E402
+import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
@@ -83,6 +86,8 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
                              ticket_sessions(config, repo_name, number, sessions(), look)))
     try:
         devtell.settle(config, now)
+        said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
+        said += answerclock.due(config, now)              # no answer in 10 min: a nudge; in 20: red, a notification
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
         for key in autofix.read(config):                  # all settled: your side is told to push them
             pushfixes.offer(config, *thread.pr_of(key), now)
@@ -130,7 +135,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
     review = settle.work(selfreview.read(config, repo_name, number), settle.of(config["state_dir"], repo_name, number))
     branch = review.get("branch") or ""
     target = reachable(sessions)
-    if tell.get("findings") and target:
+    if tell.get("findings") and target and not devtell.refused(tell, target["session"]):
         ids = list(tell["findings"])
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, ids, push), "findings", \
             ids, False
@@ -145,7 +150,8 @@ def plan(config, repo_name, number, tell, to_you, sessions):
         return target, ", ".join(ids), devtell.first(repo_name, number, review, branch, auto, push=push), None, ids, \
             False
     items = [one for one in to_you if auto or one.get("kind") in thread.ASKED]
-    ids = sorted({one for item in items if item.get("kind") == thread.RESULT for one in item.get("ids") or []})
+    ids = sorted({one for item in items if item.get("kind") in (thread.RESULT, thread.CHECK)
+                  for one in item.get("ids") or []})
     return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto, push), None, ids, True) if items else None
 
@@ -157,9 +163,11 @@ def reachable(sessions):
 
 
 def tellable(tell, sessions):
-    """reachable(), unless it is the one you stopped telling: what pr-watch says by itself goes to it."""
+    """reachable(), unless it is the one you stopped telling or one that said the PR is not its: what pr-watch says by
+    itself goes to it."""
     target = reachable(sessions)
-    return target if target and tell.get("stopped") != target["session"] else None
+    return target if target and tell.get("stopped") != target["session"] \
+        and not devtell.refused(tell, target["session"]) else None
 
 
 def held(tell):
@@ -302,6 +310,7 @@ def forget(config, repos):
     devtell.drop(config, gone)
     ticketsession.drop(config, gone)
     devstart.drop(config, gone)
+    claimwait.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)
     return [f"{key}: merged or closed, its threads with your session dropped" for key in gone]

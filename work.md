@@ -10,16 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
-   "PR Watch keeps a log of what moved: merges, approvals, closed PRs, checks going red or green, your own PRs." was
-   refused by ship.py. Its item names mockups/pulse only as the maintainer's choice of the pulse page, and says
-   "Nothing visible yet": there is no built part to put next to the mockup. The build stopped with FAILED, its code
-   committed on its branch `prwatch-movement-log` without the changelog and WORK.md changes. Where:
-   runner/lookcheck.py refusal(), which asks for a picture from any item that names a mockup. Expected: an item that
-   says it shows nothing ("Nothing visible") ships without a picture; a look item still needs one. Tests: this item's
-   text ships with no picture; an item that names a mockup and shows a part is still refused.
-
-2. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
+1. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
    2026-10-08 the queue runner's build stopped at 20:26 on "You've hit your session limit · resets 8:50pm
    (Europe/Chisinau)" and said "the same item again in 30 min", so it started again at 20:56, 6 min after the reset;
    the maintainer: "30 min?". Where: runner/ts/buildloop.ts LIMIT_WAIT (and doctor.ts LIMIT_WAIT, ship.ts's limited
@@ -28,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in the message, or one more than 5 h away: 30 min as today. Tests: "resets 8:50pm (Europe/Chisinau)" at 20:26
    waits until 20:51; a reset time past midnight; a message with no time waits 30 min.
 
-3. **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* On 2026-10-08 the build of "One look across the
+2. **shoot.py --scan stops on a colour from color-mix().** *(S · bug)* On 2026-10-08 the build of "One look across the
    app: each section one surface, PRs as rows, slim switches." ran `pictures/shoot.py --scan` in Light and Spring
    Night. It stopped with "TypeError: Cannot read properties of null (reading '0')". Why: SCAN_JS's `parse()` reads
    only `rgb()` and `rgba()`, and Chrome reports a `color-mix()` as `color(srgb 0.9 0.9 0.9)`: the new look's title
@@ -36,7 +27,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    cannot read is skipped and never stops the scan. The build ran a fixed copy from its own scratch folder. Test: a
    page whose text colour is a `color-mix()` scans and gets its contrast.
 
-4. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
+3. **An item built in parts no longer stops the runner as "no progress".** *(S · bug)* On 2026-10-08 at 23:56 the
    queue runner stopped with "no progress on "One look across the app: …" twice: stopping". That item is built in
    five parts: part 1 shipped in v1.122.4 and part 2 in v1.122.13, so it did progress. Why: tries() in
    runner/ts/pass.ts counts the builds in a row by the item's title (inbox.ts firstItem()), and every part has the
@@ -46,14 +37,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    in toolsloop.ts. Tests: three builds of one title whose text changes each time never stop; three with the same
    text stop as today.
 
-5. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
+4. **runner/ship.py runs by its path, as the build prompt calls it.** *(S · bug)* On 2026-10-08 the bug build of
    "test_docs.Docs.test_every_link_lands_on_a_page_a_picture_or_a_heading_that_exists fails on v1.108.0." ran
    `~/Workspace/pr-watch-tools/runner/ship.py ../pr-watch-bugs …` as the prompt says. The shell answered "permission
    denied". Why: ship.py is tracked as 100644 since its first commit, with no execute bit. The build ran it with
    `python3` instead. Expected: ship.py is executable in git (100755), so the prompt's line runs as written. Test: `git
    ls-files -s runner/ship.py` says 100755.
 
-6. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
+5. **ship.py refuses a build whose CSS sets the hand cursor.** *(S · bug)* On 2026-10-08 the bug build of
    "test_native.Served.test_the_hand_is_for_links_only fails on v1.108.0." removed eight `cursor: pointer` rules that
    four items had shipped in v1.108.0 to v1.117.0, in six components (mergedlist, thememenu, themetiles, wordpick,
    rules, owner). Why: builders copy a mockup's CSS as it is, many mockups set `cursor: pointer` (themesettings,
@@ -62,7 +53,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dashboard/ (vendor/ aside) and names the lines; the build prompt's look step says to leave a mockup's
    `cursor: pointer` out. Tests: a diff adding it is refused with its line; one without it ships.
 
-7. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
+6. **An item built in parts says so on the Queue card and which part is in flight.** *(S · behaviour)* On 2026-10-08 the In flight card showed
    "One look across the app: each section one surface, PRs as rows, slim swit…" while part 2 of 5 was building, part
    1 shipped as v1.122.4; the maintainer asked "did we start another round of one look across the app?". Why: the
    board shows the WORK.md item's title, the same for every part. The item's text says the parts: "Built in five
@@ -78,7 +69,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    part 1 at Release; the Queue line with 1 of 5 shipped; an item with no parts.
    Confirmed: "yes queue it", "yes add it"
 
-8. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
+7. **The usage card reads as two lines of one shape: the 5-hour window, then the week.** *(S · polish)* On 2026-10-09
    the maintainer, of the Usage card: "this is ugly and crammed in some places, resets value is aligned to the right,
    gate value to the left, it's chaos", then, pointing at its 5-hour line ("5-hour window   44 % · resets 01:49" over
    its thin bar): "can you make something like this for the week under the 5 hour but with extra info things", and
@@ -94,7 +85,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    ━━━━━━━━━━┃━━━━──┇─────────────────
    ┃ calendar 28 % · resets Mon 07:59
    ┇ pause 53 % · gate [on] 25 % ▲▼
-     no pause from Sun 19:59
+    no pause from Sun 19:59
    ```
 
    The title is "Usage". The 5-hour line and bar as today, first. The week's line in the same shape, its % in the same
@@ -107,7 +98,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    that does not fit drops its last " · " part first. Tests: the drawing above for these numbers; gate off; a narrow
    card drops the last parts, never wraps.
 
-9. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
+8. **Released fills the side column under Usage; Waiting takes the row under the queues.** *(S · polish)* On
    2026-10-09 the wide board showed about 4 empty lines below Usage, beside Bugs in flight, above the Bugs queue: the
    top columns end at their own height (5d8f3ed) and the Queue and Bugs row starts under the taller; the maintainer:
    "there's also some extra space here ... below usage, above bugs queue", then "yes, queue it, let's try" to this
@@ -134,7 +125,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    whichever is built second uses the other's helper. Tests: a left column 8 lines taller than Tests job and Usage
    gives Released those lines as rows; a taller side column gives 3; Waiting is full width; narrow unchanged.
 
-10. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
+9. **Each queue card has a dropdown for how many items it shows; the dev tools queue fits In flight's height.**
    *(M · feature)* On 2026-10-09 the Dev tools fold showed its Queue at 4 rows beside an In flight 8 lines tall, 6
    items scrolled to #2 (the item being built and #1 hidden); the maintainer: "why doesn't queue occupy maximum
    available height?", then "also want a dropdown selection of how many items per queue I see for regular build and
@@ -553,3 +544,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   (runner/nextline.py). When the two runners' ships meet, the WORK.md merge keeps both new lines instead of asking a
   session to settle a clash; both changing the same line still clashes as before. The build prompt says so. Live at the
   runners' next ship: ship.py and the merge run fresh each time.
+- **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* 78b9a7a: ship.py no longer
+  asks for a side-by-side picture when the item says "Nothing visible yet". Such an item names a mockup only as the look
+  of a later part. An item that names a mockup and shows a part is still refused without one. So is an item that says
+  "nothing visible changes beyond" one part. The build prompt says the same. The refused build of "PR Watch keeps a log
+  of what moved" can now ship as it is. Live at the next build session after the merge.

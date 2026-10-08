@@ -31,6 +31,7 @@ async function runClaude(f, dir, answer, label, args) {
 export function sessionWorld(f, dir, got) {
   return {
     ...waitsWorld(f),
+    charter: readText(join(f.t, 'runner', 'charter.md')),
     lane: f.lane,
     held: f.held,
     guard: guardSettings(f.t),

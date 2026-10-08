@@ -64,7 +64,7 @@ export function stuck(d: BoardData, now: Date): StuckRow[] {
     rows.push(row('failed:' + f.test, 'error', f.test.split('.').pop() + ' failed: ' + f.error))
   }
   const b = d.bugs?.runner
-  if (b?.stopped) {                                  // the watchdog does not watch the bug runner: a stop waits on nobody
+  if (b?.stopped) {                                  // red: a runner that stopped (the watchdog's doctor looks at it)
     const s = b.stopped
     rows.push(row(`bugs-stopped:${s.time}:${s.item}`, 'error', 'bug runner stopped: ' + (s.why || 'see the log'), s.time || ''))
   } else if (b?.state === 'off' && !d.stop && d.bugs?.queue?.count) {

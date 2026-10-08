@@ -17,6 +17,7 @@ export type Stage = {
   weight?: number
   fraction?: number
   failed?: number               // tests failed so far, on a running check
+  stuck?: boolean                // running far past its usual time (reader/hang.ts): amber, the watchdog's
 }
 
 // What comes after the item in flight: the next build running, built and waiting to ship, or held
@@ -50,6 +51,7 @@ export type Building = {
 export type Ship = {
   commit: string; title: string; check: StageState; push: StageState; release: StageState; version: string; checked: string
   checked_at: string; later?: boolean; parked?: boolean
+  running_secs?: number                            // its ship runs (node cli.mjs ship): for how long
 }
 
 // An item's own full suite (the runner before 2026-10-06), a rerun of failed tests alone, a release being cut
@@ -69,6 +71,7 @@ export type Runner = {
   stopped?: Stopped | null
   stopping?: boolean
   restarting?: boolean
+  unstuck?: string                                 // "unstuck at 02:31 (Check ran 4 h)", for an hour after the watchdog
 }
 
 // The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off

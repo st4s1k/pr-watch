@@ -48,9 +48,22 @@ export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watc
   return ['', '']
 }
 
+export type ShipRun = { sha: string; secs: number }   // a ship that runs (node cli.mjs ship <sha>): how long
+
+// A line written before <start>, to the minute (the log's times are whole minutes)
+const before = (line: string, start: number) => (stamp(line)?.getTime() ?? 0) < Math.floor(start / 60000) * 60000
+
+// A ship that runs and wrote no line yet: its Check runs since it started (the last check in the log is an older one's)
+async function checking(io: Io, run: ShipRun): Promise<Ship> {
+  const subject = await out(io, 'git', '-C', filesOf(io).repo, 'log', '-1', '--format=%s', run.sha)
+  return { commit: run.sha.slice(0, 7), title: title(subject), check: 'running', push: 'waits', release: 'waits', version: '',
+    checked: '', checked_at: '', running_secs: run.secs }
+}
+
 // The item handed to its check last: its check, push and release, each waits, running, done or failed. <log>: the
-// items' lines only (the tests job's left out)
-export async function shipping(io: Io, log: string[], tested: string, releaseNow: { version: string } | null): Promise<Ship | null> {
+// items' lines only (the tests job's left out); <run>: the ship that runs now, if one does
+export async function shipping(io: Io, log: string[], tested: string, releaseNow: { version: string } | null,
+  run: ShipRun | null = null): Promise<Ship | null> {
   const repo = filesOf(io).repo
   let sha = tested
   let at: number | null = null
@@ -64,6 +77,7 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
       }
     }
   }
+  if (run && !tested && (at === null || before(log[at]!, io.now.getTime() - run.secs * 1000))) return checking(io, run)
   if (!sha) return null
   if (at === null) {
     const i = log.findIndex((l) => new RegExp('  (?:suite|quick checks) ' + sha).test(l))
@@ -93,6 +107,7 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
     else if (has(/  nothing to release/)) [state.release, state.later] = ['waits', true]
   }
   if (has(/  parked "/)) state.parked = true
+  if (run) state.running_secs = run.secs
   return state
 }
 

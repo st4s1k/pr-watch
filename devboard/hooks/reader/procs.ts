@@ -6,15 +6,20 @@ import { out, type Io } from './io.ts'
 export type Proc = { pid: string; ppid: string; secs: number; command: string }
 export type Found = { secs: number; command: string; pid: string }
 
-// Every process: its pid, its parent, how long it runs, its command
-export async function ps(io: Io): Promise<Proc[]> {
+export const PS = ['/bin/ps', '-ax', '-o', 'pid=,ppid=,etime=,command=']
+
+// ps's lines as processes: its pid, its parent, how long it runs, its command (the watchdog reads ps so too)
+export function psLines(text: string): Proc[] {
   const found: Proc[] = []
-  for (const line of (await out(io, '/bin/ps', '-ax', '-o', 'pid=,ppid=,etime=,command=')).split('\n')) {
+  for (const line of text.split('\n')) {
     const m = /^\s*(\S+)\s+(\S+)\s+(\S+)\s+(.*)$/.exec(line)
     if (m) found.push({ pid: m[1]!, ppid: m[2]!, secs: secs(m[3]!), command: m[4]! })
   }
   return found
 }
+
+// Every process
+export const ps = async (io: Io): Promise<Proc[]> => psLines(await out(io, ...PS))
 
 // The processes whose command matches
 export const procs = (table: Proc[], pattern: RegExp): Found[] =>
@@ -37,7 +42,11 @@ export async function inFolder(io: Io, found: Found[], where: string) {
 
 // The processes a runner started: its tmux session's panes and all under them
 export async function treeOf(io: Io, table: Proc[], session: string): Promise<Set<string>> {
-  const roots = (await out(io, 'tmux', 'list-panes', '-t', session, '-F', '#{pane_pid}')).split(/\s+/).filter(Boolean)
+  return under(table, (await out(io, 'tmux', 'list-panes', '-t', session, '-F', '#{pane_pid}')).split(/\s+/).filter(Boolean))
+}
+
+// <roots> and every process under them
+export function under(table: Proc[], roots: string[]): Set<string> {
   const children = new Map<string, string[]>()
   for (const p of table) children.set(p.ppid, [...(children.get(p.ppid) || []), p.pid])
   const found = new Set<string>()
@@ -61,4 +70,23 @@ export function underJob(pid: string, table: Proc[]) {
     if (/run-queue\.sh tests/.test(parent.get(at)?.command || '')) return true
   }
   return false
+}
+
+// Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live.py beside claude names it
+export function labels(table: Proc[]) {
+  const named = new Map<string, string>()
+  for (const p of table) {
+    const m = /live\.py (\S+) (\S+)$/.exec(p.command)
+    if (m) named.set(p.ppid, m[2]!)
+  }
+  return named
+}
+
+// A ship that runs (node cli.mjs ship <sha>, beside the next build) among <pids>: its commit, how long it runs, its pid
+export function shipRun(table: Proc[], pids: Set<string>): { sha: string; secs: number; pid: string } | null {
+  for (const p of table) {
+    const m = /cli\.mjs ship ([0-9a-f]{7,40})\b/.exec(p.command)
+    if (m && pids.has(p.pid)) return { sha: m[1]!, secs: p.secs, pid: p.pid }
+  }
+  return null
 }

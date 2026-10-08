@@ -6,17 +6,20 @@ import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
 import type { Io } from './io.ts'
 import { startItem } from './lanes.ts'
 import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
+import { markStuck, stuckStage } from './stuckstage.ts'
 import { plain } from './text.ts'
 
 export type FlightInput = {
   testing: Testing | null; building: Building | null; ship: Ship | null; rerunning: Rerun | null; releasing: Releasing | null
   waiting: string | null; runner: { running: boolean; stopping?: boolean }; queue?: { next?: { title: string }[] } | null
   sessions?: { runner: { label: string; lane?: string }[] } | null; lane?: string; folder?: string; build_minutes?: number
+  held?: boolean; watched?: boolean                 // the Claude sessions are held (a pause); the watchdog runs
+  gaveUp?: boolean; theirLock?: boolean             // it gave up on a stuck stage here; the other runner holds the ship lock
 }
 
 // The Check stage of an item handed to its check: that its scripts parse (seconds); an item checked before 2026-10-06
 // shows its full suite, as it ran then
-function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixing: boolean): Stage {
+function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixing: boolean, now: Date): Stage {
   if (t) {
     const exp = round((t.expected || 35 * 60) / 60)
     const failed = t.failed.length
@@ -27,6 +30,11 @@ function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixi
   if (rerun) {
     return { name: 'Check', state: 'running', value: String(rerun.minutes), unit: 'min', fraction: 0.5,
       detail: 'rerunning ' + rerun.what + ' alone', weight: 35 }
+  }
+  if (s?.check === 'running') {                    // its ship runs and wrote no line yet
+    const secs = s.running_secs || 0
+    return { name: 'Check', state: 'running', value: String(Math.floor(secs / 60)), unit: 'min', fraction: 0.5,
+      detail: 'scripts being parsed · since ' + hm(new Date(now.getTime() - secs * 1000)), weight: 1 }
   }
   const line = s?.checked || ''
   const suite = /suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$/.exec(line)
@@ -51,6 +59,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   if (at < 0) at = log.length - 1
   let ready: number | null = null
   for (let i = 0; i <= Math.min(at, log.length - 1); i++) if (log[i]!.includes('build session: READY')) ready = i
+  for (let i = 0; i < log.length; i++) if (log[i]!.includes('build session: READY ' + sha)) ready = i   // its own, when said
   let began: number | null = null
   if (ready !== null) for (let i = 0; i < ready; i++) if (log[i]!.includes(' start: ')) began = i
   const item = began !== null ? startItem(log[began]!) : (s || t)!.title
@@ -61,7 +70,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   const stages: Stage[] = [{ name: 'Build', state: 'done', value: built !== null ? String(built) : '✓', unit: built !== null ? 'min' : '',
     detail: from && to ? hm(from) + ' – ' + hm(to) + ' · ready' : 'ready', weight: built || d.build_minutes || 30 }]
   const fixing = (d.sessions?.runner || []).some((r) => r.label === 'fix' && (r.lane || '') === (d.lane || ''))
-  stages.push(checkStage(t, rerun, s, fixing))
+  stages.push(checkStage(t, rerun, s, fixing, now))
   const [kind, version] = await nextVersion(io, sha)
   const p = s?.push || 'waits'
   const r = s?.release || 'waits'
@@ -105,6 +114,8 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
   const isShipping = !!((t || s) && (t || rerun || (s && !s.parked && !(s.check === 'done' && s.push === 'done' && s.release === 'done'))))
   if (!isShipping && !b) return null
   const subject = isShipping ? await shipped(io, log, d, push, release) : building(b!, io.now, push, release)
+  const stuck = stuckStage(log, isShipping ? s : null, isShipping ? null : b, io.now, !!d.held, !!d.theirLock)
+  if (stuck) markStuck(subject.stages, stuck, io.now, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
   const [size, kind] = await sizeKind(io, subject.item, subject.commit, d.folder || 'pr-watch-dev')
   let next: Flight['next'] = null
   if (isShipping && b) next = { state: 'building', item: plain(b.item), minutes: b.minutes, expected: b.expected ?? null }

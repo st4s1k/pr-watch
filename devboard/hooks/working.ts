@@ -1,7 +1,7 @@
 // The edge of an In flight card (the runner's, the bug runner's, the tools'): pulsing green while that runner works,
 // a Claude session of its own or a stage running (the maintainer, 2026-10-07: "I want a greeen pulsating border on
 // the in flights that are actually working"); grey while it restarts; red only when it really stopped; amber while
-// the bug runner is off; calm (dim) while it waits. Pure, no $.
+// the bug runner is off or a stage is stuck (the watchdog is on it); calm (dim) while it waits. Pure, no $.
 import type { BoardData, Flight, Tone } from './model.ts'
 
 export type FlightEdge = 'pulse' | 'dim' | Extract<Tone, 'inactive' | 'error' | 'warning'>
@@ -11,11 +11,15 @@ export type FlightEdge = 'pulse' | 'dim' | Extract<Tone, 'inactive' | 'error' | 
 const runs = (f: Flight | null | undefined, paused: boolean) =>
   !!f && f.stages.some((x) => x.state === 'running' && !(paused && x.name === 'Build'))
 
+// A stage of it is stuck (reader/stuckstage.ts): amber, the watchdog's
+const stuck = (f: Flight | null | undefined) => !!f && f.stages.some((x) => x.stuck)
+
 const hasSession = (d: BoardData, lane: string) => (d.sessions?.runner || []).some((s) => (s.lane || '') === lane)
 
 export function runnerEdge(d: BoardData): FlightEdge {
   const r = d.runner
   if (!r.running && !r.restarting) return 'error'
+  if (stuck(d.flight)) return 'warning'
   if (hasSession(d, '') || runs(d.flight, !!d.pause)) return 'pulse'
   return r.restarting ? 'inactive' : 'dim'
 }
@@ -24,7 +28,7 @@ export function bugEdge(d: BoardData): FlightEdge {
   const b = d.bugs
   if (!b) return 'dim'
   if (b.runner.state === 'stopped') return 'error'
-  if (b.runner.state === 'off') return 'warning'
+  if (b.runner.state === 'off' || stuck(b.flight)) return 'warning'
   if (hasSession(d, 'bugs') || runs(b.flight, !!d.pause)) return 'pulse'
   return b.runner.state === 'restarting' ? 'inactive' : 'dim'
 }

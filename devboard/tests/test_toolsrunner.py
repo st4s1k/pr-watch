@@ -118,6 +118,14 @@ def task(prompt):
     return prompt.split("\n\nNothing on the maintainer's screen ")[0]
 
 
+def after_charter(prompt):
+    """A session's prompt after runner/charter.md, which opens every runner session's prompt (runner/ts/session.ts)."""
+    with open(os.path.join(TOOLS, "runner", "charter.md")) as f:
+        charter = f.read().strip() + "\n\n"
+    assert prompt.startswith(charter), prompt[:80]
+    return prompt[len(charter):]
+
+
 def git(folder, *args):
     return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -250,7 +258,7 @@ class Built(Loop):
         self.assertEqual(git(self.t, "branch", "--list", "tools/*"), "")
         call = self.calls()[0]
         self.assertEqual(os.path.realpath(call["cwd"]), os.path.realpath(self.wt))           # the session ran in its worktree
-        prompt = call["argv"][1]
+        prompt = after_charter(call["argv"][1])
         self.assertTrue(prompt.startswith("You are the tools runner's build session"))       # never "a fresh pr-watch" (the
         self.assertIn("on branch tools/first-item", prompt)                                  # feature runner's build reader)
         self.assertTrue(task(prompt).endswith("Your item: First item."))
@@ -287,7 +295,7 @@ class Built(Loop):
         self.plan("broken devboard/y.ts", "fix")
         self.loop()
         calls = self.calls()
-        self.assertTrue(calls[1]["argv"][1].startswith("You are the tools runner's fix session"))
+        self.assertTrue(after_charter(calls[1]["argv"][1]).startswith("You are the tools runner's fix session"))
         self.assertEqual(os.path.realpath(calls[1]["cwd"]), os.path.realpath(self.wt))
         self.assertIn("devboard/check.sh failed (tests)", calls[1]["argv"][1])
         log = self.log()

@@ -17,7 +17,7 @@ import { replay } from './rebase.ts'
 import { shipWorld } from './shipworld.mjs'
 import { nap, ready } from './waits.ts'
 import { waitsWorld } from './waitsworld.mjs'
-import { toolsWatch } from './watchdog.ts'
+import { lookOnce } from './watchdog.ts'
 import { watchWorld } from './watchworld.mjs'
 import { bugWorld, folders, logLines, testsState } from './world.mjs'
 
@@ -61,8 +61,8 @@ export const PARTS = {
     return moved ? 0 : 1
   } },
   'fix-tree': { args: '<sha>', run: ([sha]) => (shipWorld(f).fixTree(sha) ? 0 : 1) },   // the fix folder clean at <sha>
-  'tools-watch': { args: '', run: () => {         // the watchdog's look at the tools runner, once: started again when
-    toolsWatch(watchWorld(f))                       // it ended with no word of its own
+  'watch-look': { args: '', run: async () => {    // the watchdog's look at every lane, once (a doctor when it finds
+    await lookOnce(watchWorld(f))                   // trouble)
   } },
   'save-queue': { args: '<sha>', run: ([sha]) => {   // that base pushed when it is one WORK.md-only commit on main
     saveQueue(saveWorld(f), sha)

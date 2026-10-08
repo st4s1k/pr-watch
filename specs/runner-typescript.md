@@ -103,8 +103,8 @@ state with the board.
    `runner/ts/toolsworld.mjs`); runner/tools-runner.sh is a few lines. Both are common.sh's `run_loop`: the end file
    says "started" as the loop begins, then stopped, done or stopping (exit 0, 0, 1). Node failing before it began is
    said once and tried again every 2 min, the loop's STOP ending that wait with its own words; node failing after,
-   the runner stops, said ("stopping: the loop failed in node"): the watchdog's doctor looks (the tools runner: left
-   for the maintainer), so a half-built item never builds twice. The item being shipped ships beside the next build
+   the runner stops, said ("stopping: the loop failed in node"): the watchdog's doctor looks (the tools runner's
+   too, since 2026-10-08: specs/watchdog.md), so a half-built item never builds twice. The item being shipped ships beside the next build
    in a node of its own (`node cli.mjs ship`, as bash's `( ship ) &`): a node there failing before it answered is
    said once and started again in 2 min; its node gone (an nvm update): said, and the runner stops for the doctor.
    Node failing in the loop itself waits for the item being shipped first. The queue change a pass took (the inbox,
@@ -132,7 +132,7 @@ state with the board.
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-day, replay, fix-tree,
-   tools-watch, save-queue); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
+   watch-look, save-queue; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
    names its answer file, and its item's title as its build started: a park finds the item by it). The answer files
    and the end files the bash read are gone, with them the bash retries: node runs the whole
    runner, so a node that went away no longer matters mid-run. The runner's folders come from where cli.mjs is, $HOME

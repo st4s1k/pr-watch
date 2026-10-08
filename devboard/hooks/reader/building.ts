@@ -7,7 +7,7 @@ import { failures } from './failedtests.ts'
 import { exists, linesOf, out, readJson, type Io } from './io.ts'
 import { paused, startItem, stopped } from './lanes.ts'
 import { filesOf } from './paths.ts'
-import { inFolder, procs, underJob, type Found, type Proc } from './procs.ts'
+import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
 import { buildMinutes, builtWaiting, latestTag, shipping, sizeKind } from './shipping.ts'
 import { after, title } from './text.ts'
 import { block } from './testsjob.ts'
@@ -75,10 +75,14 @@ export async function testsJob(io: Io, log: string[], table: Proc[], jobs: Found
   return block(state, log, io.now, alive, live, latest)
 }
 
-// The build session of that runner (the feature runner's, or with <bugs> the bug runner's) and its last note
-export async function building(io: Io, log: string[], table: Proc[], own: RunnerSession[], tree: Set<string>, bugs = false): Promise<Building | null> {
-  const every = procs(table, /claude -p You are a fresh pr-watch/)
-  const found = every.filter((p) => tree.has(p.pid) === bugs)
+// The build session of that runner (the feature runner's, or with <bugs> the bug runner's) and its last note; <not>:
+// the tools runner's processes (its build is no PR Watch item)
+export async function building(io: Io, log: string[], table: Proc[], own: RunnerSession[], tree: Set<string>, bugs = false,
+  not = new Set<string>()): Promise<Building | null> {
+  const named = labels(table)                       // live.py beside it says build: its prompt opens with charter.md
+  const every = table.filter((p) => p.command.startsWith('claude -p ')
+    && (named.get(p.ppid) === 'build' || p.command.startsWith('claude -p You are a fresh pr-watch')))
+  const found = every.filter((p) => tree.has(p.pid) === bugs && !not.has(p.pid))
   const starts = log.filter((l) => l.includes(' start: '))
   if (!found.length || !starts.length) return null
   let note = await noteOf(io, found[0]!.pid)
@@ -102,7 +106,7 @@ export async function bugRunner(io: Io, lines: string[], table: Proc[], tree: Se
     ;[b.size, b.kind] = await sizeKind(io, b.item, '', 'pr-watch-bugs')
   }
   const rel = releasing(table, tree, true)
-  const ship = await shipping(io, lines, '', rel)
+  const ship = await shipping(io, lines, '', rel, shipRun(table, tree))
   const shippingNow = !!(ship && !ship.parked && !(ship.check === 'done' && ship.push === 'done' && ship.release === 'done'))
   const last = lines[lines.length - 1] || ''
   const restarting = await planned(io, 'pr-watch-bugs')    // a planned restart (run-queue.sh restart): no red stop, no amber

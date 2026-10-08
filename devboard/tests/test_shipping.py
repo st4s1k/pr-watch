@@ -15,7 +15,7 @@ import os
 import subprocess
 import unittest
 
-from test_toolsrunner import Home, git, write
+from test_toolsrunner import Home, after_charter, git, write
 
 WORK = """# Work
 
@@ -167,7 +167,7 @@ class Shipping(ShipHome):
             self.assertIn("SyntaxError", f.read())
         [call] = self.sessions()
         self.assertEqual(call["cwd"], self.repo)
-        self.assertTrue(call["argv"][1].startswith(f"Scripts of commit {sha} do not parse"))
+        self.assertTrue(after_charter(call["argv"][1]).startswith(f"Scripts of commit {sha} do not parse"))
 
     def test_still_failing_after_the_fix_session_parks_it_with_its_base_queue_changes(self):
         queued = self.commit({"WORK.md": WORK.replace("\n## Waiting", "3. **Third item.** *(S · feature)* New.\n\n## Waiting")},
@@ -206,7 +206,8 @@ class Shipping(ShipHome):
         self.assertTrue(os.path.exists(stopped))
         self.assertEqual(git(self.repo, "show", "origin/main:app.py"), "x = 2\nx = 3")
         [call] = self.sessions()
-        self.assertTrue(call["argv"][1].startswith("A rebase stopped with conflicts in ../pr-watch-fix: the queue item " + sha))
+        self.assertTrue(after_charter(call["argv"][1]).startswith("A rebase stopped with conflicts in ../pr-watch-fix: the queue "
+                                                                  "item " + sha))
         self.assertRegex(self.log(), SAID + rf"  {sha[:7]} clashes with main \(app\.py\): a short session settles it\n")
 
     def test_the_next_item_moves_onto_the_fixed_one(self):

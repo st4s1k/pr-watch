@@ -82,3 +82,14 @@ export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean
     w.letGo()
   }
 }
+
+// Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's
+// doctor); said in queue.log either way
+export function releaseAgain(w: PushWorld) {
+  w.hold()
+  try {
+    releaseCut(w)
+  } finally {
+    w.letGo()
+  }
+}

@@ -153,7 +153,8 @@ else patch): shipping never waits for tests. The tests job (tmux `pr-watch-tests
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
-item ("<test> fails on vX.Y.Z", at most 8 per run; `runner/ts/bugitems.ts`). Its state, for the devboard:
+item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
+`runner/ts/bugitems.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
 ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):

@@ -1,6 +1,9 @@
 #!/usr/bin/python3
 """mock.py <folder>: builds and shoots a mockup sheet with the dashboard's real styles, then opens it.
 
+The styles are the page's own, put together as its server does (pagecss.py): the tokens, common.css inside the
+page's @layer base, every part's styles; so a mockup of a part looks like the part (a link's colour, a button's height).
+
 <folder> holds body.html (the sheet's markup) and optionally extra.css; writes <folder>/<name>.html and <name>.png
 (<name> = the folder's name), the PNG at 144 dpi so Preview shows it at real size. In body.html, %SPIN%, %ROBOT%,
 %CHECK% and %POWER% become the page's icons, %CARET% a › that turns when its card has class "open".
@@ -12,6 +15,7 @@ import re
 import subprocess
 
 import chrome
+import pagecss
 
 CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg>'
 POWER = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'
@@ -28,23 +32,6 @@ body { background: #0c0e10 !important; background-image: none !important; paddin
 """
 
 
-def ui_css(dash):
-    """The components' stylesheets in the page's order (dashboard/pages.py UI_CSS), joined; "" when it has none."""
-    import ast
-    pages = os.path.join(dash, "pages.py")
-    if not os.path.exists(pages):
-        return ""
-    m = re.search(r"^UI_CSS = (\(.*?\))\n", open(pages).read(), re.S | re.M)
-    if not m:
-        return ""
-    out = []
-    for rel in ast.literal_eval(m.group(1)):
-        path = os.path.join(dash, rel)
-        if os.path.exists(path):
-            out.append(open(path).read())
-    return "\n".join(out)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder")
@@ -58,11 +45,8 @@ def main():
     folder = os.path.abspath(a.folder)
     name = os.path.basename(folder)
     dash = os.path.join(a.repo, "dashboard")
-    tokens_path = os.path.join(dash, "ui", "tokens.css")            # the themes' colours, out of common.css since v1.60.0
-    common = (open(tokens_path).read() + "\n" if os.path.exists(tokens_path) else "") + open(os.path.join(dash, "common.css")).read()
     index = open(os.path.join(dash, "index.html")).read()
-    style = index[index.index("<style>") + 7:index.index("</style>")]
-    style = style.replace("/*{{UI_CSS}}*/", ui_css(dash))            # the components' own styles, as the page joins them
+    style = pagecss.style(dash)                                      # as the page: common.css inside its @layer base
     icon = lambda k: re.search(r"  %s: '([^']*)'" % k, index).group(1)
     body = open(os.path.join(folder, "body.html")).read()
     for key, value in (("%SPIN%", icon("spinner")), ("%ROBOT%", icon("robot")), ("%CHECK%", icon("check")),
@@ -71,7 +55,7 @@ def main():
     extra_path = os.path.join(folder, "extra.css")
     extra = open(extra_path).read() if os.path.exists(extra_path) else ""
     html_path, png = os.path.join(folder, name + ".html"), os.path.join(folder, name + ".png")
-    css = extra if a.plain else f"{common}\n{style}\n{SHEET}\n{extra}"
+    css = extra if a.plain else f"{style}\n{SHEET}\n{extra}"
     open(html_path, "w").write(f'<!doctype html><html data-theme="{a.theme}"><head><meta charset="utf-8"><title>{name}</title>'
                                f"<style>{css}</style></head><body>{body}</body></html>")
     chrome.shoot(html_path, png, a.width, a.height)

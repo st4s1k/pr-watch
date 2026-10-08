@@ -34,8 +34,9 @@ Layout:
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
-- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), and `chrome.py`, the
-  headless Chrome of mock and side-by-side. Their output goes to `shots/` and `mockups/` at the top (not in git).
+- `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
+  headless Chrome of mock and side-by-side, and `pagecss.py`, the page's styles for mock. Their output goes to `shots/`
+  and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
   (Pause or Resume, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
@@ -114,7 +115,9 @@ Layout:
   queue the runner sees at its next look (`--dry-run` prints the place only). An item file the runner's apply cannot
   read (a number before its bold title, no bold title first) is refused with why.
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
-  icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`).
+  icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`). The styles are
+  put together as the page's server does (`pictures/pagecss.py`: common.css inside the page's `@layer base`, then each
+  part's styles), so a mockup of a part looks like the part: its links, its buttons.
 - `pictures/side-by-side.py <built.png> <mockup.png> --out <picture.png>`: the built part next to its accepted mockup,
   in one picture, each at its real size and named ("Built", "Mockup", its file and width). A 144 dpi picture counts as
   a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A build that changes the look puts it in

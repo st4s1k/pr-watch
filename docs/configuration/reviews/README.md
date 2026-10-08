@@ -13,8 +13,9 @@ or author.
 ### Automatic review
 
 A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: you only get notified, and no
-session is woken, so no usage. A pass already running finishes (Stop on its card ends it). The switch is also on
-the dashboard and in the menu-bar panel.
+session is woken, so no usage, but for the PRs a more specific rule gives a review level: the switch is the rule for
+everyone ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
+running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
 
 Key `auto_review.enabled`, default `true`.
 

@@ -199,7 +199,7 @@ class Components(unittest.TestCase):
                 ("a group with no login", {"groups": {"ops": []}}, "r => rowCheck.group('ops', [], r)", "groups.ops",
                  "group ops: add at least one login", "add"),
                 ("a rule's login", {"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
-                 "r => rowCheck.rule({author: 'b@d', review_level: 'none'}, 2, {}, r)", "rules.1", "rule 2: not a GitHub login: b@d", "who"),
+                 "r => rowCheck.rule({author: 'b@d', review_level: 'none'}, 1, {}, r)", "rules.1", "rule 1: not a GitHub login: b@d", "who"),   # on top
                 ("a rule's group", {"rules": [{"group": "nobody", "review_level": "none"}]},
                  "r => rowCheck.rule({group: 'nobody', review_level: 'none'}, 1, {}, r)", "rules.0", "rule 1: no group named nobody", "who"),
                 ("a login and a group", {"groups": web, "rules": [{"author": "lena", "group": "web", "review_level": "none"}]},

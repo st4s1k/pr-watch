@@ -455,13 +455,16 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
 | **Not reviewed** | No pass, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
 | **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
 
-- **Most specific wins**: a rule on a repo and an author, then one on an author, then one on a repo, then the global
-  settings (`review_level`, `auto_approve`). Of two rules at the same level, the lower one in the list.
-- **An author** is a login, or a **group**: a named list of logins, used in any rule. A login in two groups whose
-  rules are at the same level: Settings says so. A group's members are a list, × on each; the box under it adds one
-  (Enter or +; a paste with commas or spaces adds several).
-- A rule's approval box (auto approve, manual approve, as above) shows only on a Full review or "as above" row;
-  Comments only and Not reviewed never approve, so a value there is dropped on Save.
+- **Most specific wins**: a rule on a repo and a login, then on a repo and a group, then on a login, then on a group,
+  then on a repo, then the global settings (`review_level`, `auto_approve`). Of two rules of the same kind, the higher
+  one in Settings' list (the later in `config.json`).
+- **The switches are rules too**: a repo's Auto review off is a rule on that repo, the Automatic review switch the
+  rule for everyone. A more specific rule that gives a review level turns automatic review on for its PRs there.
+- **An author** is a login, or a **group**: a named list of logins, used in any rule. Settings checks the rules as you
+  edit them: one that never applies, disagrees with another or changes nothing says so, and a grid shows what each PR
+  gets ([Repos & rules](../configuration/repos-and-rules/README.md#rules)).
+- A rule's approval word (auto, manual, or default) shows only on a Full review or default row; Comments only and Not
+  reviewed never approve, so a value there is dropped on Save.
 - **Approve** posts your approval only at the head the review found nothing outstanding in; a new push takes it
   away, and the PR gets its own review.
 - `start-pass` prints the PR's level and the verdicts it allows, and locks a Comments-only PR like any other;

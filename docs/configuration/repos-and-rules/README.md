@@ -12,8 +12,9 @@ Open it with ⚙, or the link `#settings/repos`.
 The repos whose PRs you review. Add one by searching yours or typing `owner/name`; Save checks that `gh` can read
 it. Each row has:
 
-- **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on.
-  Switching it off takes its PRs out of the queue at once; a running pass finishes.
+- **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
+  but for the authors a more specific rule gives a review level (see [Rules](#rules): the switch is a built-in rule).
+  Switching it off takes the PRs it decides out of the queue at once; a running pass finishes.
 - **⋯** opens its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name shows in its rules as you
     type, and Save writes it there too.
@@ -41,28 +42,67 @@ See [How team presets work](#how-team-presets-work) below.
 
 For PRs you may not approve, or authors whose PRs you do not review, e.g. another team's PRs in a shared repo. A
 rule on a repo, an author (a login or a group) or both sets **what a review may do** (Full review, Comments only,
-Not reviewed), the approval (auto approve, manual approve, or as above), the conflict suggestions (suggest
-conflict fixes, no conflict fixes, or as above) and the failing checks' investigation (investigate failing checks, no
-check investigation, or as above). The approval box shows only where a review can approve; the conflicts and checks
-boxes not on Not reviewed. The most specific rule wins: repo and author, then author, then repo, then the settings in
-[Reviews](../reviews/README.md); of two at the same level, the lower one. A login in two groups whose rules clash
-is named under the rules.
+Not reviewed), the approval (auto or manual), the conflict suggestions (on or off) and the failing checks'
+investigation (on or off).
 
-Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?, investigate_checks?}`; `repo` is its
-short name (an `owner/name` written by hand stays as written). An approval on a Comments only or Not reviewed rule is
-dropped on Save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch reads, for
-example, "web (no longer watched)" in red and applies to no PR until you pick another repo or remove the rule.
+**The most specific rule wins.** The rules sit in four groups, the most specific on top:
 
-Making one: **Add rule**, pick the repo (or Any repo), type a login or a group (empty: anyone), pick the level.
-The Save bar counts the change. Each rule is checked as you type: one that names nobody or sets nothing, or a login
-GitHub would not take, says so under its own row, with the box to fix in red; a rule left blank is dropped on Save.
+| Group | Holds | Wins over |
+|---|---|---|
+| Repo + author | a rule on a repo and a login, then on a repo and a group | everything below |
+| Authors | a rule on a login, then on a group | Each repo and Everyone |
+| Each repo | each repo's Auto review switch, then a rule on a repo | Everyone |
+| Everyone | the Automatic review switch and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
+
+A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: drag it by its grip (or Alt+↑
+and Alt+↓ on the grip). A rule never moves into another group; a drop there is refused, in red, with the reason. To
+make a rule more or less specific, change its repo or its author: it moves to its group by itself, at the top.
+
+**Each rule reads as a sentence**, its words are its dropdowns: "In auth, PRs by dotnet get Comments only · conflicts
+default (on)". A setting the rule leaves alone reads "default (…)", muted, with the value the rules below give; its
+hover says where that comes from. The approval shows only where a review can approve; Not reviewed reads "… are Not
+reviewed" and sets nothing more. × removes a rule; **+ Add rule** adds one under the list, where it waits until it
+names a repo or an author.
+
+**The switches are built-in rules**, with a lock: they cannot be removed or dragged. Each repo's Auto review sits in
+Each repo, the Automatic review switch and the settings in Reviews in Everyone. Changing one here flips its switch,
+and the other way round: it is one setting. As they are rules, a more specific rule wins over them too: with
+platform's Auto review off, "In platform, PRs by mobile get Full review" still reviews mobile's PRs there by
+themselves. With Automatic review off, only the PRs a more specific rule gives a review level are reviewed by
+themselves. To stop every review, use Shut down or Manual.
+
+**A check reads the rules as you edit them**, and says what it finds under each, in amber; it never blocks Save:
+
+- **Never applies**: more specific or higher rules decide every PR it matches, or it matches no PR (its repo is not
+  watched, its group has no members).
+- **Disagrees with … for …: the higher wins**: two rules of the same kind overlap (a person in two groups, two rules
+  on one repo) and give different values.
+- **Changes nothing**: it gives what the rules below give anyway.
+
+Plain grey under a rule: "wins over … for …", the rule it overrides and for whom.
+
+**Effective settings**, under the rules: what each PR gets, repos down and authors across (each group with rules, a
+login named in a rule or in two such groups, and anyone else). Full review is green, Comments only blue; grey are Not
+reviewed, Review now only (its repo's Auto review is off: only Review now reviews it) and Notify only (Automatic review
+is off: not even Review now). Pointing at a cell, or focusing it, names the rule that
+decided it and why it won. It follows your edits before you save.
+
+Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?,
+investigate_checks?}`; `repo` is its short name (an `owner/name` written by hand stays as written). Of two rules of
+the same kind, the later in `config.json` wins: the list shows it higher. An approval on a Comments only or Not
+reviewed rule is dropped on Save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch
+reads, for example, "web (no longer watched)" in red and applies to no PR until you pick another repo or remove it.
+Each rule is checked as you type: one that names nobody or sets nothing, or a login GitHub would not take, says so
+under its own row, with the word to fix in red; a rule left blank is dropped on Save.
 
 ![Settings, a rule being made](settings-new-rule.png)
 
 ### Groups
 
-A name for a list of authors, used in any rule, e.g. the members of another team. Add logins with **+**, take one
-out with ×. A group with no login, or a name with a comma or starting with @, says so under its own row.
+A name for a list of authors, used in any rule, e.g. the members of another team. One line per group: its name, its
+members, **Edit** and ×. Edit opens its list: type a login under it and press Enter (a paste with commas or spaces
+adds several), × takes one out; **Done** closes it. **+ Add group** adds one. A group with no login, or a name with a
+comma or starting with @, says so under its own line.
 
 Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 

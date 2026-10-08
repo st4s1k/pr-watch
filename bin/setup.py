@@ -788,7 +788,7 @@ def background_lines(config):
     logged in, tmux: failing.json). No line while they are off. Nothing reported: bin/background.py reports these
     itself, at each check."""
     settings = config["auto_review"]
-    if not (settings.get("enabled", True) and settings.get("background", True)):
+    if not (prwatch.anyone_on(config) and settings.get("background", True)):
         return []
     found = background.listing(config)
     name = "Background reviews"

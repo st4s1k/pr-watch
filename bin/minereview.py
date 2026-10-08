@@ -3,7 +3,7 @@ PRs"). Off, no private review of a PR of yours starts by itself: the watcher que
 edit of the title or description (bin/mineevent.py), and the ones in line leave it at once (bin/switchoff.py), or at
 their start (background.switched_off); a running one goes on. Review now on a card still runs one. On again, each PR
 of yours new or pushed meanwhile goes in line at the next check, as after automatic review was off. Automatic review
-off (auto_review.enabled) stops them all, yours too.
+off (auto_review.enabled) stops them all, yours too, but where a rule on your login turns it back on (bin/autotakes.py).
 
 The maintainer: "need an autoreview toggle near auto rebase for my prs"."""
 import os

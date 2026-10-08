@@ -6,6 +6,26 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rules in four groups, the switches as built-in rules, checked as you edit, with an effective settings grid
+- **Changed** Settings → Repos & rules shows your rules in four groups, the most specific on top: Repo + author,
+  Authors, Each repo, Everyone. The higher rule wins. Each rule reads as a sentence, and you click a word to change it.
+- **Changed** A rule on one login now wins over a rule on a group, wherever the two sit. Before, the later of the two
+  won.
+- **Changed** Each repo's Auto review switch and the Automatic review switch are now locked rules in the list.
+  Changing one there flips the switch, and the other way round.
+- **Changed** A more specific rule now wins over a switch that is off. With `platform` off, "In platform, PRs by
+  mobile get Full review" still reviews mobile's PRs by themselves. To stop every review, use Shut down or Manual.
+- **Added** You drag a rule by its grip to reorder it within its group. A drop into another group is refused in red,
+  with the reason.
+- **Added** A check marks a rule that never applies, disagrees with another or changes nothing, in amber. It never
+  blocks Save.
+- **Added** Effective settings, under the rules, shows what each PR gets for every repo and author. Point at a cell to
+  see the rule that decided it.
+- **Changed** Groups take one line each, with Edit to open the list of logins.
+- **Changed** A problem Save finds with a rule names it by its place in the list, counted from the top.
+
 ## v1.115.0 · 2026-10-08
 
 ### PR Watch pauses by itself while it can't reach GitHub or Claude, and goes on when they answer

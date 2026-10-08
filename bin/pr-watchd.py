@@ -216,12 +216,13 @@ def watch(repo, reported):
     fresh = [line for line in current if news(line) not in seen]
     # the switches as they are now: one turned off while this repo was read writes no "review: auto"
     settings, now_repo = prwatch.reread(CONFIG, repo) if fresh and not first_time else (CONFIG, repo)
+    by = {pr["number"]: pr["author"] for pr in CONFLICTS.get(repo["name"], (repo, []))[1]}   # whose: their rules
     for line in fresh:
         if first_time:                                 # the first look lists every open PR: none is reviewed
             auto, decision = False, prwatch.FIRST_LOOK     # automatically and none counts toward max_per_day
         else:
-            auto, decision = prwatch.review_decision(settings, now_repo or dict(repo, auto_review=False),
-                                                     prwatch.lines_in(line), AUTO["today"])
+            auto, decision = prwatch.review_decision(settings, now_repo, prwatch.lines_in(line), AUTO["today"], author=by.get(
+                int(line.split()[1]) if line.startswith("PR ") else None)) if now_repo else (False, "notify only (repo off)")
         if auto:
             AUTO["today"] += 1
             if not dry_run:
@@ -235,9 +236,8 @@ def watch(repo, reported):
             text, number = prwatch.short_event(repo["name"], line)
             notify(text, url=prwatch.pr_url(repo, number) if number else None,
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
-            # a background pass, now or when the working hours start (automatic review is only paused outside them);
-            # any other decision (over the size, the daily limit) takes a waiting PR off the queue
-            # (its repo off: nothing of it may start, but a Review now of yours stays in line)
+            # a background pass, now or when the working hours start; any other decision (over the size, the daily
+            # limit, automatic review off) takes a waiting PR off the queue (its repo off: a Review now stays in line)
             if AUTO["background"] and number and decision != "notify only (repo off)":
                 WAITS.append((repo, number, prwatch.lines_in(line),
                               "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None, line))

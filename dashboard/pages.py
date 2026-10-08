@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import prsettings  # noqa: E402
+import rulemodel  # noqa: E402
 import switchhelp  # noqa: E402
 
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
@@ -26,7 +27,8 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js",   # each may use the ones be
          "ui/pickmenu/pickmenu.js", "ui/shutdown/shutdown.js", "ui/fold/fold.js", "ui/thread/thread.js", "ui/telling/telling.js",
          "ui/autofix/autofix.js",
          "ui/cover/cover.js", "ui/rowcheck/rowcheck.js",
-         "ui/rulerepo/rulerepo.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
+         "ui/rulerepo/rulerepo.js", "ui/wordpick/wordpick.js", "ui/rules/rules.js", "ui/rulebuiltin/rulebuiltin.js",
+         "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/floatmenu/floatmenu.js", "ui/cardbar/cardbar.js",
          "ui/cardsteps/cardsteps.js", "ui/stageline/stageline.js", "ui/recency/recency.js", "ui/needsyou/needsyou.js",
@@ -40,7 +42,8 @@ UI_CSS = ("ui/shell/shell.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css"
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",
           "ui/thread/thread.css",
-          "ui/telling/telling.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/criteria/criteria.css",
+          "ui/telling/telling.css", "ui/autofix/autofix.css", "ui/rowcheck/rowcheck.css", "ui/rulerepo/rulerepo.css", "ui/wordpick/wordpick.css",
+          "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/rulegroups/rulegroups.css", "ui/criteria/criteria.css",
           "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/stageline/stageline.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/switchhelp/switchhelp.css",
@@ -74,4 +77,5 @@ def page(name, ui, title):
     html = html.replace("/*{{UI}}*/null", json.dumps(ui))   # the saved theme, before the page paints
     html = html.replace("/*{{SWITCH_HELP}}*/{}", json.dumps(switchhelp.words()))
     html = html.replace("/*{{RULE_SWITCH_WORDS}}*/{}", json.dumps(prsettings.SWITCH_WORDS))   # common.js's
+    html = html.replace("/*{{RULE_PAGE}}*/{}", json.dumps(rulemodel.PAGE))   # ui/rules/'s groups and words
     return html.replace("{{TITLE}}", escape(title))

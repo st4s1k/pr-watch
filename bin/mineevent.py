@@ -43,7 +43,7 @@ def seen(config, repo, number, head, lines, text=None):
     event = event.format(head=head[:7])
     kind = dict(private=True, pushed=True, head=head, text=text, text_only=what == "edited")   # selfdescribe.py
     read = readsnow.already_read(readsnow.reads_now(config, repo["name"], number), head, text)   # kept, never
-    auto, words = prwatch.review_decision(config, repo, lines)        # shown: it runs only if that pass records nothing
+    auto, words = prwatch.review_decision(config, repo, lines, author=repo["me"])   # shown: it runs only if that pass records nothing
     if auto:
         if (waiting or {}).get("why") != "auto":         # pushes into the entry in line: one pass, counted once
             prwatch.count_auto(config)

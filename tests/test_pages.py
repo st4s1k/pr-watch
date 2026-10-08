@@ -3324,8 +3324,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_settings_rules_and_groups_read_back_as_save_sends_them(self):
-        """Settings → Rules: a rule on a repo and a group, a group with its logins; the form sends them as config.json
-        keeps them, and a login in two groups whose rules set the same thing at the same level is named."""
+        """Settings → Rules: two new rules on a repo and a group wait under the list, then move to the top of Repo +
+        author once their words name one; the form sends them as config.json keeps them (the higher one later), and
+        the check under the lower one says the higher decides every PR it matches (mia is in both groups)."""
         page = self.page()
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('addRule')")
@@ -3334,26 +3335,32 @@ class Pages(unittest.TestCase):
         page.click("#addGroup")
         page.click("#addRule")
         page.click("#addRule")
+        self.assertEqual(page.js("document.querySelectorAll('#ruleRows .rr-new .ruleline').length"), 2, "new: under the list")
         page.js("""(() => {
-            const set = (el, value) => { el.value = value; el.dispatchEvent(new Event("input")); };
+            const set = (el, value) => { el.value = value; el.dispatchEvent(new Event("input", {bubbles: true})); };
+            const enter = el => el.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
             const [one, two] = document.querySelectorAll("#groupRows .gline");
             set(one.querySelector('[data-g="name"]'), "web team"); set(one.querySelector('[data-g="add"]'), "mia, james");
-            one.querySelector('[data-g="plus"]').click();
+            enter(one.querySelector('[data-g="add"]'));
             set(two.querySelector('[data-g="name"]'), "ops"); set(two.querySelector('[data-g="add"]'), "mia");
             document.querySelectorAll("#ruleRows .ruleline").forEach((row, i) => {
                 row.querySelector('[data-q="repo"]').value = "api";
-                set(row.querySelector('[data-q="who"]'), i ? "ops" : "web team");
+                row.querySelector('[data-q="who"]').value = i ? "ops" : "web team";
                 row.querySelector('[data-q="review_level"]').value = i ? "none" : "full";
                 row.querySelector('[data-q="auto_approve"]').value = i ? "" : "off";
-                row.querySelector("select").dispatchEvent(new Event("change"));
             });
+            document.querySelector('#ruleRows [data-q="review_level"]').dispatchEvent(new Event("input", {bubbles: true}));
             return true; })()""")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ruleRows .rr-zone[data-rank=\"4\"] [data-q=who]')].map(w => w.value)"),
+                         ["web team", "ops"], "both in Repo + author, the one placed last on top")
         self.assertEqual(page.js("(({groups, rules}) => ({groups, rules}))(readForm())"), {
             "groups": {"web team": ["mia", "james"], "ops": ["mia"]},
-            "rules": [{"repo": "api", "group": "web team", "review_level": "full", "auto_approve": False},
-                      {"repo": "api", "group": "ops", "review_level": "none"}]})
-        self.assertEqual(page.js("document.getElementById('ruleWarn').textContent"),
-                         "mia is in web team and ops (api): the lower rule wins")
+            "rules": [{"repo": "api", "group": "ops", "review_level": "none"},
+                      {"repo": "api", "group": "web team", "review_level": "full", "auto_approve": False}]})
+        lower = "document.querySelector('#ruleRows .rr-zone[data-rank=\"4\"] .ruleline:last-child .rr-w')"
+        page.wait(f"!!{lower}")
+        self.assertEqual(page.js(f"{lower}.textContent.trim()"),
+                         'Never applies: "In api, PRs by web team get Full review · approval manual" decides every PR it matches (mia).')
         self.assertTrue(page.js("cfgChanged() && !document.getElementById('cfgSave').hidden"))
         self.assertEqual(page.errors(), [])
 
@@ -3391,7 +3398,8 @@ class Pages(unittest.TestCase):
         type_into("#ruleRows .ruleline [data-q=who]", "web tea")   # its group, mistyped
         self.type_in(page, "f_update_check_interval_n", "0.5")
         self.assertEqual(page.js(said), ["short name must be unique, letters/digits/dashes", "rule 1: not a GitHub login: web tea",
-                                         "at least 5 min, or Off"], "three mistakes, three lines")
+                                         "at least 5 min, or Off"], "three mistakes, three lines (web tea, a login: its rule moved"
+                                                                    " to Repo + author, still the first on screen)")
         self.assertEqual(page.js(red), ["acme/web name", "rule who", "f_update_check_interval_n"], "only the control at fault")
         self.assertFalse(page.js("document.getElementById('rulesField').classList.contains('bad')"), "never the whole Rules block")
         colour = "(el => getComputedStyle(el).borderTopColor)"
@@ -3416,11 +3424,11 @@ class Pages(unittest.TestCase):
         with open(box.config) as source:
             self.assertEqual(source.read(), before, "nothing saved")
         self.section(page, "repos")
-        type_into("#ruleRows .ruleline:nth-child(2) [data-q=who]", "b@d")
+        type_into('#ruleRows .rr-zone[data-rank="3"] .ruleline [data-q=who]', "b@d")   # lena's rule
         page.click("#cfgSave")                            # Save's own answer, on its own row
         page.wait("!document.getElementById('cfgProblems').hidden")
         self.assertEqual([page.js(said), page.js(red)], [["rule 2: not a GitHub login: b@d"], ["rule who"]])
-        type_into("#ruleRows .ruleline:nth-child(2) [data-q=who]", "bob")
+        type_into('#ruleRows .rr-zone[data-rank="3"] .ruleline [data-q=who]', "bob")
         self.assertEqual([page.js(said), page.js(red), page.js(line), page.js(dots)], [[], [], "", [False, False]],
                          "fixed after a Save: its red goes at once too")
         api = '#repoRows .rline[data-repo="acme/api"]'
@@ -3482,8 +3490,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_settings_rule_approval_box_shows_only_where_a_review_can_approve(self):
-        """A rule's approval box reads "as above / auto approve / manual approve" and shows only on a Full review or
-        "as above" row; on Comments only and Not reviewed it hides, and Save drops an old value there."""
+        """A rule's approval word reads "default (manual) / auto / manual" and shows only on a Full review or default
+        rule; on Comments only and Not reviewed it hides, and Save drops an old value there."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "comments", "auto_approve": True},
@@ -3492,13 +3500,13 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box)
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        shown = "[...document.querySelectorAll('#ruleRows .ruleline')].map(r => !r.querySelector('[data-q=auto_approve]').hidden)"
+        shown = "[...document.querySelectorAll('#ruleRows .ruleline')].map(r => !r.querySelector('[data-opt=auto_approve]').hidden)"
         self.assertEqual(page.js(shown), [False, True])
         self.assertEqual(page.js("[...document.querySelector('#ruleRows [data-q=auto_approve]').options].map(o => o.text)"),
-                         ["as above", "auto approve", "manual approve"])
+                         ["default (manual)", "auto", "manual"])
 
         def level(i, value):
-            page.js(f"(s => {{ s.value = '{value}'; s.dispatchEvent(new Event('change')); return true; }})"
+            page.js(f"(s => {{ s.value = '{value}'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
                     f"(document.querySelectorAll('#ruleRows [data-q=review_level]')[{i}])")
         for value, visible in (("full", True), ("none", False), ("", True), ("comments", False)):
             with self.subTest(level=value):
@@ -3508,7 +3516,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("readForm().rules"), [{"repo": "api", "author": "mia", "review_level": "comments"},
                                                        {"author": "james", "auto_approve": False}],
                          "the hidden value is not sent")
-        page.js("(s => { s.value = 'on'; s.dispatchEvent(new Event('change')); return true; })"
+        page.js("(s => { s.value = 'on'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "(document.querySelectorAll('#ruleRows [data-q=auto_approve]')[1])")
         page.click("#cfgSave")                            # saved for another change: the old value goes with it
         page.wait("!document.getElementById('settings').classList.contains('open')")
@@ -3517,10 +3525,82 @@ class Pages(unittest.TestCase):
                                                           {"author": "james", "auto_approve": True}])
         self.assertEqual(page.errors(), [])
 
+    def test_settings_rules_drag_within_their_group_and_the_grid_follows_an_edit(self):
+        """Item: rules in four groups. A rule dragged by its grip moves within its group and Save writes the new order
+        (the higher, the later in config.json); held over another group it lifts in red with the reason and a "can't
+        drop here" line, and letting go puts it back. A built-in rule's word flips its switch in Repos, and the
+        switch its word. The effective settings under the rules follow an edit before Save."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.edit_config(lambda c: c.update(groups={"web team": ["mia"], "ops": ["olga"]}, rules=[
+            {"group": "web team", "review_level": "comments"}, {"group": "ops", "review_level": "none"},
+            {"repo": "api", "review_level": "none"}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box)
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('addRule')")
+        self.section(page, "repos")
+        self.assertFalse(page.js("cfgChanged()"), "drawn and read back: the same, in the same order")
+        groups = "[...document.querySelectorAll('#ruleRows .rr-zone[data-rank=\"2\"] [data-q=who]')].map(w => w.value)"
+        self.assertEqual(page.js(groups), ["ops", "web team"], "the later in config.json on top")
+        drag = """((who, to, up) => {
+            const row = name => [...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=who]').value === name
+              || name === 'api' && r.querySelector('[data-q=repo]').value === 'api');
+            const grip = row(who).querySelector('.rr-grip'), target = row(to);
+            target.scrollIntoView({block: 'center'});
+            const x = grip.getBoundingClientRect().left + 4, y = target.getBoundingClientRect().top + 3;
+            const fire = (kind, at) => grip.dispatchEvent(new PointerEvent(kind, {bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: at}));
+            fire('pointerdown', grip.getBoundingClientRect().top + 2); fire('pointermove', y);
+            const held = {lifted: row(who).classList.contains('lifted'), said: (row(who).querySelector('.rr-err') || {}).textContent || '',
+              line: [...document.querySelectorAll('.rr-drop')].map(d => d.textContent)};
+            if (up) fire('pointerup', y);
+            return held; })"""
+        held = page.js(f"{drag}('web team', 'ops', true)")
+        self.assertEqual(held, {"lifted": False, "said": "", "line": []})
+        self.assertEqual(page.js(groups), ["web team", "ops"], "moved up within Authors")
+        self.assertTrue(page.js("cfgChanged()"))
+        held = page.js(f"{drag}('ops', 'api', false)")
+        self.assertEqual(held, {"lifted": True, "line": ["can't drop here"], "said": "An author's rule always wins over a"
+                                " repo's, wherever it sits: it stays in Authors or Repo + author."})
+        page.js("document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); 0")
+        self.assertEqual(page.js("[document.querySelectorAll('.rr-drop, .ruleline.lifted, .rr-err').length]"), [0], "let go: back")
+        self.assertEqual(page.js(groups), ["web team", "ops"], "and still in its place")
+        cell = ("(row => row ? row.querySelector('td.c:last-child').textContent : '')([...document.querySelectorAll('#ruleGrid tr')]"
+                ".find(tr => tr.querySelector('th') && tr.querySelector('th').textContent === 'api'))")
+        page.wait(f"{cell} === 'Not reviewed'")
+        page.js("(s => { s.value = 'comments'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
+                "([...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
+                ".querySelector('[data-q=review_level]'))")
+        page.wait(f"{cell} === 'Comments only'")          # unsaved: the grid follows
+        switch = "document.querySelector('#repoRows .rline[data-repo=\"acme/api\"] [data-r=auto_review]')"
+        page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
+                "(document.querySelector('#rulesField select[data-b=\"repo:acme/api\"]'))")
+        self.assertFalse(page.js(f"{switch}.checked"), "the built-in rule's word flips the repo's switch")
+        page.wait(f"{cell} === 'Review now only'")
+        web = "document.querySelector('#repoRows .rline[data-repo=\"acme/web\"] [data-r=auto_review]')"
+        page.js(f"(box => {{ box.checked = false; box.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})({web})")
+        self.assertEqual(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').value"), "off",
+                         "and the switch its word")
+        page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
+                "(document.querySelector('#rulesField select[data-b=\"auto\"]'))")
+        self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"), "Everyone's word: the switch in Reviews")
+        self.assertTrue(page.js("document.querySelector('#rulesField select[data-b=\"repo:acme/web\"]').disabled"),
+                        "off for all: the repos' words greyed, as their switches")
+        page.click("#cfgSave")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        with open(box.config) as source:
+            saved = json.load(source)
+        self.assertEqual(saved["rules"], [{"group": "ops", "review_level": "none"}, {"group": "web team", "review_level": "comments"},
+                                          {"repo": "api", "review_level": "comments"}])
+        self.assertEqual({r["repo"]: r.get("auto_review", True) for r in saved["repos"]}, {"acme/api": False, "acme/web": False})
+        self.assertFalse(saved["auto_review"]["enabled"])
+        self.assertEqual(page.errors(), [])
+
     def test_settings_group_members_are_a_list_with_add_and_remove(self):
-        """A group's members are a list, one row per login with × on it; the box under it adds by Enter or +, a paste
-        with commas or spaces adds several, a login already there or nothing is ignored; Delete on a focused row
-        removes it. Save keeps the list of logins; at phone width nothing runs off."""
+        """A group is one line (its name, its members, Edit, ×); Edit opens its members, one row per login with × on
+        it, and the box under them adds by Enter: a paste with commas or spaces adds several, a login already there or
+        nothing is ignored; Delete on a focused row removes it. Save keeps the list of logins; at phone width nothing
+        runs off."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(groups={"web team": ["mia"]}))
@@ -3531,6 +3611,11 @@ class Pages(unittest.TestCase):
         self.section(page, "repos")
         members = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.dataset.login)"
         rows = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.textContent)"
+        self.assertEqual(page.js("[document.querySelector('#groupRows .gwho').textContent, document.querySelector('#groupRows .gedit').hidden]"),
+                         ["mia", True], "one line: its members, the list closed")
+        page.click("#groupRows [data-g=edit]")
+        self.assertEqual(page.js("[document.querySelector('#groupRows [data-g=edit]').textContent, document.querySelector('#groupRows .gwho').textContent]"),
+                         ["Done", "1 person"])
         self.assertEqual(page.js(rows), ["mia×"])
         self.assertEqual(page.js("document.querySelectorAll('#groupRows [data-g=logins]').length"), 0, "no comma field")
         add = "document.querySelector('#groupRows [data-g=add]')"
@@ -3541,7 +3626,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"{add}.value"), page.js(f"document.activeElement === {add}")], ["", True])
         self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"))
         page.call("Input.insertText", {"text": "ana, @bo  cy"})  # a paste: three; "@bo" is bo
-        page.click("#groupRows [data-g=plus]")
+        page.key("Enter", 13)
         self.assertEqual(page.js(members), ["mia", "james", "ana", "bo", "cy"])
         page.call("Input.insertText", {"text": "MIA, ana"})       # already there: nothing
         page.key("Enter", 13)

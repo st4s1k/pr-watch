@@ -1,0 +1,26 @@
+/* Effective settings (ui/rulegrid/rulegrid.js), as the accepted mockup (specs/rules-grid-accepted.png: mockups/rules4) */
+@layer components {
+  .g-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+  .g-sub { font-size: 13px; color: var(--muted); }
+  .g-wrap { overflow-x: auto; }
+  table.eg { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 13px; }
+  table.eg th { font-weight: 500; color: var(--muted); text-align: left; padding: 4px 6px; white-space: nowrap; }
+  table.eg tr:first-child th { font-size: 12px; text-transform: none; }
+  table.eg th i { font-style: normal; opacity: .6; margin-left: 3px; }
+  table.eg td.c { padding: 8px 10px; border-radius: 6px; position: relative; white-space: nowrap; }
+  table.eg td.full { background: color-mix(in srgb, var(--green) 12%, transparent); color: color-mix(in srgb, var(--green) 70%, var(--text)); }
+  table.eg td.com { background: color-mix(in srgb, var(--blue) 13%, transparent); color: color-mix(in srgb, var(--blue) 70%, var(--text)); }
+  table.eg td.off { background: color-mix(in srgb, var(--text) 3.5%, transparent); color: var(--muted); }
+  table.eg td.hov, table.eg td.c:focus-visible { outline: 1px solid color-mix(in srgb, var(--blue) 70%, var(--text)); }
+  .rgrid { position: relative; }
+  .rgrid > .tip { position: absolute; z-index: 5; width: 330px; max-width: calc(100% - 30px); white-space: normal;
+    background: var(--grey-bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    font-size: 12.5px; line-height: 1.5; box-shadow: var(--shadow); }
+  .rgrid > .tip span { color: var(--muted); }
+  .g-key { display: flex; gap: 14px; align-items: center; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .g-key .k::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .g-key .k.full::before { background: color-mix(in srgb, var(--green) 50%, transparent); }
+  .g-key .k.com::before { background: color-mix(in srgb, var(--blue) 55%, transparent); }
+  .g-key .k.off::before { background: color-mix(in srgb, var(--text) 15%, transparent); }
+  .g-key .k2 { margin-left: auto; }
+}

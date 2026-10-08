@@ -27,7 +27,7 @@ def decide(config, repo, pr, setting, noun, background_on, queue, data):
         return f"no {noun} (off)"
     if not background_on:
         return f"no {noun} (automatic review off)"
-    auto, decision = prwatch.review_decision(config, repo, pr.get("lines"))
+    auto, decision = prwatch.review_decision(config, repo, pr.get("lines"), author=pr.get("author"))
     why = "auto" if auto else "hours" if decision.startswith(prwatch.OUTSIDE) else None
     if auto:
         prwatch.count_auto(config)

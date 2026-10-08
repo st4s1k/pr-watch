@@ -293,7 +293,7 @@ import newcode  # noqa: E402
 import pagestart  # noqa: E402
 import rebase  # noqa: E402
 import rebasenow  # noqa: E402
-import refs  # noqa: E402
+import refs, rulescheck  # noqa: E402,E401,F401   (rulescheck: its route, on import)
 import reviewpress  # noqa: E402
 import runlocks  # noqa: E402
 import configundo  # noqa: E402
@@ -839,7 +839,7 @@ def status():
     data["background"] = {"active": sessions["active"], "why": sessions["why"], "failing": sessions["failing"],
                           "running": sessions["running"], "runs": sessions["runs"], "atOnce": sessions["atOnce"],
                           "atOnceMost": prwatch.AT_ONCE_MOST, "raiseQuiet": stamp(quiet) if quiet else None,
-                          "wanted": bool(settings.get("enabled", True) and settings.get("background", True))}
+                          "wanted": bool(prwatch.anyone_on(config) and settings.get("background", True))}
     urls = {repo["name"]: f"https://{repo['host']}/{repo['repo']}" for repo in config["repos"]}
     hosts = {repo["name"]: repo["host"] for repo in config["repos"]}
     timeline = tail("events.log", "event", urls, hosts=hosts) + tail("actions.log", "action", urls, hosts=hosts)

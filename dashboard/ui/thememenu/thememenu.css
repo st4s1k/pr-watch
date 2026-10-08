@@ -21,7 +21,7 @@
   .tseg { display: inline-flex; flex: none; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; }
   .tseg > * { position: relative; display: inline-flex; align-items: center; width: auto; gap: 0; margin: 0;
     padding: 3px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500;
-    white-space: nowrap; cursor: pointer; }
+    white-space: nowrap; }
   .tseg > * + *::before { content: ""; position: absolute; left: -1px; top: 5px; bottom: 5px; width: 1px; background: var(--line); }
   .tseg > :hover { background: var(--grey-bg); color: var(--text); }
   .tseg > .on, .tseg > .on:hover { background: var(--hl-bg); color: var(--hl); font-weight: 650; }

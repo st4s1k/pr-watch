@@ -29,7 +29,7 @@
   .mrow:hover .mbranch, .mrow:focus-within .mbranch, .mrow:hover .mused, .mrow:focus-within .mused,
   .mrow:hover .mgone, .mrow:focus-within .mgone { display: inline-block; }
   .mrow.merged > .mline.bad { flex: 1 0 100%; }         /* a refusal: under the line, the whole width */
-  .mergedlist details.molder > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px var(--space-xs); }
+  .mergedlist details.molder > summary { list-style: none; color: var(--muted); font-size: 13px; padding: 6px var(--space-xs); }
   .mergedlist details.molder > summary::-webkit-details-marker { display: none; }
   .mergedlist details.molder > summary::after { content: "›"; display: inline-block; margin-left: 5px; transition: transform .15s; }
   .mergedlist details.molder[open] > summary::after { transform: rotate(90deg); }

@@ -5,6 +5,7 @@
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
+const EXT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>';   // a link out: the page's ICON.ext
 function byline(pr) {                                  // "#215 by Lena Kim" under a PR's title (cards, Quiet rows), the login on hover
   return `<div class="byline"${pr.author ? ` title="${esc(pr.author)}"` : ""}>#${pr.number}${pr.author ? " by " + esc(pr.authorName || pr.author) : ""}</div>`;
 }

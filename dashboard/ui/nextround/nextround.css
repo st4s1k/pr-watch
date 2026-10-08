@@ -1,0 +1,19 @@
+/* Next: one PR at a time (ui/nextround/nextround.js): the count and Next › on the round's card, and the end frame.
+   The values as the picked mockup's panel 2 (mockups/layouts-picked, extra.css: .lp-hint, .lp-next, .mk-act a.ext,
+   .lp-end); its card lit as a notification's (ui/cardfocus/). Flat selectors: the app's lowest macOS has no nesting */
+@layer components {
+  .roundhint { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  .roundhint b { color: var(--text); font-weight: 600; }
+  .roundnext { height: 30px; padding: 0 13px; border: 0; border-radius: 8px; display: inline-flex; align-items: center;
+    gap: 6px; background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); font-weight: 650;
+    font-size: 13px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 28%, transparent); }
+  .roundnext:hover { background: color-mix(in srgb, var(--blue) 20%, transparent); }
+  a.linkbtn.roundgh { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); text-decoration: none; }
+  a.linkbtn.roundgh:hover { text-decoration: underline; }
+  .roundgh svg { width: 12px; height: 12px; opacity: .8; }
+  .roundend { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 36px 18px 26px;
+    margin-bottom: 18px; }
+  .roundend h3 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.015em; color: var(--text); }
+  .roundend p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .roundend .linkbtn { margin-top: 12px; padding: 0; font-size: 13px; font-weight: 600; }
+}

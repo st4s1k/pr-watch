@@ -96,7 +96,7 @@ def ask(config, clash, now, sessions, send):
     asked = {"session": target["session"], "name": target["name"], "channel": channel, "sent": stamp(now),
              "from": os.path.getsize(channel)}                # an answer written while the message goes is after it
     status, notice = send(config, target, text)
-    if status == "failed":
+    if status in messenger.MISSED:
         return wait(config, clash, f"the message to {target['name']} failed: {notice}", now, **asked)
     prwatch.log_action(config["state_dir"], f"skill {skill}: the clash in {clash['file']} asked of {target['name']} "
                                             f"({status}{': ' + notice if notice else ''}); the talk: {channel}")

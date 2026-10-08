@@ -59,8 +59,9 @@ SOURCE = "my PRs"                                      # in the Errors panel
 
 
 def keys(config, fixing, tells):
-    """The PRs whose threads may have something to carry: a thread kept, the PR's Auto-fix on, or something owed."""
-    owed = {key for key, tell in tells.items() if tell.get("owed") or tell.get("findings")}
+    """The PRs whose threads may have something to carry: a thread kept, the PR's Auto-fix on, something owed, or a
+    message that did not go (held())."""
+    owed = {key for key, tell in tells.items() if tell.get("owed") or tell.get("findings") or held(tell)}
     return sorted(set(thread.read(config["state_dir"])) | set(fixing) | owed)
 
 
@@ -103,6 +104,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
             entry, tell = threads.get(key) or {}, tells.get(key) or {}
             if repo_name is None or not claimable(entry, now):
                 continue
+            tell = retried(config, repo_name, number, tell, sessions)
             auto = autofix.active(config, repo_name, number, fixing)
             to_review = (thread.due(entry, thread.REVIEW)[0]   # or what a window owed when it ended
                          or reviewowes.unheard(config, repo_name, number, entry, now)) \
@@ -191,8 +193,33 @@ def tellable(tell, sessions):
 
 
 def held(tell):
-    """True while the last message to your session failed: what is for it waits for Tell again (no retry each turn)."""
-    return (tell.get("told") or {}).get("status") == "failed"
+    """True while the last message to your session did not go: what is for it waits for Tell again (no new try each
+    turn) or for retried(), never dropped."""
+    return (tell.get("told") or {}).get("status") in messenger.MISSED
+
+
+def retried(config, repo_name, number, tell, listed):
+    """A message that did not go goes again at the next look once its cause is past: the ticket's session is another
+    one now (Change session, a claim), or, for one not reached, another process of its session runs (a resumed
+    session), never the one it missed. Its telling starts again as Tell again starts it, the open findings first (with
+    the PR's Auto-fix on); a Send press it carried is owed again. Else it waits for Tell again: no new try each turn.
+    Returns the telling. listed(): Claude Code's session list, read only when needed."""
+    told = tell.get("told") or {}
+    if told.get("status") not in messenger.MISSED:
+        return tell
+    kept = ticketsession.current(config, repo_name, number)
+    moved = bool(kept) and kept["session"] != told.get("session")
+    if not moved and told.get("status") == messenger.UNREACHED:
+        row = presence.newest(told.get("session"), listed())
+        moved = bool(row) and row["pid"] != told.get("pid")
+    if not moved:
+        return tell
+    devtell.change(config, repo_name, number, {"told": None})
+    if told.get("pressed"):                               # a Send press: yours, owed again
+        devtell.owe(config, repo_name, number, told.get("ids") or [])
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: what did not reach "
+                                            f"{told.get('name') or 'its session'} goes again")
+    return devtell.of(config, repo_name, number)
 
 
 def your_side(config, repo_name, number, to_you, now, sessions, send=None, found=()):
@@ -215,11 +242,11 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
         devtell.change(config, repo_name, number, {"owed": None})
     if not planned:
         return [], True
-    target, what, text, _, ids, carries = planned
+    target, what, text, settles, ids, carries = planned
     log = devtell.size(target["session"])
     status, notice = (send or messenger.send)(config, target, text)
-    devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids)
-    return [], carries and status != "failed"
+    devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings")
+    return [], carries and status not in messenger.MISSED
 
 
 def review_side(config, repo_name, number, now, type_into=None):
@@ -242,7 +269,7 @@ def review_side(config, repo_name, number, now, type_into=None):
 def run(config, repo_name, number, now=None, send=None, type_into=None, found=None, look=None, review=True):
     """One run for a PR's threads: the messages not given yet carried to each side (review: also to the review's side,
     which may open its session: never in a turn that holds the sessions' lock), each side's cursor past what it took
-    (your side's stays while its send failed: Tell again sends it), then the claim goes, also when a step fails.
+    (your side's stays while its message did not go: held()), then the claim goes, also when a step fails.
     Returns what to log."""
     now, state_dir = now or prwatch.clock(), config["state_dir"]
     stuck = held(devtell.of(config, repo_name, number))

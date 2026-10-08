@@ -20,6 +20,7 @@ import devsession  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import messenger  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 import replytext  # noqa: E402
@@ -80,7 +81,8 @@ def of(config, repo_name, number, review, listed, now=None):
     shown = {"threads": replies(entry), "told": unanswered,
              "waiting": waiting(config, repo_name, number, entry, now or prwatch.clock(), listed, quiet)}
     told = devtell.of(config, repo_name, number).get("told") or {}
-    if findingwords.open_findings(review) and (auto or told) or told.get("status") == "failed":   # its Tell again
+    if findingwords.open_findings(review) and (auto or told) \
+            or told.get("status") in messenger.MISSED:    # its Tell again
         branch, found = (review or {}).get("branch"), listed()
         chosen = ticketsession.chosen(config, repo_name, number, review, found)
         ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]

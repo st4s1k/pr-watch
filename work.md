@@ -536,7 +536,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   of a later part. An item that names a mockup and shows a part is still refused without one. So is an item that says
   "nothing visible changes beyond" one part. The build prompt says the same. The refused build of "PR Watch keeps a log
   of what moved" can now ship as it is. Live at the next build session after the merge.
-- **mock.py draws links and buttons unlike the app.** 97a5c71: mock.py now puts a mockup's styles together the way the
+- **mock.py draws links and buttons unlike the app.** *(S · bug)* 97a5c71: mock.py now puts a mockup's styles together the way the
   page's server does (pictures/pagecss.py): common.css sits inside the page's base layer, then each part's own styles,
   so a part's rules win again, as on the page. A mockup of the Merged list now has titles in the text colour, not blue,
   lines as tall as on the page, and a Clear all of the page's size. Parked on a clash with b0dc3ea (mock.py's own UI_CSS

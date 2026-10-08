@@ -40,12 +40,13 @@ test('the drawn text is checked: a 30-word title on the In flight card is found,
   expect(drawn(board(RUNNING, 140)).filter((l) => l.includes('IN FLIGHT') && l.includes('TESTS JOB'))).toEqual([])
 })
 
-// 1000 columns: nothing cut with "…", so a long sentence shows whole
-test('every line the board draws, in every state, at 60, 80, 140 and 1000 columns, folds open and shut: no sentence over 25 words', () => {
-  for (const d of [...STATES, null]) {
-    for (const cols of [60, 80, 140, 1000]) for (const ui of FOLDS) expect(drawn(board(d, cols, ui)).flatMap(tooLong)).toEqual([])
-  }
-})
+// 1000 columns: nothing cut with "…", so a long sentence shows whole. One test per width, as the fit tests: all four
+// in one ran past its 5 s on a loaded Mac
+for (const cols of [60, 80, 140, 1000]) {
+  test('every line the board draws, in every state, at ' + cols + ' columns, folds open and shut: no sentence over 25 words', () => {
+    for (const d of [...STATES, null]) for (const ui of FOLDS) expect(drawn(board(d, cols, ui)).flatMap(tooLong)).toEqual([])
+  })
+}
 
 test('the toasts, the status line, /progress and the questions: no sentence over 25 words', () => {
   for (const d of STATES) {

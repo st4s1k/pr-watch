@@ -7,7 +7,7 @@ import { drawing } from '../ui/context.ts'
 import { HitLayer, lifted } from '../ui/HitLayer.tsx'
 import { Line } from '../ui/Line.tsx'
 
-export function Card({ card, cols }: { card: CardNode; cols: number }) {
+export function Card({ card, cols, hidden = 0 }: { card: CardNode; cols: number; hidden?: number }) {
   const { Box } = drawing().el
   return (
     <Box key={'w-' + card.key} flexDirection="column" width={cardWidth(cols)}>
@@ -15,7 +15,7 @@ export function Card({ card, cols }: { card: CardNode; cols: number }) {
         {...(card.selected ? { borderColor: 'permission' as const } : { borderDimColor: true })}>
         {card.rows.map((row) => <Line row={blanked(row)} />)}
       </Box>
-      <HitLayer key={card.key} />
+      <HitLayer key={card.key} hidden={hidden} />
       {lifted(card.rows, 1 + CARD_PAD, 1)}
     </Box>
   )

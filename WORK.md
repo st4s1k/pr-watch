@@ -2,13 +2,13 @@
 
 ## Now
 
-Done 2026-10-09: 0.28.3, the buttons under the cards get a width, so they should take clicks; see DECISIONS.md.
-Waits on the maintainer's click (Open, first item).
+Done 2026-10-09: 0.28.4, Refresh in the Stories view takes clicks and spins beside itself; checked with real mouse
+events in tmux; see DECISIONS.md. Nothing in progress: pick from Open.
 
 ## Open
 
-- Refresh under the Stories card took no hover or click in the real pane. 0.28.3 gives the loose row's box the card's
-  width, as devboard does. The maintainer clicks Refresh, "Open WORK.md" and "▸ 7 closed" to confirm.
+- devboard likely has the same fault: a tall card scrolled down takes the clicks of what is under it. Not told to
+  pr-watch-dev yet (2026-10-09).
 - At 60 columns (the pane's floor) the subtasks card overflows: it needs about 76. Width tests start at 80 until then.
 - Slack: thread links only. Reading replies needs a Slack token; the maintainer has not decided (asked 2026-10-06).
 - Offered, not chosen: Claude starting the other repo's session itself (tmux) when none runs.

@@ -1,7 +1,7 @@
 // The Sessions card scrolls as devboard's lists do (scroll.ts, rows/sessions.ts): six at a time with ▲ ▼, the ended
 // conversations folded; a click selects it, then its keys and the wheel over it move it, and elsewhere the pane scrolls
 import { expect, test } from 'claude-code/testing'
-import { allRows, board, cardBox } from '../hooks/lines.ts'
+import { allRows, board, cardBox, hiddenRows } from '../hooks/lines.ts'
 import type { BoardData, Convos, Session } from '../hooks/model.ts'
 import { SHOWN } from '../hooks/rows/sessions.ts'
 import { STEP_MS, wheel } from '../hooks/scroll.ts'
@@ -38,6 +38,9 @@ test('the wheel over the selected card moves it a session a step, slowly; at its
   const box = cardBox(nodes, 95, 'sessions')!
   expect(box.height).toBe(allRows(nodes.filter((n) => n.k === 'card' && n.key === 'sessions')).length + 2)
   expect(cardBox(nodes, 95, 'story')).toEqual({ top: 1, left: 2, width: 91, height: (nodes[0]!.k === 'card' ? nodes[0]!.rows.length : 0) + 2 })
+  // The rows of a card above the pane's window: none until the top margin is gone, then one a row, at most all of it
+  expect([0, 1, 3, 999].map((offset) => hiddenRows(nodes, 0, offset))).toEqual([0, 0, 2, cardBox(nodes, 95, 'story')!.height])
+  expect(hiddenRows(nodes, nodes.length - 1, box.top + box.height)).toBe(0)
   const over = { row: box.top + 2, column: box.left + 5 }
   const base = { box, offset: 0, n: 14, top: 0, now: 1000, last: 0, selected: true }
   expect(wheel({ ...base, by: 1, pointer: over, selected: false })).toBe(null)          // not selected: the pane scrolls

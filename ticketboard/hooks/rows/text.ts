@@ -77,3 +77,12 @@ export const EDGE_Y = 1
 export const CARD_PAD = 1
 export const cardWidth = (cols: number) => cols - 2 * EDGE_X
 export const innerWidth = (cols: number) => cardWidth(cols) - 2 - 2 * CARD_PAD
+
+// The keycap buttons under the cards, in line with the cards' text. While a read runs, a spinner after them, where the
+// person who pressed Refresh looks: the top card's "refreshing" may be scrolled away
+export function buttonRow(btns: Seg[], checking = false): RowNode {
+  const segs: Seg[] = [T(' '.repeat(1 + CARD_PAD))]
+  btns.forEach((x, i) => segs.push(...(i ? [T('     ')] : []), x))
+  if (checking) segs.push(T(' '), spin('spin-buttons'))
+  return { k: 'row', key: 'buttons', segs }
+}

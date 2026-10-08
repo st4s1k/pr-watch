@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **ship.py --in-progress drops the other runner's Next line.** *(S · bug)* On 2026-10-08 the bug runner's build of
-   "self-start cuts each earlier finding at 160 characters with no mark of the cut." ran ship.py with --in-progress
-   "<next bug>"; ship.py replaced the whole body of "## In progress", so the feature runner's "Next: PR Watch keeps a
-   log of what moved…" line went too, and the build put it back by hand. Where: runner/ship.py, the re.sub on
-   "## In progress" (it replaces everything up to "**Live install state"). Expected: the bug runner's call replaces
-   only the "Next bug:" line and the feature runner's only the "Next:" line (a --bug flag, or ship.py reads which
-   runner from the build folder: ../pr-watch-bugs is the bug runner's); the other line and the rest stay. Tests: a
-   WORK.md with both lines: a bug ship changes only "Next bug:", a feature ship only "Next:"; with no such line, it is
-   added in its place.
-
-2. **mock.py draws links and buttons unlike the app.** *(S · bug)* On 2026-10-08 the build of "My PRs' merged PRs use
+1. **mock.py draws links and buttons unlike the app.** *(S · bug)* On 2026-10-08 the build of "My PRs' merged PRs use
    the same one-line list as others' on All." found mockups/merged-mine/ unlike the page: blue titles, rows 40 px tall
    instead of 32, a taller Clear all. Why: the page puts common.css inside `@layer base` (index.html's
    `/*{{COMMON_CSS}}*/`), but mock.py (pictures/mock.py, `common` before `style`) puts it outside any layer, so its
@@ -28,7 +18,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    tokens where the page puts them; a mockup of a part looks like the part. Test: a mock of ui/mergedlist/'s list:
    its title's colour is `--text` and a line is as tall as on the page.
 
-3. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
+2. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
    "PR Watch keeps a log of what moved: merges, approvals, closed PRs, checks going red or green, your own PRs." was
    refused by ship.py. Its item names mockups/pulse only as the maintainer's choice of the pulse page, and says
    "Nothing visible yet": there is no built part to put next to the mockup. The build stopped with FAILED, its code
@@ -37,7 +27,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    says it shows nothing ("Nothing visible") ships without a picture; a look item still needs one. Tests: this item's
    text ships with no picture; an item that names a mockup and shows a part is still refused.
 
-4. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
+3. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
    2026-10-08 the queue runner's build stopped at 20:26 on "You've hit your session limit · resets 8:50pm
    (Europe/Chisinau)" and said "the same item again in 30 min", so it started again at 20:56, 6 min after the reset;
    the maintainer: "30 min?". Where: runner/ts/buildloop.ts LIMIT_WAIT (and doctor.ts LIMIT_WAIT, ship.ts's limited
@@ -431,3 +421,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   The board and the watchdog now share one lane table and one stuck rule (devboard/hooks/reader/watchlanes.ts and
   lanehang.ts), so they always agree. Devboard 1.12.3: the board reloads by itself, and the watchdog starts again by
   itself on its changed files.
+- **ship.py --in-progress drops the other runner's Next line.** *(S · bug)* 8b342de: A runner's ship now changes only
+  its own line under WORK.md's "In progress": the bug runner's (from ../pr-watch-bugs) its "Next bug:" line, the feature
+  runner's its "Next:" line. The other line and the rest stay, and a missing line is added in its place
+  (runner/nextline.py). When the two runners' ships meet, the WORK.md merge keeps both new lines instead of asking a
+  session to settle a clash; both changing the same line still clashes as before. The build prompt says so. Live at the
+  runners' next ship: ship.py and the merge run fresh each time.

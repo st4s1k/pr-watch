@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Next takes you through the PRs that wait for you, one at a time
+- **Added** **Next ›** on a card goes through the PRs that wait for you, one at a time, on the same cards.
+  It starts on the first card of Ready for your approval, or on a card a notification opened.
+- **Added** The order is Ready for your approval, then Your turn, each oldest first. The card you are on is lit and
+  says where you are: "2 of 5 · then Your turn".
+- **Added** **Skip** and **Open on GitHub** sit beside the lit card's own buttons. Next and Skip change nothing on
+  GitHub.
+- **Added** A PR that leaves the list on the way is passed over, and a new one joins the end. Only an approval or a
+  review the server took is counted.
+- **Added** After the last PR comes "Nothing left", with how many you approved, reviewed and skipped, and **Back to
+  the list**. Choosing All or another repo's tab ends the round.
+- **Changed** The tour has a new stop for Next, under More.
+
 ## v1.119.1 · 2026-10-08
 
 ### A red required check on your PR is yours to fix

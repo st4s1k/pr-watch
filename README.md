@@ -9,6 +9,7 @@
   dashboard, lit, with **Open on GitHub** one click away.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long ago its PR last
   moved; every band newest first.
+- **Takes you through them one at a time**: **Next ›** walks Ready for your approval, then Your turn, oldest first.
 - **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a
   click opens the PR, where Update branch is.
 - **Shows each review as it runs**: a reviewing card lists the six steps, live, and what the review did, as its

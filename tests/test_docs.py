@@ -263,15 +263,16 @@ class Docs(unittest.TestCase):
                 self.assertIn(f"**{words}**", text)
 
     def test_every_button_and_pill_of_a_card_is_named_on_its_page(self):
-        """The buttons a card draws (cardOf, reviewNowHtml, approveHtml, the session's in ui/sessionline/) and its pills
-        (cardOf's own, the level's words) are each named in bold on docs/using/cards/README.md, with a failing check's
-        +N more, and its ⋯ menu."""
+        """The buttons a card draws (cardOf, reviewNowHtml, Approve in ui/approve/, Next's in ui/nextround/, the
+        session's in ui/sessionline/) and its pills (cardOf's own, the level's words) are each named in bold on
+        docs/using/cards/README.md, with a failing check's +N more, and its ⋯ menu."""
         page = read("dashboard/index.html")
-        code = "".join(function(page, name) for name in ("cardOf", "reviewNowHtml", "approveHtml"))
+        code = "".join(function(page, name) for name in ("cardOf", "reviewNowHtml"))
+        code += read("dashboard/ui/approve/approve.js") + read("dashboard/ui/nextround/nextround.js")   # Approve; Skip, Back to the list
         code += read("dashboard/ui/sessionline/sessionline.js")   # Stop, Open terminal, Reopen terminal, Export, End session
         buttons = set(re.findall(r">([A-Z][\w ]*)</button>", code))
         buttons |= set(re.findall(r'reviewNowHtml\(pr, asked, "([^"]+)"\)', code))
-        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Open terminal", "Reopen terminal", "Export",
+        self.assertLessEqual({"Review now", "Go first", "Queued", "Approve", "Skip", "Open terminal", "Reopen terminal", "Export",
                               "Stop", "End session"}, buttons)
         buttons.add("⋯")
         pills = {label.strip() for _, label in re.findall(r'pill\("(\w*)", "([^"]+)"', function(page, "cardOf"))}

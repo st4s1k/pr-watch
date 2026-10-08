@@ -762,7 +762,7 @@ const ICON = {
   spinner: '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>',
   dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>',
   update: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 12.5v1h11v-1"/></svg>',
-  ext: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>',
+  ext: EXT_ICON,                                       // common.js: the gallery's too
   gear: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/>'
     + '<path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>',
   chevron: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
@@ -1212,7 +1212,7 @@ function cardOf(pr) {
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve, Review now, the session's; the rare ones in ⋯
-  const bar = cardBar.html(key, {main: approveHtml(pr) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more});
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
   const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? ` title="${esc(pr.reason)}"` : "";
   const why = pr.turn === "reviewing" ? "" : `<div class="why"${full}>${esc(short)}${ageHtml(pr)}${asOf}</div>`;
@@ -1235,10 +1235,6 @@ function reviewNowHtml(pr, asked, label) {              // Review now on each ca
 }
 const sentAhead = q => !!(q && q.asked && (q.front || !q.retried) && !q.placed);   // background.ahead(): a retry waits last unless Go first sent it; one you placed since: your order
 const hoursOn = () => ((state.autoReview || {}).hours || {}).active !== false;
-function approveHtml(pr) {                              // a Ready for your approval card: your approval, at the reviewed head
-  const key = `${pr.repo}#${pr.number}`;
-  return pr.turn === "ready" ? `<button class="linkbtn approve" data-approve="${esc(key)}" data-head="${esc(pr.head)}" ${locks.has("approve:" + key) ? "disabled" : ""} title="Post your approval of ${esc(pr.head)}, the head its review found nothing outstanding in. A new push takes this away.">Approve</button>` : "";
-}
 async function approvePr(button) {
   const [repo, pr] = button.dataset.approve.split("#"), lock = `approve:${repo}#${pr}`;
   if (locks.has(lock)) return;
@@ -1247,9 +1243,9 @@ async function approvePr(button) {
     const body = await post("/api/approve", {repo, pr: Number(pr), head: button.dataset.head});
     if (body.status && busy === 1) { state = body.status; render(); }
     else behind = true;
-    toast(body.message || "Approve sent", !body.ok);
+    toast(body.message || "Approve sent", !body.ok); if (!body.ok) nextRound.refused(`${repo}#${pr}`);   // not counted by Next
   } catch (failure) {
-    toast("Approve failed: the dashboard did not answer", true);
+    toast("Approve failed: the dashboard did not answer", true); nextRound.refused(`${repo}#${pr}`);
     behind = true;
   } finally {
     locks.delete(lock); busy--;
@@ -1301,16 +1297,17 @@ function renderPrs() {
   const band = (cls, title, list, empty) => `<div class="band ${cls}"><h2>${title} <span class="n">${list.length || ""}</span></h2>`
     + (list.length ? list.map(cardOf).join("") : `<div class="clear">${empty}</div>`) + "</div>";
   const ready = by("ready"), skipped = by("skipped"), merged = mergedUi.shown((state.merged || {}).prs, tab);   // ui/merged/
+  nextRound.update({tab, ready, me, wanted: cardWanted});  // Next's round (ui/nextround/), before the cards that show it
   let html = band("me", "Your turn", me, "☀︎ Nothing needs you right now");
   if (ready.length) html += band("ready", "Ready for your approval", ready, "");
   if (reviewing.length) html += band("reviewing", "Reviewing now", reviewing, "");
   if (author.length) html += band("author", "Author's turn", author, "");
   if (done.length) html += `<details class="quiet band" ${quietOpen ? "open" : ""}><summary><h2>Quiet <span class="n">${done.length}</span><span class="n">· approved, drafts</span></h2></summary>${done.map(quietRow).join("")}</details>`;
   if (skipped.length) html += `<details class="quiet band skipped" ${skippedOpen ? "open" : ""}><summary><h2>Not reviewed <span class="n">${skipped.length}</span><span class="n">· a rule in ⚙ Settings leaves them out</span></h2></summary>${skipped.map(quietRow).join("")}</details>`;
-  $("prs").innerHTML = html + mergedList.onPage(merged, {when, local: LOCAL_PAGE});   // ui/mergedlist/: the merged ones last
+  $("prs").innerHTML = nextRound.end() || html + mergedList.onPage(merged, {when, local: LOCAL_PAGE});   // Next's end frame, or the bands and the merged ones last
   const d = document.querySelector("details.quiet:not(.skipped)"), sk = document.querySelector("details.skipped");
   if (d) d.ontoggle = () => { quietOpen = d.open; }; if (sk) sk.ontoggle = () => { skippedOpen = sk.open; };
-  bindButtons(document); cardBar.bind(document); mergedList.bind(document);   // the fold of the older merged ones stays as you left it
+  bindButtons(document); cardBar.bind(document); mergedList.bind(document); nextRound.bind($("prs"), renderPrs);   // the fold of the older merged ones stays as you left it
   lightCard();
 }
 function lightCard() {                                  // #api/209, #my-prs/api/199: that card opened and lit (ui/cardfocus/)
@@ -1872,7 +1869,7 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-export", "data-cardmenu", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
     "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }
@@ -2186,12 +2183,12 @@ async function reviewNow(button) {                      // in line for a backgro
   reviewNowPending.add(key); delete reviewNowSaid[key]; renderPrs();   // the button answers at once
   const body = await act("review-now", null, {repo, pr: Number(pr)});
   reviewNowPending.delete(key);
-  if (!body) { renderPrs(); return; }
+  if (!body) { nextRound.refused(key); renderPrs(); return; }   // not counted by Next
   const find = s => ((s && s.repos) || []).flatMap(r => r.prs || []).find(p => p.repo === repo && p.number === Number(pr));
   const mine = find(state), told = find(body.status);   // another press still out: its card's line from this answer
   if (state !== body.status && mine && told) mine.queued = told.queued;
   const card = allPrs().find(p => p.repo === repo && p.number === Number(pr));
-  if (!body.ok && card) reviewNowSaid[key] = {text: body.message.replace(/^\S+ #\d+: /, ""), facts: cardFacts(card)};
+  if (!body.ok) { nextRound.refused(key); if (card) reviewNowSaid[key] = {text: body.message.replace(/^\S+ #\d+: /, ""), facts: cardFacts(card)}; }
   renderPrs();
 }
 $("powerBtn").onclick = powerOrShutDown;
@@ -2514,7 +2511,7 @@ function panelLists() {                                 // the four tiles' lists
     const c = ciUi.first(pr), asked = sentAhead(pr.queued) && !(pr.queued || {}).quietUntil && (bg.active || bg.asks);
     return panelPr(pr, pr.turn === "ready" ? {html: "ready", colour: "green"}
       : c ? {html: `<span class="pill ${c.required ? "red" : "amber"}">${esc(c.name)}</span>`} : {html: "#" + pr.number},
-      approveHtml(pr) + reviewNowHtml(pr, asked, "Review now") + endRow(pr));
+      approveButton.html(pr, locks) + reviewNowHtml(pr, asked, "Review now") + endRow(pr));
   };
   const reviewRow = pr => {
     const b = pr.background || {}, lock = pr.lock || b.progress || {}, here = b.phase === "reviewing" && !pr.stub;
@@ -3830,6 +3827,7 @@ const TOUR = [[
   {at: "#bellBtn", title: "Notifications.", text: "The bell in the header: a macOS notification for each new PR event. A click on one opens its card here, lit; a PR no longer open says so, with its GitHub link. A click on the bell turns them off (the bell gets a slash) or on again. A critical error notifies even with them off."},
   {at: "#everyMenu .pm-hours", menu: true, title: "Working hours.", text: "At the top of the picker's menu. Off: it works at any hour. On: inside the hours it checks at your pace, notifies and reviews; outside them it checks slower, keeps reviews for the morning and notifies only of critical errors. What you press runs at any hour."},
   {at: "#tabs", title: "One tab per repo.", text: "The main column: the tab bar over the PR bands. All shows every repo you watch; a repo's tab shows only its PRs."},
+  {at: "#prs .roundnext", title: "Next: one PR at a time.", text: "Ready for your approval first, then Your turn, each oldest first. The first of them has Next, and so has a card a notification opened. Next lights the next card and scrolls to it. Its bar has Approve or Review now, Skip and Open on GitHub, and where you are: 2 of 5 · then Your turn. Skip leaves the PR as it is. A PR that leaves the list on the way is passed over; a new one joins the end. After the last: Nothing left, with how many you approved, reviewed and skipped, and Back to the list.", example: {say: "nothing waits for you right now.", in: "#prs .band.me", draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}},
   {at: ["#prs .mineflow", '[data-tab=":mine"]'], title: "What happens to your PRs.", text: "On My PRs, under the title, left to right: Review (each push gets a private review), Fix (your session fixes the findings), Push (it pushes once all is settled; greyed while Fix is off) and Merge (off by default: a PR into main that is approved, green and has nothing open is merged at a check; never one into another branch). The line between two that are on glows green. Each name says what it does when you point at it."},
   {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "At the end of All: the PRs merged in the last day (Merged PRs stay for, in Settings, General), one line each, newest first, in violet: the repo, the title (it opens the PR on GitHub), its number, who merged it (you, for you) and when. What merged before today folds under 2 more from yesterday. Point at a line: × takes it off this page and, on the Mac, Delete branch deletes its branch on GitHub, after it asks. Clear all takes the whole list off this page; nothing changes on GitHub, and only a new merge shows here again. Delete merged branches…, on the Mac, asks first: it lists each branch it deletes and each it keeps and why (an open PR is on it), then deletes them.", example: {say: "nothing merged lately.", in: "#prs", draw: mergedList.sample}},
   {at: "#repoList", title: "Repos.", text: "Each repo you watch, its open PRs, and its own switch for automatic review. A whole team's repos come in at once with a team preset, in Settings under Repos & rules."},
@@ -3897,7 +3895,7 @@ const tourPr = () => ({repo: "payments", number: 123, title: "Add a retry to the
   failing: [{name: "test", required: true, url: "#"}, {name: "PR Size Labeler", required: false, url: "#"}]}});
 function tourSampleCard() {                             // a Your turn card, with both of a card's buttons in its bar
   const card = fromHtml(cardOf(tourPr())), drawn = card.querySelector(".cardbar");
-  const bar = fromHtml(cardBar.html("payments#123", {main: approveHtml(Object.assign(tourPr(), {turn: "ready"})) + '<button class="linkbtn revnow">Review now</button>'}));
+  const bar = fromHtml(cardBar.html("payments#123", {main: approveButton.html(Object.assign(tourPr(), {turn: "ready"}), locks) + '<button class="linkbtn revnow">Review now</button>'}));
   if (drawn) drawn.replaceWith(bar); else card.querySelector(".why").after(bar);
   return card;
 }

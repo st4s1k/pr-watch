@@ -132,6 +132,14 @@ under the switches.
   **Stop** ends it.
 - **Approve**, on a card in Ready for your approval: posts your approval, only at the head its review checked. A new
   push takes it away.
+- **Next ›**, on the first card of Ready for your approval (or of Your turn), and on a card a notification opened:
+  takes you through the PRs that wait for you, one at a time. The order is Ready for your approval, then Your turn,
+  each oldest first, counted when you start. The card you are on is lit and says where you are: **2 of 5 · then Your
+  turn**. A PR that leaves the list on the way is passed over, and a new one joins the end. After the last comes
+  **Nothing left**, with how many you approved, reviewed and skipped, and **Back to the list**. Choosing another tab
+  ends the round.
+- **Skip**, on Next's card: goes to the next PR and leaves this one as it is. Nothing changes on GitHub.
+- **Open on GitHub**, on Next's card: opens the PR on GitHub.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.
   Type into it, answer its questions; Esc and Tab go to the session; Close leaves it running.
 - **Reopen terminal**, once that session has closed (on the Mac only): starts the PR's latest review session again,

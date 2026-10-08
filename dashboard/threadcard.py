@@ -83,6 +83,6 @@ def of(config, repo_name, number, review, listed, now=None):
         ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]
         tell = devtell.card(config, repo_name, number, branch, chosen["sessions"],
                             devsession.elsewhere(config, repo_name, branch, found), len(ids), chosen["ticket"],
-                            chosen["ended"])
+                            chosen["ended"], devsession.besides(found, chosen["sessions"]))
         shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids)
     return shown if any(shown.values()) else None

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "Tell another session…" is on every telling line and lists all your sessions
+
+- **Fixed** Every telling line on a My PRs card now has **Tell another session…**. Before, it showed only when
+  another session was on the PR's ticket. So a PR tied to the wrong session had no way to pick the right one.
+- **Changed** The menu lists all your running Claude sessions. The ticket's other sessions come first, then the
+  rest, the most recent first. Sessions PR Watch started never show. With none it says "No other Claude session of
+  yours runs".
+- **Changed** The session you pick is told by every PR of the ticket from then on, also one in another folder.
+- **Changed** PR Watch now reads each session's log once until it changes, so the longer list costs the page
+  little.
+
 ## v1.116.1 · 2026-10-08
 
 ### Fixed a failing test of the setup's Extras words

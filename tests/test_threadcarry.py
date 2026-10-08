@@ -120,6 +120,34 @@ class Carry(unittest.TestCase):
         self.assertEqual(devsession.asked("id-API-12"), "fix the retry loop")
         self.assertEqual(devsession.asked("id-none"), "")
 
+    def test_the_latest_request_is_read_again_only_when_the_log_changed(self):
+        """Tell another session… lists every session of yours on every card: an unchanged log is read once."""
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        path = os.path.join(logs, "id-API-12.jsonl")
+        with open(path, "w") as out:
+            out.write(json.dumps({"type": "user", "message": {"content": "fix the retry loop"}}) + "\n")
+        with mock.patch.object(devsession.sessionfile, "tail", wraps=devsession.sessionfile.tail) as tail:
+            self.assertEqual([devsession.asked("id-API-12") for _ in range(3)], ["fix the retry loop"] * 3)
+            self.assertEqual(tail.call_count, 1, "read once while it is the same")
+            with open(path, "a") as out:
+                out.write(json.dumps({"type": "user", "message": {"content": "now the docs"}}) + "\n")
+            self.assertEqual(devsession.asked("id-API-12"), "now the docs", "a changed log is read again")
+
+    def test_a_sessions_log_is_searched_for_once_while_it_is_there(self):
+        """Each card asks every session's log (its hover, the most recent first): a search reads every project
+        folder."""
+        logs = os.path.join(self.tmp, "claude", "projects", "work-api")
+        os.makedirs(logs)
+        path = os.path.join(logs, "id-API-12.jsonl")
+        open(path, "w").close()
+        with mock.patch.object(presence.glob, "glob", wraps=presence.glob.glob) as search:
+            self.assertEqual([presence.transcript("id-API-12") for _ in range(3)], [path] * 3)
+            self.assertEqual(search.call_count, 1, "found once")
+            os.remove(path)
+            self.assertIsNone(presence.transcript("id-API-12"), "gone: searched again, and none")
+            self.assertEqual(search.call_count, 2)
+
     def test_the_session_list_says_headless_messaging_and_since(self):
         folder = os.path.join(self.tmp, "sessions")
         os.makedirs(folder)

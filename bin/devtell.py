@@ -270,21 +270,24 @@ def press(config, repo_name, number, do, session, name=None):
     return True, PRESSES[do].format(name=name or "that session")
 
 
-def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None):
-    """The card's telling line: {state, branch, ticket, name, session, busy, since, asked, told, also, ended, waits,
-    others}. sessions: the ticket's that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story,
-    None when it names none (one session per PR); ended: {name, at} while the ticket's own is gone, then none of
-    `sessions` is told and the line asks which one is next ("Tell another session…": `also`). state: "off" (the PR's
-    Auto-fix off: nothing by itself), "none" (no session on the ticket: the note next to Auto-fix says that `waits`
-    open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another branch:
-    devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it: the hook
-    tells it at its next prompt), "ended". also: the ticket's other sessions, which get nothing, each with its latest
-    request for its hover (asked)."""
+def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None, rest=()):
+    """The card's telling line: {state, branch, ticket, name, session, busy, since, asked, told, also, rest, ended,
+    waits, others}. sessions: the ticket's that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's
+    story, None when it names none (one session per PR); ended: {name, at} while the ticket's own is gone, then none of
+    `sessions` is told and the line asks which one is next ("Tell another session…": `also`, then `rest`). state:
+    "off" (the PR's Auto-fix off: nothing by itself), "none" (no session on the ticket: the note next to Auto-fix says
+    that `waits` open findings wait for one, none gone to you, and names `others`, the sessions in the repo on another
+    branch: devsession.elsewhere()), "telling", "stopped" (Stop telling), "no messaging" (a Claude Code without it:
+    the hook tells it at its next prompt), "ended". also: the ticket's other sessions, which get nothing, each with its
+    latest request for its hover (asked); rest: the rest of your running sessions, the most recent first
+    (devsession.besides()), the same shape, no key when there are none: "Tell another session…" lists also, then rest,
+    on every line drawn (also Auto-fix's starting line, which "none" becomes: bin/devstart.py)."""
     tell, auto = of(config, repo_name, number), autofix.active(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "branch": branch or "its branch", "ticket": ticket}
     rows = lambda some: [{"session": one["session"], "name": one["name"] or "an unnamed session",   # noqa: E731
                           "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
                          for one in some]
+    shown.update({"rest": rows(rest)} if rest else {})   # "none" too: Auto-fix's starting line has the menu
     if ended:
         return dict(shown, state="ended", ended=ended, also=rows(sessions))
     if not sessions:

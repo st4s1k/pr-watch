@@ -1,6 +1,6 @@
 /* Telling: which Claude session pr-watch tells about a PR (its ticket's own), one line on its My PRs card, the others
-   on the ticket in amber under it, Tell another session…'s menu, with none there the note next to Auto-fix of what
-   waits for one, and in amber why Auto-fix could not start one (ui/telling/telling.js).
+   on the ticket in amber under it, Tell another session…'s menu of all your sessions, with none there the note next
+   to Auto-fix of what waits for one, and in amber why Auto-fix could not start one (ui/telling/telling.js).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .tellline { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
@@ -17,5 +17,6 @@
   .tellline .tmenurow { display: flex; align-items: baseline; gap: 6px; padding: var(--space-xs) 6px; border: 0;
     border-radius: 6px; background: none; color: inherit; font: inherit; }
   .tellline .tmenurow:hover, .tellline .tmenurow:focus-visible { background: var(--grey-bg); }
-  .tellline .tmenustate { color: var(--muted); }
+  .tellline .tmenustate, .tellline .tmenunone { color: var(--muted); }
+  .tellline .tmenunone { padding: var(--space-xs) 6px; }
 }

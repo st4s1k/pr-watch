@@ -123,16 +123,27 @@ def units(usage, model):
     return raw * next((factor for name, factor in MODEL.items() if name in str(model or "")), 1.0)
 
 
-def tally(path):
-    """{"actions": the tool calls it made, "units": its usage} of one session's log; None when there is none. Read
-    again only when the log changed."""
+def per_change(kept, path, read, none=None):
+    """read(path), kept in `kept` ({path: ((size, mtime), what it read)}) and done again only when the log changed;
+    `none` when there is no log."""
     try:
         seen = os.stat(path)
     except (OSError, TypeError):
-        return None
+        return none
     mark = (seen.st_size, seen.st_mtime)
-    if TALLIED.get(path, (None,))[0] == mark:
-        return TALLIED[path][1]
+    if kept.get(path, (None,))[0] != mark:
+        kept[path] = (mark, read(path))
+    return kept[path][1]
+
+
+def tally(path):
+    """{"actions": the tool calls it made, "units": its usage} of one session's log; None when there is none. Read
+    again only when the log changed."""
+    return per_change(TALLIED, path, counted)
+
+
+def counted(path):
+    """tally() of the log at `path`, read now."""
     actions, total, replies = 0, 0.0, set()
     for entry, content in blocks(path, ('"tool_use"', '"usage"')):
         actions += sum(1 for block in content if block.get("type") == "tool_use")
@@ -141,21 +152,13 @@ def tally(path):
         if isinstance(usage, dict) and reply not in replies:
             replies.add(reply)
             total += units(usage, message.get("model"))
-    TALLIED[path] = (mark, {"actions": actions, "units": round(total)})
-    return TALLIED[path][1]
+    return {"actions": actions, "units": round(total)}
 
 
 def question(path):
     """The question the last words of the log at `path` ask, in one line, or "" (they ask nothing, or no log). Read
     again only when the log changed."""
-    try:
-        seen = os.stat(path)
-    except (OSError, TypeError):
-        return ""
-    mark = (seen.st_size, seen.st_mtime)
-    if ASKED.get(path, (None,))[0] != mark:
-        ASKED[path] = (mark, asked(last_words(tail(path, LAST_TURN))))
-    return ASKED[path][1]
+    return per_change(ASKED, path, lambda log: asked(last_words(tail(log, LAST_TURN))), "")
 
 
 def last_words(entries):

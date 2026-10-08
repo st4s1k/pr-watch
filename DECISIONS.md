@@ -599,7 +599,9 @@ shipped is in `CHANGELOG.md`.
   becomes its session for all its PRs and keeps it, also on another branch (bin/ticketsession.py). The card says
   "Telling API-12 · ABC-123 · told 00:22 · Stop telling", the session's last request in its hover; another one on
   the ticket gets "API-7 is on this ticket too: it gets nothing", never a choice on the card. Only "Tell another
-  session…", a menu of the ticket's sessions, changes it. When it ends, PR Watch says so once (actions.log) and every
+  session…" changes it: on every telling line (also with nobody else on the ticket, or nobody told), a menu of all your
+  running sessions (never one PR Watch started or a headless run), the ticket's others first, then the rest, the most
+  recent discussion first. When it ends, PR Watch says so once (actions.log) and every
   card of the ticket asks which is next, telling nobody meanwhile; one that comes back is the ticket's again. Stop
   telling and Auto-fix stay per PR. This replaces the picker of the rule above. The page grows by about 3 KB for it
   (the line's menu, the ended question, their gallery states and words): tests/architecture.json's dashboard_bytes
@@ -607,6 +609,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
   changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
   the ticket automatically without token usage from the subtask in the PR title?"
+  All your sessions in the menu: a PR was tied to a session that said it was not its PR, and the one doing it was on
+  no branch of the ticket, so the card had no menu; the maintainer (2026-10-08): "there's no tell another session",
+  then "yes" to the menu on every line, listing all your running sessions. The page grows by about 0.8 KB for it (the
+  menu's empty line, its gallery states, the tour's words): dashboard_bytes raised.
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
   gone to you) and no session on its ticket (the rule above; its own not seen gone), PR Watch starts one
   (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of the PR's branch, of PR Watch's own clone

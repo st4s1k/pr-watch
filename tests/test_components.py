@@ -1,6 +1,7 @@
 """The dashboard's components (dashboard/ui/) in headless Chrome: the gallery (GET /gallery) shows each one in every
 state and every theme with no error, no cut text and readable colours; the Repos list re-renders only when its slice
 changes and puts back a switch the server refused; the render budgets. Skipped without Google Chrome."""
+import base64
 import json
 import os
 import re
@@ -14,6 +15,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 import browser  # noqa: E402
+import pngread  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 with open(os.path.join(REPO, "dashboard", "theme.js"), encoding="utf-8") as source:   # every family and mode, Autos too
@@ -61,6 +63,16 @@ MERGED_PAGE = """window.posted = []; window.realPost = api.post; window.realLoad
       branch: 'feature/f' + n, fork: false, branchThere: true, newCommits: [], moreCommits: false,
       branchState: 'there', usedBy: [], refused: null}, more);
 """
+
+
+
+def stage_line(pr, props, at=0):
+    """JS that draws a stage line in a fixed box #stltest at (at, at) px over the page, in place of the last one, and
+    returns the box. props: the line's props as JSON; the page's when, span and countdown are added."""
+    return (f"(() => {{ document.querySelector('#stltest')?.remove(); const d = document.createElement('div');"
+            f" d.id = 'stltest'; d.style.cssText = 'position: fixed; top: {at}px; left: {at}px; width: 600px; z-index: 99';"
+            f" document.body.append(d); d.innerHTML ="
+            f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span, countdown}}}})); return d; }})()")
 
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
@@ -1213,13 +1225,10 @@ class Components(unittest.TestCase):
         skipped = dict(pr, background=dict(ran, progress=dict(lock, steps=[{"state": s} for s in (
             "done", "skipped", "working", "waiting", "waiting", "waiting")])))
         queued = dict(pr, queued={"why": "auto", "at": "2026-10-07T09:57:00Z", "place": 2})
-        put = lambda pr: (f"(() => {{ document.querySelector('#stltest')?.remove(); const d = document.createElement('div');"  # noqa: E731
-                          f" d.id = 'stltest'; d.style.cssText = 'position: fixed; top: 0; left: 0; width: 600px; z-index: 99';"
-                          f" document.body.append(d); d.innerHTML ="
-                          f" stageLine.html({json.dumps(pr)}, Object.assign({props}, {{page: {{when, span, countdown}}}})); return d; }})()")
+        put = lambda pr: stage_line(pr, props)  # noqa: E731
         ring = lambda pr: page.js(f"(() => {{ const d = {put(pr)}, now = d.querySelector('li.now');"  # noqa: E731
                                   " return [now.querySelector('b').textContent, now.querySelector('small').textContent,"
-                                  " [...now.querySelectorAll('.p.stlring svg:not(.stldot) > *')]"
+                                  " [...now.querySelectorAll('.p.stlring svg > :is(path, circle):not(.stldot)')]"
                                   ".map(e => e.tagName + ' ' + e.getAttribute('class'))];"
                                   " })()")
         self.assertEqual(ring(reviewing), ["Review", "reading the code · step 3 of 6",
@@ -1245,27 +1254,71 @@ class Components(unittest.TestCase):
         self.assertEqual(above, [True] * 5, "each circle above the line, on both sides")
         page.js("document.querySelector('#stltest').remove()")
 
-    def test_the_rings_blue_dot_sits_in_its_exact_centre(self):
-        """Item: "The stage ring's blue dot sits in the ring's exact centre." The maintainer, on a running card in the
-        app: "off-center". The dot was a box over the ring's SVG (its ::after): on Retina (2x) WebKit (the app's view)
-        draws that box where it falls and moves the SVG to whole pixels, so a ring on a half pixel had its dot half a
-        pixel aside. Chrome lays both on the same point, so what holds the fix here is how the dot is drawn: an SVG of
-        the ring's own box laid on it (two SVGs on one box land on the same pixels), its circle on the ring's centre,
-        the glow on that SVG (WebKit draws no CSS glow on a circle inside one), no box over the ring any more. In the
-        gallery's "getting its code" and "reviewing" states: one dot SVG on the ring's box, its centre the ring's within
-        0.5 px (getBoundingClientRect), glowing, no ::after."""
+    def test_the_rings_dot_and_its_glow_are_in_the_rings_own_svg(self):
+        """Item: "The stage ring and its dot are one SVG; the glow is an SVG filter." The maintainer, on v1.113.0's
+        Review ring in the app: "offcenter again", then "how about instead of using two elements in ui, a dot and a
+        circle, you make it one composed element?". The dot was an SVG of its own over the ring's, its glow a CSS
+        drop-shadow: WebKit can draw such a layer half a pixel apart from the ring, and a check of boxes cannot see it.
+        Now one SVG holds the ring, the dot (its last circle, on the ring's centre) and the dot's glow, an SVG filter
+        (feDropShadow, 6 px as the CSS glow was, in the dot's blue); no CSS filter, no second SVG, no box over the
+        ring. Each card's filter has an id of its own, as url() finds a filter by id."""
         page = self.page("/gallery?only=stageline", "document.querySelectorAll('.gstate').length > 0")
         drawn = page.js("[...document.querySelectorAll('.gstate')]"
                         ".filter(f => ['getting its code', 'reviewing'].includes(f.dataset.state))"
-                        ".map(f => { const point = f.querySelector('.p.stlring'), ring = point.querySelector('svg:not(.stldot)'),"
-                        " dots = point.querySelectorAll('svg.stldot'), dot = dots[0] || ring, box = e => e.getBoundingClientRect();"
-                        " const middle = e => (r => [r.left + r.width / 2, r.top + r.height / 2])(box(e));"
-                        " const [x, y] = middle(ring), [dx, dy] = middle(dot.querySelector('circle') || dot);"
-                        " return [f.dataset.state, dots.length, JSON.stringify(box(dot)) === JSON.stringify(box(ring)),"
-                        " Math.max(Math.abs(dx - x), Math.abs(dy - y)) <= 0.5,"
-                        " getComputedStyle(dot).filter.startsWith('drop-shadow'), getComputedStyle(point, '::after').content]; })")
-        self.assertEqual(drawn, [[state, 1, True, True, True, "none"] for state in ("getting its code", "reviewing")],
-                         "per state: one dot SVG on the ring's box, on its centre, glowing, no box over the ring")
+                        ".map(f => { const point = f.querySelector('.p.stlring'), svgs = point.querySelectorAll('svg'),"
+                        " svg = svgs[0], dot = svg.lastElementChild, filter = svg.querySelector('filter'),"
+                        " shadows = [...filter.children], style = (e, pseudo) => getComputedStyle(e, pseudo);"
+                        " return [f.dataset.state, svgs.length, `${dot.tagName} ${dot.getAttribute('class')}`,"
+                        " ['cx', 'cy'].map(a => dot.getAttribute(a)), dot.getAttribute('filter') === `url(#${filter.id})`,"
+                        " shadows.map(e => [e.tagName, ...['dx', 'dy', 'stdDeviation'].map(a => e.getAttribute(a))]),"
+                        " style(shadows[0]).floodColor === style(dot).fill, [svg, point].map(e => style(e).filter),"
+                        " style(point, '::after').content]; })")
+        self.assertEqual(drawn, [[state, 1, "circle stldot", ["12", "12"], True, [["feDropShadow", "0", "0", "6.55"]],
+                                  True, ["none", "none"], "none"] for state in ("getting its code", "reviewing")],
+                         "per state: one SVG, the dot its last circle on the centre, glowing by its own filter in blue")
+        ids = page.js("[...document.querySelectorAll('.api filter')].map(f => f.id)")
+        self.assertEqual(len(set(ids)), len(ids), f"each ring's filter has its own id: {ids}")
+        self.assertGreaterEqual(len(ids), 2, ids)
+
+    def test_the_rings_dot_is_drawn_on_its_centre_at_any_fraction_of_a_pixel(self):
+        """Item: "The stage ring and its dot are one SVG; the glow is an SVG filter." Measured on the maintainer's
+        screenshot of the app (Retina): the arcs sat about 0.5 px right of the dot, though the check of boxes passed.
+        This one reads drawn pixels at 2x, with the ring at a whole, a half and a quarter pixel: three shots of the
+        ring's SVG alone on a blank page (the dot hidden, the ring hidden, both hidden), and what the dot with its glow
+        adds has the centre of what the ring adds, within 0.15 px. In Chrome only: the app's WebKit is another engine,
+        not run here, and Chrome drew the old dot centred too. This test holds the centre; the one-SVG test holds the
+        fix."""
+        page = self.dashboard()
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 800, "height": 600, "deviceScaleFactor": 2, "mobile": False})
+        pr = {"repo": "api", "number": 69, "head": "05cea1e", "autoHandled": True, "queued": {
+            "at": "2026-10-07T09:57:00Z", "preparing": {"what": "fetch", "at": "2026-10-07T09:58:00Z"}}}   # Get code: a whole ring
+        props = json.dumps({"watcher": {"running": True, "interval": 300}, "mine": True})
+        hide = {"both": ":is(path, circle)", "dot": ".stldot", "ring": ":is(path, circle):not(.stldot)"}
+
+        def shot(at, hidden):                           # the 48 px around the ring's centre, the ring at 100 + at px
+            middle = page.js(
+                f"(() => {{ const svg = {stage_line(pr, props, 100 + at)}.querySelector('.stlring svg');"
+                f" document.body.style.visibility = 'hidden'; svg.style.visibility = 'visible';"
+                f" svg.querySelectorAll({hide[hidden]!r}).forEach(e => e.style.visibility = 'hidden');"
+                " const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].map(Math.round); })()")
+            png = base64.b64decode(page.call("Page.captureScreenshot", {"format": "png", "clip": {
+                "x": middle[0] - 24, "y": middle[1] - 24, "width": 48, "height": 48, "scale": 1}})["data"])
+            return pngread.pixels(png)
+
+        def centre(picture, under):                     # the centre of what a picture adds to the one under it, in its pixels
+            weights = [(x, y, sum(abs(p - q) for p, q in zip(a, b))) for y, (row, below) in enumerate(zip(picture, under))
+                       for x, (a, b) in enumerate(zip(row, below))]
+            total = sum(w for _, _, w in weights)
+            self.assertGreater(total, 0, "nothing drawn")
+            return [sum(x * w for x, _, w in weights) / total, sum(y * w for _, y, w in weights) / total]
+
+        apart = []
+        for at in (0, 0.5, 0.25):
+            under, ring, dot = shot(at, "both"), shot(at, "dot"), shot(at, "ring")
+            self.assertEqual([len(under[0]), len(under)], [96, 96], "a 2x shot: two pixels a CSS px")
+            apart.append([at, round(max(abs(d - r) for d, r in zip(centre(dot, under), centre(ring, under))) / 2, 3)])
+        self.assertTrue(all(distance <= 0.15 for _, distance in apart), f"the dot's centre off the ring's (at, px): {apart}")
+        page.js("document.querySelector('#stltest').remove(); document.body.style.visibility = ''")
 
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's

@@ -1630,6 +1630,12 @@ shipped is in `CHANGELOG.md`.
   breathes. The ring's parts are the lock bar's (cardSteps.parts). The page grows by about 2 KB: dashboard_bytes
   raised. Why: the maintainer (2026-10-07): "this is offcenter ... the spinner, do we need a spinner there? don't
   we have another way to visualize activity?", then "3 steps ring" (stagering-accepted.png, option 3).
+- **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
+  filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
+  no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter
+  again", then "how about instead of using two elements in ui, a dot and a circle, you make it one composed
+  element?". A dot of its own, a box and then a second SVG with a CSS glow, sat half a pixel aside in the app.
+  The page grows by 452 bytes: dashboard_bytes raised by that much.
 - **Turning automatic review on checks at once.** Automatic review, a repo's Auto review or My PRs' Auto review
   switched on starts a check, as Check now does (`pr-watch-ctl.sh` check_soon, as Auto-rebase on did already): its
   switch on the page, in the panel or on the phone (not a Save in Settings), also outside the working hours; one

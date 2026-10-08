@@ -1,4 +1,4 @@
-// ---------- a log row: an icon, what happened in bold, under it when and the details ----------
+// ---------- a log row: an icon, what happened, under it when and the details (its look: logrow.css) ----------
 // Recent's row (.item), for every tab of the Logs sheet: Events, Activity, Errors. One shape of data:
 // {icon (its svg), colour (the icon's: blue, green, amber, red, me or none), what, when, at (its time, shown as UTC on
 // hover), title, href, external (a GitHub page: a new tab), data ({release: "v1.2.0"} -> data-release), more (HTML

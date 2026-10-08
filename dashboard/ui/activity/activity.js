@@ -7,7 +7,7 @@ const activityTab = (() => {
   const KINDS = {guard: ["Old Stale-main guard", "", "lock"], review: ["Review passes", "blue", "eye"],
     update: ["Updates", "green", "update"], config: ["Settings changed", "", "gear"]};
   const $ = id => document.getElementById(id);
-  let deps = null, data = null, page = 1, focusKey = null;
+  let deps = null, data = null, page = 1, paged = false;
 
   function row(item) {
     const [, colour, icon] = KINDS[item.kind] || ["", "", "dot"];
@@ -34,32 +34,24 @@ const activityTab = (() => {
     deps.openRelease($("actList"));
     const all = Object.values(data.kinds).reduce((sum, n) => sum + n, 0);   // the whole log, as the other tabs' feet
     $("actFoot").textContent = `${all} ${all === 1 ? "action" : "actions"} · newest first`;
-    const nav = $("actPager");
-    nav.hidden = data.pages <= 1;
-    nav.innerHTML = nav.hidden ? "" : deps.pagerHtml(data, "data-act-page");
-    nav.querySelectorAll("[data-act-page]").forEach(b => b.onclick = () => {
-      const key = b.dataset.actPage;
-      page = key === "prev" ? data.page - 1 : key === "next" ? data.page + 1 : Number(key);
-      focusKey = key; load();
-    });
-    if (focusKey) {                                     // keep the keyboard on the pager: the same button, or the page
-      const twin = nav.querySelector(`[data-act-page="${focusKey}"]`);
-      (twin && !twin.disabled ? twin : nav.querySelector('[aria-current="page"]') || deps.title()).focus();
-      focusKey = null;
-    } else deps.keepFocus(saved);
+    pager.into($("actPager"), {page: data.page, pages: data.pages, attr: "data-act-page",   // ‹ 1 2 ›, as Recent's (ui/pager/)
+      onPage: n => { page = n; paged = true; load(); }});
+    if (!paged) deps.keepFocus(saved);                  // a page asked for: the pager keeps the keyboard
+    else if ($("actPager").hidden) deps.title().focus();   // its pages went: on the sheet's title
+    paged = false;
     deps.changed();
   }
   async function load() {                               // one page, filtered on the server
     try {
       const got = await api.get("/api/activity", {kind: $("actKind").value, repo: $("actRepo").value, page});
-      if (data && JSON.stringify(got) === JSON.stringify(data) && !focusKey) return;
+      if (data && JSON.stringify(got) === JSON.stringify(data) && !paged) return;
       data = got; page = got.page; draw();
     } catch (failure) {
       if (!data) $("actList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>';
     }
   }
 
-  // el: its pane. given: the page's {icons, whenAgo, selectOptions, pagerHtml, remember, keepFocus, openRelease,
+  // el: its pane. given: the page's {icons, whenAgo, selectOptions, remember, keepFocus, openRelease,
   // openSettings (the sheet closes first), showWhatsNew, title (the sheet's title: the focus when the pager goes),
   // changed (the sheet's path line follows)}
   function mount(el, given) {
@@ -68,7 +60,7 @@ const activityTab = (() => {
         <label>Kind <select id="actKind"><option value="">All</option></select></label>
         <label>Repo <select id="actRepo"><option value="">All</option></select></label></div>
       <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
-      <div id="actList" aria-live="polite"></div></div>
+      <div class="logrows" id="actList" aria-live="polite"></div></div>
       <div class="lfoot"><span id="actFoot"></span></div>`;
     ["actKind", "actRepo"].forEach(id => $(id).onchange = () => { page = 1; load(); });
   }

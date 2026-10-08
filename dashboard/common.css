@@ -176,7 +176,7 @@ a.pill:hover { filter: brightness(.96); text-decoration: underline; }
 .icon.me { background: var(--me-bg); color: var(--me); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; max-width: min(640px, calc(100vw - 32px));
   background: var(--text); color: var(--bg); padding: 9px 12px 9px 16px; border-radius: 10px; font-weight: 600;
-  transition: all .25s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.2); display: flex; gap: 10px; align-items: center; z-index: 40;
+  transition: all .25s; pointer-events: none; display: flex; gap: 10px; align-items: center; z-index: 40;
   overflow-wrap: anywhere; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast.bad { background: var(--red); color: var(--on-red); }

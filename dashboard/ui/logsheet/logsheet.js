@@ -97,7 +97,7 @@ const logSheet = (() => {
 
   // The sheet's frame after the page's, its links, the open errors from the store. given: the page's {remember,
   // giveBack, syncLayers, top (its top layer), toast, local (on the Mac itself), icons, kinds (Recent's icon per
-  // event), ago, whenAgo, selectOptions, pagerHtml, keepFocus, openRelease, openSettings, showWhatsNew, openErrors}
+  // event), ago, whenAgo, selectOptions, keepFocus, openRelease, openSettings, showWhatsNew, openErrors}
   function mount(given) {
     deps = given;
     const frame = document.createElement("div");
@@ -105,8 +105,8 @@ const logSheet = (() => {
     frame.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="logsTitle">
       <div class="errhead"><div><h2 id="logsTitle" tabindex="-1">Logs</h2><div class="path" id="logsPath"></div></div>
         <button id="logsClose">Close</button></div>
-      <div class="ltabs"><div role="tablist" aria-label="Logs">${Object.entries(TABS).map(([name, label]) =>
-        `<button role="tab" data-logtab="${name}" aria-controls="logs-${name}" title="${TIPS[name]}">${label}`
+      <div class="ltabs links"><div role="tablist" aria-label="Logs">${Object.entries(TABS).map(([name, label]) =>
+        `<button class="tab" role="tab" data-logtab="${name}" aria-controls="logs-${name}" title="${TIPS[name]}">${label}`
         + (name === "events" ? '<span class="n" id="logsEventsCount"></span>' : "") + "</button>").join("")}</div>
         <span class="spacer"></span><button class="linkbtn" id="logsErrorsLink" title="The Errors sheet: each error once, how often and when, Acknowledge, and the health check">Errors</button></div>
       ${Object.keys(TABS).map(name => `<div class="lpane" id="logs-${name}" role="tabpanel" aria-label="${TABS[name]}" hidden></div>`).join("")}</div>`;
@@ -114,7 +114,7 @@ const logSheet = (() => {
     const follow = {toast: deps.toast, local: deps.local, changed};
     views = {events: logFollow.create(events($("logs-events")), follow), errors: logFollow.create(errors($("logs-errors")), follow)};
     activityTab.mount($("logs-activity"), {icons: deps.icons, whenAgo: deps.whenAgo, selectOptions: deps.selectOptions,
-      pagerHtml: deps.pagerHtml, remember: deps.remember, keepFocus: deps.keepFocus, openRelease: deps.openRelease,
+      remember: deps.remember, keepFocus: deps.keepFocus, openRelease: deps.openRelease,
       openSettings: () => { close(); deps.openSettings(); }, showWhatsNew: deps.showWhatsNew, title: () => $("logsTitle"), changed});
     frame.addEventListener("toggle", e => {             // toggle does not bubble: caught on the way down
       if (e.target.dataset && e.target.dataset.detail) opened[e.target.open ? "add" : "delete"](e.target.dataset.detail);

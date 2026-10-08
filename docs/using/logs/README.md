@@ -11,7 +11,7 @@ dashboard; the line under its title names the file the open tab reads. The addre
 or `#logs/errors` opens it at that tab. Every tab shows the newest on top, and its foot says so: **newest first**.
 
 - **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, resolved comments. A row per event, with the
-  icon of its kind, as in Recent: the event in bold (`web #81: new PR by lena · Move the footer`), under it the time,
+  icon of its kind, plain in its colour, as in Recent: the event (`web #81: new PR by lena · Move the footer`), under it the time,
   how long ago, the PR's size and what the watcher decided (`18:18 · 9 h ago · 120 lines · review: auto`). A row with
   a PR opens it on GitHub. The tab says how many lines the file has.
 - **Activity**: what pr-watch did under your name: review passes, updates, settings changes. See

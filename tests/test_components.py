@@ -45,7 +45,7 @@ PROBLEMS = """[...document.querySelectorAll('.gstate')].flatMap(figure => {
     if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
       found.push(where + ': cut: ' + el.className + ' ' + el.textContent.trim().slice(0, 40));
     const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    if (!text || style.visibility === 'hidden') continue;
+    if (!text || style.visibility === 'hidden' || el.disabled) continue;   // a control that is off: WCAG asks no contrast of it
     const [a, b] = [lum(rgb(style.color)), lum(under(el))].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
     const large = parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700;
     if (ratio < (large ? 3 : 4.5)) found.push(where + ': contrast ' + ratio.toFixed(2) + ': ' + el.textContent.trim().slice(0, 40));
@@ -1119,6 +1119,88 @@ class Components(unittest.TestCase):
         self.assertEqual(style("#dialog .box", "borderTopLeftRadius", "boxShadow"), ["14px", "none"], "the dialog flat too")
         self.assertEqual(style("#dlgTitle", "fontFamily", "color"), [family, colour("--title")])
         self.assertEqual(style("#dialog .foot", "borderTopColor", "paddingLeft")[0:2], [colour("--hair"), "18px"])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_other_panels_and_the_menus_are_look_a_too(self):
+        """Item: "One look across the app", part 5 (spec point 10: Logs, Activity, Sessions, Errors, What's new, the tour
+        and the menus take the same surfaces, headings and spacing; mockups/redesign-rows). The Logs sheet's tabs are
+        the page's (14 px at 550, the chosen one in the title colour over a 2 px green line); its days are headings in
+        the title font, not small grey capitals; every log row is Recent's (a plain 16 px icon, no tinted box, rows
+        split by the faint line). Health is a section's heading. Activity and Sessions page with ‹ 1 2 ›, as Recent.
+        A release's version is a heading; the menus, the tour's card and the toast are flat (no shadow)."""
+        page = self.dashboard()
+        colour = lambda token: page.js(f"(d => {{ d.style.color = 'var({token})'; document.body.append(d);"  # noqa: E731
+                                       " const c = getComputedStyle(d).color; d.remove(); return c; })(document.createElement('i'))")
+        style = lambda sel, *names, pseudo=None: page.js(f"(s => [{', '.join(f's.{n}' for n in names)}])"  # noqa: E731
+                                                         f"(getComputedStyle(document.querySelector({json.dumps(sel)}), {json.dumps(pseudo)}))")
+        title_font = page.js("getComputedStyle(document.querySelector('.side .sechead h2')).fontFamily")
+        self.assertEqual(title_font.split(",")[0], '"Ubuntu Sans"')
+        page.js("logSheet.open('events'); 0")
+        page.wait("logSheet.shown() && !!document.querySelector('#logs-events .lfoot')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.logrows')].map(e => e.id)"),
+                         ["timeline", "eventsList", "actList", "errorsList"], "Recent, Activity and each Logs tab: one row look")
+        page.js("(probe => { probe.innerHTML = '<section class=\"lday\"><h3>Today</h3>' + logRow.html({icon: ICON.plus,"
+                " colour: 'me', what: 'api #1: new PR', when: '14:41'}) + logRow.html({icon: ICON.dot, what: 'api #2: new PR',"
+                " when: '14:42'}) + '</section>'; document.getElementById('logs-events').append(probe); })"
+                "(Object.assign(document.createElement('div'), {id: 'rowProbe', className: 'llist logrows'})); 0")
+        self.assertEqual(style('.ltabs [data-logtab="events"]', "fontSize", "fontWeight", "color", "borderBottomWidth"),
+                         ["14px", "550", colour("--title"), "0px"], "the page's tab: the chosen one in the title colour")
+        self.assertEqual(style('.ltabs [data-logtab="events"]', "height", "backgroundColor", pseudo="::after"),
+                         ["2px", colour("--green")], "its green line")
+        self.assertEqual(style('.ltabs [data-logtab="activity"]', "color")[0], colour("--muted"))
+        self.assertEqual(style("#logsErrorsLink", "color", "fontWeight", "fontSize"), [colour("--muted"), "400", "13px"],
+                         "its link grey, as the links beside the page's tabs")
+        self.assertEqual(style("#rowProbe .lday h3", "fontFamily", "fontSize", "fontWeight", "color", "textTransform"),
+                         [title_font, "14px", "650", colour("--title"), "none"], "a day is a heading, not grey capitals")
+        self.assertEqual(style("#rowProbe .item .icon", "width", "backgroundColor", "borderTopLeftRadius", "color"),
+                         ["16px", "rgba(0, 0, 0, 0)", "0px", colour("--amber")], "the icon plain in its colour, as in Recent")
+        self.assertEqual(style("#rowProbe .item .what", "fontSize", "fontWeight"), ["13px", "550"])
+        self.assertEqual(style("#rowProbe .item + .item", "borderTopColor")[0], colour("--hair"), "rows split by the faint line")
+        self.assertEqual(style("#logs-events .lfoot", "borderTopColor")[0], colour("--hair"))
+        page.js("document.getElementById('rowProbe').remove(); 0")
+        drawn = page.js("(nav => { window.__asked = []; pager.into(nav, {page: 1, pages: 2, attr: 'data-act-page',"
+                        " onPage: n => window.__asked.push(n)}); return [...nav.querySelectorAll('button')].map(b => [b.textContent,"
+                        " b.getAttribute('aria-label'), b.disabled, b.getAttribute('aria-current'), b.dataset.actPage]); })"
+                        "(document.createElement('nav'))")
+        self.assertEqual(drawn, [["‹", "Previous page", True, None, "prev"], ["1", "Page 1 of 2", False, "page", "1"],
+                                 ["2", "Page 2 of 2", False, None, "2"], ["›", "Next page", False, None, "next"]],
+                         "Activity's: ‹ 1 2 ›, each button naming its page")
+        self.assertEqual(page.js("(nav => { window.__asked = []; nav.id = 'navProbe'; document.body.append(nav);"
+                                 " pager.into(nav, {page: 5, pages: 16, onPage: n => window.__asked.push(n)});"
+                                 " ['prev', 'next', '6'].forEach(k => nav.querySelector(`[data-page=\"${k}\"]`).click());"
+                                 " pager.into(nav, {page: 1, pages: 1, onPage: () => 0}); return [window.__asked, nav.hidden]; })"
+                                 "(document.createElement('nav'))"), [[4, 6, 6], True], "‹ the page before, › the next; one page: none")
+        page.js("document.getElementById('navProbe').remove(); 0")
+        page.js("logSheet.close(); window.__went = []; (box => { document.body.append(box); parts.sessions.draw(box,"
+                " Object.assign({}, parts.sessions.states['many pages'], {onPage: n => window.__went.push(n)})); })"
+                "(Object.assign(document.createElement('div'), {id: 'pagerProbe'})); 0")
+        sessions = page.js("[...document.querySelectorAll('#pagerProbe .pager [data-ses-page]')].map(b => b.textContent)")
+        self.assertEqual(sessions, ["‹", "1", "2", "3", "›"], "Sessions' pages: ‹ 1 2 3 ›, no Previous / Next words")
+        self.assertNotIn("Previous", page.js("document.getElementById('pagerProbe').textContent"))
+        page.js("document.querySelector('#pagerProbe .pager .pv:last-child').click();"
+                " [...document.querySelectorAll('#pagerProbe .pager .nums button')][0].click(); 0")
+        self.assertEqual(page.js("window.__went"), [3, 1], "› goes to the next page, a number to its page")
+        self.assertEqual(style("#pagerProbe .pager [aria-current]", "backgroundColor", "color", "fontWeight"),
+                         [colour("--well"), colour("--title"), "650"], "the page shown on the sunken well, as Recent's")
+        page.js("document.getElementById('pagerProbe').remove(); openErrors(); 0")
+        page.wait("document.getElementById('errorsPanel').classList.contains('open')")
+        self.assertEqual(style("#healthTitle", "fontFamily", "fontSize", "fontWeight", "color", "textTransform"),
+                         [title_font, "15.5px", "650", colour("--title"), "none"], "Health: a section's heading")
+        self.assertEqual(style("#errorsPanel .health", "borderBottomColor")[0], colour("--hair"))
+        page.js("closeErrors(); document.body.append(Object.assign(document.createElement('div'), {className: 'releases',"
+                " id: 'entryProbe', innerHTML: '<div class=\"entry\"><div class=\"etitle\">v1.2.0</div></div><div class=\"entry\"></div>'})); 0")
+        self.assertEqual(style("#entryProbe .etitle", "fontFamily", "fontSize", "fontWeight", "color"),
+                         [title_font, "15.5px", "650", colour("--title")], "a release's version is a heading")
+        self.assertEqual(style("#entryProbe .entry + .entry", "borderTopColor")[0], colour("--hair"))
+        page.js("document.getElementById('entryProbe').remove(); document.getElementById('everyBtn').click(); 0")
+        page.wait("!document.getElementById('everyMenu').hidden")
+        self.assertEqual(style("#everyMenu", "boxShadow", "borderTopLeftRadius"), ["none", "14px"], "a menu is flat: its edge only")
+        page.key("Escape", 27)
+        page.js("startTour(); 0")
+        page.wait("!document.getElementById('tour').hidden")
+        self.assertEqual(style("#tourCard", "boxShadow", "borderTopLeftRadius", "paddingLeft"), ["none", "14px", "18px"],
+                         "the tour's card: flat, a section's corners and inner edge")
+        self.assertEqual(style("#toast", "boxShadow")[0], "none")
         self.assertEqual(page.errors(), [])
 
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):

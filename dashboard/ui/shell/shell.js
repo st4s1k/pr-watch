@@ -83,7 +83,7 @@ const pageShell = (() => {
     <div class="side">
       <section class="sec" id="lineBox"><h2>Review queue</h2><div class="rline" id="lineList"></div></section>
       <section class="sec"><h2 class="reposhead"><span>Repos <span class="n" id="reposCount"></span></span>${autoAll()}</h2><div class="repos" id="repoList"></div></section>
-      <section class="sec"><div class="sechead"><h2>Recent</h2><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav></div><div class="timeline" id="timeline"></div></section>
+      <section class="sec"><div class="sechead"><h2>Recent</h2><nav class="pager" id="pager" aria-label="Recent pages" hidden></nav></div><div class="timeline logrows" id="timeline"></div></section>
     </div>
   </div>`;
 

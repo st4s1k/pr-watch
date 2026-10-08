@@ -5,8 +5,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page; the foot
-says how many and **newest first**.
+**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page, with
+‹ 1 2 › over the list at the right, as in Recent; the foot says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
   started, finished, stopped or closed.
@@ -33,6 +33,7 @@ page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings**
 
 **Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept 4 weeks, live first.
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
+More than a page: ‹ 1 2 › under the rows, at the right.
 
 One row per session: a review pass, a private review or recheck, a conflict pass, a failing-check pass, a reopened session (also one
 reopened to answer your session). Each row says its PR, its job and its head, then what it is now: **running**,

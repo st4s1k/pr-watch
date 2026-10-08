@@ -1,0 +1,21 @@
+/* A tab bar's words (look A, mockups/redesign-rows, extra.css: .tab, .links): the page's tabs over the PRs and the
+   Logs sheet's tabs (ui/logsheet/); the plain grey links beside them (.links: the side column's, the Logs sheet's
+   Errors link). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .links .linkbtn { white-space: nowrap; padding: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .links .linkbtn:hover { color: var(--text); text-decoration: none; }
+  /* a tab: a plain word, the chosen one underlined in green; a count after the name, amber on its own tint (an error's
+     stays red). A light theme mixes its amber 30% toward the text, so the count reads (4.5:1, also on Ocean's and
+     Spring's painted page); an engine without light-dark() does that in every theme */
+  .tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 0 10px; border: 0; border-radius: 0;
+    flex: none; background: none; font-size: 14px; font-weight: 550; color: var(--muted); }
+  .tab:hover { background: none; color: var(--text); }
+  .tab.on { color: var(--title); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+    background: var(--green); }
+  .tab .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+    color: color-mix(in srgb, var(--amber) 70%, var(--text));
+    color: light-dark(color-mix(in srgb, var(--amber) 70%, var(--text)), var(--amber));
+    background: color-mix(in srgb, var(--amber) 18%, transparent); }
+  .tab .badge.err { color: var(--on-red); background: var(--red); }
+}

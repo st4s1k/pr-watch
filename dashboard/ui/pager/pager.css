@@ -1,0 +1,15 @@
+/* A list's pages, ‹ 1 2 › (ui/pager/pager.js; look A, mockups/redesign-rows, extra.css: .pager): small numbers, the
+   page shown on a sunken well, the arrows a size up. Recent's sits on its heading, Activity's over its list,
+   Sessions' under its rows. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .pager { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .pager[hidden] { display: none; }
+  .pager .nums { display: flex; gap: 4px; }
+  .pager button { border: 0; background: none; padding: 0; min-width: 22px; height: 22px; border-radius: 6px; font-size: 12.5px;
+    font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pager button:hover:not(:disabled, [aria-current]) { background: var(--grey-bg); color: var(--text); }
+  .pager button[aria-current="page"] { background: var(--well); color: var(--title); font-weight: 650; }
+  .pager .pv { font-size: 16px; } .pager .pv:disabled { color: var(--faint); }
+  .pager .gap { padding: 0 2px; }
+  .pager-frame { padding: var(--space-s) var(--space-m); width: max-content; }   /* the gallery's frame */
+}

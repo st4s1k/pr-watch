@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Logs, Errors, Sessions and What's new sheets, the tour and the menus look like the page
+- **Changed** The Logs sheet's tabs look like the page's tabs. Each day is a heading, such as **Today**, no longer small grey capitals.
+- **Changed** Every row in **Logs** and **Activity** looks like a row of **Recent**. Its icon is plain, with no tinted box, and faint lines split the rows.
+- **Changed** **Activity** and **Sessions** page with ‹ 1 2 ›, as **Recent** does. **Sessions** said **Previous** and **Next** before.
+- **Changed** **Health** in the **Errors** sheet and each version in **What's new** are headings in the title font.
+- **Changed** The menus, the tour's card and the messages at the bottom are flat, with no shadow.
+
 ## v1.122.23 · 2026-10-09
 
 ### Fixed a failing test of which tests a change runs

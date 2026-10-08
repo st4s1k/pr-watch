@@ -6,27 +6,15 @@ A made-up dashboard in a temp folder for the filling; for the look, PR Watch's o
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_mock.py'
 """
-import importlib.util
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PICTURES = os.path.join(os.path.dirname(os.path.dirname(HERE)), "pictures")
+from headless import PICTURES, PRWATCH, Box, browser, load
+
 MOCK = os.path.join(PICTURES, "mock.py")
-PRWATCH = os.path.expanduser("~/Workspace/pr-watch")
-
-
-def load(name, folder):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(folder, name + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 pagecss = load("pagecss", PICTURES)
 
 INDEX = """<html><head><style>
@@ -104,24 +92,6 @@ import pages
 html = pages.page("index.html", {}, "t")
 print(html[html.index("<style>") + 7:html.index("</style>")], end="")
 """
-
-
-class Box:                                            # browser.py closes its page with the box it is given
-    def on_close(self, close):
-        pass
-
-
-def browser():
-    """PR Watch's headless browser (tests/browser.py), or None when it or a Chrome is missing."""
-    tests = os.path.join(PRWATCH, "tests")
-    if not os.path.exists(os.path.join(tests, "browser.py")) or not os.access(load("chrome", PICTURES).CHROME, os.X_OK):
-        return None
-    sys.path.insert(0, tests)                         # its budget.py beside it
-    try:
-        module = load("browser", tests)
-    finally:
-        sys.path.remove(tests)
-    return module if module.available() else None
 
 
 class LooksLikeThePage(Folder):

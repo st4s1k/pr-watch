@@ -35,8 +35,9 @@ Layout:
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
-  headless Chrome of mock and side-by-side, and `pagecss.py`, the page's styles for mock. Their output goes to `shots/`
-  and `mockups/` at the top (not in git).
+  headless Chrome of mock and side-by-side, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
+  `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
+  it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
 - `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
   (Pause or Resume, and Stop; stopped by you, Start; no Close button, the pane's own ✕ or Escape closes it)
   the runners' session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each

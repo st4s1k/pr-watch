@@ -658,8 +658,6 @@ per comment, under ~100 words, this shape:
 3. `Expected:` one line.
 4. A **small snippet** with the fix — the few lines that change, never a whole method.
 5. **Links inside the sentences** — each claim links its source right where it is made, never a list at the end.
-6. **The way out, as the last line**, in italics: `_Wrong or disagree? Resolve this thread and the review won't hold the PR on it._`
-   Why: the author must be able to overrule a comment without a round trip; a resolved thread is their answer.
 
 > The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/ReminderService.java#L88-L94).
 > If this read fails, `send` never runs and the reminder stays QUEUED, which

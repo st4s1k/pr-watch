@@ -35,8 +35,6 @@ writing-std holds only writing rules; each skill that uses it keeps its own deta
 - **Up to 8 workers: the "% of a 5-hour window" in the question past 4.** Shipped without it: the app cannot read
   your plan's window (only Claude Code's keychain login can, at an unpublished address, as usage.py does). The line
   says only "about 410 MB on this Mac". Read the window that way, show usage in units instead, or leave it out?
-- **The full suite takes 13 min now (it took 44).** Builders still run no tests ("until the suite is fast"), and
-  move-outs stay parked until they do. Should builders run their own tests again, or keep testing later?
 
 ## Bugs (in order)
 

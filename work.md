@@ -30,6 +30,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
   and had to drop it with `runner/queue-remove.py` instead. Expected: `--remove` uses queuefile.remove, so it finds the
   item in the Bugs or the Queue and renumbers that list; the look check stays. Test: a title in the Bugs is dropped and
   the Bugs renumbered; a title in neither list fails with nothing written.
+- **The watchdog counts a build's own steps as signs of life.** *(S · bug)* On 2026-10-08 at 15:55 the watchdog
+  called the bug runner's build stuck: "18 min (usually 6 min), no new line since 15:37". The build was healthy. Its
+  .live file had a new step every minute, and it was reviewing its diff. queue.log gets no line while a build works, so
+  the quiet time counted from its start. After the doctor, the same check would have restarted the lane and thrown the
+  build away. The doctor had to wait for the build to end before it answered. Expected: the stuck check (trouble.ts,
+  hang.ts) takes the newest step in the running session's `<answer>.live` as the lane's last sign of life. A session
+  is stuck only when its steps stop too. Test: a build 18 min old with a step 1 min ago is not stuck; one whose last
+  step is 18 min old is.
 
 ## Done
 

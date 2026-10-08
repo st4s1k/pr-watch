@@ -261,7 +261,7 @@ makes theirs wait, and theirs never make yours wait.
 - With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
-  view`, git's reading commands (`git grep` is not one: its `-O` runs a command), `watch-prs.py self-start` and
+  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `watch-prs.py self-start` and
   `self-end`, `pr-watch-ctl.sh report` (only that command), and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into

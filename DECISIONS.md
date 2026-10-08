@@ -470,7 +470,7 @@ shipped is in `CHANGELOG.md`.
 - **Your own PRs get a private review on My PRs: nothing of it goes to GitHub** (a rebase's push and its comment,
   by Auto-rebase or Rebase now, below, and your session's push of the settled fixes with Auto-push, below, are
   the exceptions; the review itself still posts nothing). No claim, lock, comment, approval or
-  status; its session may only read GitHub (gh pr view/diff/checks/list, gh run view, git's reading commands, no option
+  status; its session may only read GitHub (gh pr view/diff/checks/list, gh run view/list, git's reading commands, no option
   of git that runs a command or writes a file) and writes only its findings into `<state_dir>/self-review/`. It takes the same
   limits, in a queue of its own (My PRs, below); with automatic review on and My PRs' Auto review on (next to the
   My PRs title, on unless turned off: off, none starts by itself and the queued ones leave; Review now still runs

@@ -150,7 +150,85 @@ item says its size and kind after its title; a new item goes in by the same rule
    the counts since a visit; live update on a new log line; a click opens the card; the phone's one column.
    Confirmed: "B, I want main's CI" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/pulse/pulse.png panel B).
    Pinned: after "One look across the app: each section one surface, PRs as rows, slim switches."
-3. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
+3. **The tour runs in chapters, shows an example wherever a part is empty, and each card is one short line.** *(M · feature)*
+   The maintainer (2026-10-09): "the tour needs an improvment, it jumps around, doesn't show Your turn example item,
+   should go over the whole main page, and don't start me on the text in those tour cards, what are you writing
+   romances? did you even use writing-std? ... those are explanation tooltips not manuals", then "the settings tour
+   doesn't cover everything", "doesn't cover the whole app", and "go, queue them" to five chapters. Today (TOUR in
+   dashboard/index.html) cards run 15 to 143 words; the order goes header, PR list, My PRs, review queue, Settings,
+   then "More" back in the header; only Next and Merged show an example. Build the frame the next five items fill:
+   TOUR becomes chapters, in this order: Main page, My PRs, Panels and menus, Settings, Menu-bar panel. Today's stops
+   move into their chapter as they are, their words rewritten to the rule below. The first run (#tour after setup)
+   starts chapter 1; a chapter's last card has "Next: <chapter>" and Done; its count says the chapter ("My PRs · 3 of
+   7"). The Tour button in Settings' footer and the app menu's tour entry open a menu of the chapters (no pills),
+   each starting its own. Any stop whose part is empty shows an example (tourExample, as Next does), never a bare
+   heading. Words: a title of up to 4 words and one line of up to 15 words, plain, to skills/writing-std (screen
+   text); a tooltip, not a manual. DECISIONS' "The tour follows the page" says chapters, the word limits and the
+   page order. Docs say it. Tests: every stop's title is 4 words or fewer and its text 15 or fewer; inside a
+   chapter, each stop's element is below, or on the same row right of, the one before (a stop inside a panel or
+   menu the tour opened counts in that panel); the chapter menu starts each chapter; an empty part's stop shows an
+   Example.
+   Confirmed: "go, queue them" (2026-10-09, to the five chapters and the word limits, in the maintainer's session).
+   Pinned: right after "The pulse page: a view-only page for a second screen, live."
+4. **The tour's Main page chapter walks the whole page in reading order.** *(M · polish)* The maintainer (2026-10-09):
+   "it jumps around, doesn't show Your turn example item, should go over the whole main page", then "go, queue
+   them". Build: chapter 1 of the tour (the item before this one) in the page's order: the header left to right
+   (the title, the status and its ring, Check now, the interval, Update when shown, the version, Support, Themes,
+   Notifications, Power), the tabs (All, a repo's tab, My PRs), then the PR column top to bottom: Your turn (an
+   Example card when it is empty), one card (its title opens GitHub, the right side says why it is here, its bar:
+   Skip, Open on GitHub, Next), Ready for your approval (Approve), Reviewing now (its steps), Author's turn, Quiet,
+   Not reviewed, Merged today; then the side column: Review queue (− and +), Repos (the Auto review switches),
+   Recent (‹ and ›); last the link row (Logs, Check for updates, Activity, Sessions, Errors), each named in a line
+   (the Panels and menus chapter opens them). Every part that is empty shows its Example. On a phone: the same
+   order in its one column. Each card a title of up to 4 words and a line of up to 15. Tests: the order check of the
+   item before passes on the sandbox page; with no PR in Your turn its stop shows an Example card; each band has
+   its stop.
+   Confirmed: "go, queue them" (2026-10-09, to the chapter list: header, tabs, every section top to bottom with
+   examples, the card's buttons, the side column, the link row).
+   Pinned: right after "The tour runs in chapters, shows an example wherever a part is empty, and each card is one short line."
+5. **The tour's My PRs chapter walks a PR of yours from top to bottom.** *(S · polish)* The maintainer (2026-10-09):
+   "doesn't cover the whole app", then "go, queue them". Build: chapter 2 of the tour opens the My PRs tab and
+   walks, in its order: the tab and its count, one row (its state sentence first, who owns each open item), its
+   steps, its findings and what each one waits for, Review now, Auto-rebase, Fix, the Merged list. You with no open
+   PR: an Example row with findings. At the end the tab you were on comes back. Each card a title of up to 4 words
+   and a line of up to 15. Tests: the chapter's order check passes; with no PR of yours it shows the Example row;
+   the tab you started on is back after Done.
+   Confirmed: "go, queue them" (2026-10-09, to: "My PRs: a row, its steps, its findings, Review now, Auto-rebase
+   and Fix").
+   Pinned: right after "The tour's Main page chapter walks the whole page in reading order."
+6. **The tour's Panels and menus chapter opens each one, walks it and closes it.** *(M · polish)* The maintainer
+   (2026-10-09): "doesn't cover the whole app", then "go, queue them". Build: chapter 3 of the tour opens, in the
+   header's and the link row's order, each panel and menu, lights its parts one stop each, and closes it before the
+   next: Logs, Activity, Sessions and one session's own view, Errors, Check for updates and What's new,
+   Notifications, Themes, the interval menu with its working hours, Power (shown, never pressed). The tour presses
+   nothing that acts: no check, no update, no shut down, no setting saved. A panel with nothing in it shows an
+   Example (a session, an error, a notification). Each card a title of up to 4 words and a line of up to 15. Tests:
+   each panel opens and is closed again after its stops; nothing is sent to the server but reads; the order check
+   passes inside each panel.
+   Confirmed: "go, queue them" (2026-10-09, to: "the tour opens each one, walks it, then closes it", the list above).
+   Pinned: right after "The tour's My PRs chapter walks a PR of yours from top to bottom."
+7. **The tour's Settings chapter has a stop for every setting.** *(M · polish)* The maintainer (2026-10-09): "the
+   settings tour doesn't cover everything", then "go, queue them". Today Settings has one stop per section with one
+   field lit (DECISIONS "The tour follows the page"), so most of about 30 settings have none. Build: chapter 4 of the
+   tour opens Settings and walks every setting in the order on screen, section by section (General, Checking,
+   Reviews, My PRs, Repos & rules with the rules grid, Jira & references, Updates, Claude Code, Phone, Advanced), then
+   Search, the Save bar and the footer; it saves nothing and closes Settings at the end, as today. On a phone: the
+   section list, then each section. Each card a title of up to 4 words (the setting's own label) and a line of up to
+   15 saying what it does. DECISIONS' entry says every setting has its stop. Tests: every field Settings draws has
+   a stop (a new setting without one fails); the order check passes; nothing is saved.
+   Confirmed: "go, queue them" (2026-10-09, to: "every setting gets a stop, in the order shown on screen").
+   Pinned: right after "The tour's Panels and menus chapter opens each one, walks it and closes it."
+8. **The menu-bar panel has its own short tour.** *(S · polish)* The maintainer (2026-10-09): "doesn't cover the whole
+   app", then "go, queue them". Today startTour() returns at once in the panel (PANEL). Build: chapter 5 of the
+   tour, in the desktop app only: in the panel, its tiles, their lists, the header's buttons, one stop each in the
+   panel's order, its card inside the panel's frame. The panel's look stays as accepted (specs/panel-accepted.png):
+   the tour only lays its dim and card over it. Started from the chapter menu (the app menu's tour entry) and once
+   at the panel's first open after an install. Each card a title of up to 4 words and a line of up to 15. Tests: in
+   panel mode the chapter walks the tiles in order and its card stays inside the panel; it is not offered in the
+   browser.
+   Confirmed: "go, queue them" (2026-10-09, to: "Menu-bar panel: its own short walk, shown only in the desktop app").
+   Pinned: right after "The tour's Settings chapter has a stop for every setting."
+9. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Health (the health check, bin/claudelogin.py, presence.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -160,67 +238,67 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-4. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+10. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-5. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+11. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-6. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+12. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-7. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+13. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-8. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+14. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-9. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+15. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-10. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+16. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -230,7 +308,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-11. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+17. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -240,7 +318,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-12. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+18. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

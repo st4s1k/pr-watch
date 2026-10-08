@@ -16,6 +16,53 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-09 00:05 (pr-watch-dev session)
+
+In flight:
+- "One look across the app": part 2 shipped v1.122.13 (23:56, 20.7 M units vs a usual 14.3). Then the queue runner
+  stopped: "no progress on <item> twice" (an item built in parts keeps its title, so the check sees no progress).
+  The watchdog's doctor session is on it (00:00: queuing a tools item for that). Check: tmux ls (pr-watch-queue
+  back?), state/queue.log. Next: part 3, My PRs with its opened row.
+- Tools runner: its merge waited from 22:18 on my uncommitted pictures/mock.py; committed b0dc3ea at 00:00, so the
+  next try merges. Tools queue: 1 mock.py links, 2 ship.py picture refusal, 3 limit wait until reset, 4 shoot.py
+  color-mix, 5 parts on the Queue card and In flight, 6 ship.py mode, 7 hand cursor (bug runner's, uncommitted in
+  work.md).
+- Pictures: old look in shots/before-flat/ (43, from v1.122.3); the final look of the same page in
+  mockups/final-look/final-look.png (made with mock.py; mockups/ is git-ignored).
+
+Settled: Next (one PR at a time) stays as is, see how it performs. Waiting for the maintainer: nothing.
+
+## Hand-over, 2026-10-08 15:45 (pr-watch-dev session, live-use day on billing #89/#90)
+
+In flight:
+- Main runner builds "Review and dev sessions follow one protocol" (L; mockups/session-protocol). Next: "One look
+  across the app" (re-added with the opened My PRs row: mockups/card-structure, look A; inbox 01-applook2 +
+  remove-applook.txt, pending apply).
+- Bug runner restarted 15:30 (stuck since 2026-10-07 22:23 at its first item's check; STOP-bugs from the 05:55 tools
+  restart never reached it). Six items pinned first (inbox/bugs 01-06 pin-*, with removals of the three re-added):
+  Tell another session always shows (all sessions) · the review's answer goes to the replying session · a review
+  window never closes owing an answer · telling reaches a renamed session · newest process's name · Stop telling holds.
+  Watch that the bug runner moves past its rebuild and takes the pins.
+- Also queued today (bugs, end): theme menu/Mode to accepted look; stage ring + dot one SVG; failing-check pass says
+  "slower since <commit>" (timing drift) and shows every attempt.
+- DECISIONS pushed: workers question shows memory only (8567b710).
+
+- Queued later (feature queue, place 1 when written): "Each rule answers one question ... switches the lowest rule of
+  their kind" (M; mockups/rules-defaults A). Memory rules-model-settled updated.
+
+- ticket-workflow §10 now says: a red required check is ours to fix, even when another PR broke it (installed
+  skill, edited 2026-10-08). PR Watch's side queued and pinned after "Stop telling holds": the failing-check pass
+  on your PRs names the fix, never "not this PR, re-run", and looks again at each new failure. #89: run 405680
+  red on attempts 1-3 (attempt 3: TenantClosureConsumerIntegrationTest, 4 setup errors).
+
+Waiting for the maintainer: nothing. The maintainer waits for the unblocking fixes to ship before touching #89/#90
+("how about I wait until you ship the necessary fixes"). Do not act on #90/#89 meanwhile.
+
+State of #90 (API-3855) for when fixes land: f1 fix agreed by the review, parked in a git stash in the shared billing
+folder (folder on feature/API-4654); f7 (description) answered "Not yet" by the review (grading batch, not job; batches
+of 100) but that answer went to API-013-billing, never to API-018-billing. pid 9951 (old API-018 process) stuck
+exiting; its ~/.claude/sessions file deleted. #89: test job re-run (attempt 3) on run 405680.
+
 ## Hand-over, 2026-10-05 13:00 (the session that started 2026-10-05 10:28)
 
 In flight:
@@ -377,3 +424,8 @@ writing-std-on-ship (point the maintainer's writing skills at it: due now, v1.10
   licences in specs/fonts/. Still open for the maintainer: the four move-outs (wait for builders' tests, or build
   with the tests job as the net), the "% of a 5-hour window" wording, Quit always asks, the empty Why, layouts,
   team-lead view. Answered tonight: keep testing later; the menu-bar panel keeps its accepted look.
+
+## Build done, 2026-10-08 (runner build session: "Rules in four groups, …")
+
+- Committed as 371a2de5 on `rules-four-groups` in `../pr-watch-dev` (not pushed: the runner checks, pushes and
+  releases it). Nothing of it is left in flight.

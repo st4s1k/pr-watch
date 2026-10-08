@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A Jira reply goes into the comment's thread
+- **Fixed** The jira-ticket skill's `--reply-to` now posts the reply inside the comment's thread. Before, it posted a
+  new top-level comment that mentioned the author, so a thread synced with Slack never got it.
+- **Changed** The skill says your own Jira comment can be edited in place, and how to add a mention to it.
+
 ### Review comments no longer end with "Wrong or disagree? Resolve this thread…"
 - **Changed** A review comment no longer ends with "Wrong or disagree? Resolve this thread and the review won't
   hold the PR on it." It was noise on every comment, and wrong on Comments only reviews, which never hold a PR.

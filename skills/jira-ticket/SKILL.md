@@ -211,11 +211,20 @@ own format. It is the one Jira text that is not plain text. The QA part uses onl
 **Why:** 2026-10-05: "should have a beautiful structure, consistent everywhere, and should contain QA notes ... they
 have access to API and DB only".
 
-**Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira here has no comment threads, so
-a reply is a new comment that opens with a mention of the author and a link to their comment:
-`jira-comment.py <site> ABC-123 <file> --reply-to <their comment id>`. Never edit or delete a comment once posted,
-because the reader has read it, maybe reacted to it. A correction goes as a short new reply to their comment, saying
-what changed. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
+**Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira threads comments one level deep:
+a reply carries `parentId`, the id of the thread's first comment, and shows under it.
+`jira-comment.py <site> ABC-123 <file> --reply-to <their comment id>` posts it there (replying to a reply lands in the
+same thread). A thread synced with Slack ("synced this conversation thread with the Slack thread …") carries the reply
+to Slack too. Never answer with a new top-level comment that @-mentions the author: it sits outside the thread, the
+synced Slack thread never gets it, and the reader does not find it under their comment. **Why:** 2026-10-08, a reply
+to the architect went out top-level, outside their Slack-synced thread: "why can't you normally reply in a chain, a
+reply action?". Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
+mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
+that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,
+it's not true what you said", after a session refused to edit its own reply to add a mention. `jira-comment.py` has
+no mention syntax: find the account id (`GET /rest/api/3/user/search?query=<name>`), fetch the comment, put a
+`{"type":"mention","attrs":{"id":"<accountId>","text":"@<name>"}}` node where the name goes, and PUT the body back to
+`/rest/api/3/issue/<KEY>/comment/<id>`. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
 within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have been a reply to QA message, not a new
 message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
 claims had gone stale within minutes of posting (one ticket reassigned, one deployed).

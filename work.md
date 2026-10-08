@@ -28,6 +28,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    tokens where the page puts them; a mockup of a part looks like the part. Test: a mock of ui/mergedlist/'s list:
    its title's colour is `--text` and a line is as tall as on the page.
 
+3. **ship.py asks for a side-by-side picture from a build that shows nothing.** *(S · bug)* On 2026-10-08 the build of
+   "PR Watch keeps a log of what moved: merges, approvals, closed PRs, checks going red or green, your own PRs." was
+   refused by ship.py. Its item names mockups/pulse only as the maintainer's choice of the pulse page, and says
+   "Nothing visible yet": there is no built part to put next to the mockup. The build stopped with FAILED, its code
+   committed on its branch `prwatch-movement-log` without the changelog and WORK.md changes. Where:
+   runner/lookcheck.py refusal(), which asks for a picture from any item that names a mockup. Expected: an item that
+   says it shows nothing ("Nothing visible") ships without a picture; a look item still needs one. Tests: this item's
+   text ships with no picture; an item that names a mockup and shows a part is still refused.
+
 
 ## Done
 

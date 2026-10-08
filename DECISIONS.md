@@ -1597,6 +1597,18 @@ shipped is in `CHANGELOG.md`.
   (the bar, its menu, the session line's module): tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06), on a repo's card: "buttons are all over the place", then (2026-10-07): "I'd like
   to see controls on top of the card".
+- **A PR's notification opens its card in the dashboard, not GitHub.** The click opens the page at the PR's route
+  (#api/209; #my-prs/api/199 for a call or a merge of yours): its tab, the card scrolled to, its fold opened and lit
+  for a moment, also through a redraw: flat, a blue edge and a faint blue wash (the picked mockup's lit card; the
+  same light for the queue's rows and the panel's links). Open on GitHub stays on the card. The desktop app opens its
+  own window there (--card; the same one again shows without a reload); a plain notifier opens the running page's
+  address from its run file, and GitHub while no page runs (it stops after 15 min idle). A PR of yours named as
+  #api/199 goes to My PRs; a merged one lights its Merged line; any other not listed gets one line on its tab, "api
+  #209 is no longer open.", with its GitHub link, until you choose another tab. That line waits for cards read after
+  the click, and for a check that runs: a new PR's card comes with the check that told of it. A notification with no
+  PR (an error, an update) keeps its own target. The page grows about 3 KB (ui/cardfocus/): dashboard_bytes raised.
+  Why: the layouts investigation (2026-10-03): the click went to GitHub and skipped the app's verdict; the
+  maintainer (2026-10-08) picked it, then "yes" to the mockup's panel 1.
 
 ## How we build
 

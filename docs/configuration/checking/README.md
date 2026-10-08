@@ -51,7 +51,10 @@ Key `after_hours_interval`, default `3600` (1 h), in seconds. Rule: at least 1 m
 ### Notifications
 
 A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
-and once it has worked again for 10 min. Turn it off if you only want to look at the dashboard. A critical error
+and once it has worked again for 10 min. A click on a PR's notification opens the dashboard at its card, scrolled to
+and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Without
+the app, while the dashboard is not running, the click opens the PR on GitHub. An error's opens what it names. Turn
+it off if you only want to look at the dashboard. A critical error
 (nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
 
 Key `notifications`, default `true`.

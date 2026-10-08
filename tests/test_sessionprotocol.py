@@ -181,6 +181,7 @@ class Protocol(unittest.TestCase):
             self.assertEqual(notify.call_count, 1, "one notification")
             self.assertIn("API-12 has not answered f1 and f2 for 20 min.", notify.call_args[0][1])
             self.assertEqual(notify.call_args[1]["subtitle"], "#199 is stuck.")
+            self.assertEqual(notify.call_args[1]["card"], "api/199", "a click opens the PR's card in the dashboard")
         shown = self.owners()
         self.assertEqual((shown["f1"]["kind"], shown["f1"]["who"], shown["f1"]["acts"], shown["f1"]["ids"]),
                          ("stuck", "API-12", "stuck", ["f1", "f2"]))

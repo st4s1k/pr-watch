@@ -47,10 +47,15 @@ class MergeStep(unittest.TestCase):
         return json.loads(self.box.state_file(os.path.join("automerge", "tries.json")) or "{}")
 
     def test_an_approved_green_pr_into_main_is_merged_once_with_squash_said_in_activity(self):
+        with open(os.path.join(self.box.state, ".dashboard.json"), "w") as run:   # a page that stopped: its file stays
+            json.dump({"pid": 1, "url": "http://127.0.0.1:8123/?t=abc", "port": 8123, "token": "abc"}, run)
         self.cycle()
         self.assertEqual(self.merges(), [("pr merge 199", "squash", HEAD)], "squash by default, at the head it read")
         self.assertIn("api PR 199: merged #199 · squash", self.box.state_file("actions.log"))
         self.assertEqual(self.told(), ["api: merged #199 · squash"])
+        [note] = [n for n in self.box.notifications() if "merged #" in " ".join(n)]
+        self.assertEqual(note[note.index("-open") + 1], "https://github.com/acme/api/pull/199",
+                         "a run file of a page that stopped: GitHub")
         self.cycle()
         self.assertEqual(len(self.merges()), 1, "once: merged, it is no longer open")
         self.assertEqual(len(self.told()), 1)

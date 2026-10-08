@@ -5,7 +5,8 @@
 ![The dashboard in each theme: Light, GitHub Light, Ocean Breeze, Spring, Spring Night, Steampunk, GitHub Dark, Dark and Cosmic](docs/using/themes/themes.png)
 
 - **Watches** every repo you list, every minute (or only when you press **Check now**), even with no app open.
-- **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens it.
+- **Tells you** with a macOS notification when a PR is opened, pushed or answered; a click opens its card in the
+  dashboard, lit, with **Open on GitHub** one click away.
 - **Puts your turn first**: one list, **Your turn** on top, each card with its reason and how long ago its PR last
   moved; every band newest first.
 - **Shows the repo's own Stale main check** on a card (red, "the author must update the branch"), apart from CI; a

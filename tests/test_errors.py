@@ -316,7 +316,7 @@ class Notices(unittest.TestCase):
         record = self.report(0, fix_hint="It is tried again at the next check.", link="https://github.com/acme/api")
         [first] = self.sent()
         self.assertEqual(first, {"title": "Test watch", "text": self.FAILING, "url": "https://github.com/acme/api",
-                                 "group": f"pr-watch-error-{record['id']}", "subtitle": "Error · watcher"})
+                                 "card": None, "group": f"pr-watch-error-{record['id']}", "subtitle": "Error · watcher"})
         for minute in range(1, 70):
             self.report(minute)
         since = [prwatch.when(at(0), prwatch.parse_stamp(at(minute))) for minute in (30, 60)]   # as said when sent

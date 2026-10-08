@@ -108,8 +108,8 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 
 import background  # noqa: E402
 import cardread  # noqa: E402
-import codeswap  # noqa: E402
-import healthcheck  # noqa: E402
+import codeswap, healthcheck  # noqa: E402,E401
+from core import pagelink  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 import runlocks  # noqa: E402
@@ -147,14 +147,14 @@ def append(name, line):
         out.write(f"{now()} {' '.join(str(line).split())}\n")
 
 
-def notify(text, url=None, group=None, subtitle=None):
+def notify(text, url=None, group=None, subtitle=None, card=None):
     """Outside the working hours none: only a critical error notifies then (prwatch.notify_by_rule)."""
     if not prwatch.notifications_on(CONFIG, STATE) or prwatch.after_hours(CONFIG):
         return
     if dry_run:
         print(f"NOTIFY {text}" + (f" · {subtitle}" if subtitle else "") + (f" -> {url}" if url else ""))
         return
-    prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle)
+    prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle, card=card)
 
 
 RESOLVED = re.compile(r"(PR \d+) \(\d+ lines\): ([^\s,]+(?:, [^\s,]+)*) resolved "
@@ -234,7 +234,7 @@ def watch(repo, reported):
             append("events.log", entry)
         if not first_time:
             text, number = prwatch.short_event(repo["name"], line)
-            notify(text, url=prwatch.pr_url(repo, number) if number else None,
+            notify(text, url=number and prwatch.pr_url(repo, number), card=number and pagelink.card(repo["name"], number),
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
             # a background pass, now or when the working hours start; any other decision (over the size, the daily
             # limit, automatic review off) takes a waiting PR off the queue (its repo off: a Review now stays in line)

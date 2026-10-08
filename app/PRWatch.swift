@@ -9,10 +9,10 @@
 // in Info.plist (the app install.sh puts on the Desktop; PRWatchConfig is its config.json).
 //
 //   PR Watch                         the app
-//   PR Watch --notify --title T --message M [--subtitle S] [--url U] [--group G]
-//                                    one notification in the app's name, then exit (prwatch.notify runs it;
-//                                    exit 2: macOS has not asked yet, it falls back to the old way; exit 3: the
-//                                    person turned them off for the app, so nothing else sends it)
+//   PR Watch --notify --title T --message M [--subtitle S] [--url U] [--card C] [--group G]
+//                                    one notification in the app's name (a click opens the card C, api/209, else U),
+//                                    then exit (prwatch.notify runs it; exit 2: macOS has not asked yet, the old way;
+//                                    exit 3: the person turned them off for the app, so nothing else sends it)
 //   PR Watch --icon <file.png>       draws the app icon, 1024 px (bin/build-app.sh makes the .icns from it)
 //   PR Watch --relaunched shown|hidden   the app after an update swapped it (it relaunches itself): in the
 //                                    background, its window back only if it was open
@@ -143,7 +143,7 @@ func notifyOnce(_ args: [String]) -> Int32 {
     content.body = option("--message", in: args) ?? ""
     content.subtitle = option("--subtitle", in: args) ?? ""
     content.sound = .default
-    if let url = option("--url", in: args) { content.userInfo = ["url": url] }
+    content.userInfo = ["url": option("--url", in: args), "card": option("--card", in: args)].compactMapValues { $0 }
     let group = option("--group", in: args)
     if let group = group { content.threadIdentifier = group }
     // the same group replaces the older notification, as terminal-notifier's -group does
@@ -644,10 +644,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             parts.fragment = hash
             target = parts.url ?? base
         }
-        let here = web.url
-        if here == nil || here?.host != base.host || here?.port != base.port || hash != nil {
-            web.load(URLRequest(url: target))
-        }
+        let here = web.url                                // the same card or sheet again: it shows again, no reload
+        if hash != nil, here == target { web.evaluateJavaScript("dispatchEvent(new HashChangeEvent('hashchange'))") }
+        else if here == nil || here?.host != base.host || here?.port != base.port || hash != nil { web.load(URLRequest(url: target)) }
         whenPainted {                                     // no empty window: it comes up painted
             if activate {
                 self.window.makeKeyAndOrderFront(nil)
@@ -1100,9 +1099,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let link = response.notification.request.content.userInfo["url"] as? String
+        let info = response.notification.request.content.userInfo, card = info["card"] as? String, link = info["url"] as? String
         Task { @MainActor in
-            if let link = link, let url = URL(string: link) { NSWorkspace.shared.open(url) }   // the PR
+            if let card = card { self.leaveSetup { go in if go { self.show(hash: card, activate: true) } } }   // its PR's card
+            else if let link = link, let url = URL(string: link) { NSWorkspace.shared.open(url) }   // an error's link
             else { self.showDashboard(nil) }
             done()
         }

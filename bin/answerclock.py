@@ -32,7 +32,7 @@ import devtell  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 import threadreview  # noqa: E402
-from core import files  # noqa: E402
+from core import files, pagelink  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -92,7 +92,8 @@ def stuck(config, repo_name, number, side, ids, minutes, now):
     repo = next((one for one in config.get("repos") or [] if one.get("name") == repo_name), None)
     prwatch.notify_by_rule(config, f"{name_of(config, repo_name, number, side)} has not answered {items(ids)} for "
                            f"{minutes} min.", url=prwatch.pr_url(repo, number) if repo else None,
-                           group=f"stuck {repo_name}#{int(number)}", subtitle=f"#{int(number)} is stuck.", at=now)
+                           card=repo and pagelink.card(repo_name, number), group=f"stuck {repo_name}#{int(number)}",
+                           subtitle=f"#{int(number)} is stuck.", at=now)
 
 
 # ---------- the turn ----------

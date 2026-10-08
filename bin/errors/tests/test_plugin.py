@@ -93,7 +93,7 @@ class Plugin(unittest.TestCase):
         kit = self.kit()
         record = kit.report("watcher", "error", FAILED, repo="web")
         kit.report("watcher", "error", AGAIN, repo="web")
-        self.assertEqual(kit.messages, [{"text": FAILED, "url": None, "group": f"pr-watch-error-{record['id']}",
+        self.assertEqual(kit.messages, [{"text": FAILED, "url": None, "card": None, "group": f"pr-watch-error-{record['id']}",
                                          "subtitle": "Error · watcher", "critical": False,
                                          "at": kit.clock()}], "one notification for the stretch")
         kit.clock.move(minutes=31)

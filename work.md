@@ -37,6 +37,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    says it shows nothing ("Nothing visible") ships without a picture; a look item still needs one. Tests: this item's
    text ships with no picture; an item that names a mockup and shows a part is still refused.
 
+4. **A runner stopped by the usage limit waits until the limit resets, not a fixed 30 min.** *(S · bug)* On
+   2026-10-08 the queue runner's build stopped at 20:26 on "You've hit your session limit · resets 8:50pm
+   (Europe/Chisinau)" and said "the same item again in 30 min", so it started again at 20:56, 6 min after the reset;
+   the maintainer: "30 min?". Where: runner/ts/buildloop.ts LIMIT_WAIT (and doctor.ts LIMIT_WAIT, ship.ts's limited
+   stop), a fixed 1800 s. Expected: read the reset time from the limit's message (its clock time and zone, the next
+   such time from now), wait until one minute after it, and say "again at 20:51 (the limit resets 20:50)"; no time
+   in the message, or one more than 5 h away: 30 min as today. Tests: "resets 8:50pm (Europe/Chisinau)" at 20:26
+   waits until 20:51; a reset time past midnight; a message with no time waits 30 min.
+
 
 ## Done
 

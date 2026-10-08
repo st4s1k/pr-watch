@@ -1,12 +1,13 @@
 // A tools item from built to merged or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, merged under
 // the land lock, the item under Done with its first commit's words; runner files restart the runners and the item is
 // live once they did; one fix session for a failed check; parked after it, on a clash, on a session that asks; a main
-// that moved; a merge that waits for the live folder; a work.md being edited. The bash side:
+// that moved, with no new check when it gained only words; a merge that waits for the live folder; a work.md being
+// edited. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CUT_WAIT, EDIT_LOOK, fixPrompt, inTheWay, land, MERGE_LOOK, settleLive, summaryOf } from '../toolsland.ts'
+import { CUT_WAIT, EDIT_LOOK, fixPrompt, inTheWay, land, MERGE_LOOK, notesOnly, settleLive, summaryOf } from '../toolsland.ts'
 import { T, toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
@@ -125,6 +126,49 @@ test('main moved before the merge: checked again, then merged', async () => {
   await land(w, ITEM, BRANCH)
   assert.equal(w.steps.filter((s) => s === 'check').length, 2)
   assert.ok(w.steps.includes(`merge ${BRANCH}`))
+})
+
+test('main gained only work.md, specs or notes since the check passed: merged with no new check, said', async () => {
+  const w = toolsKit()
+  w.unders = [false]
+  w.since = ['work.md', 'specs/x.md', 'notes/y.md', 'mockups/z.html', 'runner/charter.md']
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.steps.filter((s) => s === 'check').length, 1)
+  assert.ok(w.steps.includes(`merge ${BRANCH}`))
+  assert.ok(w.said.includes('  no new check: since it passed, main gained only work.md, specs or notes'))
+})
+
+test('the first check and a check after a fix session always run, words only or not', async () => {
+  const first = toolsKit()
+  first.onMainNow = false
+  first.since = ['work.md']
+  await land(first, ITEM, BRANCH)
+  assert.equal(first.steps.filter((s) => s === 'check').length, 1)
+  const fixed = toolsKit()                          // passed; main gained code: failed; fixed: checked, words or not
+  fixed.checks = [true, false, true]
+  fixed.unders = [false]
+  fixed.sessions = [{ result: 'READY abc fix' }]
+  const since = [['runner/x.ts'], []]
+  fixed.changedSince = () => since.shift() ?? []
+  await land(fixed, ITEM, BRANCH)
+  assert.equal(fixed.steps.filter((s) => s === 'check').length, 3)
+  assert.equal(fixed.tasks.length, 1)
+})
+
+test('git failed to say what changed since the check passed: checked again', async () => {
+  const w = toolsKit()
+  w.unders = [false]
+  w.since = null
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.steps.filter((s) => s === 'check').length, 2)
+})
+
+test('words only: work.md, specs/, notes/, mockups/ and runner/charter.md; anything else is code', () => {
+  assert.ok(notesOnly(['work.md', 'specs/a.md', 'notes/b.md', 'mockups/c.png', 'runner/charter.md']))
+  assert.ok(notesOnly([]))
+  for (const f of ['runner/x.ts', 'devboard/work.md', 'work.md.bak', 'runner/charter.mdx', 'specsheet.md', 'README.md']) {
+    assert.ok(!notesOnly(['work.md', f]), f)
+  }
 })
 
 test('the Done line waits while work.md is being edited in the live folder, said once', async () => {

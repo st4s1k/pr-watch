@@ -5,7 +5,7 @@ a park under "Waiting for the maintainer" with its branch kept, a rebase on a ma
 files, a merge that waits for the live folder's own edits, work.md groomed, no node said. Each test runs the loop
 for one item: the fake claude presses STOP-tools as it runs. The parts on made-up worlds: runner/ts/tests/toolsloop and
 toolsland.test.mjs. Everything in a temp HOME: a made-up tools repo (its check.sh a fake that fails while a file
-BROKEN is there), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
+BROKEN is there, each run counted, main moved while it runs when a test says so), a fake claude first on PATH that follows a plan, a fake tmux that starts nothing. Never the live
 folder, its state/ or sessions/.
 
     /usr/bin/python3 -m unittest discover -s ~/Workspace/pr-watch-tools/devboard/tests -p 'test_*.py'
@@ -41,6 +41,12 @@ Intro.
 
 CHECK = """#!/bin/bash
 cd "$(dirname "$0")/.."
+echo checked >> "$HOME/checks"
+if [ -n "${MOVE_MAIN:-}" ] && [ ! -f "$HOME/moved" ]; then   # main gains $MOVE_MAIN while the first check runs: a
+  touch "$HOME/moved"; set -- $MOVE_MAIN                    # file changed, or "<from> <to>": a file moved
+  if [ $# = 2 ]; then mkdir -p "$TOOLS/$(dirname "$2")"; git -C "$TOOLS" mv "$1" "$2"; else echo "changed on main" >> "$TOOLS/$1"; git -C "$TOOLS" add -- "$1"; fi
+  git -C "$TOOLS" commit -q -m "Main moved"
+fi
 [ -f BROKEN ] && { echo "FAIL  tests"; echo "FAILED: tests"; exit 1; }
 echo "ALL BOARD CHECKS PASSED (fake)"
 """
@@ -204,6 +210,11 @@ class Home(unittest.TestCase):
         except OSError:
             return None
 
+    def checks(self):
+        """How many times check.sh ran."""
+        with open(os.path.join(self.home, "checks")) as f:
+            return len(f.read().splitlines())
+
     def calls(self):
         with open(self.env["CALLS"]) as f:
             return [json.loads(l) for l in f]
@@ -310,6 +321,30 @@ class Built(Loop):
         self.assertIn("[tools]   rebased on main", self.log())
         self.assertEqual(git(self.t, "log", "--format=%s", "-4", "main").splitlines(),
                          [f"work.md: First item. done ({git(self.t, 'rev-parse', '--short', 'main~1')})", "The item", "Main moved", "start"])
+
+    def test_main_gaining_only_work_md_after_the_check_passed_merges_with_no_new_check(self):
+        self.plan("build devboard/x.ts")
+        self.loop(MOVE_MAIN="work.md")
+        self.assertEqual(self.checks(), 1)
+        self.assertIn("[tools]   no new check: since it passed, main gained only work.md, specs or notes", self.log())
+        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
+        self.assertIn("changed on main", self.main_work())
+
+    def test_main_gaining_a_runner_file_after_the_check_passed_checks_again(self):
+        self.plan("build devboard/x.ts")
+        self.loop(MOVE_MAIN="runner/new.py")
+        self.assertEqual(self.checks(), 2)
+        self.assertNotIn("no new check", self.log())
+        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
+
+    def test_main_moving_a_code_file_into_notes_after_the_check_passed_checks_again(self):
+        write(os.path.join(self.t, "devboard", "old.ts"), "export const old = 1\n")
+        git(self.t, "add", "-A")
+        git(self.t, "commit", "-q", "-m", "old")
+        self.plan("build devboard/x.ts")
+        self.loop(MOVE_MAIN="devboard/old.ts notes/old.ts")
+        self.assertEqual(self.checks(), 2)                                                   # the code is gone from devboard/
+        self.assertEqual(git(self.t, "log", "--format=%s", "-3", "main").splitlines()[1:], ["The item", "Main moved"])
 
     def test_the_merge_waits_for_the_live_folders_own_edits_in_the_way_and_names_them(self):
         self.plan("build devboard/x.ts")

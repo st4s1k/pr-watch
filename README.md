@@ -239,7 +239,8 @@ the usage gate), work.md put in order (`groomTools`, its alone now), then the fi
 tools' main at `~/Workspace/pr-watch-tools.wt/runner` on branch `tools/<slug>` (the board's types copied in), one
 build session there (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or
 `PARKED`; then the runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that
-moved), one fix session when it fails, `git merge --ff-only` into main (held while the live folder's own edits are
+moved; after a passed check, a main that gained only work.md, specs/, notes/, mockups/ or runner/charter.md gets no
+new check), one fix session when it fails, `git merge --ff-only` into main (held while the live folder's own edits are
 in the way), the item under work.md's Done with its commit and the commit's paragraph (`runner/tools-work.py`), the
 worktree and branch gone. Still failing, a clash with main or a session that asks: the item goes under work.md's
 "Waiting for the maintainer", its branch kept. Runner files merged (run-queue.sh, runner/, board/, usage/, hooks/, and the board's reader and statefiles.ts, which

@@ -68,7 +68,7 @@ const pageShell = (() => {
 
   // Automatic review for all repos, on the Repos heading, in the column and the words of each repo's own switch (today's
   // count in its hover); the panel shows it as a row of its own
-  const autoAll = () => html`<label class="switch small" id="autoSw">
+  const autoAll = () => html`<label class="switch small wordsfirst" id="autoSw">
       <input type="checkbox" id="autoReview" aria-label="Automatic review"/><span class="track"></span><span><span class="swname">Auto review</span><${switchHelp.Circle}
         id="auto_review"/></span>
     </label>`;

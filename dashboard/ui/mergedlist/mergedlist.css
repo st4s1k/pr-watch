@@ -4,7 +4,7 @@
 @layer components {
   .band.mergedlist { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l);
     padding: var(--space-s) var(--space-s) var(--space-xs); container-type: inline-size; }
-  .band.mine > .band.mergedlist { margin-top: var(--space-m); }   /* yours: last in My PRs' band */
+  .band.mine > .band.mergedlist { margin: var(--space-m) var(--pad) var(--pad); }   /* yours: last in My PRs' band */
   .mergedlist .mhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-m);
     padding: 0 var(--space-xs) var(--space-xs); }
   .mergedlist .mhead h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }

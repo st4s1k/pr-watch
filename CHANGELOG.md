@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs as rows, each finding on one line
+- **Changed** My PRs is one surface with its heading inside. **Auto-rebase** shows its words, then its switch. The
+  flow of Review, Fix, Push and Merge sits under a faint line, with no box around it.
+- **Changed** Each PR of yours is a row, as on the other tabs. You see its title, the repo, number and size, a mark
+  with the state's words, and the time. A click on the row opens it.
+- **Changed** An opened row lists its open findings under **Open**, one line each. Each line shows the severity,
+  what is wrong, and where. A blue › with words opens the fix, the mark, **Copy as prompt** and the replies.
+- **Changed** The review's facts, its session and what was sent or pushed share one muted line. The buttons come
+  last, on one line. The review's stages show only while the review runs, as in Reviewing now.
+
 ## v1.122.15 · 2026-10-09
 
 ### A failing-checks pass reads a whole failed log from a file

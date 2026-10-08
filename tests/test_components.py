@@ -336,14 +336,14 @@ class Components(unittest.TestCase):
                                  f" anyOpen({{findings: [{{id: 'f1', mark: 'done'}}, {{id: 'f2', mark: ''}}]}})]"),
                          [False, False, False, True], "open: a finding not marked yet")
 
-    def test_a_cards_controls_are_in_one_bar_on_top_and_each_findings_two_on_one_row(self):
+    def test_a_cards_controls_are_in_one_bar_and_each_findings_two_on_one_row(self):
         """Item: "A PR card's controls in one bar on top; each finding's two on one row under it". The maintainer:
-        "buttons are all over the place", then "I'd like to see controls on top of the card". A card's buttons are in
-        one bar under its title and fact lines, above its findings: none on its title line, in a fact line or at its
-        foot. ⋯ holds the rare ones (Reopen terminal, Export); its menu floats over the card (its height stays), opens
-        upward near the window's bottom, stays open across a redraw, closes on Escape and on a click outside, and the
-        arrows move in it. Each finding: its text and fix first, then one row: who was told on the left, its mark and
-        Copy as prompt on the right."""
+        "buttons are all over the place"; then, on the card-structure mockup (2026-10-08), the buttons on the opened
+        row's last line. A My PRs card's buttons are in one bar under its findings and status lines: none on its
+        title line, in a status line or at its foot. ⋯ holds the rare ones (Reopen terminal, Export); its menu floats
+        over the card (its height stays), opens upward near the window's bottom, stays open across a redraw, closes on
+        Escape and on a click outside, and the arrows move in it. Each finding: its text first, then in its fold its
+        fix and one row: who was told on the left, its mark and Copy as prompt on the right."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""window.setMine = () => { const one = state.myPrs[0];
@@ -355,10 +355,12 @@ class Components(unittest.TestCase):
             tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
         card = "document.querySelector('.minecard')"
         self.assertEqual(page.js(f"(c => [c.classList.contains('open'), [...c.children].map(e => e.className.split(' ')[0])"
-                                 f".filter(n => ['byline', 'bgline', 'cardbar', 'findings', 'foot'].includes(n))])({card})"),
-                         [True, ["byline", "bgline", "cardbar", "findings", "foot"]],
-                         "the bar under the title and fact lines, above the findings")
-        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.byline button', '.bgline button', '.foot button']"
+                                 f".filter(n => ['mstatus', 'bgline', 'cardbar', 'findings', 'foot'].includes(n))])({card})"),
+                         [True, ["findings", "mstatus", "cardbar"]],
+                         "the bar last, under the findings and the one status line (mockups/card-structure)")
+        self.assertEqual(page.js(f"[...{card}.querySelector('.mstatus').children].map(e => e.className.split(' ')[0])"),
+                         ["mfacts", "bgline", "foot"], "the review's facts, its session, what starts the next review: one line")
+        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.mstatus button', '.bgline button', '.foot button']"
                                  f".map(sel => c.querySelectorAll(sel).length))({card})"), [0, 0, 0, 0],
                          "no button on the title line, in a fact line or at the foot")
         bar = f"{card}.querySelector('.cardbar')"
@@ -381,7 +383,7 @@ class Components(unittest.TestCase):
                          "first item (the Mac app's view does not focus a clicked button)")
         page.js("renderPrs(); 0")
         self.assertFalse(page.js(f"{menu}.hidden"), "a status read draws the cards again: the menu stays open")
-        page.js(f"{card}.querySelector('.byline').click(); 0")
+        page.js(f"{card}.querySelector('.mstatus').click(); 0")
         self.assertEqual(page.js(f"[{menu}.hidden, {more}.getAttribute('aria-expanded'), {card}.classList.contains('cbopen')]"),
                          [True, "false", False], "a click outside closes it")
         page.click(".minecard [data-cardmenu]")
@@ -406,6 +408,8 @@ class Components(unittest.TestCase):
                          [True, True], "near the window's bottom it opens upward")
         key("document.activeElement", "Escape")
         page.js("setMine(); 0")
+        page.click(".minecard details.ffold > summary")   # the finding's fold: its fix and its row
+        page.wait("document.querySelector('.minecard details.ffold').open")
         row = f"{card}.querySelector('#fside-' + state.myPrs[0].repo + '-' + state.myPrs[0].number + '-f1')"
         self.assertEqual(page.js(f"(r => [[...r.children].map(e => e.tagName.toLowerCase() + (e.dataset.copyId ? ':copy' : '')),"
                                  f" !!(r.closest('.finding').querySelector('.ftext').compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),"
@@ -909,6 +913,63 @@ class Components(unittest.TestCase):
         self.assertIsNone(page.js(f"setMine({json.dumps(dict(team, commits=None))}), {line}"), "not read yet: no line")
         self.assertEqual(page.errors(), [])
 
+    def test_a_pr_of_yours_is_a_row_and_each_finding_one_line_with_its_fold(self):
+        """Item: "One look across the app", part 3 (mockups/redesign-rows; the opened row: mockups/card-structure; the
+        maintainer, 2026-10-08, on a card: "invisible spoilers, a lot of information, no structure"). A PR of yours is
+        a row: its title, the repo, number and size under it (yours: no author), a mark by its state's colour with
+        the words under the state's, the time; its › is the row itself. Each finding is one line: its severity, what
+        is wrong, where; a blue › with words opens its fix, its row and its thread, and stays as you left it; one
+        that waits for your call is open, its box in view."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        top = ("(s => { const d = document.createElement('div'); d.innerHTML = mineRowUi.top(Object.assign({}, state.myPrs[0],"
+               " {number: 90, lines: 470, draft: true, author: 'me'}), s, {open: false, fact: '2nd', time: '5 min'});"
+               " const t = d.firstElementChild, mark = t.querySelector('.pstate'); return [t.className,"
+               " t.querySelector('.caret').getAttribute('aria-expanded'), t.querySelector('.caret').getAttribute('aria-label'),"
+               " mark.className, t.querySelector('.pwhat .byline').textContent, t.querySelector('.mwhen').textContent,"
+               " t.querySelector('.ptime').textContent]; })")
+        repo = page.js("state.myPrs[0].repo")
+        self.assertEqual(page.js(top + "({colour: 'amber', word: '2 findings'})"),
+                         ["top", "false", f"Open {repo} #90", "pstate m-you", f"{repo} #90 · 470 lines · draft", "2nd", "5 min"],
+                         "yours: no author; what it waits for under the state's words, the time at the right")
+        self.assertEqual([page.js(top + f"({{colour: '{c}', word: 'x'}})")[3] for c in ("red", "blue", "grey", "green")],
+                         ["pstate m-fix", "pstate m-run", "pstate m-idle", "pstate m-idle"], "the mark by the state's colour")
+        self.assertEqual(page.js(top + "({kind: 'reviewing', colour: 'amber', word: 'Paused'})")[3], "pstate m-run",
+                         "a paused review is still reviewing: its mark, amber, never the needs-you ring")
+        self.assertEqual(page.js("(d => (d.innerHTML = mineRowUi.rail([], {}, 'paused'), d.firstElementChild.className))"
+                                 "(document.createElement('div'))"), "minerail paused", "its bar amber and still")
+        pr = {"repo": "api", "number": 90, "url": "https://github.com/acme/api/pull/90",
+              "thread": {"threads": {"f1": [{"who": "API-12", "at": "2026-10-08T15:00:00Z", "parts": []},
+                                            {"who": "review", "at": "2026-10-08T15:02:00Z", "parts": []}]}},
+              "settle": {"findings": {"f3": {"kind": "call", "text": "your call", "review": "keep it", "session": "drop it"}}},
+              "review": {"head": "9000000", "findings": [
+                  {"id": "f2", "where": "description", "problem": "The target is per upload.", "fix": "Per batch.", "severity": "minor"},
+                  {"id": "f1", "file": "tests/upload/RetryTest.py", "line": 48, "problem": "The test never checks it.",
+                   "fix": "assert calls == 1", "severity": "critical", "link": "https://github.com/acme/api/blob/9000000/tests/upload/RetryTest.py#L48"},
+                  {"id": "f3", "file": "src/a.py", "line": 3, "problem": "Two fixes.", "severity": "minor"}]}}
+        drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = findingsUi.html({json.dumps(pr)});"
+                        " return [d.querySelector('.fopen').textContent, [...d.querySelectorAll('.finding')].map(f =>"
+                        " [f.querySelector('.fsev').textContent, f.querySelector('.fline').textContent, f.querySelector('.fline').title,"
+                        " f.querySelector('.ffold > summary').textContent, f.querySelector('.ffold').open, !!f.querySelector('.ffold .fside')])]; })()")
+        self.assertEqual(drawn, ["Open3", [
+            ["critical", "RetryTest.py :48", "tests/upload/RetryTest.py, line 48, on GitHub at the head reviewed",
+             "The finding, its fix and 2 replies", False, True],
+            ["minor", "description", "The PR on GitHub", "The finding and the suggested words", False, True],
+            ["minor", "a.py :3", "src/a.py, line 3, on GitHub at the head reviewed", "The finding", True, True]]],
+            "critical first; each fold says what it opens to; your call: open, its box in view")
+        redraw = f"(fd.innerHTML = findingsUi.html({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelector('.ffold').open)"
+        settle = "new Promise(done => setTimeout(() => done(0), 50))"   # its toggle event comes after the click's task
+        page.js(f"window.fd = document.createElement('div'); document.body.append(fd); fd.innerHTML = findingsUi.html({json.dumps(pr)});"
+                f" findingsUi.bind(fd); fd.querySelector('.ffold').open = true; {settle}")
+        self.assertTrue(page.js(redraw), "opened, it stays open through a redraw (each status read draws the cards again)")
+        page.js(f"fd.querySelector('.ffold').open = false; {settle}")
+        self.assertFalse(page.js(redraw), "folded again, it stays folded")
+        call = f"(fd.innerHTML = findingsUi.html({json.dumps(pr)}), findingsUi.bind(fd), fd.querySelectorAll('.ffold')[2].open)"
+        page.js(f"fd.querySelectorAll('.ffold')[2].open = false; {settle}")
+        self.assertFalse(page.js(call), "one waiting for your call, folded by you, stays folded")
+        page.js("fd.remove(); 0")
+        self.assertEqual(page.errors(), [])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the
@@ -1089,7 +1150,6 @@ class Components(unittest.TestCase):
         html = lambda pr, props: page.js(f"stageLine.html({json.dumps(pr)}, Object.assign({json.dumps(props)}, {helpers}))")  # noqa: E731
         self.assertEqual(html(dict(theirs, autoHandled=False), others), "", "its repo's switch off: no line")
         self.assertEqual(html(dict(pr, turn="me"), others), "", "others': no review here yet, nothing queued")
-        self.assertEqual(html(found, dict(mine, folded=True)), "", "the result folds away with the card")
         self.assertIn('class="now"', html(dict(queued, autoHandled=False), mine), "Review now's pass: its line")
         shown = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {{autoHandled: true,"
                         f" turn: 'me', queued: {json.dumps(queued['queued'])}}}); renderPrs();"

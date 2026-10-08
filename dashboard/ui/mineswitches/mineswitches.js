@@ -20,7 +20,7 @@ const mineSwitches = (() => {
   const locked = s => !!s.needs && !on(find(s.needs));
 
   const title = () => { const s = find("auto-rebase");
-    return `<label class="switch small" id="${s.ids[0]}"><input type="checkbox" id="${s.ids[1]}" data-switch="${s.action}"`
+    return `<label class="switch small wordsfirst" id="${s.ids[0]}"><input type="checkbox" id="${s.ids[1]}" data-switch="${s.action}"`
       + ` aria-label="${s.name}"${on(s) ? " checked" : ""}><span class="track"></span>`
       + `<span>${s.name}${switchHelp.circle(s.id)}</span></label>`; };
 

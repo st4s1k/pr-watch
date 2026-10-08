@@ -143,6 +143,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .switch.dim { opacity: .45; }
 .switch.dim input:checked + .track { background: var(--grey); box-shadow: var(--track-ring); }
 .switch.small { font-size: 12.5px; color: var(--muted); gap: 6px; }
+.switch.wordsfirst .track { order: 2; }                 /* its words, then the switch (look A); its click on the switch, */
+.switch.wordsfirst input { left: auto; right: 0; }      /* never on the words' ? */
 /* the menu-bar panel keeps the switch it was accepted with (2026-10-01); its own sizes are in index.html, pickmenu.css */
 body.panel .switch input { width: 38px; height: 22px; }
 body.panel .track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);

@@ -87,7 +87,7 @@ const teamUi = (() => {
     url: "https://github.com/acme/api/pull/12#discussion_r1", by: "lena", answered: false, mark: null,
     comments: [said(1, "lena", "This runs outside the transaction: a failed save leaves the order half written.")]}, more);
   const pr = list => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}});
-  function draw(el, {list}) { el.innerHTML = `<div class="card minecard open">${html(pr(list), stamp => stamp.slice(11, 16))}</div>`; }
+  function draw(el, {list}) { el.innerHTML = `<div class="band mine"><div class="card minecard open">${html(pr(list), stamp => stamp.slice(11, 16))}</div></div>`; }
   return Object.assign(part("teamcomments", {draw, frame: "fromreviewers-frame", states: {
     "one open comment": {list: [thread()]},
     "answered by you, outdated": {list: [thread({outdated: true, answered: true, replied: true, comments: [thread().comments[0], said(2, "me", "Moved it inside, see 4a1b2c3.", "15", true)]})]},

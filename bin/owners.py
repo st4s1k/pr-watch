@@ -23,7 +23,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import checktell  # noqa: E402
 import findingwords  # noqa: E402
+import selfreview  # noqa: E402
+from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 NOBODY = ("none", "ended", "not mine")                 # the telling line's states with no session to tell
@@ -42,6 +45,13 @@ def open_items(review, quiet=(), failing=()):
     found = [item for item in findingwords.open_findings(review) if str(item.get("id")) not in set(quiet)]
     return [str(item.get("id")) for item in sorted(found, key=lambda item: item.get("severity") != "critical")] \
         + [thread.check_id(name) for name in failing]
+
+
+def open_now(config, repo_name, number):
+    """open_items() of the PR now, as a set: its open findings (none marked or gone to you), its checks failing now."""
+    review = selfreview.read(config, repo_name, number) or {}
+    calm = settle.quiet(review.get("findings"), settle.of(config["state_dir"], repo_name, number))
+    return set(open_items(review, calm, checktell.failing_names(config, repo_name, number)))
 
 
 # ---------- each kind: its owner of an item, or None ----------

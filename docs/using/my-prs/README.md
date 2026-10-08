@@ -258,7 +258,9 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   is one: *"it reaches the review once its pass ends"*, *"nobody answers: …"* (with one warning in Errors), *"typed into
   its window but not sent: Open terminal and press Enter"*, and after 5 minutes *"the review's session runs but did not
   answer (busy): Open terminal shows it"*. *"noted, ready to push"* asks nothing: nobody waits. While a question waits,
-  the review's window stays open, its time open for questions counting from your session's last message.
+  the review's window stays open, its time open for questions counting from your session's last message. While the
+  review owes an answer on a finding still open, its window does not close at all. If it closed anyway (Claude Code
+  quit, the Mac slept), PR Watch reopens it at the next check with that question. A new pass answers it first.
 - **The review and your session settle each finding together; the better fix wins.** The review offers its best
   fix, checked to close the problem (its other instances, transactions at the same moment, retries, ordering, the
   ticket's promise); a fix that only narrows it is never offered as the fix, and a fallback (*"name it in the

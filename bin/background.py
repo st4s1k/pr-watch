@@ -172,6 +172,7 @@ import queueplace  # noqa: E402
 import readsnow  # noqa: E402
 import refs  # noqa: E402
 import reviewmodels  # noqa: E402
+import reviewowes  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 import selfdescribe  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -777,7 +778,8 @@ def start(config, repo, entry, where, now, session=None):
     flags, choice = reviewmodels.chosen(config, reviewmodels.kind_of(entry, private and kind, not private and latest(
         config, repo["name"], number)))                   # its kind's model and effort (Settings → Reviews)
     prompt = pass_kind.prompt(config, repo, number, session, name, own, private, limit, stay, here) if pass_kind \
-        else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) if private \
+        else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) \
+        + reviewowes.start_lines(config, repo["name"], number) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
     tools = pass_kind.allowed_tools(own, spelled, here) if pass_kind \
         else selfreview.allowed_tools(config, repo["name"], spelled, here, number) if private \
@@ -1748,9 +1750,9 @@ def touched(config, name, now=None):
 
 
 def settle_reopened(config, now):
-    """Closes each reopened session stay_open_minutes after its last input, or once Claude Code in it ended, and
-    removes its folder; the threads' turn first (threadcarry.due(): what your sessions and the reviews say). Returns
-    what to log."""
+    """Closes each reopened session stay_open_minutes after its last input (never while it owes your session an
+    answer), or once Claude Code in it ended, and removes its folder; the threads' turn first (threadcarry.due():
+    what your sessions and the reviews say). Returns what to log."""
     import threadcarry                                    # here, not at the top: it imports this module
     path, said = home(config, "reopened.json"), [(line, None) for line in threadcarry.due(config, now)]
     if not os.path.exists(path):
@@ -1768,14 +1770,9 @@ def settle_reopened(config, now):
                 del records[name]                         # one whose reopen died halfway
                 prwatch.write_json(path, records)
                 continue
-            try:
-                last = prwatch.parse_stamp(record.get("lastInput") or record["openedAt"])
-            except (KeyError, TypeError, ValueError, AttributeError):
-                last = None
-            if last and now < last + timedelta(minutes=stay) and alive(name):
-                continue
-            sessionhistory.ended(config, dict(record, tmux=name), f"its {stay} min open for questions are over"
-                                 if alive(name) else "its Claude Code ended", now)
+            if not (why := sessionend.reopened_why(config, record, alive(name), stay, now)):
+                continue                                  # it stays
+            sessionhistory.ended(config, dict(record, tmux=name), why, now)
             if server_of(name):
                 kill(name)
             del records[name]
@@ -1917,11 +1914,13 @@ def end(config, repo_name, number, by="the dashboard"):
         record = sessions.pop(name, None)
         if record is None:
             if close_reopened(config, reopened_name(repo_name, number), f"End session from {by}"):
+                reviewowes.left(config, repo_name, number, by)   # what it owed your session then: not asked again
                 return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"
         kill(name)
         save_sessions(config, sessions)
         sessionhistory.ended(config, record, f"{'End session' if record.get('passEndedAt') else 'Stop'} from {by}")
+    reviewowes.left(config, repo_name, number, by)        # what it owed your session then: not asked again
     refused(config, record)
     drop_copy(config, record)
     if record.get("passEndedAt"):

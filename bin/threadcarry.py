@@ -9,7 +9,8 @@ same for all its PRs (bin/ticketsession.py); the review's answer to a reply goes
 (bin/threadsender.py).
 
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
-  (Stop telling, a Send) or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
+  (Stop telling, a Send), a question a closed window of its review owed (bin/reviewowes.py: its session reopened)
+  or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
   a PR whose findings are all settled, with its Auto-push on, tells your side to push them in the PR's one commit
   (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
   Auto-fix on and nobody on its ticket gets its session started
@@ -43,6 +44,7 @@ import needsyou  # noqa: E402
 import presence  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
+import reviewowes  # noqa: E402
 import selfreview  # noqa: E402
 import teamcarry  # noqa: E402
 import threadreview  # noqa: E402
@@ -102,7 +104,9 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
             if repo_name is None or not claimable(entry, now):
                 continue
             auto = autofix.active(config, repo_name, number, fixing)
-            to_review = thread.due(entry, thread.REVIEW)[0] and not threadreview.busy(config, repo_name, number)
+            to_review = (thread.due(entry, thread.REVIEW)[0]   # or what a window owed when it ended
+                         or reviewowes.unheard(config, repo_name, number, entry, now)) \
+                and not threadreview.busy(config, repo_name, number)
             to_you = [] if held(tell) else thread.due(entry, thread.YOU)[0]
             owed = bool(to_review or to_you or tell.get("owed") or tell.get("findings"))
             told = (tell.get("told") or {}).get("session")
@@ -219,13 +223,17 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
 
 
 def review_side(config, repo_name, number, now, type_into=None):
-    """The messages for the review not given yet, unless a pass of the PR runs (it answers once it ends): given
-    (bin/threadreview.py), and why nobody took them kept for the card. Returns what to log."""
+    """The messages for the review not given yet, unless a pass of the PR runs (it answers once it ends), and before
+    them the questions a window of the review owed when it ended (bin/reviewowes.py): given (bin/threadreview.py), and
+    why nobody took them kept for the card. Returns what to log."""
     state_dir = config["state_dir"]
-    messages, end = thread.due(thread.of(state_dir, repo_name, number), thread.REVIEW)
-    if not messages or threadreview.busy(config, repo_name, number):
+    entry = thread.of(state_dir, repo_name, number)
+    (messages, end), owed = thread.due(entry, thread.REVIEW), reviewowes.unheard(config, repo_name, number, entry, now)
+    if not (messages or owed) or threadreview.busy(config, repo_name, number):
         return []
-    said, why = threadreview.give(config, repo_name, number, messages, now, type_into)
+    said, why = threadreview.give(config, repo_name, number, owed + messages, now, type_into)
+    if owed:
+        thread.asked_again(state_dir, repo_name, number, now)
     thread.given(state_dir, repo_name, number, thread.REVIEW, end)
     thread.nobody(state_dir, repo_name, number, why)
     return said

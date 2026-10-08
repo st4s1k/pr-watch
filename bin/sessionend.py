@@ -8,7 +8,9 @@ later; one with open findings stays open for questions as before and ends at the
 or marked, at once for a mark on its card (now()). It stays while someone has its window open (the dashboard's
 terminal, tmux attach: it ends at the turn after they leave) and while a question of your session waits for its
 answer; your session's last message to it counts as input (its time open for questions starts again), and one after
-it has ended reopens it with its memory (bin/threadreview.py). Other people's PRs and short passes keep
+it has ended reopens it with its memory (bin/threadreview.py). A window that owes your session an answer (a question
+on a finding open now: bin/reviewowes.py), its pass's or a reopened one, never closes for its time: only once it
+answered, or Claude Code in it ended (then PR Watch reopens it). Other people's PRs and short passes keep
 their time open for questions: a pass ready for your approval may be asked why. Every end of a finished pass's window
 goes into actions.log with its why (close_why(), ended()); one with nothing to answer is kept in
 <state_dir>/background/ended.json until its session is reopened, and its card says "session ended: nothing to
@@ -26,6 +28,7 @@ import passcard  # noqa: E402
 from filelock import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
+import reviewowes  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -80,11 +83,22 @@ def replied(config, record):
     return (prwatch.parse_stamp(max(asked)) if asked else None), bool(thread.waiting(dict(entry, log=since)))
 
 
+def owes(config, record):
+    """True while the private review in this window (its pass's or a reopened one) owes your session an answer
+    (bin/reviewowes.py): its time open for questions does not end it."""
+    return bool(record.get("private") and not shortpass.kind(record) and record.get("repo")
+                and reviewowes.owed(config, record["repo"], record["pr"]))
+
+
+def over(stay):
+    return f"its {stay} min open for questions are over"
+
+
 def close_why(config, record, name, server, up, now, tmux):
     """Why a finished pass's window (tmux `name`, on `server`; up: its Claude Code runs) closes in this turn, said in
     actions.log; "" while it stays open. Its time open for questions counts from its pass's end, or from your session's
-    last message to it (replied()); a question waiting for its answer keeps it from ending for nothing left. tmux:
-    background's one way to tmux."""
+    last message to it (replied()); a question waiting for its answer keeps it from ending for nothing left, and one it
+    owes (owes()) from ending for its time. tmux: background's one way to tmux."""
     if not up:
         return "its Claude Code ended" if server else "its window was closed"
     left = nothing_left(config, record)
@@ -92,9 +106,21 @@ def close_why(config, record, name, server, up, now, tmux):
     if left and not waits and not busy(config, record, name, server, tmux):
         return f"{NOTHING} ({left})"
     since = max(prwatch.parse_stamp(record["passEndedAt"]), last or prwatch.parse_stamp(record["passEndedAt"]))
-    if now >= since + timedelta(minutes=int(record["stay"])):
-        return f"its {record['stay']} min open for questions are over"
+    if now >= since + timedelta(minutes=int(record["stay"])) and not owes(config, record):
+        return over(record["stay"])
     return ""
+
+
+def reopened_why(config, record, up, stay, now):
+    """Why a reopened session's window (reopened.json's record; up: its Claude Code runs) closes in this turn, "" while
+    it stays: `stay` minutes after its last input, never while it owes your session an answer (owes())."""
+    if not up:
+        return "its Claude Code ended"
+    try:
+        last = prwatch.parse_stamp(record.get("lastInput") or record["openedAt"])
+    except (KeyError, TypeError, ValueError, AttributeError):
+        last = None
+    return "" if last and now < last + timedelta(minutes=stay) or owes(config, record) else over(stay)
 
 
 def finished(tag, what, name, record, why):

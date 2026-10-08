@@ -5,7 +5,9 @@ writes it at its end, and what an older version kept reads on.
 
     {"<repo>#<PR>": {"log": [message, …], "given": {"review": n, "you": n}, "giving": when a run took it,
                      "told": {finding id: when it went to your session}, "folders": [folder, …],
-                     "nobody": why the review does not have your session's last messages}}
+                     "nobody": why the review does not have your session's last messages,
+                     "askedAgain": when the questions a closed window of the review owed went to it again,
+                     "endedByYou": when you ended a window of the review that owed your session an answer}}
 
 A message: {"at", "from", "to", "ids", "text", "kind", "who"}, and "diff" when the reply command took one. from: YOU
 (the Claude session on the PR's branch), REVIEW (the session of its private review) or PR_WATCH; to: YOU or REVIEW;
@@ -137,6 +139,18 @@ def waiting(entry):
     return {one: message["at"] for one, message in last.items() if message.get("from") == YOU and asks(message["text"])}
 
 
+def questions(entry, ids, upto=None):
+    """Your session's replies to the review on these findings since the review last answered each, oldest first (what
+    waiting() waits on); upto: only those before that place in the log (given to the review already)."""
+    log, since = (entry.get("log") or [])[:upto], {str(one): [] for one in ids}
+    for place, message in enumerate(log):
+        if message.get("kind") == REPLY:
+            for one in set(message.get("ids") or []) & set(since):
+                mine = message.get("from") == YOU and message.get("to") == REVIEW
+                since[one] = since[one] + [place] if mine else []
+    return [log[place] for place in sorted({place for places in since.values() for place in places})]
+
+
 # ---------- what goes to each side ----------
 
 def due(entry, side):
@@ -202,6 +216,16 @@ def unanswered(entry):
                and message.get("from") == YOU]
     return {one: at for one, at in (entry.get("told") or {}).items()
             if not any(one in message.get("ids", []) and message["at"] >= at for message in replies)}
+
+
+def asked_again(state_dir, repo_name, number, at):
+    """The questions a closed window of the review owed went to the review again at `at` (bin/reviewowes.py)."""
+    change(state_dir, repo_name, number, lambda entry: entry.update(askedAgain=stamp(at)))
+
+
+def ended_by_you(state_dir, repo_name, number, at):
+    """You ended a window of the review at `at`: what it owed then is not asked again (bin/reviewowes.py)."""
+    change(state_dir, repo_name, number, lambda entry: entry.update(endedByYou=stamp(at)))
 
 
 def nobody(state_dir, repo_name, number, why):

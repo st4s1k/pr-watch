@@ -242,7 +242,67 @@ item says its size and kind after its title; a new item goes in by the same rule
 
 
 
-1. **One look across the app: each section one surface, PRs as rows, slim switches.** *(L · polish)* The maintainer
+1. **"What the review did" drops the rows that say only "ran a command".** *(S · behaviour)* The maintainer
+   (2026-10-08), asked whether such a row's Why should be empty or "no reason given": "no command given, no reason
+   given, then what's the informational value?", then "yes" to dropping them. A Bash call with no description and no
+   known pattern (bin/reviewactions.py act(): `return "check", "ran a command"`) is left out of the reviewing card's
+   table and of the lock's step table, the same as a refused call; every row with words stays, and a step left with
+   no rows shows as it does today for an empty step. Since the why hook (background.py why_refusal) these come only
+   from older passes and the hook's exempt commands. Tests: a pass with one undescribed command and one described:
+   only the described row; a step of only undescribed commands: no table rows, no Why column.
+   Confirmed: "yes" (2026-10-08, to: drop the "ran a command" rows; every row with words stays).
+2. **A notification opens its PR's card in the app, not GitHub.** *(S · behaviour)* The maintainer (2026-10-08) picked
+   it from the layouts investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Unanimous" 1), then "yes" to panel
+   1 of the mockup `~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png`. Today a PR notification's click opens GitHub (background.py ~1540,
+   prwatch.notify url=pr_url), which skips the app's verdict. Build: the click opens the dashboard at its PR
+   (the hash route the page already reads, index.html ~788-801: tab + flashWanted), the card scrolled to, lit and open
+   (what happened, verdict, open findings, Approve); "Open on GitHub" stays on the card, one click away. A notification
+   with no PR (errors, update) keeps its own target. The app's click handler (app/PRWatch.swift
+   userNotificationCenter didReceive) and the plain-notifier path both follow. Docs and the tour say it. Tests: a PR
+   notification's target is the dashboard's PR route; the page on that route opens, lights and scrolls to that card;
+   a notification for a PR no longer listed opens the dashboard on its tab with a "no longer open" line and the
+   GitHub link.
+   Confirmed: "yes" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png panel 1).
+3. **Each rule answers one question, how these PRs are reviewed, and the switches are the lowest rule of their kind.**
+   *(M · behaviour)* The maintainer (2026-10-08), on Settings' rules ("In ops, Auto review on" locked above "In ops,
+   PRs by anyone are Not reviewed"): "which takes priority", "the rule groups are inverted, shouldn't it be
+   consistent?", "how do I know the difference between autoreview off and ... are not reviewed", "you can see how it
+   may be confusing", "and the locked rules will be at the bottom at lower priority?", then "ok" to the mockup
+   `~/Workspace/pr-watch-tools/mockups/rules-defaults/rules-defaults.png` (variant A: the word is a plain select, as
+   every rule word today; nothing expands). Today a switch that is on sets nothing (bin/prsettings.py matching() adds
+   the switch layer only when off, "above that repo's rules"), so the list's top line loses, and Auto review and the
+   review level read alike. Build:
+   - One question per rule, four answers: Full review (PR Watch starts it by itself) · Comments only · Only when you
+   ask (no automatic review; Review now runs a full review) · Not reviewed (never, not even Review now). "Only when
+   you ask" replaces Auto review off; AUTO follows from the answer.
+   - A repo's switch is that repo's default: its locked line at the bottom of Each repo ("In …, PRs get Full
+   review" on, "In trading, PRs are reviewed only when you ask" off, "Repos switch on/off" on the right), below every
+   rule you wrote; your rules on that repo win, on or off. The Automatic review switch and Settings › Reviews are one
+   locked Everyone line, the very last ("PRs get Full review · approval manual · conflicts suggested").
+   - A locked line that never decides says so in amber ("the rule above wins for every ops PR"); the Save check's other
+   findings as today. Higher wins everywhere, as the list shows.
+   - config: "only when you ask" is a review_level value; old configs read as before (a repo's auto_review false =
+   its default "ask"; the global switch off = Everyone "ask"); rules keep their words.
+   Changes settled rules (DECISIONS.md, rewrite with these words): "Settings resolve per repo and author" (the switch
+   off no longer above that repo's rules) and "The rules are four groups" (the built-in rules at the bottom of their
+   group). Docs, tour and the Rules help say the four answers. Tests: a repo off with a repo rule giving Full review:
+   reviewed by itself; a repo on with Not reviewed: not reviewed and Review now refuses; Only when you ask: no
+   automatic pass, Review now runs a full one; the locked lines sit last in their group; the amber note on a switch
+   every PR of its repo overrides; an old config resolves as before except that pair.
+   Confirmed: "ok" (2026-10-08, to: mockups/rules-defaults variant A, the switches as the lowest rule of their kind).
+4. **Next: one PR at a time, from a Next button on the lit card.** *(M · feature)* The maintainer (2026-10-08) picked it
+   from the layouts investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Unanimous" 2), then "yes" to panel 2
+   of the mockup `~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png`. No new view: the same card, one at a time. Build: the lit card shows "<n> of <total> · then
+   Your turn" and a Next › button beside its actions (Approve / Review now / Skip / Open on GitHub, as fits the
+   card). The order: Ready for your approval, then Your turn, oldest first, counted when the round starts. Next or
+   Skip moves the light to the next card (scrolled to, opened; the previous one closes); Skip leaves the PR as it is.
+   After the last: a "Nothing left" frame, "<n> of <n>: <a> approved, <r> reviewed, <s> skipped. The skipped ones stay
+   in Your turn.", and "Back to the list". A PR that leaves the list mid-round is passed over; one that arrives joins
+   the end. Starts from the first card of Ready (or Your turn) by a Next on it, and from a notification's lit card.
+   Docs and the tour say it. Tests: the order across both bands; Skip changes nothing on GitHub; the count line; the
+   end frame's numbers; a PR merged mid-round is passed over.
+   Confirmed: "yes" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png panel 2).
+5. **One look across the app: each section one surface, PRs as rows, slim switches.** *(L · polish)* The maintainer
    (2026-10-08): "my PRs header should be a whole app style consistency redesign", then of two mockups "I'd go with A".
    Every page and panel takes the look of `~/Workspace/pr-watch-tools/mockups/redesign-rows/redesign-rows.png`: a
    section is one surface with its sentence-case heading inside; PRs are rows (title, a state mark with its words,
@@ -251,8 +311,28 @@ item says its size and kind after its title; a new item goes in by the same rule
    tokens differ per theme, every other shade a color-mix() of them. Same words and features; the menu-bar panel
    stays as accepted. Flat, no 3D (the maintainer: "3d is too oldschool"): no shadows, lifted cards or top lights. Replaces "PR Watch takes the dev board's look" (its flat parts kept, see the spec) and the held "My PRs' header looks like its mockup". Spec:
    `~/Workspace/pr-watch-tools/specs/applook-rows.md`.
+   An opened My PRs row is part of it (the maintainer, 2026-10-08, on #90's card: "invisible spoilers, a lot of
+   information, no structure", then "consolidate card structure with other UI work in the queue, make sure you're on
+   the same page"): build it to `~/Workspace/pr-watch-tools/mockups/card-structure/card-structure.png` (look A's
+   CSS plus its own, same folder): the closed row's state words say what it waits for and on whom; opened, one
+   muted sentence, the session line with "Tell another session…", "Open N" one line per finding with its owner
+   line (from "Review and dev sessions follow one protocol"), each fold a blue › with words saying what opens,
+   nothing grey clickable, "Done" one line, one muted status line, then the PR's Auto-fix and Auto-push (slim
+   switches), Review now, Copy all as prompt and ···. The five-step line shows only while a review runs, as
+   Reviewing now's bar. No coloured left bar. Add it to specs/applook-rows.md point 9.
    Confirmed: "I'd go with A" (2026-10-08, to mockups/redesign-rows).
-2. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
+6. **Long bands fold to one-line rows by themselves.** *(M · feature)* The maintainer (2026-10-08) picked it from the
+   layouts investigation (~/Workspace/pr-watch-tools/specs/layouts.md, "Unanimous" 3), then "yes" to panel 3 of the
+   mockup `~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png` (right side). Builds on the one-look item (rows on one surface): after it ships. Build: Your turn and
+   Ready for your approval keep their two-line rows. Reviewing, Author's turn and Quiet show one line per PR (title,
+   repo #, state, time) when the band has many PRs or the window is narrow; a click opens the card. Each band folds
+   at its heading (blue caret, a "Fold" link on the right; folded: the count, a short "nothing needs you" where true,
+   "Show <n>") and stays as you left it across reloads. No density switch. Docs and the tour say it. Tests: a band
+   over the limit shows one-line rows; Your turn never does; a fold survives a reload; a click on a one-line row
+   opens its card.
+   Confirmed: "yes" (2026-10-08, to: ~/Workspace/pr-watch-tools/mockups/layouts-picked/layouts-picked.png panel 3, right side).
+   Pinned: after "One look across the app: each section one surface, PRs as rows, slim switches."
+7. **Move-out: health into a plugin.** *(S · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Health (the health check, bin/claudelogin.py, presence.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -262,7 +342,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-3. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+8. **Move-out: my PRs into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Your PRs' private reviews and Auto-fix (bin/selfreview.py, selfstart.py, selfrecheck.py, selfcriteria.py, selfdescribe.py, selfcarry.py, passfound.py, behind.py, autofix.py, localreview.py, dashboard/mine.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -272,7 +352,7 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-4. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+9. **Move-out: rebase into a plugin.** *(M · feature)* The plugin architecture's next step (spec
    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
    development speed, remove coupling, independent components can be tested and developed independently and in
    parallel", "yes to all"). Auto-rebase and conflicts (bin/rebase.py, rebasenow.py, rebasestack.py, localbranch.py, rangediff.py, pushcarry.py, conflicts.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -282,57 +362,57 @@ item says its size and kind after its title; a new item goes in by the same rule
    docs and suite stay green; the item says how long its tests take.
    Confirmed: "yes to all" (2026-10-06).
 
-5. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+10. **Move-out: cards into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). The cards' read of GitHub (bin/cardread.py, authors.py, ticketkey.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-6. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+11. **Move-out: settings into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Settings, rules and switches (bin/listrules.py, switchhelp.py, the settings parts of setup.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-7. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+12. **Move-out: updates into a plugin.** *(M · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). Updates (bin/update.py, ghreleases.py, jobfiles.py, jobwait.py, skillsync.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-8. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+13. **Move-out: reviews into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). The background reviews (bin/background.py, review-status.py, passloop.py, passcard.py, passmark.py, reviewsteps.py, reviewactions.py, readsnow.py, startsoon.py, switchoff.py, sessionend.py, rogue.py, sessionhistory.py, sessionmemory.py, reviewmodels.py) becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-9. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
-   `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
-   development speed, remove coupling, independent components can be tested and developed independently and in
-   parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
-   takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
-   no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
-   pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
-   docs and suite stay green; the item says how long its tests take.
-   Confirmed: "yes to all" (2026-10-06).
+14. **Move-out: the watcher into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+    `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
+    development speed, remove coupling, independent components can be tested and developed independently and in
+    parallel", "yes to all"). The watcher (bin/pr-watchd.py, watch-prs.py): its cycle becomes the host's check hook, its parts the features' becomes one feature folder: its api.py (few public functions, typed), README (what it
+    takes, what it gives, the state files it owns), its hooks on the host, and its own tests on the test kit (seconds,
+    no install, no Chrome). Its contract gets type hints checked by pyright in the tests (the first move-out sets
+    pyright up, on this Mac only, never shipped). The big files shrink by what moves. No visible change; the tour,
+    docs and suite stay green; the item says how long its tests take.
+    Confirmed: "yes to all" (2026-10-06).
 
-10. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+15. **Move-out: the server's routes into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/server.py: each feature's routes in its folder (routes.py), the server a router that mounts them becomes one feature folder: its api.py (few public functions, typed), README (what it
@@ -342,7 +422,7 @@ item says its size and kind after its title; a new item goes in by the same rule
     docs and suite stay green; the item says how long its tests take.
     Confirmed: "yes to all" (2026-10-06).
 
-11. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
+16. **Move-out: the dashboard's pages into a plugin.** *(L · feature)* The plugin architecture's next step (spec
     `~/Workspace/pr-watch-tools/specs/plugin-architecture.md`; the maintainer, 2026-10-06: "my goal is to improve
     development speed, remove coupling, independent components can be tested and developed independently and in
     parallel", "yes to all"). dashboard/index.html: a shell; each feature's components under dashboard/ui/<feature>/, typed with JSDoc that tsc checks in the tests (no build step) becomes one feature folder: its api.py (few public functions, typed), README (what it

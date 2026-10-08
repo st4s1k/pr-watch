@@ -186,6 +186,8 @@ reports. Order: size ascending; a new item goes after the ones of its size.
     approval) wherever their menu comes out narrower than a choice. Tests: a picker with a 22-letter login opens a list
     that shows it whole; closed, the word keeps its width; a phone-width row caps the list at the row.
 
+39. **test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small fails on v1.120.5.** *(S · bug)* Found by the tests job, the full suite on release v1.120.5 (2026-10-08 21:06), and it fails alone too. First error: AssertionError: 'bin/devtell.py' not found in {'app/PRWatch.swift': 1…. Alone: `tests/run.sh test_architecture.Ratchet.test_the_big_files_only_shrink_and_a_new_file_stays_small`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

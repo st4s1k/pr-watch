@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.122.11 · 2026-10-08
 
 ### Buttons show the arrow again, not the hand
 - **Fixed** Buttons show the arrow again, not the hand, as in a Mac app. This is in the merged list's "more" fold,

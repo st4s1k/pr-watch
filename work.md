@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The check that changed files still parse can never stall a runner.** *(S · bug)* Found by the pr-watch-dev session (2026-10-08): the
-   bug runner's ship of 3cf1224 hung at 2026-10-07 22:08 in the parse check of tests/test_pages.py (677 KB passed on
-   stdin by spawnSync, runner/ts/shipworld.mjs `parse`). Python waited on stdin while node held the pipe, both idle,
-   so the bug lane shipped nothing for hours and the runners' restart waited behind it. The same check by hand
-   passes in 0.1 s, so the stall is rare. Fix: write the text to a temp file and parse that file (Python reads the
-   path, `bash -n <file>`), with a 60 s timeout on each spawnSync. A timeout is not a syntax error: check that file
-   once more, and on a second timeout stop the ship with "the parse check timed out on <file>" in queue.log, with
-   no fix session. Tests: a parser that sleeps past the timeout ends the check with that line; a 700 KB file parses.
-2. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
+1. **A build that changes the look matches its accepted mockup before it commits.** *(S · behaviour)* The maintainer
    (2026-10-08): "the styles don't match ... are you using a different style for the mockup? I like the mockup style
    it's cleaner, more modern". The My PRs header shipped with the app's older parts (the big switch, flat green,
    full-strength glow, words wrapping) instead of the accepted mockup's values. runner/prompt.md: an item that names a
@@ -28,7 +20,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    goes in the commit. The review subagent gets both pictures and fails a visible difference. Tests: the prompt names
    the step; an item with a mockup path and no side-by-side picture in its commit is refused by ship.py.
    Confirmed: "yes" (2026-10-08).
-3. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
+2. **A change to work.md, specs or notes on the tools' main does not restart a build's check.** *(S · behaviour)*
    Found by the pr-watch-dev session (2026-10-08): "Release notes are written to the writing-std skill" passed its
    check five times from 02:03 to 02:17, because each queue or spec commit on main made the tools runner rebase and
    check again. Fix: when the commits main gained touch only work.md, specs/, notes/, mockups/ or runner/charter.md,
@@ -350,3 +342,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   too, then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays for a runner that stopped. Spec:
   specs/watchdog.md. The board reloads by itself; the watchdog goes live at once at run-queue.sh restart and from then
   on restarts itself when its code changes; the runners' sessions get the charter at the runners' restart.
+- **The check that changed files still parse can never stall a runner.** *(S · bug)* 0170ae3: The parse check before a
+  ship now writes each changed script to a temp file and parses that file, with nothing piped between node and the
+  parser, and kills a parser still running after 60 s. Its git reads of the changed files stop after 60 s too. A file
+  that timed out is checked once more; a second timeout stops the ship with "the parse check timed out on <file>" in
+  queue.log and no fix session, so the watchdog's doctor looks. A real syntax error goes on as before. Tests: a parser
+  and a git read that sleep past the timeout, the check and the ship on a second timeout, a 700 KB Python file and shell
+  script that parse. Live at the runners' restart.

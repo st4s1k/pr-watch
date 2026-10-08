@@ -105,7 +105,7 @@ from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lo
                              is_lock)
 from reviewdecision import by_time, decisive_of  # noqa: E402,F401
 from prsettings import (LEVEL_NAMES, LEVELS, ON_BY_DEFAULT, RULE_KEYS, RULE_SWITCHES,  # noqa: E402,F401
-                        SWITCH_WORDS, pr_settings, rule_author, rule_repo)
+                        SWITCH_WORDS, anyone_on, auto_off, pr_settings, rule_rank, rule_repo)
 import runlocks, switches  # noqa: E402,E401
 import automerge.api as automerge_api, errors.api as errors_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
@@ -1862,14 +1862,14 @@ def working_hours(config, now=None):
             "active": active, "text": text}
 
 
-def review_decision(config, repo, lines, done_today=None, now=None, hours=True):
-    """(auto, text) for one event: ("auto") or ("notify only (<reason>)"). Nothing is counted here. hours False:
-    a Review now, which the working hours never hold."""
+def review_decision(config, repo, lines, done_today=None, now=None, hours=True, author=None):
+    """(auto, text) for one event of a PR by `author`: ("auto") or ("notify only (<reason>)"). Nothing is counted
+    here. The switches are rules (auto_off()): "off" or "repo off" when one decides. hours False: a Review now, which
+    the working hours never hold."""
     settings = config["auto_review"]
-    if not settings.get("enabled", True):
-        return False, "notify only (off)"
-    if not repo.get("auto_review", True):
-        return False, "notify only (repo off)"
+    off = auto_off(config, repo, author)
+    if off:
+        return False, f"notify only ({off})"
     window = working_hours(config, now)
     if hours and not window["active"]:
         return False, f"{OUTSIDE}{window['window']})"
@@ -1886,8 +1886,8 @@ def review_decision(config, repo, lines, done_today=None, now=None, hours=True):
 
 def auto_review_line(config):
     settings = config["auto_review"]
-    if not settings.get("enabled", True):
-        return "Automatic review: off (events only notify you)"
+    if not settings.get("enabled", True):               # a rule may still turn it on for some (prsettings.anyone_on)
+        return f"Automatic review: off (events only notify you{'; a rule turns it on for some authors' if anyone_on(config) else ''})"
     hours = working_hours(config)
     window = hours["text"] if hours["window"] in ("all day", "always") else f"{hours['window']} ({hours['text']})"
     parts = ["Automatic review: on", window]

@@ -334,7 +334,7 @@ try:
         page.open(f"{url}&theme={THEME}#settings/repos")
         page.wait(opened % "repos")
         page.click("#addRule")
-        page.js("(() => { const line = document.querySelector('#ruleRows .ruleline:last-child'),"
+        page.js("(() => { const line = document.querySelector('#ruleRows .rr-new .ruleline:last-child'),"
                 " set = (q, value) => { const el = line.querySelector(`[data-q=\"${q}\"]`); el.value = value;"
                 " el.dispatchEvent(new Event('change', {bubbles: true})); el.dispatchEvent(new Event('input', {bubbles: true})); };"
                 " set('repo', 'web'); set('who', 'pixel-lee'); set('review_level', 'none'); return true; })()")

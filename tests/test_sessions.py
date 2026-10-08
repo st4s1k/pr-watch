@@ -836,26 +836,27 @@ class ReviewLevels(unittest.TestCase):
             {"author": "lena", "review_level": "none"},                               # author
             {"repo": "api", "review_level": "comments", "auto_approve": True},        # repo, below it in the list
             {"repo": "acme/api", "group": "dotnet", "review_level": "full"},          # repo + group
-            {"group": "dotnet", "review_level": "comments"},                          # author (a group), later: wins
+            {"group": "dotnet", "review_level": "comments"},                          # a group, later: a login still wins
             {"group": "nobody", "review_level": "none"}]}                             # a group that is not there
         api, web = ({"repo": f"acme/{name}", "name": name, "host": "github.com"} for name in ("api", "web"))
         settings = prwatch.pr_settings
         self.assertEqual(settings(config, api, "LENA")["review_level"], "full", "repo + author beats every other")
         self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api",
                                                                 "suggest_conflicts": "global",
-                                                                "investigate_checks": "global"})
-        self.assertEqual(settings(config, web, "lena")["review_level"], "comments", "the later author rule wins")
-        self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "dotnet")
+                                                                "investigate_checks": "global", "auto_review": "api · dotnet"})
+        self.assertEqual(settings(config, web, "lena")["review_level"], "none", "a login's rule beats a group's, also a later one")
+        self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "lena")
+        self.assertEqual(settings(config, web, "mia")["why"]["review_level"], "dotnet")
         self.assertEqual(settings(config, api, "james")["review_level"], "comments", "a repo rule beats the global one")
         self.assertTrue(settings(config, api, "james")["auto_approve"])
         self.assertEqual(settings(config, web, "james"), {"review_level": "full", "auto_approve": False,
-                                                          "suggest_conflicts": True, "investigate_checks": True,
+                                                          "suggest_conflicts": True, "investigate_checks": True, "auto_review": True,
                                                           "why": {"review_level": "global", "auto_approve": "global",
                                                                   "suggest_conflicts": "global",
-                                                                  "investigate_checks": "global"}})
+                                                                  "investigate_checks": "global", "auto_review": "global"}})
         self.assertEqual(settings(dict(config, rules=[]), dict(web, review_level="none"), "james")["why"],
                          {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global",
-                          "investigate_checks": "global"},
+                          "investigate_checks": "global", "auto_review": "global"},
                          "a repo's own key is its repo layer")
         self.assertEqual(settings({}, web, "james")["review_level"], "full", "a config without the keys: as before")
 

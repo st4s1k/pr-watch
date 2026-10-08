@@ -74,10 +74,12 @@ def review_rules(raw):
             return groups, rules, (field, say("group_login", name, bad[0]) if bad else say("group_empty", name))
         groups[name] = list(dict.fromkeys(logins))
     given_rules = raw.get("rules") if isinstance(raw.get("rules"), list) else []
+    shown = sorted(range(len(given_rules)), key=lambda at: (-prwatch.rule_rank(given_rules[at])   # Settings' order: the
+                                                            if isinstance(given_rules[at], dict) else 0, -at))   # most specific on top, the later higher
     for index, rule in enumerate(given_rules):
         rule = rule if isinstance(rule, dict) else {}
         cleaned = {key: str(rule[key]).strip() for key in ("repo", "author", "group") if str(rule.get(key) or "").strip()}
-        field, number = f"rules.{index}", index + 1
+        field, number = f"rules.{index}", shown.index(index) + 1   # its number as Settings shows it
         if "author" in cleaned and "group" in cleaned:
             return groups, rules, (field, say("rule_both", number))
         if "group" in cleaned and cleaned["group"] not in groups:

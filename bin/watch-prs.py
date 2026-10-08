@@ -1275,7 +1275,7 @@ def main():
     elif sys.argv[1] == "waiting":
         lines = waiting(config)
         hours = prwatch.working_hours(config)
-        paused = config["auto_review"].get("enabled", True) and not hours["active"]   # off: the hook says so
+        paused = prwatch.anyone_on(config) and not hours["active"]   # off (no rule turns one on): the hook says so
         if lines:
             print("\n".join([PAUSED.format(**hours) if paused else WAITING] + lines))
     else:

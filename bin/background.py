@@ -152,6 +152,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import autotakes  # noqa: E402
 import claudelogin  # noqa: E402
 from filelock import locked  # noqa: E402
 import fullreview  # noqa: E402
@@ -261,10 +262,9 @@ def skill_file():
 
 def active(config):
     """(True, None) while the watcher starts review sessions itself, else (False, why)."""
-    settings = config["auto_review"]
-    if not settings.get("enabled", True):
+    if not prwatch.anyone_on(config):                    # the switch off and no rule turns a PR back on
         return False, "automatic review is off"
-    if not settings.get("background", True):
+    if not config["auto_review"].get("background", True):
         return False, "background sessions are off"
     for name, what in (("tmux", "tmux"), ("claude", "Claude Code")):
         if not tool(name):
@@ -549,16 +549,15 @@ def settle_waits(config, now, fresh):
 
 
 def start_decision(config, repo, entry, now):
-    """"start", "wait" (outside the working hours, unless you asked for it with Review now) or "drop" (automatic
-    review is off for its repo, unless you asked for it with Review now; or a PR that waited for the hours is over
-    the size or daily limit now: it was notified)."""
+    """"start", "wait" (outside the working hours, but a Review now) or "drop" (a switch off decides for its author:
+    autotakes.off(); or a PR that waited for the hours is over the size or daily limit now: it was notified)."""
     local, asked = now.astimezone(), entry.get("asked")      # Review now: you asked for it, the hours never hold it
     if entry.get("why") == "auto":
-        if not repo.get("auto_review", True) and not asked:
+        if autotakes.off(config, repo, entry):           # its author's rules: a switch off decides
             return "drop"
         return "start" if asked or prwatch.working_hours(config, local)["active"] else "wait"
-    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if asked else repo,
-                                         entry.get("lines"), now=local, hours=not asked)
+    auto, text = prwatch.review_decision(config, dict(repo, auto_review=True) if asked else repo, entry.get("lines"),
+                                         now=local, hours=not asked, author=autotakes.author(config, repo, entry))
     return "start" if auto else "wait" if text.startswith(prwatch.OUTSIDE) else "drop"
 
 
@@ -1140,8 +1139,8 @@ def switched_off(config, repo, entry, now):
     on, why = active(config)
     if not on:
         return why + (switchoff.since(config, "auto_review.enabled") if why == "automatic review is off" else "")
-    if not repo.get("auto_review", True) and not entry.get("asked"):
-        return f"Auto review is off for {repo['name']}" + switchoff.since(config, f"repos.{repo['name']}.auto_review")
+    if autotakes.off(config, repo, entry):                # its author's rules: a switch off decides
+        return autotakes.reason(config, repo, entry)
     if minereview.stopped(config, entry):
         return minereview.OFF + switchoff.since(config, minereview.KEY)
     if prwatch.off_state(config) or (
@@ -1199,8 +1198,7 @@ def started_again(config, failing, key):
 def lacking(config):
     """While automatic review and background sessions are on: tmux, Claude Code or the pr-review skill missing is in
     errors.log (the Errors panel), at each cycle; marked recovered once it is there, or the sessions are off."""
-    settings = config["auto_review"]
-    wanted = settings.get("enabled", True) and settings.get("background", True)
+    wanted = prwatch.anyone_on(config) and config["auto_review"].get("background", True)
     why = active(config)[1]
     for missing, hint in MISSING.items():
         message = f"Background reviews cannot start: {missing}"
@@ -1260,11 +1258,9 @@ def take_next(config, needs, now, pick=True, skip=(), said=None, full=(), folder
                 decision = start_decision(config, repo, entry, now)
                 if decision == "drop":
                     entries.remove(entry)
-                    if entry.get("why") == "auto":            # its repo's Auto review is off
-                        name = repo["name"]
-                        since = switchoff.since(config, f"repos.{name}.auto_review")
-                        said.append((f"{name} PR {entry['pr']}: background review not started: Auto review is off "
-                                     f"for {name}{since}", None))
+                    if entry.get("why") == "auto":            # a switch off decides for its author
+                        said.append((f"{repo['name']} PR {entry['pr']}: background review not started: "
+                                     f"{autotakes.reason(config, repo, entry)}", None))
                 if decision == "start" and (repo["name"], entry["pr"]) not in claims:   # claimed: reviewed by hand
                     picked = (repo, entry)
                     break
@@ -2005,8 +2001,9 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
             return True, f"{short} is queued already", False
         if waiting and waiting.get("why") == "auto":
             return hurried(waiting)
-        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)   # you asked:
-        if not auto:                                                                    # its repo's switch does not count
+        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False,   # you asked: its
+                                             author=pr["author"]["login"])                # repo's switch does not count
+        if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto", asked=True, full=True)
         prwatch.count_auto(config)
@@ -2064,7 +2061,7 @@ def review_mine(config, repo, number, by="the dashboard", turn=None):
         if waiting and (in_line(waiting, hours) or waiting.get("why") == "auto"):
             hurry(config, repo, number)
             return (True, *queueplace.next_start(config, key, short, first))
-        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False)
+        auto, text = prwatch.review_decision(config, dict(repo, auto_review=True), lines, hours=False, author=repo["me"])
         if not auto:
             return False, f"{short}: no review: {why_not(config, repo, lines, text)}", False
         queue(config, repo, number, lines, "auto", asked=True, private=True, full=True)
@@ -2259,8 +2256,8 @@ def listing(config):
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
-        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and (repo.get("auto_review", True) or entry.get("asked")) \
-            and bool(repo) and not folder and key not in held and entry["repo"] not in failed \
+        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet \
+            and bool(repo) and not autotakes.off(config, repo, entry) and not folder and key not in held and entry["repo"] not in failed \
             and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
         if ready:
             places[queue_of(entry)] += 1

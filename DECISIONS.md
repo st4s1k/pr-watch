@@ -368,7 +368,9 @@ shipped is in `CHANGELOG.md`.
   off.** The start step reads config.json again just before a pass starts, the watcher when it writes an event
   line; switching Auto review off (a repo's, My PRs', or all) takes those PRs off the line at once, never a running
   pass. Only automatic review off stops a Review now. Each settings.log line names who wrote it and the old → new
-  value.
+  value. The switches are rules (next to "Settings resolve per repo and author"), judged for each PR's author
+  (`bin/autotakes.py`: the queue entry's author, else the cards' `authors.json`): a switch off leaves the PRs a more
+  specific rule turns back on, in line and starting.
   Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
   check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
   asked for.
@@ -1424,8 +1426,11 @@ shipped is in `CHANGELOG.md`.
   Why: the Mac's tailnet is the company's VPN, the phone's another, so Tailscale could not reach it; the maintainer:
   "is it possible to avoid all that and use local network access only?", then "undo tailscale integration".
 - **Settings resolve per repo and author; the first is what a review may do.** Rules on a repo, an author (a login
-  or a named group) or both set a PR's settings; the most specific wins (repo and author, author, repo, global), and
-  of two at the same level the later. The review level: Full review, Comments only (the short "reviewing" lock
+  or a named group) or both set a PR's settings; the most specific wins: a repo and a login, a repo and a group, a
+  login, a group, a repo, then everyone (`prsettings.rule_rank`); of two of the same kind the later in config.json,
+  which Settings shows higher. The switches are rules: each repo's Auto review off is that repo's built-in rule, the
+  Automatic review switch the rule for everyone, so a more specific rule that gives a review level turns automatic
+  review back on for its PRs (no hard stop above the rules; Shut down or Manual stop every review). The review level: Full review, Comments only (the short "reviewing" lock
   while the pass runs, then comments and a closing comment; never an approval or a change request: end-pass refuses
   them), Not reviewed (no pass, no card in Your turn, shown folded, never hidden). Team presets carry the groups and
   rules.
@@ -1434,7 +1439,25 @@ shipped is in `CHANGELOG.md`.
   PR in a shared repo), then "this should be a situation of configs per repo & author, to generalize"; it replaces
   the queued Allow/Deny list ("white/black lists per repo", "and global"): Not reviewed covers both. Comments only
   locks too (2026-10-02): "it still should lock because it is in the process of review, I don't want it merged
-  until I finish" (a Comments-only pass showed no progress on GitHub).
+  until I finish" (a Comments-only pass showed no progress on GitHub). Then (2026-10-06): "how can we guarantee they
+  are not contradictory? is there a topology we could use", "ok" to a login over a group and "yes" to the most
+  specific on top with the higher winning everywhere; the switches as rules: "the toggle is just a heuristic, a
+  shortcut, and those rules could be undeletable, hardwired into the rule set", "that's exactly why I steered you in
+  this direction" (a repo's off overridden by a repo + author rule) and "I don't want to worry about global rules when
+  I set a specific rule".
+- **The rules are four groups, checked as they are edited, with the effective settings under them.** Repo + author,
+  Authors, Each repo, Everyone, the most specific on top, each with its line and a dot on a rail; a login's zone above
+  a group's. A rule is a sentence whose words are its dropdowns (`ui/wordpick/`), dragged by its grip only within its
+  kind: a drop elsewhere is refused in red with its reason (`rulemodel.refused`), and a rule changes group only by its
+  words, landing at the top. The built-in rules (a lock, no ×, the switch's place on the right) are bound to their
+  switches both ways. The check (`bin/rulemodel.py`, `POST /api/rules/check`, the one resolution in
+  `prsettings.matching`) finds never applies, disagrees with, changes nothing (amber, never blocking Save) and "wins
+  over" (grey); the grid shows every repo × author cell, its deciding rule on hover. The page grows by about 43 KB
+  (the components, their style and gallery states): tests/architecture.json's dashboard_bytes raised. Looks:
+  specs/rules-groups-accepted.png, specs/rules-grid-accepted.png, groups as specs/rules-accepted.png B.
+  Why: the maintainer (2026-10-06): "not represented intuitively, maybe we should group them and be able to drag them
+  in the list, and validate if the rule order is valid, otherwise not allow dragging and write why as an error", "I'd
+  rather forbit cross specificity movements at all", then "lgtm" to both mockups.
 - **A review approves by itself only when Approve by itself is on; off by default.** Off: a pass with nothing
   outstanding posts "Reviewed: nothing outstanding, ready for approval", end-pass refuses an approval, and the card
   waits under Ready for your approval with Approve, which posts yours only at the reviewed head. Global, per repo
@@ -1449,10 +1472,12 @@ shipped is in `CHANGELOG.md`.
   Why: a pass found the code right and held a PR with a change request because its description did not name the new
   migration; the maintainer: "the reviewer session didn't approve cause of the PR description, it's not that
   critical should be a blocker".
-- **The approval is said in two words: auto approve and manual approve.** A rule's box offers those and "as above",
-  and shows only where a review can approve (Full review or "as above"); a value on a Comments only or Not reviewed
-  rule is dropped on Save.
-  Why: the maintainer: "what does you approve mean", then "auto approve and manual approve is good enough".
+- **The approval is said in two words: auto approve and manual approve.** A rule's sentence says "approval auto",
+  "approval manual" or "approval default (manual)", and shows it only where a review can approve (Full review or
+  default); a value on a Comments only or Not reviewed rule is dropped on Save. "as above" became "default (<the value
+  the rules below give>)", its hover naming where it comes from.
+  Why: the maintainer: "what does you approve mean", then "auto approve and manual approve is good enough"; then "B,
+  queue it" to the rules as sentences (specs/rules-accepted.png).
 - **A PR card shows its review's stages.** Under a card's first line (My PRs and others' PRs), five points joined by
   a line: Next check ("in 3 min · or Check now", Manual "Check now", done "seen 15:10"), Queue (the queue's own
   words, done "waited 3 min"), Get code (from the start step's clone or fetch to the Lock step: "fetching 05cea1e",

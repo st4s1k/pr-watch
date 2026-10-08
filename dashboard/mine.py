@@ -61,7 +61,7 @@ def starts_by_itself(config, repo, pr, hands):
     """True for a card the check that read it queues at its end (hands: hands_over()): its head not seen yet
     (selfnews.unseen), within its switches and limits, or outside the working hours (it waits for them)."""
     return bool(hands and repo and selfnews.unseen(config, repo["name"], pr["number"], pr["head"])
-                and autohandled.allowed(config, repo, pr))
+                and autohandled.allowed(config, repo, dict(pr, author=repo["me"])))   # your own rules
 
 
 def title_switches(config):
@@ -130,7 +130,7 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=autofix.card(config, repo["name"], pr["number"]), activeAt=recency.last(pr),
-                              autoHandled=autohandled.handled(config, by_name.get(repo["name"]), pr, sessions["active"],
+                              autoHandled=autohandled.handled(config, by_name.get(repo["name"]), dict(pr, author=repo["me"]), sessions["active"],
                                                               mine=True, done_today=today),
                               fromReviewers=reviewers))
     return found

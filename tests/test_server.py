@@ -252,7 +252,7 @@ class Dashboard(unittest.TestCase):
                  ({"groups": {"empty": []}}, "groups.empty", "group empty: add at least one login"),
                  ({"groups": {"web team": ["mia"], "empty": []}}, "groups.empty", "group empty: add at least one login"),   # its own row
                  ({"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
-                  "rules.1", "rule 2: not a GitHub login: b@d"),
+                  "rules.1", "rule 1: not a GitHub login: b@d"),   # Settings shows the later of one kind on top
                  ({"auto_review": dict(good["auto_review"], when_busy="sometimes")}, "auto_review.when_busy",
                   "Ask each time, Pause, Add another worker or Wait at the front"),   # bin/busyfront.py
                  ({"rules": "every PR"}, "rules", "rules: a list")]   # a shape only a hand-written config.json has: the list's

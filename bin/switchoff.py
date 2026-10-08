@@ -1,9 +1,9 @@
 """A switch turned off takes the PRs it stops off the review queue at once (<state_dir>/background/queue.json,
 bin/background.py), called by prwatch.save_config with the config keys a save turned off: automatic review (every
-one: none may start), a repo's Auto review (that repo's, but the ones asked for with Review now: you asked, they still
-start) and My PRs' Auto review (bin/minereview.py: the private reviews in line by themselves). A running pass is left
-alone. One actions.log line per PR. since(): since when settings.log says a switch is off, for the line of a PR that
-does not start (bin/background.py)."""
+one it decides: none a more specific rule turns back on), a repo's Auto review (that repo's, but the ones asked for
+with Review now: you asked, they still start) and My PRs' Auto review (bin/minereview.py: the private reviews in line
+by themselves). A running pass is left alone. One actions.log line per PR. since(): since when settings.log says a
+switch is off, for the line of a PR that does not start (bin/background.py)."""
 import fcntl
 import json
 import os
@@ -12,17 +12,23 @@ from datetime import datetime, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import autotakes  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
 
 
 def rows(config):
-    """(the config key that went off, which queue entries it stops, why they leave), one per switch."""
-    yield "auto_review.enabled", lambda entry: True, "automatic review is off"
-    for repo in config["repos"]:
-        name = repo["name"]
-        yield (f"repos.{name}.auto_review", lambda entry, name=name: entry.get("repo") == name and not entry.get("asked"),
-               f"Auto review is off for {name}")
+    """(the config key that went off, which queue entries it stops, why they leave), one per switch. A switch stops
+    the PRs it decides for their authors (bin/autotakes.py): not those a more specific rule turns back on."""
+    repos = {repo["name"]: repo for repo in config["repos"]}
+
+    def decides(entry, off):
+        repo = repos.get(entry.get("repo"))
+        return repo is None or autotakes.off(config, repo, entry) == off
+    yield "auto_review.enabled", lambda entry: decides(entry, "off"), autotakes.WORDS["off"]
+    for name in repos:
+        yield (f"repos.{name}.auto_review", lambda entry, name=name: entry.get("repo") == name and decides(entry, "repo off"),
+               autotakes.WORDS["repo off"].format(name))
     yield minereview.KEY, minereview.stops, minereview.OFF
 
 

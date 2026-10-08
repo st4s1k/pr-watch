@@ -360,24 +360,7 @@ a.item:hover { background: var(--grey-bg); }
 .repos .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 2px; }
 .repos .legend b { color: var(--text); font-weight: 600; }
 .rlist { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
-.field.rulesf { display: block; }
-.rulesf > .help, .rulesf > .err { margin-top: 4px; }
-.rulesf .ruleline, .rulesf .gline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
-.rulesf .ruleline input { flex: 1 1 120px; min-width: 0; }
-.rulesf .ruleline select { flex: 0 1 auto; min-width: 0; }
-.rulesf .gline { flex-direction: column; align-items: stretch; gap: 4px; }
-.rulesf .ghead, .rulesf .gadd { display: flex; gap: 6px; align-items: center; }
-.rulesf .gline [data-g="name"] { flex: 0 1 220px; min-width: 0; }
-.rulesf .members { list-style: none; margin: 0; padding: 0; max-width: 320px; }
-.rulesf .members li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 2px 8px;
-  border-bottom: 1px solid var(--line); min-width: 0; }
-.rulesf .members li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rulesf .members li:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
-.rulesf .members li > button { font-size: 16px; line-height: 1; padding: 0 4px; }
-.rulesf .gadd { max-width: 320px; }
-.rulesf .gadd [data-g="add"] { flex: 1 1 auto; min-width: 0; }
-.rulesf .ruleline select[hidden] { display: none; }
-.rulesf .help.warn { color: var(--amber); }
+.field.rulesf { display: block; }                    /* its parts: ui/rules/, ui/rulegroups/, ui/rulegrid/ */
 .rline, .radd { padding: 8px 12px; }
 .rline + .rline, .radd { border-top: 1px solid var(--line); }
 .rline.bad { box-shadow: inset 3px 0 0 var(--red); }
@@ -1035,7 +1018,7 @@ function renderHeader() {
   $("autoReview").checked = ar.enabled;
   const limitsText = [ar.maxLines ? `PRs up to ${ar.maxLines} lines` : "", ar.maxPerDay ? `${ar.maxPerDay} a day` : ""].filter(Boolean).join(", ");
   const today = ar.enabled ? [ar.maxPerDay ? `${ar.today} of ${ar.maxPerDay} today` : "", hoursWait() && "waits " + hoursWait()].filter(Boolean).join(" · ") : "";
-  $("autoSw").title = `Automatic review, for all repos: ${ar.enabled ? "on" : "off, no review starts by itself (each repo's switch below as well)"}`
+  $("autoSw").title = `Automatic review, for all repos: ${ar.enabled ? "on" : "off, no review starts by itself (each repo's switch below as well), but where a rule in Settings turns it on"}`
     + (today ? ` · ${today}` : "") + (limitsText ? `\nLimits: ${limitsText}` : "");   // what it does: its ? (ui/switchhelp/)
   const note = w.pauseNote;                           // once: a pause from before is Manual now
   if (note && !PANEL) {
@@ -2744,7 +2727,7 @@ const FIELDS = [
   ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
   ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records.", "jira"],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "jira"],
-  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage); a background pass already running finishes (Stop on its card ends it).", "reviews"],
+  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage), but for the authors a rule in Repos & rules turns on; a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["investigate_checks", "Investigate failing checks", "checkbox", "A PR whose check fails (required or not) gets a short pass that reads the job's log, its attempts and main's last runs, and says per check what failed, why (the PR, a flaky test, or infra) and a suggested fix; the author decides. Others' PRs: a Failing checks section in the triage note, or one comment while there is none, gone when the checks turn green. Your own PRs: under the check on their My PRs card, nothing on GitHub. Once per failing check and head, counted toward the daily limit. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
@@ -2836,7 +2819,7 @@ function helpHtml(help) {                               // one line of help: the
 }
 function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
   const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
-  const meant = fresh ? [] : ruleLines().filter(row => Object.keys(ruleOf(row, {})).length).map(row => ruleRepo.kept(row.querySelector('[data-q="repo"]')));   // and each rule its repo
+  const meant = fresh ? [] : rulesList.lines().filter(row => Object.keys(rulesList.ruleOf(row, {})).length).map(row => ruleRepo.kept(row.querySelector('[data-q="repo"]')));   // and each rule its repo
   const field = ([key, label, kind, help, section]) => {
     const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
     const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
@@ -2990,128 +2973,55 @@ $("cfgMain").addEventListener("click", e => {           // More: the rest of the
   const rest = b.parentElement.querySelector(".hmore"), open = rest.hidden;
   rest.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Less" : "More";
 });
-// Rules: settings per repo and author (prwatch.pr_settings), most specific wins; groups: named sets of logins
-const RULE_LEVELS = [["", "Level: as above"], ["full", "Full review"], ["comments", "Comments only"], ["none", "Not reviewed"]];
-const RULE_APPROVE = [["", "as above"], ["on", RULE_SWITCH_WORDS.auto_approve[0]], ["off", RULE_SWITCH_WORDS.auto_approve[1]]];
-const RULE_PASSES = [["suggest_conflicts", "conflicts", "A PR in conflict with main: a short pass suggests the resolution, none, or as above"], ["investigate_checks", "checks", "A failing check: a short pass investigates it and suggests a fix, none, or as above"]];   // the short passes' switches: hidden on Not reviewed
-const CAN_APPROVE = ["", "full"];                        // the levels that can approve: the approval box shows only on them
-function options(list, value) { return list.map(([v, name]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(name)}</option>`).join(""); }
-function memberLine(login) {                           // one author of a group: the login (the name on hover) and ×
-  const name = (allPrs().find(p => p.author === login && p.authorName) || {}).authorName;
-  return `<li tabindex="0" data-login="${esc(login)}"${name ? ` title="${esc(name)}"` : ""}><span>${esc(login)}</span>`
-    + `<button class="linkbtn" data-unmember title="Remove ${esc(login)}" aria-label="Remove ${esc(login)}">×</button></li>`;
-}
+// Rules: settings per repo and author, the most specific wins, in four groups with the switches as built-in rules
+// (ui/rules/, ui/rulebuiltin/, ui/ruledrag/); the check of them as edited and the grid (POST /api/rules/check:
+// ui/rulegrid/); groups: named sets of logins (ui/rulegroups/)
 function toldAttr(text) { return text ? ` data-told="${esc(text)}"` : ""; }   // Save's problem with a row (ui/rowcheck/)
-function groupLine(name, logins, told) {
-  return `<div class="gline"${toldAttr(told)}><div class="ghead"><input type="text" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
-    + `<button class="linkbtn" data-drop title="Remove this group">Remove</button></div>`
-    + `<ul class="members" aria-label="Its GitHub logins">${(logins || []).map(memberLine).join("")}</ul>`
-    + `<div class="gadd"><input type="text" data-g="add" placeholder="GitHub login" aria-label="Add a GitHub login to this group" list="memberAuthors">`
-    + `<button data-g="plus" title="Add" aria-label="Add">+</button></div></div>`;
-}
-function splitLogins(text) { return String(text || "").split(/[\s,]+/).map(x => x.trim().replace(/^@/, "")).filter(Boolean); }   // "@mia" is mia
-function addMembers(group) {                           // Enter or +: the typed logins (a paste with commas or spaces: several), none twice
-  const box = group.querySelector('[data-g="add"]'), list = group.querySelector(".members");
-  const have = new Set([...list.children].map(li => li.dataset.login.toLowerCase()));
-  splitLogins(box.value).forEach(login => {
-    if (have.has(login.toLowerCase())) return;
-    have.add(login.toLowerCase()); list.insertAdjacentHTML("beforeend", memberLine(login));
-  });
-  box.value = "";
-}
-function ruleLine(rule, told, kept) {                  // its repo's choices come from the repos as edited (followRules); kept: ruleRepo.kept()
-  const who = rule.group || rule.author || "";
-  const approve = rule.auto_approve === true ? "on" : rule.auto_approve === false ? "off" : "";
-  return `<div class="ruleline"${toldAttr(told)}><select data-q="repo" aria-label="Repo" data-given="${esc(rule.repo || "")}" data-meant="${esc(kept && kept.value === (rule.repo || "") ? kept.repo : "")}"></select>`
-    + `<input type="text" data-q="who" value="${esc(who)}" placeholder="Anyone (or a login, a group)" aria-label="Author: a login or a group; empty for anyone" list="ruleAuthors">`
-    + `<select data-q="review_level" aria-label="What a review may do">${options(RULE_LEVELS, rule.review_level || "")}</select>`
-    + `<select data-q="auto_approve" aria-label="Approval: auto approve, manual approve (you approve), or as above"${CAN_APPROVE.includes(rule.review_level || "") ? "" : " hidden"}>${options(RULE_APPROVE, approve)}</select>`
-    + RULE_PASSES.map(([key, what, label]) => `<select data-q="${key}" aria-label="${esc(label)}"${rule.review_level === "none" ? " hidden" : ""}>${options([["", `${what}: as above`], ["on", RULE_SWITCH_WORDS[key][0]], ["off", RULE_SWITCH_WORDS[key][1]]], rule[key] === true ? "on" : rule[key] === false ? "off" : "")}</select>`).join("")
-    + `<button class="linkbtn" data-drop title="Remove this rule">Remove</button></div>`;
-}
 function rulesField(cfg, errors, meant) {
   const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
-  return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}><span class="name">Rules</span>
-    <div class="help">${helpHtml("For PRs you may not approve, or authors whose PRs you do not review: a rule on a repo, an author or both sets what a review may do and whether it approves by itself. The most specific wins: a rule on a repo and an author, then one on an author, then one on a repo, then the settings in Reviews; of two at the same level, the lower one.")}</div>
-    <div class="err" id="e_rules" hidden></div>
-    <div id="ruleRows">${(Array.isArray(cfg.rules) ? cfg.rules : []).map((r, i) => ruleLine(r, errors["rules." + i], meant[i])).join("")}</div>
-    <div class="repo-actions"><button id="addRule">Add rule</button></div>
-    <div class="help"><b>Groups</b>: a name for a list of authors, used in any rule, e.g. the members of another team.</div>
-    <div id="groupRows">${Object.entries(groups).map(([name, logins]) => groupLine(name, logins, errors["groups." + name])).join("")}</div>
-    <div class="repo-actions"><button id="addGroup">Add group</button></div>
-    <div class="help warn" id="ruleWarn" hidden></div>
-    <datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
+  return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}>`
+    + rulesList.field({rules: Array.isArray(cfg.rules) ? cfg.rules : [], groups, errors, meant, fixed: {}, fallback: {review_level: inForce(cfg, "review_level") || "full",
+      auto_approve: !!inForce(cfg, "auto_approve"), suggest_conflicts: inForce(cfg, "suggest_conflicts") !== false, investigate_checks: inForce(cfg, "investigate_checks") !== false}})
+    + `<div class="err" id="e_rules" hidden></div><button type="button" class="rr-add" id="addRule">+ Add rule</button><div id="ruleGrid">${ruleGrid.html(null)}</div>`
+    + ruleGroups.field(groups, errors, allPrs) + `<datalist id="ruleAuthors"></datalist><datalist id="memberAuthors"></datalist></div>`;
 }
 function wireRules() {
-  const again = () => { authorChoices(); ruleWarnings(); cfgEdited(); };
-  $("addRule").onclick = () => { $("ruleRows").insertAdjacentHTML("beforeend", ruleLine({})); followRules(); wireRuleRows(again); $("ruleRows").lastElementChild.querySelector("input").focus(); again(); };
-  $("addGroup").onclick = () => { $("groupRows").insertAdjacentHTML("beforeend", groupLine("", [])); wireRuleRows(again); $("groupRows").lastElementChild.querySelector("input").focus(); again(); };
-  wireRuleRows(again); followRules(); authorChoices(); ruleWarnings();
+  const edited = () => { refreshRules(); cfgEdited(); }, fresh = $("ruleRows").querySelector(".rr-new");
+  $("addRule").onclick = () => { fresh.insertAdjacentHTML("beforeend", rulesList.row({})); followRules(); fresh.lastElementChild.querySelector("select").focus(); edited(); };
+  $("rulesField").addEventListener("click", e => { const x = e.target.closest(".ruleline [data-drop]"); if (x) { x.closest(".ruleline").remove(); edited(); } });
+  $("rulesField").addEventListener("focusout", e => { if (e.target.matches('[data-q="who"], #groupRows [data-g="name"]')) setTimeout(edited); });   // typed: now to its group
+  ruleGroups.wire($("rulesField"), allPrs, edited);
+  ruleDrag.wire($("ruleRows"), edited);
+  followRules(); refreshRules();
 }
-function followRules() { ruleRepo.follow(document.querySelectorAll('#ruleRows [data-q="repo"]'), ruleRepo.watched(watchedRepos(), defaultHost())); }
-function wireRuleRows(again) {
-  document.querySelectorAll("#rulesField [data-drop]").forEach(b => b.onclick = () => { b.closest(".ruleline, .gline").remove(); again(); });
-  document.querySelectorAll("#rulesField input, #rulesField select").forEach(el => { el.oninput = el.onchange = again; });
-  document.querySelectorAll('#ruleRows [data-q="review_level"]').forEach(el => el.onchange = () => {   // the approval box only where it can approve
-    el.parentElement.querySelector('[data-q="auto_approve"]').hidden = !CAN_APPROVE.includes(el.value);
-    RULE_PASSES.forEach(([key]) => { el.parentElement.querySelector(`[data-q="${key}"]`).hidden = el.value === "none"; }); again();   // Not reviewed: nothing
-  });
-  document.querySelectorAll("#groupRows .gline").forEach(group => {
-    const add = () => { addMembers(group); wireMembers(group, again); group.querySelector('[data-g="add"]').focus(); again(); };
-    group.querySelector('[data-g="plus"]').onclick = add;
-    group.querySelector('[data-g="add"]').onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); add(); } };
-    wireMembers(group, again);
-  });
+function followRules() { ruleRepo.follow(document.querySelectorAll('#ruleRows [data-q="repo"]'), ruleRepo.watched(watchedRepos(), defaultHost())); wordPick.sync($("ruleRows")); }
+let ruleAsked = 0, ruleTimer = 0;
+function refreshRules(e) {                              // after any edit: the words, each rule in its group, the built-in rules, then the check
+  if (!$("rulesField")) return;
+  if (e && e.target.matches("[data-b]")) ruleBuiltin.pick(e.target, watchedLines);
+  rulesList.lines().forEach(rulesList.shape);
+  rulesList.place(ruleGroups.read());
+  ruleBuiltin.redraw($("rulesField"), watchedLines, key => getKey(cfgDefaults, key));
+  wordPick.sync($("ruleRows")); authorChoices();
+  clearTimeout(ruleTimer); ruleTimer = setTimeout(checkRules, 250);
 }
-function wireMembers(group, again) {                   // × or Delete/Backspace on a row removes it; the focus moves to the next one
-  const drop = li => {
-    const next = li.nextElementSibling || li.previousElementSibling;
-    li.remove(); (next || group.querySelector('[data-g="add"]')).focus(); again();
-  };
-  group.querySelectorAll(".members li").forEach(li => {
-    li.querySelector("[data-unmember]").onclick = () => drop(li);
-    li.onkeydown = e => { if (e.target === li && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); drop(li); } };
-  });
+async function checkRules() {                           // never applies, disagrees, changes nothing, wins over; the grid
+  if (!$("rulesField")) return;
+  const asked = ++ruleAsked, {groups} = readRules(), sent = rulesList.lines().filter(line => Object.keys(rulesList.ruleOf(line, groups)).length);
+  let answer;
+  try { answer = await api.post("/api/rules/check", {config: readForm()}); } catch (failure) { return; }
+  if (asked !== ruleAsked || !answer.ok || !$("rulesField")) return;   // a newer check is on its way, or not checked
+  rulesList.found(answer, sent);
+  ruleGrid.draw($("ruleGrid"), {grid: answer.grid});
 }
 function authorChoices() {                              // the groups, then the authors of the PRs on the page
-  const groups = Object.keys(readRules().groups);
-  const logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
+  const groups = Object.keys(ruleGroups.read()), logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
   $("ruleAuthors").innerHTML = [...groups, ...logins.filter(l => !groups.includes(l))].map(v => `<option value="${esc(v)}">`).join("");
   $("memberAuthors").innerHTML = logins.map(v => `<option value="${esc(v)}">`).join("");
 }
-function groupOf(row) {                                // [name, logins] as Save sends them: blank, a row left out
-  const logins = [];                                    // the list, then what is typed and not yet added (Save keeps it)
-  [...row.querySelectorAll(".members li")].map(li => li.dataset.login).concat(splitLogins(row.querySelector('[data-g="add"]').value))
-    .forEach(login => { if (!logins.some(l => l.toLowerCase() === login.toLowerCase())) logins.push(login); });
-  return [row.querySelector('[data-g="name"]').value.trim(), logins];
-}
-function ruleOf(row, groups) {                          // a rule as Save sends it; {}: a blank row, left out
-  const get = k => row.querySelector(`[data-q="${k}"]`).value.trim(), rule = {}, who = get("who");
-  if (get("repo")) rule.repo = get("repo");
-  if (who) rule[Object.prototype.hasOwnProperty.call(groups, who) ? "group" : "author"] = who;
-  if (get("review_level")) rule.review_level = get("review_level");
-  if (get("auto_approve") && CAN_APPROVE.includes(get("review_level"))) rule.auto_approve = get("auto_approve") === "on";   // Comments only, Not reviewed: never approve
-  RULE_PASSES.forEach(([key]) => { if (get(key) && get("review_level") !== "none") rule[key] = get(key) === "on"; });
-  return rule;
-}
-const blankGroup = ([name, logins]) => !name && !logins.length, ruleLines = () => [...document.querySelectorAll("#ruleRows .ruleline")];
-function readRules() {                                  // {groups, rules} as Save sends them
-  const groups = {};
-  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = groupOf(row); if (!blankGroup(group)) groups[group[0]] = group[1]; });
-  return {groups, rules: ruleLines().map(row => ruleOf(row, groups)).filter(rule => Object.keys(rule).length)};
-}
-function ruleWarnings() {                              // a login in two groups whose rules set the same thing at the same level: the later wins
-  const {groups, rules} = readRules(), seen = {}, said = new Set();
-  rules.forEach(rule => {
-    if (!rule.group) return;
-    const place = rule.repo || "any repo";
-    (groups[rule.group] || []).forEach(login => ["review_level", "auto_approve", ...RULE_PASSES.map(([key]) => key)].filter(k => k in rule).forEach(k => {
-      const key = [place, login.toLowerCase(), k].join("\n"), before = seen[key];
-      if (before && before !== rule.group) said.add(`${login} is in ${before} and ${rule.group} (${place}): the lower rule wins`);
-      seen[key] = rule.group;
-    }));
-  });
-  $("ruleWarn").textContent = [...said].join(" · "); $("ruleWarn").hidden = !said.size;
+function readRules() {                                  // {groups, rules} as Save sends them, the rules lowest first
+  const groups = ruleGroups.read();
+  return {groups, rules: rulesList.lines().map(line => rulesList.ruleOf(line, groups)).filter(rule => Object.keys(rule).length)};
 }
 // Open on your phone: the address on this Mac's Wi-Fi and its QR code, and each state in one plain line
 let phoneNow = null, phoneBusy = false;
@@ -3192,9 +3102,9 @@ function checkRows() {                                  // each row of Repos & r
   const block = $("rulesField"), {groups} = readRules(), rules = cfgRowRules;
   if (!block) return;
   rowCheck.show(block, null);                           // a list config.json holds in a shape Settings never writes
-  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = groupOf(row); rowCheck.show(row, blankGroup(group) ? null : rowCheck.group(...group, rules), "data-g"); });
+  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = ruleGroups.of(row); rowCheck.show(row, ruleGroups.blank(group) ? null : rowCheck.group(...group, rules), "data-g"); });
   let number = 0;                                       // a rule's number as Save gives it: blank rows are left out
-  ruleLines().forEach(row => { const rule = ruleOf(row, groups); rowCheck.show(row, Object.keys(rule).length ? rowCheck.rule(rule, ++number, groups, rules) : null, "data-q"); });
+  rulesList.shown().forEach(row => { const rule = rulesList.ruleOf(row, groups); rowCheck.show(row, Object.keys(rule).length ? rowCheck.rule(rule, ++number, groups, rules) : null, "data-q"); });
   const lines = watchedLines();
   rowCheck.repos(watchedRepos(), rules)
     .forEach((problem, i) => rowCheck.show(lines[i], problem, "data-r", lineField));   // Save's alone: a folder, what gh reads
@@ -3274,7 +3184,7 @@ $("cfgForm").addEventListener("input", e => {
   }
   if (e.target.closest("#repoRows")) countRepos();
   if (e.target.closest("#repoRows, #ruleRows") || e.target.id === "f_github_host") followRules();   // a rename shows in the rules at once (ui/rulerepo/)
-  cfgEdited();
+  refreshRules(e); cfgEdited();
 });
 $("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line field saves, once Save shows
   if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT" || e.target.type === "checkbox" || $("cfgSave").hidden) return;
@@ -3902,7 +3812,7 @@ const TOUR = [[
   {at: "#chip", title: "The watcher's pulse.", text: "The header: the title, this status and its buttons. Green means it checked GitHub a moment ago; the cards below are what that check read, redrawn when the next one ends. The ring counts down to it. Shut down: a red dot says since when. No network: \"Paused · can't reach GitHub\"; it goes on by itself."},
   {at: "#everyBtn", title: "How often it checks.", text: "In the control bar, after Check now. Every minute up to every hour, or manual: then PRs are checked only when you press Check now; picking an interval checks at once. Its menu sets the working hours too; outside them it says the slower interval, in a night tint."},
   {at: "#runBtn", title: "Check now.", text: "Check now looks at GitHub right away and brings fresh cards: the chip says \"checking now\" until it answers. In Manual it is the only thing that checks, and the cards are as of the last one: the chip says \"Manual · press Check now\". Notifications and updates go on as usual."},
-  {at: "#autoSw", title: "Automatic review.", text: "On the Repos heading, in the side column: Auto review for all repos. Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch under it; off for all, theirs are greyed. Turning it on, a repo's or My PRs' Auto review checks at once: each card's stage line shows what comes next. The ? after a switch's name says what it does on and off, and its default."},
+  {at: "#autoSw", title: "Automatic review.", text: "On the Repos heading, in the side column: Auto review for all repos. Claude reviews new PRs and new pushes in the background and leaves its comments on GitHub. Each repo has its own switch under it; off for all, theirs are greyed. Both are rules in Settings: a more specific rule can still turn reviews on for some authors. Turning it on, a repo's or My PRs' Auto review checks at once: each card's stage line shows what comes next. The ? after a switch's name says what it does on and off, and its default."},
   {at: "#powerBtn", title: "Shut down and Power on.", text: "The power button, at the right end of the control bar, is red while PR Watch runs: a click shuts it down, after it asks. That stops everything: checks, reviews and updates, also after a restart. Shut down, it turns green: a click powers it on, and Check now and the picker wait greyed. Quitting the app stops everything too, and opening it again powers it on. To stop only the checks, pick manual in the interval's menu."},
   {at: "#prs .band > h2", title: "Who has the next move.", text: "Your turn lists the PRs that wait for you. Below it: the ones ready for your approval, the ones being reviewed now, and the ones waiting for their author. In each, the PR that last moved is on top. Quiet, folded: the approved and the drafts. Last, in violet, the PRs merged in the last day, in their own list."},
   {at: "#prs .card", title: "A PR.", text: "Its title opens it on GitHub; the line under it says why it is here. The pills show its state: each failing check, Stale main, a change request, conflicts. Its buttons are in one bar under its title and fact lines: Review now or Approve at the right, and ⋯ for the rare ones. A red check blocks the merge (GitHub requires it), an amber one does not; a check's pill opens what GitHub's Details opens. A failing check gets a short pass that reads its log and puts what failed, why and a suggested fix in the PR's triage note, one fold per check. Stale main opens the PR, where Update branch is. Review now, on any card no review runs on, puts it ahead in the queue for a full review; on a queued card, while every worker is busy, Go first sends it to the front and asks whether to pause a review that started by itself, add a worker, or wait; a paused review's card says Paused · goes on next, with Go first and Stop. A card being reviewed lists the review's six steps under its line, live, as its status on GitHub does: each one done, working or waiting with its action count, a skipped one with why, and What the review did folded under them; your private reviews too. When the review ends they fold to one line, Reviewed · 4 steps done, 2 skipped: a click opens it. While its review waits or runs, and after one here while automatic review handles it, a card shows the review's stages on one line under its title: Next check (on your PRs the next check queues), Queue (where it waits), Get code (fetching its head, then starting the reviewer), Review (reading the code · step 3 of 6, its ring cut in the review's steps, the done ones filled) and Result (1 finding, Nothing found, or red when the pass stopped before its end); done ones green, the current one a blue ring that breathes. The result stays until the next pass. On the Mac, ⋯ in the bar has Open terminal, which shows its review session; once that has closed, Reopen terminal starts it again with its memory, and Export saves its history as a file.",
@@ -3919,7 +3829,7 @@ const TOUR = [[
   {settings: "checking", at: ".field:has(#f_check_interval)", title: "Checking.", text: "How often pr-watch looks at GitHub, the working hours, and when it notifies you. Check PRs every is the pace the status chip's menu sets too."},
   {settings: "reviews", at: ".field:has(#f_auto_approve)", title: "Reviews.", text: "What a review does by itself, which model and effort each kind of session runs with (your private recheck tries Sonnet), and how much of your plan it may use. Auto approve is off by default: a review with nothing outstanding says so, and you approve from its card. A PR in conflict with main gets a short pass that comments a suggested resolution, and a failing check one that investigates it, unless you turn them off."},
   {settings: "mine", at: ".field:has(#f_auto_merge_method)", title: "My PRs.", text: "How Merge, the last switch of My PRs' flow, merges your PRs into main: Squash by default, or a merge commit or a rebase where the repo allows it."},
-  {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author: Full review, Comments only, or Not reviewed; and turn the approval, the conflict suggestions and the failing checks' investigation on or off."},
+  {settings: "repos", at: "#rulesField", title: "Repos & rules.", text: "The repos you watch, each with its own Auto review switch, and team presets that add a team's repos at once. Rules set what a review may do per repo or author. They sit in four groups, the most specific on top, and the higher rule wins. Each reads as a sentence: click a word to change it. The switches are its locked built-in rules. A check marks a rule that never applies, disagrees with another or changes nothing. Under them, Effective settings shows what each PR gets: point at a cell for the rule that decided it."},
   {settings: "jira", at: ".field:has(#f_reference_repos)", title: "Jira & references.", text: "Where the review skills read tickets, and the reference repos they read for decisions and contracts, always at their latest main."},
   {settings: "updates", at: ".field:has(#f_auto_update)", title: "Updates.", text: "How new releases come in: installed by themselves when it is safe, or with the Update button. Beta updates, off unless you turn it on, brings each new version before its full tests have run. Also how often it looks, and What's new after an update."},
   {settings: "claude", at: ".field:has(#f_session_list)", title: "Claude Code.", text: "What a Claude session you open yourself gets from pr-watch: the PRs waiting for you, and the permission rules its review steps need."},

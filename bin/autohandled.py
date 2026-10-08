@@ -16,17 +16,17 @@ def decision(config, entry, pr, done_today):
     """What automatic review would do for this PR's next event: {"auto": bool, "text": "auto" | "notify only (…)"}."""
     if not entry:
         return {"auto": False, "text": "notify only (repo not configured)"}
-    auto, text = prwatch.review_decision(config, entry, pr.get("lines"), done_today)
+    auto, text = prwatch.review_decision(config, entry, pr.get("lines"), done_today, author=pr.get("author"))
     return {"auto": auto, "text": text}
 
 
 def allowed(config, entry, pr, done_today=None):
     """True when no switch, limit or rule keeps the PR from automatic review, whatever the hour (outside the working
     hours it waits for them). entry: the repo's in config.json ({} or None: not watched); pr: the card ("lines",
-    "level")."""
+    "level", "author": its rules)."""
     if not entry or pr.get("level") == "none":
         return False
-    return prwatch.review_decision(config, entry, pr.get("lines"), done_today, hours=False)[0]
+    return prwatch.review_decision(config, entry, pr.get("lines"), done_today, hours=False, author=pr.get("author"))[0]
 
 
 def handled(config, entry, pr, active, mine=False, done_today=None):

@@ -12,6 +12,7 @@ export function shipKit() {
     fix: FIX, dev: DEV, ship: SHIP, park: PARK,
     steps: [], said: [], slept: [], tasks: [], written: {},
     files: {},                                       // sha → { path: text }; a path with null: the item removed it
+    slow: {},                                        // path → how many of its parses time out
     moved: false,                                    // main moved since the item's base: no sha is on top of it
     rebases: [],                                     // git's rebase at each try, true when none left
     sessions: [],                                    // each session's end ({ result, limited, offline }), in order
@@ -60,7 +61,12 @@ export function shipKit() {
     fileAt: (sha, path) => w.files[sha]?.[path] ?? null,
     parse: (parser, path, text) => {
       step(`parse ${parser} ${path}`)
-      return text.includes('BROKEN') ? { ok: false, said: `${path}: invalid syntax\n` } : { ok: true, said: '' }
+      if (w.slow[path] > 0) {
+        w.slow[path]--
+        return { ok: false, said: '', timedOut: true }
+      }
+      return text.includes('BROKEN') ? { ok: false, said: `${path}: invalid syntax\n`, timedOut: false }
+        : { ok: true, said: '', timedOut: false }
     },
     syntaxLog: (sha) => `/t/sessions/syntax-${sha.slice(0, 7)}.log`,
     write: (path, text) => {

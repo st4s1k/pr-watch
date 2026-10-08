@@ -1,9 +1,10 @@
 // A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), one fix session when it fails, then
 // the push and the release under the ship lock (push.ts); shipping never waits for tests (the tests job tests each
-// release). Still failing after the fix session, or a fix session that did not finish: the item is parked (park.ts,
-// found by the title its build started with) and the queue goes on. A fix session stopped by the account's usage
-// limit is tried again 30 min later, never parked. Pure: the runner's world comes in as a ShipWorld, the real one in
-// shipworld.mjs.
+// release). A check that timed out twice on a file stops the ship with no fix session: the runner stops, the
+// watchdog's doctor looks. Still failing after the fix session, or a fix session that did not finish: the item is
+// parked (park.ts, found by the title its build started with) and the queue goes on. A fix session stopped by the
+// account's usage limit is tried again 30 min later, never parked. Pure: the runner's world comes in as a ShipWorld,
+// the real one in shipworld.mjs.
 import { nameOf } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
@@ -32,6 +33,10 @@ export const fixPrompt = (sha: string, log: string, fix: string, dev: string) =>
 export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipped> {
   for (let fixes = 0; ;) {
     const check = syntaxCheck(w, sha)
+    if (check.timedOut) {                           // no syntax error: no fix session
+      w.say(`  the parse check timed out on ${check.timedOut}: stopping`)
+      return 'stopping'
+    }
     if (!check.bad.length) break
     if (fixes >= 1) {
       const why = `it still does not parse after a fix session (${check.bad.slice(0, NAMED).join(' ')}; log ${check.log})`

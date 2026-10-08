@@ -139,8 +139,10 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; a fresh headless session builds and commits the first item in ../pr-watch-dev (prompt:
 `runner/prompt.md`) and ends with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
-shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds), pushes and releases (minor with an **Added**, else patch):
-shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
+shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
+killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
+ship with "the parse check timed out on <file>" and no fix session), pushes and releases (minor with an **Added**,
+else patch): shipping never waits for tests. The tests job (tmux `pr-watch-tests`, started by `start`; the maintainer, 2026-10-06:
 "tests can be a separate parallel job on the release tag or something, and you can add bugfixes to the queue later")
 runs the full suite on each new release tag in ../pr-watch-test, one at a time (a newer tag waits; the tags in between
 are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
@@ -167,7 +169,8 @@ inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools ru
 claude's pid in `<answer>.pid`; nothing on the maintainer's screen, `screen.ts`: every session's prompt ends with the
 rule, no window, no app, no `open`, no osascript, never /tmp, and `runner/screenguard.py`, a PreToolUse hook given
 with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSApplication, or runs open or osascript); the shipping (`ship.ts`, `syntax.ts`, `push.ts`, `release.ts`, `rebase.ts`,
-`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go); the tests job
+`park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go; `parsefile.mjs`: one
+parse, 60 s at most); the tests job
 (`testsloop.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees the runner's
 folders); the errors loop (`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the
 fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once

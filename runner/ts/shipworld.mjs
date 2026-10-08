@@ -9,12 +9,12 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
+import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
-import { git, gitOk as ok, gitOut as out, isDir, ownEnv, python, quietGit, runInto, sayer } from './world.mjs'
-
-const PARSE = 'import ast, sys; ast.parse(sys.stdin.read(), sys.argv[1])'
+import { git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, sayer }
+  from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
 // merge by themselves, docs pictures keep main's (runner/changelog.attributes)
@@ -70,17 +70,14 @@ export function shipWorld(f, end = '') {
     abort: (dir) => {
       git(dir, 'rebase', '--abort')
     },
-    // the parse check
-    changed: (sha) => splitLines(out(f.repo, 'diff', '--name-only', `origin/main...${sha}`)),
+    // the parse check: its git reads 60 s at most each too (a timeout throws: the ship said failed and started again)
+    changed: (sha) => splitLines(gitWithin(PARSE_SECONDS, f.repo, 'diff', '--name-only', `origin/main...${sha}`)
+      .stdout ?? ''),
     fileAt: (sha, path) => {
-      const shown = git(f.repo, 'show', `${sha}:${path}`)
+      const shown = gitWithin(PARSE_SECONDS, f.repo, 'show', `${sha}:${path}`)
       return shown.status === 0 ? shown.stdout : null
     },
-    parse: (parser, path, text) => {
-      const ran = parser === 'python' ? spawnSync('/usr/bin/python3', ['-c', PARSE, path], { input: text, encoding: 'utf8' })
-        : spawnSync('bash', ['-n'], { input: text, encoding: 'utf8' })
-      return { ok: ran.status === 0, said: (ran.stdout ?? '') + (ran.stderr ?? '') }
-    },
+    parse: (parser, path, text) => parseFile(parser, path, text),
     syntaxLog: (sha) => join(f.t, 'sessions', `syntax-${sha.slice(0, 7)}.log`),
     write: (path, text) => {
       mkdirSync(dirname(path), { recursive: true })
